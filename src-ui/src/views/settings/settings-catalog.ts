@@ -1023,20 +1023,6 @@ const SETTINGS_CATALOG_SOURCE = [
     ],
   },
   {
-    id: 'github-automation-observations',
-    title: 'GitHub automation observations',
-    section: 'agent-runs',
-    configKeys: ['githubAutomationObservations'],
-    keywords: [
-      'github',
-      'automation',
-      'workflow',
-      'issue',
-      'pull request',
-      'poll',
-    ],
-  },
-  {
     id: 'github-automation-tasks',
     title: 'GitHub automation Tasks',
     section: 'agent-runs',

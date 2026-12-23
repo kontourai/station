@@ -19,7 +19,10 @@ import { createAutomationRoutes } from '../../../routes/operations/automations.j
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { BuiltinScheduler } from '../../scheduling/builtin-scheduler.js';
 import { createSchedulerLedger } from '../../scheduling/scheduler-ledger.js';
-import { classifyAutomationPolicy } from '../automation-intent.js';
+import {
+  automationConfigurationFingerprint,
+  classifyAutomationPolicy,
+} from '../automation-intent.js';
 import {
   type AutomationLedger,
   createAutomationLedger,
@@ -34,6 +37,7 @@ import {
   GitHubPollAutomationPoller,
   githubNewItemsEnabled,
   pinnedWorkflowFiles,
+  settleRetiredGitHubObservations,
   withNextPollTimes,
 } from '../github-poll.js';
 import {
@@ -279,11 +283,8 @@ describe('GitHubPollAutomationPoller', () => {
     };
   }
 
-  test('hosted composition constructs no poller despite the setting saved on', async () => {
-    const config = {
-      readAppConfigSync: () => ({ githubAutomationObservations: true }),
-    };
-    const personal = composeGitHubAutomationObservation(config, false, {
+  test('a personal Station always observes; hosted composition constructs no poller', async () => {
+    const personal = composeGitHubAutomationObservation(false, {
       store: new AutomationStore(home),
       ledger: {
         get: () => ledger,
@@ -295,7 +296,7 @@ describe('GitHubPollAutomationPoller', () => {
     expect(
       personal.preview?.select({ enabled: () => true, disabled: () => false }),
     ).toBe(true);
-    const hosted = composeGitHubAutomationObservation(config, true, {
+    const hosted = composeGitHubAutomationObservation(true, {
       store: new AutomationStore(home),
       ledger: {
         get: () => ledger,
@@ -1993,21 +1994,16 @@ describe('new GitHub items through the poller and ledger', () => {
     });
   });
 
-  test('new item triggers follow the observations setting on a personal Station, listed as graduated, and are absent on a hosted one', () => {
-    const saved: { githubAutomationObservations?: boolean } = {};
-    const config = { readAppConfigSync: () => saved };
+  test('new item triggers are on on a personal Station, listed as graduated, and absent on a hosted one', () => {
     const personal = new FeaturePreviewRegistry(home, {
       info: () => undefined,
     } as never);
-    const setting = composeGitHubNewItemsSetting(personal, config, false);
+    const setting = composeGitHubNewItemsSetting(personal, false);
     const entry = () =>
       personal
         .graduated()
         .filter(({ id }) => id === 'github-automation-new-items')
         .map(({ enabled }) => enabled);
-    expect(githubNewItemsEnabled(setting)).toBe(false);
-    expect(entry()).toEqual([false]);
-    saved.githubAutomationObservations = true;
     expect(githubNewItemsEnabled(setting)).toBe(true);
     expect(entry()).toEqual([true]);
     // No switch is offered for it any more.
@@ -2017,7 +2013,86 @@ describe('new GitHub items through the poller and ledger', () => {
     const hosted = new FeaturePreviewRegistry(home, {
       info: () => undefined,
     } as never);
-    expect(composeGitHubNewItemsSetting(hosted, config, true)).toBeUndefined();
+    expect(composeGitHubNewItemsSetting(hosted, true)).toBeUndefined();
     expect(hosted.graduated()).toEqual([]);
+  });
+
+  /**
+   * Observations graduated on 2026-12-21. A home whose saved choice was not
+   * "on" never polled its sources, so startup pauses each enabled one once;
+   * a saved "on" leaves them on. Real `AutomationStore` and
+   * `<home>/config/feature-previews.json`.
+   */
+  describe('the retired observations preview', () => {
+    async function sourcesHome(saved?: boolean) {
+      const dir = makeTempDir('station-retired-observations-');
+      if (saved !== undefined) {
+        const olderBuild = new FeaturePreviewRegistry(dir, {
+          info: () => undefined,
+        } as never);
+        olderBuild.bind({
+          id: 'github-automation-observations',
+          label: 'GitHub automation observations',
+          description: 'The observations preview.',
+        });
+        await olderBuild.setEnabled('github-automation-observations', saved);
+      }
+      const store = new AutomationStore(dir);
+      const create = async (name: string) =>
+        (
+          await store.createSource({
+            kind: 'github-poll',
+            name,
+            repository: 'kontourai/station',
+            credentialSecretBinding: 'github-token',
+          })
+        ).source.id;
+      const watched = await create('Watched');
+      await create('Never on');
+      await store.setEnabled({
+        kind: 'source',
+        id: watched,
+        expectedFingerprint: automationConfigurationFingerprint(store.read()),
+        enabled: true,
+      });
+      const enabled = () =>
+        Object.fromEntries(
+          store.read().sources.map(({ name, enabled }) => [name, enabled]),
+        );
+      return { dir, store, watched, enabled };
+    }
+
+    test.each([
+      ['saved off', false],
+      ['never saved', undefined],
+    ] as const)(
+      '%s: each enabled source is paused once',
+      async (_label, saved) => {
+        const { dir, store, watched, enabled } = await sourcesHome(saved);
+        await expect(settleRetiredGitHubObservations(dir, store)).resolves.toBe(
+          1,
+        );
+        expect(enabled()).toEqual({ Watched: false, 'Never on': false });
+        // Turn on is kept: the next start pauses nothing.
+        await store.setEnabled({
+          kind: 'source',
+          id: watched,
+          expectedFingerprint: automationConfigurationFingerprint(store.read()),
+          enabled: true,
+        });
+        await expect(settleRetiredGitHubObservations(dir, store)).resolves.toBe(
+          0,
+        );
+        expect(enabled()).toEqual({ Watched: true, 'Never on': false });
+      },
+    );
+
+    test('saved on: sources stay on', async () => {
+      const { dir, store, enabled } = await sourcesHome(true);
+      await expect(settleRetiredGitHubObservations(dir, store)).resolves.toBe(
+        0,
+      );
+      expect(enabled()).toEqual({ Watched: true, 'Never on': false });
+    });
   });
 });

@@ -809,15 +809,6 @@
       "configKey": "coordinatorChat"
     },
     {
-      "id": "github-automation-observations",
-      "label": "GitHub automation observations",
-      "help": "Watch configured GitHub sources for workflow runs, issues and pull requests.",
-      "scope": "station",
-      "section": "agent-runs",
-      "route": "/settings?view=agent-runs&highlight=github-automation-observations",
-      "configKey": "githubAutomationObservations"
-    },
-    {
       "id": "github-automation-tasks",
       "label": "GitHub automation Tasks",
       "help": "Let granted, live GitHub automation rules start Tasks, including rules in steps.",

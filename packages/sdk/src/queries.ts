@@ -172,6 +172,7 @@ export {
   useAutomationEpisodes,
   useAutomationRules,
   useAutomationSources,
+  useEnableAutomationSource,
   useResetAutomationPollStream,
   useRetryAutomationEpisode,
 } from './query-domains/automations';

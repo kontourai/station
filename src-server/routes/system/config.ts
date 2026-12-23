@@ -178,7 +178,6 @@ const STATION_SAFETY_KEYS = [
   // Feature Previews, which only the operator could switch).
   'continueUnattendedAfterRestart',
   'coordinatorChat',
-  'githubAutomationObservations',
   'githubAutomationTasks',
   'isolatedGitHubRepairs',
   // Opens the private listener for the Station app and CLI on this computer.

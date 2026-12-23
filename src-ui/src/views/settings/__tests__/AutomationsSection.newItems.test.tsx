@@ -75,6 +75,7 @@ type World = {
   topOutcome?: string;
   deliveries?: object[];
   resetStatus?: number;
+  enableStatus?: number;
 };
 let world: World;
 const requests: { method: string; path: string }[] = [];
@@ -150,6 +151,16 @@ beforeEach(() => {
             },
           ],
         });
+      if (method === 'PUT' && path.endsWith('/sources/source-1/enable')) {
+        if ((world.enableStatus ?? 200) !== 200)
+          return respond(
+            'This source grants isolated repair or publication; enable it from the isolated repair surface.',
+            world.enableStatus,
+            'repair_surface_required',
+          );
+        world.source = { ...SOURCE, enabled: true };
+        return respond({});
+      }
       if (method === 'POST' && path.includes('/streams/')) {
         const status = world.resetStatus ?? 200;
         if (status === 200)
@@ -213,9 +224,43 @@ test('a source that is off is one line: no stream rows and no health', async () 
   mount();
   await within(
     await screen.findByRole('region', { name: /^Sources/ }),
-  ).findByText('disabled');
+  ).findByText('paused');
   expect(screen.queryByRole('list', { name: 'Streams of Main' })).toBeNull();
   expect(screen.queryByText(/^(Working|Needs you|Needs a look)$/)).toBeNull();
+});
+
+test('Turn on resumes a paused source at the listed fingerprint', async () => {
+  world.source = { ...SOURCE, enabled: false };
+  mount();
+  fireEvent.click(
+    within(await screen.findByRole('region', { name: /^Sources/ })).getByRole(
+      'button',
+      { name: 'Turn on' },
+    ),
+  );
+  await screen.findByRole('list', { name: 'Streams of Main' });
+  expect(
+    requests.filter(
+      (r) =>
+        r.method === 'PUT' &&
+        r.path.endsWith('/automations/sources/source-1/enable'),
+    ),
+  ).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull();
+});
+
+test('a refused Turn on is said on that source', async () => {
+  world.source = { ...SOURCE, enabled: false };
+  world.enableStatus = 409;
+  mount();
+  fireEvent.click(
+    within(await screen.findByRole('region', { name: /^Sources/ })).getByRole(
+      'button',
+      { name: 'Turn on' },
+    ),
+  );
+  expect(await within(sourceRow()).findByText('Not turned on')).toBeTruthy();
+  expect(within(sourceRow()).getByText('paused')).toBeTruthy();
 });
 
 test('GitHub out of reach is something to watch, not something a person must fix', async () => {

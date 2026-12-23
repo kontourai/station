@@ -61,7 +61,7 @@ function seededLedger() {
 }
 
 describe('GET /automations/deliveries', () => {
-  test('disabled preview refuses without opening the ledger', async () => {
+  test('a Station that does not observe GitHub refuses without opening the ledger', async () => {
     let reads = 0;
     const app = createAutomationRoutes(
       {
@@ -77,8 +77,7 @@ describe('GET /automations/deliveries', () => {
     const response = await app.request('/deliveries');
     expect(response.status).toBe(404);
     expect(await json(response)).toMatchObject({
-      code: 'setting_disabled',
-      setting: 'githubAutomationObservations',
+      code: 'automation_observations_unavailable',
     });
     expect(reads).toBe(0);
   });
@@ -488,8 +487,7 @@ describe('Automation operator surface (#4513)', () => {
     const expectDisabled = async (response: Response) => {
       expect(response.status).toBe(404);
       expect(await json(response)).toMatchObject({
-        code: 'setting_disabled',
-        setting: 'githubAutomationObservations',
+        code: 'github_new_items_unavailable',
       });
     };
 
@@ -570,8 +568,7 @@ describe('Automation operator surface (#4513)', () => {
     const off = await reset();
     expect(off.status).toBe(404);
     expect(await json(off)).toMatchObject({
-      code: 'setting_disabled',
-      setting: 'githubAutomationObservations',
+      code: 'github_new_items_unavailable',
     });
     s.setNewItemsPreview(true);
     // An agent, or anyone not the operator in person, is refused.
@@ -757,7 +754,7 @@ describe('Automation operator surface (#4513)', () => {
     });
     expect(enable.status).toBe(404);
     expect(await json(enable)).toMatchObject({
-      code: 'setting_disabled',
+      code: 'automation_observations_unavailable',
     });
     expect((await s.send('PUT', `/rules/${rule.id}/disable`)).status).toBe(200);
     expect((await s.send('DELETE', `/rules/${rule.id}`)).status).toBe(200);

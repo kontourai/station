@@ -895,16 +895,6 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
-    key: 'githubAutomationObservations',
-    scope: 'station',
-    descriptor: { kind: 'boolean' },
-    label: 'GitHub automation observations',
-    help: 'Watch configured GitHub sources for workflow runs, issues and pull requests.',
-    description:
-      'Uses GitHub API requests and bounded private delivery storage, and starts no agents. Turning it off stops new observations; history stays. Off by default.',
-    defaultValue: false,
-  }),
-  defineSetting({
     key: 'githubAutomationTasks',
     scope: 'station',
     descriptor: { kind: 'boolean' },

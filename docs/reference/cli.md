@@ -2796,9 +2796,8 @@ Every action takes `--api-base=<url>`. Each is one `AUTOMATION_OPERATOR_SURFACE`
 verb under `/automations` (see
 [Operator surface](../design/automations.md#operator-surface)). Reads need
 management access. Configuration changes and retries require the operator
-in person. Agent sessions and Station Control cannot make those changes. Everything except `disable`,
-`source-disable`, `delete` and `source-delete` also needs the **GitHub
-automation observations** setting (Settings → Agent runs).
+in person. Agent sessions and Station Control cannot make those changes.
+`source-enable` turns a paused source back on.
 
 `stream-reset` starts a stopped new issue or pull request stream again from
 now. Its next look takes a new baseline, so items opened while it was stopped

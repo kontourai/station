@@ -437,7 +437,7 @@ also propose a rule with steps. Its card shows them.
 
 ### Assign recurring triage to a team
 
-Turn on **GitHub automation observations** and **GitHub automation Tasks**.
+Turn on **GitHub automation Tasks** in **Settings → Agent runs**.
 Pick a shared Project and two different
 people. The accountable owner needs permission to execute work. The reviewer
 needs an account on this deployment and permission to approve work in that
@@ -563,10 +563,10 @@ yet: Station keeps it with the run. It is one of these:
 
 ## Start a Task when an issue or pull request is opened
 
-On a personal Station, open **Settings → Advanced → Feature previews**.
-Enable **GitHub automation observations** and **GitHub new issue and pull
-request triggers**. To start Tasks, also enable **GitHub automation Tasks**.
-The new item preview is unavailable on hosted Stations.
+A personal Station watches new issues and pull requests for each enabled
+source whose rules name them. To start Tasks, turn on **GitHub automation
+Tasks** in **Settings → Agent runs**. Hosted Stations do not offer these
+triggers.
 
 The first poll sets a starting point and skips existing items. Opening a
 draft pull request counts once. Without a stored credential, Station checks
@@ -777,12 +777,11 @@ Delivery reasons in **Recent deliveries** read in words, for example
 An older Station refuses a configuration that names these triggers. Before
 running one:
 
-1. With **GitHub automation Tasks** and **GitHub automation observations**
-   both still on, delete
+1. With **GitHub automation Tasks** still on, delete
    every new issue and new pull request rule.
 2. Let their runs settle. Pending runs are refused on the next scheduler
    tick; finish or stop any Task that is running or waiting.
-3. Then turn the preview off and switch.
+3. Then switch.
 
-Turning the preview off first holds pending runs instead of settling them,
-and the older Station stops at them.
+Turning **GitHub automation Tasks** off first holds pending runs instead of
+settling them, and the older Station stops at them.

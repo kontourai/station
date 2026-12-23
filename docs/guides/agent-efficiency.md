@@ -335,8 +335,8 @@ Use them to compare access states. Follow the current review steps above.
 
 ## Run an isolated GitHub repair
 
-Turn on **GitHub automation observations** and **Isolated GitHub repairs** in
-**Settings → Agent runs**. Both start off. This is a personal-host operator API: it has no agent/MCP grant
+Turn on **Isolated GitHub repairs** in **Settings → Agent runs**. It starts
+off. This is a personal-host operator API: it has no agent/MCP grant
 surface or hosted-tenant execution. Running the model can spend provider credits.
 Docker, Python 3 and an immutable image containing the pinned Codex CLI must be
 available. The command below prepares and separately qualifies that image.

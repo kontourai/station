@@ -33,7 +33,7 @@ short IDs instead of Project names. Release 01's All work page at `/tasks`
 replaces it and retires the preview.
 
 New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
-`githubAutomationObservations`, `githubAutomationTasks`,
+`githubAutomationTasks`,
 `isolatedGitHubRepairs`, `pullRequestAgentFeedback`, `taskTrackerFollowUps`,
 `pinnedLocalHost`, `conversationRetention`, `desktopNearbyDiscovery`,
 `stationDefaultTools`, `codexBoundTools`, `durableStationAgent`,
@@ -81,8 +81,8 @@ preview" outcomes are superseded.
 | `engine-launch-settings` | Engine program and environment | Engines | Graduated. |
 | `fleet-consumer-probes` | Fleet consumer probes | Engines | Setting `fleetConsumerProbes`, off by default. A saved "on" carries over. |
 | `github-automation-actions` | GitHub automation Tasks | Projects | Setting `githubAutomationTasks`, off by default. A saved "on" carries over. |
-| `github-automation-new-items` | GitHub new issue and pull request triggers | Projects | Folded into `githubAutomationObservations`. A saved "off" holds that setting off. |
-| `github-automation-observations` | GitHub automation observations | Projects | Setting `githubAutomationObservations`, off by default. A saved "on" carries over. |
+| `github-automation-new-items` | GitHub new issue and pull request triggers | Projects | Graduated with observations; follows each source. |
+| `github-automation-observations` | GitHub automation observations | Projects | Graduated: turning a source on is the choice. Unless the preview was saved on, startup pauses each enabled source once, before any poll; Turn on in Settings → GitHub automations. |
 | `github-issue-import` | GitHub issue import | Projects | Graduated. |
 | `github-task-updates` | GitHub Task updates | December additions | Graduated. |
 | `global-find` | Global find | Chat | Graduated. |

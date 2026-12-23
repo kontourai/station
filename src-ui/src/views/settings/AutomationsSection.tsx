@@ -12,9 +12,10 @@ import {
   useAutomationEpisodes,
   useAutomationRules,
   useAutomationSources,
+  useEnableAutomationSource,
   useRetryAutomationEpisode,
 } from '@kontourai/station-sdk';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import {
   AutomationStepList,
   TeamRunDetails,
@@ -26,6 +27,7 @@ import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { errorText } from '../../utils/errorText';
 import './AutomationsSection.css';
 import { StatusChip } from '../../components/StatusChip';
+import { OutcomeChip } from '../../components/WriteOutcome';
 import {
   AUTOMATION_STREAM_REFRESH_MS,
   AutomationStreamRows,
@@ -57,8 +59,7 @@ type Read<T> = {
   refetch: () => unknown;
 };
 
-// A current host refuses with the setting; an older one with its preview.
-const SETTING_DISABLED = 'setting_disabled';
+// An older host refuses while its observations preview is off.
 const PREVIEW_DISABLED = 'feature_preview_disabled';
 
 function errorCode(error: unknown): string | undefined {
@@ -260,10 +261,28 @@ export function AutomationsSection() {
     }, AUTOMATION_STREAM_REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [newItems, refetchDeliveries]);
-  const offCode = reads
-    .map((read) => (read.isError ? errorCode(read.error) : undefined))
-    .find((code) => code === SETTING_DISABLED || code === PREVIEW_DISABLED);
-  const previewOff = offCode !== undefined;
+  const previewOff = reads.some(
+    (read) => read.isError && errorCode(read.error) === PREVIEW_DISABLED,
+  );
+  // A paused source (by the operator, or once when observations graduated)
+  // is turned back on here.
+  const enableSource = useEnableAutomationSource();
+  const [turnOnFailure, setTurnOnFailure] = useState<{
+    id: string;
+    said: string;
+  }>();
+  const turnOn = (source: AutomationSourceProjection) => {
+    const expectedFingerprint = sources.data?.configurationFingerprint;
+    if (!expectedFingerprint) return;
+    setTurnOnFailure(undefined);
+    enableSource.mutate(
+      { id: source.id, expectedFingerprint },
+      {
+        onError: (error) =>
+          setTurnOnFailure({ id: source.id, said: errorText(error) }),
+      },
+    );
+  };
 
   return (
     <SettingsSection
@@ -276,11 +295,7 @@ export function AutomationsSection() {
           <Empty
             variant="compact"
             label="GitHub automation observations are off"
-            description={
-              offCode === SETTING_DISABLED
-                ? 'Turn them on in Settings → Agent runs to see sources, rules and deliveries.'
-                : 'Turn them on in Feature previews to see sources, rules and deliveries.'
-            }
+            description="Turn them on in Feature previews to see sources, rules and deliveries."
           />
         ) : (
           <>
@@ -300,8 +315,28 @@ export function AutomationsSection() {
                       ? 'revoked'
                       : source.enabled
                         ? 'enabled'
-                        : 'disabled'}
+                        : 'paused'}
                   </StatusChip>
+                  {!source.enabled && source.revokedAt === undefined ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={
+                        enableSource.isPending &&
+                        enableSource.variables?.id === source.id
+                      }
+                      onClick={() => turnOn(source)}
+                    >
+                      Turn on
+                    </Button>
+                  ) : null}
+                  {turnOnFailure?.id === source.id ? (
+                    <OutcomeChip
+                      tone="negative"
+                      chip="Not turned on"
+                      hover={`It said: ${turnOnFailure.said}`}
+                    />
+                  ) : null}
                   {newItems ? (
                     <SourceStreams
                       source={source}

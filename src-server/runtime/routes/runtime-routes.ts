@@ -2201,7 +2201,6 @@ export function configureRuntimeRoutes(
   );
   const automationNewItemsSetting = composeGitHubNewItemsSetting(
     context.featurePreviews,
-    context.configLoader,
     isHostedTenantExecutionRequired(),
   );
   // Rules, and rules in steps, start Tasks only while the default-off

@@ -120,7 +120,6 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     // Work Station starts with nobody present; each off by default.
     'continueUnattendedAfterRestart',
     'coordinatorChat',
-    'githubAutomationObservations',
     'githubAutomationTasks',
     'isolatedGitHubRepairs',
     // Served on personal Stations only: `servedStationSettingKeys` drops each

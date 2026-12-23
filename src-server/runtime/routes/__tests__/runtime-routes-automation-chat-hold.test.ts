@@ -1,9 +1,7 @@
 /**
  * #5869: a chat an automation rule started is held, through the REAL
  * `configureRuntimeRoutes` composition: the routes see the hold reader built
- * from the orchestration event store, whatever the
- * `githubAutomationObservations` setting (which carries new item triggers)
- * says. The conversations, their
+ * from the orchestration event store. The conversations, their
  * lineage (a continuation Session), the Task room bindings, the verified
  * delegation and the rule's own start record are all written to a real
  * event store; nothing replaces its methods. The runtime HTTP credential
@@ -282,7 +280,6 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   async function compose(
-    previewOn: boolean,
     options: { taskStoreUnreadable?: boolean; peer?: boolean } = {},
   ) {
     const directory = makeTempDir('station-automation-hold-');
@@ -420,8 +417,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
       configLoader: {
         getProjectHomeDir: () => directory,
         loadAppConfig: () => ({}),
-        // New item triggers follow the GitHub automation observations setting.
-        readAppConfigSync: () => ({ githubAutomationObservations: previewOn }),
+        readAppConfigSync: () => ({}),
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
@@ -601,7 +597,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
       featurePreviews
         .graduated()
         .find((p) => p.id === 'github-automation-new-items')?.enabled,
-    ).toBe(previewOn);
+    ).toBe(true);
     const request = (path: string, body?: unknown, caller?: CallerName) =>
       app.request(
         path,
@@ -674,67 +670,58 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
       error: 'Current Station environment is unavailable',
     });
   };
-  const PREVIEW_STATES = [
-    ['on', true],
-    ['off', false],
-  ] as const;
+  test('Nothing copies that chat elsewhere, from any of its Sessions', async () => {
+    const { request, heldRead, readAssistantTurn, createTask } =
+      await compose();
+    for (const sessionId of [RULE, RULE_NEXT, HELPER])
+      expect(
+        await heldRead(
+          `/api/orchestration/sessions/${encodeURIComponent(sessionId)}/automation-hold`,
+        ),
+        sessionId,
+      ).toBe(true);
 
-  test.each(PREVIEW_STATES)(
-    'with the preview %s, nothing copies that chat elsewhere, from any of its Sessions',
-    async (_label, previewOn) => {
-      const { request, heldRead, readAssistantTurn, createTask } =
-        await compose(previewOn);
-      for (const sessionId of [RULE, RULE_NEXT, HELPER])
-        expect(
-          await heldRead(
-            `/api/orchestration/sessions/${encodeURIComponent(sessionId)}/automation-hold`,
-          ),
-          sessionId,
-        ).toBe(true);
+    const shaped = await request('/api/tasks', {
+      projectId: 'project-1',
+      title: 'From the chat',
+      shapingSource: { sessionId: RULE_NEXT, turnId: 'turn-1' },
+    });
+    await expectHeld(shaped, AUTOMATION_CHAT_HELD_MESSAGE, 'new Task');
+    expect(readAssistantTurn).not.toHaveBeenCalled();
+    expect(createTask).not.toHaveBeenCalled();
 
-      const shaped = await request('/api/tasks', {
-        projectId: 'project-1',
-        title: 'From the chat',
-        shapingSource: { sessionId: RULE_NEXT, turnId: 'turn-1' },
-      });
-      await expectHeld(shaped, AUTOMATION_CHAT_HELD_MESSAGE, 'new Task');
-      expect(readAssistantTurn).not.toHaveBeenCalled();
-      expect(createTask).not.toHaveBeenCalled();
+    const referenced = await request('/api/tasks/person-task/references', {
+      kind: 'turn',
+      sessionId: RULE,
+      turnId: 'turn-1',
+    });
+    expect(referenced.status).toBe(403);
+    expect(await readJson(referenced)).toMatchObject({
+      code: AUTOMATION_CHAT_HELD_CODE,
+    });
 
-      const referenced = await request('/api/tasks/person-task/references', {
-        kind: 'turn',
-        sessionId: RULE,
-        turnId: 'turn-1',
-      });
-      expect(referenced.status).toBe(403);
-      expect(await readJson(referenced)).toMatchObject({
-        code: AUTOMATION_CHAT_HELD_CODE,
-      });
+    const shared = await request('/api/shares', {
+      sessionId: RULE,
+      turnId: 'turn-1',
+    });
+    expect(shared.status).toBe(403);
+    expect(await readJson(shared)).toMatchObject({
+      code: AUTOMATION_CHAT_HELD_CODE,
+    });
 
-      const shared = await request('/api/shares', {
-        sessionId: RULE,
-        turnId: 'turn-1',
-      });
-      expect(shared.status).toBe(403);
-      expect(await readJson(shared)).toMatchObject({
-        code: AUTOMATION_CHAT_HELD_CODE,
-      });
-
-      const forked = await request(
-        `/agents/station/conversations/${RULE}/fork`,
-        { targetAgent: 'station' },
-      );
-      expect(forked.status).toBe(403);
-      expect(await readJson(forked)).toMatchObject({
-        code: CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
-      });
-    },
-  );
+    const forked = await request(`/agents/station/conversations/${RULE}/fork`, {
+      targetAgent: 'station',
+    });
+    expect(forked.status).toBe(403);
+    expect(await readJson(forked)).toMatchObject({
+      code: CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
+    });
+  });
 
   test("a person's Start of a rule's Task starts an ordinary chat, and a rule's chat stays held once its Task is gone", async () => {
     // The Task store answers `rule-task` as rule-created, and still both
     // Sessions are bound to it; only the start record differs.
-    const { request, heldRead } = await compose(true);
+    const { request, heldRead } = await compose();
     expect(
       await heldRead(
         `/api/orchestration/sessions/${PERSON_ON_RULE_TASK}/automation-hold`,
@@ -760,7 +747,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   test("an unreadable Task store leaves a person's own Task chat working, and the rule's chat held", async () => {
-    const { request, heldRead } = await compose(true, {
+    const { request, heldRead } = await compose({
       taskStoreUnreadable: true,
     });
     const hold = await request(
@@ -788,7 +775,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   test('a chat a rule started is held with no mark, and a marked chat no rule started is not', async () => {
-    const { request, heldRead, marks } = await compose(true);
+    const { request, heldRead, marks } = await compose();
     expect(marks.isMarked(RULE, RULE)).toBe(false);
     expect(
       await heldRead(`/api/orchestration/sessions/${RULE}/automation-hold`),
@@ -804,72 +791,69 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     await expectForkPastHold(quietFork);
   });
 
-  test.each(PREVIEW_STATES)(
-    "with the preview %s, another chat's Agent cannot read a held chat or find it in search; its own Agent, its delegate and a person can",
-    async (_label, previewOn) => {
-      const { request } = await compose(previewOn);
-      for (const id of [RULE, RULE_NEXT, HELPER])
-        for (const path of [
-          `/api/conversations/${encodeURIComponent(id)}/read`,
-          `/agents/station/conversations/${encodeURIComponent(id)}/messages`,
-        ])
-          await expectHeld(
-            await request(path, undefined, 'other'),
-            AUTOMATION_CHAT_HELD_READ_MESSAGE,
-            path,
-          );
-      // Admitted, and answered: an ordinary chat; the held chat's own Agent
-      // from either Session; the delegate reading its parent and the parent
-      // reading its delegate; and a person in the app.
-      for (const [id, caller] of [
-        [QUIET, 'other'],
-        [RULE, 'own'],
-        [RULE, 'next'],
-        [HELPER, 'own'],
-        [RULE, 'delegate'],
-        [RULE, undefined],
-        [HELPER, undefined],
-      ] as const) {
-        const read = await request(
-          `/api/conversations/${id}/read`,
-          undefined,
-          caller,
+  test("Another chat's Agent cannot read a held chat or find it in search; its own Agent, its delegate and a person can", async () => {
+    const { request } = await compose();
+    for (const id of [RULE, RULE_NEXT, HELPER])
+      for (const path of [
+        `/api/conversations/${encodeURIComponent(id)}/read`,
+        `/agents/station/conversations/${encodeURIComponent(id)}/messages`,
+      ])
+        await expectHeld(
+          await request(path, undefined, 'other'),
+          AUTOMATION_CHAT_HELD_READ_MESSAGE,
+          path,
         );
-        expect(read.status, `${id} ${caller}`).toBe(200);
-      }
-      // A caller who cannot read the chat gets the route's own answer.
-      const stranger = await request(
-        `/api/conversations/${RULE}/read`,
+    // Admitted, and answered: an ordinary chat; the held chat's own Agent
+    // from either Session; the delegate reading its parent and the parent
+    // reading its delegate; and a person in the app.
+    for (const [id, caller] of [
+      [QUIET, 'other'],
+      [RULE, 'own'],
+      [RULE, 'next'],
+      [HELPER, 'own'],
+      [RULE, 'delegate'],
+      [RULE, undefined],
+      [HELPER, undefined],
+    ] as const) {
+      const read = await request(
+        `/api/conversations/${id}/read`,
         undefined,
-        'stranger',
+        caller,
       );
-      expect(stranger.status).toBe(404);
-      expect(await stranger.text()).not.toContain(AUTOMATION_CHAT_HELD_CODE);
+      expect(read.status, `${id} ${caller}`).toBe(200);
+    }
+    // A caller who cannot read the chat gets the route's own answer.
+    const stranger = await request(
+      `/api/conversations/${RULE}/read`,
+      undefined,
+      'stranger',
+    );
+    expect(stranger.status).toBe(404);
+    expect(await stranger.text()).not.toContain(AUTOMATION_CHAT_HELD_CODE);
 
-      const titles = async (caller: CallerName) => {
-        const response = await request(
-          '/api/conversations/work/search?query=widget',
-          undefined,
-          caller,
-        );
-        expect(response.status).toBe(200);
-        return (
-          (await readJson(response)) as {
-            data: { results: { conversationId: string }[] };
-          }
-        ).data.results.map((row) => row.conversationId);
-      };
-      const found = await titles('other');
-      expect(found).toContain(QUIET);
-      expect(found).toContain(PERSON);
-      expect(found).not.toContain(RULE);
-      expect(await titles('own')).toContain(RULE);
-      expect(await titles('delegate')).toContain(RULE);
-    },
-  );
+    const titles = async (caller: CallerName) => {
+      const response = await request(
+        '/api/conversations/work/search?query=widget',
+        undefined,
+        caller,
+      );
+      expect(response.status).toBe(200);
+      return (
+        (await readJson(response)) as {
+          data: { results: { conversationId: string }[] };
+        }
+      ).data.results.map((row) => row.conversationId);
+    };
+    const found = await titles('other');
+    expect(found).toContain(QUIET);
+    expect(found).toContain(PERSON);
+    expect(found).not.toContain(RULE);
+    expect(await titles('own')).toContain(RULE);
+    expect(await titles('delegate')).toContain(RULE);
+  });
 
   test('a request a paired Station forwarded is not admitted as a person to a held chat', async () => {
-    const { request } = await compose(true);
+    const { request } = await compose();
     await expectHeld(
       await request(`/api/conversations/${RULE}/read`, undefined, 'peer'),
       AUTOMATION_CHAT_HELD_READ_MESSAGE,
@@ -884,7 +868,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   test("another chat's Agent gets no hit from a held chat in message search and opens no page of it", async () => {
-    const { request } = await compose(false);
+    const { request } = await compose();
     const sessionsFound = async (caller?: CallerName) => {
       const response = await request(
         '/api/search',
@@ -935,38 +919,35 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     });
   });
 
-  test.each(PREVIEW_STATES)(
-    "with the preview %s, another chat's Agent reads no held chat's Task basis",
-    async (_label, previewOn) => {
-      const { request } = await compose(previewOn);
-      const basis = (caller?: CallerName) =>
-        request('/api/tasks/person-task/basis', undefined, caller);
-      await expectHeld(
-        await basis('other'),
-        AUTOMATION_CHAT_HELD_READ_MESSAGE,
-        'Task basis',
-      );
-      for (const caller of ['own', 'delegate', undefined] as const) {
-        const read = await basis(caller);
-        expect(read.status, String(caller)).toBe(200);
-        expect(await readJson(read)).toMatchObject({
-          success: true,
-          data: { taskId: 'person-task' },
-        });
-      }
-      // A caller who cannot read the contributing Session gets the route's
-      // own answer.
-      const stranger = await basis('stranger');
-      expect(stranger.status).toBe(503);
-      expect(await stranger.text()).not.toContain(AUTOMATION_CHAT_HELD_CODE);
-      // A basis built from an ordinary chat is read.
-      basisSession.current = QUIET;
-      expect((await basis('other')).status).toBe(200);
-    },
-  );
+  test("Another chat's Agent reads no held chat's Task basis", async () => {
+    const { request } = await compose();
+    const basis = (caller?: CallerName) =>
+      request('/api/tasks/person-task/basis', undefined, caller);
+    await expectHeld(
+      await basis('other'),
+      AUTOMATION_CHAT_HELD_READ_MESSAGE,
+      'Task basis',
+    );
+    for (const caller of ['own', 'delegate', undefined] as const) {
+      const read = await basis(caller);
+      expect(read.status, String(caller)).toBe(200);
+      expect(await readJson(read)).toMatchObject({
+        success: true,
+        data: { taskId: 'person-task' },
+      });
+    }
+    // A caller who cannot read the contributing Session gets the route's
+    // own answer.
+    const stranger = await basis('stranger');
+    expect(stranger.status).toBe(503);
+    expect(await stranger.text()).not.toContain(AUTOMATION_CHAT_HELD_CODE);
+    // A basis built from an ordinary chat is read.
+    basisSession.current = QUIET;
+    expect((await basis('other')).status).toBe(200);
+  });
 
   test("another chat's Agent reads no held chat's events, digest or answer basis", async () => {
-    const { request } = await compose(false);
+    const { request } = await compose();
     const reads = (sessionId: string) => [
       `/api/orchestration/sessions/${encodeURIComponent(sessionId)}`,
       `/api/orchestration/sessions/${encodeURIComponent(sessionId)}/event-page`,
@@ -1011,7 +992,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   test("another chat's Agent sends a held chat no work; the held chat's Agent sends work only within its chat and delegates", async () => {
-    const { request } = await compose(false);
+    const { request } = await compose();
     const send = (sessionId: string, caller?: CallerName) =>
       request(
         '/api/orchestration/session-control/send',
@@ -1137,7 +1118,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   test('a held chat is not continued on another Station, through the composed handoff route', async () => {
-    const { request } = await compose(true, { peer: true });
+    const { request } = await compose({ peer: true });
     const handoff = (conversationId: string) =>
       request('/api/environments/peers/peer-1/conversation-handoffs', {
         idempotencyKey: `handoff-${conversationId}`,
@@ -1158,7 +1139,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   test("another chat's Agent does not wait on a held chat; its own Agent and its delegate do", async () => {
-    const { request } = await compose(true);
+    const { request } = await compose();
     const wait = (caller: CallerName) =>
       request(
         `/api/orchestration/session-control/${RULE}/wait?until=turn-settled&timeoutMs=1`,
@@ -1185,7 +1166,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   test("a held chat's Agent renames no other conversation; another chat's Agent still may", async () => {
-    const { request } = await compose(true);
+    const { request } = await compose();
     const rename = (caller: CallerName) =>
       request(
         `/api/conversations/${NOTE}/agent-title`,
@@ -1203,7 +1184,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   test("a held chat's Agent deletes no other conversation; another chat's Agent is not refused for the hold", async () => {
-    const { remove } = await compose(true);
+    const { remove } = await compose();
     const path = `/agents/station/conversations/${NOTE}`;
     await expectHeld(
       await remove(path, 'own'),
@@ -1216,7 +1197,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   test("a paired Station that cannot read a held chat gets the route's own answer, not the hold", async () => {
-    const { request } = await compose(true);
+    const { request } = await compose();
     // It can read it: refused for the hold.
     await expectHeld(
       await request(`/api/conversations/${RULE}/read`, undefined, 'peer'),
@@ -1234,7 +1215,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   test("interrupt_session refuses another chat's Agent on a held chat, and a held chat's Agent outside its own", async () => {
-    const { request } = await compose(true);
+    const { request } = await compose();
     const interrupt = (sessionId: string, caller: CallerName) =>
       request(
         '/api/orchestration/session-control/interrupt',

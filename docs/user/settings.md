@@ -1132,10 +1132,6 @@ home folder would let it change access to everything there.
 off, and only the Station operator can change it. A saved on choice for a
 former preview turned its setting on.
 
-- **GitHub automation observations** watches configured GitHub automation
-  sources for workflow runs, and for new issues and pull requests where a rule
-  watches them. It uses GitHub API requests and starts no agents. Turning it
-  off stops new observations; history stays.
 - **GitHub automation Tasks** lets explicitly granted, live rules start Tasks,
   including rules that run in steps and wait for your answer between them.
   Each start can spend model tokens under the rule's budget. Turning it off
@@ -1311,8 +1307,13 @@ device separately. Relay invitations open a separate setup in **Computers**.
 
 ## GitHub automations
 
-With **GitHub automation observations** on, this section lists the Automation
-sources, rules, open episodes and recent deliveries. Each count is the number
+This section lists the Automation sources, rules, open episodes and recent
+deliveries. A paused source shows **Turn on**. Station watches each source
+that is on, for workflow runs and for new issues and pull requests where a
+rule watches them, using GitHub API requests; it starts no agents by itself.
+When observations stopped being a Feature preview, Station paused each
+source once unless the preview had been on, so the update started watching no
+repository. Each count is the number
 of rows listed under it. A delivery held by a limit shows `suppressed` with the
 reason. An exhausted episode offers **Retry episode**, which allows exactly one
 more attempt under the rule as it is now.
@@ -1328,8 +1329,7 @@ to create or edit a rule.
 ### Try new-issue triage on Station
 
 To review existing issues, use [Import issue](getting-started.md#bring-an-issue-into-your-backlog).
-For new arrivals, enable **GitHub automation observations** and **GitHub
-new issue and pull request triggers**. Use a GitHub polling source for
+For new arrivals, use a GitHub polling source for
 `kontourai/station` with issue read access. Its grants must allow
 `dispatch-task` for the Project and Agent in the rule.
 

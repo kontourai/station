@@ -545,11 +545,6 @@
       "default": false,
       "description": "Let people make one chat their personal agent, woken when their work needs them. Default off."
     },
-    "githubAutomationObservations": {
-      "type": "boolean",
-      "default": false,
-      "description": "Observe configured GitHub automation sources, including new issues and pull requests, without starting agents. Default off."
-    },
     "githubAutomationTasks": {
       "type": "boolean",
       "default": false,

@@ -8929,11 +8929,9 @@ No payload, instructions, secret or delivery GUID is returned. A `limit` outside
 refused with 400 rather than clamped, an unavailable ledger answers 503 with
 `code: "policy_unavailable"`, and hosted mode answers 404. The route
 ([source](../../src-server/routes/operations/automations.ts)) needs the
-`access:manage` pairing scope and the default-off `githubAutomationObservations`
-setting. While it is off the route returns 404 with `setting_disabled`,
-`setting` and `settingsPath`, before opening the ledger (an older Station
-answers `feature_preview_disabled` for its `github-automation-observations`
-preview). The `polls` projection
+`access:manage` pairing scope. An older Station answers 404
+`feature_preview_disabled` while its `github-automation-observations` preview
+is off, before opening the ledger. The `polls` projection
 reports last-poll time, cursor and coverage/failure outcome; `partial` means the
 GitHub page omitted additional runs and did not advance the cursor. Each
 stream's `nextDueAt` is worked out when the record is read, from the last look
@@ -8981,8 +8979,8 @@ A missing proof returns 403.
 | `POST /automations/sources/:target/streams/:stream/reset` | Starts a stopped new item stream (`issue` or `pull_request`, last reason `invalid_cursor` or `repository_changed`) again from now: its next look takes a new baseline, so items opened while it was stopped never start runs. Needs the `githubAutomationObservations` setting; 400 for another stream, 404 `automation_not_found` for an unknown or non-poll source, 409 `automation_stream_not_stopped` for a stream that has not stopped. |
 | `POST /automations/runs/:runId/answer` | `{waitId, choiceId}`: a person's choice at a stepped run's open question, naming that question's wait (needs the `githubAutomationTasks` setting); `{runId, waitId, stepIndex, choiceId, next}`. |
 
-Everything except disable and delete also needs the
-`githubAutomationObservations` setting (404 `setting_disabled` otherwise). A missing source, rule or episode
+On an older Station, everything except disable and delete also needs its
+observations preview (404 `feature_preview_disabled` otherwise). A missing source, rule or episode
 answers 404 `automation_not_found`; a stale fingerprint or invalid change 409
 `invalid_automation`; an unreadable policy 503 `policy_unavailable`. A retry
 refusal answers 409 with `not-exhausted`, `indeterminate`, `active`,

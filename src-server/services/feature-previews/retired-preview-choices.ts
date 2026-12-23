@@ -69,11 +69,6 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
     absorbs: ['project-supervision'],
   },
   {
-    previewId: 'github-automation-observations',
-    settingKey: 'githubAutomationObservations',
-    absorbs: ['github-automation-new-items'],
-  },
-  {
     previewId: 'github-automation-actions',
     settingKey: 'githubAutomationTasks',
     absorbs: ['automation-steps'],

@@ -334,7 +334,6 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // through `BooleanSettingSwitch` (`=== true`) — absent is off.
         'continueUnattendedAfterRestart',
         'coordinatorChat',
-        'githubAutomationObservations',
         'githubAutomationTasks',
         'isolatedGitHubRepairs',
         // Retired Feature Previews that became settings (2026-12-21): each

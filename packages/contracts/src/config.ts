@@ -410,17 +410,6 @@ export interface AppConfig {
    */
   coordinatorChat?: boolean;
   /**
-   * Observe configured GitHub automation sources (workflow runs, and new
-   * issues and pull requests for rules that watch them) without starting
-   * agents. **Default off**: polling uses GitHub API requests on its own.
-   * Off stops new observation effects and discards in-flight results;
-   * history stays. Replaced the `github-automation-observations` and
-   * `github-automation-new-items` Feature Previews; a saved on choice for
-   * observations is carried here once at startup. Only the Station operator
-   * can change it.
-   */
-  githubAutomationObservations?: boolean;
-  /**
    * Let explicitly granted, live GitHub automation rules start Tasks,
    * including rules that run in steps and wait for a person between them.
    * **Default off**: each start spends model tokens with nobody present.

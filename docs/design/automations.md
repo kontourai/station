@@ -38,15 +38,19 @@ Status: **proposal.** It extends the existing
 event sources feed rules, rules start actions, and episodes and grants bound
 what an action may do.
 
-## Observe-only GitHub preview
+## Observing GitHub
 
-Enable **GitHub automation observations** in **Settings → Advanced → Feature
-previews** on a personal Station. Hosted mode does not offer these observations.
-The observation preview makes GitHub API requests but invokes no model,
-creates no Task and publishes no branch. The separately enabled actions preview
-can dispatch explicitly granted matching rules into bounded Tasks. Sources and rules
-remain operator-managed private configuration; enabling the preview alone does
-not configure a source or grant an action.
+A personal Station observes each enabled source; hosted mode does not offer
+observations. Observing makes GitHub API requests but invokes no model,
+creates no Task and publishes no branch. The separate, default-off **GitHub
+automation Tasks** setting lets explicitly granted matching rules dispatch
+bounded Tasks. Sources and rules remain operator-managed private
+configuration, and a source is created disabled.
+
+Observations graduated from their preview on 2026-12-21. A home whose saved
+preview choice was not on paused each enabled source once at startup, before
+any poll, so the update started observing no repository the operator had held
+back.
 
 The runtime reads its own Station home's `security/automations.json`, validates
 both source grants and every rule that is not `off`, and polls on the existing
@@ -86,12 +90,10 @@ Signed push ingress and automatic publication remain separate.
 
 ### New issues and pull requests
 
-Enable **GitHub new issue and pull request triggers** alongside **GitHub
-automation observations**. Rule creation, edits and proposals for these types
-return `feature_preview_disabled` while the new preview is off. **GitHub
-automation Tasks** is also required to start a Task. Pending item intents are
-held while the new preview is off and are subject to the usual authority and
-freshness checks when it returns.
+New issue and pull request triggers work wherever observations do. An older
+Station refuses rule creation, edits and proposals for these types with
+`feature_preview_disabled` while its new item preview is off. **GitHub
+automation Tasks** is also required to start a Task.
 
 Each enabled source polls the event types used by its `observe` or `live`
 rules. Workflow rules still use their pinned workflow run endpoints when
