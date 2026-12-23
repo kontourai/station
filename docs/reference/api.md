@@ -682,9 +682,10 @@ schedules, a knowledge library stored inside the Project's folder, and any
 other file there. It also counts the running chats Delete stops and what it
 keeps: Tasks, chats, agents, automations, and the names of registered
 knowledge libraries. `channels` counts the channel messages Delete removes, how
-many of them other people wrote, the chats of agents that were asked in a
-channel (they stay), and the people who lose access. It names copies on other
-Stations, which can't be deleted from here. Documents of a category kept in a
+many of them other people wrote, the chats that began when an agent was asked
+in a channel (they stay, and are part of the chat count), and the people who
+lose access. It names copies on other Stations, which can't be deleted from
+here. Documents of a category kept in a
 repository or a chosen folder stay and are not counted. A count that can't be
 read is `null`, never 0. The Task count includes records saved with the Project's
 ID or slug. If a slug matches another Project's ID, the ID takes precedence.

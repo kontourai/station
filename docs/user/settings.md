@@ -377,8 +377,9 @@ always offered:
     Project skills, schedules with their history, saved views, and the
     messages in the Project's channels, also those other people wrote.
   - Stays: Tasks, chats, agents, registered knowledge libraries, the checkout,
-    pushed branches and pull requests. Find the Tasks with Search. A copy of
-    the channels on another Station also stays there.
+    pushed branches and pull requests. Find the Tasks with Search. A chat that
+    began when an agent was asked in a channel keeps what was said there. A
+    copy of the channels on another Station also stays there.
   - Stops: running chats, and other people's access to the Project.
 
   If a chat is still running after 10 seconds, Station keeps the Project and

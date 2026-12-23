@@ -101,7 +101,10 @@ export type ProjectDeletionCount = number | null;
 export interface ProjectDeletionChannels {
   readonly messages: number;
   readonly byOtherPeople: number;
-  /** Chats with agents asked in a channel. They stay, with what they were told. */
+  /**
+   * Chats that began when an agent was asked in a channel. They stay, with what
+   * they were told, and are part of `keeps.sessions`.
+   */
   readonly agentChats: number;
   /** Copies on other Stations, which can't be deleted from here. */
   readonly copies: readonly {
@@ -199,6 +202,9 @@ export function describeProjectDeletion(
       ? []
       : [{ count, label: count === 1 ? one : many, ...(note && { note }) }];
   const libraries = keeps.knowledgeLibraries;
+  // Part of the chats, so they only get a line when that count can't hold them.
+  const fromChannels = channels?.agentChats ?? 0;
+  const included = keeps.sessions !== null && fromChannels <= keeps.sessions;
   return {
     gone: [
       ...line(removes.knowledgeDocuments, 'knowledge document'),
@@ -227,13 +233,22 @@ export function describeProjectDeletion(
     ],
     stays: [
       ...line(keeps.tasks, 'Task', 'Tasks', 'Find them with Search'),
-      ...line(keeps.sessions, 'chat'),
       ...line(
-        channels?.agentChats,
-        'chat with an agent that was asked in a channel',
-        'chats with agents that were asked in a channel',
-        'With what they were told, also from other people',
+        keeps.sessions,
+        'chat',
+        'chats',
+        included && fromChannels
+          ? `Including ${fromChannels} from channels, with what was said there`
+          : undefined,
       ),
+      ...(included
+        ? []
+        : line(
+            fromChannels,
+            'chat from a channel',
+            'chats from channels',
+            'With what was said there',
+          )),
       ...(channels?.copies ?? []).map(({ station, goesOn }) => {
         const where = station ?? 'another Station';
         return {

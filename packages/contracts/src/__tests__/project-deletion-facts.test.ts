@@ -60,8 +60,8 @@ test('the most precious goes first, and an unknown count stays an unknown count'
     { count: null, label: 'chats' },
     {
       count: 3,
-      label: 'chats with agents that were asked in a channel',
-      note: 'With what they were told, also from other people',
+      label: 'chats from channels',
+      note: 'With what was said there',
     },
     { label: 'The channels stay on Studio and go on there' },
     {
@@ -76,6 +76,37 @@ test('the most precious goes first, and an unknown count stays an unknown count'
     [1, 'automation'],
   ]);
   expect(projectDeletionHasContent(facts)).toBe(true);
+});
+
+test('chats from channels are part of the chats, not counted again', () => {
+  const chats = (sessions: number, agentChats: number) =>
+    describeProjectDeletion({
+      ...empty,
+      keeps: { tasks: 0, sessions },
+      channels: {
+        messages: 0,
+        byOtherPeople: 0,
+        agentChats,
+        copies: [],
+        losingAccess: 0,
+      },
+    }).stays.slice(0, -1);
+  expect(chats(9, 3)).toEqual([
+    {
+      count: 9,
+      label: 'chats',
+      note: 'Including 3 from channels, with what was said there',
+    },
+  ]);
+  expect(chats(9, 0)).toEqual([{ count: 9, label: 'chats' }]);
+  // More than the Project's chats: they can't all be among them.
+  expect(chats(0, 1)).toEqual([
+    {
+      count: 1,
+      label: 'chat from a channel',
+      note: 'With what was said there',
+    },
+  ]);
 });
 
 test('something unknown counts as content', () => {
