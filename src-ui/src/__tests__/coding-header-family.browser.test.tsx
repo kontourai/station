@@ -720,6 +720,9 @@ test('the phone picker names the pane on screen, switches panes from its sheet a
       ['Add tool', null],
     ]);
     // Each row is a 44px target, one above the other, in the sheet's type.
+    // Measured once the sheet's open motion ends: mid-motion its transform
+    // scales every row a hair under its laid-out height.
+    await settle(page);
     const geometry = await rows.getByRole('button').evaluateAll((buttons) =>
       buttons.map((button) => {
         const rect = button.getBoundingClientRect();
@@ -737,7 +740,6 @@ test('the phone picker names the pane on screen, switches panes from its sheet a
       expect(row.size).toBe('18px');
       expect(row.clipped).toBe(false);
     }
-    await settle(page);
     await capturePng(page, 'tools-sheet-390');
     // A row switches the pane; the picker and the title then name it.
     await rows.getByRole('button', { name: 'Files', exact: true }).click();
