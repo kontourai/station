@@ -138,8 +138,8 @@ function createRequestFingerprint(request: Record<string, unknown>): string {
 }
 
 export class SchedulerJobNotFoundError extends Error {
-  constructor(name: string) {
-    super(`Job '${name}' not found`);
+  constructor(name: string, message = `Job '${name}' not found`) {
+    super(message);
     this.name = 'SchedulerJobNotFoundError';
   }
 }
@@ -319,10 +319,12 @@ export interface ScheduledProjectRunner {
 
 /** #5069: one read per claim of which Projects hold their schedules. */
 export interface ScheduledProjectHold {
-  /** Ids of Projects whose jobs must not be claimed now. */
-  heldProjectIds(): ReadonlySet<string>;
-  /** Slugs of the same Projects, for automations that start a chat in one. */
-  heldProjectSlugs(): ReadonlySet<string>;
+  /** One catalog read per claim or list, including chat workspace holds. */
+  snapshot(): {
+    ids: ReadonlySet<string>;
+    heldIds: ReadonlySet<string>;
+    heldSlugs: ReadonlySet<string>;
+  };
   /** Whether a Project with this id exists on this Station. */
   projectExists(projectId: string): boolean;
   /**
@@ -330,6 +332,25 @@ export interface ScheduledProjectHold {
    * Absent: they may. Off holds every Project job.
    */
   projectRunsEnabled?(): boolean;
+}
+
+/** Project schedules use the same decision for claiming work and displaying it. */
+function projectScheduleHolds(hold: ScheduledProjectHold) {
+  try {
+    const { ids, heldIds, heldSlugs } = hold.snapshot();
+    const enabled = hold.projectRunsEnabled?.() ?? true;
+    return {
+      reason(id: string): SchedulerJob['projectHold'] {
+        if (!ids.has(id)) return 'unavailable';
+        if (!enabled) return 'preview-off';
+        return heldIds.has(id) ? 'paused-or-archived' : undefined;
+      },
+      holdsWorkspace: (slug: string) => heldSlugs.has(slug),
+    };
+  } catch {
+    // An unreadable catalog holds Project work. Other jobs remain usable.
+    return { reason: () => 'unavailable' as const, holdsWorkspace: () => true };
+  }
 }
 
 export interface BuiltinSchedulerOptions {
@@ -1155,32 +1176,14 @@ export class BuiltinScheduler implements ISchedulerProvider {
     const hold = this.options.projectHold;
     const refused = this.options.jobRefusal;
     if (!hold) return refused && ((job) => refused(job) !== undefined);
-    let ids: ReadonlySet<string>;
-    let slugs: ReadonlySet<string>;
-    let runsEnabled: boolean;
-    try {
-      ids = hold.heldProjectIds();
-      slugs = hold.heldProjectSlugs();
-      runsEnabled = hold.projectRunsEnabled?.() ?? true;
-    } catch {
-      // Unknown Project state holds Project work rather than running it.
-      return (job) =>
-        refused?.(job) !== undefined ||
-        Boolean(job.projectId) ||
-        (job.target?.kind === 'dedicated' && Boolean(job.target.workspace));
-    }
+    const projects = projectScheduleHolds(hold);
     return (job) => {
       if (refused?.(job) !== undefined) return true;
-      if (job.projectId)
-        return (
-          !runsEnabled ||
-          ids.has(job.projectId) ||
-          !hold.projectExists(job.projectId)
-        );
+      if (job.projectId) return projects.reason(job.projectId) !== undefined;
       return (
         job.target?.kind === 'dedicated' &&
         job.target.workspace?.kind === 'project' &&
-        slugs.has(job.target.workspace.projectSlug)
+        projects.holdsWorkspace(job.target.workspace.projectSlug)
       );
     };
   }
@@ -2072,7 +2075,14 @@ export class BuiltinScheduler implements ISchedulerProvider {
   }
 
   async listJobs(): Promise<SchedulerJob[]> {
+    const hold = this.options.projectHold;
+    let projectHolds: ReturnType<typeof projectScheduleHolds> | undefined;
     return this.requireRead(this.ledger.listViews()).map((job) => {
+      if (job.projectId && hold) {
+        projectHolds ??= projectScheduleHolds(hold);
+        const projectHold = projectHolds.reason(job.projectId);
+        if (projectHold) return { ...job, projectHold, nextRun: undefined };
+      }
       if (!job.monitor || !job.unattendedPrincipal) return job;
       const accounting = this.ledger.readMonitorAccounting({
         monitorId: job.unattendedPrincipal.jobId,
@@ -2096,6 +2106,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
           consumedTokens: accounting.value.consumedTokens,
           consumedRuntimeMs: accounting.value.consumedRuntimeMs,
           usageKnown: accounting.value.usageKnown,
+          needsResolution: accounting.value.needsResolution || undefined,
         },
       };
     });
@@ -2567,16 +2578,21 @@ export class BuiltinScheduler implements ISchedulerProvider {
   }
 
   /** Explicit monitor recovery; generic edit/enable may never revive terminal state. */
-  async restartMonitor(target: string): Promise<string> {
-    const jobs = this.ledger.list();
-    if (jobs.kind === 'unavailable') throw storageError(jobs);
-    const job = jobs.value.find((candidate) => candidate.name === target);
-    if (!job) throw new Error(`Job '${target}' not found`);
-    if (!job.monitor) throw new Error(`Job '${target}' has no monitor`);
+  async restartMonitor(
+    target: string,
+    expectedJobId?: string,
+  ): Promise<string> {
     const view = this.requireRead(this.ledger.listViews()).find(
       (candidate) => candidate.name === target,
     );
-    if (!view?.unattendedPrincipal)
+    if (
+      !view ||
+      (expectedJobId !== undefined &&
+        view.unattendedPrincipal?.jobId !== expectedJobId)
+    )
+      throw new SchedulerJobNotFoundError(target);
+    if (!view.monitor) throw new Error(`Job '${target}' has no monitor`);
+    if (!view.unattendedPrincipal)
       throw new Error(`Job '${target}' is unavailable for monitor restart`);
     const updated = this.ledger.resetMonitorAndUpdateJob({
       name: target,
@@ -2586,8 +2602,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
     });
     if (updated.kind === 'unavailable') throw storageError(updated);
     if (updated.kind === 'not-found')
-      throw new Error(`Job '${target}' not found`);
-    if (updated.kind === 'busy') throw new Error(monitorBusyMessage(target));
+      throw new SchedulerJobNotFoundError(target);
+    if (updated.kind === 'busy')
+      throw new SchedulerJobConflictError(target, monitorBusyMessage(target));
     this.broadcast({
       event: 'monitor.restarted',
       job: target,
@@ -2605,17 +2622,23 @@ export class BuiltinScheduler implements ISchedulerProvider {
   async resolveIndeterminateMonitor(
     target: string,
     input: { triggerId: string; action: 'resolve' },
+    expectedJobId?: string,
   ): Promise<string> {
     const view = this.requireRead(this.ledger.listViews()).find(
       (candidate) => candidate.name === target,
     );
+    if (
+      expectedJobId !== undefined &&
+      view?.unattendedPrincipal?.jobId !== expectedJobId
+    )
+      throw new SchedulerJobNotFoundError(target);
     if (!view?.monitor || !view.unattendedPrincipal)
       throw new Error(`Job '${target}' has no monitor`);
     const trigger = this.requireRead(
       this.ledger.monitorTrigger(input.triggerId),
     );
     if (!trigger || trigger.monitorId !== view.unattendedPrincipal.jobId)
-      throw new Error('Monitor resolution trigger is not owned by this job');
+      throw new SchedulerJobNotFoundError(target, 'Monitor trigger not found');
     if (!this.options.readMonitorTerminals)
       throw new Error('Monitor Task evidence is unavailable');
     const terminal = (await this.options.readMonitorTerminals([trigger])).find(
@@ -2629,7 +2652,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
       terminal.usage.tokens === undefined ||
       terminal.usage.runtimeMs === undefined
     )
-      throw new Error('Monitor Task has no authoritative terminal usage yet');
+      throw new SchedulerJobConflictError(
+        target,
+        'Monitor Task has no authoritative terminal usage yet',
+      );
     const resolved = this.ledger.resolveIndeterminateMonitor({
       monitorId: view.unattendedPrincipal.jobId,
       ownerId: 'personal',
@@ -2651,8 +2677,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
     });
     if (resolved.kind === 'unavailable') throw storageError(resolved);
     if (resolved.kind !== 'applied')
-      throw new Error(
-        'Monitor resolution does not match its exact Task receipt',
+      throw new SchedulerJobConflictError(
+        target,
+        'Monitor usage is already settled or does not match its exact Task receipt',
       );
     this.options.onMonitorTerminal?.(input.triggerId);
     this.broadcast({

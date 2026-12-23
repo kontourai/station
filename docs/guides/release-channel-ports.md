@@ -3,6 +3,9 @@
 Station channels are separate local runtimes. Their homes, launchers, install
 roots, and loopback ports are deliberately distinct so a stable session can
 remain live while Nightly or a development worktree runs beside it.
+Nightly's separate launcher and app are due to retire; see
+[Nightly is a channel](../decisions/nightly-is-a-channel.md). The table shows
+what applies until then.
 The table describes configured identities, not a receipt that every platform
 has been installed together or published. Mobile clients use their package
 identity and connect to a selected server; they do not host these local listeners.

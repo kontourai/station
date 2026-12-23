@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-23T03:17:51Z | nightly-npm | 0.13.0-nightly.20261223.51232767726 | `699b1fe` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51232767726) |
 | 2026-12-22T22:39:44Z | nightly-npm | 0.13.0-nightly.20261222.51186375134 | `af981b9` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51186375134) |
 | 2026-12-22T17:26:48Z | nightly-npm | 0.13.0-nightly.20261222.51120196131 | `ea3adc4` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51120196131) |
 | 2026-12-22T04:51:36Z | nightly-desktop | 0.2.0-nightly.20261222 | `eec52f1` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50948579470) |
@@ -702,6 +703,36 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-23T03:17:51Z · nightly-npm · 0.13.0-nightly.20261223.51232767726
+
+- Ship SHA: `699b1fe6db6ec7305596cf92f749cafdba32c9a5`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261223.51232767726 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `af981b9` ([full sha](https://github.com/kontourai/station/commit/af981b9186527945fae1c459e2da42a43ad75bee)):
+
+**Features**
+
+- [#6888](https://github.com/kontourai/station/pull/6888) feat(voice): choose where dictation goes and set it up from the microphone
+
+**Fixes**
+
+- [#6938](https://github.com/kontourai/station/pull/6938) fix(chat): let a held chat row select on Android and keep a closed chat closed on Back
+- [#6941](https://github.com/kontourai/station/pull/6941) fix(fieldwork-review): explain a review saved by a newer Fieldwork
+- [#6928](https://github.com/kontourai/station/pull/6928) fix(cli): install the Linux service on Ubuntu 24.04 and newer
+- [#6891](https://github.com/kontourai/station/pull/6891) fix(projects): offer New channel only to members who can edit
+- [#6934](https://github.com/kontourai/station/pull/6934) fix(ui): keep Android's selection toolbar after a handle drag, and stop a stale dock bar over the chat
+- [#6901](https://github.com/kontourai/station/pull/6901) fix(chat): keep the goal editor open after a refused save and Back on the working chat
+- [#6742](https://github.com/kontourai/station/pull/6742) fix(evidence): bind Flow decisions to the right Session and readiness run
+- [#6933](https://github.com/kontourai/station/pull/6933) fix(deps): update sanitize-html to 2.18.2
+- [#6930](https://github.com/kontourai/station/pull/6930) fix(test): repair the checks that keep Main: Qualification red
+- [#6847](https://github.com/kontourai/station/pull/6847) fix(ui): fit a failed Apps read in the collapsed sidebar and say why Settings can't load
+- [#6734](https://github.com/kontourai/station/pull/6734) fix(notifications): protect snooze and keep replies and recovery actions usable
+- [#6931](https://github.com/kontourai/station/pull/6931) fix(chat): never suggest the assistant's own words as your next prompt
 
 ## 2026-12-22T22:39:44Z · nightly-npm · 0.13.0-nightly.20261222.51186375134
 
