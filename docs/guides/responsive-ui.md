@@ -260,6 +260,13 @@ workspace. A full phone dock leaves those rows visible. On a short touch
 screen, the open dock covers the toolbar and can use the rows' space while
 the keyboard is open. See [offline reading](../design/offline-outbound-queue.md).
 
+An open Project room gives up the height of any row that appears above it and
+takes it back when the row leaves, so its message box stays whole above the
+dock. Opening, dragging or closing the dock does not resize the room. A page
+that places itself by measuring its own position uses `watchSpaceAbove` in
+[`space-above.ts`](../../src-ui/src/lib/space-above.ts): it reports rows above
+the page and never the dock.
+
 The top edge of a phone dock is a grab band: a solid full-width strip
 (`--dock-grip-band`, 8px) with the grip centred in it, there at every size, at
 rest and during a drag, and tinted with the brand colour while dragged or
