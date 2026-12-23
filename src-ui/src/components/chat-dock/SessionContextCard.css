@@ -613,3 +613,14 @@ button.session-context-card__line {
   ) {
   margin-block: var(--k-space-3) var(--k-space-2);
 }
+
+/* The card's own rows (Station tools, the worktree) share Setup's left edge
+   with the rows above them: their 8px inset moves outside that edge, so the
+   text lines up and a hover fill still has room around it. */
+.session-context-card:has(> [data-chat-details-section])
+  .session-context-card__rows
+  > li
+  > :is(.session-context-card__static, .session-context-card__action) {
+  margin-inline: calc(-1 * var(--k-space-2));
+  inline-size: calc(100% + 2 * var(--k-space-2));
+}
