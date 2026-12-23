@@ -259,6 +259,50 @@ describe('WorkspacePaneAvailabilityList', () => {
     ).toBe(true);
   });
 
+  test('a pane someone turned off says so with its reason showing, and offers the layout switch only when there is one', () => {
+    const off = {
+      state: 'not-configured' as const,
+      reason: {
+        code: 'distribution-disabled' as const,
+        source: 'distribution-policy' as const,
+      },
+      action: { type: 'setup' as const, code: 'enable-distribution' as const },
+    };
+    const fromLayout = { ...entry('Notes', off), layoutName: 'Stack Parity' };
+    const onAction = vi.fn(() => 'Opening Browse layouts.');
+    const props = { onSelect: vi.fn(), onAction, canExecuteAction: () => true };
+    const { rerender } = render(
+      <WorkspacePaneAvailabilityList entries={[fromLayout]} {...props} />,
+    );
+    expect(screen.queryByText('Setup needed')).toBeNull();
+    const badge = screen.getByRole('button', { name: 'Notes Turned off' });
+    expect(badge.getAttribute('aria-expanded')).toBe('true');
+    const reason = screen.getByText('Its layout, Stack Parity, is turned off.');
+    expect(reason.closest('[hidden]')).toBeNull();
+    fireEvent.click(badge);
+    expect(reason.closest('[hidden]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on its layout' }));
+    expect(onAction).toHaveBeenCalledWith(fromLayout, off.action);
+
+    // Its plugin or Kit declares it, so Browse layouts has no switch for it.
+    rerender(
+      <WorkspacePaneAvailabilityList
+        entries={[entry('Alone', off)]}
+        {...props}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Alone Turned off' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('This pane is turned off on this Station.'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Turn on its layout' }),
+    ).toBeNull();
+    expect(screen.queryByText(/not available from this screen/)).toBeNull();
+  });
+
   test('maps bounded state, reason, and action codes without host diagnostics', () => {
     expect(presentWorkspacePaneAvailability(unavailable.availability)).toEqual({
       state: 'not-configured',

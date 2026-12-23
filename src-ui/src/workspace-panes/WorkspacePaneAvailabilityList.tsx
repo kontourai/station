@@ -62,10 +62,11 @@ function WorkspacePaneAvailabilityCard({
   onReviewExtensions?: () => void;
 }) {
   const ids = useId();
-  const [expanded, setExpanded] = useState(false);
+  const [toggled, setToggled] = useState<boolean>();
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const PaneGlyph = builtinWorkspacePaneGlyph(entry.descriptor.renderer);
   const presentation = presentWorkspacePaneCatalogEntry(entry);
+  const expanded = toggled ?? presentation.turnedOff === true;
   const reviewActionAvailable = presentation.reviewExtensions;
   const isAvailable =
     presentation.state === 'available' && entry.instance !== undefined;
@@ -149,7 +150,7 @@ function WorkspacePaneAvailabilityCard({
           <button
             type="button"
             className="workspace-pane-availability-list__state-toggle"
-            onClick={() => setExpanded((current) => !current)}
+            onClick={() => setToggled(!expanded)}
             disabled={pending}
             aria-busy={pending || undefined}
             aria-labelledby={`${nameId} ${stateId}`}

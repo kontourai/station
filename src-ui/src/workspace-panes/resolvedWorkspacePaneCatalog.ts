@@ -43,6 +43,8 @@ type WorkspacePaneCatalogSnapshot = {
   projectSlug?: string;
   descriptors: readonly WorkspacePaneDescriptor[];
   instances: readonly WorkspacePaneInstance[];
+  /** The layouts a person can turn on and off in Browse layouts. */
+  contributions?: readonly { id: string; name: string }[];
   /** Optional only while an older server/SDK pair is in flight. */
   availability?: readonly CatalogAvailabilityEntry[];
 };
@@ -199,6 +201,10 @@ export function resolveWorkspacePaneCatalogPresentation(
     instancesByDescriptor.set(instance.descriptorId, instances);
   }
 
+  const layoutNames = new Map(
+    (snapshot?.contributions ?? []).map((layout) => [layout.id, layout.name]),
+  );
+
   const resolveEntry = (
     descriptor: WorkspacePaneDescriptor,
     instance?: WorkspacePaneInstance,
@@ -227,9 +233,15 @@ export function resolveWorkspacePaneCatalogPresentation(
           descriptor.modes[0].contextRequirement,
         )
       : unavailableUntilCatalogIsResolved();
+    const contributionId = instance?.boundContext?.contribution?.id;
+    const layoutName =
+      contributionId === undefined
+        ? undefined
+        : layoutNames.get(contributionId);
     return {
       descriptor,
       ...(instance ? { instance } : {}),
+      ...(layoutName === undefined ? {} : { layoutName }),
       availability,
       // Remote isolation can only explain a renderer absence when this
       // descriptor is POSITIVELY plugin-hosted. "Not in the builtin registry"

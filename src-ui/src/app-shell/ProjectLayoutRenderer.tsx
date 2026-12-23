@@ -970,6 +970,7 @@ function LayoutStackHost({
         paneEntry.availability,
         paneEntry.rendererGate,
         paneEntry.rendererResolution,
+        paneEntry.layoutName,
       );
       // No Git repository is a fact about the project, not a failure of the
       // pane: one line and the one step that fixes it.

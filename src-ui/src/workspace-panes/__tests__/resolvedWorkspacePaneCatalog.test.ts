@@ -149,6 +149,51 @@ describe('resolveWorkspacePaneCatalogPresentation', () => {
       rendererGate: 'remote-isolation',
     });
   });
+  test('names the layout of a pane only when Browse layouts lists it', () => {
+    const pane = (id: string) =>
+      ({
+        id,
+        name: id,
+        renderer: { kind: 'plugin-component', name: id },
+        placement: { supportedRegions: ['main'] },
+        modes: [{ id: 'default' }],
+        provenance: { origin: 'plugin', pluginId: 'review' },
+        lifecycle: { stage: 'stable' },
+      }) as unknown as WorkspacePaneDescriptor;
+    const instance = (descriptorId: string, contributionId: string) => ({
+      version: '1.0',
+      descriptorId,
+      instanceId: `${descriptorId}:one`,
+      stateKey: `${descriptorId}:one`,
+      boundContext: { projectId: 'demo', contribution: { id: contributionId } },
+    });
+    const snapshot = {
+      projectId: 'demo',
+      descriptors: [pane('from-layout'), pane('declared')],
+      instances: [
+        instance('from-layout', 'plugin:review:notes'),
+        instance('declared', 'plugin:review:pane-0123456789ab'),
+      ],
+      contributions: [{ id: 'plugin:review:notes', name: 'Review notes' }],
+      availability: [],
+    };
+    const names = (value: object) =>
+      Object.fromEntries(
+        resolveWorkspacePaneCatalogPresentation(
+          value as any,
+          profile,
+        ).entries.map((entry) => [entry.descriptor.id, entry.layoutName]),
+      );
+    expect(names(snapshot)).toEqual({
+      'from-layout': 'Review notes',
+      declared: undefined,
+    });
+    // An older server lists no contributions.
+    expect(names({ ...snapshot, contributions: undefined })).toEqual({
+      'from-layout': undefined,
+      declared: undefined,
+    });
+  });
   test('a remote-isolation gate never reaches mcp-tool-ui or standard-data renderers', () => {
     // "Not in the builtin registry" is not "plugin-provided": these two kinds
     // are also absent from it, and enabling remote extensions repairs neither
