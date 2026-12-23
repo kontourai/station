@@ -1168,10 +1168,13 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await page.getByRole('menuitem', { name: 'Details' }).click();
     const details = page.getByRole('dialog', { name: 'Details' });
     const setup = details.getByRole('button', { name: 'Setup', exact: true });
-    await expect(setup).toHaveAttribute('aria-expanded', 'true');
-    await setup.press('Space');
+    // Details opens short; unfolding Setup is remembered on this device.
     await expect(setup).toHaveAttribute('aria-expanded', 'false');
-    await expect(details.getByText('Runs on', { exact: true })).toBeHidden();
+    await expect(
+      details.getByRole('button', { name: 'Change model' }),
+    ).toBeHidden();
+    await setup.press('Space');
+    await expect(setup).toHaveAttribute('aria-expanded', 'true');
     await expect(
       details.getByRole('button', { name: 'Usage', exact: true }),
     ).toBeVisible();
@@ -1180,8 +1183,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     ).toBeVisible();
     await reloadWithResolution();
     await (await openMenuItem('Details')).click();
-    await expect(setup).toHaveAttribute('aria-expanded', 'false');
-    await setup.click();
+    await expect(setup).toHaveAttribute('aria-expanded', 'true');
     // Setup's Model row opens the model picker (Runs on › Model).
     await details.getByRole('button', { name: 'Change model' }).click();
     const picker = modelPicker(page);

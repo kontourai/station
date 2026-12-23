@@ -5662,10 +5662,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     classicChat &&
     previewFlags.has(DEVELOPER_TOOLS_FLAG) &&
     hostConversation &&
-    // An engine's chat answers for itself; a file-store chat has no Session.
-    (activeOrchestrationSession?.canRename ??
-      (conversationCanMutate && !activeSession?.orchestrationSessionStarted)) &&
-    activeSession?.conversationId &&
+    activeSession &&
+    !activeSession.replay &&
     !showNewChatModal &&
     !showOpeningIdentity
   )
@@ -5677,7 +5675,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onSelect: handleReplayConversation,
     });
   dockMoreActions.push(...classicChatRows);
-  if (workspaceConversation && !importedSessionId && chatWorkspace)
+  if (
+    chatWorkspace &&
+    hostConversation &&
+    // An engine's chat answers for itself; a file-store chat has no Session
+    // (#6940).
+    (activeOrchestrationSession?.canRename ??
+      (conversationCanMutate && !activeSession?.orchestrationSessionStarted)) &&
+    activeSession?.conversationId &&
+    !activeSession.replay &&
+    !showNewChatModal &&
+    !showOpeningIdentity &&
+    !importedSessionId
+  )
     menuActions.unshift({
       key: 'rename',
       label: 'Rename',
