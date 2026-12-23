@@ -1,7 +1,11 @@
 import { copyFile } from 'node:fs/promises';
+import {
+  WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+} from '@kontourai/station-contracts/workspace-coding-panels';
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import { expect, type Page, type TestInfo } from '@playwright/test';
-import { selectCodingPane } from './helpers/coding-stack';
+import { seedDeclaredDevStack, selectCodingPane } from './helpers/coding-stack';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   installMockOrchestrationSse,
@@ -236,6 +240,10 @@ test.describe('Diff review annotations', () => {
   test.beforeEach(async ({ page }) => {
     await installMockOrchestrationSse(page);
     await seedOrchestrationRoutes(page);
+    await seedDeclaredDevStack(page, [
+      WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
+      WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+    ]);
     await seedRoutes(page);
   });
 
@@ -258,7 +266,7 @@ test.describe('Diff review annotations', () => {
         await page.evaluate((value) => {
           document.documentElement.setAttribute('data-theme', value);
         }, theme);
-        await selectCodingPane(page, 'Diff');
+        await selectCodingPane(page, 'Changes');
 
         // The pane head names the pane; the toolbar is counts and icon tools.
         await expect(page.getByText('Git Diff')).toHaveCount(0);

@@ -256,7 +256,9 @@ describe('Connection Manager paired devices', () => {
     const currentId = store.getActive()?.id;
     expect(currentId).toBeDefined();
 
-    expect(screen.queryByText('Connect a device to this Station')).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Manage access to this Station' }),
+    ).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Devices with access' }),
     ).toBeNull();
@@ -274,7 +276,9 @@ describe('Connection Manager paired devices', () => {
     expect(
       screen.queryByRole('button', { name: 'Devices with access' }),
     ).toBeNull();
-    expect(screen.queryByText('Connect a device to this Station')).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Manage access to this Station' }),
+    ).toBeNull();
   });
 
   it('keeps host Station management on a native desktop that supervises a local Station', () => {
@@ -283,7 +287,9 @@ describe('Connection Manager paired devices', () => {
     // never on originIsStation alone.
     setup({ originIsStation: false });
 
-    expect(screen.getByText('Connect a device to this Station')).toBeTruthy();
+    expect(
+      screen.getByRole('region', { name: 'Manage access to this Station' }),
+    ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Devices with access' }),
     ).toBeTruthy();

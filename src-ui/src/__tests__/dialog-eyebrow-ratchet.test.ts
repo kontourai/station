@@ -25,7 +25,6 @@ const STILL_PASSING = new Set([
   'views/connections-hub/BrowserRelayRoutes.tsx',
   'views/connections-hub/RelayOperatorPanel.tsx',
   'views/connections-hub/RelayRouteProfileDialog.tsx',
-  'views/connections-hub/SshComputerCreatorDialog.tsx',
   // The shared Task picker only forwards the prop its one remaining caller sets.
   'components/chat/TaskPicker.tsx',
   'workspace-panes/device/DeviceReproductionPicker.tsx',
