@@ -298,7 +298,12 @@ process.stdout.write(String(response.status));
       rebuild_index: '$' + '{{ inputs.rebuild_index }}',
     });
     expect((stageCaller as any)?.secrets).toBe('inherit');
-    expect(caller?.needs).toEqual(['test-gate', 'native-stage']);
+    expect(caller?.needs).toEqual([
+      'test-gate',
+      'native-stage',
+      'advisory',
+      'security-exception',
+    ]);
     expect(caller?.if).toContain("needs['test-gate'].result == 'success'");
     expect(caller?.if).toContain("needs['native-stage'].result == 'success'");
     expect(caller?.permissions).toEqual({
@@ -315,6 +320,10 @@ process.stdout.write(String(response.status));
         '$' + '{{ needs.native-stage.outputs.marketing_version }}',
       bundle_version: '$' + '{{ needs.native-stage.outputs.bundle_version }}',
       reservation_tag: '$' + '{{ needs.native-stage.outputs.reservation_tag }}',
+      security_decision:
+        '$' +
+        '{{ needs.advisory.outputs.decision || needs.security-exception.outputs.decision }}',
+      security_policy: '$' + '{{ needs.advisory.outputs.policy_sha }}',
     });
     expect((caller as any)?.secrets).toBe('inherit');
     for (const input of ['source_sha', 'build']) {

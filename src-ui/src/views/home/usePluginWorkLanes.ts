@@ -23,6 +23,7 @@ import { useCoarseNow } from '../../hooks/useCoarseNow';
 import {
   isRemoteInventoryUnavailable,
   isStationReadAccessRefusal,
+  remoteInventoryBlocked,
 } from '../../lib/queryDefaults';
 import { withConversationInventory } from './conversation-inventory-facts';
 import { partitionHomeWorkItems } from './home-lane-model';
@@ -40,7 +41,7 @@ export function usePluginWorkLanes(): (
   projectSlug?: string,
 ) => WorkLaneProjection {
   const scope = useStationReadScope();
-  const { namespace } = useAuthorityPersistence();
+  const { namespace, observation } = useAuthorityPersistence();
   const stationName = useActiveStationName();
   const agents = useAgents();
   const readTarget = scope
@@ -63,14 +64,19 @@ export function usePluginWorkLanes(): (
   });
   // Like Home, these two readers use the per-authority QueryClient.
   const tasks = useTasksQuery(undefined, { enabled: !!scope, retry: false });
-  const remote = useRemoteSessionsQuery({ enabled: !!scope, retry: false });
+  const blocked = remoteInventoryBlocked(observation);
+  const remote = useRemoteSessionsQuery({
+    enabled: !!scope && !blocked,
+    retry: false,
+  });
   const actualSessions = sessions.data ?? EMPTY_SESSIONS;
   const taskRows = isStationReadAccessRefusal(tasks.error)
     ? undefined
     : tasks.data;
-  const remoteInventory = isRemoteInventoryUnavailable(remote.error)
-    ? undefined
-    : remote.data;
+  const remoteInventory =
+    blocked || isRemoteInventoryUnavailable(remote.error)
+      ? undefined
+      : remote.data;
   const remoteEnvironments = remoteInventory?.environments;
   const items = useInboxWorkItems(
     agents,
@@ -95,7 +101,13 @@ export function usePluginWorkLanes(): (
   const workState = useConversationWorkState();
   const now = useCoarseNow(undefined, { enabled: !!scope });
   const snoozes = useWorkSnoozes(workItems, now, facts);
-  const sources = [sessions, inventory, tasks, remote, projects];
+  const sources = [
+    sessions,
+    inventory,
+    tasks,
+    projects,
+    ...(blocked ? [] : [remote]),
+  ];
   const refused =
     [sessions, inventory, projects].some(({ error }) =>
       isStationReadAccessRefusal(error),
@@ -111,6 +123,7 @@ export function usePluginWorkLanes(): (
     taskStatus.pending ||
     sources.some(({ isPending, isPaused }) => isPending && !isPaused);
   const lastKnown =
+    blocked ||
     sources.some(({ isError, isPaused }) => isError || isPaused) ||
     !!remoteInventory?.unavailable.length ||
     !!remoteInventory?.authenticationRequired.length;

@@ -766,8 +766,10 @@ another way. An item with a `⋯` opens that same menu through the
 [`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
 An item with no `⋯`, such as a file in the tree, opens a
 [`ContextMenu`](../../src-ui/src/components/ContextMenu.tsx) at the pointer, on
-the layer above whatever hosts the item. In the phone Chats list, a hold selects
-the row. Elsewhere a phone inbox row's hold opens its Details sheet.
+the layer above whatever hosts the item. In **Files**, focus a file or folder
+and press **Shift+F10** to open its actions. **Escape** returns focus to the
+row. In the phone Chats list, a hold selects the row. Elsewhere a phone inbox
+row's hold opens its Details sheet.
 
 Wire the gesture with
 [`useContextMenuGesture`](../../src-ui/src/hooks/useContextMenuGesture.ts).
@@ -797,10 +799,10 @@ Android's WebView sends a buttonless one, just outside the selected text, when
 a selection-handle drag ends. Refusing it would hide the selection toolbar
 (Copy, Share, Cite) until the next long-press. The terminal opens its own
 menu (Copy, Paste, Add to chat) and the guard leaves a menu it already
-answered alone. Because the Shift case requires
-the right mouse button, Shift+F10 is meant to open Station's menu. That rests on
-keyboard-raised events reporting `button: 0`, which jsdom tests assume and no
-desktop WebView run has confirmed. In the Tauri apps,
+answered alone. Files handles Shift+F10 directly because macOS browsers may
+omit the keyboard context menu event. Controls that rely on that event
+expect `button: 0`, which jsdom tests assume and no desktop WebView run has
+confirmed. In the Tauri apps,
 [`NativeContextMenuGuard`](../../src-ui/src/components/NativeContextMenuGuard.tsx)
 refuses every other right-click that no control claimed. Without it the
 WebView would offer Reload and, in nightly and dev builds, Inspect Element.

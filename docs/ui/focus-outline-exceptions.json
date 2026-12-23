@@ -148,11 +148,6 @@
     },
     {
       "path": "src-ui/src/views/ScheduleView.css",
-      "selector": ".cron-editor__input",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
-      "path": "src-ui/src/views/ScheduleView.css",
       "selector": ".schedule__field input, .schedule__field textarea, .schedule__field select",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },

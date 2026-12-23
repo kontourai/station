@@ -2560,7 +2560,7 @@ function telemetryConsentScreens(): Screen[] {
               ).toBeVisible();
             if (endpoint)
               await expect(
-                card.getByText('Also shared with: counts.example.test'),
+                card.getByText('Additional destination: counts.example.test'),
               ).toBeVisible();
             if (mode === 'dialog-detailed') {
               await card

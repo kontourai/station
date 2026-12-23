@@ -27,6 +27,7 @@ import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-p
 import { PARALLEL_WRITER_WARNING_CODE } from '@kontourai/station-contracts/workspace-isolation';
 import { agentMessageInput, stationTurnOrigin } from './agent-message-frame.js';
 import {
+  abortReasonForDisplay,
   type ConversationMessage,
   findInterleavedItemPart,
   isStationRestartContinuationTurn,
@@ -1992,7 +1993,10 @@ function createRuntimeMessageProjection(
           !ev.recoveryTerminal &&
           !(options.markEndedTurns && parts.length === 0)
         )
-          parts.push({ type: 'text', text: `_${ev.reason}_` });
+          parts.push({
+            type: 'text',
+            text: `_${abortReasonForDisplay(ev.reason)}_`,
+          });
         const initiator = stopInitiators.get(
           turnKey(ev.threadId, ev.turnId) ?? '',
         );

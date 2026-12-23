@@ -338,6 +338,14 @@ export interface ConversationMessage {
   };
 }
 
+export function abortReasonForDisplay(
+  reason: string | undefined,
+): string | undefined {
+  return reason === 'stream_ended_without_finish'
+    ? 'The response ended early. Check the work before continuing.'
+    : reason;
+}
+
 const TURN_INTERRUPTED_CONTINUE_KEY_PREFIX = 'continue-interrupted:';
 
 /**

@@ -67,6 +67,11 @@ export type ExternalMonitorState = Readonly<{
   consumedRuntimeMs?: number;
   /** Unknown accounting is a fence, never silently treated as zero. */
   usageKnown?: boolean;
+  /**
+   * Read-only: the outcome of the `triggerId` Task is unconfirmed, so restart
+   * is refused until that trigger is resolved, even when usage is known.
+   */
+  needsResolution?: boolean;
 }>;
 
 export type ExternalMonitorDecision = Readonly<{
