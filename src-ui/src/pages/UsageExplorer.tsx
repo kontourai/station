@@ -4,11 +4,11 @@ import type {
   DailyStats,
   UsageStats,
 } from '@kontourai/station-contracts/usage-stats';
-import { Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { Button } from '../components/Button';
 import { AchievementsBadge } from '../components/badges/AchievementsBadge';
+import { ChoiceMenu } from '../components/ChoiceMenu';
 import { useAccountIdentity } from '../components/header/AccountIdentity';
 import {
   CalendarGlyph,
@@ -167,17 +167,17 @@ function DailyRecords({
     );
   return (
     <section className="profile-card">
-      <div className="account-line">
+      <div className="account-line account-sort">
         <h2>{layout.metric} by UTC day</h2>
-        <Select
-          aria-label="Sort daily records"
+        <ChoiceMenu
+          label="Sort daily records"
           value={sort}
-          onChange={(e) => setSort(e.target.value)}
-        >
-          {['Newest', 'Oldest', 'Highest'].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </Select>
+          options={['Newest', 'Oldest', 'Highest'].map((id) => ({
+            id,
+            label: id,
+          }))}
+          onChange={setSort}
+        />
         <Button
           variant="ghost"
           onClick={() => {

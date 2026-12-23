@@ -1,9 +1,9 @@
-import { Select } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { type RefObject, useContext, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useProject } from '../../contexts/ProjectsContext';
 import { Button } from '../Button';
+import { ChoiceMenu } from '../ChoiceMenu';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { SubagentTranscriptCard } from '../chat/SubagentTranscriptCard';
 import { foldTranscriptChildren } from '../chat/transcriptChildProjection';
@@ -15,6 +15,16 @@ import { ConversationConnectionProvider } from '../conversation/ConversationConn
 import { WorkMountContext } from '../conversation/SessionReaderBinding';
 import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
 import {
+  AgentGlyph,
+  BranchGlyph,
+  ChartGlyph,
+  DashboardGlyph,
+  FolderGlyph,
+  InfoGlyph,
+  SettingsGlyph,
+  TerminalGlyph,
+} from '../icons/Glyph';
+import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
@@ -23,7 +33,7 @@ import {
   type ChatInspectorData,
   ChatInspectorDetails,
 } from './ChatInspectorDetails';
-import { useChatInspectorLineage } from './ChatInspectorLineage';
+import { EngineHistory, useChatInspectorLineage } from './ChatInspectorLineage';
 import { ChatInspectorSetup } from './ChatInspectorSetup';
 import { ChatInspectorTurnPatch } from './ChatInspectorTurnPatch';
 import { DiffPanel } from './DiffPanel';
@@ -33,17 +43,41 @@ import { TerminalPanel } from './TerminalPanel';
 import { useTerminalSessionStore } from './terminalSessionStore';
 import './ChatCodingInspectorPanel.css';
 
-const detailsTab = { key: 'details', label: 'Details' } as const;
-const usageTab = { key: 'usage', label: 'Usage' } as const;
-const workTab = { key: 'work', label: 'Work' } as const;
-const filesTab = { key: 'files', label: 'Files' } as const;
-const changesTab = { key: 'changes', label: 'Changes' } as const;
-const terminalTab = { key: 'terminal', label: 'Terminal' } as const;
+const detailsTab = {
+  key: 'details',
+  label: 'Details',
+  icon: <InfoGlyph />,
+} as const;
+const usageTab = {
+  key: 'usage',
+  label: 'Usage',
+  icon: <ChartGlyph />,
+} as const;
+const workTab = {
+  key: 'work',
+  label: 'Work',
+  icon: <DashboardGlyph />,
+} as const;
+const filesTab = {
+  key: 'files',
+  label: 'Files',
+  icon: <FolderGlyph />,
+} as const;
+const changesTab = {
+  key: 'changes',
+  label: 'Changes',
+  icon: <BranchGlyph />,
+} as const;
+const terminalTab = {
+  key: 'terminal',
+  label: 'Terminal',
+  icon: <TerminalGlyph />,
+} as const;
 const classicTabs = [detailsTab, usageTab, changesTab, filesTab, terminalTab];
 const workspaceTabs = [
-  { key: 'setup', label: 'Setup' },
+  { key: 'setup', label: 'Setup', icon: <SettingsGlyph /> },
   usageTab,
-  { key: 'delegated', label: 'Delegated' },
+  { key: 'delegated', label: 'Delegated', icon: <AgentGlyph /> },
   filesTab,
   changesTab,
   terminalTab,
@@ -131,7 +165,10 @@ export function ChatInspectorPanel({
     data.conversationId,
     data.apiBase,
     data.requestScope,
-    chatWorkspace && (tab === 'details' || tab === 'delegated'),
+    chatWorkspace &&
+      (tab === 'details' ||
+        tab === 'delegated' ||
+        (tab === 'usage' && data.station?.routeKind !== 'relay')),
   );
   const work =
     tab === 'delegated'
@@ -160,6 +197,11 @@ export function ChatInspectorPanel({
         data={data}
         details={details}
         history={history}
+        onOpenUsage={() => onSelect('usage')}
+        onOpenFiles={() => {
+          setFilePath(null);
+          onSelect('files');
+        }}
         checkout={
           project
             ? { projectSlug: project.slug, workingDir: project.workingDir }
@@ -221,7 +263,12 @@ export function ChatInspectorPanel({
         <ChatInspectorTurnPatch target={patch} />
       </>
     ) : key === 'usage' ? (
-      <ChatDetailsUsage />
+      <>
+        <ChatDetailsUsage />
+        {chatWorkspace && data.station?.routeKind !== 'relay' && (
+          <EngineHistory history={history} />
+        )}
+      </>
     ) : !project ? (
       <Empty variant="compact" label="This chat has no project folder" />
     ) : key === 'terminal' ? (
@@ -258,30 +305,25 @@ export function ChatInspectorPanel({
         onFileSelect={(intent) => setFilePath(intent.path)}
       />
     );
-  function selectTab(key: string) {
-    const selected = tabs.find((entry) => entry.key === key);
-    if (selected) onSelect(selected.key);
-  }
   const content = (
     <>
       <ResponsiveDialogHeader
-        title="This chat"
+        title={
+          <ChoiceMenu<ChatInspectorTab>
+            label="Chat inspector"
+            value={tab}
+            onChange={onSelect}
+            options={tabs.map((item) => ({
+              id: item.key,
+              icon: item.icon,
+              label:
+                'count' in item ? `${item.label} (${item.count})` : item.label,
+            }))}
+          />
+        }
         closeLabel="Close inspector"
         onClose={onClose}
       />
-      <Select
-        className="chat-inspector__picker"
-        aria-label="Chat inspector"
-        value={tab}
-        onChange={(event) => selectTab(event.target.value)}
-      >
-        {tabs.map((item) => (
-          <option key={item.key} value={item.key}>
-            {item.label}
-            {'count' in item ? ` (${item.count})` : ''}
-          </option>
-        ))}
-      </Select>
       <section
         key={tab}
         className={`chat-inspector__panel${tab === 'usage' ? ' chat-inspector__panel--usage' : ''}`}
@@ -292,7 +334,12 @@ export function ChatInspectorPanel({
     </>
   );
   return inline ? (
-    <aside id={id} className="chat-inspector" aria-label="This chat">
+    <aside
+      id={id}
+      className="chat-inspector"
+      aria-label="This chat"
+      data-summary={chatWorkspace && tab === 'details' ? '' : undefined}
+    >
       {content}
     </aside>
   ) : (

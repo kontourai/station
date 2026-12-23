@@ -12,6 +12,8 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import { type TurnDeliveryInspection } from '@kontourai/station-contracts/orchestration';
+import { MODEL_NOT_ADVERTISED_CODE } from '@kontourai/station-contracts/provider';
+import type { ProviderFailureCode } from '@kontourai/station-contracts/provider-failure';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   INTERNAL_SESSION_READ_SCOPE,
@@ -26,6 +28,7 @@ import {
   type ProviderSendTurnInput,
   type ProviderSessionStartInput,
   ProviderTurnInProgressError,
+  SessionStartRefusedError,
 } from '../../../../providers/adapter-shape.js';
 import type { IProviderAdapterRegistry } from '../../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../../providers/sessions/async-event-queue.js';
@@ -92,6 +95,8 @@ class ScriptedAdapter implements ProviderAdapterShape {
   readonly starts: ProviderSessionStartInput[] = [];
   /** Leave each turn running until `complete` ends it. */
   holdTurns = false;
+  /** A restarted engine process must not reuse its predecessor's turn ids. */
+  turnPrefix = '';
   prepareNextSession?: Promise<void>;
   workspaceHome?: string;
   /** Refuse the next send as a turn the engine opened itself. */
@@ -106,8 +111,52 @@ class ScriptedAdapter implements ProviderAdapterShape {
     | Readonly<{ threadId: string; turnId: string; invocationId?: string }>
     | undefined;
 
+  /** Refuse to start on this model, as an engine whose list lacks it does. */
+  refusedModel?: string;
+  /** Why: a model it lacks, or its own sign-in. */
+  refusalCode: ProviderFailureCode = MODEL_NOT_ADVERTISED_CODE;
+
   async startSession(input: ProviderSessionStartInput) {
     this.starts.push(input);
+    if (input.modelId !== undefined && input.modelId === this.refusedModel) {
+      // As the ACP adapter does: the Session was announced before the engine
+      // answered, so a refusal says why and ends it.
+      const refused = new SessionStartRefusedError(
+        `The engine refused to start on '${input.modelId}'.`,
+        this.refusalCode,
+      );
+      const event = {
+        provider: this.provider,
+        threadId: input.threadId,
+        createdAt: new Date().toISOString(),
+      };
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:session.started`,
+        method: 'session.started',
+        sessionId: input.threadId,
+        metadata: input.metadata,
+      } as CanonicalRuntimeEvent);
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:refused`,
+        method: 'runtime.error',
+        kind: refused.kind,
+        retryable: refused.retryable,
+        failurePhase: 'refused',
+        severity: 'error',
+        code: refused.code,
+        message: refused.message,
+      } as CanonicalRuntimeEvent);
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:exited`,
+        method: 'session.exited',
+        sessionId: input.threadId,
+        reason: 'start-refused',
+      } as CanonicalRuntimeEvent);
+      throw refused;
+    }
     const preparation = this.prepareNextSession;
     this.prepareNextSession = undefined;
     if (preparation) await preparation;
@@ -154,7 +203,7 @@ class ScriptedAdapter implements ProviderAdapterShape {
     this.turns.push(input);
     const request = Object.freeze({
       threadId: input.threadId,
-      turnId: `inbox-turn-${this.turns.length}`,
+      turnId: `inbox-turn-${this.turnPrefix}${this.turns.length}`,
       invocationId: input.invocationId,
     });
     if (this.hangNextSend) {
@@ -256,13 +305,23 @@ function currentBinding(
   store: EventStore,
   conversationId: string,
 ): ExecutionSessionBinding | null {
-  const current = store.conversationSessions(conversationId).at(-1);
-  if (!current) return null;
+  // As production's read has it: a Session its engine refused was announced
+  // and never configured, so its start names the binding, and a reserved
+  // child that never started is bound as its predecessor is.
   const metadata = store
-    .listEvents(current.sessionId)
-    .map((item) => item.payload)
+    .conversationSessions(conversationId)
+    .map(({ sessionId }) => {
+      const events = store
+        .listEvents(sessionId)
+        .map((item) => item.payload)
+        .reverse();
+      return (
+        events.find((event) => event.method === 'session.configured') ??
+        events.find((event) => event.method === 'session.started')
+      )?.metadata;
+    })
     .reverse()
-    .find((event) => event.method === 'session.configured')?.metadata;
+    .find((candidate) => candidate !== undefined);
   if (!metadata || typeof metadata.environmentId !== 'string') return null;
   return {
     environmentId: metadata.environmentId,
@@ -461,6 +520,12 @@ export function createInboxHarness() {
           INTERNAL_SESSION_READ_SCOPE,
           requested,
         ),
+      claimConversationContextBoundaryColdStart: (_access, id, command) =>
+        service.claimConversationContextBoundaryColdStart(id, command),
+      consumeConversationContextBoundary: (_access, id, command) =>
+        service.consumeConversationContextBoundary(id, command),
+      releaseConversationContextBoundaryFailedClaim: (_access, id, unknown) =>
+        service.releaseConversationContextBoundaryFailedClaim(id, unknown),
       startSession: async (_access, input) => {
         const gate = coldStartGate.wait;
         coldStartGate.wait = undefined;
@@ -478,13 +543,22 @@ export function createInboxHarness() {
             },
           },
         );
-        if (started.status !== 'accepted') throw new Error(started.message);
+        if (started.status !== 'accepted')
+          throw Object.assign(
+            new Error(started.message),
+            'code' in started && started.code ? { code: started.code } : {},
+          );
         await eventually(() => {
           expect(
             currentBinding(store, String(input.metadata?.conversationId)),
           ).not.toBeNull();
         });
-        return undefined;
+        const reset = input.metadata?.contextBoundary as
+          | { startCommandId?: unknown }
+          | undefined;
+        return typeof reset?.startCommandId === 'string'
+          ? { commandId: reset.startCommandId, sessionId: input.threadId }
+          : undefined;
       },
       sendTurn: async (_access, input, context) => {
         const gate = sendTurnGate.wait;
