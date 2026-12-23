@@ -556,3 +556,60 @@ button.session-context-card__line {
   width: auto;
   padding-inline: 0;
 }
+
+/* One right edge in Details (measured at 390: values, chevrons and the
+   folder's action ended 2 to 12px short of the section figures). A ghost
+   button's inline padding and a chevron's side bearing give their space
+   back, so their ink ends where text does. The chevron's ink ends 4.6/16 of
+   its em before its box. */
+.session-context-card__line-chevron {
+  margin-inline-end: calc(-1em * 4.6 / 16);
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  .chat-inspector__folder
+  > .button--ghost:last-child {
+  margin-inline-end: calc(-1 * var(--k-space-1));
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  .chat-inspector__customization
+  .disclosure-toggle__caret {
+  margin-inline-end: calc(-12px * 4.6 / 16);
+}
+
+/* Section headings: the chevron takes the lines' icon column (16px, then
+   the same 12px gap), so a section's name starts where a line's label does,
+   and it reads as a heading, not as a muted row. */
+.session-context-card:has(> [data-chat-details-section])
+  .session-context-card__section {
+  color: var(--k-text);
+  font-size: var(--k-text-md);
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  .session-context-card__section-toggle {
+  gap: var(--k-space-3);
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  .session-context-card__section-toggle
+  .disclosure-toggle__caret {
+  margin-inline-end: calc(var(--k-space-4) - 12px);
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  .session-context-card__section-summary {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* An open section stands apart from the one before it: more room above its
+   heading than below it. Folded sections stay packed, so the short opening
+   is unchanged. */
+.session-context-card:has(> [data-chat-details-section])
+  > [data-chat-details-section]:has(
+    > .session-context-card__section-body:not([hidden])
+  ) {
+  margin-block: var(--k-space-3) var(--k-space-2);
+}
