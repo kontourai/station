@@ -546,10 +546,10 @@ load → MCP connect → ready → chat → reload
 ```
 
 1. **load** — `station-runtime.ts` reads the Agent configuration and resolves its connection and model. Model preference is `execution.modelId` → `spec.model` → connection default → app `defaultModel`; the selected connection determines the provider, not a hardcoded Bedrock choice. The native runtime creates the Agent's conversation memory adapter.
-2. **MCP connect** — Station negotiates connections for enabled integrations that the Agent may use. Attachments created with **Give to agents** require the same installation instance. Station loads tool schemas and metadata and shares eligible connections across Agents.
+2. **MCP connect** — Station negotiates connections for enabled integrations that the Agent may use. Attachments created with **Give to agents** require the same installation instance. Station begins them all together, loads tool schemas and metadata, and shares one connection to each server across Agents. An Agent whose server has not answered within the short wait becomes ready without it and is given its tools when it does.
 3. **ready** — the agent is registered in `activeAgents` and available for requests
 4. **chat** — `POST /api/agents/:slug/chat` streams a response; the runtime creates an `InjectableStream` to interleave approval events with model output
-5. **reload** — `reloadAgents()` prepares the replacement connection set, publishes the new agents, and retires superseded connections without a full restart
+5. **reload** — `reloadAgents()` keeps each tool server connection that still answers, connects the others, publishes the new agents, and retires connections nothing uses any more, without a full restart
 
 A Station-engine turn is stored as it runs: outside a crash-durable turn, each
 model step appends the whole response so far under one message ID. Station
