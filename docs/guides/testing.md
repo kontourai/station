@@ -2277,8 +2277,8 @@ So a break already on `main` does not turn unrelated
 PRs red, while breaking the same screen another way stays red. A crash or
 test-level assertion with no failing screen, a failing screen `main` lacks,
 more than 40 failing screens, an incomplete capture, or an attribution that
-cannot run also stays red; when a tool failed, the verdict says the failure was
-not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
+cannot run also stays red; when a tool failed or the capture is incomplete, the
+verdict says the failure was not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
 assertion in the same test is not seen until `main` is fixed, a different
 console error on an otherwise identical failure is not distinguished, and the
 excused screens get no pixel report. The base judge is authoritative for honest
