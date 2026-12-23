@@ -578,7 +578,9 @@ test.describe('Review confirmation at large text', () => {
       });
       // The finished review: the diff drawn, the bar's tools ready.
       await expect(approve).toBeEnabled();
-      await expect(review.getByRole('button', { name: 'Refresh' })).toBeEnabled();
+      await expect(
+        review.getByRole('button', { name: 'Refresh' }),
+      ).toBeEnabled();
       await expect(review.getByText('Preparing changed files')).toHaveCount(0);
       await page.screenshot({
         path: testInfo.outputPath(`large-review-${width}.png`),
