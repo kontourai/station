@@ -443,7 +443,7 @@ test('a restarted room renews the same viewer once, and a refusal stays visible 
   await act(async () => mocks.stream?.onRoom?.(refused));
   expect(commands()).toEqual(['join', 'announce', 'join']);
   expect(screen.getByRole('alert').textContent).toContain(
-    'Presence could not join',
+    "Others can't see that you're here.",
   );
 });
 
@@ -475,11 +475,50 @@ test('a refused implicit join remains visible and cannot announce membership it 
   );
   await act(async () => {});
   expect(screen.getByRole('alert').textContent).toContain(
-    'Presence could not join',
+    "Others can't see that you're here.",
   );
   expect(mocks.command.mock.calls.map(([command]) => command.command)).toEqual([
     'join',
   ]);
+});
+
+test('presence comes back by itself, and its message stays until it has', async () => {
+  vi.useFakeTimers();
+  try {
+    const joins = () =>
+      mocks.command.mock.calls.filter(([{ command }]) => command === 'join')
+        .length;
+    const answer = mocks.command.getMockImplementation();
+    mocks.command.mockRejectedValue(new Error('Station is busy'));
+    render(
+      <ProjectTaskRoomProvider taskId="task-1">
+        <Consumer />
+      </ProjectTaskRoomProvider>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(joins()).toBe(1);
+    // 5, 10, 20 seconds, and then every 30.
+    for (const [seconds, tried] of [
+      [5, 2],
+      [10, 3],
+      [20, 4],
+      [30, 5],
+      [30, 6],
+    ] as const) {
+      expect(screen.getByRole('alert').textContent).toContain(
+        "Others can't see that you're here.",
+      );
+      await act(() => vi.advanceTimersByTimeAsync(seconds * 1_000));
+      expect(joins()).toBe(tried);
+    }
+    mocks.command.mockReset().mockImplementation(answer!);
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(joins()).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('a tab hidden for a while goes quiet, and never looks live before it catches up', async () => {

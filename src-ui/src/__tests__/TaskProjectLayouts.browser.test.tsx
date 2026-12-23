@@ -113,7 +113,7 @@ async function taskLayoutPage(width = 390) {
               'export const ProjectTaskRoomPresence = () => null;',
             ProjectTaskRoomContext: `
               import { useSyncExternalStore } from 'react';
-              const room = { presenceError: 'Presence could not join this Task. Try again.', retryPresence: () => { window.retried = true; } };
+              const room = { presenceError: "Others can't see that you're here.", retryPresence: () => { window.retried = true; } };
               const subscribe = (listen) => { addEventListener('presence', listen); return () => removeEventListener('presence', listen); };
               export const useProjectTaskRoomContext = () => useSyncExternalStore(subscribe, () => window.refused ? room : null);
             `,
@@ -374,20 +374,26 @@ test('a refused presence sits below the Task controls without moving them', asyn
         .waitFor();
       const boxes = () =>
         Promise.all(controls.map((control) => control.boundingBox()));
+      const below = () =>
+        page.locator('.task-room-attention').first().boundingBox();
       const before = await boxes();
+      const belowBefore = await below();
       await page.evaluate(
         'window.refused = true; dispatchEvent(new Event("presence"))',
       );
-      const alert = page.getByRole('alert');
-      await alert.getByText('Presence could not join this Task.').waitFor();
+      const alert = page.locator('.task-room-presence-notice [data-tone]');
+      await alert.getByText("Others can't see that you're here.").waitFor();
       expect(await boxes(), `${width}px: controls stay put`).toEqual(before);
+      expect(await below(), `${width}px: the page stays put`).toEqual(
+        belowBefore,
+      );
       const notice = (await alert.boundingBox())!;
       for (const box of before)
         expect(notice.y, `${width}px: below the controls`).toBeGreaterThan(
           box!.y + box!.height - 1,
         );
       expect(notice.x + notice.width).toBeLessThanOrEqual(width);
-      const retry = alert.getByRole('button', { name: 'Retry' });
+      const retry = alert.getByRole('button', { name: 'Try again' });
       expect(
         Math.round((await retry.boundingBox())!.height),
       ).toBeGreaterThanOrEqual(44);
@@ -395,7 +401,7 @@ test('a refused presence sits below the Task controls without moving them', asyn
       await page.keyboard.press('Tab');
       expect(
         await retry.evaluate((node) => node === document.activeElement),
-        `${width}px: Retry follows the controls`,
+        `${width}px: Try again follows the controls`,
       ).toBe(true);
       await page.keyboard.press('Enter');
       expect(await page.evaluate('window.retried')).toBe(true);

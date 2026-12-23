@@ -241,11 +241,12 @@ export function TaskRoomHeader({
               },
             ]}
           />
+          {/* Beside the people it is about. It moves none of the controls. */}
+          <ProjectTaskRoomPresenceNotice taskId={task.id} />
         </div>
       </PageFrameActions>
       {/* Below the controls, so a message never moves them. */}
       <div className="task-room-header-notices">
-        <ProjectTaskRoomPresenceNotice taskId={task.id} />
         {notice && (
           <p className="task-room-inline-status" role="alert">
             {notice}

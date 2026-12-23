@@ -2157,6 +2157,11 @@
   padding: var(--k-space-2) var(--k-space-3);
 }
 
+/* The presence notice hangs from this row. */
+.task-room-header-controls {
+  position: relative;
+}
+
 .task-room-header-notices {
   padding-inline: var(--k-space-3);
 }

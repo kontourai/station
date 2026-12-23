@@ -286,10 +286,10 @@ test.describe
         );
         await page.getByRole('tab', { name: 'Chat', exact: true }).click();
 
-        // On its own line below the header's controls, not among them.
+        // Hanging below the header's controls, not among them.
         const alert = page
-          .getByRole('alert')
-          .filter({ hasText: 'Presence could not join this Task.' });
+          .locator('.task-room-presence-notice')
+          .filter({ hasText: "Others can't see that you're here." });
         await expect(alert).toBeVisible();
         await expect(
           page.getByRole('button', {

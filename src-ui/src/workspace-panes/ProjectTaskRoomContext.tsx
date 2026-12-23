@@ -97,6 +97,10 @@ function reconnectDocument(
   } catch {}
 }
 
+const NOT_SEEN_HERE = "Others can't see that you're here.";
+const PRESENCE_RETRY_MS = 5_000;
+const PRESENCE_RETRY_MAX_MS = 30_000;
+
 /** One task owns one live subscription; panes share its capability truth. */
 export function ProjectTaskRoomProvider({
   taskId,
@@ -274,16 +278,33 @@ export function ProjectTaskRoomProvider({
     let announced:
       | Pick<ProjectTaskRoomBrowserLiveSnapshot, 'generation' | 'viewerActorId'>
       | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
+    // It comes back by itself, so the message stays until it has.
+    const missed = (refused = false) => {
+      if (inactive()) return;
+      setPresenceError(NOT_SEEN_HERE);
+      clearTimeout(retry);
+      // Lost access does not pass by itself.
+      if (refused) return;
+      retry = setTimeout(
+        connect,
+        Math.min(PRESENCE_RETRY_MS * 2 ** failures, PRESENCE_RETRY_MAX_MS),
+      );
+      failures += 1;
+    };
     const join = async () => {
       if (inactive()) return;
-      setPresenceError(undefined);
       const joined = await command({ command: 'join' });
       if (inactive()) return;
       if (
         joined.kind !== 'available' ||
         !['joined', 'refreshed'].includes(joined.snapshot.result?.outcome ?? '')
       ) {
-        setPresenceError('Presence could not join this Task. Try again.');
+        missed(
+          joined.kind === 'available' &&
+            joined.snapshot.result?.outcome === 'forbidden',
+        );
         return;
       }
       // Announcing publishes the otherwise private join in the room projection.
@@ -295,22 +316,22 @@ export function ProjectTaskRoomProvider({
           published.snapshot.result?.outcome ?? '',
         )
       ) {
-        setPresenceError('Presence could not be published. Try again.');
+        missed();
         return;
       }
+      failures = 0;
+      setPresenceError(undefined);
       announced = {
         generation: published.snapshot.generation,
         viewerActorId: published.snapshot.viewerActorId,
       };
     };
     const connect = () => {
+      clearTimeout(retry);
       presenceChain.current = presenceChain.current
         .catch(() => {})
         .then(join)
-        .catch(() => {
-          if (!departed)
-            setPresenceError('Presence could not connect. Try again.');
-        });
+        .catch(() => missed());
     };
     connect();
     // Shown again: the lease has probably lapsed, so assert it afresh.
@@ -333,6 +354,7 @@ export function ProjectTaskRoomProvider({
     };
     const depart = () => {
       departed = true;
+      clearTimeout(retry);
       announced = undefined;
       presenceChain.current = presenceChain.current
         .catch(() => {})
