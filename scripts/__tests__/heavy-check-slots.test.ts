@@ -14,6 +14,9 @@ import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   acquireHeavyCheckSlot,
   HEAVY_CHECK_HELD_ENV,
+  PUSH_HEAD_START_MS,
+  QUEUED_AT_ENV,
+  resolveArrival,
   resolveHeavyCheckSlotCount,
 } from '../lib/heavy-check-slots.mjs';
 import { slotPath } from '../lib/typecheck-host-slots.mjs';
@@ -92,6 +95,8 @@ function poolEnv(
   delete env.CI;
   delete env.GITHUB_ACTIONS;
   delete env[HEAVY_CHECK_HELD_ENV];
+  // A push that runs this file exports its own arrival.
+  delete env[QUEUED_AT_ENV];
   return {
     ...env,
     STATION_HEAVY_CHECK_SLOT_DIR: slotDir,
@@ -392,6 +397,133 @@ describe('heavy-check slot runner (child processes)', () => {
     // No ticket outlives its waiter.
     expect(readdirSync(join(w.slotDir, 'queue'))).toEqual([]);
   }, 30_000);
+
+  /** Queue `waiters` in order behind one held slot, then see who is admitted. */
+  async function admissionOrder(waiters: [string, number | undefined][]) {
+    const w = workspace();
+    holdSlot(w.slotDir);
+    const order: string[] = [];
+    const queued: Promise<void>[] = [];
+    for (const [label, arrival] of waiters) {
+      const env = poolEnv(
+        w.slotDir,
+        arrival === undefined ? {} : { [QUEUED_AT_ENV]: String(arrival) },
+      );
+      queued.push(
+        acquireHeavyCheckSlot({ label, env, pollMs: 20, log: () => {} }).then(
+          (slot) => {
+            order.push(label);
+            slot.release();
+          },
+        ),
+      );
+      await until(
+        () => readdirSync(join(w.slotDir, 'queue')).length === queued.length,
+        `${label} to queue`,
+      );
+    }
+    rmSync(slotPath(w.slotDir, 0));
+    await Promise.all(queued);
+    expect(readdirSync(join(w.slotDir, 'queue'))).toEqual([]);
+    return order;
+  }
+
+  test("a push's later check keeps the push's place", async () => {
+    const pushStarted = Date.now() - 5_000;
+    expect(
+      await admissionOrder([
+        ['arrived after the push', undefined],
+        ["the push's next check", pushStarted],
+      ]),
+    ).toEqual(["the push's next check", 'arrived after the push']);
+  }, 30_000);
+
+  test('a push goes ahead of recent checks only, so it cannot starve one', async () => {
+    const newPush = Date.now() - PUSH_HEAD_START_MS;
+    expect(
+      await admissionOrder([
+        ['waited past the head start', newPush - 1_000],
+        ['waited less', newPush + 1_000],
+        ['new push', newPush],
+      ]),
+    ).toEqual(['waited past the head start', 'new push', 'waited less']);
+  }, 30_000);
+
+  test.each(['waiting', 'holding'] as const)(
+    'a push killed while %s leaves nothing behind',
+    async (state) => {
+      const w = workspace();
+      if (state === 'waiting') holdSlot(w.slotDir);
+      const push = start(
+        ['pre-push:static-gates', w.check, w.log, 'push', w.release, '0'],
+        poolEnv(w.slotDir, {
+          [QUEUED_AT_ENV]: String(Date.now() - PUSH_HEAD_START_MS),
+        }),
+      );
+      if (state === 'waiting')
+        await until(
+          () =>
+            existsSync(join(w.slotDir, 'queue')) &&
+            readdirSync(join(w.slotDir, 'queue')).length === 1,
+          'the push to queue',
+        );
+      else
+        await until(() => w.lines().includes('push start'), 'the push to run');
+      push.child.kill('SIGKILL');
+      await push.exited;
+      if (state === 'waiting') rmSync(slotPath(w.slotDir, 0));
+      const next = runSync(
+        ['next', w.check, w.log, 'next', '', '0'],
+        poolEnv(w.slotDir),
+      );
+      expect(next.status, next.stderr).toBe(0);
+      expect(w.lines().slice(-2)).toEqual(['next start', 'next end']);
+      expect(readdirSync(join(w.slotDir, 'queue'))).toEqual([]);
+    },
+    30_000,
+  );
+
+  test('an arrival that is not a recent past time is ignored', () => {
+    const now = 1_800_000_000_000;
+    const at = (value?: string) =>
+      resolveArrival({ [QUEUED_AT_ENV]: value }, now);
+    expect(at(String(now - 60_000))).toBe(now - 60_000);
+    for (const bad of [
+      undefined,
+      '',
+      '0',
+      'soon',
+      '-5',
+      `${now}.5`,
+      String(now + 1),
+      String(now - 4 * 60 * 60_000),
+    ])
+      expect(at(bad), String(bad)).toBeUndefined();
+  });
+
+  test('the pre-push hook gives its checks one arrival before the first of them', () => {
+    const hook = readFileSync('.githooks/pre-push', 'utf8');
+    const step = hook.match(/^if heavy_check_queued_at=[\s\S]*?^fi$/m)?.[0];
+    if (!step) throw new Error('the hook no longer sets an arrival');
+    expect(hook.indexOf(step)).toBeLessThan(
+      hook.indexOf('\nprepush_slotted_step pre-push:'),
+    );
+    const before = Date.now();
+    const result = spawnSync(
+      'bash',
+      [
+        '-euo',
+        'pipefail',
+        '-c',
+        `${step}\nnode -p process.env.${QUEUED_AT_ENV}`,
+      ],
+      { encoding: 'utf8', windowsHide: true },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    const arrival = Number(result.stdout);
+    expect(arrival).toBeGreaterThanOrEqual(before - PUSH_HEAD_START_MS);
+    expect(arrival).toBeLessThanOrEqual(Date.now() - PUSH_HEAD_START_MS);
+  });
 
   test('the check receives the Node flags given to the runner', () => {
     const w = workspace();

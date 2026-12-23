@@ -523,12 +523,13 @@ function observeHolders(dir, slots, liveness) {
  * the fastest poller wins, so under sustained load one waiter can lose every
  * round until its bounded wait fails. With it, each waiter publishes a ticket
  * named for its arrival and only the earliest N live tickets may claim a slot.
- * A ticket whose waiter died is removed by whoever reads it.
+ * A ticket whose waiter died is removed by whoever reads it. A caller may name
+ * an earlier `arrival`; it moves the ticket only, never the bounded wait.
  */
-function enqueue(dir, record, startedAt) {
+function enqueue(dir, record, arrival) {
   const queueDir = join(dir, 'queue');
   mkdirSync(queueDir, { recursive: true, mode: 0o700 });
-  const name = `${String(startedAt).padStart(15, '0')}-${record.nonce}.json`;
+  const name = `${String(arrival).padStart(15, '0')}-${record.nonce}.json`;
   const path = join(queueDir, name);
   writePrivateFile(path, JSON.stringify(record));
   return { queueDir, name, path };
@@ -569,6 +570,7 @@ function waitersAhead(ticket, liveness) {
  *   log?: (message: string) => void,
  *   pool?: SlotPool,
  *   fifo?: boolean,
+ *   arrival?: number,
  * }} [options]
  * @returns {Promise<{ index: number, dir: string, slots: number, nonce?: string, reentrant: boolean, release: () => void }>}
  */
@@ -588,6 +590,7 @@ export async function acquireTypecheckSlot({
   log = (message) => process.stderr.write(`${message}\n`),
   pool = TYPECHECK_POOL,
   fifo = false,
+  arrival,
 } = {}) {
   if (env[pool.heldEnv]) {
     return { index: -1, dir, slots, reentrant: true, release: () => {} };
@@ -603,7 +606,7 @@ export async function acquireTypecheckSlot({
   };
   const birthCache = new Map();
   const startedAt = now();
-  const ticket = fifo ? enqueue(dir, record, startedAt) : null;
+  const ticket = fifo ? enqueue(dir, record, arrival ?? startedAt) : null;
   let lastLogAt = null;
   try {
     for (;;) {
