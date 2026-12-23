@@ -714,30 +714,17 @@ export class AgentService {
   ): Promise<AgentSpec> {
     await this.assertMutableAgent(slug);
     assertStationBindingNotSubmitted(slug, updates);
-    // Remove null values to allow unsetting optional fields — with two
-    // scoped exceptions, both explicit CLEAR signals that
-    // `config-loader-agents.ts`'s `updateAgentConfig` deletes the key for,
-    // under the per-Agent persistence lock:
-    //
-    //  - `project: null` — the ownership-clearing signal (archive#1004 §4);
-    //  - `execution: null` — the engine-clearing signal (archive#3662 review
-    //    HIGH-2 / delta H2). Moving an Agent from Codex to Station's own
-    //    engine means it must LOSE `execution.agentConnectionId`, and an
-    //    omitted key cannot say that: `undefined` means "no change"
-    //    downstream, so dropping the null here left the old Codex binding
-    //    persisted after a save whose whole point was changing the engine.
-    //    The editor emits exactly this null (`buildExecutionPayload`).
-    //
-    // Every other null-valued key is still dropped here.
-    const CLEAR_SIGNAL_KEYS = new Set(['project', 'execution']);
-    const filtered = Object.entries(updates).reduce(
-      (acc, [key, value]) => {
-        if (value !== null || CLEAR_SIGNAL_KEYS.has(key)) {
-          acc[key] = value;
-        }
-        return acc;
-      },
-      {} as Record<string, any>,
+    // Only these explicit clears reach the locked merge. An omitted field
+    // leaves the saved override intact.
+    const filtered = Object.fromEntries(
+      Object.entries(updates).filter(
+        ([key, value]) =>
+          value !== null ||
+          key === 'project' ||
+          key === 'execution' ||
+          key === 'maxSteps' ||
+          key === 'guardrails',
+      ),
     );
 
     // Materialize virtual agents (like 'default') to disk on first save

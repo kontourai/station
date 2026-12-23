@@ -1684,7 +1684,9 @@ describe('Use an engine Station cannot check', () => {
       await screen.findByRole('button', { name: 'Sign in and start' }),
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Use OpenCode' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use OpenCode' }),
+    );
 
     const start = await screen.findByRole('button', { name: 'Start' });
     expect(
