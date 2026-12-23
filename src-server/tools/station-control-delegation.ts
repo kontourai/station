@@ -9107,6 +9107,12 @@ export async function matchFollowUpTargetBinding(
       conversationId,
       currentSessionId,
       readAuthority,
+    )) ??
+    // A Session only reserved so far (a reset, a chat started again): with
+    // messages already waiting for it, this one waits behind them.
+    (await orchestrationService.readCurrentConversationSession?.(
+      conversationId,
+      readAuthority,
     ));
   if (!currentDetail) return undefined;
   const metadata = sessionBinding(rootDetail);
