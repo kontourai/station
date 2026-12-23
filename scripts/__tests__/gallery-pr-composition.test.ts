@@ -1295,14 +1295,18 @@ describe('an excuse needs a complete capture and a sound comparison', () => {
     ],
     ['empty name', `${requested},`, manifest(composed, target)],
     ['full instead', requested, manifest(composed)],
-  ])('refuses a targeted capture with %s', (_reason, scope, data) => {
+  ])('refuses a targeted capture with %s', (reason, scope, data) => {
     const result = attributionFixture({
       composed,
       requested: scope,
       composedManifest: data,
       baseCapture: mainAlsoFails,
     }).run();
-    expect(result.output, result.out).toBe('verdict=pr\n');
+    // A selection the judge itself refuses leaves nothing to compare.
+    const unjudged = ['partial', 'empty name'].includes(reason);
+    expect(result.output, result.out).toBe(
+      `verdict=${unjudged ? 'unattributed' : 'pr'}\n`,
+    );
     expect(result.calls).toBe('');
   });
 

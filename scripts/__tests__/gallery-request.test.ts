@@ -4,7 +4,7 @@ import { createAuthenticatedE2ERequest } from '../../tests/helpers/gallery-reque
 
 const env = {
   PW_BASE_URL: 'http://127.0.0.1:4000',
-  STATION_E2E_HOST_CREDENTIAL: 'fixture-credential',
+  STATION_E2E_HOST_CREDENTIAL: Buffer.alloc(32, 7).toString('base64url'),
 };
 const refused = {
   status: () => 429,
