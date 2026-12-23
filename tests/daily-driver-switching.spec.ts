@@ -467,7 +467,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       );
       await openChat(page, SWITCH_CONVERSATION);
       const gone = page.getByText(
-        'Opus 4.1 is no longer offered. Your next message uses Sonnet 5.6.',
+        'Opus 4.1 is no longer offered. Using Sonnet 5.6.',
       );
       await expect(gone).toBeVisible({ timeout: 15_000 });
       await picture(page, testInfo, 'gone');
@@ -551,6 +551,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     );
     await expect(said).toBeVisible({ timeout: 15_000 });
     const picker = page.getByLabel('Model to use instead');
+    const all = page.getByRole('button', { name: 'Use for all 3' });
     const directory = process.env.STATION_UI_EVIDENCE_DIR;
     if (directory) mkdirSync(directory, { recursive: true });
     for (const width of [1440, 390])
@@ -559,6 +560,8 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         await page.emulateMedia({ colorScheme: theme });
         await expect(said).toBeInViewport();
         await expect(picker).toBeInViewport();
+        // Its own fill, not the composer's transparent icon buttons.
+        await expect(all).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         const file = `held-${width}-${theme}.png`;
         const image = await page.screenshot({
           path: testInfo.outputPath(file),
@@ -566,7 +569,6 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         });
         if (directory) writeFileSync(join(directory, file), image);
       }
-    const all = page.getByRole('button', { name: 'Use for all 3' });
     // The phone layout: every part of the answer is a full touch target.
     for (const control of [picker, all])
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);

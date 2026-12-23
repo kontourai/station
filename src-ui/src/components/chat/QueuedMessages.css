@@ -855,8 +855,19 @@
 
 .queued-messages__hold-answer {
   display: flex;
+  flex: 1 1 18rem;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-1);
+  min-width: 0;
+}
+
+.queued-messages__hold-answer select {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.chat-input__queue-notice {
+  flex-basis: 100%;
   min-width: 0;
 }

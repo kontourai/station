@@ -50,6 +50,8 @@ interface QueuedMessagesProps {
     setSaving: (saving: boolean) => void;
   };
   pendingSteerTarget?: HTMLDivElement | null;
+  /** Above the draft, where the queue asks for a model. */
+  noticeTarget?: HTMLDivElement | null;
   metadata?: PendingMessageMetadata[];
   sendNowPending?: boolean;
   waitingForTools?: boolean;
@@ -318,6 +320,7 @@ export function QueuedMessages({
   queueToolbar,
   composerEdit,
   pendingSteerTarget,
+  noticeTarget,
   metadata,
   sendNowPending,
   waitingForTools,
@@ -1171,7 +1174,7 @@ export function QueuedMessages({
           </button>
         </div>
       )}
-      {!composerEdit?.target && heldModelNotice}
+      {!noticeTarget && heldModelNotice}
       {heldByUsageLimit && (
         <div className="queued-messages__hold" role="status">
           <span className="queued-messages__failure-text">
@@ -1257,8 +1260,8 @@ export function QueuedMessages({
       <>
         {composerEditControls}
         {heldModelNotice &&
-          composerEdit?.target &&
-          createPortal(heldModelNotice, composerEdit.target)}
+          noticeTarget &&
+          createPortal(heldModelNotice, noticeTarget)}
         {steerBubbles.length > 0 &&
           pendingSteerTarget &&
           createPortal(
