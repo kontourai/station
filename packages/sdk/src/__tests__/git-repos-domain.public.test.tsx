@@ -708,10 +708,11 @@ describe('git writes', () => {
       });
       expect(urls(fetchMock)).toEqual([`${ORIGIN}/api/coding/git/${write}`]);
       expect(fetchMock).toHaveBeenCalledOnce();
-      // A refused write changed nothing, so nothing is refreshed.
+      // A refused push changed nothing. A refused commit reads the folder
+      // again: the usual cause is that it no longer is what was shown.
       expect(
         queryClient.getQueryState(['git-status', '/w'])?.isInvalidated,
-      ).toBe(false);
+      ).toBe(write === 'commit');
     },
   );
 });

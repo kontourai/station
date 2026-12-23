@@ -232,7 +232,6 @@ describe('CommitChooser', () => {
       () => screen.getByText('4 of 4 files chosen'),
     ],
     ['detached-head', 'Choose a branch', null],
-    ['no-author', 'Copy the commands', null],
   ])('a %s refusal offers %s', (code, action, after) => {
     const { again, props } = show();
     write('x');

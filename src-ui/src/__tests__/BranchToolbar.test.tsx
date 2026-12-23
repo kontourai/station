@@ -432,8 +432,13 @@ describe('BranchToolbar', () => {
     const button = screen.getByRole('button', {
       name: 'Commit 1 file',
     }) as HTMLButtonElement;
-    // Still gated on having a message to type, not on the unresolved status.
-    expect(button.disabled).toBe(true);
+    // It asks for a message, whatever the unresolved status.
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Write a message first',
+    );
+    expect(commitMutate).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: 'wip' } });
     expect(
       (
