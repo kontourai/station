@@ -1795,7 +1795,6 @@ function MessageBubbleComponent({
               ? () => onForkFromTurn(turnForkSource)
               : undefined
           }
-          edit={openChatDetails && !isAssistant ? editAndResend : undefined}
         >
           {profileAvatar}
           {msg.role === 'user' ? userMessageMenu : turnActions}

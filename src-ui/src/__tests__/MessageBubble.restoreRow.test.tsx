@@ -11,7 +11,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
@@ -240,12 +246,9 @@ test('the Restore dialog lists the preview’s paths; the answer’s own changed
   expect(dialog.textContent).not.toContain('per-turn-only');
 });
 
-test.each([
-  [false, 'Fork from this answer', 'Edit and resend'],
-  [true, 'Edit and resend', 'Fork from this answer'],
-])(
-  'in the Chat workspace, where Details opens from the chat (%s), the message’s hover bar offers %s, not %s',
-  async (details, shown, absent) => {
+test.each([false, true])(
+  'in the Chat workspace, where Details opens from the chat (%s), the message’s hover bar keeps two buttons at most',
+  async (details) => {
     const bubble = (
       <MessageBubble
         msg={{ ...message, answerEligible: true }}
@@ -285,7 +288,23 @@ test.each([
         </ChatWorkspacePreviewContext.Provider>
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole('button', { name: shown })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: absent })).toBeNull();
+    await screen.findByRole('button', { name: /^Copy/ });
+    const bar = document.querySelector<HTMLElement>('.message-action-bar')!;
+    // Edit and resend is a row of the ⋯ either way, never a third icon.
+    expect(
+      within(bar).queryByRole('button', { name: 'Edit and resend' }),
+    ).toBeNull();
+    // Without Details the classic fork icon stays (main's bar); with it,
+    // Fork moves into the ⋯ too.
+    expect(
+      Boolean(
+        within(bar).queryByRole('button', { name: 'Fork from this answer' }),
+      ),
+    ).toBe(!details);
+    expect(within(bar).getAllByRole('button').length).toBeLessThanOrEqual(
+      details ? 2 : 3,
+    );
+    if (details)
+      expect(within(bar).getByRole('button', { name: /^More/ })).toBeTruthy();
   },
 );
