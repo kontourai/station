@@ -218,6 +218,8 @@ The footer places labelled Customize and Settings rows at the bottom, with an
 icon-only Updates control and the account control beside Settings. (It once
 placed unlabelled Schedule and Customize icons on the left, and a collapsed
 rail put them behind **Sidebar utilities**; the quiet sidebar replaced both.)
+Customize and Settings are there from the first paint and stay when the rest of
+the footer cannot load.
 The account control shows the signed-in person's initials and opens My access,
 Profile, Ask Station for help and Open settings. Live work no longer appears
 in the footer, and Settings is a labelled row there, not a separate gear. The collapsed rail keeps every
