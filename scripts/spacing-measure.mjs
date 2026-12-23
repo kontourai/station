@@ -139,7 +139,7 @@ async function main() {
               STATION_E2E_GALLERY_DIR: join(work, 'gallery'),
               STATION_E2E_OUTPUT_DIR: join(work, 'results'),
               STATION_E2E_SPACING_DIR: out,
-              STATION_E2E_SPACING_WIDTHS: size === 'desktop' ? '834,2200' : '',
+              STATION_E2E_SPACING_WIDTHS: size === 'desktop' ? '834,1440,2200' : '',
             },
           },
         );

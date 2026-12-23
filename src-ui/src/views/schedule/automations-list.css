@@ -395,7 +395,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: var(--k-space-5);
-  padding: var(--k-space-5);
+  padding: var(--st-card-pad);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);

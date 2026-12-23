@@ -422,6 +422,19 @@
    button reserves both the width and the height so a project name never runs
    underneath it and adjacent handles never overlap. */
 @media (pointer: coarse), (max-width: 768px) {
+  /* No hover to reveal a row's buttons: they stand beside the name. */
+  .sidebar {
+    --sidebar-row-display: flex;
+    --sidebar-name-fade: none;
+    --sidebar-count-under-buttons: 1;
+  }
+
+  .sidebar__project-disclosure[aria-expanded="true"],
+  .sidebar__project-actions--touch,
+  .sidebar__reorder-handle {
+    --sidebar-button-at-rest: 1;
+  }
+
   .sidebar__home-button {
     min-height: 44px;
   }
@@ -805,80 +818,13 @@
   opacity: 0;
 }
 
-@media (pointer: coarse), (max-width: 768px) {
-  .sidebar__project-row:not(:hover):not(:focus-within)
-    .sidebar__project-actions:not(.sidebar__project-actions--touch):not(
-      .is-active
-    ) {
-    position: absolute;
-    inset-inline-end: 0;
-    pointer-events: none;
-  }
-}
-
-/* With a mouse the name has the whole row. Its buttons lie over the end of it
-   while the row is pointed at or a key is on it, and the name fades out under
-   them, so nothing moves. */
-@media (min-width: 769px) and (not (pointer: coarse)) {
-  .sidebar:not(.sidebar--collapsed) .sidebar__project-row-main {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
-  }
-
-  .sidebar__project-row-main > * {
-    grid-row: 1;
-  }
-
-  .sidebar__project-row-main > .sidebar__project-btn {
-    grid-column: 1 / -1;
-  }
-
-  .sidebar__project-row-main > .sidebar__project-disclosure {
-    grid-column: 2;
-  }
-
-  .sidebar__project-row-main > .sidebar__project-actions {
-    grid-column: 3;
-  }
-
-  .sidebar__project-row-main > .sidebar__reorder-handle {
-    grid-column: 4;
-  }
-
-  .sidebar__project-row-main:not(:hover, :has(:focus-visible, .is-active))
-    > :not(.sidebar__project-btn, .sidebar__rail-project-badges) {
-    opacity: 0;
-  }
-
-  .sidebar:not(.sidebar--collapsed)
-    .sidebar__project-row-main:is(:hover, :has(:focus-visible, .is-active)) {
-    > :not(.sidebar__project-btn) {
-      opacity: 1;
-    }
-
-    .sidebar__project-name {
-      mask-image: linear-gradient(
-        to left,
-        transparent var(--sidebar-row-buttons, 88px),
-        #000 calc(var(--sidebar-row-buttons, 88px) + var(--k-space-4))
-      );
-    }
-
-    .sidebar__project-attention-count {
-      opacity: 0;
-    }
-  }
-
-  /* Another person's Project has one button, not three. */
-  .sidebar__project-row-main:not(:has(.sidebar__project-actions)) {
-    --sidebar-row-buttons: var(--k-space-3);
-  }
-
-  .sidebar__project-row-main:has(.sidebar__project-actions):not(
-    :has(.sidebar__reorder-handle)
+.sidebar__project-row:not(:hover):not(:focus-within)
+  .sidebar__project-actions:not(.sidebar__project-actions--touch):not(
+    .is-active
   ) {
-    --sidebar-row-buttons: 60px;
-  }
+  position: absolute;
+  inset-inline-end: 0;
+  pointer-events: none;
 }
 
 .sidebar__project-row:hover .sidebar__project-actions,
@@ -886,6 +832,73 @@
 .sidebar__project-actions--touch,
 .sidebar__project-actions.is-active {
   opacity: 1;
+}
+
+/* With a mouse the name has the whole row. Its buttons lie over the end of it
+   while the row is pointed at or a key is on it, and the name fades out under
+   them, so nothing moves. The touch block above sets the variables: there the
+   name and the buttons stand side by side. */
+.sidebar:not(.sidebar--collapsed) .sidebar__project-row-main {
+  display: var(--sidebar-row-display, grid);
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+}
+
+.sidebar__project-row-main > * {
+  grid-row: 1;
+}
+
+.sidebar__project-row-main > .sidebar__project-btn {
+  grid-column: 1 / -1;
+}
+
+.sidebar__project-row-main > .sidebar__project-disclosure {
+  grid-column: 2;
+}
+
+.sidebar__project-row-main > .sidebar__project-actions {
+  grid-column: 3;
+}
+
+.sidebar__project-row-main > .sidebar__reorder-handle {
+  grid-column: 4;
+}
+
+.sidebar__project-row-main:not(:hover, :has(:focus-visible, .is-active))
+  > :not(.sidebar__project-btn, .sidebar__rail-project-badges) {
+  opacity: var(--sidebar-button-at-rest, 0);
+}
+
+.sidebar:not(.sidebar--collapsed)
+  .sidebar__project-row-main:is(:hover, :has(:focus-visible, .is-active)) {
+  > :not(.sidebar__project-btn) {
+    opacity: 1;
+  }
+
+  .sidebar__project-name {
+    mask-image: var(
+      --sidebar-name-fade,
+      linear-gradient(
+        to left,
+        transparent var(--sidebar-row-buttons, 88px),
+        #000 calc(var(--sidebar-row-buttons, 88px) + var(--k-space-4))
+      )
+    );
+  }
+
+  .sidebar__project-attention-count {
+    opacity: var(--sidebar-count-under-buttons, 0);
+  }
+}
+
+/* Another person's Project has one button, not three. */
+.sidebar__project-row-main:not(:has(.sidebar__project-actions)) {
+  --sidebar-row-buttons: var(--k-space-3);
+}
+
+.sidebar__project-row-main:has(.sidebar__project-actions):not(
+  :has(.sidebar__reorder-handle)
+) {
+  --sidebar-row-buttons: 60px;
 }
 
 .sidebar__project-actions:hover {

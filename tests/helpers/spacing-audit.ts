@@ -449,8 +449,7 @@ export async function measureSpacing(page: Page, screen: string) {
     const audit = await page.evaluate(SPACING_AUDIT);
     writeFileSync(`${file}.json`, JSON.stringify({ screen, audit }));
     // The page as it was, so a style change can be tried without setup.
-    if (width === original.width)
-      writeFileSync(`${file}.html`, await page.content());
+    writeFileSync(`${file}.html`, await page.content());
     await page.screenshot({ path: `${file}.png`, animations: 'disabled' });
   }
   if (extra.length) await page.setViewportSize(original);

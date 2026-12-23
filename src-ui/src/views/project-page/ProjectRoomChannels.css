@@ -1,9 +1,15 @@
 /* Channel header: `# name` as the switcher trigger, the topic under it. */
-/* The title column takes the header's free width so the name truncates only
-   when it has to. */
+/* The title column asks for enough width to show a name. A narrow room (a small
+   window, or one beside a docked chat) drops the views to a second line before
+   the name gives any of it up. The names of the people here shorten first:
+   their faces stay. */
 .project-room__header > .project-room__title {
-  flex: 1 1 0;
+  flex: 1 1 12rem;
   min-width: 0;
+}
+.project-room__header > .project-room__presence {
+  flex: 1 1 5rem;
+  max-width: max-content;
 }
 /* A trailing action (Open room) sits on the name's row, not centered
    against the name and topic together. */

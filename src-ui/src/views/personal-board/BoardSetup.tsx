@@ -13,7 +13,7 @@ export function BoardSetup({
 }) {
   const [projectSlug, setProjectSlug] = useState('');
   return (
-    <section className="personal-board__setup">
+    <section className="personal-board__setup page-frame__body-inset">
       <BoardProjectChoice
         setup
         projects={projects}

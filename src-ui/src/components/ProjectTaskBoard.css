@@ -11,6 +11,15 @@
   min-width: 0;
 }
 
+/* Lanes under each other: more room above a lane's heading than below it. */
+.project-task-board__lanes {
+  row-gap: var(--k-space-5);
+}
+
+.project-task-board__lane > .empty {
+  padding: 0;
+}
+
 .project-task-board[data-layout="board"] .project-task-board__lanes {
   grid-template-columns: repeat(4, minmax(240px, 1fr));
   overflow-x: auto;

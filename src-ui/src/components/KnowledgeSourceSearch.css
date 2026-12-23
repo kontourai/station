@@ -40,7 +40,6 @@
 }
 .page-section.knowledge-search-panel {
   --page-section-inset: min(var(--k-space-5), 4%);
-  --page-section-header-inset: var(--page-section-inset);
 }
 .knowledge-source-picker {
   display: flex;

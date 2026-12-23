@@ -140,7 +140,7 @@
 }
 
 .room-sheet-panel > .responsive-dialog-header {
-  padding: var(--k-space-2) var(--k-space-2) var(--k-space-1) var(--k-space-4);
+  padding: var(--k-space-2) var(--k-space-4);
 }
 
 /* ── Emoji picker ───────────────────────────────────────────────────── */
@@ -148,7 +148,7 @@
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
-  margin: 0 var(--k-space-3) var(--k-space-2);
+  margin: 0 var(--k-space-4) var(--k-space-2);
   padding: 0 var(--k-space-3);
   min-height: calc(var(--k-space-6) + var(--k-space-1));
   border: var(--k-border-thin) solid var(--k-line);

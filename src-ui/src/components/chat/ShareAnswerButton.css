@@ -71,4 +71,8 @@
   flex-direction: column;
   gap: var(--k-space-2);
   max-width: 42rem;
+  /* A decision surface has its own background whenever a scene is shown
+     (`lib/custom-appearance/visual-css.ts`). */
+  padding: var(--k-space-3);
+  border-radius: var(--k-radius-md);
 }

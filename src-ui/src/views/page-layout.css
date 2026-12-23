@@ -90,7 +90,9 @@
 
 /* ── PageSection ── */
 .page-section {
-  --page-section-inset: 1.25rem;
+  /* One inset for the header and the body, so a title and what it heads share
+     an edge. A page that needs another one sets this, never the two apart. */
+  --page-section-inset: var(--st-card-pad);
   scroll-margin-top: 88px;
   overflow: hidden;
   border: 1px solid var(--border-primary);
@@ -113,7 +115,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--k-space-1) var(--k-space-3);
-  padding: var(--k-space-4) var(--page-section-header-inset, var(--k-space-5));
+  padding: var(--st-card-pad) var(--page-section-inset);
   border-bottom: 1px solid var(--border-primary);
 }
 
@@ -190,6 +192,13 @@
 
 .page-section__body {
   padding: var(--page-section-inset);
+}
+
+/* The card's own padding is the inset; an empty or failed list adds no more, so
+   its text starts under the title. */
+.page-section__body > .empty.empty--compact,
+.page-section__body > .error-state > .empty.empty--compact {
+  padding-inline: 0;
 }
 
 /* Inspectors already provide a frame and gutters. Keep the shared header
