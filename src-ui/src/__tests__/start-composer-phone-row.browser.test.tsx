@@ -291,7 +291,7 @@ for (const theme of ['dark', 'light'] as const)
       await page.getByRole('button', { name: 'Dictate message' }).waitFor();
       const show = async (
         name: keyof typeof NAMES,
-        width: number,
+        width: (typeof WIDTHS)[number],
         marked = false,
       ) => {
         await page.setViewportSize({ width, height: 844 });
