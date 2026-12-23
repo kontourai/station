@@ -1190,3 +1190,35 @@ describe('blocking forms from server summaries across work surfaces', () => {
     },
   );
 });
+
+it('an interrupted chat the person has opened since keeps the word and leaves Needs you', () => {
+  const session: OrchestrationSessionSummary = {
+    ...FOLD_FIXTURES.running.summary,
+    threadId: 'cut-off',
+    provider: 'claude',
+    controlMode: 'station-owned',
+    createdAt: FOLD_SESSION_CREATED_AT,
+    updatedAt: '2026-09-30T10:01:00.000Z',
+    isLoaded: false,
+    isPersisted: true,
+    eventCount: 3,
+    answerability: { answerable: true },
+    hasActiveTurn: false,
+    conversationActivity: undefined,
+    status: 'closed',
+    lifecycleState: 'needs_input',
+    lifecycleChangedAt: '2026-09-30T10:01:00.000Z',
+    transitionReason: 'runtime_exit',
+    transitionSource: 'system_recovery',
+  };
+  const [item] = buildOrchestrationItems([session], []);
+  const facts = buildWorkFacts({ items: [item!], sessions: [session] }).get(
+    item!.id,
+  );
+  const at = Date.parse(session.lifecycleChangedAt!);
+  const status = (acknowledgedAt?: number) =>
+    workStatus({ ...item!, acknowledgedAt }, NOW, facts);
+  expect(status()).toMatchObject({ lane: 'needsYou', word: 'Interrupted' });
+  expect(status(at - 1)).toMatchObject({ lane: 'needsYou' });
+  expect(status(at)).toMatchObject({ lane: 'finished', word: 'Interrupted' });
+});

@@ -218,6 +218,11 @@ export interface NeedsInputAttentionItem
   source: { threadId: string };
   openHref: string;
   requestType?: AttentionRequestType;
+  /**
+   * The turn was cut off and nobody is asking anything. It leaves when the
+   * person continues or opens the conversation, or marks it done.
+   */
+  interrupted?: { conversationId: string };
 }
 
 /**
@@ -870,6 +875,19 @@ export function isNeedsYouAttentionItem(
   item: AttentionPendingFields & Pick<AttentionItem, 'kind'>,
 ): boolean {
   return NEEDS_YOU_BY_KIND[item.kind] && isPendingAttentionItem(item);
+}
+
+/**
+ * Whether a person may mark a pending item done without deciding anything: an
+ * update, or work that was cut off. A request leaves only once answered.
+ */
+export function canMarkAttentionItemDone(item: AttentionItem): boolean {
+  return (
+    isPendingAttentionItem(item) &&
+    isAcknowledgeableAttentionKind(item.kind) &&
+    (!isNeedsYouAttentionItem(item) ||
+      (item.kind === 'needs_input' && item.interrupted !== undefined))
+  );
 }
 
 /** #2064 (D4): the viewer's pending decisions for one project. */

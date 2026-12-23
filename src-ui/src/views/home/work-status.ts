@@ -203,6 +203,20 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
       // With no recorded kind (no facts, an older server)
       // something is still owed; it reads as the generic rung.
       const kind = facts?.attention ?? 'waiting';
+      // The person has opened the chat, or marked it done, since it was cut
+      // off. It keeps the word, but no longer asks for them.
+      if (
+        kind === 'interrupted' &&
+        item.acknowledgedAt !== undefined &&
+        facts?.attentionStartedAt !== undefined &&
+        item.acknowledgedAt >= facts.attentionStartedAt
+      )
+        return {
+          rung: kind,
+          lane: 'finished',
+          tone: 'neutral',
+          word: SESSION_STATUS_WORDS.interrupted,
+        };
       return {
         rung: kind,
         lane: 'needsYou',

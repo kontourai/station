@@ -672,6 +672,68 @@ describe('agent-activity publisher', () => {
     await h.publisher.stop();
   });
 
+  test('ten chats a restart cut off raise one alert, once', async () => {
+    const h = await harness();
+    for (let n = 0; n < 10; n += 1) {
+      const id = `s${n}`;
+      const events = sessionEvents(id, 'running', START - 1000);
+      events.push(
+        ev(id, START + n, {
+          method: 'turn.aborted',
+          turnId: 'turn-2',
+          reason: 'Turn interrupted',
+          recoveryTerminal: true,
+        }),
+        ev(id, START + n, {
+          method: 'session.state-changed',
+          sessionId: id,
+          from: 'running',
+          to: 'awaiting-approval',
+          sessionState: 'needs_input',
+          transitionReason: 'runtime_exit',
+          transitionSource: 'system_recovery',
+          interruptedTurnBoundary: { boundaryId: `boundary-${n}` },
+        }),
+      );
+      h.sessions.set(id, events);
+    }
+    await h.pairAndRegister();
+    for (let n = 0; n < 10; n += 1) h.emit('session.state-changed');
+    await h.settle();
+    const alerts = () =>
+      h.delivered.flatMap(({ card }) =>
+        card.alert_title ? [card.alert_title] : [],
+      );
+    expect(alerts()).toEqual(['10 chats were interrupted']);
+    expect(h.delivered[0]?.card.activity_line_0).toContain('Interrupted\t');
+    // Nothing is running, so the card does not claim that anything is.
+    expect(h.delivered[0]?.card.activity_active_count).toBe('0');
+    h.publisher.requestFlush();
+    await h.settle();
+    expect(alerts()).toHaveLength(1);
+    await h.publisher.stop();
+  });
+
+  test('a cut-off chat reaches the card with its connection closed, a finished one does not alert', () => {
+    const cutOff = agentActivityRowFromSummary(
+      {
+        ...readSummaries(
+          new Map([['s1', sessionEvents('s1', 'running', START)]]),
+        )[0]!,
+        status: 'closed',
+        isLoaded: false,
+        lifecycleState: 'needs_input',
+        transitionReason: 'runtime_exit',
+        transitionSource: 'system_recovery',
+      },
+      () => undefined,
+    );
+    expect(agentActivityPhaseFor(cutOff)).toBe('waiting_for_input');
+    expect(
+      agentActivityPhaseFor({ ...cutOff, transitionReason: 'input_requested' }),
+    ).toBe('completed');
+  });
+
   test('several new alerts in one flush arrive as one grouped alert, raised once', async () => {
     const h = await harness();
     h.sessions.set('s1', sessionEvents('s1', 'approval', START));

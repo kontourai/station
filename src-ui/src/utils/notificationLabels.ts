@@ -1,4 +1,5 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
+import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 
 /**
  * Human labels for notification categories and attention kinds.  Categories
@@ -50,6 +51,12 @@ export function notificationCategoryLabel(category: string): string {
   );
 }
 
-export function attentionKindLabel(kind: AttentionItem['kind']): string {
-  return notificationCategoryLabel(kind);
+/** The part of an item its label and mark read. */
+export type AttentionKindFacts = Pick<AttentionItem, 'kind'> & {
+  interrupted?: unknown;
+};
+
+export function attentionKindLabel(item: AttentionKindFacts): string {
+  if (item.interrupted) return SESSION_STATUS_WORDS.interrupted;
+  return notificationCategoryLabel(item.kind);
 }

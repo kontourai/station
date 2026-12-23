@@ -4,6 +4,7 @@ import {
   type AttentionProjection,
   type AttentionSourceUnavailable,
   attentionProjectCounts,
+  canMarkAttentionItemDone,
   type DevicePairingAttentionItem,
   type GateReviewAttentionItem,
   isAcknowledgeableAttentionKind,
@@ -38,12 +39,15 @@ import {
 } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
-import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
+import type {
+  CanonicalRuntimeEvent,
+  RequestOpenedEvent,
+} from '@kontourai/station-contracts/runtime-events';
 import {
+  isRecordedInterruption,
   SESSION_STATUS_WORDS,
   type SessionAwaitingVia,
   sessionAttentionDisposition,
-  sessionAttentionKind,
 } from '@kontourai/station-contracts/session-attention';
 import {
   foldedSessionLifecycleState,
@@ -77,6 +81,7 @@ import {
   type ConversationAcknowledgementStore,
   conversationAcknowledgementKey,
 } from '../orchestration/conversation-acknowledgement-store.js';
+import { INTERRUPTED_TURN_REQUEST_REASON } from '../orchestration/interrupted-turn-recovery.js';
 import {
   collectOpenRequests,
   OPEN_REQUEST_EVENT_METHODS,
@@ -193,7 +198,11 @@ export class AttentionProjectionService {
    */
   private readonly openRequestsCache = new Map<
     string,
-    { requests: Map<string, RequestOpenedEvent>; expiresAt: number }
+    {
+      requests: Map<string, RequestOpenedEvent>;
+      endedByInterruption: Map<string, 'approval' | 'input'>;
+      expiresAt: number;
+    }
   >();
 
   /**
@@ -568,8 +577,35 @@ export class AttentionProjectionService {
           undecorated.map((item) => item.id),
         )
       : undefined;
+    // Work that was cut off is dealt with once the person opens the chat: the
+    // view the chat records is read here, and Mark done writes the same one.
+    const interruptedSessions = new Map(
+      undecorated.flatMap((item) => {
+        const session =
+          item.kind === 'needs_input' && item.interrupted
+            ? sessionsById.get(item.source.threadId)
+            : undefined;
+        return session ? [[item.id, session] as const] : [];
+      }),
+    );
+    const views =
+      acknowledgementKey && interruptedSessions.size > 0
+        ? this.acknowledgementStore?.getMany(
+            acknowledgementKey,
+            [...interruptedSessions.values()].map(sessionConversationId),
+          )
+        : undefined;
     const decorated = undecorated.map((item) => {
-      const version = acknowledgements?.get(item.id);
+      const interruptedSession = interruptedSessions.get(item.id);
+      const view = interruptedSession
+        ? views?.get(sessionConversationId(interruptedSession))
+        : undefined;
+      const version =
+        view &&
+        Date.parse(view) >=
+          Date.parse(interruptedSession?.lifecycleChangedAt ?? item.updatedAt)
+          ? item.updatedAt
+          : acknowledgements?.get(item.id);
       const snooze = snoozes?.get(item.id);
       return {
         ...item,
@@ -682,9 +718,7 @@ export class AttentionProjectionService {
     if (!item) return false;
     if (
       expectedUpdate !== undefined &&
-      (item.updatedAt !== expectedUpdate ||
-        !isPendingAttentionItem(item) ||
-        isNeedsYouAttentionItem(item))
+      (item.updatedAt !== expectedUpdate || !canMarkAttentionItemDone(item))
     )
       return false;
     // Two disjoint refusals, one declaration each, both in the contract: a
@@ -697,6 +731,12 @@ export class AttentionProjectionService {
       conversationId: item.id,
       updatedAt: item.updatedAt,
     });
+    if (item.kind === 'needs_input' && item.interrupted)
+      this.acknowledgementStore.acknowledge({
+        userId: acknowledgementKey,
+        conversationId: item.interrupted.conversationId,
+        updatedAt: item.updatedAt,
+      });
     return true;
   }
 
@@ -800,9 +840,13 @@ export class AttentionProjectionService {
     const cached = this.openRequestsCache.get(threadId);
     const now = Date.now();
     if (cached && cached.expiresAt > now) return cached.requests;
-    const requests = await this.readOpenRequests(threadId, authority);
+    const { requests, endedByInterruption } = await this.readOpenRequests(
+      threadId,
+      authority,
+    );
     this.openRequestsCache.set(threadId, {
       requests,
+      endedByInterruption,
       expiresAt: now + FLOW_RUN_CACHE_TTL_MS,
     });
     return requests;
@@ -811,7 +855,10 @@ export class AttentionProjectionService {
   private async readOpenRequests(
     threadId: string,
     authority: SessionReadAuthority,
-  ): Promise<Map<string, RequestOpenedEvent>> {
+  ): Promise<{
+    requests: Map<string, RequestOpenedEvent>;
+    endedByInterruption: Map<string, 'approval' | 'input'>;
+  }> {
     try {
       // #5739: only the methods `collectOpenRequests` folds. A full read
       // replays the whole Session for every listed Session on every poll.
@@ -824,9 +871,13 @@ export class AttentionProjectionService {
       // presents both `needs_input` and `review_pending` items, so it wants
       // the unfiltered set. The shared derivation buries no filter — see
       // `open-requests.ts`.
-      return detail ? collectOpenRequests(detail.events) : new Map();
+      const events = detail?.events ?? [];
+      return {
+        requests: collectOpenRequests(events),
+        endedByInterruption: requestsEndedByInterruption(events),
+      };
     } catch {
-      return new Map();
+      return { requests: new Map(), endedByInterruption: new Map() };
     }
   }
 
@@ -996,6 +1047,8 @@ export class AttentionProjectionService {
     // dock-composer intervention `needs_input` already routes to — while
     // `gate-blocked` is a Flow-gate verdict with a run/gate source shape
     // that does not exist here. See `NeedsInputAttentionItem`'s doc.
+    const interrupted =
+      via === 'needs_input' && isRecordedInterruption(session);
     const kind: 'needs_input' | 'review_pending' =
       via === 'blocked' ? 'needs_input' : via;
 
@@ -1025,7 +1078,12 @@ export class AttentionProjectionService {
         : fallbackLifecyclePresentation(
             via,
             session.blockedReason,
-            sessionAttentionKind(session) === 'interrupted',
+            interrupted,
+            interrupted && session.lifecycleChangedAt
+              ? this.openRequestsCache
+                  .get(session.threadId)
+                  ?.endedByInterruption.get(session.lifecycleChangedAt)
+              : undefined,
           );
 
     const requestReference =
@@ -1089,7 +1147,10 @@ export class AttentionProjectionService {
       id: `${kind}:${session.threadId}`,
       kind,
       ...(requestInstanceId ? { requestInstanceId } : {}),
-      title: presentation.title,
+      title:
+        interrupted && !openRequest && session.displayTitle?.trim()
+          ? truncate(session.displayTitle.trim(), MAX_SESSION_TITLE_LENGTH)
+          : presentation.title,
       ...(presentation.body ? { body: presentation.body } : {}),
       ...(openRequest ? { requestType: openRequest.requestType } : {}),
       createdAt: session.createdAt,
@@ -1100,6 +1161,9 @@ export class AttentionProjectionService {
       ...(projectSlug ? { projectSlug } : {}),
       ...sessionDestination(session),
       source: { threadId: session.threadId },
+      ...(kind === 'needs_input' && interrupted && !openRequest
+        ? { interrupted: { conversationId: sessionConversationId(session) } }
+        : {}),
       ...(peerRequestReference ? { peerRequestReference } : {}),
       ...(viewerCanRespond !== undefined ? { viewerCanRespond } : {}),
       ...(kind === 'needs_input' &&
@@ -1792,10 +1856,44 @@ function peerOpenRequestForPresentation(
   };
 }
 
+function sessionConversationId(session: OrchestrationSessionSummary): string {
+  return session.conversationId ?? session.threadId;
+}
+
+/**
+ * What a cut-off turn was waiting for, by the time recovery ended it. Recovery
+ * ends the request, the turn and the session state at one instant, which is
+ * the session's `lifecycleChangedAt`.
+ */
+function requestsEndedByInterruption(
+  events: readonly CanonicalRuntimeEvent[],
+): Map<string, 'approval' | 'input'> {
+  const kinds = new Map<string, 'approval' | 'input'>();
+  const ended = new Map<string, 'approval' | 'input'>();
+  for (const event of events) {
+    if (event.method === 'request.opened')
+      kinds.set(
+        event.requestId,
+        event.requestType === 'input' ? 'input' : 'approval',
+      );
+    else if (
+      event.method === 'request.resolved' &&
+      (event.response as { reason?: unknown } | undefined)?.reason ===
+        INTERRUPTED_TURN_REQUEST_REASON
+    ) {
+      const kind = kinds.get(event.requestId);
+      if (kind && ended.get(event.createdAt) !== 'approval')
+        ended.set(event.createdAt, kind);
+    }
+  }
+  return ended;
+}
+
 function fallbackLifecyclePresentation(
   via: SessionAwaitingVia,
   blockedReason?: string,
   interrupted = false,
+  endedRequest?: 'approval' | 'input',
 ): { title: string; body?: string } {
   switch (via) {
     case 'needs_input':
@@ -1803,7 +1901,12 @@ function fallbackLifecyclePresentation(
       if (interrupted)
         return {
           title: SESSION_STATUS_WORDS.interrupted,
-          body: 'This work was cut off before it finished.',
+          body:
+            endedRequest === 'approval'
+              ? 'This work was cut off while it waited for your approval. That request has ended. Continue the chat to be asked again.'
+              : endedRequest === 'input'
+                ? 'This work was cut off while it waited for your answer. That question has ended. Continue the chat to be asked again.'
+                : 'This work was cut off before it finished.',
         };
       return {
         title: 'Input needed',

@@ -7,7 +7,7 @@ import type {
   AttentionPeerRequestReference,
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
-import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
+import { canMarkAttentionItemDone } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
 import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
@@ -36,7 +36,7 @@ import {
 } from '@kontourai/station-sdk';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -177,9 +177,8 @@ export function AttentionCard({
   const dismissItems: RowMenuItem[] =
     menuMode &&
     markDoneAvailable &&
-    !isNeedsYouAttentionItem(item) &&
-    item.kind !== 'approval' &&
-    isAcknowledgeableAttentionItem(item)
+    canMarkAttentionItemDone(item) &&
+    item.kind !== 'approval'
       ? [
           {
             id: 'dismiss',
@@ -196,6 +195,10 @@ export function AttentionCard({
     if (initialStartupIsActive()) return afterInitialStartup(focusRow);
     focusRow();
   }, [focused]);
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    return () => keepFocusAfterRemoval(card);
+  }, []);
   return (
     <article
       ref={cardRef}
@@ -203,12 +206,12 @@ export function AttentionCard({
       data-testid="attention-item"
       tabIndex={focused ? -1 : undefined}
     >
-      <InboxMarkTile mark={attentionKindMark(item.kind)} />
+      <InboxMarkTile mark={attentionKindMark(item)} />
       <header className="attention-item__header">
         <div className="attention-item__content">
           <div className="attention-item__meta">
             <span className="attention-item__type">
-              {!confirmedDecision && attentionKindLabel(item.kind)}
+              {!confirmedDecision && attentionKindLabel(item)}
             </span>
             <span className="attention-item__corner">
               <time className="attention-item__time" dateTime={item.updatedAt}>
@@ -1097,8 +1100,11 @@ function ScopedInputReply({
 function LegacyNeedsInputAction({ item }: { item: NeedsInputAttentionItem }) {
   return (
     <>
-      <p>Open the session to continue.</p>
-      <OpenSessionLink href={item.openHref} />
+      {!item.interrupted && <p>Open the session to answer this request.</p>}
+      <OpenSessionLink
+        href={item.openHref}
+        label={item.interrupted ? 'Continue in chat' : undefined}
+      />
     </>
   );
 }
