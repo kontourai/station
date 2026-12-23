@@ -230,17 +230,28 @@ function sessionTakesNextTurn(
 
 /**
  * Whether the engine definitively refused this Session's start (a model it
- * does not offer, say) and the Session ended there. Nothing was ever sent in
- * it, so whatever it was to carry was not delivered.
+ * does not offer, a missing sign-in) and the Session ended there. Nothing was
+ * ever sent in it, so whatever it was to carry was not delivered. The adapter
+ * writes `start-refused` only after it has torn the start down.
+ *
+ * `events` must be the Session's whole history: from a filtered read a turn
+ * that did run would look like one that never did.
  */
-function startRefusedBeforeAnyTurn(
+export function startRefusedBeforeAnyTurn(
   events: OrchestrationSessionDetail['events'],
 ): boolean {
-  return (
-    events.some(
+  // Started again since its refusal, a turn may be under way there that is not
+  // recorded yet: the latest of the two decides.
+  const last = [...events]
+    .reverse()
+    .find(
       (event) =>
-        event.method === 'session.exited' && event.reason === 'start-refused',
-    ) && !events.some((event) => event.method === 'turn.started')
+        event.method === 'session.started' ||
+        (event.method === 'session.exited' && event.reason === 'start-refused'),
+    );
+  return (
+    last?.method === 'session.exited' &&
+    !events.some((event) => event.method === 'turn.started')
   );
 }
 
@@ -849,7 +860,11 @@ export class ConversationLineage {
         )
           return 'redeliver';
         return new ConversationStartContextError(
-          'Continuation context delivery has not completed. Reconcile the context before continuing.',
+          // Only a boundary's own choice is left here after a refused start.
+          // The person made it, so they make it again.
+          startRefusedBeforeAnyTurn(detail.events)
+            ? 'The engine refused to start this chat’s reset, so the context you chose was not sent. Open Reset agent context and choose again how to continue.'
+            : 'Continuation context delivery has not completed. Reconcile the context before continuing.',
         );
       }
     }
@@ -888,7 +903,8 @@ export class ConversationLineage {
         if (
           handoff.contextSeed &&
           !handoff.nativeReturnSourceSessionId &&
-          delivery?.contextDelivery?.status === 'failed'
+          (delivery?.contextDelivery?.status === 'failed' ||
+            startRefusedBeforeAnyTurn(detail.events))
         )
           return 'redeliver';
         return new ConversationStartContextError(

@@ -12,6 +12,8 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import { type TurnDeliveryInspection } from '@kontourai/station-contracts/orchestration';
+import { MODEL_NOT_ADVERTISED_CODE } from '@kontourai/station-contracts/provider';
+import type { ProviderFailureCode } from '@kontourai/station-contracts/provider-failure';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   INTERNAL_SESSION_READ_SCOPE,
@@ -94,6 +96,8 @@ class ScriptedAdapter implements ProviderAdapterShape {
   readonly starts: ProviderSessionStartInput[] = [];
   /** Leave each turn running until `complete` ends it. */
   holdTurns = false;
+  /** A restarted engine process must not reuse its predecessor's turn ids. */
+  turnPrefix = '';
   prepareNextSession?: Promise<void>;
   workspaceHome?: string;
   /** Refuse the next send as a turn the engine opened itself. */
@@ -110,6 +114,8 @@ class ScriptedAdapter implements ProviderAdapterShape {
 
   /** Refuse to start on this model, as an engine whose list lacks it does. */
   refusedModel?: string;
+  /** Why: a model it lacks, or its own sign-in. */
+  refusalCode: ProviderFailureCode = MODEL_NOT_ADVERTISED_CODE;
 
   async startSession(input: ProviderSessionStartInput) {
     this.starts.push(input);
@@ -117,8 +123,8 @@ class ScriptedAdapter implements ProviderAdapterShape {
       // As the ACP adapter does: the Session was announced before the engine
       // answered, so a refusal says why and ends it.
       const refused = new SessionStartRefusedError(
-        `The engine does not offer '${input.modelId}'.`,
-        MODEL_NOT_ADVERTISED_CODE,
+        `The engine refused to start on '${input.modelId}'.`,
+        this.refusalCode,
       );
       const event = {
         provider: this.provider,
@@ -198,7 +204,7 @@ class ScriptedAdapter implements ProviderAdapterShape {
     this.turns.push(input);
     const request = Object.freeze({
       threadId: input.threadId,
-      turnId: `inbox-turn-${this.turns.length}`,
+      turnId: `inbox-turn-${this.turnPrefix}${this.turns.length}`,
       invocationId: input.invocationId,
     });
     if (this.hangNextSend) {
@@ -300,18 +306,23 @@ function currentBinding(
   store: EventStore,
   conversationId: string,
 ): ExecutionSessionBinding | null {
-  const current = store.conversationSessions(conversationId).at(-1);
-  if (!current) return null;
-  const events = store
-    .listEvents(current.sessionId)
-    .map((item) => item.payload)
-    .reverse();
-  // A Session its engine refused was announced and never configured; its
-  // start still names the binding, as production's read has it.
-  const metadata = (
-    events.find((event) => event.method === 'session.configured') ??
-    events.find((event) => event.method === 'session.started')
-  )?.metadata;
+  // As production's read has it: a Session its engine refused was announced
+  // and never configured, so its start names the binding, and a reserved
+  // child that never started is bound as its predecessor is.
+  const metadata = store
+    .conversationSessions(conversationId)
+    .map(({ sessionId }) => {
+      const events = store
+        .listEvents(sessionId)
+        .map((item) => item.payload)
+        .reverse();
+      return (
+        events.find((event) => event.method === 'session.configured') ??
+        events.find((event) => event.method === 'session.started')
+      )?.metadata;
+    })
+    .reverse()
+    .find((candidate) => candidate !== undefined);
   if (!metadata || typeof metadata.environmentId !== 'string') return null;
   return {
     environmentId: metadata.environmentId,
@@ -514,6 +525,12 @@ export function createInboxHarness() {
           INTERNAL_SESSION_READ_SCOPE,
           requested,
         ),
+      claimConversationContextBoundaryColdStart: (_access, id, command) =>
+        service.claimConversationContextBoundaryColdStart(id, command),
+      consumeConversationContextBoundary: (_access, id, command) =>
+        service.consumeConversationContextBoundary(id, command),
+      releaseConversationContextBoundaryFailedClaim: (_access, id, unknown) =>
+        service.releaseConversationContextBoundaryFailedClaim(id, unknown),
       startSession: async (_access, input) => {
         const gate = coldStartGate.wait;
         coldStartGate.wait = undefined;
@@ -541,7 +558,12 @@ export function createInboxHarness() {
             currentBinding(store, String(input.metadata?.conversationId)),
           ).not.toBeNull();
         });
-        return undefined;
+        const reset = input.metadata?.contextBoundary as
+          | { startCommandId?: unknown }
+          | undefined;
+        return typeof reset?.startCommandId === 'string'
+          ? { commandId: reset.startCommandId, sessionId: input.threadId }
+          : undefined;
       },
       sendTurn: async (_access, input, context) => {
         const gate = sendTurnGate.wait;
