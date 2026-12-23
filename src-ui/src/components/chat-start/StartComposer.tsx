@@ -1,4 +1,5 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ProjectChatApprovalDefault } from '@kontourai/station-contracts/project-chat-defaults';
 import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { STTState } from '@kontourai/station-sdk';
@@ -36,6 +37,7 @@ import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
+import { resolveBrandKey } from '../icons/BrandIcon';
 import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
@@ -310,6 +312,19 @@ function fitCompactTextarea(element: HTMLTextAreaElement) {
  * The chips sit in their own group, apart from Start (the button cap): a
  * chip is a choice, Start is the one action.
  */
+/**
+ * An older Station does not say who made an Agent. One that only carries its
+ * engine's name is the engine's own: naming it would repeat its mark.
+ */
+function madeByPerson(agent: AgentData): boolean {
+  return (
+    agent.slug !== 'station' &&
+    !isEngineProvenanceAgent(agent) &&
+    agent.name !== (agent.engineId && engineDisplayLabel(agent.engineId)) &&
+    !resolveBrandKey(agent.name.toLowerCase())
+  );
+}
+
 export function StartComposer({
   prompt,
   placeholder = 'Tell Station what you want done…',
@@ -905,9 +920,7 @@ export function StartComposer({
                     label={agentIdentity.label}
                     agentLabel={agentName}
                     agentFirst={Boolean(
-                      readyAgent?.agent &&
-                        readyAgent.agent.slug !== 'station' &&
-                        !isEngineProvenanceAgent(readyAgent.agent),
+                      readyAgent?.agent && madeByPerson(readyAgent.agent),
                     )}
                     modelLabel={agentModel}
                     offeredModels={offeredModelLabels}
