@@ -9,6 +9,12 @@ import {
 import './AttachedNotice.css';
 
 export interface AttachedNoticeMessage {
+  /**
+   * One meaning each. `warning`: it didn't happen, and trying again or the
+   * action beside it can still make it happen. `danger`: something is lost or
+   * can't be done, and trying again won't change that. `success`: it happened.
+   * `info`: news, nothing to do.
+   */
   tone: 'warning' | 'danger' | 'success' | 'info';
   /** What happened, in a few words. Lists of names belong behind the action. */
   text: string;

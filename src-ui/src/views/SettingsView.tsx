@@ -2147,7 +2147,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           notice={
             configData && !showOverview && error
               ? {
-                  tone: 'danger',
+                  tone: 'warning',
                   text: error,
                   // The next step is Save, right below.
                   attempt: hasChanges || overrideDirty ? saveTries : undefined,
