@@ -76,7 +76,21 @@
 
     "src-ui/src/components/chat-dock/ScheduleCardActions.tsx",
 
-    "src-ui/src/__tests__/AgentSchedule.test.tsx"
+    "src-ui/src/__tests__/AgentSchedule.test.tsx",
+
+    "src-ui/src/views/schedule/AutomationMonitor.tsx",
+
+    "src-ui/src/views/schedule/AutomationRunsSection.tsx",
+
+    "packages/contracts/src/external-monitor.ts",
+
+    "src-server/services/scheduling/scheduler-ledger.ts",
+
+    "src-ui/src/components/scheduler/CronEditor.tsx",
+
+    "src-ui/src/components/scheduler/SchedulePresets.tsx",
+
+    "src-ui/src/lib/scheduleSentence.ts"
   ],
 
   "checks": [

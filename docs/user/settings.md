@@ -278,11 +278,20 @@ turn. Replays and read-only records keep their existing controls.
 
 The profile checks which Agents you can see each time you open it. For a
 Project Agent, **Setup help** names active Owners and Admins when you can
-manage Project members. Otherwise it shows the roles to contact. Station has
-no individual maintainer on record. **Requested by** or **Started by** names
+manage Project members. Otherwise it shows the roles to contact. **Maintainer**
+names the person who [accepted the Agent](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#name-a-maintainer),
+or says nobody has yet. **Requested by** or **Started by** names
 the person behind this work when the room supplies a name. For a matched
 Task answer, **View work** opens that run through the chat dock. Availability
-describes setup. It does not tell you whether an Agent is busy or who pays.
+describes setup. The Station operator also sees whether the Agent is working.
+
+| Action | Where | Who sees it |
+| --- | --- | --- |
+| **Message privately** | Any profile, for the Station operator | Only you. Opens an unsent chat |
+| **Invite to this Task** | A Task you can write in | Everyone who can read the Task, once you post |
+| **Assign work** | A Task you can write in | Everyone who can read the Task, once you send the request |
+
+Each one checks the Agent again first. None is offered for a suspended Agent.
 
 In a writable Task conversation, [invite a team](https://github.com/kontourai/station/blob/main/docs/guides/starter-work.md#invite-a-team)
 to propose work to the room. Opening a profile shares nothing. Posting an
@@ -803,7 +812,7 @@ removed, or kept for a stated reason
 | `conversation-retention` | Conversation database retention | Moves older settled runtime conversations and their event content into a local SQLite archive. | The archive consumes disk space. Compaction briefly increases disk activity and may wait for an idle window. |
 | `global-find` | Global find | Search Tasks, messages, chats and commands from the header or Mod+K. | Project Search starts in that Project. Switch to All Projects to widen the search. |
 | `task-inbox-actions` | Task Inbox actions | Shows why a Task needs you in **Chats**. Open a question, review a result, snooze the Task or mark failed checks reviewed. | Review threads require **Task review**. Reviewed checks stay hidden on this device until a new failure. |
-| `task-collaboration` | Task collaboration | Adds **Review audience** before **Share Task**, shows member names and presence in shared Task rooms, and lets you [inspect Agents](#agent-profiles-in-rooms) and post team invitations. | Review requires access to the Project member list. Shared Task rooms still require Project membership and an explicit Task share. Opening a profile checks your access to the Agent catalog. |
+| `task-collaboration` | Task collaboration | Adds **Review audience** before **Share Task**, shows member names and presence in shared Task rooms, and lets you [inspect Agents](#agent-profiles-in-rooms), name a maintainer, suspend an Agent and invite a saved team. | Turning it off keeps suspended Agents suspended. You can still resume them in **Project settings → Agents**. Review requires access to the Project member list. Shared Task rooms still require Project membership and an explicit Task share. Opening a profile checks your access to the Agent catalog. |
 | `owner-task-connections` | Local task connections | Lets the desktop app or a browser opened by the local launcher request a task connection on a personal Station. | Review the destination in a separate window. With **Dynamic HTTPS routes** on, browser review needs a separate [approval origin](https://github.com/kontourai/station/blob/main/docs/guides/deployment.md#reaching-the-consent-origin-over-https). The receiver must approve, and only the operator can replace or remove saved connections. |
 | `linked-conversation-history` | Linked conversation history | On a paired phone, open the same Station through Tailscale. Choose **Linked history** in History or Station, review the device and account, then choose **Link history on this device**. | Reads personal chat text over either connection. **Unlink history** removes this view and keeps the originals. Turning the preview off pauses access. |
 | `station-fleet-dashboard` | Station Fleet | Choose **Manage fleet** from the Station menu or **Runs on**. Under **Add Station**, open another Station on this device or request task access. Choose **Graph** to trace each route. Select a Station to inspect its health, storage and activity where available. In History, choose another saved Station to open a chat there. Owners can [set up task folders](https://github.com/kontourai/station/blob/main/docs/design/portable-project-identity.md), compare destinations, [assign a Flow issue](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#assign-a-ready-flow-issue) and pause or limit incoming Project work. | Use **Connection details → Check connection** to verify a direct peer’s identity and reachability. Task and model permissions are separate. Only the owner sees local disk space. Selected peers receive Project and folder IDs. Limits stay in effect when the preview is off. See [task placement](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#choose-a-station-for-a-project-task). |
@@ -1172,9 +1181,10 @@ with a line pointing to the preview. The preview grants nothing: with it on,
 Station still refuses a program or environment change from a device that cannot
 run commands.
 
-**Continue after restart**: when Station
-restarts while an agent is working, the chat marks the cut-off turn ("Station
-restarted mid-turn" or the restart notice). That marker
+**Continue after restart** applies to turns that were still open when Station
+restarted. If the chat says the response ended early, Station already
+recorded the turn as stopped. Check the work before sending another message.
+When Station recovers an open turn, the restart notice
 offers **Continue** while it is still the chat's latest message, the chat has
 caught up, and no turn is running. Continue sends the agent a fixed note, as your message, asking it to
 first check its working directory (`git status`, `git log`), the Task's pull request and
@@ -1384,6 +1394,9 @@ of rows listed under it. A delivery held by a limit shows `suppressed` with the
 reason. An exhausted episode offers **Retry episode**, which allows exactly one
 more attempt under the rule as it is now.
 
+Each rule names its action, **Start a Task** or **Isolated repair**, beside its
+mode. An `observe` rule only records what matched; it does not run that action.
+
 With **Automation steps** on, expand **Steps** to inspect a rule. For
 [team rules](automations.md#assign-recurring-triage-to-a-team), expand **Team and steps**
 to see the owner, reviewer and limits. Only the assigned reviewer can
@@ -1543,6 +1556,12 @@ server address and install facts for a support request, and **Update
 settings** takes you directly to the app or server update controls in **System**.
 To find them yourself, go to **Settings → Advanced → System**.
 The circle around the sidebar update icon fills as a download progresses.
+
+**Station in the desktop app.** The desktop app updates its built-in Station
+with itself, so there is nothing else to run. `station upgrade` updates a
+Station you installed separately with the installer or from source. It never
+updates the app.
+
 The source update check belongs to the selected Station. When you switch
 Stations or reconnect with different credentials, the earlier check cannot
 supply the new connection's result.

@@ -357,6 +357,27 @@ describe('SchedulerLedger external-monitor accounting', () => {
         usage: { turns: 1, tokens: 2, runtimeMs: 3 },
       }),
     ).toEqual({ kind: 'applied' });
+    // A repeated or stale resolve cannot replace the usage it settled.
+    expect(
+      store.resolveIndeterminateMonitor({
+        monitorId: 'm',
+        ownerId: 'u',
+        triggerId: reserved.triggerId,
+        task: { taskId: 'task', sessionId: 'session', turnId: 'turn' },
+        terminal: 'completed',
+        usage: { turns: 9, tokens: 9, runtimeMs: 9 },
+      }),
+    ).toEqual({ kind: 'stale' });
+    expect(
+      store.readMonitorAccounting({ monitorId: 'm', ownerId: 'u' }),
+    ).toMatchObject({
+      value: {
+        completedTurns: 1,
+        consumedTokens: 2,
+        consumedRuntimeMs: 3,
+        usageKnown: true,
+      },
+    });
     expect(
       store.resetMonitorAccounting({ monitorId: 'm', ownerId: 'u' }),
     ).toEqual({
@@ -364,6 +385,121 @@ describe('SchedulerLedger external-monitor accounting', () => {
     });
     store.close();
   });
+
+  test('resolving a limit stop ends it without replacing the usage it recorded', () => {
+    const store = ledger();
+    const reserved = store.reserveMonitorTrigger({
+      monitorId: 'm',
+      ownerId: 'u',
+      fingerprint: 'limit',
+    });
+    if (reserved.kind !== 'dispatch') throw new Error('expected dispatch');
+    const { triggerId } = reserved;
+    const task = { taskId: 'task', sessionId: 'session', turnId: 'turn' };
+    store.attachMonitorTask({ triggerId, task });
+    store.settleMonitorTrigger({
+      triggerId,
+      terminal: 'indeterminate',
+      usage: { turns: 1, tokens: 2, runtimeMs: 3 },
+    });
+    expect(
+      store.resolveIndeterminateMonitor({
+        monitorId: 'm',
+        ownerId: 'u',
+        triggerId,
+        task,
+        terminal: 'completed',
+        usage: { turns: 9, tokens: 9, runtimeMs: 9 },
+      }),
+    ).toEqual({ kind: 'applied' });
+    expect(
+      store.readMonitorAccounting({ monitorId: 'm', ownerId: 'u' }),
+    ).toMatchObject({
+      value: { completedTurns: 1, consumedTokens: 2, consumedRuntimeMs: 3 },
+    });
+    expect(
+      store.resetMonitorAccounting({ monitorId: 'm', ownerId: 'u' }),
+    ).toEqual({ kind: 'applied' });
+    store.close();
+  });
+
+  test.each([
+    { first: 'a limit stop', terminal: 'indeterminate', reported: true },
+    { first: 'missing usage', terminal: 'completed', reported: false },
+  ] as const)(
+    'names $first ahead of a newer Task until it is resolved',
+    (blocked) => {
+      const store = ledger();
+      const task = { taskId: 'task', sessionId: 'session', turnId: 'turn' };
+      const usage = { turns: 1, tokens: 2, runtimeMs: 3 };
+      const start = (fingerprint: string, budgetScale: number, now: Date) => {
+        const reserved = store.reserveMonitorTrigger({
+          monitorId: 'm',
+          ownerId: 'u',
+          fingerprint,
+          budget: {
+            maxTurns: budgetScale,
+            maxTokens: 100 * budgetScale,
+            maxRuntimeMs: 60_000 * budgetScale,
+            maxActive: 2,
+            maxConcurrency: 2,
+          },
+          now,
+        });
+        if (reserved.kind !== 'dispatch') throw new Error(reserved.kind);
+        store.attachMonitorTask({ triggerId: reserved.triggerId, task });
+        return reserved.triggerId;
+      };
+      const read = () => {
+        const accounting = store.readMonitorAccounting({
+          monitorId: 'm',
+          ownerId: 'u',
+        });
+        if (accounting.kind !== 'available') throw new Error(accounting.kind);
+        return accounting.value;
+      };
+      const at = Date.parse('2026-01-01T00:00:00.000Z');
+      const older = start('first', 1, new Date(at));
+      // Raising the budget lets a second Task start while the first runs.
+      const newer = start('second', 2, new Date(at + 1_000));
+      store.settleMonitorTrigger({
+        triggerId: older,
+        terminal: blocked.terminal,
+        ...(blocked.reported ? { usage } : {}),
+      });
+      store.settleMonitorTrigger({
+        triggerId: newer,
+        terminal: 'completed',
+        usage,
+      });
+      expect(read()).toMatchObject({
+        completedTurns: blocked.reported ? 2 : 1,
+        triggerId: older,
+        fingerprint: 'first',
+        usageKnown: blocked.reported,
+        needsResolution: blocked.terminal === 'indeterminate',
+      });
+      expect(
+        store.resolveIndeterminateMonitor({
+          monitorId: 'm',
+          ownerId: 'u',
+          triggerId: older,
+          task,
+          terminal: 'completed',
+          usage,
+        }),
+      ).toEqual({ kind: 'applied' });
+      expect(read()).toMatchObject({
+        completedTurns: 2,
+        consumedTokens: 4,
+        consumedRuntimeMs: 6,
+        usageKnown: true,
+        triggerId: newer,
+        needsResolution: false,
+      });
+      store.close();
+    },
+  );
 
   test('refuses a reset while a Task is running or its usage is indeterminate', () => {
     const store = ledger();

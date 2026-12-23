@@ -4,6 +4,10 @@ import type {
 } from '@kontourai/station-contracts/scheduler';
 import { runInstant } from '../../utils/runTime';
 
+export function pauseMessage(label: string): string {
+  return `Pause future runs of “${label}”? The current run will continue.`;
+}
+
 /** "Mon 8:00 AM", with the date when it is more than six days away. */
 function runLabel(at: number, now: number): string {
   return runInstant(at, { weekday: true, date: at - now > 6 * 86_400_000 });
@@ -37,6 +41,12 @@ function shortDate(ms: number): string {
   return runInstant(ms, { date: true });
 }
 
+export const projectHoldText = {
+  unavailable: 'Project unavailable',
+  'paused-or-archived': 'Project paused or archived',
+  'preview-off': 'Project schedules preview is off',
+} satisfies Record<NonNullable<SchedulerJob['projectHold']>, string>;
+
 /** What the row says about the next run. */
 export function nextRunText(job: SchedulerJob, now: number): string {
   if (hasFinished(job, now)) {
@@ -46,6 +56,7 @@ export function nextRunText(job: SchedulerJob, now: number): string {
     if (!job.recentOutcomes) return 'No more runs';
     return `Ran ${shortDate(Date.parse(job.lastRun ?? ''))}`;
   }
+  if (job.projectHold) return projectHoldText[job.projectHold];
   if (!job.enabled) return "Won't run while paused";
   const next = Date.parse(job.nextRun ?? '');
   if (Number.isFinite(next)) return `Next: ${runLabel(next, now)}`;
@@ -56,6 +67,7 @@ export function nextRunText(job: SchedulerJob, now: number): string {
 
 export type AutomationStatus =
   | 'Active'
+  | 'Held'
   | 'Paused'
   | 'Running'
   | 'Done'
@@ -68,13 +80,14 @@ export function automationStatus(
 ): AutomationStatus {
   if (running) return 'Running';
   if (hasFinished(job, now)) return wasMissed(job) ? 'Missed' : 'Done';
+  if (job.enabled && job.projectHold) return 'Held';
   return job.enabled ? 'Active' : 'Paused';
 }
 
 /** Where a row sorts: active first, then paused, then done or missed. */
 export function statusRank(job: SchedulerJob, now: number): number {
   if (hasFinished(job, now)) return 2;
-  return job.enabled ? 0 : 1;
+  return job.enabled && !job.projectHold ? 0 : 1;
 }
 
 /**
@@ -131,9 +144,27 @@ export function lastOutcomeText(job: SchedulerJob): string | null {
     : `Last run ${OUTCOME_WORDS[last]}`;
 }
 
-/** The agent an automation runs: a dedicated chat's, else the job's own. */
+/** Monitor Tasks use their own Agent, even on jobs with a legacy agent field. */
 export function automationAgentSlug(job: SchedulerJob): string | undefined {
-  return job.target?.kind === 'dedicated' ? job.target.agent : job.agent;
+  return (
+    job.monitor?.agentId ??
+    (job.target?.kind === 'dedicated' ? job.target.agent : job.agent)
+  );
+}
+
+/** The destination on the list and on the automation itself. */
+export function automationDestination(
+  job: SchedulerJob,
+  projectName?: (id: string) => string | undefined,
+): string {
+  if (job.monitor) {
+    const project = projectName?.(job.monitor.projectId);
+    return project ? `A review Task in ${project}` : 'A review Task';
+  }
+  if (job.projectId)
+    return `A new task in ${projectName?.(job.projectId) ?? 'a project'}`;
+  if (job.target?.kind === 'dedicated') return 'Its own chat';
+  return job.target ? 'A chat' : 'An output file';
 }
 
 /** The new-automation form's start when a person duplicates this one. */

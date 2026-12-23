@@ -1,11 +1,11 @@
 import { useLayoutEffect } from 'react';
-import { Button } from '../components/Button';
 import { RoomAvatar } from '../components/room/RoomAvatar';
 import {
   browserEpochMs,
   emitRoomPresenceCommitPerformanceMark,
 } from '../performance/interactive-workspace-performance-hooks';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
+import { ProjectTaskRoomPresenceNotice } from './ProjectTaskRoomPresenceNotice';
 
 export function projectTaskRoomEditorPaneId(taskId: string): string {
   return `task-room-editor:${taskId}`;
@@ -75,14 +75,8 @@ export function ProjectTaskRoomPresence({
           </li>
         ))}
       </ul>
-      {room?.presenceError && (
-        <p className="task-room-inline-status" role="alert">
-          {room.presenceError}{' '}
-          <Button variant="ghost" size="sm" onClick={room.retryPresence}>
-            Retry
-          </Button>
-        </p>
-      )}
+      {/* Compact sits in a row of controls, whose owner places the notice. */}
+      {!compact && <ProjectTaskRoomPresenceNotice taskId={taskId} />}
       {!compact && !room?.presenceError && !published?.length && (
         <p role="status">
           {room?.stream === 'terminal'

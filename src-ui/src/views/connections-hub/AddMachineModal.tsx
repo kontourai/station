@@ -37,7 +37,7 @@ export const ADD_MACHINE_GOAL_OPTIONS: readonly AddMachineGoalOption[] = [
   {
     goal: 'delegate',
     title: 'Run work on another computer over SSH',
-    detail: 'Run Tasks on another computer over SSH.',
+    detail: 'Use the remote computer’s agents and project folder.',
   },
 ];
 
