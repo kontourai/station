@@ -828,6 +828,27 @@ test('tier-lowering reasons share one persisted UTC-day budget with standalone f
   expect(author.payloads).toHaveLength(2);
 });
 
+test('a headless start prints its sharing notice once even with stdout logs off', async () => {
+  vi.stubEnv('STATION_STDOUT_LOGS', '0');
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const notices = () =>
+    stderr.mock.calls.filter(([message]) =>
+      String(message).includes('Station usage sharing:'),
+    ).length;
+  const sink = await receiver();
+  const unconfirmed = { telemetryTier: undefined };
+  const { live } = await service(sink.endpoint, unconfirmed);
+  await live.stationStarted();
+  await live.stationStarted();
+  expect(notices()).toBe(1);
+  // A Station with an interface shows the choice there instead.
+  const ui = await service(sink.endpoint, unconfirmed, {
+    STATION_STDOUT_HANDSHAKE: '1',
+  });
+  await ui.live.stationStarted();
+  expect(notices()).toBe(1);
+});
+
 test('a legacy shown notice does not send an active day, but a saved Lite choice does', async () => {
   const sink = await receiver();
   const { live, home, config } = await service(

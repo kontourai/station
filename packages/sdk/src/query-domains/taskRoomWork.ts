@@ -9,6 +9,7 @@ import {
   submitTaskRoomAgentRequest,
   TaskRoomWorkNotSentError,
 } from '../client/task-room-work';
+import { taskQueries } from '../queryFactories';
 
 export type TaskRoomWorkRequestScope = ApiRequestScope & {
   isCurrent: () => boolean;
@@ -139,6 +140,9 @@ export function useSubmitTaskRoomAgentRequestMutation(
           queryKey: requestKey(taskId, incarnation, scope),
         }),
         cache.invalidateQueries({ queryKey: ['tasks'] }),
+        cache.invalidateQueries({
+          queryKey: taskQueries.graph(taskId).queryKey,
+        }),
       ]),
   });
 }

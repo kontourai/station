@@ -35,7 +35,9 @@ export function StationIdentityLine({
   const configRead = useConfigQuery().isSuccess;
   // Offered only once the lock question is answered, so Rename never shows
   // for a moment and then goes.
-  const provenance = useConfigProvenanceQuery();
+  const provenance = useConfigProvenanceQuery(undefined, {
+    refetchOnMount: true,
+  });
   const canRename =
     configRead &&
     provenance.isSuccess &&

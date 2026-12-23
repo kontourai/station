@@ -1993,7 +1993,16 @@ primary Session, dispatched independent Task-room requests, and explicit
 work-chat links. Each association is rechecked against the current Task and
 Project incarnation and the caller's Conversation read authority before
 delivery. It grants no access and does not modify the Task's lead assignment.
-Older servers may omit the field.
+The list includes `hasDispatchedRoomRequest: true` only when the caller can
+read a confirmed independent Agent request's Conversation. A linked chat or
+an unconfirmed request alone leaves the field absent. It gives no indication
+that a turn is running. Older servers may omit both fields.
+
+For an `in_progress` Task without a lead Session, `GET /api/tasks/:taskId/graph`
+can include the same flag on `task`. The graph omits the Conversation ID
+list and uses `private, no-store`. If the progress lookup fails, the caller
+can still read the graph without the flag. A changed principal or replaced
+Task during the lookup returns `404`.
 
 ### Lessons from a done Task
 
@@ -4637,9 +4646,24 @@ Child steering and separately paged instructions are described in the [Session A
 
 `PATCH /agents/:slug/conversations/:conversationId` accepts the supported
 conversation update, such as `{title: "New title"}`, and returns
-`{success: true, data: updated}`. This is the file-memory update path.
-Orchestration-owned titles return 409 here; hosted requests and missing records
-are refused. Use the orchestration operation for its owned history.
+`{success: true, data: updated}`. Hosted requests and missing records are
+refused.
+
+For a chat an engine runs, only the title can change (anything else is `409`).
+Station keeps the name a person gives beside the automatic title, in its own
+store; the engine's record is not touched. The name is one line of 1 to 80
+characters without control or text-reordering characters, or a `400`. It shows
+wherever the chat's title does, over a prompt, a generated title and a
+delegation title, and stays through later turns, a continuation and a switch of
+engine. An empty title clears it: the answer carries the automatic title again.
+
+Conversation lists (`GET /api/conversations`, `GET /agents/:slug/conversations`)
+and the Session read model answer `canRename` for each chat by this route's own
+rule, and `titleSource: 'user'` for a name a person gave. `canRename` is false
+for a read-only outside chat, a chat a paired Station runs, a chat the caller
+cannot command and a device without the operate scope; those requests get `403`.
+A Station that omits it cannot rename the chat. It is separate from `mutable`,
+which also covers deletion.
 
 ### Delete Conversation
 

@@ -111,15 +111,21 @@ function renderComposer(
 }
 
 describe('ChatInputArea: one capability contract while a turn runs', () => {
-  test('unavailable steering explains the missing host profile and keeps Queue selected', async () => {
+  test('unknown steering support explains Queue and retains the host diagnostic', async () => {
     renderComposer({
       // The picker is a choice about a draft; it appears once there is one.
       input: 'A follow-up',
       busyFollowUp: 'queue',
       busySteeringUnavailableReason:
+        'Station couldn’t confirm steering support. Queue your message for the next turn.',
+      busySteeringDiagnostic:
         'Steering unavailable: the host did not report a durability profile.',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Send mode: Queue' }));
+    const queue = screen.getByRole('button', { name: 'Send mode: Queue' });
+    expect(queue.title).toBe(
+      'Steering unavailable: the host did not report a durability profile.',
+    );
+    fireEvent.click(queue);
     expect(
       (
         await screen.findByRole<HTMLButtonElement>('button', {
@@ -128,7 +134,9 @@ describe('ChatInputArea: one capability contract while a turn runs', () => {
       ).disabled,
     ).toBe(true);
     expect(
-      screen.getByText(/host did not report a durability profile/),
+      screen.getByText(
+        'Station couldn’t confirm steering support. Queue your message for the next turn.',
+      ),
     ).toBeTruthy();
   });
 

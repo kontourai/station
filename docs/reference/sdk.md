@@ -2818,6 +2818,14 @@ shape and rules). An error answer rejects rather than resolving as no branding.
 
 Fetches app configuration.
 
+### `useConfigProvenanceQuery(slug?, config?)`
+
+Reads where each setting's value comes from, such as a stored file, the default
+or a managed policy. Pass a Project slug to include that Project's overrides.
+Station restores the last answer after a reload and does not reread it on mount.
+Pass `{ refetchOnMount: true }` where the page must show a setting stored
+elsewhere, as Settings does.
+
 ### `useNewChatDefaultCapability()` and `useRecordNewChatDefaultMutation()`
 
 `useNewChatDefaultCapability()` reads whether the host advertises
@@ -3173,7 +3181,11 @@ the scoped channel and Task room queries. See `fetchProjectConversations` below.
 
 ### `useRenameConversationMutation()`
 
-Renames a conversation and invalidates that agent's conversation list on success.
+Renames a conversation and invalidates that agent's conversation list and the
+conversation inventory on success. It resolves with the updated conversation,
+whose `title` is the one now shown: an empty name clears the name a person gave
+a chat an engine runs, and the answer carries its automatic title. Offer it only
+where the item's [`canRename`](contracts.md#conversation-titles) is true.
 
 ### `useDeleteConversationMutation()`
 
@@ -6074,7 +6086,10 @@ content, while retaining the observed HTTP status (usually 200).
   when the Task has open Task-memory questions (#4003), and optional
   `workChatConversationIds` for authorized Inbox grouping. These canonical
   Conversation IDs are a presentation projection, not a lead assignment or
-  permission grant. Servers predating that projection may omit it.
+  permission grant. A readable, confirmed independent room request adds
+  `hasDispatchedRoomRequest: true`. Use it to distinguish recorded progress
+  from a manual chat link. Only run evidence can establish live activity.
+  Older servers may omit both fields.
   If `openQuestionCountUnavailable` is true, keep the Task visible and
   report incomplete counts. With **Task Inbox actions** on, positive counts
   come with `openAutomationWaitIds`. Show automation questions only for
@@ -6084,6 +6099,11 @@ content, while retaining the observed HTTP status (usually 200).
   them, so returning to a Project shows changed Task status. Untouched cached
   lists keep the cache-first mount policy. By default, scoped destination pickers retain
   their fresh authorization read on every mount.
+- `useTaskGraphQuery(taskId)` can return `task.hasDispatchedRoomRequest`
+  for an In progress Task without a lead Session. When
+  `useSubmitTaskRoomAgentRequestMutation` settles, it invalidates that
+  Task's graph alongside the request journal and Task lists. This refreshes
+  the open Task even if a room event arrived before dispatch was confirmed.
 
 ### Tracker-backed Tasks and Task memory (#4003)
 
@@ -8181,8 +8201,10 @@ query. Scoped keys include Station, authority, and the explicit credential-profi
 filter; all accounts, the default profile, and a named profile remain distinct.
 `UsageRollupQuery` also takes any declared usage `provider`, and local
 `connectionId`/`modelConnectionId` filters (with `localOnly`), keyed separately.
-Gate the connection filters on the `usageConnectionFilters` capability: an
-older host ignores them and returns unfiltered totals. `projectSlug` (with
+The hook and SDK root `fetchUsageRollup` check `usageConnectionFilters` before
+sending either connection filter. If support cannot be confirmed, the read fails.
+Callers of the explicit-API-base client must check this capability themselves
+because older hosts ignore these filters and return unfiltered totals. `projectSlug` (with
 `localOnly`) keeps one Project's Sessions, and `groupBy: 'project'` groups by
 Project; send them only while the host offers the `project-coordination`
 Feature Preview, since an older host ignores the filter. Pass a Project's
