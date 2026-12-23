@@ -569,6 +569,19 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         await page.emulateMedia({ colorScheme: theme });
         await expect(said).toBeInViewport();
         await expect(picker).toBeInViewport();
+        // The version is what tells models apart: it must not be cut off.
+        const spare = await picker.evaluate((select: HTMLSelectElement) => {
+          const style = getComputedStyle(select);
+          const context = document.createElement('canvas').getContext('2d')!;
+          context.font = style.font;
+          return (
+            select.clientWidth -
+            Number.parseFloat(style.paddingLeft) -
+            Number.parseFloat(style.paddingRight) -
+            context.measureText(select.selectedOptions[0]!.text).width
+          );
+        });
+        expect(spare).toBeGreaterThanOrEqual(0);
         // One row: the model, and both ways to use it.
         const tops = await Promise.all(
           [picker, all, first].map(async (control) => {

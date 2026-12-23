@@ -29,7 +29,7 @@ const entry = (
 });
 const models = [
   { id: 'claude-opus-4-1', name: 'Opus 4.1', unlisted: true as const },
-  { id: 'sonnet', name: 'Sonnet 5.6' },
+  { id: 'sonnet', name: 'Claude Sonnet 5.6' },
   { id: 'haiku', name: 'Haiku 5.5' },
 ];
 

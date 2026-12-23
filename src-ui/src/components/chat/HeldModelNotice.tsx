@@ -60,10 +60,8 @@ export function HeldModelNotice({
           >
             {offered.map((option) => (
               <option key={option.id} value={option.id}>
-                {modelOptionLabel({
-                  name: option.name,
-                  catalogRoute: option.catalogRoute,
-                })}
+                {/* As the sentence above names models: the version must fit. */}
+                {modelOptionLabel(option).replace(/^Claude (?=\S)/, '')}
               </option>
             ))}
           </Select>
