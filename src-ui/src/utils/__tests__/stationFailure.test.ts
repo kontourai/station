@@ -64,7 +64,7 @@ describe('Station authority failure translation', () => {
     expect(describeStationFailure(refusal)).toMatchObject({
       title: 'Not saved',
       body: 'The settings file changed while Station was saving, so this change was not saved. Try again.',
-      delivery: 'refused',
+      retryable: true,
       recovery: 'retry',
     });
   });

@@ -146,7 +146,7 @@ export function describeStationFailure(
       body: 'The settings file changed while Station was saving, so this change was not saved. Try again.',
       retryable: true,
       authority,
-      delivery: 'refused',
+      delivery: refused ? 'refused' : 'uncertain',
       recovery: 'retry',
     };
   if (code === 'approval_delivery_unconfirmed')

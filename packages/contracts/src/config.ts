@@ -23,8 +23,6 @@ import type {
 } from './workspace-isolation.js';
 
 /** #4389: where a chat with no Project runs (`AppConfig.noProjectChatFolder`). */
-/** A settings save refused because the stored file was edited meanwhile. */
-export const SETTINGS_FILE_CHANGED_CODE = 'settings_file_changed';
 export const NO_PROJECT_CHAT_FOLDERS = ['private', 'home'] as const;
 export type NoProjectChatFolder = (typeof NO_PROJECT_CHAT_FOLDERS)[number];
 
@@ -942,3 +940,6 @@ function validFallbackConnectionId(id: unknown): id is string {
     typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/u.test(id)
   );
 }
+
+/** A settings save refused because the stored file was edited meanwhile. */
+export const SETTINGS_FILE_CHANGED_CODE = 'settings_file_changed';
