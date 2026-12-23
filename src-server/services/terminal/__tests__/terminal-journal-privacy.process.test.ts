@@ -59,7 +59,9 @@ function powershell(script: string, env: Record<string, string> = {}) {
       encoding: 'utf8',
       windowsHide: true,
       timeout: 60_000,
-      env: { ...process.env, ...env },
+      // PowerShell 7 hands down its own module path, and Windows PowerShell
+      // cannot load Get-Acl from there. Empty means its own default.
+      env: { ...process.env, PSModulePath: '', ...env },
     },
   ).trim();
 }
