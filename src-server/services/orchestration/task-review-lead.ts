@@ -37,6 +37,16 @@ export interface TaskReviewLeadPorts {
   isOperatorPrincipal(principalId: string): boolean;
 }
 
+/** Codex records in its cursor that the thread got Station's tools in-process. */
+function holdsBoundCatalog(cursor: unknown): boolean {
+  return (
+    typeof cursor === 'object' &&
+    cursor !== null &&
+    'boundCatalog' in cursor &&
+    cursor.boundCatalog === true
+  );
+}
+
 /**
  * What a person reviewing a Task needs to know about its lead. Every fact is
  * one Station recorded, so it reads the same after a restart, while the
@@ -75,13 +85,9 @@ export class TaskReviewLeadReader {
     } else {
       if (!this.deliveredServers(sessionId).includes('station-control'))
         return false;
-      const cursor = session.resumeCursor as
-        | { boundCatalog?: unknown }
-        | null
-        | undefined;
       assurance = stationControlAssuranceFor(
         session.provider,
-        cursor?.boundCatalog === true,
+        holdsBoundCatalog(session.resumeCursor),
       );
     }
     return (
