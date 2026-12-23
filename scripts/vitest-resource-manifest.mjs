@@ -756,6 +756,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/instance-registry.test.ts',
   // Runs one `sh` to prove the command a refusal names is safe to paste.
   'packages/shared/src/__tests__/station-home-update-hold.test.ts',
+  // Reads folder permissions with one PowerShell run, on Windows only.
+  'packages/shared/src/__tests__/station-home-kept-data.test.ts',
   // Runs small node children to prove when a quiet command is ended.
   'packages/shared/src/__tests__/station-home-progress.test.ts',
   'packages/shared/src/__tests__/lifecycle-events.test.ts',
