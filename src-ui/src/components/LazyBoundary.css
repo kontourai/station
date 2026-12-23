@@ -44,15 +44,14 @@
 }
 
 /* The panel stands over notices, which would cover its Retry. The bar holds it,
-   so the bar takes the menu's layer; on a phone it is already positioned. */
+   so the bar takes the menu's layer. */
 .app-toolbar:has(.app-toolbar__load-failure) {
   z-index: var(--layer-toolbar-menu);
 }
 
-@media (min-width: 769px) {
-  .app-toolbar:has(.app-toolbar__load-failure) {
-    position: relative;
-  }
+/* No weight, so a phone's sticky bar keeps its own position. */
+:where(.app-toolbar:has(.app-toolbar__load-failure)) {
+  position: relative;
 }
 
 /* In the sidebar a failed chunk is the state family's compact row, not the

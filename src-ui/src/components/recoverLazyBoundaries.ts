@@ -12,7 +12,7 @@ function reloadStylesheet(link: HTMLLinkElement): Promise<void> {
     const next = link.cloneNode() as HTMLLinkElement;
     next.addEventListener('load', () => resolve());
     next.addEventListener('error', () =>
-      reject(new TypeError(`Failed to load the stylesheet ${next.href}`)),
+      reject(new TypeError(`Couldn't load ${next.href}`)),
     );
     link.replaceWith(next);
   });
