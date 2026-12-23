@@ -253,7 +253,9 @@ session. A view refits whenever its box changes (a window resize, a pane
 splitter, moving between dock regions, a phone keyboard or rotation, a
 devicePixelRatio change): the grid and renderer follow at once, and the
 latest size reaches the session at most every 100 ms. The scrollbar sits in
-the inset, so scrollback appearing never takes columns from the grid. Handing
+the inset, so scrollback appearing never takes columns from the grid. The view
+scrolls back at least 5,000 rows. A long line that wraps uses one row for each
+screen line it fills. Handing
 a mounted view a different session object (including a fresh attachment of the
 same terminal) first resets its emulator to a fresh terminal,
 because the new attachment replays its terminal from the oldest retained
@@ -6539,6 +6541,10 @@ the `HostResourceSnapshot` contract from
 keep omitted memory/process values unknown. CPU and resource sample timestamps
 are independent. `useResourcePostureForApiBaseQuery` accepts `requestScope`
 in its options to isolate readings by authority on the same Station.
+`usePeerMachineLoadQuery(apiBase, peer, config)` reads a paired Station's
+`MachineLoad` through the open Station. It refreshes every 15 seconds while
+mounted and visible, and once a minute while the peer shares nothing. A 404
+reads as `unsupported`.
 The Fleet preview shows drive space only when the host includes `storage`
 for that caller. A missing reading conveys no capacity or placement decision.
 

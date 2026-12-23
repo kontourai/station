@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { e2eOperatorAuthorizationHeaders } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
@@ -277,6 +277,118 @@ test.describe('compatibility-aware reconnect', () => {
               .__reconnectSentinel,
         ),
       ).toBe(true);
+    });
+  });
+
+  test.describe('with nothing saved for offline use', () => {
+    // The service worker serves code it has saved, so an outage would not
+    // reach these parts and the routes below would not see the requests.
+    test.use({ serviceWorkers: 'block' });
+
+    test('fills in parts that could not load while the Station was away', async ({
+      page,
+    }, testInfo) => {
+      await seedConnection(page);
+      const state = {
+        healthy: true,
+        bootId: 'boot-1',
+        inFlight: 0,
+        maxInFlight: 0,
+      };
+      await installTransport(page, state);
+      // The Station serves its own code and styles, so an outage takes those
+      // away too.
+      let inboxMissing = true;
+      let inboxRequests = 0;
+      await page.route('**/assets/**', (route) => {
+        const inbox = /\/NotificationHistory-[^/]+\.js/.test(
+          route.request().url(),
+        );
+        if (inbox) inboxRequests += 1;
+        return !state.healthy || (inbox && inboxMissing)
+          ? route.abort('connectionrefused')
+          : route.continue();
+      });
+      const connection = page.getByTestId('app-toolbar-connection');
+      const setStation = async (healthy: boolean) => {
+        state.healthy = healthy;
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        if (healthy)
+          await expect(
+            page.getByRole('button', { name: STATION_CHIP_CONNECTED_NAME }),
+          ).toBeVisible();
+        else
+          await expect(connection).toHaveAttribute(
+            'aria-label',
+            /Can't connect/,
+          );
+      };
+      await page.goto('/');
+      const start = page.getByRole('form', { name: 'Start work' });
+      await expect(start).toBeVisible();
+
+      await setStation(false);
+      const inbox = page.getByRole('button', { name: /^Inbox/ });
+      await inbox.click();
+      const inboxFailure = page.getByText("Couldn't load the inbox.");
+      const noticesFailure = page.getByText("Couldn't load notifications.");
+      await expect(inboxFailure).toBeVisible();
+      await expect(noticesFailure).toBeVisible();
+      // Both messages stand together, and neither covers the other's Retry.
+      const retry = (failure: Locator) =>
+        page
+          .getByRole('alert')
+          .filter({ has: failure })
+          .getByRole('button', { name: 'Retry', exact: true });
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const failure of [inboxFailure, noticesFailure]) {
+          await expect(failure).toBeVisible();
+          await retry(failure).click({ trial: true });
+        }
+        await page.screenshot({
+          path: testInfo.outputPath(`both-failed-${width}.png`),
+        });
+      }
+
+      // One part can load again and the other still cannot: it is asked for
+      // once, and keeps its message and Retry.
+      const before = inboxRequests;
+      await page.setViewportSize({ width: 390, height: 844 });
+      await setStation(true);
+      await expect(noticesFailure).toHaveCount(0);
+      // The notice that says so stands where the failed panel does.
+      await expect(page.getByText('Server connection restored.')).toBeVisible();
+      await retry(inboxFailure).click({ trial: true, timeout: 1_000 });
+      await expect.poll(() => inboxRequests).toBe(before + 1);
+      await expect(inboxFailure).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath('inbox-failed-twice.png'),
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+
+      // Typing elsewhere puts the failed panel away. The next reconnect loads
+      // it again without a press, and without opening it over the text.
+      const message = start.getByRole('textbox');
+      await message.click();
+      await expect(inboxFailure).toHaveCount(0);
+      await message.pressSequentially('Half a thought');
+      await setStation(false);
+      inboxMissing = false;
+      await setStation(true);
+      await expect.poll(() => inboxRequests).toBe(before + 2);
+      const opened = page.getByRole('link', { name: 'Open inbox' });
+      await expect(opened).toHaveCount(0);
+      await expect(message).toBeFocused();
+      await expect(message).toHaveValue('Half a thought');
+      await inbox.click();
+      await expect(opened).toBeVisible();
+      // With its styles: the build does not ask for a failed stylesheet twice.
+      await expect(page.locator('.notification-history')).toHaveCSS(
+        'position',
+        'fixed',
+      );
+      expect(inboxRequests).toBe(before + 2);
     });
   });
 
