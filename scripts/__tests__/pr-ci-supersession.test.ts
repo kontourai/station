@@ -241,7 +241,8 @@ describe('a re-armed pull request ends its older armed run', () => {
         armed(21),
       ],
     });
-    expect(result).toEqual({ code: 0, cancelled: [1, 2], forced: [] });
+    // Runs are listed by status, pending before in progress.
+    expect(result).toEqual({ code: 0, cancelled: [2, 1], forced: [] });
   });
 
   it.each([
