@@ -368,6 +368,13 @@ const OLDER_AUTO_LOAD_BAND_PX = 96;
 // many consecutive frames.
 const OLDER_RESTORE_STABLE_FRAMES = 4;
 const VIRTUALIZE_AFTER_MESSAGE_COUNT = 40;
+
+/** A linked message is centred when it fits, else shown from its first line. */
+function linkedMessageBlock(row: Element, viewport: Element) {
+  return row.getBoundingClientRect().height > viewport.clientHeight
+    ? ('start' as const)
+    : ('center' as const);
+}
 // A pinned transcript counts a scroll this close to its end as still pinned
 // (a dock/keyboard transition can land it a little short).
 const PINNED_TOLERANCE_PX = 32;
@@ -1266,11 +1273,18 @@ function ChatMessageListComponent({
           stableFrames >= TURN_REVEAL_STABLE_FRAMES ||
           frames >= TURN_REVEAL_MAX_FRAMES
         ) {
-          const anchor = captureChatScrollAnchor(element);
-          if (messageReveal) {
-            const target = element.querySelector(
+          const target =
+            messageReveal &&
+            element.querySelector(
               `[data-chat-message-key="${CSS.escape(messageReveal.rowId)}"]`,
             );
+          // The virtualizer centred it by an estimate. Its height is known now.
+          if (target && linkedMessageBlock(target, element) === 'start') {
+            target.scrollIntoView({ block: 'start' });
+            noteProgrammaticScroll(element);
+          }
+          const anchor = captureChatScrollAnchor(element);
+          if (messageReveal) {
             const bounds = element.getBoundingClientRect();
             const rowBounds = target?.getBoundingClientRect();
             if (
@@ -1291,7 +1305,12 @@ function ChatMessageListComponent({
       };
       revealFrameRef.current = requestAnimationFrame(settle);
     },
-    [cancelRevealCapture, messagesContainerRef, turnForAnchor],
+    [
+      cancelRevealCapture,
+      messagesContainerRef,
+      noteProgrammaticScroll,
+      turnForAnchor,
+    ],
   );
   // History replay keeps its own timeline; the live transcript gets the rail.
   const turnNavigation = !activeSession.replay && turnLandmarks.length > 0;
@@ -1676,7 +1695,9 @@ function ChatMessageListComponent({
       ) ?? [],
     ).find((node) => node.dataset.chatMessageKey === requestedMessageRowId);
     if (!target) return;
-    target.scrollIntoView({ block: 'center' });
+    target.scrollIntoView({
+      block: linkedMessageBlock(target, messagesContainerRef.current),
+    });
     // The reveal is the reader's position now: a later content resize keeps
     // this row, not the one they were on before the link opened.
     const element = messagesContainerRef.current;
