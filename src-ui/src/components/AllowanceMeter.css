@@ -15,6 +15,10 @@
   --meter-fill: var(--k-caution);
 }
 
+.allowance-meter--critical {
+  --meter-fill: var(--k-negative);
+}
+
 /* The track is painted on the meter itself, so the bar must not cover it. */
 .allowance-meter::-webkit-meter-bar {
   background: transparent;

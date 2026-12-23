@@ -1,0 +1,25 @@
+{
+  "revision": "9ea49caea5e20371cd160c09a36fc6954fe44acb",
+
+  "notes": [
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"One test file was added to the test:windows:portable script. Searched this page for that script and the floor: it cites package.json for other scripts, or says when the floor runs, and neither changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"One test file was added to the test:windows:portable script. Searched this page for that script and the floor: it cites package.json for other scripts, or says when the floor runs, and neither changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"One test file was added to the test:windows:portable script. Searched this page for that script and the floor: it cites package.json for other scripts, or says when the floor runs, and neither changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"One test file was added to the test:windows:portable script. Searched this page for that script and the floor: it cites package.json for other scripts, or says when the floor runs, and neither changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"One test file was added to the test:windows:portable script. Searched this page for that script and the floor: it cites package.json for other scripts, or says when the floor runs, and neither changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"One test file was added to the test:windows:portable script. Searched this page for that script and the floor: it cites package.json for other scripts, or says when the floor runs, and neither changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"One test file was added to the test:windows:portable script. Searched this page for that script and the floor: it cites package.json for other scripts, or says when the floor runs, and neither changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"One test file was added to the test:windows:portable script. Searched this page for that script and the floor: it cites package.json for other scripts, or says when the floor runs, and neither changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"One test file was added to the test:windows:portable script. Searched this page for that script and the floor: it cites package.json for other scripts, or says when the floor runs, and neither changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"scripts/evals/README.md","note":"One test file was added to the test:windows:portable script. Searched this page for that script and the floor: it cites package.json for other scripts, or says when the floor runs, and neither changed.","inputs":["package.json#/scripts"]}
+  ]
+}

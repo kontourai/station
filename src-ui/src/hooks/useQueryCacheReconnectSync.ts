@@ -36,6 +36,13 @@ function wakeLiveStreams(): void {
     .catch(() => {});
 }
 
+/** Retries code that could not download while the server was away. */
+function recoverFailedSurfaces(): void {
+  void import('../components/recoverLazyBoundaries')
+    .then(({ recoverLazyBoundaries }) => recoverLazyBoundaries())
+    .catch(() => {});
+}
+
 export function useQueryCacheReconnectSync(): void {
   const { status } = useConnectionStatus({
     checkHealth: checkServerHealth,
@@ -83,6 +90,7 @@ export function useQueryCacheReconnectSync(): void {
       // the new subscription opens without observing a stream failure.
       void queryClient.invalidateQueries({ queryKey: ['scheduler', 'jobs'] });
       wakeLiveStreams();
+      recoverFailedSurfaces();
     }
     void queryClient.invalidateQueries({
       queryKey: ['scheduler', 'conversation-target-capability'],

@@ -96,12 +96,31 @@ cannot tell you whether the receiver has revoked access. To stop new use,
 The sender's operator can then remove its saved connection. Neither step
 deletes conversation history or cancels running work.
 
-**Disk space available** shows the space the current Station can use on the
-drive that stores its settings and history. Project folders can live on
-different drives. Only the owner sees this reading. Cards show the recent
-readings available to your sign-in. A missing reading does not mean zero.
-Task permissions alone do not share another Station’s storage or change
-where tasks run.
+**Machine load** shows how each computer is coping. It leads with one of
+three levels, then the CPU, memory and disk space behind it:
+
+- **Running well**: nothing is waiting, even if the CPU is busy.
+- **Under strain**: some work is waiting, or space is running low.
+- **Overloaded**: work is stalling, or the disk is almost full.
+
+Memory counts what the computer can still hand out. Disk space is for the
+drive that stores the Station’s settings and history. Project folders can
+live on different drives. Only the owner sees disk space on the Station you
+have open. A reading that is missing or out of date is left out. The levels
+never change where tasks run.
+
+A paired computer shows its load only when its owner shares it. Task
+permissions alone do not. When you approve a Station that asks to send work,
+**Share machine load** starts ticked. It lets that Station see your CPU,
+memory and disk space. Untick it to keep them private. Connections you
+approved earlier share no load until you turn on **Share machine load** under
+**Devices with access**. You can turn it off there at any time. Load is read
+only while Fleet is on screen. A computer you reach only through an SSH
+tunnel shows no load.
+
+This choice covers live readings only. A connected Station that can read
+your chats can always see fixed details that help choose where work can run:
+the operating system, processor type, total memory and number of processors.
 
 **Fleet** opens with the graph visible. Use **Graph** to hide or show it.
 Lines from **This device** show how you open each Station. A solid

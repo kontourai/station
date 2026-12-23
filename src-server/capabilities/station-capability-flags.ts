@@ -100,6 +100,10 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // unauthenticated; what is actually offered is readable only after
   // authentication, from the contribution projection).
   portableExecutionOffers: true,
+  // #6919: src-server/routes/system/resource-posture-routes.ts `/machine-load`
+  // and the `shareMachineLoad` choice on a connection's approval. Read by the
+  // sending Station from the handshake (peer-machine-load-service.ts).
+  machineLoad: true,
   // #485 receiver request-claim slice: the receiver understands the opt-in
   // `attemptId` field on portable delegation create and durably claims
   // accepted requests under `(verified delegation device, attemptId)`

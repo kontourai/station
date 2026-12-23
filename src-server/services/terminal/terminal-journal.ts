@@ -63,6 +63,9 @@ const defaults: TerminalJournalOptions = {
   maxPendingBytes: 1024 * 1024,
 };
 
+/** Dropping the oldest segment costs at most this share of the line limit. */
+const SEGMENTS_PER_LIMIT = 16;
+
 function lineBreaks(data: string): number {
   return data.match(/\n/g)?.length ?? 0;
 }
@@ -379,6 +382,9 @@ export class TerminalJournal {
   ): Promise<void> {
     if (this.failure) throw this.failure;
     let segment = this.segments.at(-1);
+    // Compaction drops whole segments, so none may hold much of the history:
+    // short lines would otherwise put all of it in one.
+    const segmentLines = Math.ceil(this.options.maxLines / SEGMENTS_PER_LIMIT);
     /** The size in effect after the records so far. */
     let size = this.size;
     let records: JournalRecord[] = [];
@@ -433,7 +439,7 @@ export class TerminalJournal {
           !segment ||
           segment.bytes + bytes + length >
             Math.min(this.options.segmentBytes, this.options.maxBytes) ||
-          segment.lines + lines + newlines + 1 > this.options.maxLines)
+          segment.lines + lines + newlines + 1 > segmentLines)
       ) {
         await flush();
         segment = {
@@ -464,8 +470,7 @@ export class TerminalJournal {
     this.tailLines += lineBreaks(record.data);
     while (
       this.tailBytes > this.options.tailBytes ||
-      this.tailLines + (this.tail.at(-1)?.data.endsWith('\n') ? 0 : 1) >
-        this.options.tailLines
+      this.tailLines - this.oldestTailLines() >= this.options.tailLines
     )
       this.evictTailRecord();
     // Reclaim dropped slots once they outnumber the kept ones.
@@ -473,6 +478,16 @@ export class TerminalJournal {
       this.tail = this.tail.slice(this.tailStart);
       this.tailStart = 0;
     }
+  }
+
+  /** The line breaks {@link evictTailRecord} would drop next. */
+  private oldestTailLines(): number {
+    const first = this.tail[this.tailStart];
+    const next = this.tail[this.tailStart + 1];
+    if (!first) return 0;
+    const dropped =
+      first.resize && next && !this.options.persist ? next : first;
+    return lineBreaks(dropped.data);
   }
 
   /**
@@ -506,10 +521,18 @@ export class TerminalJournal {
     let count = this.segments.reduce((sum, segment) => sum + segment.lines, 0);
     while (
       this.segments.length > 1 &&
-      (bytes > this.options.maxBytes || count + 1 > this.options.maxLines)
+      (bytes > this.options.maxBytes ||
+        count - this.segments[0]!.lines >= this.options.maxLines)
     ) {
       const first = this.segments[0]!;
-      await unlink(join(this.directory, first.name));
+      try {
+        // Oldest first, so an interrupted trim leaves no gap.
+        await unlink(join(this.directory, first.name));
+      } catch (error) {
+        // Too much history is no reason to end the terminal: the next
+        // append tries again.
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') break;
+      }
       this.segments.shift();
       bytes -= first.bytes;
       count -= first.lines;

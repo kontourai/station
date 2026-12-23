@@ -11,7 +11,10 @@ import {
 import type { FleetContributionManifest } from '@kontourai/station-contracts/fleet-contribution';
 import type { MobileDeviceSummary } from '@kontourai/station-contracts/mobile-device';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
-import type { HostResourceSnapshot } from '@kontourai/station-contracts/system-status';
+import type {
+  HostResourceSnapshot,
+  MachineLoad as MachineLoadReading,
+} from '@kontourai/station-contracts/system-status';
 import type { BrowserSessionView } from '@kontourai/station-contracts/workspace-browser-pane';
 import {
   authenticatedFetch,
@@ -30,13 +33,17 @@ import {
   useWorkloadBudgetsQuery,
 } from '@kontourai/station-sdk';
 import { useMobileDeviceInventoryQuery } from '@kontourai/station-sdk/mobile-devices-query';
-import { useResourcePostureForApiBaseQuery } from '@kontourai/station-sdk/resource-posture';
+import {
+  usePeerMachineLoadQuery,
+  useResourcePostureForApiBaseQuery,
+} from '@kontourai/station-sdk/resource-posture';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
+import { MachineLoad } from '../../components/machine-load/MachineLoad';
 import { StatusSummary } from '../../components/StatusSummary';
 import { ErrorState } from '../../components/state';
 import { Tag } from '../../components/Tag';
@@ -257,6 +264,12 @@ interface FleetCardProps extends FleetHost {
   cpu?: number;
   memory?: number;
   storage?: HostResourceSnapshot['storage'];
+  /** Replaces the three readings above on a Station that reports levels. */
+  load?: MachineLoadReading;
+  /** What to do when this destination shares no load. */
+  loadHint?: ReactNode;
+  /** Whether this Station may ask the destination for its load now. */
+  mayReadLoad?: boolean;
   sessions?: number;
   tasks?: number;
   scheduledRuns?: number;
@@ -281,6 +294,8 @@ function FleetCard({
   cpu,
   memory,
   storage,
+  load,
+  loadHint,
   sessions,
   tasks,
   scheduledRuns,
@@ -332,12 +347,13 @@ function FleetCard({
         {trust && <Tag>{trust}</Tag>}
         {invokeGranted && <Tag>Permission to use models</Tag>}
       </div>
+      {load && <MachineLoad load={load} />}
       <FleetFacts
         readings={{
           'Operating system': platform,
-          CPU: loadMeter('CPU', cpu),
-          Memory: loadMeter('Memory', memory),
-          'Disk space available': availableStorage(storage),
+          CPU: !load && loadMeter('CPU', cpu),
+          Memory: !load && loadMeter('Memory', memory),
+          'Disk space available': !load && availableStorage(storage),
           'Active sessions': sessions !== undefined && (
             <InlineLink
               to="/"
@@ -390,6 +406,7 @@ function FleetCard({
                 />
               )}
               <p>{peerGuidance(peer, health)}</p>
+              {loadHint && <p>{loadHint}</p>}
               {connectionCheck}
             </div>
           )}
@@ -618,6 +635,7 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
       platform={platformLabel}
       cpu={cpu}
       storage={grant ? resources?.resources?.storage : undefined}
+      load={grant ? resources?.resources?.load : undefined}
       memory={
         platform && platform !== 'darwin' && memory
           ? percent(100 * (1 - memory.freeBytes / memory.totalBytes))
@@ -775,6 +793,7 @@ export default function StationFleet() {
           : CONNECTION_ROUTE_LABELS[route],
       trust: peer && !useTunnel ? peerTaskAccess(peer) : undefined,
       sessions: activeSessions(liveSessions),
+      mayReadLoad: canRead && !useTunnel && hostHealth === 'reachable',
       invokeGranted:
         !useTunnel && scopes.includes(PAIRING_SCOPE_INFERENCE_INVOKE),
     };
@@ -816,13 +835,44 @@ export default function StationFleet() {
         <ThisStationCard identity={local} />
         {hosts.length > 0 && (
           <div className="station-fleet__remotes">
-            {hosts.map((host) => (
-              <FleetCard key={host.cardId} {...host} />
-            ))}
+            {hosts.map((host) =>
+              host.peer ? (
+                <PeerFleetCard key={host.cardId} {...host} peer={host.peer} />
+              ) : (
+                <FleetCard key={host.cardId} {...host} />
+              ),
+            )}
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+/** A paired destination, with its own reading while its card is on screen. */
+function PeerFleetCard({
+  peer,
+  mayReadLoad = false,
+  ...host
+}: FleetCardProps & { peer: PeerCredentialSummary }) {
+  const { apiBase } = useApiBase();
+  const scope = useHostRequestAuthorityScope();
+  const enabled = mayReadLoad && Boolean(scope?.isCurrent());
+  const query = usePeerMachineLoadQuery(apiBase, peer, {
+    requestScope: scope ?? undefined,
+    enabled,
+  });
+  const reading = enabled ? fresh(query) : undefined;
+  return (
+    <FleetCard
+      {...host}
+      peer={peer}
+      load={reading?.state === 'shared' ? reading.load : undefined}
+      loadHint={
+        reading?.state === 'not-shared' &&
+        'To see its CPU, memory and disk space, turn on Share machine load for this connection on that Station, under Devices with access.'
+      }
+    />
   );
 }
 
