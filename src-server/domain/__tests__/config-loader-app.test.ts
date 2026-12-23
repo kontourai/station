@@ -32,7 +32,7 @@ import type { AppConfig } from '@kontourai/station-contracts/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigLoader } from '../config-loader.js';
 import {
-  appConfigFileSignature,
+  appConfigSourceSignature,
   DEFAULT_MODEL,
   DEFAULT_SYSTEM_PROMPT,
   loadAppConfigFile,
@@ -344,7 +344,7 @@ describe('config-loader-app', () => {
   it('does not rewrite or advance revisions for a semantic no-op mutation', async () => {
     const loader = new ConfigLoader({ projectHomeDir: tempDir });
     const existing = await loader.loadAppConfig();
-    const signatureBefore = await appConfigFileSignature(tempDir);
+    const signatureBefore = appConfigSourceSignature(tempDir);
     const revisionBefore = loader.getLaunchabilityRevision();
 
     await expect(
@@ -353,7 +353,7 @@ describe('config-loader-app', () => {
       })),
     ).resolves.toEqual(existing);
 
-    expect(await appConfigFileSignature(tempDir)).toBe(signatureBefore);
+    expect(appConfigSourceSignature(tempDir)).toBe(signatureBefore);
     expect(loader.getLaunchabilityRevision()).toBe(revisionBefore);
   });
 
@@ -449,7 +449,7 @@ describe('config-loader-app', () => {
 
   it('rejects a save with a stale source signature', async () => {
     const current = await loadAppConfigFile(tempDir);
-    const expectedSourceSignature = await appConfigFileSignature(tempDir);
+    const expectedSourceSignature = appConfigSourceSignature(tempDir);
     const appPath = join(tempDir, 'config', 'app.json');
     writeFileSync(
       appPath,
