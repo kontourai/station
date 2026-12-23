@@ -1,0 +1,41 @@
+{
+  "revision": "f73c2328b8be6755e79ed1cb0aab9f92e56aec27",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Task review and Chat entries. They route to the module pages and name no lead, message or landing behavior that changed.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md","src-server/services/orchestration/__tests__/task-review-send.test.ts","src-ui/src/views/task-workspace/review/ReviewThreadCard.tsx","src-ui/src/views/task-workspace/review/TaskReviewLayout.css","src-ui/src/views/task-workspace/review/ReviewCommentsRail.tsx"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Rewrote the delivery passage: the message for a lead without reply tools, how that is decided, the lead facts in the list, sending again after an unanswered turn, and keys read from the turn log after pruning. Checked against task-review-send.ts, task-review-lead.ts and their tests.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/services/orchestration/__tests__/task-review-send.test.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added where a linked message lands: centered when it fits, else at its first line. Checked against both reveal paths in ChatMessageList.tsx.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Read the links and claims that depend on docs/reference/api.md, docs/user/settings.md. The edits there describe only Task review comments whose lead cannot reply in them; nothing this page says relies on that.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Read the links and claims that depend on docs/reference/api.md. The edits there describe only Task review comments whose lead cannot reply in them; nothing this page says relies on that.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Read the links and claims that depend on docs/reference/contracts.md. The edits there describe only Task review comments whose lead cannot reply in them; nothing this page says relies on that.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Read the links and claims that depend on docs/user/settings.md. The edits there describe only Task review comments whose lead cannot reply in them; nothing this page says relies on that.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Updated the Task review row for the scripted lead without reply tools and the held signed-in Claude case. Checked against tests/task-review.spec.ts.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Read the links and claims that depend on docs/user/settings.md. The edits there describe only Task review comments whose lead cannot reply in them; nothing this page says relies on that.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the links and claims that depend on docs/reference/api.md, docs/reference/contracts.md. The edits there describe only Task review comments whose lead cannot reply in them; nothing this page says relies on that.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Corrected who holds the three review tools: the Station Agent and ACP connections given station-control. Checked against session-agent-resolution.ts and the delivered message.","inputs":["docs/guides/self-configuring-agent.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Read the links and claims that depend on docs/guides/e2e-coverage-matrix.md. The edits there describe only Task review comments whose lead cannot reply in them; nothing this page says relies on that.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/reference/api.md","note":"Added lead and leadTurn, Agent names, sending an unchanged thread again, and pruned keys. Checked against the review module, the sender and runtime wiring.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added TaskReviewLead and TaskReviewLeadTurn, and that their absence is not a refusal. Checked against the contract module.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"Read the links and claims that depend on docs/guides/self-configuring-agent.md. The edits there describe only Task review comments whose lead cannot reply in them; nothing this page says relies on that.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The shipped topics were regenerated from the reviewed pages. The description of how topics are generated and served is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Added what a person sees when the lead cannot reply in a comment, and when Retry shows. Checked against ReviewCommentsRail, ReviewLeadNote and the browser journey.","inputs":["docs/user/settings.md","src-ui/src/__tests__/ChatMessageList.test.tsx"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Read the links and claims that depend on docs/reference/contracts.md. The edits there describe only Task review comments whose lead cannot reply in them; nothing this page says relies on that.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

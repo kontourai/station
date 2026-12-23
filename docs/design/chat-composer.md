@@ -555,6 +555,11 @@ known brands. Selecting a model closes the picker; runtime changes keep it open.
 Home and New Chat share its menu
 controller; `/model` shares filtering, availability and choice memory with the popup.
 
+Reopening or refreshing a chat keeps the model you chose for it until a confirmed
+model list shows it is gone. While that list is being read, Send waits for it. If
+the read fails, or two connections offer the same model, the choice stays and the
+engine decides when the message is sent.
+
 With **Stage chat Agent changes** enabled, choose an Agent and review what
 will carry over. The composer shows the destination engine and requested model
 for the next message. The Model picker uses the staged Agent's bound engine connection. A Station
@@ -1041,6 +1046,8 @@ link to a message in the current chat takes precedence without adding a Back
 step. A link from one transcript to another chat creates a history entry.
 Back restores the originating chat, including its draft and reading position
 when that message is still available. Forward reopens the linked chat.
+A linked message that fits the transcript is centered. A taller one opens at
+its first line.
 Leaving before a message link can resolve keeps the reader's previous place.
 If a pending message arrives while the Inbox covers the reader, **Back to chat**
 reveals that message once the transcript is visible again.
