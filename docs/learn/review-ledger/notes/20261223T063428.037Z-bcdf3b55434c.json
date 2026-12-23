@@ -1,0 +1,29 @@
+{
+  "revision": "d9a643911ac04f8aaa0578e8e885281b4d5b3e35",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the policy notices on runtime.error and the browser evidence against the projection and orchestration-chat-flow. The spec gained two late-end cases and a shared conversation fixture; its approval and policy assertions are unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","packages/shared/src/runtime-event-projection.ts","tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Added the late-end check to the orchestration-chat-flow row after reading both new cases. The rest of the row still matches the spec.","inputs":["docs/testing/browser-smoke.md","tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the late-end paragraph against the projection and its tests: the open turn keeps its turnId and eligibility, a late abort withdraws the earlier answer, and a late error shows at once, once, after the open turn.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"This decision links the Session API for current callers. The added sentence on late errors changes no route or caller it describes.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The Session API change describes when a late failure appears. Content references, previews and the cited line ranges' subject are unaffected.","inputs":["docs/design/event-content-spill.md","docs/reference/session-api.md"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"The projection now leaves the open turn alone when another turn's end arrives, and names a late failure once below it. Checked the claims here: the lost-outcome receipt, content references, tool policy notices, App previews and message parts are built as before.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The projection now leaves the open turn alone when another turn's end arrives, and names a late failure once below it. Checked the claims here: the lost-outcome receipt, content references, tool policy notices, App previews and message parts are built as before.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The projection now leaves the open turn alone when another turn's end arrives, and names a late failure once below it. Checked the claims here: the lost-outcome receipt, content references, tool policy notices, App previews and message parts are built as before.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The projection now leaves the open turn alone when another turn's end arrives, and names a late failure once below it. Checked the claims here: the lost-outcome receipt, content references, tool policy notices, App previews and message parts are built as before.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The projection now leaves the open turn alone when another turn's end arrives, and names a late failure once below it. Checked the claims here: the lost-outcome receipt, content references, tool policy notices, App previews and message parts are built as before.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The live handlers settle only the turn an ending names. The module map's owner and boundaries for chat turn state are unchanged.","inputs":["src-ui/src/hooks/orchestration/turnHandlers.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"A late end of an earlier turn no longer drains the queue or marks a usage limit. Tape replay still folds the same events through these handlers, and its recorded order and timestamps are unchanged.","inputs":["src-ui/src/hooks/orchestration/eventHandlers.ts"]}
+  ]
+}
