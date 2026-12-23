@@ -1,0 +1,167 @@
+{
+  "revision": "bcd7c7ae04c02dee3ed0cc4a068a786040a973aa",
+
+  "notes": [
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"The only change gives the Agent catalog a reader for the saved provider connections, used to say why a shared model list can't run. Searched every citing page for that reader, the catalog's reasons and shared requests; none describes the wiring and every claim about this file still holds.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"The catalog adds an optional sharedRequestsIssue beside execution, decided per response from one connections read. The pages that cite it describe commands, smoke confidence, connections and the docs tool; their claims about the projection are unchanged, and the API reference documents the field.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The catalog adds an optional sharedRequestsIssue beside execution, decided per response from one connections read. The pages that cite it describe commands, smoke confidence, connections and the docs tool; their claims about the projection are unchanged, and the API reference documents the field.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The catalog adds an optional sharedRequestsIssue beside execution, decided per response from one connections read. The pages that cite it describe commands, smoke confidence, connections and the docs tool; their claims about the projection are unchanged, and the API reference documents the field.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The catalog adds an optional sharedRequestsIssue beside execution, decided per response from one connections read. The pages that cite it describe commands, smoke confidence, connections and the docs tool; their claims about the projection are unchanged, and the API reference documents the field.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The catalog adds an optional sharedRequestsIssue beside execution, decided per response from one connections read. The pages that cite it describe commands, smoke confidence, connections and the docs tool; their claims about the projection are unchanged, and the API reference documents the field.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Check setup now gives the reason, Manage models repeats it, and Turn off says it can't be undone for that Agent. The setup, manage and stop steps match the screen.","inputs":["src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Check setup now gives the reason, Manage models repeats it, and Turn off says it can't be undone for that Agent. The setup, manage and stop steps match the screen.","inputs":["src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Check setup now gives the reason, Manage models repeats it, and Turn off says it can't be undone for that Agent. The setup, manage and stop steps match the screen.","inputs":["src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Check setup now gives the reason, Manage models repeats it, and Turn off says it can't be undone for that Agent. The setup, manage and stop steps match the screen.","inputs":["src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only the sharedRequestsIssue paragraph was added. The sections this page relies on are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the sharedRequestsIssue paragraph was added. The sections this page relies on are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the sharedRequestsIssue paragraph was added. The sections this page relies on are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The test now expects the plain sentence for an engine that isn't enabled for chats. Picker behaviour and the claims here are unchanged.","inputs":["src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]},
+
+    {"path":"examples/product-workshop/README.md","note":"The test now expects the plain sentence for an engine that isn't enabled for chats. Picker behaviour and the claims here are unchanged.","inputs":["src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]},
+
+    {"path":"docs/design/entity-hierarchy.md","note":"Cases were added for why shared requests can't run. The hierarchy claims are unchanged.","inputs":["src-ui/src/__tests__/AgentEditorForm.test.tsx"]},
+
+    {"path":"docs/design/project-membership.md","note":"The same strict configuration check decides; it now also names the refusal. The conditions described here are unchanged.","inputs":["src-server/services/projects/task-room-shared-agent.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"One case was added: only the operator is told why an Agent's shared requests can't run. The access claims are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The contract test now covers the optional sharedRequestsIssue field. The access claims are unchanged.","inputs":["src-server/routes/agents/__tests__/agent-audience-contract.routes.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The contract test now covers the optional sharedRequestsIssue field. The access claims are unchanged.","inputs":["src-server/routes/agents/__tests__/agent-audience-contract.routes.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds the AgentSharedRequestsIssue codes and the optional field on the Agent projection. The descriptions here are unchanged and the API reference explains the codes.","inputs":["packages/contracts/src/enriched-agent.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The spec's Account, hint and shared-request expectations follow the current screen. Its coverage is unchanged.","inputs":["tests/agents-editor-roundtrip.spec.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"The guide adds why shared requests can't run and where the reason appears. The inventory's use of it is unchanged.","inputs":["docs/guides/agent-configuration.md"]}
+  ]
+}
