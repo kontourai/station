@@ -515,6 +515,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/composer-capabilities.spec.ts',
     // Registers a real ACP engine and releases its turns from the browser test.
     'tests/pending-message-queue.spec.ts',
+    // Runs a real engine and renames its chats on the instance.
     'tests/chat-rename-engine.spec.ts',
     'tests/skills-command-surface.spec.ts',
     'tests/mobile-surface-sweep.spec.ts',
