@@ -114,6 +114,12 @@ const css = [
 assertNoImportsSurvive(css);
 
 describe('a failed load of the toast stack', () => {
+  // The first import compiles the whole stack, which on a busy machine takes
+  // longer than a test waits. The tests are about Retry, not that.
+  beforeAll(async () => {
+    await import('../components/notifications/NotificationContainer');
+  }, 120_000);
+
   test('dismissed history leaves the stack unloaded until a notice needs it', async () => {
     notifications[0].dismissed = true;
     const view = render(<LazyNotificationContainer />);
