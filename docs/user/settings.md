@@ -370,13 +370,21 @@ always offered:
 - **Archive** does what Pause does and hides the Project from the sidebar.
   **Archived (n)** at the end of the Project list shows archived Projects;
   **Unarchive** returns one, active.
-- **Delete** first lists what it removes (Project settings, Layouts,
-  knowledge documents, schedules), the running chats it stops, and what it
-  keeps: Tasks, chats, the repository checkout, pushed branches and pull
-  requests. Tasks and chats stay readable in history. If a chat is still
-  running after 10 seconds, Station keeps the Project and its schedules
-  on hold. Try **Delete** again when the chat stops. If a schedule remains
-  after deletion, [remove it in Automations](automations.md#project-schedules).
+- **Delete** first lists what is gone for good, what stays and what stops,
+  with a count for each. This can't be undone, so when more than the settings
+  goes you first tick **Delete all of this for good**.
+  - Gone: knowledge documents, memory notes, recordings, Library files,
+    Project skills, schedules with their history, saved views, and the
+    messages in the Project's channels, also those other people wrote.
+  - Stays: Tasks, chats, agents, registered knowledge libraries, the checkout,
+    pushed branches and pull requests. Find the Tasks with Search. A copy of
+    the channels on another Station also stays there.
+  - Stops: running chats, and other people's access to the Project.
+
+  If a chat is still running after 10 seconds, Station keeps the Project and
+  its schedules on hold. Try **Delete** again when the chat stops. A Project
+  can't be deleted while its channels are being moved to another Station, or
+  on the Station that holds their safety copy.
 
 **Schedules** (the `project-schedules` Feature Preview) lists the Project's
 own automations. See

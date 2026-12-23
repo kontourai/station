@@ -109,6 +109,35 @@ retired folder again before clearing it. A cleanup failure can leave files
 on disk. Station logs the retired folder name and continues schedule and
 terminal cleanup without asking the operator to delete the Project again.
 
+## What a deleted Project leaves
+
+Much of a Project is stored outside its folder: channels, members, schedule
+history and notifications.
+[ProjectDeletionCleanup](../../../src-server/services/projects/project-deletion-cleanup.ts)
+removes it, and
+[composeProjectDeletion](../../../src-server/runtime/routes/project-deletion-runtime.ts)
+lists the steps.
+
+- **A note comes first.** Delete writes the Project's ID, slug and job IDs to
+  `config/project-deletions.json` before it removes anything. Without the note
+  nothing is removed. The note goes once every step is complete, so a start
+  after a crash finishes what is left.
+- **Gone means its ID is gone.** The steps can't be undone. They run only when
+  no readable Project has the ID, whatever its folder is called. If Station
+  stopped before it noted the removal, a missing folder alone isn't enough:
+  with no readable Project at all, it waits.
+- **Members go last.** Earlier steps still ask who they were.
+- **Switched-off parts are opened for this.** Sharing or the channel coordinator
+  may have been on when the Project was used.
+- **Deleted text is overwritten.** A SQLite store uses
+  [erase-rows](../../../src-server/utils/erase-rows.ts). Rebuilding a file
+  blocks its caller, so that part waits for the next start.
+
+A new store that keeps something by Project needs a step here.
+[The leftovers test](../../../src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts)
+deletes a filled Project and searches the whole Station home for it. It names
+what stays on purpose and which stores are still open.
+
 ## Project working configuration
 
 [ProjectWorkingConfigurationService](../../../src-server/services/projects/project-working-configuration.ts)
