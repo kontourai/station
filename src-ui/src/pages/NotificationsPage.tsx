@@ -705,8 +705,8 @@ function RecentAppMessages({
         </Button>
       </div>
       <p className="notifications-page__section-note">
-        Recent messages for this Station, including dismissed messages. Safe
-        summaries are kept for up to seven days; actions are never saved.
+        Short messages Station showed you in the last seven days, including ones
+        you closed.
       </p>
       <ol>
         {messages.map((item) => (
