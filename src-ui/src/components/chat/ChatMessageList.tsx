@@ -423,16 +423,15 @@ function latestScrollTop(element: HTMLElement): number {
   );
   const card = cards[cards.length - 1];
   if (!card) return element.scrollHeight;
-  // Layout offsets, so the card's entrance does not count.
-  let top = 0;
-  for (
-    let node: HTMLElement | null = card;
-    node && node !== element;
-    node = node.offsetParent as HTMLElement | null
-  ) {
-    if (!element.contains(node)) return element.scrollHeight;
-    top += node.offsetTop;
-  }
+  // The card slides in: where it is going, not where its entrance has it.
+  const entrance = Number(
+    /matrix\(.*, ([-\d.]+)\)$/.exec(getComputedStyle(card).transform)?.[1] ?? 0,
+  );
+  const top =
+    element.scrollTop +
+    card.getBoundingClientRect().top -
+    entrance -
+    element.getBoundingClientRect().top;
   const below = element.scrollHeight - top - card.offsetHeight;
   // Something newer follows it: that is the end now.
   if (below > element.clientHeight / 2) return element.scrollHeight;
