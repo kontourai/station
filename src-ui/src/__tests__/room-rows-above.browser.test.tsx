@@ -123,6 +123,47 @@ test('the phone keyboard opening and closing keeps the newest message in view', 
   }
 });
 
+test.each(['keyboard', 'iosKeyboard'] as const)(
+  'someone reading older messages is not pulled down when the phone keyboard opens or closes (%s)',
+  async (keyboard) => {
+    const { browser, page, errors } = await openRoomAt(PHONE);
+    try {
+      const list = page.locator('.room-conversation__scroller');
+      await list.hover();
+      await page.mouse.wheel(0, -700);
+      await settle(page);
+      const place = () =>
+        list.evaluate((element) => {
+          const top = element.getBoundingClientRect().top;
+          const first = [
+            ...element.querySelectorAll<HTMLElement>('[data-chat-message-key]'),
+          ].find((row) => row.getBoundingClientRect().bottom > top + 1)!;
+          return [
+            first.dataset.chatMessageKey,
+            Math.round(first.getBoundingClientRect().top - top),
+          ];
+        });
+      const reading = await place();
+      expect(reading[0]).not.toBe('m39');
+      expect(
+        await list.evaluate(
+          (element) =>
+            element.scrollHeight - element.scrollTop - element.clientHeight,
+        ),
+      ).toBeGreaterThan(300);
+      await field(page).focus();
+      for (const height of [300, 0]) {
+        await act(page, keyboard, height);
+        await settle(page);
+        expect(await place(), `${keyboard} ${height}px`).toEqual(reading);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
 test('a row that appears while the phone keyboard is open keeps the message box on the keyboard', async () => {
   const { browser, page, errors } = await openRoomAt(PHONE);
   try {
