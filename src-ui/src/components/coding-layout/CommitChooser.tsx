@@ -137,10 +137,14 @@ export function CommitChooser({
         const secrets = secretPaths(error as StationHttpError);
         return {
           title,
-          body: error.message,
+          // How many, not which: the list above unticks them once left out.
+          body:
+            secrets.length > 1
+              ? `${files(secrets.length)} look like secrets.`
+              : `${secrets[0] ?? 'A file'} looks like a secret.`,
           ...(secrets.length > 0 && {
             action: {
-              label: 'Leave them out',
+              label: secrets.length > 1 ? 'Leave them out' : 'Leave it out',
               run: () =>
                 choose(
                   all.filter(({ path }) => secrets.includes(path)),
@@ -207,7 +211,7 @@ export function CommitChooser({
         onSuccess: ({ changedByHook = [] }) => {
           toastStore.show(
             changedByHook.length > 0
-              ? `Committed ${files(chosen.length)}. A Git hook also changed ${changedByHook.join(', ')}.`
+              ? `Committed ${files(chosen.length)}. A Git hook also changed ${changedByHook.length === 1 ? changedByHook[0] : files(changedByHook.length)}.`
               : `Committed ${files(chosen.length)}.`,
           );
           setMessage('');

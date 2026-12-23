@@ -251,7 +251,10 @@ describe('CommitChooser', () => {
       }),
     };
     again();
-    fireEvent.click(screen.getByRole('button', { name: 'Leave them out' }));
+    expect(screen.getByRole('alert').textContent).toContain(
+      '.env looks like a secret.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Leave it out' }));
     expect(box(/\.env/).checked).toBe(false);
   });
 
