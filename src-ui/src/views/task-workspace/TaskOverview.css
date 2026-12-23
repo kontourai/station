@@ -6,32 +6,11 @@
   padding-inline: var(--k-space-4);
   scroll-padding-block: var(--k-space-4);
 }
-.task-overview > .task-relationships {
-  padding: 0;
-}
-.task-overview :is(.task-relationships, .task-room-results) > .empty {
+.task-overview .task-room-results > .empty {
   padding: 0;
   margin-block: var(--k-space-2);
 }
-.task-overview .task-relationships ul:empty {
-  display: none;
-}
-.task-overview .task-relationships form {
-  align-items: end;
-}
-.task-overview .task-relationships form label {
-  display: grid;
-  gap: var(--k-space-1);
-  min-width: 0;
-  font-size: var(--k-text-sm);
-}
-.task-overview .task-relationships form input {
-  min-width: 0;
-}
-.task-overview .task-relationships form .button {
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
-}
-.task-overview :is(.task-relationships, .task-room-results) > h2 {
+.task-overview .task-room-results > h2 {
   font-size: var(--k-text-md);
 }
 .task-overview[hidden] {
@@ -42,30 +21,50 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: var(--k-space-5);
 }
-.task-relationships {
-  padding: var(--k-space-5);
+.task-relationships .page-section__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-3);
 }
 .task-relationships ul {
   list-style: none;
   padding: 0;
+  margin: 0;
+}
+.task-relationships ul:empty {
+  display: none;
 }
 .task-relationships li,
-.task-relationships form {
+.task-relationships form,
+.task-relationships [role="alert"] {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--k-space-3);
-  padding-block: var(--k-space-2);
 }
-.task-relationships input,
-.task-relationships select {
-  box-sizing: border-box;
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
-  color: var(--k-text);
-  background: var(--k-panel);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  padding: var(--k-space-2);
+.task-relationships li + li {
+  margin-block-start: var(--k-space-2);
+}
+.task-relationships .empty {
+  padding: 0;
+  margin: 0;
+}
+.task-relationships form {
+  align-items: end;
+  justify-content: flex-end;
+}
+.task-relationships .field {
+  flex: 1 1 14rem;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+}
+.task-relationships :is(.control, .button) {
+  min-block-size: 44px;
+}
+.task-relationships .button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .task-room-results > ul {

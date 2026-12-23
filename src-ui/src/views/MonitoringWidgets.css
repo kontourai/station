@@ -611,6 +611,7 @@
 
 .log-controls-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
 }
@@ -624,6 +625,7 @@
 
 .event-filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
@@ -648,9 +650,11 @@
   border-color: var(--accent-primary);
 }
 
+/* The basis holds the whole placeholder at any Text size. When the filters
+   leave less room than that, the search moves to the next line. */
 .search-wrapper {
   position: relative;
-  flex: 1;
+  flex: 1 1 calc(22rem * var(--st-font-scale));
 }
 
 .search-wrapper .search-input {
@@ -943,14 +947,17 @@
   font-weight: 700;
 }
 
+/* The first three columns keep fixed widths so rows line up. The data joins
+   them when it gets a readable width and otherwise takes the next line. */
 .log-row {
-  display: grid;
-  grid-template-columns: 120px 140px 180px 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   align-items: start;
 }
 
 .log-timestamp-col {
+  flex: 0 0 120px;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -1047,6 +1054,7 @@
 }
 
 .log-type {
+  flex: 0 0 140px;
   font-weight: 600;
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
@@ -1084,6 +1092,7 @@
 }
 
 .log-agent {
+  flex: 0 0 180px;
   color: var(--accent-primary);
   font-weight: 500;
   word-wrap: break-word;
@@ -1091,11 +1100,17 @@
 }
 
 .log-data {
+  flex: 1 1 calc(20rem * var(--st-font-scale));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
   color: var(--text-secondary);
+}
+
+/* An event with no data must not open an empty second line. */
+.log-data:empty {
+  display: none;
 }
 
 .log-inline {
@@ -1310,17 +1325,17 @@
 }
 
 /* An inline group that may shrink to the row's width and wrap its label
-   above its pill, so a long value gets the whole column (the tool and
-   producer groups). The producer pill stays on one line with an ellipsis and
-   its full value in the title; a tool pill breaks inside itself instead. */
+   above its pill, so a long value gets the whole column (the tool, producer,
+   integration and reason groups). The producer pill stays on one line with an
+   ellipsis and its full value in the title; the others break inside. */
 .log-inline--shrink {
   flex-wrap: wrap;
   min-width: 0;
   max-width: 100%;
 }
-/* The 1fr grid column otherwise keeps the data column at least as wide as
-   its widest nowrap pill, so nothing inside it could truncate. */
-.log-row > .log-data {
+/* A column otherwise stays at least as wide as its longest unbroken value, so
+   nothing inside it could wrap or truncate. */
+.log-row > * {
   min-width: 0;
 }
 /* With the column free to shrink, a long unbroken value (an MCP tool name)
@@ -1508,7 +1523,7 @@
   /* Stack the log controls (event filters / search / actions) so the search
      input and action buttons don't cramp or overflow 390px. */
   .log-controls-row {
-    flex-direction: column;
+    flex-flow: column nowrap;
     align-items: stretch;
     gap: 0.5rem;
   }
@@ -1525,7 +1540,6 @@
   }
 
   .event-filters {
-    flex-wrap: wrap;
     gap: 4px;
   }
 
@@ -1595,6 +1609,7 @@
   }
 
   .log-row {
+    display: grid;
     grid-template-columns: 1fr;
     gap: 0.25rem;
   }

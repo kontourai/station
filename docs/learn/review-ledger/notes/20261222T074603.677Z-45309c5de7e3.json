@@ -1,0 +1,13 @@
+{
+  "revision": "bf54e02f18879ee34061bd3d6d177c5965a64b94",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the phone header rules. Only the order of the line under the title changed: an automation-held chat now says Automation chat before the agent, as a scheduled chat already did. Title, one-row menu and 44px chat switching are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the phone header and answer inspection text. The header keeps its row count and ellipsis; the held label moved ahead of the agent so a 390px header keeps it readable. No breakpoint or action surface changed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the phone chat header mentions (quick stats and skill header). The held automation label's position does not affect them.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The existing 390px automation form case now also checks that Who runs it reaches the column edge. No journey, phase or manifest rule changed.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule.spec.ts"]}
+  ]
+}

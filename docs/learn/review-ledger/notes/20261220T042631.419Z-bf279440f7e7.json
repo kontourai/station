@@ -1,0 +1,29 @@
+{
+  "revision": "95488283870859d0da2c850b0de4bf143458bac6",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the CLI reference link and setup guidance. The new notifications snooze format leaves invocation, credential setup and CLI help unchanged.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the CLI distribution and notification sections against the snooze clarification. The command boundary and channel suppression policy are unchanged. The historical long-timer finding is separate from the current bounded wakeup in NotificationService.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Compared the CLI reference change with the triage modes, consent and redaction instructions. The only edit concerns notifications snooze and has no effect on triage.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/project-membership.md","note":"Traced the runtime memberApprovalGuard and the approval provider live predicate to the stored snooze write. A withheld approval cannot be postponed globally. Viewer-specific attention snooze and the member turn policy are unchanged.","inputs":["docs/design/project-membership.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked CLI automation and SDK integration guidance against the updated stored snooze time and refusal contract. The referenced command, authenticated transport and SDK names are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked private delivery and shared router event handling. A successful snooze publishes a pending update and wakes through the existing delivery timer. A refused snooze does neither. No push provider or physical delivery claim.","inputs":["docs/guides/web-push-notifications.md","src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the person notification feed against the changed owner-store mutation. Private entries remain on separate principal reads, dismissals and read markers without scheduled delivery.","inputs":["docs/reference/api.md","src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced notifications snooze in commands/surfaces.ts through POST /notifications/:id/snooze to canonical future UTC validation. Documented the persisted time format and shared effect. CLI execution was not part of the route tests.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked snoozeNotification and its query mutation against the route and locked service write. Documented the UTC time, live states, authorization and conflict responses separately from per-viewer attention snooze. Route, service and SDK mutation tests exercised these boundaries.","inputs":["docs/reference/sdk.md","src-server/routes/operations/notifications.ts","src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the envelope and membership discussion. The new snooze callback receives the public record under the lock. Envelope parsing, marker fields, source validation and private delivery are unchanged.","inputs":["docs/reference/shared.md","src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the reference links for invocation, authentication, chat recovery and service controls. The new stored notification timestamp guidance changes none of those commands.","inputs":["packages/cli/README.md","docs/reference/cli.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK guidance against the snooze contract clarification. The canonical reference documents server errors and time format without changing package exports or the query hook signature.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

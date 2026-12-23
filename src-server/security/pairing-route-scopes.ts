@@ -4799,6 +4799,14 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/tool-library/projects/:slug/agents' },
     { method: 'POST', path: '/api/tool-library/projects/:slug/agents' },
     { method: 'PUT', path: '/api/tool-library/projects/:slug/agents/:agent' },
+    { method: 'GET', path: '/api/tool-library/projects/:slug/stewardship' },
+    {
+      method: 'POST',
+      path: '/api/tool-library/projects/:slug/agents/:agent/stewardship',
+    },
+    { method: 'GET', path: '/api/tool-library/projects/:slug/teams' },
+    { method: 'POST', path: '/api/tool-library/projects/:slug/teams' },
+    { method: 'DELETE', path: '/api/tool-library/projects/:slug/teams/:team' },
     { method: 'GET', path: '/agents' },
     { method: 'POST', path: '/agents' },
     // Find-or-create the ONE Agent definition bound to a locally-detected
@@ -6171,6 +6179,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // data, no mutation — no more sensitive than the surrounding `/api/system`
     // reads it inherits the family tier from.
     { method: 'GET', path: '/api/system/resource-posture' },
+    // Stable OS, architecture, total memory and CPU count of this Station's
+    // own computer: less than the resource-posture read above reports.
+    { method: 'GET', path: '/api/system/machine' },
     { method: 'GET', path: '/api/system/runtime' },
     { method: 'GET', path: '/api/system/skills' },
     { method: 'GET', path: '/api/system/status' },

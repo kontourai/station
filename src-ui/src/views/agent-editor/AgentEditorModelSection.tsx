@@ -75,12 +75,7 @@ export function AgentEditorModelSection({
   const modelConnectionOptions = modelConnections.filter(
     (connection) => connection.enabled,
   );
-  /**
-   * The SAME answer Create is gated on (archive#3743). When this section says
-   * a connection will serve the agent, Create is pressable; when it says why
-   * one will not, that sentence is the reason Create is disabled. There is no
-   * second opinion to drift from.
-   */
+  // Submission checks the same binding as the inline repair (archive#3743).
   const binding = resolveStationModelBinding({
     modelConnectionId: form.execution.modelConnectionId,
     modelConnections,

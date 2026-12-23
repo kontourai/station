@@ -1,8 +1,21 @@
+/* The shared meter recipe draws the shape. An allowance adds its state colour
+   and a track that a host can tint or hatch. */
 .allowance-meter {
-  inline-size: 100%;
   --meter-fill: var(--k-positive);
+  --allowance-track: var(--k-line-strong);
+  inline-size: 100%;
+  /* Forced colors paint this, so an empty track keeps a visible edge. */
+  outline: var(--k-border-thin) solid transparent;
+  outline-offset: calc(-1 * var(--k-border-thin));
+  background-color: var(--allowance-track);
+  overflow: hidden;
 }
 
 .allowance-meter--low {
   --meter-fill: var(--k-caution);
+}
+
+/* The track is painted on the meter itself, so the bar must not cover it. */
+.allowance-meter::-webkit-meter-bar {
+  background: transparent;
 }

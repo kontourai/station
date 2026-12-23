@@ -996,7 +996,7 @@ describe('post-merge source qualification', () => {
     const corpus = [
       'Static and app builds',
       'Ordinary corpus 1-2 of 8',
-      'Process-heavy corpus 1 of 3',
+      'Process-heavy corpus 1 of 5',
       'Exclusive corpora',
       'Mobile Playwright (Android viewport)',
     ];

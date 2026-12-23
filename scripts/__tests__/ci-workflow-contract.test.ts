@@ -1910,7 +1910,9 @@ describe('CI verification workflow contracts', () => {
     expect(job.steps[captureIndex]?.run).toContain(
       'npm run test:e2e:screenshot -- --screens="$screens"',
     );
-    expect(job.steps[diffIndex]?.if).toBe("steps.capture.outcome == 'success'");
+    expect(job.steps[diffIndex]?.if).toBe(
+      "steps.capture.outcome == 'success' && steps.capture.outputs.deferred != 'true'",
+    );
     expect(job.steps[diffIndex]?.run).toBe(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal bash expansion.
       'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}',
@@ -1931,7 +1933,7 @@ describe('CI verification workflow contracts', () => {
       'node scripts/gallery-ui-findings.mjs check --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}',
     );
     expect(job.steps[assertionsIndex]?.if).toBe(
-      "always() && steps.capture.outcome == 'success'",
+      "always() && steps.capture.outcome == 'success' && steps.capture.outputs.deferred != 'true'",
     );
     // The allowlist may only shrink, judged by the BASE commit's judge.
     const ceiling = pr.jobs['allowlist-ceiling'];
@@ -1968,6 +1970,7 @@ describe('CI verification workflow contracts', () => {
       CAPTURE: `\${{ steps.capture.outcome }}`,
       DIFF: `\${{ steps.diff.outcome }}`,
       ASSERTIONS: `\${{ steps.assertions.outcome }}`,
+      DEFERRED: `\${{ steps.capture.outputs.deferred }}`,
       ATTRIBUTION: `\${{ steps.attribution.outputs.verdict }}`,
       BASE_SHA: `\${{ steps.compose.outputs.base }}`,
     });
@@ -3462,7 +3465,8 @@ describe('CI verification workflow contracts', () => {
     );
     // tsc's verdict is OS-independent and ci:fast's typecheck aggregate owns
     // it; repeating it here only lengthened the required check. The policy
-    // gate above stays: it is the only Windows run of the policy scripts.
+    // gate above stays: it is the only Windows run of the policy scripts. It
+    // and the ratchets run when those scripts can have changed.
     const windowsRuns = document.jobs['windows-pr-portable'].steps.map((step) =>
       String(step.run ?? ''),
     );
@@ -3470,6 +3474,14 @@ describe('CI verification workflow contracts', () => {
     expect(windows).toContain(
       'run: npm run gate:naming && npm run gate:ui-contracts',
     );
+    const gateSteps = document.jobs['windows-pr-portable'].steps.filter(
+      (step) => /verification:policy:gate|gate:naming/.test(String(step.run)),
+    ) as Array<{ if?: string }>;
+    expect(gateSteps).toHaveLength(2);
+    for (const step of gateSteps)
+      expect(step.if).toMatch(
+        / && steps\.gate_relevance\.outputs\.relevant != 'false'$/,
+      );
     // The cargo compile is skipped only on an exact base-controlled `false`.
     // The shared readiness and arming guard controls PR admission.
     // Merge groups always run the floor (see the ready-gating suite).
@@ -4305,7 +4317,7 @@ describe('hosted qualification workflow covers the full regression', () => {
     const { jobs } = document();
     const profiles = [
       ['ordinary', 4, 'ordinary'],
-      ['process-heavy', 3, 'heavy'],
+      ['process-heavy', 5, 'heavy'],
     ] as const;
     for (const [name, legs, output] of profiles) {
       const job = jobs[name];

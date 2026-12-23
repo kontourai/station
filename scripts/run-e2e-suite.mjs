@@ -2357,10 +2357,12 @@ export function suiteStationE2EEnv(suite, selectedSpecs = undefined) {
   const museProvider =
     suite === 'smoke-live' && !humanOnly ? SMOKE_LIVE_MUSE_PROVIDER : undefined;
   // #875: explicit in every branch for the same inherited-environment reason
-  // as the Muse override. Only the screenshot server requests suppression;
-  // the server still requires its temp-home + e2e-screenshot instance
+  // as the Muse override. Only the screenshot and clean-install servers
+  // request suppression, so engines installed on the host never reach them;
+  // the server still requires its temp-home + matching e2e instance
   // conjunction before honoring this value.
-  const suppressNativeEngineAdoption = suite === 'screenshot' ? '1' : undefined;
+  const suppressNativeEngineAdoption =
+    suite === 'screenshot' || isCleanInstallE2ESuite(suite) ? '1' : undefined;
   if (suite === 'starter-clean-install') {
     return {
       STATION_E2E_FIRST_RUN: '1',
@@ -2753,6 +2755,10 @@ async function main() {
                 // BEFORE the two spreads so a suite that ever does want a
                 // device helper can still name one explicitly.
                 STATION_MOBILE_DEVICE_HUB_URL: undefined,
+                // A cloud CI host can lend its own identity to any process
+                // that asks the metadata service. Station then lists that
+                // account's models, is refused, and answers 500.
+                AWS_EC2_METADATA_DISABLED: 'true',
                 ...stationE2EEnv,
                 ...e2eProviderConfigEnv(
                   suite,

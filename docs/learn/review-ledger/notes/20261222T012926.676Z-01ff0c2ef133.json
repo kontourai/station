@@ -1,0 +1,559 @@
+{
+  "revision": "3bab93ebde1c21488fb8c4b8fd35f360f680aac7",
+
+  "notes": [
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"#6397. Read this source's change and searched every citing page for claims about route composition, turn admission, Agent refusals and maintainers. The change composes Agent stewardship, passes it to the existing tool-library, audience gate and catalog owners, and hands it the late notification service. No documented route, order or authority moved. Pages with affected claims were edited.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"#6397. Read this source's change and searched every citing page for claims about startup, tool policy and Agent activation. The change adds one hold check to session start and per-call tool policy. Agent activation is deliberately unaffected, so a held Agent still loads.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"#6397. Read this source's change and searched every citing page for claims about Session identity, admission and recovery. The change adds one read-only accessor, sessionAgentIds. No existing method or event changed.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"#6397. Read this source's change and searched every citing page for claims about pairing scopes. Five /api/tool-library leaves joined the inventory under its existing prefix rule. No scope or existing route changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"packages/connect/README.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"#6397. Read this source's change and searched every citing page for claims about what an account-bound Device reaches. It now admits the Project stewardship and team leaves. The deployment authentication guide and access-control plan were edited. Other pages describe unrelated leaves.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6397. Read this source's change and searched every citing page for claims about service composition and voice. Voice receives a hold check. The background services page was edited.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"#6397. Read this source's change and searched every citing page for claims about service composition and voice. Voice receives a hold check. The background services page was edited.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about service composition and voice. Voice receives a hold check. The background services page was edited.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"#6397. Read this source's change and searched every citing page for claims about service composition and voice. Voice receives a hold check. The background services page was edited.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"#6397. Read this source's change and searched every citing page for claims about service composition and voice. Voice receives a hold check. The background services page was edited.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"#6397. Read this source's change and searched every citing page for claims about service composition and voice. Voice receives a hold check. The background services page was edited.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"#6397. Read this source's change and searched every citing page for claims about service composition and voice. Voice receives a hold check. The background services page was edited.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"#6397. Read this source's change and searched every citing page for claims about service composition and voice. Voice receives a hold check. The background services page was edited.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6397. Read this source's change and searched every citing page for claims about service composition and voice. Voice receives a hold check. The background services page was edited.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"#6397. Read this source's change and searched every citing page for claims about service composition and voice. Voice receives a hold check. The background services page was edited.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6397. Read this source's change and searched every citing page for claims about service composition and voice. Voice receives a hold check. The background services page was edited.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"#6397. Read this source's change and searched every citing page for claims about the public handshake and capability flags. One optional flag, agentStewardship, was added. Parsing and existing flags are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6397. Read this source's change and searched every citing page for claims about the public handshake and capability flags. One optional flag, agentStewardship, was added. Parsing and existing flags are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"#6397. Read this source's change and searched every citing page for claims about the public handshake and capability flags. One optional flag, agentStewardship, was added. Parsing and existing flags are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"#6397. Read this source's change and searched every citing page for claims about the public handshake and capability flags. One optional flag, agentStewardship, was added. Parsing and existing flags are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"#6397. Read this source's change and searched every citing page for claims about the public handshake and capability flags. One optional flag, agentStewardship, was added. Parsing and existing flags are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"#6397. Read this source's change and searched every citing page for claims about the public handshake and capability flags. One optional flag, agentStewardship, was added. Parsing and existing flags are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"#6397. Read this source's change and searched every citing page for claims about the public handshake and capability flags. One optional flag, agentStewardship, was added. Parsing and existing flags are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about the public handshake and capability flags. One optional flag, agentStewardship, was added. Parsing and existing flags are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6397. Read this source's change and searched every citing page for claims about the public handshake and capability flags. One optional flag, agentStewardship, was added. Parsing and existing flags are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6397. Read this source's change and searched every citing page for claims about the public handshake and capability flags. One optional flag, agentStewardship, was added. Parsing and existing flags are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6397. Read this source's change and searched every citing page for claims about the public handshake and capability flags. One optional flag, agentStewardship, was added. Parsing and existing flags are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about scheduled turns and route support. The scheduled turn adapter refuses a held Agent as definitely-not-invoked, an outcome the pages already describe.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"#6397. Read this source's change and searched every citing page for claims about scheduled turns and route support. The scheduled turn adapter refuses a held Agent as definitely-not-invoked, an outcome the pages already describe.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"#6397. Read this source's change and searched every citing page for claims about scheduled turns and route support. The scheduled turn adapter refuses a held Agent as definitely-not-invoked, an outcome the pages already describe.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"#6397. Read this source's change and searched every citing page for claims about scheduled turns and route support. The scheduled turn adapter refuses a held Agent as definitely-not-invoked, an outcome the pages already describe.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"#6397. Read this source's change and searched every citing page for claims about scheduled turns and route support. The scheduled turn adapter refuses a held Agent as definitely-not-invoked, an outcome the pages already describe.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"#6397. Read this source's change and searched every citing page for claims about scheduled turns and route support. The scheduled turn adapter refuses a held Agent as definitely-not-invoked, an outcome the pages already describe.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"#6397. Read this source's change and searched every citing page for claims about scheduled turns and route support. The scheduled turn adapter refuses a held Agent as definitely-not-invoked, an outcome the pages already describe.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397. Read this source's change and searched every citing page for claims about scheduled turns and route support. The scheduled turn adapter refuses a held Agent as definitely-not-invoked, an outcome the pages already describe.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"#6397. Read this source's change and searched every citing page for claims about the Task conversation. The change passes profile actions to the composer. Captures show a conversation without an open profile, so they are unaffected.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6397. Read this source's change and searched every citing page for claims about the Task conversation. The change passes profile actions to the composer. Captures show a conversation without an open profile, so they are unaffected.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"#6397. Read this source's change and searched every citing page for claims about the Task conversation. The change passes profile actions to the composer. Captures show a conversation without an open profile, so they are unaffected.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"#6397. Read this source's change and searched every citing page for claims about the Task conversation. The change passes profile actions to the composer. Captures show a conversation without an open profile, so they are unaffected.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"#6397. Read this source's change and searched every citing page for claims about the Task conversation. The change passes profile actions to the composer. Captures show a conversation without an open profile, so they are unaffected.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"#6397. Read this source's change and searched every citing page for claims about the Task conversation. The change passes profile actions to the composer. Captures show a conversation without an open profile, so they are unaffected.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"#6397. Read this source's change and searched every citing page for claims about the Task conversation. The change passes profile actions to the composer. Captures show a conversation without an open profile, so they are unaffected.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about membership authority. withAgentAdministration can hold the Project lease for a view-level caller that decides its own authority, and an administrator can list people holding an action. Defaults are unchanged.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6397. Read this source's change and searched every citing page for claims about membership authority. withAgentAdministration can hold the Project lease for a view-level caller that decides its own authority, and an administrator can list people holding an action. Defaults are unchanged.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6397. Read this source's change and searched every citing page for claims about membership authority. withAgentAdministration can hold the Project lease for a view-level caller that decides its own authority, and an administrator can list people holding an action. Defaults are unchanged.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"#6397. Read this source's change and searched every citing page for claims about membership authority. withAgentAdministration can hold the Project lease for a view-level caller that decides its own authority, and an administrator can list people holding an action. Defaults are unchanged.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"#6397. Read this source's change and searched every citing page for claims about membership authority. withAgentAdministration can hold the Project lease for a view-level caller that decides its own authority, and an administrator can list people holding an action. Defaults are unchanged.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397. Read this source's change and searched every citing page for claims about membership authority. withAgentAdministration can hold the Project lease for a view-level caller that decides its own authority, and an administrator can list people holding an action. Defaults are unchanged.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6397. Read this source's change and searched every citing page for claims about membership authority. withAgentAdministration can hold the Project lease for a view-level caller that decides its own authority, and an administrator can list people holding an action. Defaults are unchanged.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library refusals. Deliberate refusals raised under the Project lease keep their 403 or 409 instead of reading as unavailable. No page claimed the earlier status.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library refusals. Deliberate refusals raised under the Project lease keep their 403 or 409 instead of reading as unavailable. No page claimed the earlier status.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library refusals. Deliberate refusals raised under the Project lease keep their 403 or 409 instead of reading as unavailable. No page claimed the earlier status.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library refusals. Deliberate refusals raised under the Project lease keep their 403 or 409 instead of reading as unavailable. No page claimed the earlier status.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library refusals. Deliberate refusals raised under the Project lease keep their 403 or 409 instead of reading as unavailable. No page claimed the earlier status.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library refusals. Deliberate refusals raised under the Project lease keep their 403 or 409 instead of reading as unavailable. No page claimed the earlier status.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library refusals. Deliberate refusals raised under the Project lease keep their 403 or 409 instead of reading as unavailable. No page claimed the earlier status.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library routes. Stewardship and team routes mount here and were added to the API reference. Existing routes are unchanged.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library routes. Stewardship and team routes mount here and were added to the API reference. Existing routes are unchanged.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library routes. Stewardship and team routes mount here and were added to the API reference. Existing routes are unchanged.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library routes. Stewardship and team routes mount here and were added to the API reference. Existing routes are unchanged.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library routes. Stewardship and team routes mount here and were added to the API reference. Existing routes are unchanged.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library routes. Stewardship and team routes mount here and were added to the API reference. Existing routes are unchanged.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6397. Read this source's change and searched every citing page for claims about tool-library routes. Stewardship and team routes mount here and were added to the API reference. Existing routes are unchanged.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about Project channels. The Agent profile gained a private message action. Channel behavior is unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"#6397. Read this source's change and searched every citing page for claims about Project channels. The Agent profile gained a private message action. Channel behavior is unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about Project channels. The Agent profile gained a private message action. Channel behavior is unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6397. Read this source's change and searched every citing page for claims about Project channels. The Agent profile gained a private message action. Channel behavior is unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397. Read this source's change and searched every citing page for claims about Project channels. The Agent profile gained a private message action. Channel behavior is unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"#6397. Read this source's change and searched every citing page for claims about Project channels. The Agent profile gained a private message action. Channel behavior is unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about membership storage. One read, peopleHolding, was added. No schema or transition changed.","inputs":["src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6397. Read this source's change and searched every citing page for claims about membership storage. One read, peopleHolding, was added. No schema or transition changed.","inputs":["src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"#6397. Read this source's change and searched every citing page for claims about membership storage. One read, peopleHolding, was added. No schema or transition changed.","inputs":["src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"#6397. Read this source's change and searched every citing page for claims about membership storage. One read, peopleHolding, was added. No schema or transition changed.","inputs":["src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"#6397. Read this source's change and searched every citing page for claims about membership storage. One read, peopleHolding, was added. No schema or transition changed.","inputs":["src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6397. Read this source's change and searched every citing page for claims about membership storage. One read, peopleHolding, was added. No schema or transition changed.","inputs":["src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"#6397. Read this source's change and searched every citing page for claims about the preview catalog. task-collaboration keeps its ID and default and now has a server reader. The previews guide, settings and preview review were edited.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"#6397. Read this source's change and searched every citing page for claims about the preview catalog. task-collaboration keeps its ID and default and now has a server reader. The previews guide, settings and preview review were edited.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"#6397. Read this source's change and searched every citing page for claims about the preview catalog. task-collaboration keeps its ID and default and now has a server reader. The previews guide, settings and preview review were edited.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"#6397. Read this source's change and searched every citing page for claims about the preview catalog. task-collaboration keeps its ID and default and now has a server reader. The previews guide, settings and preview review were edited.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"#6397. Read this source's change and searched every citing page for claims about the preview catalog. task-collaboration keeps its ID and default and now has a server reader. The previews guide, settings and preview review were edited.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"#6397. Read this source's change and searched every citing page for claims about the preview catalog. task-collaboration keeps its ID and default and now has a server reader. The previews guide, settings and preview review were edited.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about asking an Agent and inviting a team. A profile can now address the composer or open the invitation. Sending still rechecks access.","inputs":["src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6397. Read this source's change and searched every citing page for claims about asking an Agent and inviting a team. A profile can now address the composer or open the invitation. Sending still rechecks access.","inputs":["src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"#6397. Read this source's change and searched every citing page for claims about asking an Agent and inviting a team. A profile can now address the composer or open the invitation. Sending still rechecks access.","inputs":["src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"#6397. Read this source's change and searched every citing page for claims about asking an Agent and inviting a team. A profile can now address the composer or open the invitation. Sending still rechecks access.","inputs":["src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"#6397. Read this source's change and searched every citing page for claims about asking an Agent and inviting a team. A profile can now address the composer or open the invitation. Sending still rechecks access.","inputs":["src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/commands.md","note":"#6397. Read this source's change and searched every citing page for claims about the Agent catalog. A held Agent reports available: false with its reason, using existing fields.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6397. Read this source's change and searched every citing page for claims about the Agent catalog. A held Agent reports available: false with its reason, using existing fields.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6397. Read this source's change and searched every citing page for claims about the Agent catalog. A held Agent reports available: false with its reason, using existing fields.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about the Agent catalog. A held Agent reports available: false with its reason, using existing fields.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"#6397. Read this source's change and searched every citing page for claims about the Agent catalog. A held Agent reports available: false with its reason, using existing fields.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"#6397. Read this source's change and searched every citing page for claims about capability advertising. One flag was added, served in both deployment modes.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"#6397. Read this source's change and searched every citing page for claims about capability advertising. One flag was added, served in both deployment modes.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"#6397. Read this source's change and searched every citing page for claims about capability advertising. One flag was added, served in both deployment modes.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"#6397. Read this source's change and searched every citing page for claims about capability advertising. One flag was added, served in both deployment modes.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6397. Read this source's change and searched every citing page for claims about voice lifetime and correlation. A held Agent is refused before its provider opens and its sessions can be ended. Correlation and settlement are unchanged.","inputs":["src-server/voice/voice-session.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about voice lifetime and correlation. A held Agent is refused before its provider opens and its sessions can be ended. Correlation and settlement are unchanged.","inputs":["src-server/voice/voice-session.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397. Read this source's change and searched every citing page for claims about voice lifetime and correlation. A held Agent is refused before its provider opens and its sessions can be ended. Correlation and settlement are unchanged.","inputs":["src-server/voice/voice-session.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"#6397. Read this source's change and searched every citing page for claims about Pause and Archive. The stop sweep moved unchanged to a shared module, and its tests still pass.","inputs":["src-server/services/projects/project-lifecycle-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about Pause and Archive. The stop sweep moved unchanged to a shared module, and its tests still pass.","inputs":["src-server/services/projects/project-lifecycle-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397. Read this source's change and searched every citing page for claims about Agent create and delete. Deleting an Agent also forgets its maintainer record.","inputs":["src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6397. Read this source's change and searched every citing page for claims about Agent create and delete. Deleting an Agent also forgets its maintainer record.","inputs":["src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6397. Read this source's change and searched every citing page for claims about member and operator Agent routes. A direct turn on a held Agent answers 409 agent_held. Audience decisions are unchanged.","inputs":["src-server/runtime/bootstrap/agent-audience-gate.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this source's change and searched every citing page for claims about member and operator Agent routes. A direct turn on a held Agent answers 409 agent_held. Audience decisions are unchanged.","inputs":["src-server/runtime/bootstrap/agent-audience-gate.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6397. Read this source's change and searched every citing page for claims about shared Task Agents. A held Agent reads as unavailable, the existing refusal.","inputs":["src-server/services/projects/task-room-shared-agent.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6397. Read this source's change and searched every citing page for claims about Project settings. A lazy Project agents list appears when there is something to show.","inputs":["src-ui/src/views/project-settings/AgentsSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"#6397. Read this source's change and searched every citing page for claims about Project settings. A lazy Project agents list appears when there is something to show.","inputs":["src-ui/src/views/project-settings/AgentsSection.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6397. Read this source's change and searched every citing page for claims about the shared Project page. Members who can run work can open the Project agents list.","inputs":["src-ui/src/views/project-page/MemberProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397. Read this source's change and searched every citing page for claims about the shared Project page. Members who can run work can open the Project agents list.","inputs":["src-ui/src/views/project-page/MemberProjectPage.tsx"]}
+  ]
+}

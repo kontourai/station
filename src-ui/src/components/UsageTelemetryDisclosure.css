@@ -1,3 +1,10 @@
+.usage-telemetry-disclosure__destination {
+  margin-bottom: var(--k-space-3);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
 .usage-telemetry-disclosure__choices {
   display: grid;
   grid-auto-rows: 1fr;

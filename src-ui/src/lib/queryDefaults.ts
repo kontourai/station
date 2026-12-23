@@ -1,3 +1,5 @@
+import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
+import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contracts/environment-security';
 import { isTerminalConnectionStatus } from '@kontourai/station-contracts/http';
 import {
   StationHttpError,
@@ -39,6 +41,20 @@ export function isStationReadAccessRefusal(
   return (
     error instanceof StationHttpError &&
     isTerminalConnectionStatus(error.status)
+  );
+}
+
+// The operator bearer proves neither home possession nor owner-device
+// standing. A Device also needs operate scope. Leave unknown observations
+// and owner standing to the server, including on older Stations.
+export function remoteInventoryBlocked(
+  observation: AuthorityObservation | null,
+) {
+  const grant = observation?.grant;
+  return (
+    grant?.kind === 'operator' ||
+    (grant?.kind === 'device' &&
+      !grant.grantedScopes.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE))
   );
 }
 

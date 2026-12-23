@@ -45,6 +45,7 @@ import './StartComposer.css';
 
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
+const loadStartDictation = () => import('./StartDictation');
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
 const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
   shared: 'Current checkout',
@@ -104,6 +105,19 @@ export interface StartComposerVoice {
   error?: string;
   onStart: () => void;
   onStop: () => void;
+  /** Discards a recording without adding its words. */
+  onCancel?: () => void;
+}
+
+/**
+ * Dictation the mic's own chunk runs, for a surface whose first paint should
+ * not wait for it. Words are appended to the draft as it reads on arrival.
+ */
+export interface StartComposerDictation {
+  readDraft: () => string;
+  onDraft: (next: string) => void;
+  /** Keeps a recording under way while another composer has the screen. */
+  hidden?: boolean;
 }
 
 // The chat composer's picker list (FileAttachmentInput): images, including
@@ -420,7 +434,7 @@ export function StartComposer({
   note?: ReactNode;
   /** Attach, paste or drop files for the first message. */
   files?: StartComposerFiles;
-  voice?: StartComposerVoice | 'pending';
+  voice?: StartComposerVoice | StartComposerDictation | 'pending';
   /** Feedback and setup that belong to this draft. */
   children?: ReactNode;
 }) {
@@ -441,6 +455,12 @@ export function StartComposer({
     return setup ?? trigger;
   };
   const [fileError, setFileError] = useState<string | null>(null);
+  const [starts, setStarts] = useState(0);
+  const [dictationError, setDictationError] = useState<string>();
+  const ownVoice =
+    voice && voice !== 'pending' && 'state' in voice ? voice : undefined;
+  const voiceError =
+    ownVoice?.state === 'error' ? ownVoice.error : dictationError;
   const drop = useChatPaneFileDrop({
     rootRef,
     enabled: !!files && !pending,
@@ -550,6 +570,20 @@ export function StartComposer({
     modelCut && !firstRun && agentModel
       ? shortModelLabel(agentModel, offeredModelLabels)
       : undefined;
+  const modelName = locationModel ? (
+    <span
+      className="start-composer__folder start-composer__model"
+      title={agentModel}
+    >
+      Uses {locationModel}
+    </span>
+  ) : null;
+  const folderTip =
+    project.status === 'ready' && project.folder && project.folderIsHelp ? (
+      <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
+    ) : null;
+  // With no workspace choice between them, the folder's help follows the name.
+  const tipBesideModel = Boolean(modelName && folderTip && !workspace);
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
@@ -623,7 +657,9 @@ export function StartComposer({
       aria-label="Start work"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canStart && !pending) onStart();
+        if (!canStart || pending) return;
+        setStarts((count) => count + 1);
+        onStart();
       }}
     >
       {!hideHeading && (
@@ -775,9 +811,9 @@ export function StartComposer({
             {fileError}
           </p>
         )}
-        {voice !== 'pending' && voice?.state === 'error' && voice.error && (
+        {voiceError && (
           <p className="start-composer__alert" role="alert">
-            {voice.error}
+            {voiceError}
           </p>
         )}
         {startUnavailableReason && (
@@ -799,16 +835,30 @@ export function StartComposer({
                   disabledReason={pendingReasonId}
                 />
               )}
-              {voice === 'pending'
-                ? pendingMic
-                : voice && (
-                    <LazyBoundary
-                      load={loadVoiceOrb}
-                      shareAcrossMounts
-                      pending={pendingMic}
-                      componentProps={voice}
-                    />
-                  )}
+              {voice === 'pending' && pendingMic}
+              {ownVoice && (
+                <LazyBoundary
+                  // A press still checking the Station was for the draft
+                  // that just started, not the next one here.
+                  key={starts}
+                  load={loadVoiceOrb}
+                  shareAcrossMounts
+                  pending={pendingMic}
+                  componentProps={ownVoice}
+                />
+              )}
+              {voice && voice !== 'pending' && 'onDraft' in voice && (
+                <LazyBoundary
+                  load={loadStartDictation}
+                  shareAcrossMounts
+                  pending={pendingMic}
+                  componentProps={{
+                    ...voice,
+                    starts,
+                    onError: setDictationError,
+                  }}
+                />
+              )}
               {!promptReadOnly &&
                 overflowActions &&
                 overflowActions.length > 0 && (
@@ -956,14 +1006,16 @@ export function StartComposer({
       {(!hideLocation || workspace || locationModel) && (
         <div className="start-composer__location">
           {!hideLocation && stationControl}
-          {locationModel && (
-            <span
-              className="start-composer__folder start-composer__model"
-              title={agentModel}
-            >
-              Uses {locationModel}
-            </span>
-          )}
+          {locationModel &&
+            (tipBesideModel ? (
+              // The folder's "i" moves with the name: alone it took a line.
+              <span className="start-composer__model-help">
+                {modelName}
+                {folderTip}
+              </span>
+            ) : (
+              modelName
+            ))}
           {/* Where the chat runs is one line: the Station, the checkout or
               worktree, then the folder. In the bar this choice took a row of
               its own on a phone and pushed Start off the tools' row. */}
@@ -1015,7 +1067,7 @@ export function StartComposer({
             project.status === 'ready' &&
             project.folder &&
             (project.folderIsHelp ? (
-              <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
+              !tipBesideModel && folderTip
             ) : (
               <span
                 className="start-composer__folder"

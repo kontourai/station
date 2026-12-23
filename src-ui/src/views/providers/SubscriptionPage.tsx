@@ -1,16 +1,11 @@
 import {
-  useApplyCredentialProfileMutation,
-  useCredentialRecoveryQuery,
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
   useSetCredentialRecoveryAutomaticPolicyMutation,
 } from '@kontourai/station-sdk';
-import {
-  useEngineAccountsQuery,
-  useEngineAccountUsageQuery,
-} from '@kontourai/station-sdk/engine-accounts';
+import { useEngineAccountUsageQuery } from '@kontourai/station-sdk/engine-accounts';
 import { Select } from '@kontourai/ui/react';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo } from 'react';
 import { AccountWindows } from '../../components/AccountWindows';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -24,10 +19,12 @@ import { PageFrameActions } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, Skeleton, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
-import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
+import { useEngineAccountSwitch } from '../../hooks/useEngineAccountSwitch';
+import { accountSwitchWarning } from '../../hooks/useEngineRecovery';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
@@ -63,6 +60,7 @@ function AccountCard({
   onUse: (ref: string) => void;
 }) {
   const now = useCoarseNow(undefined, { intervalMs: 60_000, enabled: true });
+  const ref = account.ref;
   const signedIn = account.authState === 'authenticated';
   const usage = useEngineAccountUsageQuery(
     engineId,
@@ -70,32 +68,33 @@ function AccountCard({
     scope,
     signedIn,
   );
-  const data = usage.data;
+  const data = signedIn && !usage.isError ? usage.data : undefined;
+  const plan = [
+    data?.planLabel,
+    account.ref === null && account.label !== 'Default account'
+      ? 'Default account'
+      : undefined,
+    signedIn
+      ? undefined
+      : account.authState === 'unknown'
+        ? 'Status unavailable'
+        : 'Signed out',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <li className="subscription-account">
       <div className="subscription-account__head">
         <div className="subscription-account__who">
           <span className="subscription-account__name">{account.label}</span>
           {inUse && <Tag>{`In use by ${engineName}`}</Tag>}
-          <span className="subscription-account__plan">
-            {[
-              data?.planLabel,
-              account.ref === null ? 'Default account' : undefined,
-              !signedIn
-                ? account.authState === 'unknown'
-                  ? 'Status unavailable'
-                  : 'Signed out'
-                : undefined,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
+          {plan && <span className="subscription-account__plan">{plan}</span>}
         </div>
-        {!inUse && canSwitch && account.ref !== null && signedIn && (
+        {!inUse && canSwitch && ref !== null && signedIn && (
           <Button
             size="sm"
             pending={switching}
-            onClick={() => onUse(account.ref as string)}
+            onClick={() => onUse(ref)}
             aria-label={`Use ${account.label} for ${engineName}`}
           >
             Use for {engineName}
@@ -128,7 +127,18 @@ function AccountCard({
  * turned on).
  */
 export function SubscriptionPage({ engineId }: { engineId: string }) {
-  const scope = useHostRequestAuthorityScope();
+  const {
+    scope,
+    accounts,
+    known,
+    active,
+    recovery,
+    canSwitch,
+    apply,
+    selected,
+    choose,
+    confirm,
+  } = useEngineAccountSwitch(engineId);
   const engines = useEngineConnectionsQuery();
   const models = useModelConnectionsQuery();
   const engineList = engines.data ?? [];
@@ -139,15 +149,9 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
   const subscription = subscriptions.providers.find(
     (entry) => entry.id === engineId,
   );
-  const accounts = useEngineAccountsQuery(
-    engineId,
-    scope ?? { apiBase: '', authorityKey: '' },
-    Boolean(scope),
-  );
-  const recovery = useCredentialRecoveryQuery(engineId);
-  const apply = useApplyCredentialProfileMutation();
-  const policy = useSetCredentialRecoveryAutomaticPolicyMutation();
-  const [toUse, setToUse] = useState<string | null>(null);
+  const policy = useSetCredentialRecoveryAutomaticPolicyMutation({
+    requestScope: scope,
+  });
   const selectId = useId();
 
   const { navigate } = useNavigation();
@@ -191,12 +195,8 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
       />
     );
 
-  const active = recovery.data?.application.activeProfileRef;
-  const canSwitch =
-    !recovery.isError &&
-    recovery.data?.application.capability === 'restart_resume';
-  const automatic = recovery.data?.policy.automatic === true;
-  const named = accounts.data?.accounts ?? [];
+  const automatic =
+    !recovery.isError && recovery.data?.policy?.automatic === true;
   const failure = apply.error ?? policy.error;
 
   return (
@@ -238,21 +238,22 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
               </p>
             ) : (
               <ul className="subscription-accounts">
-                {named.map((account) => (
+                {known.map((account) => (
                   <AccountCard
                     key={account.ref ?? 'default'}
                     engineId={engineId}
                     engineName={through}
                     account={account}
-                    inUse={
-                      active ? account.ref === active : account.ref === null
+                    inUse={account.ref === active}
+                    canSwitch={
+                      canSwitch &&
+                      (!apply.isPending || apply.variables?.ref === account.ref)
                     }
-                    canSwitch={canSwitch}
                     switching={
                       apply.isPending && apply.variables?.ref === account.ref
                     }
                     scope={scope}
-                    onUse={setToUse}
+                    onUse={choose}
                   />
                 ))}
               </ul>
@@ -263,9 +264,8 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
               </p>
             )}
             <p className="subscription-page__footnote">
-              Switching the account changes it for every {through} chat on this
-              Station. {through} reports these numbers; Station doesn't estimate
-              them.
+              {through} reports these limits. Agents pinned to an account keep
+              using it when you change the default.
             </p>
           </PageSection>
         </div>
@@ -294,12 +294,13 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
               id={selectId}
               value={automatic ? 'automatic' : 'ask'}
               disabled={!canSwitch || policy.isPending}
-              onChange={(event) =>
-                policy.mutate({
-                  id: engineId,
-                  automatic: event.target.value === 'automatic',
-                })
-              }
+              onChange={(event) => {
+                if (scope.isCurrent())
+                  policy.mutate({
+                    id: engineId,
+                    automatic: event.target.value === 'automatic',
+                  });
+              }}
             >
               <option value="ask">Ask me</option>
               <option value="automatic">Automatically</option>
@@ -324,16 +325,13 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
         </aside>
       </div>
       <ConfirmModal
-        isOpen={toUse !== null}
-        title={`Use this account for ${through}?`}
-        message={`This changes the account for every ${through} chat on this Station.`}
-        confirmLabel="Use account"
-        onConfirm={() => {
-          if (toUse)
-            apply.mutate({ id: engineId, ref: toUse, confirmed: true });
-          setToUse(null);
-        }}
-        onCancel={() => setToUse(null)}
+        isOpen={!!selected}
+        title={`Use ${selected?.label ?? 'this account'} for ${through}?`}
+        message={accountSwitchWarning}
+        confirmLabel="Check and switch"
+        variant="warning"
+        onConfirm={confirm}
+        onCancel={() => choose(null)}
       />
     </div>
   );

@@ -49,6 +49,8 @@ on:
         description: Version code the native Nightly reserved (refs/tags/nightly-version-code/<code>).
         required: true
         type: string
+      security_decision: { required: false, type: string, default: '' }
+      security_policy: { required: false, type: string, default: '' }
   # Always a dry run: the publish job requires the Nightly caller.
   workflow_dispatch:
 
@@ -59,7 +61,7 @@ jobs:
   plan:
     name: Plan the Nightly version
     continue-on-error: ${{ vars.STATION_PORTABLE_NIGHTLY_PUBLISH != 'enabled' }}
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -152,7 +154,7 @@ jobs:
     name: Assemble, dry-run sign and verify
     needs: [plan, archives]
     continue-on-error: ${{ vars.STATION_PORTABLE_NIGHTLY_PUBLISH != 'enabled' }}
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -235,7 +237,7 @@ jobs:
     name: Sign and publish (owner-gated)
     needs: [plan, assemble]
     if: ${{ vars.STATION_PORTABLE_NIGHTLY_PUBLISH == 'enabled' && github.ref == 'refs/heads/main' && contains(fromJSON(format('["{0}/.github/workflows/nightly.yml@refs/heads/main","{0}/.github/workflows/main-qualification.yml@refs/heads/main"]', github.repository)), github.workflow_ref) && needs.plan.outputs.reserved == 'true' && needs.plan.outputs.release_tag != '' && needs.assemble.result == 'success' && needs.assemble.outputs.verified == 'true' }}
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 30
     environment: portable-nightly-signing
     concurrency:
@@ -252,6 +254,38 @@ jobs:
       MANIFEST_ASSET: ${{ needs.plan.outputs.manifest_asset }}
       ROLLING_MANIFEST_URL: ${{ needs.plan.outputs.rolling_manifest_url }}
     steps:
+      - name: Require a current Nightly security decision
+        shell: bash
+        env:
+          GATE: ${{ vars.STATION_NIGHTLY_SECURITY_GATE }}
+          DECISION: ${{ inputs.security_decision }}
+          SOURCE: ${{ inputs.source_sha }}
+          POLICY: ${{ inputs.security_policy }}
+          BOUNDARY: nightly
+          JOB_MINUTES: '30'
+        run: |
+          set -euo pipefail
+          expires=${DECISION##*/}
+          identity="$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$BOUNDARY/$SOURCE/$POLICY"
+          now=$(date +%s)
+          problem=''
+          if [[ ! "$expires" =~ ^[1-9][0-9]{9}$ ]] ||
+             [[ "$DECISION" != "npm/$identity/$expires" && "$DECISION" != "exception/$identity/$expires" ]]; then
+            problem='failed, missing or mismatched'
+          elif (( now + JOB_MINUTES * 60 >= expires || expires > now + 21600 )); then
+            problem='expired'
+          fi
+          case "$GATE" in
+            enforce) level=error ;;
+            '' | report) level=warning ;;
+            *)
+              echo '::error::STATION_NIGHTLY_SECURITY_GATE must be report or enforce.'
+              exit 1
+              ;;
+          esac
+          [ -n "$problem" ] || exit 0
+          echo "::$level::Nightly security decision is $problem. Enforcement stops this publication; report mode lets it continue."
+          [ "$level" = warning ]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}

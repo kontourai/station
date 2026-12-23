@@ -50,13 +50,16 @@ import { useOpenBrowserSessionInRegion } from '../../contexts/useOpenInRegion';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
+import { remoteInventoryBlocked } from '../../lib/queryDefaults';
 import {
   checkServerHealth,
   probeServerConnection,
 } from '../../lib/serverHealth';
-import { peerPlacementRefusals } from '../../utils/executionPlacement';
+import {
+  peerPlacementRefusals,
+  peerStationLabel,
+} from '../../utils/executionPlacement';
 import { formatBytes } from '../../utils/formatBytes';
-import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
 import { type FleetHost, FleetMap } from './FleetMap';
 import { RunnerCapacityControls } from './RunnerCapacityControls';
 import {
@@ -519,14 +522,20 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
     requestScope: scope ?? undefined,
   });
   const runs = useRunsQuery({ ...TELEMETRY, enabled: online });
+  const grant = observation?.grant;
+  const readModels =
+    online &&
+    grant?.kind === 'device' &&
+    grant.grantedScopes.includes(PAIRING_SCOPE_INFERENCE_INVOKE);
   const inference = useContributedModelManifestQuery({
     ...TELEMETRY,
-    enabled: online,
+    enabled: readModels,
   });
   const mobile = useMobileDeviceInventoryQuery(
     scope ?? { apiBase, authorityKey: '' },
     { ...TELEMETRY, enabled: online },
   );
+  const readBrowser = online && grant?.kind === 'operator';
   const browser = useQuery({
     queryKey: [
       'station-fleet',
@@ -534,7 +543,7 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
       apiBase,
       scope?.authorityKey,
     ],
-    enabled: online && observation?.grant.kind === 'operator',
+    enabled: readBrowser,
     ...TELEMETRY,
     queryFn: async ({ signal }) => {
       const response = await authenticatedFetch(
@@ -565,10 +574,9 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
       : undefined;
   const inventory = online ? fresh(mobile) : undefined;
   const booted = inventory?.devices.filter((device) => device.booted);
-  const browserSessions = online ? fresh(browser) : undefined;
+  const browserSessions = readBrowser ? fresh(browser) : undefined;
   const taskList = online ? fresh(tasks) : undefined;
   const runList = online ? fresh(runs) : undefined;
-  const grant = observation?.grant;
   const platform =
     online && workloads.isSuccess
       ? workloads.data.enforcement.platform
@@ -586,7 +594,7 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
     <FleetCard
       {...identity}
       capacity={
-        online && scope && grant ? (
+        online && scope && grant?.kind === 'device' ? (
           <RunnerCapacityControls
             key={JSON.stringify([scope.apiBase, scope.authorityKey])}
             scope={scope}
@@ -596,7 +604,7 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
       local
       trust={
         grant?.kind === 'operator'
-          ? 'Owner'
+          ? 'Operator token'
           : grant &&
               grant.grantedScopes.length > 0 &&
               grant.grantedScopes.every(
@@ -644,7 +652,9 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
         ) : undefined
       }
       system={online ? fresh(status) : undefined}
-      contribution={contributionLabel(online ? fresh(inference) : undefined)}
+      contribution={contributionLabel(
+        readModels ? fresh(inference) : undefined,
+      )}
     />
   );
 }
@@ -654,7 +664,6 @@ export default function StationFleet() {
   const {
     peers,
     forbidden: peersForbidden,
-    operator: isOperator,
     canEnroll,
     canRead,
   } = useStationPeers(STATION_READINESS_WATCH_MS);
@@ -671,15 +680,18 @@ export default function StationFleet() {
         : 'offline';
   const peerReadFailed = canRead && peers.isError && !peersForbidden;
   const ssh = useSshEnvironmentsQuery(TELEMETRY);
+  const readRemote =
+    health === 'connected' &&
+    !!observation &&
+    !remoteInventoryBlocked(observation);
   const remote = useRemoteSessionsQuery({
     ...TELEMETRY,
-    enabled: health === 'connected' && isOperator,
+    enabled: readRemote,
   });
   const remoteSessions = new Map(
-    fresh(remote)?.environments.map(({ environmentId, sessions }) => [
-      environmentId,
-      sessions,
-    ]),
+    (readRemote ? fresh(remote) : undefined)?.environments.map(
+      ({ environmentId, sessions }) => [environmentId, sessions],
+    ),
   );
   const sshById = new Map<string, SshEnvironmentView>();
   for (const view of ssh.isSuccess ? ssh.data : []) {

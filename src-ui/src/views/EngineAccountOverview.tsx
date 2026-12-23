@@ -44,7 +44,7 @@ import { useCoarseNow } from '../hooks/useCoarseNow';
 import { formatCost, useShowEstimatedCosts } from '../lib/cost-formatting';
 import { openExternalLink } from '../platform/openExternalLink';
 import {
-  clockTime,
+  formatDateTime,
   formatDuration,
   relativeTimeAgoFromIso,
 } from '../utils/relativeTime';
@@ -236,12 +236,12 @@ function AccountCard({
       </PageSection>
     );
   const signedIn = account?.authState === 'authenticated';
-  const readAt = usage.data?.fetchedAt;
+  const checked = relativeTimeAgoFromIso(usage.data?.fetchedAt, now);
   const plan = usage.data?.planLabel;
   const description = !engineOn
     ? undefined
-    : readAt
-      ? `${plan ? `${plan} · checked` : 'Checked'} ${relativeTimeAgoFromIso(readAt)}`
+    : checked
+      ? `${plan ? `${plan} · checked` : 'Checked'} ${checked}`
       : undefined;
   return (
     <PageSection
@@ -492,7 +492,8 @@ function AccountLimits({
     );
   if (usage.isLoading)
     return <SkeletonBlock count={1} label="Loading allowance" />;
-  if (lastReading)
+  if (lastReading) {
+    const observed = formatDateTime(lastReading.fetchedAt);
     return (
       <>
         {!hidden && (
@@ -501,18 +502,19 @@ function AccountLimits({
             onRetry={refresh}
             retrying={usage.isFetching}
           >
-            {`${accountName}'s allowance couldn't be read. Showing its last reading, from ${clockTime(Date.parse(lastReading.fetchedAt), now)}.`}
+            {`${accountName}'s allowance couldn't be read. Showing its last reading${observed ? `, from ${observed}` : ''}.`}
             {reason && <span> {reason}</span>}
           </WarningNote>
         )}
         {hidden && (
           <p className="engine-account-card__note">
-            Last reading · {clockTime(Date.parse(lastReading.fetchedAt), now)}
+            Last reading · {observed || 'Time not reported'}
           </p>
         )}
         <AccountWindows windows={lastReading.windows} now={now} />
       </>
     );
+  }
   if (current && current.windows.length > 0)
     return (
       <>
@@ -1106,6 +1108,7 @@ function AllowanceHistory({
   const id = windows.has(selected) ? selected : windows.keys().next().value;
   const observations = points.map((point) => ({
     fetchedAt: point.fetchedAt,
+    observed: formatDateTime(point.fetchedAt, 'Not reported'),
     window:
       point.status === 'ok'
         ? point.windows.find((window) => historyWindowKey(window) === id)
@@ -1159,7 +1162,7 @@ function AllowanceHistory({
                     height={Math.max(2, remaining)}
                     data-unreported={!point.window || undefined}
                   >
-                    <title>{`${new Date(point.fetchedAt).toLocaleString()}: ${point.window ? `${remainingPercent(point.window.usedPercent)}% remaining` : 'Not reported'}`}</title>
+                    <title>{`${point.observed}: ${point.window ? `${remainingPercent(point.window.usedPercent)}% remaining` : 'Not reported'}`}</title>
                   </rect>
                 );
               })}
@@ -1204,16 +1207,17 @@ function AllowanceHistory({
                       .slice(0, visibleCount)
                       .map((point) => (
                         <tr key={point.fetchedAt}>
-                          <td>{new Date(point.fetchedAt).toLocaleString()}</td>
+                          <td>{point.observed}</td>
                           <td>
                             {point.window
                               ? `${remainingPercent(point.window.usedPercent)}%`
                               : 'Not reported'}
                           </td>
                           <td>
-                            {point.window?.resetsAt
-                              ? new Date(point.window.resetsAt).toLocaleString()
-                              : 'Not reported'}
+                            {formatDateTime(
+                              point.window?.resetsAt,
+                              'Not reported',
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1411,7 +1415,7 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
         <div
           className="engine-account-overview__chart"
           role="img"
-          aria-label={`${engine} daily ${costAvailable ? `${costSource} cost` : 'tokens'} from ${data.window.from} to ${data.window.to}`}
+          aria-label={`${engine} daily ${costAvailable ? `${costSource} cost` : 'tokens'} from ${data.window.from} to ${data.window.to} UTC`}
         >
           {chartRows.map(({ day }, index) => (
             <span
@@ -1426,6 +1430,7 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
         </div>
         <div className="engine-account-overview__axis">
           <span>{data.window.from}</span>
+          <span>UTC</span>
           <span>{data.window.to}</span>
         </div>
       </figure>
@@ -1491,7 +1496,10 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
             rows={[
               ['Capture status', coverage.state],
               ['Source freshness', coverage.freshness],
-              ['Source observed through', coverage.observedThrough],
+              [
+                'Source observed through',
+                formatDateTime(coverage.observedThrough, 'Not reported'),
+              ],
               ['Source observed turns', coverage.observedTurnCount],
               ['Source turns with usage', coverage.usageReportedTurnCount],
               ['Source reason', coverage.reason],
@@ -1503,7 +1511,10 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
                   ['Observed turns', provider.observedTurnCount],
                   ['Turns with usage', provider.usageReportedTurnCount],
                   ['Freshness', provider.freshness],
-                  ['Observed through', provider.observedThrough],
+                  [
+                    'Observed through',
+                    formatDateTime(provider.observedThrough, 'Not reported'),
+                  ],
                   ['Reason', provider.reason],
                 ]) ?? []),
             ]}

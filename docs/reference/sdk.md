@@ -257,7 +257,8 @@ the inset, so scrollback appearing never takes columns from the grid. Handing
 a mounted view a different session object (including a fresh attachment of the
 same terminal) first resets its emulator to a fresh terminal,
 because the new attachment replays its terminal from the oldest retained
-output; the history is drawn once. A session `reset` does the same.
+output; the history is drawn once. A session `reset` does the same, and the
+view briefly says "Some earlier output is no longer kept."
 
 `toTerminalViewSession(session)` adapts a `TerminalSession` from the
 [terminal session store](#terminal-sessions). Output the store hands a
@@ -287,7 +288,8 @@ Escape then Tab moves focus out of the terminal (Shift+Tab backwards);
 Shift+F10 opens the context menu (Copy, Paste, Select all, Add to chat, Find,
 Jump to latest, Clear) at the caret, and a right-click at the pointer; the
 menu flips above or left of that point when it would leave the viewport.
-Copy and paste outcomes show briefly on the terminal and are announced.
+Copy and paste outcomes, and output the host no longer keeps, show briefly on
+the terminal and are announced.
 
 A focused view keeps Copy, Paste, Find and Select all: ⌘C, ⌘V, ⌘F and ⌘A on a
 Mac, Ctrl+Shift+C, V, F and A elsewhere, where plain Ctrl+C copies only while
@@ -336,7 +338,8 @@ The React-free `@kontourai/station-sdk/client` exports
 `downloadMediaTools(apiBase, { consent: true, components? }, options?)` and
 `transcribeAudio(apiBase, blob, options?)`. The first two accept ordinary
 `ClientRequestOptions`. The upload uses the host credential resolver and
-accepts `signal`, `headers` and `timeoutMs`; it defaults to 16 minutes and
+accepts `signal`, `headers`, `timeoutMs` and `requestScope`, which refuses
+the upload once that Station authority is replaced. It defaults to 16 minutes and
 refuses empty or over-32-MiB Blobs. Results use `MediaToolsStatus` and
 `LocalTranscriptionResult`. A caller must distinguish `unavailable`, `failed`
 and `transcribed` before reading segments. Queue overflow throws `StationHttpError`
@@ -672,6 +675,10 @@ reads the decision through the same operator's session. See the
 `apiBase`, optional principal pin, and request authority options. It provides
 `useOwnToolAccess`, `useToolLibrary`, `useToolRequests`,
 `useProjectAuthoredAgents`, and `useToolLibraryChange`.
+`useAgentStewardshipSupport` says whether the Station keeps maintainers and
+teams. Then use `useProjectAgentStewardship`, `useProjectAgentTeams` and
+`changeAgentStewardship`, whose shapes are in
+`@kontourai/station-contracts/agent-stewardship`.
 `useAgentStationTools(client, slug, draft?)` reads what a new chat on an Agent
 gets from its Station tools server (`AgentStationToolsView`), with an editor's
 unsaved choices as `draft`; `null` means the Station cannot answer (it
@@ -1299,6 +1306,14 @@ legacy unscoped callers keep their existing behavior. See the
 [review HTTP contract](api.md#review-an-immutable-task-output) for authority,
 idempotency, compatibility and the meaning of reviewer acceptance.
 
+Discovery opens a new Task's room; a history read sent first is refused with a
+404. Pass `useProjectTaskRoomHistoryQuery(taskId, {enabled})` the current
+discovery result's `historyRead` grant. `enabled` defaults to `true`. As in
+React Query, `refetch` and `fetchNextPage` ignore it, so hold them to the same
+grant. A 401, 403 or 404 from discovery replaces an earlier result with
+`{kind: 'denied'}` and still reports the error; other failures keep the last
+result.
+
 On a Station offering **Visual reply actions**, the React-free client accepts
 `createTaskOutputClient(apiBase, taskId, {htmlReply}, options?)` to keep the
 published page as a Task output with an `html-reply` source. `pinBoardWidget(apiBase, {reference, htmlReply},
@@ -1914,6 +1929,15 @@ projection; do not interpolate the whole object into a URL.
 ---
 
 ### Connection Hooks
+
+#### SSH computers
+
+`useSshEnvironmentsQuery()` and `useOpenSshHostsQuery()` read the Station
+server's inventory and SSH aliases. These reads and the probe, create,
+connect, disconnect and remove mutations preserve the HTTP status in
+`StationHttpError` when the server refuses a request. A failed SSH probe can
+also return a successful response with `reachable: false`. Check that field
+before offering to save a computer. See [SSH computers](../guides/machine-relationships.md).
 
 #### `usePairedDevicesQuery(apiBase?: string)`
 
@@ -2662,6 +2686,46 @@ when mounted, including persisted picker data restored before an engine's
 availability changes. Untouched cached data retains the cache-first mount policy;
 callers can override `refetchOnMount` or disable the query.
 
+### Agent editor writes
+
+Pass the host’s `requestScope` in the options for
+`useCreateAgentDetailedMutation`, `useDeleteAgentMutation`,
+`useMaterializeEngineAgentMutation`, `useConnectAndMaterializeEngineMutation`,
+the ACP create, install, update, check, reconnect and delete mutations, and
+`useSaveAgentConnectionMutation`, `useDeleteAgentConnectionMutation`,
+`useTestAgentConnectionMutation` and `useSmokeAgentConnectionMutation`.
+`useUpdateAgentMutation` takes
+`requestScope` in the mutation input. For imperative calls, pass it as the
+second argument to `createAgentDetailed`, `deleteAgent` or
+`connectAndMaterializeACPRegistryEngine`, or in the options
+for `materializeEngineAgent`. Pass the scope last to `createACPConnection`,
+`checkACPConnection`, `reconnectACPConnection` and `deleteACPConnection`.
+For `updateACPConnection` and `installACPConnectionRegistryEntry` it is the
+third argument. Preserve the confirmed command as the install’s second
+argument when installing a public listing.
+
+Read the built-in Agent’s engine with the same `readTarget` on
+`useConfigQuery` and `useEngineConnectionsQuery` to keep the selection
+and available engines together. For a direct save, pass `requestScope` to
+`useUpdateConfigMutation` in the hook options or as the second argument
+to `updateAppConfig`. The Settings picker stages the choice until Save.
+
+For engine accounts, pass `readTarget` to `useCredentialRecoveryQuery` to
+separate the policy and profile list by Station and account. Pass the same
+`requestScope` to the profile, enrollment, import, application and automatic
+policy mutation hooks. Confirm before applying a profile. The verification
+turn may be billed. Read the active account again after success.
+`useAppHomeProfileQuery`, `useEnrolmentQuery` and `useCredentialUsageQuery`
+accept the same `readTarget`. `useImportAppHomeSnapshotMutation` and
+`useClearAppHomeProfileMutation` accept `requestScope`, so an import or
+clear cannot run under an account that signed in after it was requested.
+
+A queued write with a scope rejects with `StationRequestAuthorityError` if
+the Station or account changes before dispatch. Omitting the scope retains
+the SDK’s default connection behavior. If a write was already sent when
+access changed, read the original Station’s catalog before retrying. A
+rejected response cannot undo a write the server already accepted.
+
 ### `useAgentToolsQuery(agentSlug: string | undefined, config?)`
 
 Fetches tools for an agent. Disabled when `agentSlug` is undefined.
@@ -2791,6 +2855,14 @@ shape and rules). An error answer rejects rather than resolving as no branding.
 ### `useConfigQuery(config?)`
 
 Fetches app configuration.
+
+### `useConfigProvenanceQuery(slug?, config?)`
+
+Reads where each setting's value comes from, such as a stored file, the default
+or a managed policy. Pass a Project slug to include that Project's overrides.
+Station restores the last answer after a reload and does not reread it on mount.
+Pass `{ refetchOnMount: true }` where the page must show a setting stored
+elsewhere, as Settings does.
 
 ### `useNewChatDefaultCapability()` and `useRecordNewChatDefaultMutation()`
 
@@ -3147,7 +3219,11 @@ the scoped channel and Task room queries. See `fetchProjectConversations` below.
 
 ### `useRenameConversationMutation()`
 
-Renames a conversation and invalidates that agent's conversation list on success.
+Renames a conversation and invalidates that agent's conversation list and the
+conversation inventory on success. It resolves with the updated conversation,
+whose `title` is the one now shown: an empty name clears the name a person gave
+a chat an engine runs, and the answer carries its automatic title. Offer it only
+where the item's [`canRename`](contracts.md#conversation-titles) is true.
 
 ### `useDeleteConversationMutation()`
 
@@ -3386,6 +3462,19 @@ told; every other caller, including a read-only paired credential, gets the
 listing without it. Absent means unknown, never "not a repository", and a
 listing wider than 500 folders marks only its first 500.
 
+### `useCodingFilesQuery(location, apiBase?, config?)`
+
+Reads the file tree for a Project and its working directory. The hook requires
+both `projectSlug` and `workingDir` before it runs. Its fetcher,
+`fetchCodingFiles(location, apiBase?)`, returns an array of file and folder
+entries. An empty array means the folder has no entries. A missing or invalid
+list rejects the read. HTTP errors preserve the status and Station error code,
+including `403 outside-project` for a folder outside the permitted checkout.
+
+The file tree, `useCodingFileContentQuery` and `useCodingDiffQuery` cache each
+Project and explicit API base separately, even when the folder path matches.
+Folder refreshes after a write still cover all views of that folder.
+
 ### `useGitCheckoutMutation(location)`
 
 Takes the same `{ projectSlug, workingDir }` location as the git reads.
@@ -3546,7 +3635,9 @@ an already-open parent Chat, including its draft, when the bound parent matches.
 A bound parent matches a child request when the request's reporting session
 belongs to that Chat by the Agents pane's rule (`threadInChat`), including an
 earlier session of its conversation; a cold-loaded Chat binds before a child
-request is read against it.
+request is read against it. While the session list that places an earlier
+session is still loading, the request waits. If that read fails, the child's own
+record opens; choosing another chat first drops the request.
 Explicit target reads partition
 cache entries by that target and authority. These options grant no access and
 expose no outbound peer credential.
@@ -5356,10 +5447,10 @@ arbitrary ID is not evidence of plugin ownership.
 ## Voice
 
 Registries and interfaces for client-side STT/TTS provider objects. Registration
-is explicit; Station's built-in provider module calls it during import and
-`VoiceProviderContext` subscribes to registry changes. Registering a browser
-object is not server-side provider registration, credential configuration or
-proof that microphone/playback works.
+is explicit. Station loads its voice runtime after the first view; that runtime
+registers the built-in providers and passes registry changes to
+`VoiceProviderContext`. Registering a browser object is not server-side provider
+registration, credential configuration or proof that microphone/playback works.
 
 ### `voiceRegistry`
 
@@ -5829,9 +5920,17 @@ The [attention API](session-api.md#review-work-in-the-attention-inbox) owns
 validation and versioning: attention snoozes must end strictly in the future
 and within 30 days, and a newer source version resurfaces immediately. Pending
 counts exclude both acknowledged and actively snoozed items while retaining
-them in the projection's `items`. The stored-notification route keeps its
-existing validation and delivery behavior; the new SDK helper does not change
-it.
+them in the projection's `items`.
+
+Snoozing a stored notification changes its delivery time for everyone who
+can read that record. Send a future UTC timestamp with milliseconds, as
+returned by `Date.toISOString()`. The [route](../../src-server/routes/operations/notifications.ts)
+returns 400 for an invalid or elapsed time, 404 for a missing or unreadable
+record and 403 for a Project member trying to postpone a live approval.
+The [service](../../src-server/services/notifications/notification-service.ts)
+reschedules only pending or delivered records. A settled notification or
+one with an action in progress returns 409. Refresh the Inbox before
+choosing another action.
 
 Source: [attention domain](../../packages/sdk/src/query-domains/attention.ts),
 [notification domain](../../packages/sdk/src/query-domains/notifications.ts).
@@ -5887,6 +5986,39 @@ current record, and arms the remaining time when needed.
 ---
 
 ## Query Factories
+
+### Project readiness and trust reports
+
+`useReadinessQuery(projectSlug)` and `useTrustBundlesQuery(projectSlug)` can
+hold the previous Project's data while the next read loads. Check
+`isPlaceholderData` before using a displayed value to start setup or select
+a report. Label held data with its previous scope. A failed refresh must
+withdraw the earlier verdict, even if the query still has cached data.
+Readiness, trust bundle and Flow run queries preserve the HTTP status on
+`StationHttpError` so callers can distinguish denied access from a failed connection.
+
+`useRefreshReadinessMutation(projectSlug)`, `useInitReadinessMutation(projectSlug)`
+and `useInitFlowMutation(projectSlug)` bind each operation to the Project
+that started it. Changing the selected Project does not cancel a write
+already sent to Station. Setup, `evaluateFlowGate` and `acceptFlowException`
+reject with `StationHttpError` on a non-2xx response or when the success
+envelope omits `data`. A refused response cannot confirm
+a decision even if its body claims success.
+
+When readiness setup returns `no-cli`, the Project needs a local
+`@kontourai/veritas` executable even if it already has a `.veritas/` folder.
+The optional `command` is an installation suggestion for the Project's
+package manager. The Readiness pane offers **Copy command** and, for a
+matching Project with terminal access, **Open project terminal**. Opening
+the terminal runs no installation. After installing, choose **Retry setup**
+and confirm. Station uses the local CLI and preserves an existing workspace.
+
+`TrustBundleSourceVM` distinguishes `workspace`, `station-home` and
+`veritas-evidence`. The [report service](../../src-server/services/evidence/trust-bundle-service.ts)
+resolves the first matching ID in inventory order, checking the workspace,
+plugins in alphabetical order and then Veritas. Resolve duplicate IDs before
+sorting by date. Pass the resulting ID and Project to
+`useTrustReportQuery(projectSlug, bundleId)`. A null ID disables the read.
 
 ### Protected Basis and exact tool results
 
@@ -5992,7 +6124,10 @@ content, while retaining the observed HTTP status (usually 200).
   when the Task has open Task-memory questions (#4003), and optional
   `workChatConversationIds` for authorized Inbox grouping. These canonical
   Conversation IDs are a presentation projection, not a lead assignment or
-  permission grant. Servers predating that projection may omit it.
+  permission grant. A readable, confirmed independent room request adds
+  `hasDispatchedRoomRequest: true`. Use it to distinguish recorded progress
+  from a manual chat link. Only run evidence can establish live activity.
+  Older servers may omit both fields.
   If `openQuestionCountUnavailable` is true, keep the Task visible and
   report incomplete counts. With **Task Inbox actions** on, positive counts
   come with `openAutomationWaitIds`. Show automation questions only for
@@ -6002,6 +6137,11 @@ content, while retaining the observed HTTP status (usually 200).
   them, so returning to a Project shows changed Task status. Untouched cached
   lists keep the cache-first mount policy. By default, scoped destination pickers retain
   their fresh authorization read on every mount.
+- `useTaskGraphQuery(taskId)` can return `task.hasDispatchedRoomRequest`
+  for an In progress Task without a lead Session. When
+  `useSubmitTaskRoomAgentRequestMutation` settles, it invalidates that
+  Task's graph alongside the request journal and Task lists. This refreshes
+  the open Task even if a room event arrived before dispatch was confirmed.
 
 ### Tracker-backed Tasks and Task memory (#4003)
 
@@ -6578,8 +6718,10 @@ operator. An agent can read only its own conversation's runs.
 fifth; both go in the run's body. `useRunJob()` takes either the job name or
 `{ target, requestKey, jobId?, requestScope? }`. A conversation's automation row
 can carry a job ID from the scheduler. Pass it after the request options on
-`enableJob`, `disableJob` or `updateJob` to keep a stale action from reaching
-a replacement with the same name. The edit and toggle hooks take the job ID
+`enableJob`, `disableJob`, `updateJob`, `deleteJob` or `restartJobMonitor` to keep
+a stale action from reaching a replacement with the same name. `useDeleteJob()`
+accepts the job name or `{ target, jobId }`, and `useRestartJobMonitor()` the job
+name or `{ target, jobId? }`. The edit and toggle hooks take the job ID
 and the captured Station request scope as `jobId` and `requestScope`.
 `useSchedulerProviders()` rows list
 `capabilities`; send a create or run again only when the provider lists
@@ -7393,14 +7535,16 @@ or credential data is exposed.
 
 After a child changes, the composer refreshes this execution identity and drops
 predecessor model controls and local approval state. Draft text remains; queued
-messages require review. A same-child unsent model choice waits for current
-capability evidence and is retained only when supported. If an older server
+messages require review. A same-child unsent model choice waits for the
+model list being read, and a confirmed list that lacks the model drops it. When
+that read fails, or the list cannot say which connection is meant, the choice is
+kept unconfirmed and the engine decides at Send. If an older server
 cannot establish a changed child's execution binding, the transcript remains
 available while sending stays unavailable. Open-chat labels prefer the exact
 current Session's reported/retained model rather than a persisted predecessor.
 
 For native chats, the engine observation is separate from the LLM provider
-selection. A retained unsent choice must match its own currently available model
+selection. A confirmed unsent choice must match its own currently available model
 connection, not an engine-connection identifier or another provider's identical
 model name. The initial accepted Session launch plan is not presented as proof
 of the connection used by a later turn. Unknown current-provider provenance
@@ -8097,8 +8241,10 @@ query. Scoped keys include Station, authority, and the explicit credential-profi
 filter; all accounts, the default profile, and a named profile remain distinct.
 `UsageRollupQuery` also takes any declared usage `provider`, and local
 `connectionId`/`modelConnectionId` filters (with `localOnly`), keyed separately.
-Gate the connection filters on the `usageConnectionFilters` capability: an
-older host ignores them and returns unfiltered totals. `projectSlug` (with
+The hook and SDK root `fetchUsageRollup` check `usageConnectionFilters` before
+sending either connection filter. If support cannot be confirmed, the read fails.
+Callers of the explicit-API-base client must check this capability themselves
+because older hosts ignore these filters and return unfiltered totals. `projectSlug` (with
 `localOnly`) keeps one Project's Sessions, and `groupBy: 'project'` groups by
 Project; send them only while the host offers the `project-coordination`
 Feature Preview, since an older host ignores the filter. Pass a Project's
