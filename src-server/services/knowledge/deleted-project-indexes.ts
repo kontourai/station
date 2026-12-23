@@ -1,6 +1,6 @@
 import { lstat, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { livingProjectIds } from '../projects/project-deletion-cleanup.js';
+import { livingProjects } from '../projects/project-deletion-cleanup.js';
 
 /** `knowledgeVectorNamespace`: `project-<slug>`, or `project-<slug>:<category>`. */
 const PROJECT_INDEX = /^project-([^:]+)(?::.+)?$/;
@@ -27,7 +27,7 @@ export async function removeDeletedProjectIndexes(
   let names: string[];
   try {
     if (!(await isFolder(projects)) || !(await isFolder(indexes))) return [];
-    if ((await livingProjectIds(homeDir)).size === 0) return [];
+    if ((await livingProjects(homeDir)).size === 0) return [];
     names = await readdir(indexes);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];

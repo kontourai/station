@@ -354,14 +354,24 @@ export class SchedulerService {
     jobIds: readonly string[],
   ): Promise<boolean> {
     const wanted = new Set(jobIds);
+    const failures: unknown[] = [];
     for (const job of await this.builtin.listJobs()) {
       const id = job.unattendedPrincipal?.jobId;
       if (!id || !wanted.has(id)) continue;
       // Somebody gave it another Project meanwhile: it lives, with its history.
       if (job.projectId !== projectId) wanted.delete(id);
-      else await this.builtin.removeJob(job.name, id);
+      else
+        await this.builtin.removeJob(job.name, id).catch((error: unknown) => {
+          // The others still go before this one is reported.
+          failures.push(error);
+          wanted.delete(id);
+        });
     }
-    return [...wanted].map((id) => this.builtin.forgetJob(id)).every(Boolean);
+    const complete = [...wanted]
+      .map((id) => this.builtin.forgetJob(id))
+      .every(Boolean);
+    if (failures.length) throw failures[0];
+    return complete;
   }
 
   async runJob(

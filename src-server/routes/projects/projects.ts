@@ -382,7 +382,6 @@ interface ProjectRouteDeps {
   /** #5070: the scheduled jobs that belong to a Project. */
   projectSchedules?: {
     list(projectId: string): Promise<ProjectSchedule[]>;
-    remove(job: ProjectSchedule): Promise<void>;
   };
   /** Counts the documents Delete removes, and clears their search index. */
   knowledge?: Pick<
@@ -1903,16 +1902,7 @@ export function createProjectRoutes(
           error: errorMessage(error),
         }),
       );
-      // Missing Projects hold their jobs. A cleanup failure cannot undo Delete.
-      for (const job of schedules ?? []) {
-        try {
-          await deps.projectSchedules?.remove(job);
-        } catch (error) {
-          logger.error("Removing a deleted Project's schedule failed", {
-            error: errorMessage(error),
-          });
-        }
-      }
+      // Its schedules go here too. Until then they hold: their Project is missing.
       await finishDeletion(projectId);
       // The Project is gone either way; a shell that will not end is logged,
       // not reported as a failed delete.

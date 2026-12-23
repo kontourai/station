@@ -3,6 +3,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -202,4 +203,48 @@ test('what a stopped process left in the write-ahead file goes at the next openi
   expect(later.files()).toEqual([]);
   later.ledger.close();
   reader.close();
+});
+
+test('automations that an earlier Station wrote after the import are left alone', () => {
+  const f = open();
+  f.ledger.close();
+  const jobs = join(f.directory, 'jobs.json');
+  writeFileSync(jobs, JSON.stringify([{ name: 'new-there', prompt: WORD }]));
+  const later = new Date(Date.now() + 60_000);
+  utimesSync(jobs, later, later);
+  open(f.directory).ledger.close();
+  expect(existsSync(jobs)).toBe(true);
+});
+
+test('a late approval cannot create a forgotten job again', () => {
+  const f = open();
+  const request = {
+    scope: 'person',
+    key: 'approval-key',
+    fingerprint: 'digest',
+    proposal: { id: 'proposal' },
+  };
+  const job = {
+    name: WORD,
+    prompt: 'Something else',
+    enabled: true,
+    createdAt: at(0).toISOString(),
+  };
+  expect(f.ledger.create(job, request as never).kind).toBe('created');
+  const receipt = f.ledger.readProposalReceipt(
+    'proposal',
+    'person',
+    'approval-key',
+  );
+  if (receipt.kind !== 'available') throw new Error(receipt.kind);
+  f.ledger.remove(WORD);
+  expect(f.ledger.forget(receipt.value!.jobId)).toBe(true);
+  expect(f.ledger.create(job, request as never)).toMatchObject({
+    kind: 'replayed',
+    name: 'deleted-automation',
+    jobId: receipt.value!.jobId,
+  });
+  expect(f.ledger.list()).toMatchObject({ kind: 'available', value: [] });
+  expect(f.files()).toEqual([]);
+  f.ledger.close();
 });

@@ -11,6 +11,7 @@ import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { ProjectDeletionCleanup } from '../../../services/projects/project-deletion-cleanup.js';
 import { ProjectLibraryUploads } from '../../../services/projects/project-library-uploads.js';
 import { ProjectLifecycleService } from '../../../services/projects/project-lifecycle-service.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
@@ -25,7 +26,7 @@ async function harness(
     stuck?: string;
     duringStop?: (storage: FileStorageAdapter) => Promise<void>;
     duringScheduleRead?: (storage: FileStorageAdapter) => Promise<void>;
-    failedRemoval?: string;
+    failedCleanup?: boolean;
     library?: boolean;
     channels?: () => ProjectDeletionChannels;
   } = {},
@@ -88,12 +89,19 @@ async function harness(
             unattendedPrincipal: { kind: 'scheduled-job', jobId: `${name}-id` },
           }));
       },
-      remove: async (job) => {
-        if (job.name === options.failedRemoval)
-          throw new Error('Schedule unavailable');
-        jobs.delete(job.name);
-      },
     },
+    deletionCleanup: new ProjectDeletionCleanup(home, {
+      steps: [
+        {
+          name: 'schedules',
+          run: ({ jobIds = [] }) => {
+            if (options.failedCleanup) throw new Error('Schedule unavailable');
+            for (const id of jobIds) jobs.delete(id.replace(/-id$/, ''));
+          },
+        },
+      ],
+      report: vi.fn(),
+    }),
     countProjectTasks: () => 7,
     countProjectSessions: () => 12,
     ...(library ? { libraryUploads: library } : {}),
@@ -101,6 +109,7 @@ async function harness(
   });
   return {
     app,
+    home,
     projects,
     endProjectTerminals,
     storage,
@@ -428,12 +437,24 @@ describe('Delete', () => {
     expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
   });
 
-  test('a failed schedule cleanup leaves Delete committed and still attempts other jobs', async () => {
-    const { app, jobs } = await harness({ failedRemoval: 'digest' });
+  test('a failed cleanup leaves Delete committed, and is written down for the next start', async () => {
+    const { app, home, jobs } = await harness({ failedCleanup: true });
     const response = await app.request('/atlas', { method: 'DELETE' });
     expect(response.status).toBe(200);
     expect((await app.request('/atlas')).status).toBe(404);
-    expect([...jobs.keys()]).toEqual(['digest', 'elsewhere']);
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+    expect(
+      JSON.parse(
+        await readFile(join(home, 'config', 'project-deletions.json'), 'utf8'),
+      ),
+    ).toEqual([
+      {
+        id: 'id-atlas',
+        slug: 'atlas',
+        jobIds: ['digest-id', 'report-id'],
+        removed: true,
+      },
+    ]);
   });
 
   test('the preview counts what the delete then removes, stops and keeps', async () => {

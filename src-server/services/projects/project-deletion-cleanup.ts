@@ -29,10 +29,15 @@ export interface DeletionStep {
   run(project: DeletionNote): unknown | Promise<unknown>;
 }
 
-/** The ids of all Projects in `home`. Throws when any record can't be read. */
-export async function livingProjectIds(home: string): Promise<Set<string>> {
+/**
+ * The id of every Project in `home`, by its folder's name. Throws when any
+ * record can't be read.
+ */
+export async function livingProjects(
+  home: string,
+): Promise<Map<string, string>> {
   const projects = join(home, 'projects');
-  const ids = new Set<string>();
+  const ids = new Map<string, string>();
   for (const entry of await readdir(projects, { withFileTypes: true })) {
     let text: string;
     try {
@@ -46,7 +51,7 @@ export async function livingProjectIds(home: string): Promise<Set<string>> {
     const id = JSON.parse(text)?.id;
     if (typeof id !== 'string' || !id)
       throw new Error(`Project record without an id: ${entry.name}`);
-    ids.add(id);
+    ids.set(entry.name, id);
   }
   return ids;
 }
@@ -123,23 +128,38 @@ export class ProjectDeletionCleanup {
     const { steps, atNextStart = [], report } = this.work;
     if (!note.erase) {
       try {
-        const living = await livingProjectIds(this.homeDir);
-        if (living.has(note.id)) return await this.settle(note);
-        // Station stopped between removing the folder and writing that down.
-        // Then a missing Project could also be a disk that isn't there, so at
-        // least one other Project has to be readable.
-        if (!note.removed && living.size === 0)
-          throw new Error('No Project can be read');
+        const living = await livingProjects(this.homeDir);
+        if ([...living.values()].includes(note.id))
+          return await this.settle(note);
+        if (!note.removed) await this.assertReallyGone(note, living);
       } catch (error) {
         report('A deleted Project could not be checked', { error });
         return;
       }
-      if (!(await this.run(steps, note))) return;
+      // Written again: another process may have dropped it meanwhile.
+      if (!(await this.run(steps, note))) return await this.put(note);
     }
     if (atNextStart.length && !starting)
       return await this.put({ ...note, erase: true });
     if (await this.run(atNextStart, note)) await this.settle(note);
     else if (!note.erase) await this.put({ ...note, erase: true });
+  }
+
+  /**
+   * Station stopped between removing the folder and writing that down. Then a
+   * missing Project could also be a disk that isn't there or a backup that is
+   * only half restored, so any doubt means to wait.
+   */
+  private async assertReallyGone(
+    { slug }: DeletionNote,
+    living: ReadonlyMap<string, string>,
+  ): Promise<void> {
+    if (living.size === 0) throw new Error('No Project can be read');
+    if (living.has(slug)) return;
+    // Also a link to nowhere, which reading a record can't tell from nothing.
+    const names = await readdir(join(this.homeDir, 'projects'));
+    if (names.includes(slug))
+      throw new Error('Something without a Project record has its name');
   }
 
   private put(note: StoredNote): Promise<void> {

@@ -4,6 +4,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -262,4 +263,35 @@ test('people are forgotten last, and slow work waits for the next start', async 
   await again.finish(pier.id);
   expect(ran.slice(5)).toEqual(['channels', 'members']);
   expect(f.notes()).toMatchObject([{ ...pier, erase: true }]);
+});
+
+test.each([
+  [
+    'is a link to a disk that is not there',
+    (path: string) => symlinkSync('/nowhere/atlas', path),
+  ],
+  ['has no record yet, as in a half-restored backup', mkdirSync],
+])(
+  'without the mark it waits while something with its name %s',
+  async (_name, make) => {
+    const f = setup();
+    f.put('atlas', 'id-atlas');
+    await f.start().begin(pier);
+    f.remove();
+    make(join(f.home, 'projects', 'pier'));
+    await f.start().finish();
+    expect(f.step).not.toHaveBeenCalled();
+    expect(f.notes()).toMatchObject([pier]);
+  },
+);
+
+test('an incomplete clean-up writes its note again when another Station dropped it', async () => {
+  const f = setup(() => false);
+  const station = f.start();
+  await station.begin(pier);
+  f.remove();
+  await station.removed(pier.id);
+  writeFileSync(join(f.home, 'config', 'project-deletions.json'), '[]');
+  await station.finish(pier.id);
+  expect(f.notes()).toMatchObject([{ ...pier, removed: true }]);
 });

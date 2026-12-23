@@ -110,3 +110,21 @@ test('while a schedule of the deleted Project is running, the rest waits for it'
   expect(f.runs('digest')).toBe(0);
   f.ledger.close();
 });
+
+test('one schedule that cannot be removed does not keep the others', async () => {
+  const f = setup();
+  f.create('digest', 'id-pier');
+  f.create('report', 'id-pier');
+  f.run('report');
+  const ids = [await f.idOf('digest'), await f.idOf('report')];
+  const remove = f.ledger.remove.bind(f.ledger);
+  f.ledger.remove = (name, id) =>
+    name === 'digest' ? { kind: 'busy' } : remove(name, id);
+  await expect(f.scheduler.forgetJobs('id-pier', ids)).rejects.toThrow();
+  expect(await f.jobs()).toEqual([['digest', 'id-pier']]);
+  expect(f.runs('report')).toBe(0);
+  f.ledger.remove = remove;
+  expect(await f.scheduler.forgetJobs('id-pier', ids)).toBe(true);
+  expect(await f.jobs()).toEqual([]);
+  f.ledger.close();
+});

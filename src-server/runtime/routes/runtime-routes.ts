@@ -13760,7 +13760,6 @@ export function configureRuntimeRoutes(
             ((await projectScheduler?.listBuiltinJobs()) ?? []).filter(
               (job) => job.projectId === projectId,
             ),
-          remove: (job) => projectScheduler!.removeJob(job.name, job),
         },
         knowledge: context.knowledgeService,
         deletionCleanup: projectDeletion.cleanup,

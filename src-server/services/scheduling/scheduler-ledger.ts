@@ -16,6 +16,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative, resolve, sep } from 'node:path';
@@ -1688,12 +1689,15 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         this.db
           .prepare('DELETE FROM scheduler_run_conversations WHERE run_id = ?')
           .run(id.replace(/-\d+$/, ''));
-      for (const table of [
-        'scheduler_logs',
-        'scheduler_fatigue_announcements',
-        'scheduler_proposal_creates',
-      ])
+      for (const table of ['scheduler_logs', 'scheduler_fatigue_announcements'])
         this.db.prepare(`DELETE FROM ${table} WHERE job_id = ?`).run(jobId);
+      // Only the name goes. The row outlives the job, so that a late approval
+      // can't create a deleted job again.
+      this.db
+        .prepare(
+          'UPDATE scheduler_proposal_creates SET job_name = ? WHERE job_id = ?',
+        )
+        .run(FORGOTTEN_JOB_NAME, jobId);
       return runs;
     });
     if (!found) return false;
@@ -4781,12 +4785,20 @@ class SqliteSchedulerLedger implements SchedulerLedger {
   /**
    * The files from before this database hold the instructions of every job as
    * they were then, and an earlier Station would bring deleted jobs back from
-   * them. Everything in them is imported once `importLegacyJsonOnce` returns.
+   * them. Everything in them was imported when the import was recorded.
    */
   private removeImportedFiles(): void {
     const jobs = join(this.directory, 'jobs.json');
     if (!existsSync(jobs)) return;
     try {
+      const { value } = this.db
+        .prepare(
+          "SELECT value FROM scheduler_ledger_meta WHERE key = 'legacy-json-imported'",
+        )
+        .get() as { value: string };
+      // Written after the import, by an earlier Station somebody went back to.
+      // What is new in it exists nowhere else.
+      if (statSync(jobs).mtimeMs > Date.parse(value)) return;
       const imported = JSON.parse(readFileSync(jobs, 'utf8')) as {
         name?: unknown;
       }[];
@@ -5335,6 +5347,9 @@ function requestKeysTableSql(name: string): string {
   );`;
 }
 
+/** Stands in for the name of a job that was forgotten. A valid job name. */
+const FORGOTTEN_JOB_NAME = 'deleted-automation';
+
 /**
  * Notes, for this connection only, that text was deleted: a removed job, or
  * the copy a run kept of a job that was removed meanwhile.
@@ -5349,6 +5364,9 @@ const DELETED_TEXT_WATCH = `
     BEGIN INSERT INTO deleted_text VALUES (1); END;
   CREATE TEMP TRIGGER IF NOT EXISTS deleted_reason_text
     AFTER DELETE ON main.scheduler_fatigue_announcements
+    BEGIN INSERT INTO deleted_text VALUES (1); END;
+  CREATE TEMP TRIGGER IF NOT EXISTS forgotten_name_text
+    AFTER UPDATE OF job_name ON main.scheduler_proposal_creates
     BEGIN INSERT INTO deleted_text VALUES (1); END;
   CREATE TEMP TRIGGER IF NOT EXISTS deleted_claim_text
     AFTER DELETE ON main.scheduler_claims
