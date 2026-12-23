@@ -26,14 +26,95 @@
             <h1 id="whats-new">What's new</h1>
 <p>Nightly publications record what changed since the previous ship on that channel. This page is generated from the <a href="https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md">deploy ledger</a>. It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.</p>
 <h2 id="2026-12-23">2026-12-23</h2>
+<p>Nightly npm package <code>0.13.0-nightly.20261223.51314744319</code></p>
+<p><a href="https://github.com/kontourai/station/commit/15ca3a60a32c806a68e344b76b618eb19878e12b"><code>15ca3a6</code></a></p>
+<h3 id="features">Features</h3>
+<ul>
+<li><a href="https://github.com/kontourai/station/pull/6944">#6944</a> feat(voice): test the microphone apart from transcription
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6940">#6940</a> feat(chat): let a person rename a chat an engine runs
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6885">#6885</a> feat(agents): name maintainers, suspend Agents and save Project teams
+</li>
+</ul>
+<h3 id="fixes">Fixes</h3>
+<ul>
+<li><a href="https://github.com/kontourai/station/pull/6753">#6753</a> fix(agents): preserve configuration and recover first chat after provider setup
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6972">#6972</a> fix(deps): update Hono to 4.13.28
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6965">#6965</a> fix(runtime): start Station while an engine or model server is silent
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6964">#6964</a> fix(tasks): say when a Task's lead answers in Chat instead of in the comment
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6967">#6967</a> fix(chat): keep the saved model while its list is unconfirmed
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6957">#6957</a> fix(terminal): keep the newest output when saved history is off
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6966">#6966</a> fix(hooks): let a push keep its place in the heavy-check queue
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6960">#6960</a> fix(memory): send each stored step of a turn to the model once
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6963">#6963</a> fix(knowledge): keep Save unavailable while a save runs and report every failure
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6962">#6962</a> fix(room): fill the page when a room opens during the route slide
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6755">#6755</a> fix(chat): keep the dock from stealing focus from linked automation runs
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6779">#6779</a> fix(chat): keep phone sheet labels clear and explain when to queue
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6758">#6758</a> fix(chat): keep unknown turn outcomes visible across restart
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6900">#6900</a> fix(settings): reread stored settings after a reload and align Project views
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6844">#6844</a> fix(tasks): keep subtask drafts and retries across Task views
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6752">#6752</a> fix(tasks): keep confirmed room progress consistent on Home, Project Tasks and the Task header
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6744">#6744</a> fix(plugins): protect plugin and Skill changes and clarify tool server review
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6896">#6896</a> fix(monitoring): keep desktop search prompt and integration badges readable
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6907">#6907</a> fix(chat): stop inviting messages to unchecked chats and tidy the Project picker
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6914">#6914</a> fix(projects): show each usage price and withhold figures after a failed read
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6952">#6952</a> fix(chat): fold the dock again when Escape closes a New chat that opened it
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6948">#6948</a> fix(ui): keep device controls still while loading and stop Review denying a saved capture
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6890">#6890</a> fix(shell): keep update and offline notices clear of controls and docks
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6804">#6804</a> fix(chat): explain an unfinished response after a stream ends early
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6746">#6746</a> fix(connections): preserve SSH destinations and keep saved Station actions reachable
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6904">#6904</a> fix(coding): recover refused reviews and make Files and Task history dependable
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6911">#6911</a> fix(telemetry): name usage destinations without claiming data is shared
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6946">#6946</a> fix(desktop): say what is wrong with the Station on this computer
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6949">#6949</a> fix(test): declare the local Open Factory engine start and update a browser stub
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6898">#6898</a> fix(knowledge): give library recovery one owner and keep index storage results accurate
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6945">#6945</a> fix(android): follow the theme with the status bar, ease Home's stale strip, keep the folder &quot;i&quot; beside the model, hide the chip scrollbar
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6754">#6754</a> fix(automations): keep actions and run links on the right job and show Project holds
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6910">#6910</a> fix(projects): focus the new Project's message box and keep Task header controls in place
+</li>
+</ul>
+<h2 id="2026-12-23-1">2026-12-23</h2>
 <p>Nightly npm package <code>0.13.0-nightly.20261223.51232767726</code></p>
 <p><a href="https://github.com/kontourai/station/commit/699b1fe6db6ec7305596cf92f749cafdba32c9a5"><code>699b1fe</code></a></p>
-<h3 id="features">Features</h3>
+<h3 id="features-1">Features</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6888">#6888</a> feat(voice): choose where dictation goes and set it up from the microphone
 </li>
 </ul>
-<h3 id="fixes">Fixes</h3>
+<h3 id="fixes-1">Fixes</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6938">#6938</a> fix(chat): let a held chat row select on Android and keep a closed chat closed on Back
 </li>
@@ -63,12 +144,12 @@
 <h2 id="2026-12-22">2026-12-22</h2>
 <p>Nightly npm package <code>0.13.0-nightly.20261222.51186375134</code></p>
 <p><a href="https://github.com/kontourai/station/commit/af981b9186527945fae1c459e2da42a43ad75bee"><code>af981b9</code></a></p>
-<h3 id="features-1">Features</h3>
+<h3 id="features-2">Features</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6819">#6819</a> feat(tasks): run Open Factory Blueprints with local Agents and enforce Project review
 </li>
 </ul>
-<h3 id="fixes-1">Fixes</h3>
+<h3 id="fixes-2">Fixes</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6813">#6813</a> fix(ios): raise the keyboard after a native Cite (private WebKit hook)
 </li>
@@ -106,7 +187,7 @@
 <h2 id="2026-12-22-1">2026-12-22</h2>
 <p>Nightly npm package <code>0.13.0-nightly.20261222.51120196131</code></p>
 <p><a href="https://github.com/kontourai/station/commit/ea3adc4675343b33105e024f102ed57bc4127c65"><code>ea3adc4</code></a></p>
-<h3 id="features-2">Features</h3>
+<h3 id="features-3">Features</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6816">#6816</a> feat(chat): offer an editable follow-up or one-tap send across engines
 </li>
@@ -115,7 +196,7 @@
 <li><a href="https://github.com/kontourai/station/pull/6845">#6845</a> feat(previews): cap offered Feature Previews at 15, one in one out until then
 </li>
 </ul>
-<h3 id="fixes-2">Fixes</h3>
+<h3 id="fixes-3">Fixes</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6884">#6884</a> fix(notifications): preserve lock-screen privacy when changing alerts
 </li>
@@ -173,12 +254,12 @@
 <h2 id="2026-12-22-2">2026-12-22</h2>
 <p>Nightly desktop <code>0.2.0-nightly.20261222</code> · Nightly for Android <code>0.2.0-nightly.20261222</code></p>
 <p><a href="https://github.com/kontourai/station/commit/eec52f174ce7e2ef6e4eadf3b3b6acec9e6407c0"><code>eec52f1</code></a></p>
-<h3 id="features-3">Features</h3>
+<h3 id="features-4">Features</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6788">#6788</a> feat(computer): add operator-approved Computer access through Cua Driver
 </li>
 </ul>
-<h3 id="fixes-3">Fixes</h3>
+<h3 id="fixes-4">Fixes</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6775">#6775</a> fix(usage): preserve saved views across tabs and guard unsaved Insights edits
 </li>
@@ -198,7 +279,7 @@
 <h2 id="2026-12-22-3">2026-12-22</h2>
 <p>Nightly npm package <code>0.13.0-nightly.20261222.50948579470</code></p>
 <p><a href="https://github.com/kontourai/station/commit/eec52f174ce7e2ef6e4eadf3b3b6acec9e6407c0"><code>eec52f1</code></a></p>
-<h3 id="fixes-4">Fixes</h3>
+<h3 id="fixes-5">Fixes</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6775">#6775</a> fix(usage): preserve saved views across tabs and guard unsaved Insights edits
 </li>
@@ -210,12 +291,12 @@
 <h2 id="2026-12-21">2026-12-21</h2>
 <p>Nightly npm package <code>0.13.0-nightly.20261221.50880611351</code></p>
 <p><a href="https://github.com/kontourai/station/commit/63d6405436ff695dbbf1cd6006fbf0bddc84e0fb"><code>63d6405</code></a></p>
-<h3 id="features-4">Features</h3>
+<h3 id="features-5">Features</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6788">#6788</a> feat(computer): add operator-approved Computer access through Cua Driver
 </li>
 </ul>
-<h3 id="fixes-5">Fixes</h3>
+<h3 id="fixes-6">Fixes</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6785">#6785</a> fix(mobile): lead the sample with the conversation and keep controls clear of system bars
 </li>
@@ -229,24 +310,11 @@
 <h2 id="2026-12-21-1">2026-12-21</h2>
 <p>Nightly desktop <code>0.2.0-nightly.20261221.1</code> · Nightly for Android <code>0.2.0-nightly.20261221.1</code> · Nightly npm package <code>0.13.0-nightly.20261221.50772375716</code></p>
 <p><a href="https://github.com/kontourai/station/commit/9be4dd43a69d2cdc2e53f7982546a229518f55a0"><code>9be4dd4</code></a></p>
-<h3 id="features-5">Features</h3>
+<h3 id="features-6">Features</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6796">#6796</a> feat(desktop): use the pinned local listener for native reads and plugin assets
 </li>
 <li><a href="https://github.com/kontourai/station/pull/6795">#6795</a> feat(scripts): allow a bounded seed deadline for busy server scenarios
-</li>
-</ul>
-<h2 id="2026-12-21-2">2026-12-21</h2>
-<p>Nightly desktop <code>0.2.0-nightly.20261221</code> · Nightly for Android <code>0.2.0-nightly.20261221</code> · Nightly npm package <code>0.13.0-nightly.20261221.50715898295</code></p>
-<p><a href="https://github.com/kontourai/station/commit/0512e9553f49b619eb4b748ff83474a7556904f8"><code>0512e95</code></a></p>
-<h3 id="features-6">Features</h3>
-<ul>
-<li><a href="https://github.com/kontourai/station/pull/6782">#6782</a> feat(chat): show Claude's summarized thinking and word OpenCode's execute
-</li>
-</ul>
-<h3 id="fixes-6">Fixes</h3>
-<ul>
-<li><a href="https://github.com/kontourai/station/pull/6789">#6789</a> fix(chat): show a cited passage once and raise the keyboard after Cite
 </li>
 </ul>
           </article>
