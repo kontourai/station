@@ -2577,7 +2577,12 @@ describe('Orchestration Routes', () => {
   ])(
     'a connected Station continuing its chat %s',
     async (_name, environment, status) => {
-      const continued = vi.fn().mockResolvedValue({ turnId: 'turn-2' });
+      const continued = vi.fn().mockResolvedValue({
+        conversationId: 'conversation:one',
+        sessionId: 'session-one',
+        providerTurnId: 'turn-2',
+        target: { kind: 'agent', id: 'codex' },
+      });
       const app = createOrchestrationRoutes(
         {
           readCurrentConversationSession: async () => ({
