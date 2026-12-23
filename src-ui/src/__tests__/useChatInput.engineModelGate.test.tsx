@@ -152,6 +152,7 @@ function renderChatInput(options: {
   runtimeConnection?: typeof opencodeConnection | null;
   bindingStatus?: ReturnType<typeof resolveBindingStatus>;
   availableModels?: SelectableModel[];
+  modelsUnchecked?: boolean;
 }) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -169,6 +170,7 @@ function renderChatInput(options: {
         availableModels: options.availableModels ?? [bigPickle],
         bindingStatus: options.bindingStatus,
         runtimeConnection: options.runtimeConnection,
+        modelsUnchecked: options.modelsUnchecked,
       }),
     { wrapper },
   );
@@ -184,6 +186,55 @@ describe('useChatInput engine capability model gate', () => {
     activeChatsStore.removeChat(SESSION_ID);
     localStorage.clear();
     vi.clearAllMocks();
+  });
+
+  describe('the line about the chosen model', () => {
+    const chosen = (patch: Record<string, unknown>) => {
+      mockAgent = opencodeAgent;
+      activeChatsStore.initChat(SESSION_ID, {
+        agentSlug: 'opencode',
+        agentName: 'OpenCode',
+        title: 'Notice',
+      });
+      activeChatsStore.updateChat(SESSION_ID, patch);
+    };
+
+    test('says the choice is kept only when a failed list does not name it', () => {
+      chosen({ requestedModel: 'claude-opus-5-6' });
+      const notice = (modelsUnchecked: boolean, models = [bigPickle]) =>
+        renderChatInput({
+          runtimeConnection: opencodeConnection,
+          modelsUnchecked,
+          availableModels: models,
+        }).result.current.modelNotice;
+      expect(notice(true)).toBe(
+        'Couldn’t check the model list. Your choice is kept.',
+      );
+      expect(notice(false)).toBeUndefined();
+      expect(
+        notice(true, [{ ...bigPickle, id: 'claude-opus-5-6' }]),
+      ).toBeUndefined();
+      // Nothing chosen: there is no choice to keep.
+      chosen({ requestedModel: null });
+      expect(notice(true)).toBeUndefined();
+    });
+
+    test('names a model that is gone and its replacement until the next pick', () => {
+      chosen({
+        requestedModel: null,
+        droppedModel: 'claude-opus-5',
+        model: 'claude-sonnet-5-6',
+      });
+      const { result, rerender } = renderChatInput({
+        runtimeConnection: opencodeConnection,
+      });
+      expect(result.current.modelNotice).toBe(
+        'Opus 5 is no longer offered. Using Sonnet 5.6.',
+      );
+      act(() => result.current.handleModelSelect(bigPickle));
+      rerender();
+      expect(result.current.modelNotice).toBeUndefined();
+    });
   });
 
   function renderModeChange(started = true) {

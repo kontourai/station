@@ -3,6 +3,7 @@ import {
   EXECUTION_MODE,
 } from '@kontourai/station-contracts/tool';
 import { useMemo } from 'react';
+import { agentUnavailableReason } from '../components/agent-runnability';
 import type { AgentData } from '../contexts/AgentsContext';
 import {
   acpAdvertisedModels,
@@ -150,7 +151,7 @@ export function useAgentModelCatalog({
           : undefined;
         const unavailableReason =
           profile.available === false
-            ? (profile.unavailableReason ?? 'This agent needs setup.')
+            ? (agentUnavailableReason(profile) ?? 'This agent needs setup.')
             : incompatibility
               ? incompatibility
               : override && stationEngine
@@ -200,5 +201,7 @@ export interface AgentModelEntry {
   available?: boolean;
   unavailableReason?: string;
   unavailableFix?: AgentData['unavailableFix'];
+  enable?: AgentData['enable'];
+  engineDisplayName?: string;
   models: readonly SelectableModel[];
 }

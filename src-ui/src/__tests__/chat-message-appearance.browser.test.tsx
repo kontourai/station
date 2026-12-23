@@ -107,7 +107,7 @@ test.each([
         reportedModel: observed(longName, 'e3'),
       }),
     },
-    labels: [/^Requested Sonnet Latest$/, /^Reported atlas/i],
+    labels: [/^Model atlas/i],
   },
 ])(
   'model names from $source stay readable and wrap in the transcript and phone details',

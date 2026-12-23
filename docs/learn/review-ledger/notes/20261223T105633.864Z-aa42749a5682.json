@@ -1,0 +1,9 @@
+{
+  "revision": "bcd7c7ae04c02dee3ed0cc4a068a786040a973aa",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the shared Task models steps against the final screens and server decision: the reason on Runs on, Check setup and Manage models, that one usable model leaves the list unmarked, that silence is not readiness, and that Turn off is final for that Agent.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the sharedRequestsIssue paragraph against the contract and the catalog routes: present on list and detail, the code names, that it names no connection, address or account, the unreadable case, and that it sits beside execution.","inputs":["docs/reference/api.md"]}
+  ]
+}

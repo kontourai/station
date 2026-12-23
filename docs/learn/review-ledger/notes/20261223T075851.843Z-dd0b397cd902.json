@@ -1,0 +1,21 @@
+{
+  "revision": "ad454e63a22f546d7917350ee19fc9d0094fb185",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"At ad454e63a2 a reply names one model, the one that answered. Searched this page for claims about the requested and reported text on replies; it makes none, and composer behaviour is unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/first-release-chat.md","note":"Updated the example of the answered line at ad454e63a2 and checked its naming rule against the marker derivation and tests: a short name reads as the model that answered to it earlier in the chat.","inputs":["docs/design/first-release-chat.md"]},
+
+    {"path":"docs/design/first-release.md","note":"The linked chat design changed only the wording of the answered line and its naming rule. This overview's summary of the transcript markers still holds.","inputs":["docs/design/first-release.md","docs/design/first-release-chat.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"At ad454e63a2 the message row shows one model instead of two labels. This page cites the row for display settings, which are read and applied as before.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"The marker slice still points at the same design items; only the example text of the answered line changed there.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-chat.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The switching spec at ad454e63a2 changes one expected line and gives the fixture's Opus entry its resolved name. The journeys, their time bound and the observations are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","tests/daily-driver-switching.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"At ad454e63a2 replies show one model name. This page describes which reply details are shown and never quotes the requested or reported labels, so its text stands.","inputs":["docs/user/settings.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"At ad454e63a2 only the model text on a reply changed. Restore and rewind actions on messages, which this page covers, are untouched.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

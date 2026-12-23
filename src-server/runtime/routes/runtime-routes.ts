@@ -10805,6 +10805,8 @@ export function configureRuntimeRoutes(
     getEngineConnectionIdentities: () =>
       context.connectionService.listEngineConnectionIdentities(),
     getAgentConfigurationRevision: context.getAgentConfigurationRevision,
+    listProviderConnections: () =>
+      context.storageAdapter.listProviderConnections(),
     logger: context.logger,
     holdReason: (slug) => agentStewardship.holdReason(slug),
     // Home's recommendation and the Agents list read this reason.
