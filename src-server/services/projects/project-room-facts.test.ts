@@ -268,6 +268,7 @@ describe('what a Room records about answers and channels', () => {
   it('leaves out what it cannot read, and never withholds the message for it', () => {
     const newer = answered();
     const damaged = answered();
+    const byAgent = answered();
     // Filled in at the next start, like every answer without a record.
     reopen();
     file((db) => {
@@ -279,10 +280,19 @@ describe('what a Room records about answers and channels', () => {
         newer.messageId,
       );
       set.run('{', damaged.messageId);
+      // Another way of asking, such as one Agent asking another for a person.
+      set.run(
+        JSON.stringify({
+          version: 1,
+          facts: { origin: { kind: 'asked_by_agent', onBehalfOf: owner } },
+        }),
+        byAgent.messageId,
+      );
     });
     expect(factsOf(newer.messageId)).toBeUndefined();
     expect(factsOf(damaged.messageId)).toBeUndefined();
-    expect(room.store.history(scope).messages).toHaveLength(2);
+    expect(factsOf(byAgent.messageId)).toBeUndefined();
+    expect(room.store.history(scope).messages).toHaveLength(3);
     // The newer record is kept as it is.
     reopen();
     file((db) =>

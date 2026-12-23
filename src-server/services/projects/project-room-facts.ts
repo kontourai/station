@@ -36,6 +36,12 @@ export interface RoomFactPerson {
 export interface RoomAnswerFacts {
   /** The Agent request it answers, when there was one. */
   requestId?: string;
+  /**
+   * How the answer came about. `askedBy` and `writtenBy` are always people.
+   * Another way of asking, such as one Agent asking another, needs a kind of
+   * its own: a version that doesn't know it leaves the record out, and never
+   * says that a person asked.
+   */
   origin:
     | {
         kind: 'asked';
