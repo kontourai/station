@@ -2215,7 +2215,13 @@ fn unsettled_start_refusal(
 ) -> String {
     let next = match &update.recover_program {
         Some(program) => format!(
-            "To choose which data to use, run this in a terminal:\n\"{}\" service recover --base=\"{}\"",
+            "To choose which data to use, run this in {}\"{}\" service recover --base=\"{}\"",
+            // PowerShell takes a quoted path for text unless it is called.
+            if cfg!(windows) {
+                "PowerShell:\n& "
+            } else {
+                "a terminal:\n"
+            },
             program.display(),
             home.display()
         ),

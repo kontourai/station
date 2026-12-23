@@ -236,6 +236,36 @@ describe('restoring the earlier data', () => {
     ).toMatch(/Free at least \d+\.\d MB, then try again$/);
   });
 
+  it('needs no room and says what is where, once the earlier data is back', () => {
+    restore();
+    otherVolume.free = 1_000;
+    const choices = readStationHomeUpdateChoices(
+      {
+        homeDir: home,
+        backupDir,
+        instance: 's',
+        installRoot: '/i',
+        updateId: 'u',
+        state: 'needs-operator',
+      },
+      'this-station',
+    );
+    expect(choices.problems).toEqual({});
+    const text = describeStationHomeUpdateChoices(choices);
+    expect(text.summary).toContain('Your earlier data is already back');
+    expect(text.choices.current.details.join(' ')).toContain(
+      'Anything added since the update is only in the folder with the kept copies.',
+    );
+    // Used since, it is the current data again, and restoring needs room.
+    write(join(home, 'mine.json'), '"mine"');
+    const { current, missingBytes } = inspectStationHomeUpdateCopies(
+      home,
+      backupDir,
+    );
+    expect(current.isEarlierData).toBe(false);
+    expect(missingBytes.earlier).toBeGreaterThan(0);
+  });
+
   it('can be repeated when what ran it stopped before noting the result', () => {
     const { wholeBackup } = restore();
     // Everything in it is in the home, so whoever made the backup drops it.

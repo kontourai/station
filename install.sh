@@ -2320,7 +2320,8 @@ fi
 launcher_state="$install_root/runtime/service-state.json"
 launcher_handoff=false
 unsettled_update=false
-if [ "$stage_only" = false ] && [ "$release_kind" = archive ] && [ -f "$launcher_state" ]; then
+if [ "$stage_only" = false ] && [ "$release_kind" = archive ] && \
+  { [ -f "$launcher_state" ] || [ -d "$install_root/runtime/update-backups" ]; }; then
   node -e '
     const fs = require("node:fs");
     const path = require("node:path");
@@ -2328,6 +2329,8 @@ if [ "$stage_only" = false ] && [ "$release_kind" = archive ] && [ -f "$launcher
     const read = (file) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return undefined; } };
     let backups = [];
     try { backups = fs.readdirSync(path.join(runtime, "update-backups")).filter((name) => /^[0-9a-f-]{36}$/.test(name)); } catch {}
+    // Without a record, an earlier copy still waits for a person.
+    if (!fs.existsSync(process.argv[1]) && backups.length === 0) process.exit(0);
     const state = read(process.argv[1]);
     // Unreadable: with an earlier copy there, a person can still settle it.
     // (The rule is readStationHomeUpdateHold in station-home-update-hold.ts.)
@@ -2349,17 +2352,19 @@ if [ "$stage_only" = false ] && [ "$release_kind" = archive ] && [ -f "$launcher
         if (Number.isNaN(started) || started <= fs.statSync(lock).mtimeMs + 60000) process.exit(2);
       }
     }
-    process.exit(backups.includes(update.id) ? 3 : 4);
+    // Protocol 0: a choice was applied, and only has to be closed, which
+    // `service recover` of the version unpacked below does.
+    process.exit(backups.includes(update.id) || state.protocol === 0 ? 3 : 4);
   ' "$launcher_state" || {
     launcher_state_status=$?
     case "$launcher_state_status" in
       2) fail "the Station service in $install_root is still finishing its last update; close Station if it is open on this computer, wait, then run this installer again. Nothing was changed" ;;
       3) unsettled_update=true ;;
-      4) fail "the last update of the Station service in $install_root did not finish, and left no earlier data to put back. Start the service once so that it can finish: $launcher service start --base=$station_home ; then run this installer again. Nothing was changed" ;;
+      4) fail "the last update of the Station service in $install_root did not finish, and left no earlier data to put back. Start the service once so that it can finish: $(shell_word "$launcher") service start --base=$(shell_word "$station_home") ; then run this installer again. Nothing was changed" ;;
       *) fail "the Station service launcher state is unreadable: $launcher_state; nothing was changed" ;;
     esac
   }
-  if [ -n "$active_services" ] && [ "$unsettled_update" = false ]; then
+  if [ -n "$active_services" ] && [ "$unsettled_update" = false ] && [ -f "$launcher_state" ]; then
     launcher_handoff=true
   fi
 fi

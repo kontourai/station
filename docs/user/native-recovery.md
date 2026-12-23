@@ -117,7 +117,8 @@ you choose, so nothing gets overwritten:
 
 The first two ask again and show where the other copy is kept. If a choice
 can't work, the message says why and doesn't offer it. Afterwards Station
-restarts. **Don't restart the Station service instead**: a service installed by
+restarts. If Station was closed before a choice was finished, it finishes that
+choice the next time you open it. **Don't restart the Station service instead**: a service installed by
 an earlier release puts the earlier data back without asking.
 
 Without the desktop app, use

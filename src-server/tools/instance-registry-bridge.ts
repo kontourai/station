@@ -32,6 +32,7 @@ import {
   StationHomeUpdateUnfinishedError,
 } from '@kontourai/station-shared/station-home-update-hold';
 import {
+  finishStationHomeUpdateChoiceWhenReleased,
   readStationHomeUpdateChoices,
   StationHomeUpdateAlreadySettledError,
   type StationHomeUpdateChoice,
@@ -391,7 +392,7 @@ function runInstalledService(
 async function settleUpdate(
   hold: StationHomeUpdateHold,
   choice: StationHomeUpdateChoice,
-): Promise<{ keptCopy: string; serviceStarted: boolean }> {
+): Promise<{ keptCopy: string | null; serviceStarted: boolean }> {
   const serviceCanUseIt = !readStationHomeUpdateChoices(hold, 'service')
     .problems[choice];
   runInstalledService(hold, 'stop');
@@ -447,8 +448,18 @@ export async function runInstanceRegistryBridge(): Promise<void> {
     return;
   }
   if (operation === 'readUpdateChoices') {
+    // The app waits for as long as this gets somewhere.
+    reportStationHomeProgressOnStderr();
+    const finished = await finishStationHomeUpdateChoiceWhenReleased(
+      stationHome!,
+    );
+    // The service was stopped for the choice, and this was its last step.
+    if (finished?.serviceCanUseIt) runInstalledService(finished.hold, 'start');
     const hold = readStationHomeUpdateHold(stationHome!);
-    if (!hold) throw new StationHomeUpdateAlreadySettledError();
+    if (!hold) {
+      process.stdout.write('{"ok":true,"settled":true}\n');
+      return;
+    }
     const choices = readStationHomeUpdateChoices(hold, 'this-station');
     process.stdout.write(
       `${JSON.stringify({

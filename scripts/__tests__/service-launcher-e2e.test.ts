@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
   utimesSync,
   writeFileSync,
@@ -627,6 +628,16 @@ describe('a service updates itself across two real archives (#2675 D)', {
       writeFileSync(state, damaged);
       expect(upgrade()).toContain('service recover --base=');
     }
+    // The record is gone, but not the earlier copy.
+    rmSync(state);
+    expect(upgrade()).toContain('service recover --base=');
+    // A choice that was cut off right before its last step.
+    rmSync(join(runtime, 'update-backups', id), { recursive: true });
+    writeFileSync(
+      state,
+      JSON.stringify({ protocol: 0, update: { id, status: 'needs-operator' } }),
+    );
+    expect(upgrade()).toContain('service recover --base=');
     expect(realpathSync(join(install.installRoot, 'current'))).toBe(
       realpathSync(join(install.installRoot, 'versions', '1.0.0')),
     );

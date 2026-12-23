@@ -233,6 +233,7 @@ function startsAs(path: string, size: number, whole: string): boolean {
     for (let offset = 0; offset < size; ) {
       const length = Math.min(a.length, size - offset);
       const read = readSync(left, a, 0, length, offset);
+      stationHomeProgress();
       if (read === 0 || readSync(right, b, 0, read, offset) !== read)
         return false;
       if (!a.subarray(0, read).equals(b.subarray(0, read))) return false;
@@ -492,10 +493,7 @@ export function restoreStationHomeUpdateBackup(
   return underLease(options, homeDir, 'restore', () => {
     let record = undoRestore(plan, false);
     const fingerprint = stationHomeStateFingerprint(homeDir);
-    if (
-      record?.phase === 'replaced' &&
-      record.restoredFingerprint === fingerprint
-    )
+    if (record && isRestored(record, fingerprint))
       // Done before; only the caller's note of it was lost.
       return {
         manifest,
@@ -567,14 +565,11 @@ function underLease<T>(
 
 // --- the earlier copy --------------------------------------------------------
 
-/** Whether `copy` is this backup, whole: its list and every byte it lists. */
-function isWholeCopy(copy: string, backupDir: string): boolean {
-  const list = (directory: string) =>
-    readFileSync(join(directory, STATION_HOME_BACKUP_MANIFEST));
+/** Whether a backup holds every byte that its own list names. */
+function isWholeBackup(directory: string): boolean {
   try {
-    if (!list(copy).equals(list(backupDir))) return false;
     archive.validateBackupDirectory(
-      copy,
+      directory,
       archive.canonicalLimits({}, 'update'),
       'update',
     );
@@ -582,6 +577,33 @@ function isWholeCopy(copy: string, backupDir: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Whether `copy` is this backup, whole: its list and every byte it lists. */
+function isWholeCopy(copy: string, backupDir: string): boolean {
+  const list = (directory: string) =>
+    readFileSync(join(directory, STATION_HOME_BACKUP_MANIFEST));
+  try {
+    return list(copy).equals(list(backupDir)) && isWholeBackup(copy);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The earlier copy kept for this update, when every byte of it is there, and
+ * the format of its data.
+ */
+export function findKeptEarlierCopy(
+  homeDir: string,
+  backupDir: string,
+): { path: string; homeSchemaVersion: number } | null {
+  const path = join(
+    keptHomeDataDirectory(homeDir, backupDir),
+    KEPT_EARLIER_COPY,
+  );
+  const manifest = isWholeBackup(path) ? readManifest(path) : null;
+  return manifest && { path, homeSchemaVersion: manifest.homeSchemaVersion };
 }
 
 function copyTree(from: string, to: string): void {
@@ -664,15 +686,21 @@ export function keepEarlierStationHomeData(
 /**
  * Keeps a backup that holds more than a finished restore put back
  * (`wholeBackup`). The restore itself is done, so when the copy does not fit
- * that is no reason to fail; the backup stays where it was.
+ * that is no reason to fail; the backup stays where it was. Returns whether
+ * it is kept.
  */
-export function keepRestoredBackup(homeDir: string, backupDir: string): void {
+export function keepRestoredBackup(
+  homeDir: string,
+  backupDir: string,
+): boolean {
   try {
     keepEarlierStationHomeData(homeDir, backupDir);
+    return true;
   } catch (error) {
     console.error(
       `Station could not keep a second copy of the earlier data: ${(error as Error).message}`,
     );
+    return false;
   }
 }
 
@@ -719,6 +747,8 @@ export interface StationHomeUpdateCopies {
     missing: { files: number; bytes: number };
     /** An earlier attempt left part of it with the kept copies. */
     partlyKeptAside: boolean;
+    /** It IS the earlier data: a restore finished, but could not say so. */
+    isEarlierData: boolean;
   };
   /** What has to be freed on the home's disk first; 0 when it fits. */
   missingBytes: { earlier: number; current: number };
@@ -796,6 +826,7 @@ function measureMissingSpace(
   backupDir: string,
   manifest: StationHomeBackupManifest | null,
   partialCopyBytes: number,
+  isRestored: boolean,
 ): StationHomeUpdateCopies['missingBytes'] {
   const missing = (sizes: number[]) => {
     const short = archive.missingSpace(
@@ -811,12 +842,14 @@ function measureMissingSpace(
   if (crossesDisks)
     visitLeaves(backupDir, [], (leaf) => sizes.push(lstatSync(leaf).size));
   return {
-    earlier: Math.max(
-      0,
-      // Undoing a stopped restore frees what it had copied.
-      missing((manifest?.files ?? []).map((file) => file.size)) -
-        partialCopyBytes,
-    ),
+    earlier: isRestored
+      ? 0
+      : Math.max(
+          0,
+          // Undoing a stopped restore frees what it had copied.
+          missing((manifest?.files ?? []).map((file) => file.size)) -
+            partialCopyBytes,
+        ),
     current: crossesDisks ? missing(sizes) : 0,
   };
 }
@@ -855,9 +888,24 @@ function measureState(roots: string[]): {
   };
 }
 
+/** A finished restore that nothing has changed since. */
+function isRestored(
+  record: KeptHomeDataRecord | null,
+  fingerprint: string,
+): boolean {
+  return (
+    record?.phase === 'replaced' && record.restoredFingerprint === fingerprint
+  );
+}
+
 /** The data Station uses now, to compare a kept copy with. */
 export function measureStationHomeState(homeDir: string) {
   return measureState([homeDir]);
+}
+
+/** The format of the data the home has now; null when nothing says so. */
+export function stationHomeDataFormat(homeDir: string): number | null {
+  return schemaVersionIn([homeDir]);
 }
 
 /** Changes nothing. */
@@ -872,6 +920,13 @@ export function inspectStationHomeUpdateCopies(
     manifest,
   );
   const state = measureState(roots);
+  const record = readKeptHomeDataRecord(
+    keptHomeDataDirectory(homeDir, backupDir),
+  );
+  const isEarlierData =
+    record !== 'damaged' &&
+    record?.phase === 'replaced' &&
+    isRestored(record, stationHomeStateFingerprint(homeDir));
   const partialCopyBytes = roots.includes(homeDir)
     ? 0
     : measureState([homeDir]).bytes;
@@ -910,12 +965,14 @@ export function inspectStationHomeUpdateCopies(
         bytes: missing.reduce((total, file) => total + file.size, 0),
       },
       partlyKeptAside,
+      isEarlierData,
     },
     missingBytes: measureMissingSpace(
       homeDir,
       backupDir,
       manifest,
       partialCopyBytes,
+      isEarlierData,
     ),
   };
 }

@@ -25,11 +25,14 @@ import {
 } from '@kontourai/station-shared/instance-registry';
 import { acquireFileMutationLock } from '@kontourai/station-shared/lifecycle-events';
 import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
+import { createStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-archive';
+import { keptHomeDataDirectory } from '@kontourai/station-shared/station-home-kept-data';
 import {
   acquireStationHomeMaintenanceLease,
   acquireStationHomeRuntimeLease,
 } from '@kontourai/station-shared/station-home-lifecycle';
 import {
+  ensureStationHomeSchemaSync,
   STATION_HOME_SCHEMA_FILE,
   STATION_HOME_SCHEMA_VERSION,
 } from '@kontourai/station-shared/station-home-schema';
@@ -2007,6 +2010,41 @@ describe('a home whose failed update is unsettled', () => {
       ok: true,
       kind: 'service-owned',
     });
+  });
+
+  test('finishes a choice that was cut off before its last step', () => {
+    const { home, stationRoot } = unsettled();
+    // The home was one before it had a service.
+    const fresh = join(root(), 'fresh');
+    ensureStationHomeSchemaSync(fresh);
+    renameSync(
+      join(fresh, STATION_HOME_SCHEMA_FILE),
+      join(home, STATION_HOME_SCHEMA_FILE),
+    );
+    const runtime = join(stationRoot, 'installs', 'stable', 'runtime');
+    const backupDir = join(runtime, 'update-backups', id);
+    rmSync(backupDir, { recursive: true });
+    createStationHomeUpdateBackup({ homeDir: home, backupDir });
+    const kept = keptHomeDataDirectory(home, backupDir);
+    mkdirSync(kept, { recursive: true, mode: 0o700 });
+    renameSync(backupDir, join(kept, 'earlier'));
+    const path = join(runtime, 'service-state.json');
+    const { protocol: _, ...state } = JSON.parse(readFileSync(path, 'utf8'));
+    writeFileSync(
+      path,
+      JSON.stringify({ ...state, protocol: 0, settling: 'current' }),
+    );
+    const refused = bridgeChild('ensureHomeSchema', { home });
+    expect(JSON.parse(refused.stdout).error).toEqual({
+      code: 'HOME_UPDATE_UNFINISHED',
+    });
+    const read = bridgeChild('readUpdateChoices', { home });
+    expect(JSON.parse(read.stdout)).toEqual({ ok: true, settled: true });
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({
+      protocol: 1,
+      update: { status: 'failed', reason: 'current-data-chosen' },
+    });
+    expect(bridgeChild('ensureHomeSchema', { home }).status).toBe(0);
   });
 
   test('a launcher that gave up is a decision even while it still runs', () => {

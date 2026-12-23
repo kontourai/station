@@ -22,6 +22,7 @@ const headings = (from: string, changedAt: string) => {
       homeSchemaVersion: 2,
       missing: { files: 0, bytes: 0 },
       partlyKeptAside: false,
+      isEarlierData: false,
     },
     problems: {},
     missingBytes: { earlier: 0, current: 0 },

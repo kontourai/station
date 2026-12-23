@@ -20,7 +20,10 @@ import {
 } from '@kontourai/station-shared/station-home-update-hold';
 import { measureStationHomeState } from '@kontourai/station-shared/station-home-update-restore';
 import {
+  type FinishedStationHomeUpdateChoice,
+  finishStationHomeUpdateChoiceWhenReleased,
   readStationHomeUpdateChoices,
+  type StationHomeUpdateChoice,
   type StationHomeUpdateChoices,
   settleStationHomeUpdateWhenReleased,
   updateLauncherIsRunning,
@@ -46,7 +49,7 @@ function printChoices(choices: StationHomeUpdateChoices): void {
         : `  To use it, run this command again with --use=${choice}\n`,
     );
   }
-  console.log(`The other copy is kept in ${choices.keptDir}`);
+  console.log(`${text.kept} ${choices.keptDir}`);
 }
 
 const COPY_NAMES: [RegExp, string][] = [
@@ -119,6 +122,34 @@ function removeKept(homeDir: string, id: string, confirmed: boolean): void {
   process.exitCode = 1;
 }
 
+/**
+ * A choice made earlier whose last step was cut off is finished first: until
+ * then the service cannot start. It says so when another one was asked for.
+ */
+async function reportFinishedChoice(
+  { hold, choice, keptCopy, serviceCanUseIt }: FinishedStationHomeUpdateChoice,
+  use: StationHomeUpdateChoice | undefined,
+  json: boolean,
+  dependencies: ServiceRecoverDependencies,
+): Promise<void> {
+  if (json) console.log(JSON.stringify({ finished: choice, keptCopy }));
+  else
+    console.log(
+      `✓ Finished what you chose before: Station uses your ${choice} data. The copy from before the update is kept in ${keptCopy}`,
+    );
+  if (use !== undefined && use !== choice) {
+    console.error(
+      `--use=${use} was not applied: the choice was already made, and its data is in place.`,
+    );
+    process.exitCode = 1;
+  }
+  if (serviceCanUseIt) await dependencies.startService(hold.instance);
+  else
+    console.error(
+      `The service was not started: its version of Station cannot read this data. Update it with the current Station installer, or open the Station desktop app.`,
+    );
+}
+
 function flag(args: string[], name: string): string | undefined {
   return args
     .find((arg) => arg.startsWith(`--${name}=`))
@@ -138,6 +169,17 @@ export async function runServiceRecover(
   const use = flag(args, 'use');
   if (use !== undefined && use !== 'earlier' && use !== 'current')
     throw new Error('--use takes earlier or current');
+  const finished = await finishStationHomeUpdateChoiceWhenReleased(
+    homeDir,
+    dependencies.releaseTimeoutMs,
+  );
+  if (finished)
+    return reportFinishedChoice(
+      finished,
+      use,
+      args.includes('--json'),
+      dependencies,
+    );
   const hold = readStationHomeUpdateHold(homeDir);
   if (!hold) {
     console.log(`No update of ${homeDir} is waiting for a decision.`);
@@ -177,7 +219,7 @@ export async function runServiceRecover(
   console.log(
     use === 'earlier'
       ? `✓ Restored your earlier data. What it replaced is kept in ${keptCopy}`
-      : `✓ Using your current data. The earlier copy is kept in ${keptCopy}`,
+      : `✓ Using your current data.${keptCopy === null ? '' : ` The earlier copy is kept in ${keptCopy}`}`,
   );
   await dependencies.startService(hold.instance);
 }

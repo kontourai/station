@@ -462,10 +462,11 @@ function readLauncherState(
   paths: Paths,
 ): 'absent' | 'settled' | 'updating' | 'unsettled' | 'nothing-to-restore' {
   const { state: file, runtime } = serviceUpdatePaths(paths.installRoot);
-  if (!existsSync(file)) return 'absent';
+  const backups = updateBackupNames(runtime);
+  // Without a record, an earlier copy still waits for a person.
+  if (!existsSync(file)) return backups.length > 0 ? 'unsettled' : 'absent';
   const state = readJsonOrUndefined(file);
   const update = isObjectRecord(state) ? state.update : undefined;
-  const backups = updateBackupNames(runtime);
   if (
     isObjectRecord(update) &&
     typeof update.id === 'string' &&
@@ -475,7 +476,12 @@ function readLauncherState(
       return 'settled';
     if (update.status === 'pending' && launcherIsRunning(runtime))
       return 'updating';
-    return backups.includes(update.id) ? 'unsettled' : 'nothing-to-restore';
+    // Protocol 0: a choice was applied, and only has to be closed, which the
+    // new version's `service recover` does.
+    return backups.includes(update.id) ||
+      (isObjectRecord(state) && state.protocol === 0)
+      ? 'unsettled'
+      : 'nothing-to-restore';
   }
   if (
     isObjectRecord(state) &&
@@ -879,7 +885,7 @@ export async function installArchive(context: Context): Promise<number> {
     );
   if (launcherState === 'nothing-to-restore')
     fail(
-      `the last update of the Station service in ${paths.installRoot} did not finish, and left no earlier data to put back. Start the service once so that it can finish: "${paths.launcher}" service start --base="${paths.stationHome}" ; then run this installer again. Nothing was changed`,
+      `the last update of the Station service in ${paths.installRoot} did not finish, and left no earlier data to put back. Start the service once so that it can finish, in PowerShell: & "${paths.launcher}" service start --base="${paths.stationHome}" ; then run this installer again. Nothing was changed`,
     );
   if (launcherState === 'unsettled')
     return refuseUnsettledUpdate(context, request, paths);

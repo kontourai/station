@@ -17,7 +17,8 @@
  * What makes a hold is that earlier copy. Without one no restore can happen,
  * so a record that is stale, damaged or about another home never blocks a
  * healthy Station: a manifest naming a removed install, a copied or moved
- * home, or an update that never made a backup is not a hold.
+ * home, or an update that never made a backup is not a hold. The exception is
+ * a record that says a choice is being applied: that moves the copy away.
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -33,6 +34,7 @@ import { lookupProcessBirthFingerprint } from './process-identity.mjs';
 import {
   installedVersionCanRecover,
   readServiceLauncherContext,
+  SERVICE_LAUNCHER_SETTLING,
   serviceUpdatePaths,
 } from './service-launcher-protocol.js';
 
@@ -56,8 +58,12 @@ export interface StationHomeUpdateHold {
   /**
    * `unreadable`: a backup is there, but not a record that explains it. The
    * launcher would sweep every other one, so a choice keeps them all.
+   *
+   * `settling`: a choice was applied, and Station stopped before it closed
+   * the record. The backup is with the kept copies already, and no launcher
+   * starts until the record is closed (`finishStationHomeUpdateChoice`).
    */
-  state: 'pending' | 'needs-operator' | 'unreadable';
+  state: 'pending' | 'needs-operator' | 'unreadable' | 'settling';
 }
 
 function realOrSelf(path: string): string {
@@ -140,8 +146,7 @@ function holdOf(
   service: { instance: string; installRoot: string },
 ): StationHomeUpdateHold | null {
   const backups = updateBackups(service.installRoot);
-  if (backups.length === 0) return null;
-  const { state: statePath } = serviceUpdatePaths(service.installRoot);
+  const { state: statePath, runtime } = serviceUpdatePaths(service.installRoot);
   const state = readJson(statePath);
   const update = isObjectRecord(state) ? state.update : undefined;
   if (
@@ -153,19 +158,26 @@ function holdOf(
     if (update.status !== 'pending' && update.status !== 'needs-operator')
       return null;
     const backupDir = backups.find((path) => basename(path) === update.id);
-    if (!backupDir) return null;
+    const settling =
+      !backupDir &&
+      isObjectRecord(state) &&
+      state.protocol === SERVICE_LAUNCHER_SETTLING &&
+      UPDATE_ID.test(update.id);
+    if (!backupDir && !settling) return null;
     const version = (value: unknown) =>
       typeof value === 'string' && VERSION.test(value) ? value : undefined;
     return {
       homeDir,
       ...service,
       updateId: update.id,
-      backupDir,
+      // Where it was: its name also names its kept copies.
+      backupDir: backupDir ?? join(runtime, 'update-backups', update.id),
       fromVersion: version(update.fromVersion),
       targetVersion: version(update.targetVersion),
-      state: update.status,
+      state: settling ? 'settling' : update.status,
     };
   }
+  if (backups.length === 0) return null;
   // A readable record with no update: the backup is a leftover.
   if (
     isObjectRecord(state) &&
@@ -328,15 +340,28 @@ export function describeStationHomeUpdateRecovery(
   hold: StationHomeUpdateHold,
 ): string {
   const command = stationHomeUpdateRecoverCommand(hold);
+  const aim =
+    hold.state === 'settling' ? 'finish it' : 'choose which data to use';
   return command
-    ? `To choose which data to use, run${process.platform === 'win32' ? ' in PowerShell' : ''}: ${command}`
-    : 'To choose which data to use, open the Station desktop app, or run the current Station installer: it switches nothing and prints the command to use';
+    ? `To ${aim}, run${process.platform === 'win32' ? ' in PowerShell' : ''}: ${command}`
+    : `To ${aim}, open the Station desktop app, or run the current Station installer: it switches nothing and prints the command to use`;
+}
+
+/** What happened, for every command that refuses because of it. */
+export function describeStationHomeUpdateState(
+  hold: StationHomeUpdateHold,
+): string {
+  return hold.state === 'settling'
+    ? 'Station stopped while it was finishing your choice about a failed update'
+    : "its last update didn't finish, and your earlier data wasn't put back";
 }
 
 /** One line that starts with the code, then what happened and what to do. */
 export function describeStationHomeUpdateHold(
   hold: StationHomeUpdateHold,
 ): string {
+  if (hold.state === 'settling')
+    return `${STATION_HOME_UPDATE_UNFINISHED}: ${describeStationHomeUpdateState(hold)}. Station is staying closed until that is done. ${describeStationHomeUpdateRecovery(hold)}`;
   const target = hold.targetVersion ? ` to Station ${hold.targetVersion}` : '';
   return (
     `${STATION_HOME_UPDATE_UNFINISHED}: The update${target} didn't finish, and your earlier data wasn't put back. ` +

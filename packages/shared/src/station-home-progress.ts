@@ -118,7 +118,8 @@ export function copyHomeFile(from: string, to: string): void {
     return;
   }
   try {
-    // At once, and without using space, where the file system can share it.
+    // At once, and without using space, where Node.js can ask the file system
+    // to share it: not on macOS, where this fails and the file is copied.
     copyFileSync(
       from,
       to,

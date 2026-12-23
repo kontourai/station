@@ -153,6 +153,42 @@
         "0f8fad5b-d9cb-469f-a165-70867728950e"
       ],
       "held": "needs-operator"
+    },
+    {
+      "name": "a choice being applied, the earlier copy not moved yet",
+      "state": "{\"protocol\": 0, \"activeVersion\": \"1.0.0\", \"settling\": \"current\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"needs-operator\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "needs-operator"
+    },
+    {
+      "name": "a choice being applied, the earlier copy moved",
+      "state": "{\"protocol\": 0, \"activeVersion\": \"1.0.0\", \"settling\": \"current\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"needs-operator\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": [],
+      "held": "settling"
+    },
+    {
+      "name": "the same, for an update that had not given up",
+      "state": "{\"protocol\": 0, \"activeVersion\": \"1.0.0\", \"settling\": \"current\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"pending\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": [],
+      "held": "settling"
+    },
+    {
+      "name": "the same, with only another update's copy left",
+      "state": "{\"protocol\": 0, \"activeVersion\": \"1.0.0\", \"settling\": \"current\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"needs-operator\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": ["7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+      "held": "settling"
+    },
+    {
+      "name": "a finished update in such a record",
+      "state": "{\"protocol\": 0, \"activeVersion\": \"1.0.0\", \"settling\": \"current\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"failed\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": [],
+      "held": null
+    },
+    {
+      "name": "such a record whose update has no proper id",
+      "state": "{\"protocol\": 0, \"activeVersion\": \"1.0.0\", \"settling\": \"current\", \"update\": {\"id\": \"../x\", \"status\": \"needs-operator\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": [],
+      "held": null
     }
   ]
 }

@@ -10580,7 +10580,7 @@ fn execute_registry_bridge_command(
 ) -> Result<Vec<u8>, RegistryBridgeFailure> {
     // A home can be of any size, so copying one is limited by the time without
     // a sign of progress, which arrives on stderr (station-home-progress.ts).
-    let reports_progress = operation == update_recovery::SETTLE_OPERATION;
+    let reports_progress = update_recovery::reports_progress(operation);
     if reports_progress {
         command.stderr(Stdio::piped());
     }
@@ -10623,8 +10623,8 @@ fn execute_registry_bridge_command(
             "profileLockIdentity" | "supervisorIdentity" | "ensureHomeSchemaAndIdentity"
         ) {
         Duration::from_secs(35)
-    } else if operation == update_recovery::SETTLE_OPERATION {
-        update_recovery::SETTLE_QUIET_LIMIT
+    } else if reports_progress {
+        update_recovery::QUIET_LIMIT
     } else {
         Duration::from_secs(10)
     };

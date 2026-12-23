@@ -59,6 +59,8 @@ export function describeUpdateChoiceProblem(
 export interface StationHomeUpdateChoiceText {
   title: string;
   summary: string;
+  /** Says what is in the folder with the kept copies, before its path. */
+  kept: string;
   choices: Record<
     StationHomeUpdateChoice,
     { heading: string; details: string[]; problem: string | null }
@@ -86,7 +88,52 @@ export function describeStationHomeUpdateChoices({
     describeMoment(earlier.from) === describeMoment(current.changedAt)
       ? 'medium'
       : 'short';
+  const kept = 'The other copy is kept in:';
+  if (hold.state === 'settling')
+    return {
+      kept: 'The copy from before the update should be in:',
+      title: "Your choice wasn't finished",
+      summary: `Station stopped while it was finishing your choice about the update${target}. The copy from before the update should be kept with your data, but it is damaged or gone. Station is staying closed until you decide.`,
+      choices: {
+        earlier: {
+          heading: 'Restore earlier data',
+          details: [],
+          problem: problem('earlier'),
+        },
+        current: {
+          heading: `Use current data: last changed ${describeMoment(current.changedAt)} (${describeBytes(current.bytes)})`,
+          details: [
+            'Station goes on with the data it has. Nothing in it changes.',
+          ],
+          problem: problem('current'),
+        },
+      },
+    };
+  if (current.isEarlierData)
+    return {
+      kept,
+      title: "An update didn't finish",
+      summary: `The update${target} didn't finish. Your earlier data is already back, but Station stopped before it could note that. Station is staying closed until you choose, so nothing gets overwritten.`,
+      choices: {
+        earlier: {
+          heading: `Restore earlier data${earlier ? `: from ${describeMoment(earlier.from)}, before the update (${describeBytes(earlier.bytes)})` : ''}`,
+          details: [
+            'It is already back, so this only finishes the update.',
+            "Anything added since then isn't in Station, but a copy is kept.",
+          ],
+          problem: problem('earlier'),
+        },
+        current: {
+          heading: 'Use current data: the same earlier data',
+          details: [
+            'Choosing this changes nothing in Station. Anything added since the update is only in the folder with the kept copies.',
+          ],
+          problem: problem('current'),
+        },
+      },
+    };
   return {
+    kept,
     title: "Your data hasn't been restored",
     summary: `The update${target} didn't finish, and your earlier data wasn't put back. Station is staying closed until you choose, so nothing gets overwritten.`,
     choices: {

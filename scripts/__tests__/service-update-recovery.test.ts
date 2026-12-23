@@ -13,6 +13,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -28,7 +29,10 @@ import {
   removeOwnedInstance,
 } from '../../packages/shared/src/instance-registry.js';
 import { lookupProcessBirthFingerprint } from '../../packages/shared/src/process-identity.mjs';
-import { writeServiceUpdateRequest } from '../../packages/shared/src/service-launcher-protocol.js';
+import {
+  serviceUpdatePaths,
+  writeServiceUpdateRequest,
+} from '../../packages/shared/src/service-launcher-protocol.js';
 import {
   keptHomeDataRoot,
   listKeptHomeData,
@@ -168,12 +172,21 @@ async function serviceRunsAgain(install: LauncherInstall) {
   );
 }
 
+/** Settles it; the copy that was not chosen has to be kept. */
+function settleAndKeep(
+  ...args: Parameters<typeof settleStationHomeUpdate>
+): string {
+  const { keptCopy } = settleStationHomeUpdate(...args);
+  if (keptCopy === null) throw new Error('nothing was kept');
+  return keptCopy;
+}
+
 describe('settling a failed update', () => {
   it('puts the earlier data back, keeps the rest, and no launcher undoes it', async () => {
     const { install, launcher, hold } = await gaveUp();
     workInOlderApp(install);
     await stop(launcher);
-    const { keptCopy } = settleStationHomeUpdate(hold, 'earlier');
+    const keptCopy = settleAndKeep(hold, 'earlier');
     expect(existsSync(mine(install))).toBe(false);
     expect(readFileSync(join(keptCopy, 'config', 'mine.json'), 'utf8')).toBe(
       '"my afternoon"',
@@ -196,7 +209,7 @@ describe('settling a failed update', () => {
     const { install, launcher, hold } = await gaveUp();
     workInOlderApp(install);
     await stop(launcher);
-    const { keptCopy } = settleStationHomeUpdate(hold, 'current');
+    const keptCopy = settleAndKeep(hold, 'current');
     await serviceRunsAgain(install);
     expect(readFileSync(mine(install), 'utf8')).toBe('"my afternoon"');
     expect(existsSync(join(keptCopy, 'home', 'config', 'app.json'))).toBe(true);
@@ -367,6 +380,89 @@ describe('a choice that a power cut stops halfway', () => {
     expect(readFileSync(mine(install), 'utf8')).toBe('"my afternoon"');
     await serviceRunsAgain(install);
   });
+});
+
+describe('a choice cut off before its last step', () => {
+  /** As a stop right before the record is closed leaves it. */
+  async function cutOff() {
+    const { install, launcher, hold } = await gaveUp();
+    workInOlderApp(install);
+    await stop(launcher);
+    const { state: path } = serviceUpdatePaths(install.installRoot);
+    const { update } = JSON.parse(readFileSync(path, 'utf8'));
+    settleStationHomeUpdate(hold, 'current');
+    writeFileSync(
+      path,
+      JSON.stringify({
+        protocol: 0,
+        settling: 'current',
+        activeVersion: '1.0.0',
+        update,
+      }),
+    );
+    expect(readStationHomeUpdateHold(install.home)?.state).toBe('settling');
+    const said = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const calls: string[] = [];
+    const recover = (...args: string[]) =>
+      runServiceRecover(args, install.home, {
+        stopService: async () => void calls.push('stop'),
+        startService: async () => void calls.push('start'),
+      });
+    const output = () => said.mock.calls.flat().join('\n');
+    const earlier = join(
+      keptHomeDataRoot(install.home),
+      hold.updateId,
+      'earlier',
+    );
+    return { install, recover, calls, output, earlier };
+  }
+
+  it('is finished by service recover, and the service starts', async () => {
+    const { install, recover, calls, output } = await cutOff();
+    await recover();
+    expect(output()).toContain('Finished what you chose before');
+    expect(calls).toEqual(['start']);
+    expect(process.exitCode).toBeUndefined();
+    expect(readState(install)?.update).toMatchObject({
+      status: 'failed',
+      reason: 'current-data-chosen',
+    });
+    await serviceRunsAgain(install);
+    expect(readFileSync(mine(install), 'utf8')).toBe('"my afternoon"');
+  });
+
+  it('says so when the other data is asked for afterwards', async () => {
+    const { install, recover } = await cutOff();
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await recover('--use=earlier');
+    expect(process.exitCode).toBe(1);
+    expect(said.mock.calls.flat().join()).toContain('was not applied');
+    expect(existsSync(mine(install))).toBe(true);
+  });
+
+  it.each(['damaged', 'gone'])(
+    'is left to a person when the earlier copy is %s',
+    async (what) => {
+      const { install, recover, calls, output, earlier } = await cutOff();
+      if (what === 'gone') rmSync(earlier, { recursive: true });
+      else writeFileSync(join(earlier, 'home', 'config', 'app.json'), 'x');
+      const { state: path } = serviceUpdatePaths(install.installRoot);
+      const record = readFileSync(path, 'utf8');
+      await recover();
+      expect(process.exitCode).toBe(1);
+      expect(output()).toContain('it is damaged or gone');
+      expect(output()).toContain('--use=current');
+      expect(output()).not.toContain('--use=earlier');
+      expect(readFileSync(path, 'utf8')).toBe(record);
+      expect(readStationHomeUpdateHold(install.home)).not.toBeNull();
+      await expect(recover('--use=earlier')).rejects.toThrow('cannot be read');
+      expect(calls).toEqual([]);
+      await recover('--use=current');
+      expect(calls).toEqual(['stop', 'start']);
+      await serviceRunsAgain(install);
+      expect(readFileSync(mine(install), 'utf8')).toBe('"my afternoon"');
+    },
+  );
 });
 
 describe('a launcher that starts again while its update is unfinished', () => {

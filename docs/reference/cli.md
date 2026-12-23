@@ -3240,7 +3240,8 @@ running launcher service: it stages the version, asks the service to switch,
 and reports the outcome. When that install's last update did not finish, it
 unpacks the new version, switches nothing, and prints that version's own
 `service recover` command, because the installed version may be too old to have
-it. Run this installer again afterwards.
+it. It does the same when that install's update record is gone but a backup is
+there. Run this installer again afterwards.
 
 The launcher file is copied at `station service install`, and an update runs
 under the launcher and restore that were installed before it. So the first
@@ -3273,9 +3274,15 @@ manager, applies the choice, says where the other copy is, and starts the
 service again. While the update is still running it only says so.
 `--json` prints the choices as JSON.
 
-An unreadable launcher record holds the home only while a backup is still
-there. The same two choices settle it, and the damaged record is kept beside
-the data.
+If Station stops while it applies a choice, run `service recover` again. When
+only the last step was missing, it finishes the choice that was made, without
+`--use`; `service start`, `service install` and the desktop app do the same.
+When the copy from before the update is damaged or gone by then, nothing is
+finished until you say so with `--use=current`.
+
+A launcher record that is unreadable or missing holds the home only while a
+backup is still there. The launcher then starts nothing and deletes nothing.
+The same two choices settle it, and a damaged record is kept beside the data.
 
 Station never deletes a kept copy itself. Copies are in
 `<home>/service/kept-data/<update id>/`, readable only by your account:

@@ -22,9 +22,13 @@ import { readServiceUpdateProgress } from '@kontourai/station-shared/service-lau
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import {
   describeStationHomeUpdateRecovery,
+  describeStationHomeUpdateState,
   readStationHomeUpdateHold,
 } from '@kontourai/station-shared/station-home-update-hold';
-import { updateLauncherIsRunning } from '@kontourai/station-shared/station-home-update-settle';
+import {
+  finishStationHomeUpdateChoiceWhenReleased,
+  updateLauncherIsRunning,
+} from '@kontourai/station-shared/station-home-update-settle';
 import {
   CWD,
   DEFAULT_INSTANCE_ID,
@@ -1508,11 +1512,13 @@ function createServiceInstancePlatformAdapter(input: {
  * without asking, and one from an earlier version deletes what is there. An
  * update that is still running is left to it.
  */
-function assertUpdateIsSettled(
+async function assertUpdateIsSettled(
   action: 'install' | 'start',
   instanceId: string,
   homeDir: string,
-): void {
+): Promise<void> {
+  // A choice that only has to be closed is; no launcher starts before that.
+  await finishStationHomeUpdateChoiceWhenReleased(homeDir);
   const hold = readStationHomeUpdateHold(homeDir);
   if (
     !hold ||
@@ -1520,7 +1526,7 @@ function assertUpdateIsSettled(
   )
     return;
   throw new Error(
-    `Refusing to ${action} Station user service ${instanceId}: its last update didn't finish, and your earlier data wasn't put back. Station stays closed so nothing gets overwritten. ${describeStationHomeUpdateRecovery(hold)}`,
+    `Refusing to ${action} Station user service ${instanceId}: ${describeStationHomeUpdateState(hold)}. Station stays closed so nothing gets overwritten. ${describeStationHomeUpdateRecovery(hold)}`,
   );
 }
 
@@ -1613,7 +1619,7 @@ export async function runServiceCommand(
   }
 
   if (action === 'install') {
-    assertUpdateIsSettled('install', instanceId, lifecycle.baseDir);
+    await assertUpdateIsSettled('install', instanceId, lifecycle.baseDir);
     assertSupportedNodeVersion();
     assertInstallDoesNotBorrowDevHome(instanceId, lifecycle);
     // Establish the home identity FIRST, while the home is still fresh — before
@@ -2059,7 +2065,7 @@ export async function runServiceCommand(
     const unsettled = readStationHomeUpdateHold(lifecycle.baseDir);
     if (unsettled)
       throw new Error(
-        `Refusing to uninstall Station user service ${instanceId}: its last update didn't finish, and removing the service would let Station open data that may be incomplete. ${describeStationHomeUpdateRecovery(unsettled)}. Then uninstall it.`,
+        `Refusing to uninstall Station user service ${instanceId}: ${describeStationHomeUpdateState(unsettled)}, and removing the service would let Station open data that may be incomplete. ${describeStationHomeUpdateRecovery(unsettled)}. Then uninstall it.`,
       );
     const target = existing ?? registration;
     // A unit with no manifest in this home is still an installed service.
@@ -2097,7 +2103,7 @@ export async function runServiceCommand(
   let observed: InstanceState | undefined;
   if (action === 'start' || action === 'stop') {
     if (action === 'start')
-      assertUpdateIsSettled(
+      await assertUpdateIsSettled(
         'start',
         instanceId,
         staleManifest?.unitHome ?? lifecycle.baseDir,

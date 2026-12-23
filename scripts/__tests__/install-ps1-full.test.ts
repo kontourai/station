@@ -9,6 +9,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   symlinkSync,
   unlinkSync,
   utimesSync,
@@ -980,7 +981,21 @@ describe('install.ps1 installer core: a launcher service in the update path (#26
     // Taken long before the process that has this id now was started.
     utimesSync(lock, new Date(0), new Date(0));
     expect(run().stderr).toContain('left no earlier data to put back');
-    mkdirSync(join(runtime, 'update-backups', UPDATE_ID), { recursive: true });
+    const backup = join(runtime, 'update-backups', UPDATE_ID);
+    mkdirSync(backup, { recursive: true });
+    expect(run().stderr).toContain('service recover --base=');
+    // The record is gone, but not the earlier copy.
+    rmSync(join(runtime, 'service-state.json'));
+    expect(run().stderr).toContain('service recover --base=');
+    // A choice that was cut off right before its last step.
+    rmSync(backup, { recursive: true });
+    writeFileSync(
+      join(runtime, 'service-state.json'),
+      JSON.stringify({
+        protocol: 0,
+        update: { id: UPDATE_ID, status: 'pending' },
+      }),
+    );
     expect(run().stderr).toContain('service recover --base=');
   });
 

@@ -1205,6 +1205,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/service-update-admission.test.ts',
   // Settles a failed update against the real launcher, as service-launcher.test.
   'scripts/__tests__/service-update-recovery.test.ts',
+  // Stops applying a choice at every change to the disk, one short child each,
+  // and starts the real launcher on what is left; no wall-clock assertion.
+  'scripts/__tests__/service-update-interruptions.test.ts',
   // #2675 D: installs two fixture archives with the real install.sh and runs
   // the real launcher, whose child stages with install.sh again.
   'scripts/__tests__/service-launcher-e2e.test.ts',

@@ -16,6 +16,7 @@ import {
   copyFileSync,
   existsSync,
   linkSync,
+  mkdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -47,12 +48,15 @@ import {
   updateBackups,
 } from './station-home-update-hold.js';
 import {
+  findKeptEarlierCopy,
   inspectStationHomeUpdateCopies,
   keepCurrentStationHomeData,
   keepEarlierStationHomeData,
   keepRestoredBackup,
+  measureStationHomeState,
   restoreStationHomeUpdateBackup,
   type StationHomeUpdateCopies,
+  stationHomeDataFormat,
 } from './station-home-update-restore.js';
 
 export type StationHomeUpdateChoice = 'earlier' | 'current';
@@ -86,6 +90,24 @@ export function readStationHomeUpdateChoices(
   hold: StationHomeUpdateHold,
   openedBy: 'this-station' | 'service',
 ): StationHomeUpdateChoices {
+  const keptDir = keptHomeDataDirectory(hold.homeDir, hold.backupDir);
+  if (hold.state === 'settling')
+    // Decided already; what is asked is only whether to go on without the
+    // earlier copy, which is damaged or gone. That needs nothing.
+    return {
+      hold,
+      keptDir,
+      earlier: null,
+      current: {
+        ...measureStationHomeState(hold.homeDir),
+        homeSchemaVersion: stationHomeDataFormat(hold.homeDir),
+        missing: { files: 0, bytes: 0 },
+        partlyKeptAside: false,
+        isEarlierData: false,
+      },
+      problems: { earlier: 'earlier-unreadable' },
+      missingBytes: { earlier: 0, current: 0 },
+    };
   const copies = inspectStationHomeUpdateCopies(hold.homeDir, hold.backupDir);
   const problems: StationHomeUpdateChoices['problems'] = {};
   if (!copies.earlier) problems.earlier = 'earlier-unreadable';
@@ -104,7 +126,7 @@ export function readStationHomeUpdateChoices(
     ...copies,
     hold,
     problems,
-    keptDir: keptHomeDataDirectory(hold.homeDir, hold.backupDir),
+    keptDir,
   };
 }
 
@@ -247,69 +269,107 @@ function currentVersion(installRoot: string): string {
   return basename(current);
 }
 
-/** Closes the launcher's record in a form every launcher accepts. */
+/**
+ * Closes the launcher's record in a form every launcher accepts. The last
+ * step: whatever stops before it leaves a record no launcher acts on, and
+ * `finishStationHomeUpdateChoice` comes here again.
+ */
 function closeLauncherRecord(
   hold: StationHomeUpdateHold,
   choice: StationHomeUpdateChoice,
-  keptDir: string,
 ): void {
+  // Launchers from before this one delete every backup the record does not
+  // name. Usually there is none.
+  const others = updateBackups(hold.installRoot).filter(
+    (path) => path !== hold.backupDir,
+  );
+  for (const other of others) keepEarlierStationHomeData(hold.homeDir, other);
   const { state: path } = serviceUpdatePaths(hold.installRoot);
-  let state: unknown;
-  try {
-    state = JSON.parse(readFileSync(path, 'utf8'));
-  } catch {
-    // Damaged: kept beside the data, and replaced by one that can be read.
-    if (existsSync(path))
-      copyFileSync(path, join(keptDir, 'service-state.damaged.json'));
-  }
-  const update = isObjectRecord(state) ? state.update : undefined;
-  if (
-    !isObjectRecord(state) ||
-    !isObjectRecord(update) ||
-    hold.state === 'unreadable'
-  ) {
+  const { settling: _settling, ...state } = readLauncherRecord(path);
+  const update = state.update;
+  if (!isObjectRecord(update) || !hold.fromVersion || !hold.targetVersion) {
     writeJsonDurably(path, {
       protocol: SERVICE_LAUNCHER_PROTOCOL,
       activeVersion: currentVersion(hold.installRoot),
     });
+    others.forEach(removeSpareBackup);
     return;
   }
   writeJsonDurably(path, {
     ...state,
     protocol: SERVICE_LAUNCHER_PROTOCOL,
-    activeVersion: update.fromVersion,
+    activeVersion: hold.fromVersion,
     update: {
       id: update.id,
-      fromVersion: update.fromVersion,
-      targetVersion: update.targetVersion,
+      fromVersion: hold.fromVersion,
+      targetVersion: hold.targetVersion,
       ...(typeof update.requestId === 'string'
         ? { requestId: update.requestId }
         : {}),
       status: choice === 'earlier' ? 'rolled-back' : 'failed',
       reason:
         choice === 'earlier' ? 'earlier-data-chosen' : 'current-data-chosen',
-      attempts: update.attempts,
+      attempts: Number.isInteger(update.attempts) ? update.attempts : 0,
       finishedAt: new Date().toISOString(),
     },
   });
+  others.forEach(removeSpareBackup);
+}
+
+/** One whose every byte is kept with the home, or in it; on another volume it
+ * was copied there. The update is settled, so failing to is no failure. */
+function removeSpareBackup(backupDir: string): void {
+  try {
+    rmSync(backupDir, { recursive: true, force: true });
+  } catch (error) {
+    console.error(`could not remove ${backupDir}: ${(error as Error).message}`);
+  }
+}
+
+function readLauncherRecord(path: string): Record<string, unknown> {
+  const state: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!isObjectRecord(state)) throw new Error(`${path} is not a record`);
+  return state;
 }
 
 /**
  * Writes the launcher's record in a form that no launcher acts on, for as
  * long as the person's data is in two places. One that starts then, say after
  * a power cut, would run its restore, and an earlier version's deletes what
- * it finds in the home. Everything else in the record stays readable, so the
- * home stays held. Returns how to put it back.
+ * it finds in the home. The record still names the update, and now the choice
+ * too, so the home stays held until that is finished. Returns how to put it
+ * back.
  */
-function parkLauncherRecord(hold: StationHomeUpdateHold): () => void {
-  // Already one that launchers refuse.
-  if (hold.state === 'unreadable') return () => undefined;
+function parkLauncherRecord(
+  hold: StationHomeUpdateHold,
+  choice: StationHomeUpdateChoice,
+): () => void {
   const { state: path } = serviceUpdatePaths(hold.installRoot);
-  const state: unknown = JSON.parse(readFileSync(path, 'utf8'));
-  if (!isObjectRecord(state)) throw new Error(`${path} is not a record`);
-  writeJsonDurably(path, { ...state, protocol: SERVICE_LAUNCHER_SETTLING });
+  const park = (state: Record<string, unknown>) =>
+    writeJsonDurably(path, {
+      ...state,
+      protocol: SERVICE_LAUNCHER_SETTLING,
+      settling: choice,
+    });
+  if (hold.state === 'unreadable') {
+    // A record that nobody can read is kept beside the data. The one written
+    // in its place is as good while nothing is decided, so it can stay.
+    const keptDir = keptHomeDataDirectory(hold.homeDir, hold.backupDir);
+    mkdirSync(keptDir, { recursive: true, mode: 0o700 });
+    if (existsSync(path))
+      copyFileSync(path, join(keptDir, 'service-state.damaged.json'));
+    park({
+      activeVersion: currentVersion(hold.installRoot),
+      update: { id: hold.updateId, status: 'needs-operator' },
+    });
+    return () => undefined;
+  }
+  const state = readLauncherRecord(path);
+  park(state);
+  if (!hold.fromVersion || !hold.targetVersion) return () => undefined;
+  const { settling: _settling, ...before } = state;
   return () =>
-    writeJsonDurably(path, { ...state, protocol: SERVICE_LAUNCHER_PROTOCOL });
+    writeJsonDurably(path, { ...before, protocol: SERVICE_LAUNCHER_PROTOCOL });
 }
 
 /** The person's data may be in two places: a restore stopped partway. */
@@ -326,35 +386,83 @@ function dataIsSplit(hold: StationHomeUpdateHold): boolean {
 
 /**
  * Applies the choice. The caller has stopped the service through its service
- * manager. Returns where the copy that was not chosen is kept.
+ * manager. Returns where the copy that was not chosen is kept; null when it
+ * is damaged or gone, and the person went on without it.
  */
 export function settleStationHomeUpdate(
   hold: StationHomeUpdateHold,
   choice: StationHomeUpdateChoice,
-): { keptCopy: string } {
+): { keptCopy: string | null } {
   const release = acquireLauncherLock(hold.installRoot);
   try {
-    if (readStationHomeUpdateHold(hold.homeDir)?.updateId !== hold.updateId)
+    const now = readStationHomeUpdateHold(hold.homeDir);
+    if (now?.updateId !== hold.updateId)
       throw new StationHomeUpdateAlreadySettledError();
-    let keptCopy: string;
-    const unpark = parkLauncherRecord(hold);
+    if (now.state === 'settling') {
+      if (choice === 'earlier')
+        throw new Error('the earlier copy is damaged or gone');
+      closeLauncherRecord(now, recordedChoice(now));
+      return { keptCopy: null };
+    }
+    let applied: { keptCopy: string; backupIsSpare: boolean };
+    const unpark = parkLauncherRecord(now, choice);
     try {
-      keptCopy = applyChoice(hold, choice);
+      applied = applyChoice(now, choice);
     } catch (error) {
-      if (!dataIsSplit(hold)) unpark();
+      if (!dataIsSplit(now)) unpark();
       throw error;
     }
-    // The launcher sweeps every backup its record does not name.
-    if (hold.state === 'unreadable')
-      for (const other of updateBackups(hold.installRoot))
-        if (other !== hold.backupDir)
-          keepEarlierStationHomeData(hold.homeDir, other);
-    closeLauncherRecord(
+    closeLauncherRecord(now, choice);
+    if (applied.backupIsSpare) removeSpareBackup(now.backupDir);
+    return { keptCopy: applied.keptCopy };
+  } finally {
+    release();
+  }
+}
+
+/** The choice that was being applied when the record was parked. */
+function recordedChoice(hold: StationHomeUpdateHold): StationHomeUpdateChoice {
+  const { state } = serviceUpdatePaths(hold.installRoot);
+  return readLauncherRecord(state).settling === 'earlier'
+    ? 'earlier'
+    : 'current';
+}
+
+export interface FinishedStationHomeUpdateChoice {
+  hold: StationHomeUpdateHold;
+  choice: StationHomeUpdateChoice;
+  keptCopy: string;
+  /** The service's version can read the format of the data. */
+  serviceCanUseIt: boolean;
+}
+
+/**
+ * Closes a choice whose data is all in place, but whose record is not closed:
+ * Station stopped right before that. Only when the earlier copy is kept
+ * whole. Otherwise it changes nothing, the home stays held, and a person is
+ * shown what there is. Null when there was nothing to finish.
+ */
+function finishStationHomeUpdateChoice(
+  homeDir: string,
+): FinishedStationHomeUpdateChoice | null {
+  const found = readStationHomeUpdateHold(homeDir);
+  if (found?.state !== 'settling') return null;
+  const release = acquireLauncherLock(found.installRoot);
+  try {
+    const hold = readStationHomeUpdateHold(homeDir);
+    if (hold?.state !== 'settling' || hold.updateId !== found.updateId)
+      return null;
+    const earlier = findKeptEarlierCopy(hold.homeDir, hold.backupDir);
+    if (!earlier) return null;
+    const choice = recordedChoice(hold);
+    closeLauncherRecord(hold, choice);
+    return {
       hold,
       choice,
-      keptHomeDataDirectory(hold.homeDir, hold.backupDir),
-    );
-    return { keptCopy };
+      keptCopy: earlier.path,
+      serviceCanUseIt:
+        (stationHomeDataFormat(hold.homeDir) ?? 0) <= earlier.homeSchemaVersion,
+    };
   } finally {
     release();
   }
@@ -363,27 +471,43 @@ export function settleStationHomeUpdate(
 function applyChoice(
   hold: StationHomeUpdateHold,
   choice: StationHomeUpdateChoice,
-): string {
-  if (choice === 'current') return keepCurrentStationHomeData(hold);
+): { keptCopy: string; backupIsSpare: boolean } {
+  if (choice === 'current')
+    return { keptCopy: keepCurrentStationHomeData(hold), backupIsSpare: true };
   const { replacedDir, wholeBackup } = restoreStationHomeUpdateBackup({
     homeDir: hold.homeDir,
     backupDir: hold.backupDir,
     chosenByPerson: true,
   });
-  if (!wholeBackup) keepRestoredBackup(hold.homeDir, hold.backupDir);
-  return replacedDir;
+  return {
+    keptCopy: replacedDir,
+    backupIsSpare:
+      wholeBackup || keepRestoredBackup(hold.homeDir, hold.backupDir),
+  };
 }
 
 /** The same, once a service that was just stopped has let go of the update. */
 export async function settleStationHomeUpdateWhenReleased(
   hold: StationHomeUpdateHold,
   choice: StationHomeUpdateChoice,
-  timeoutMs = 30_000,
-): Promise<{ keptCopy: string }> {
+  timeoutMs?: number,
+): Promise<{ keptCopy: string | null }> {
+  return whenReleased(() => settleStationHomeUpdate(hold, choice), timeoutMs);
+}
+
+/** The same: a launcher holds the lock also while it refuses to start. */
+export async function finishStationHomeUpdateChoiceWhenReleased(
+  homeDir: string,
+  timeoutMs?: number,
+): Promise<FinishedStationHomeUpdateChoice | null> {
+  return whenReleased(() => finishStationHomeUpdateChoice(homeDir), timeoutMs);
+}
+
+async function whenReleased<T>(act: () => T, timeoutMs = 30_000): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     try {
-      return settleStationHomeUpdate(hold, choice);
+      return act();
     } catch (error) {
       if (
         !(error instanceof StationUpdateLauncherBusyError) ||

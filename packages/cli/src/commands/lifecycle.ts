@@ -125,6 +125,7 @@ import {
 import { describeBytes } from '@kontourai/station-shared/station-home-update-copy';
 import {
   describeStationHomeUpdateRecovery,
+  describeStationHomeUpdateState,
   readStationHomeUpdateHold,
 } from '@kontourai/station-shared/station-home-update-hold';
 import {
@@ -6457,7 +6458,7 @@ function assertUpdateSettledBefore(
   const hold = readStationHomeUpdateHold(projectHome);
   if (hold)
     throw new Error(
-      `Cannot ${operation} Station home '${projectHome}': its last update didn't finish, and your earlier data wasn't put back. ${describeStationHomeUpdateRecovery(hold)}. Nothing was changed.`,
+      `Cannot ${operation} Station home '${projectHome}': ${describeStationHomeUpdateState(hold)}. ${describeStationHomeUpdateRecovery(hold)}. Nothing was changed.`,
     );
 }
 

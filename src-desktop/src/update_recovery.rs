@@ -18,10 +18,18 @@ use tauri_plugin_dialog::{
 
 pub(crate) const UNSETTLED: &str =
     "An update did not finish, and the earlier data was not put back.";
-pub(crate) const SETTLE_OPERATION: &str = "settleUpdate";
+const READ_OPERATION: &str = "readUpdateChoices";
+const SETTLE_OPERATION: &str = "settleUpdate";
+
+/// Both go through the whole home: reading compares a half-finished restore
+/// with the earlier copy, byte by byte.
+pub(crate) fn reports_progress(operation: &str) -> bool {
+    [READ_OPERATION, SETTLE_OPERATION].contains(&operation)
+}
+
 /// Without a sign of progress, as in the launcher (`homeSnapshotTimeoutMs`),
 /// and more than stopping and starting its service takes.
-pub(crate) const SETTLE_QUIET_LIMIT: Duration = Duration::from_secs(30 * 60);
+pub(crate) const QUIET_LIMIT: Duration = Duration::from_secs(30 * 60);
 
 const RESTORE_EARLIER: &str = "Restore earlier data…";
 const USE_CURRENT: &str = "Use current data…";
@@ -75,6 +83,7 @@ struct ChoiceTexts {
 struct Offer {
     id: String,
     kept_dir: String,
+    kept: String,
     title: String,
     summary: String,
     choices: ChoiceTexts,
@@ -126,9 +135,10 @@ impl Offer {
             .chain(letters)
             .collect();
         format!(
-            "{}\n{}\n\nThe other copy is kept in:\n{}",
+            "{}\n{}\n\n{}\n{}",
             which,
             text.details.join(" "),
+            self.kept,
             self.kept_dir
         )
     }
@@ -159,13 +169,33 @@ fn chosen(result: &MessageDialogResult, available: &[Choice]) -> Option<Choice> 
         .find(|choice| choice.button() == label)
 }
 
-fn read_offer(resource_dir: &PathBuf, home: &PathBuf) -> Result<Offer, RegistryBridgeFailure> {
+/// The bridge's reply when nothing is left to decide: the choice was made
+/// before, and is finished now, or someone else settled the update.
+#[derive(Deserialize)]
+struct Settled {
+    settled: bool,
+}
+
+/// `None` when nothing is left to decide.
+fn read_offer(
+    resource_dir: &PathBuf,
+    home: &PathBuf,
+) -> Result<Option<Offer>, RegistryBridgeFailure> {
     let output = invoke_registry_bridge(
         resource_dir,
-        "readUpdateChoices",
+        READ_OPERATION,
         serde_json::json!({ "home": home }),
     )?;
-    serde_json::from_slice(&output).map_err(|_| RegistryBridgeFailure::Protocol)
+    parse_offer(&output)
+}
+
+fn parse_offer(output: &[u8]) -> Result<Option<Offer>, RegistryBridgeFailure> {
+    if serde_json::from_slice::<Settled>(output).is_ok_and(|reply| reply.settled) {
+        return Ok(None);
+    }
+    serde_json::from_slice(output)
+        .map(Some)
+        .map_err(|_| RegistryBridgeFailure::Protocol)
 }
 
 /// Shows the choice. Never blocks the main thread: setup runs on it, and the
@@ -178,10 +208,9 @@ pub(crate) fn offer(app: &AppHandle, resource_dir: PathBuf, home: PathBuf) {
 fn ask(app: AppHandle, resource_dir: PathBuf, home: PathBuf, failure: Option<&'static str>) {
     tauri::async_runtime::spawn_blocking(move || {
         let offer = match read_offer(&resource_dir, &home) {
-            Ok(offer) => offer,
+            Ok(Some(offer)) => offer,
+            Ok(None) => app.restart(),
             Err(error) => {
-                // Settled meanwhile (another window, or the service), or
-                // unreadable: opening Station again finds out which.
                 log::error!("could not read the unfinished update: {error:?}");
                 let handle = app.clone();
                 app.dialog()
@@ -260,6 +289,7 @@ mod tests {
             "ok": true,
             "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
             "keptDir": "/home/instances/stable/service/kept-data/0f8fad5b",
+            "kept": "The other copy is kept in:",
             "title": "Your data hasn't been restored",
             "summary": "The update to Station 1.1.0 didn't finish.",
             "choices": {
@@ -306,6 +336,38 @@ mod tests {
             buttons(&[]),
             MessageDialogButtons::OkCustom(only) if only == QUIT
         ));
+    }
+
+    #[test]
+    fn nothing_left_to_decide_is_not_a_failure() {
+        assert!(matches!(
+            parse_offer(br#"{"ok":true,"settled":true}"#),
+            Ok(None)
+        ));
+        assert!(parse_offer(br#"{"ok":true}"#).is_err());
+    }
+
+    /// 11 seconds: past the ordinary limit of the bridge.
+    #[cfg(unix)]
+    #[test]
+    fn reading_the_choices_may_take_as_long_as_it_progresses() {
+        let slow = || {
+            let mut command = std::process::Command::new("/bin/sh");
+            command
+                .args([
+                    "-c",
+                    r#"cat >/dev/null; sleep 11; printf '{"ok":true,"settled":true}'"#,
+                ])
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null());
+            command
+        };
+        let run = |operation| {
+            crate::execute_registry_bridge_command(slow(), operation, serde_json::json!({}))
+        };
+        assert!(run(READ_OPERATION).is_ok());
+        assert!(matches!(run("read"), Err(RegistryBridgeFailure::Timeout)));
     }
 
     #[test]

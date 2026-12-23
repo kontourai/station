@@ -1130,8 +1130,27 @@ class Launcher {
 
   async recover() {
     recoverCurrent(this.installRoot);
-    let state = readServiceState(this.installRoot);
+    let state;
+    try {
+      state = readServiceState(this.installRoot);
+    } catch (error) {
+      // A person's choice that was cut off (protocol 0), or a record that no
+      // longer says what the copy that is there is for.
+      const settling = /"protocol":\s*0\b/.test(
+        readFileSync(statePaths(this.installRoot).state, 'utf8'),
+      );
+      if (!settling && this.completedBackups().length === 0) throw error;
+      throw new Error(
+        `${error.message}, and nothing was started or deleted. To see which copies of your data there are and settle it, run: ${recoverCommand(this.installRoot, this.home)}`,
+      );
+    }
     if (!state) {
+      // Its record is gone, so nothing says whether the home holds what a
+      // trial or half a restore left. A person decides.
+      if (this.completedBackups().length > 0)
+        throw new Error(
+          `${statePaths(this.installRoot).backups} holds a copy of ${this.home} from before an update, and no record says how that update ended. Nothing was started or deleted. To choose which data to use, run: ${recoverCommand(this.installRoot, this.home)}`,
+        );
       state = {
         protocol: LAUNCHER_PROTOCOL,
         activeVersion: versionFromCurrent(this.installRoot),
@@ -1140,11 +1159,12 @@ class Launcher {
     }
     this.state = state;
     const update = state.update;
-    this.sweepBackups(
-      update?.status === 'pending' || update?.status === 'needs-operator'
-        ? update.id
-        : null,
-    );
+    this.sweepStagedBackups();
+    for (const name of this.completedBackups())
+      if (name !== update?.id)
+        log(
+          `left ${join(statePaths(this.installRoot).backups, name)} alone: no record says what it is`,
+        );
     if (update?.status === 'needs-operator') {
       // Each start is one more try: the operator's way to retry once the
       // cause is fixed, and also any restart the operator did not ask for (a
@@ -1188,24 +1208,29 @@ class Launcher {
     return join(statePaths(this.installRoot).backups, update.id);
   }
 
-  /**
-   * Removes everything in update-backups but the unfinished update's backup
-   * (#2675 D review F6): a backup's staging copy
-   * (`.<id>.<pid>.<uuid>.tmp`) that a killed launcher or a service manager's
-   * SIGKILL left mid-copy, and backups no update names any more. Only the
-   * launcher, which holds the lock, and its update-home child write there,
-   * and neither runs yet.
-   */
-  sweepBackups(keep) {
-    const { backups } = statePaths(this.installRoot);
-    let names;
+  backupNames() {
     try {
-      names = readdirSync(backups);
+      return readdirSync(statePaths(this.installRoot).backups);
     } catch {
-      return;
+      return [];
     }
-    for (const name of names) {
-      if (name === keep) continue;
+  }
+
+  completedBackups() {
+    return this.backupNames().filter((name) => /^[0-9a-f-]{36}$/.test(name));
+  }
+
+  /**
+   * Removes the staging copy of a backup (`.<id>.<pid>.<uuid>.tmp`) that a
+   * killed launcher or a service manager's SIGKILL left mid-copy (#2675 D
+   * review F6). Only the launcher, which holds the lock, and its update-home
+   * child write there, and neither runs yet. A completed backup may be the
+   * only good copy of the home, so only the update that made it removes it.
+   */
+  sweepStagedBackups() {
+    const { backups } = statePaths(this.installRoot);
+    for (const name of this.backupNames()) {
+      if (!name.startsWith('.')) continue;
       try {
         rmSync(join(backups, name), { recursive: true, force: true });
       } catch (error) {

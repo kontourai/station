@@ -58,7 +58,8 @@ fn unsettled_service(home: &Path, manifest: &Path) -> Option<UnsettledUpdate> {
     let runtime = install_root.join("runtime");
     // Without an earlier copy there is nothing a restart could put back.
     let backups: Vec<String> = std::fs::read_dir(runtime.join("update-backups"))
-        .ok()?
+        .into_iter()
+        .flatten()
         .filter_map(|entry| {
             let entry = entry.ok()?;
             let is_directory = entry.file_type().ok()?.is_dir();
@@ -66,20 +67,28 @@ fn unsettled_service(home: &Path, manifest: &Path) -> Option<UnsettledUpdate> {
             (is_directory && is_update_id(&name)).then_some(name)
         })
         .collect();
-    if backups.is_empty() {
-        return None;
-    }
     let state = read_json(&runtime.join("service-state.json"));
     let record = state.as_ref().and_then(Value::as_object);
     let update = record.and_then(|record| record.get("update"));
     let field = |key: &str| update.and_then(|update| update.get(key)?.as_str());
     let pending = match (field("id"), field("status")) {
         (Some(id), Some(status)) => match status {
-            _ if !backups.iter().any(|backup| backup == id) => return None,
+            "pending" | "needs-operator" if !backups.iter().any(|backup| backup == id) => {
+                // A choice was applied up to its last step: the copy is with
+                // the kept ones, and only the record has to be closed.
+                let settling = record
+                    .and_then(|record| record.get("protocol")?.as_f64())
+                    .is_some_and(|protocol| protocol == 0.0);
+                if !settling || !is_update_id(id) {
+                    return None;
+                }
+                false
+            }
             "pending" => true,
             "needs-operator" => false,
             _ => return None,
         },
+        _ if backups.is_empty() => return None,
         // A launcher record that names no update: the copy is a leftover.
         _ if update.is_none() && record.is_some_and(|record| record.contains_key("protocol")) => {
             return None

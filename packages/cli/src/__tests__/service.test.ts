@@ -16,6 +16,8 @@ import {
   upsertInstance,
 } from '@kontourai/station-shared/instance-registry';
 import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
+import { createStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-archive';
+import { keptHomeDataDirectory } from '@kontourai/station-shared/station-home-kept-data';
 import {
   ensureStationHomeSchemaSync,
   STATION_HOME_SCHEMA_FILE,
@@ -2711,15 +2713,16 @@ describe('station service dispatch', () => {
       platform: 'darwin',
       run: vi.fn(() => ({ status: 0, stdout: '/usr/bin:/bin\n' })),
     });
-    await Promise.resolve();
+    await vi.waitFor(() =>
+      expect(buildApplication).toHaveBeenCalledWith({
+        baseDir,
+        instanceName: 'service-test',
+        serverPort: 3242,
+        uiPort: 5274,
+      }),
+    );
 
     expect(installLaunchd).not.toHaveBeenCalled();
-    expect(buildApplication).toHaveBeenCalledWith({
-      baseDir,
-      instanceName: 'service-test',
-      serverPort: 3242,
-      uiPort: 5274,
-    });
 
     releaseBuild?.();
     await install;
@@ -3159,6 +3162,48 @@ describe('station service dispatch', () => {
       installed: true,
     });
   });
+
+  test.each(['start', 'install'])(
+    'closes a choice that was cut off before its last step, then goes on to %s',
+    async (action) => {
+      const { runServiceCommand } = await import('../commands/service.js');
+      const baseDir = join(makeTempDir('station-service-test-'), 'home');
+      ensureStationHomeSchemaSync(baseDir);
+      const installRoot = makeTempDir('station-service-install-');
+      const registration = {
+        darwin: launchdRegistration,
+        win32: windowsRegistration,
+      }[process.platform as string];
+      const backup = leaveUpdateUnfinished(
+        baseDir,
+        installRoot,
+        (registration ?? systemdRegistration)('service-test'),
+      );
+      nodeFs.rmSync(backup, { recursive: true });
+      createStationHomeUpdateBackup({ homeDir: baseDir, backupDir: backup });
+      const kept = keptHomeDataDirectory(baseDir, backup);
+      nodeFs.mkdirSync(kept, { recursive: true, mode: 0o700 });
+      nodeFs.renameSync(backup, join(kept, 'earlier'));
+      const path = join(installRoot, 'runtime', 'service-state.json');
+      const record = () => JSON.parse(readFileSync(path, 'utf8'));
+      nodeFs.writeFileSync(
+        path,
+        JSON.stringify({ ...record(), protocol: 0, settling: 'current' }),
+      );
+      // What it does next is up to the mocked service manager.
+      const refusal = await runServiceCommand([action], lifecycle(baseDir), {
+        platform: process.platform,
+      }).then(
+        () => '',
+        (error) => String(error),
+      );
+      expect(refusal).not.toContain('Refusing to');
+      expect(record()).toMatchObject({
+        protocol: 1,
+        update: { status: 'failed', reason: 'current-data-chosen' },
+      });
+    },
+  );
 
   test.each(['uninstall', 'start', 'install'])(
     'refuses to %s while its last update is unfinished',
