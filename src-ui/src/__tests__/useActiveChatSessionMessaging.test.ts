@@ -2712,6 +2712,35 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       sendExecutionMessageMock.mock.calls.at(-1)![1].conversationId,
     ).not.toBe(first.conversationId);
     expect(activeChatsStore.getSnapshot()[sessionId]?.input).toBe('');
+    expect(
+      activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages,
+    ).toEqual([]);
+  });
+
+  it('a failed start’s card goes once the person sends again', async () => {
+    sendExecutionMessageMock.mockRejectedValueOnce(
+      new CodedOrchestrationError(
+        400,
+        'Kiro is not installed.',
+        'provider_session_start_failed',
+      ),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'continue');
+    });
+    const card = activeChatsStore
+      .getSnapshot()
+      [sessionId]?.ephemeralMessages?.at(-1);
+    expect(card?.content).toContain('It’s still in the box below.');
+
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'continue');
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+    expect(
+      activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages,
+    ).toEqual([]);
   });
 
   // archive#3690: the queue path stopped attributing a

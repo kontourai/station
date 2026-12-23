@@ -1723,7 +1723,8 @@ The chat store removes `turn-idle` and `turn-started` notices on the update
 that ends their condition. A send the person makes removes `next-send`
 notices; an outbox replay is not their send and removes none. Every slash
 command's output is `next-send`. A send failure stays readable after a later
-send, without its Retry (#4400).
+send, without its Retry (#4400). One whose card says the text is still in the
+box ends with the next send instead.
 
 Kiro's v2 engine reports a compaction twice on `_kiro.dev/compaction/status`:
 `status: {type: "started"}`, then `{type: "completed"}` with the engine's

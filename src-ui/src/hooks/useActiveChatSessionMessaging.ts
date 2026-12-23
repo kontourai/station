@@ -2415,9 +2415,20 @@ export function useSendMessage(
           ),
         );
         if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
+        // Said only when the rollback put the draft back: a user who typed
+        // during the send keeps what they typed instead.
+        const textIsInBox =
+          (err.code === SESSION_START_INDETERMINATE_CODE ||
+            err.code === PROVIDER_SESSION_START_FAILED_CODE ||
+            turnStartBlocked) &&
+          'input' in rollbackComposer;
         const failureMessage = {
           role: 'system' as const,
-          endsWhen: 'dismissed' as const,
+          // With the text back in the box the card holds nothing of its own,
+          // and once the person sends again it is no longer true.
+          endsWhen: textIsInBox
+            ? ('next-send' as const)
+            : ('dismissed' as const),
           sendFailure: true,
           ...(!foregroundIndeterminate &&
           !terminalSession &&
@@ -2450,13 +2461,7 @@ export function useSendMessage(
           content: `**${translated.title}**\n\n${translated.body}${
             failureHint ? `\n\n${failureHint}` : ''
           }${
-            // Said only when the rollback put the draft back: a user who
-            // typed during the send keeps what they typed instead.
-            (
-              err.code === SESSION_START_INDETERMINATE_CODE ||
-                err.code === PROVIDER_SESSION_START_FAILED_CODE ||
-                turnStartBlocked
-            ) && 'input' in rollbackComposer
+            textIsInBox
               ? ' It’s still in the box below.'
               : // An outbox send: its row was kept above (`indeterminate`)
                 // and the composer was not touched, so the message waits in
