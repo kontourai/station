@@ -111,6 +111,7 @@ const fixtures = {
   'gate-route-back': null,
   'gate-blocked': null,
   'pull-request-feedback': null,
+  'follow-up-due': null,
 } satisfies Record<
   AttentionItem['kind'],
   { item: AttentionItem; key: string } | null

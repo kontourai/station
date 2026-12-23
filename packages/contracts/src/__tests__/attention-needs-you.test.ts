@@ -4,6 +4,7 @@ import {
   attentionProjectCounts,
   canMarkAttentionItemDone,
   isAttentionRequest,
+  isKnownAttentionKind,
   isNeedsYouAttentionItem,
 } from '../attention';
 
@@ -11,6 +12,8 @@ import {
 const rules = {
   approval: { counts: true, asks: true },
   'device-pairing': { counts: true, asks: true },
+  // Counts until it is done or moved; opening it is not enough.
+  'follow-up-due': { counts: true, asks: false },
   'gate-blocked': { counts: true, asks: false },
   'gate-exception': { counts: true, asks: true },
   'gate-review': { counts: true, asks: true },
@@ -61,6 +64,17 @@ test('what failed or was cut off can be marked done; a request cannot', () => {
   expect(canMarkAttentionItemDone(item('session-failed'))).toBe(true);
   for (const kind of kinds.filter((kind) => rules[kind].asks))
     expect(canMarkAttentionItemDone(item(kind)), kind).toBe(false);
+});
+
+test('a due follow-up cannot be marked done from a list', () => {
+  expect(canMarkAttentionItemDone(item('follow-up-due'))).toBe(false);
+});
+
+test('a kind this build does not know is recognised as such', () => {
+  expect(isKnownAttentionKind('session-failed')).toBe(true);
+  expect(isKnownAttentionKind('follow-up-due')).toBe(true);
+  expect(isKnownAttentionKind('from-a-newer-station')).toBe(false);
+  expect(isKnownAttentionKind('toString')).toBe(false);
 });
 
 test('a Project counts its failures with its requests, one per thing', () => {

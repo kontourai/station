@@ -724,7 +724,22 @@ export interface ToolRequestAttentionItem extends AttentionItemBase {
   openHref: string;
 }
 
+/**
+ * A follow-up somebody planned, and its time has come. It leaves when it is
+ * marked done or moved to a later date, not when it is opened: a reminder that
+ * goes after one look is soon forgotten.
+ */
+export interface FollowUpDueAttentionItem extends AttentionItemBase {
+  kind: 'follow-up-due';
+  source: { followUpId: string };
+  due: string;
+  /** Free text: who said they would do it. */
+  owner?: string;
+  openHref: string;
+}
+
 export type AttentionItem =
+  | FollowUpDueAttentionItem
   | ToolRequestAttentionItem
   | ApprovalAttentionItem
   | PluginLifecycleProposalAttentionItem
@@ -795,6 +810,7 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   // #2323 S5: resolved by completing the change or dismissing the proposal.
   'plugin-lifecycle-proposal',
   'tool-request',
+  'follow-up-due',
 ]);
 
 /**
@@ -875,7 +891,24 @@ const ASKS_BY_KIND = {
   'gate-route-back': false,
   'gate-blocked': false,
   'pull-request-feedback': false,
+  'follow-up-due': false,
 } satisfies Record<AttentionItem['kind'], boolean>;
+
+/**
+ * Kinds added after clients that fail on one they don't know. The Station
+ * lists and counts them only for a client that names them when it reads
+ * (`?kinds=`), so an older app keeps working.
+ */
+export const OPT_IN_ATTENTION_KINDS = [
+  'follow-up-due',
+] as const satisfies readonly AttentionItem['kind'][];
+
+/** Whether this build knows the kind, so a newer Station can't break a list. */
+export function isKnownAttentionKind(
+  kind: string,
+): kind is AttentionItem['kind'] {
+  return Object.hasOwn(ASKS_BY_KIND, kind);
+}
 
 /**
  * Whether the item is a request: something waits for this person's answer, so

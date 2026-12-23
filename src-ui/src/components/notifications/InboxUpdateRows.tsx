@@ -171,11 +171,13 @@ export function InboxUpdateRows({
           label:
             item.kind === 'setup-incomplete'
               ? 'Open providers'
-              : 'environmentKind' in item && item.environmentKind === 'peer'
-                ? 'Open task'
-                : isFlowGateKind(item.kind)
-                  ? 'Open run'
-                  : 'Open chat',
+              : item.kind === 'follow-up-due'
+                ? 'Open'
+                : 'environmentKind' in item && item.environmentKind === 'peer'
+                  ? 'Open task'
+                  : isFlowGateKind(item.kind)
+                    ? 'Open run'
+                    : 'Open chat',
         }
       : undefined;
     const next = action ? (

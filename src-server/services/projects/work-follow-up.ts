@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
+  isFollowUpDue,
   type WorkCommitment,
   type WorkEdit,
   type WorkSettings,
@@ -110,6 +111,17 @@ interface State {
   alerts: string[];
   generation: number;
 }
+export interface DueFollowUp {
+  id: string;
+  next: string;
+  owner: string;
+  due: string;
+  createdAt: string;
+  project?: string;
+  about?: string;
+  taskId?: string;
+  sessionId?: string;
+}
 const limit = 8 * 1024 * 1024;
 const editNotices = {
   historyFull: 'Work history is full.',
@@ -192,6 +204,30 @@ export class WorkFollowUp {
       settings: state.settings,
       asOf: new Date().toISOString(),
     };
+  }
+  /** What this person planned and is due by `now`; nothing when they may not ask. */
+  due(request: Request, now: number): DueFollowUp[] {
+    if (!this.allowed(request)) return [];
+    return this.read(request).items.flatMap((item) =>
+      item.commitments.flatMap(({ id, source, history }) => {
+        const version = history.at(-1);
+        if (!version?.due || !isFollowUpDue(version, now)) return [];
+        const chat = item.chats.find((c) => c.sessionId === source.sessionId);
+        return [
+          {
+            id,
+            next: version.next,
+            owner: version.owner,
+            due: version.due,
+            createdAt: history[0]?.at ?? version.at,
+            project: item.project,
+            about: item.task?.title ?? chat?.title,
+            taskId: source.task?.taskId,
+            sessionId: source.sessionId,
+          },
+        ];
+      }),
+    );
   }
   private verify(request: Request, source: WorkSource) {
     const { items, sessions } = projectWork(

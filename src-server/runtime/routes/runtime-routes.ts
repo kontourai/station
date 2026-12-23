@@ -17736,6 +17736,7 @@ export function configureRuntimeRoutes(
         security: context.environmentSecurityService,
         stationControlDispatchScope,
         pullRequestFeedback,
+        workFollowUp,
         operatorSessionCurrent: (request, credential) => {
           const secret = parseOperatorSessionCookie(
             request.headers.get('cookie') ?? undefined,

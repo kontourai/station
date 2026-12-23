@@ -19,6 +19,7 @@ import {
   SettingsGlyph,
   ShieldGlyph,
   TargetGlyph,
+  TimeGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
 import './inboxPresentation.css';
@@ -58,6 +59,8 @@ export function attentionKindMark(item: AttentionKindFacts): InboxMark {
       return { Glyph: ShieldGlyph, tone: 'caution' };
     case 'device-pairing':
       return { Glyph: PhoneGlyph, tone: 'caution' };
+    case 'follow-up-due':
+      return { Glyph: TimeGlyph, tone: 'caution' };
     case 'tool-request':
       return { Glyph: PlugGlyph, tone: 'caution' };
     case 'setup-incomplete':

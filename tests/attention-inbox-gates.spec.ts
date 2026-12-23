@@ -8,7 +8,7 @@ function routeAttention(
   page: import('@playwright/test').Page,
   items: unknown[],
 ) {
-  return page.route('**/api/attention', (route) =>
+  return page.route('**/api/attention*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',

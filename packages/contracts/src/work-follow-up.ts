@@ -157,12 +157,24 @@ export function pullSignal(pull: WorkPull, now: number): WorkSignal {
     };
   return attention('No active watch');
 }
+/** An open follow-up whose time has come: the one rule for "due". */
+export function isFollowUpDue(
+  version: FollowUpVersion | undefined,
+  now: number,
+): boolean {
+  return Boolean(
+    version &&
+      !version.complete &&
+      version.due &&
+      Date.parse(version.due) <= now,
+  );
+}
 export function workSignal(item: WorkItem, now: number): WorkSignal {
   const open = item.commitments.flatMap((c) => {
     const v = c.history.at(-1);
     return v && !v.complete ? [v] : [];
   });
-  if (open.some((c) => c.due && Date.parse(c.due) <= now))
+  if (open.some((c) => isFollowUpDue(c, now)))
     return { state: 'attention', reason: 'Follow-up due', urgent: true };
   if (item.missingSource && open.length)
     return { state: 'attention', reason: 'Source unavailable' };

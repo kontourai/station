@@ -468,6 +468,8 @@ function AttentionAction({
       return <OpenModelConnectionsLink href={item.openHref} />;
     case 'pull-request-feedback':
       return <PullRequestFeedbackActions item={item} />;
+    case 'follow-up-due':
+      return <OpenSessionLink href={item.openHref} label="Open" />;
   }
 }
 

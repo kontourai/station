@@ -3,6 +3,7 @@ import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy'
 import { type Context, Hono } from 'hono';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { AttentionProjectionService } from '../../services/projects/attention-projection.js';
+import type { DueFollowUp } from '../../services/projects/work-follow-up.js';
 import { param } from '../schemas/schemas.js';
 
 /**
@@ -74,6 +75,8 @@ export function createAttentionRoutes(
       request: Request,
       conversationId: string,
     ) => boolean;
+    /** The follow-ups due for this request's person. Absent projects none. */
+    dueFollowUps?: (request: Request) => readonly DueFollowUp[];
   } = {},
 ) {
   const app = new Hono();
@@ -90,6 +93,10 @@ export function createAttentionRoutes(
         }
       : {}),
     isOperator: options.viewerIsOperator?.(c) ?? false,
+    kinds: new Set((c.req.query('kinds') ?? '').split(',').filter(Boolean)),
+    ...(options.dueFollowUps
+      ? { dueFollowUps: () => options.dueFollowUps?.(c.req.raw) ?? [] }
+      : {}),
     ...(options.viewerMayRespondToPeerTask
       ? {
           mayRespondToPeerTask: (

@@ -6534,7 +6534,7 @@ function channelNavigationScreens(): Screen[] {
               cleanups.push(conversations.cleanup);
             }
             if (scene === 'rail' || scene === 'attention') {
-              const pattern = '**/api/attention';
+              const pattern = '**/api/attention*';
               const handler = (route: Route) =>
                 route.request().method() !== 'GET'
                   ? rejectUnexpectedFixtureRequest(route)
@@ -9272,7 +9272,7 @@ function externalHistoryScreens(): Screen[] {
 
 function pairingReviewScreens(): Screen[] {
   const requestId = 'gallery-access-request';
-  const attentionPath = '**/api/attention';
+  const attentionPath = '**/api/attention*';
   const decisionPath = `**/api/pairing/requests/${requestId}/confirm`;
   const deviceName = 'Phone · Safari';
   const states = [
@@ -9829,7 +9829,7 @@ function pairingRequesterScreens(): Screen[] {
 function pairingManagerScreens(): Screen[] {
   const targetId = 'gallery-account-review';
   const requestsPath = '**/api/pairing/requests';
-  const attentionPath = '**/api/attention';
+  const attentionPath = '**/api/attention*';
   const decisionPath = `**/api/pairing/requests/${targetId}/confirm`;
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (['dark', 'light'] as const).flatMap((theme) =>

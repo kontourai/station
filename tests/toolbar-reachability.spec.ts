@@ -175,7 +175,7 @@ async function driveWideToolbar(page: Page): Promise<void> {
       actions: [],
     })),
   };
-  await page.route('**/api/attention', (route) =>
+  await page.route('**/api/attention*', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({ json: { success: true, data } })
       : route.fallback(),

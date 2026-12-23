@@ -32,6 +32,7 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   // #2323 S5: an agent asked a person to install, update or remove a plugin.
   'plugin-lifecycle-proposal': 'Needs approval',
   'tool-request': 'Needs approval',
+  'follow-up-due': 'Follow-up due',
   // The attention kind and the notification category for the same fact:
   // pull request feedback paused, or its chat's agent stopped with it
   // waiting.

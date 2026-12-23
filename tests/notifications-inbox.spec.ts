@@ -175,7 +175,7 @@ async function fixture(
       },
     }),
   );
-  await page.route('**/api/attention', (route) =>
+  await page.route('**/api/attention*', (route) =>
     route.fulfill({
       json: {
         success: true,
@@ -1178,7 +1178,7 @@ test('phone: an expired approval stays out of Updates and its Snoozed link repor
     empty: true,
     additionalNotifications: [expiredApproval, doneUpdate],
   });
-  await page.route('**/api/attention', (route) => {
+  await page.route('**/api/attention*', (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
     return route.fulfill({

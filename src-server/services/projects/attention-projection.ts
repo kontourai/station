@@ -6,6 +6,7 @@ import {
   attentionProjectCounts,
   canMarkAttentionItemDone,
   type DevicePairingAttentionItem,
+  type FollowUpDueAttentionItem,
   type GateReviewAttentionItem,
   isAcknowledgeableAttentionKind,
   isNeedsYouAttentionItem,
@@ -113,6 +114,7 @@ import {
 import { DEVICE_PAIRING_NOTIFICATION_SOURCE } from '../ssh/device-pairing-notifications.js';
 import type { FileAttentionSnoozeStore } from './attention-snooze-store.js';
 import type { ProposedChangeService } from './proposed-change-service.js';
+import type { DueFollowUp } from './work-follow-up.js';
 
 const ACTIVE_NOTIFICATION_STATUSES = ['delivered', 'pending'];
 
@@ -352,6 +354,36 @@ export class AttentionProjectionService {
     } = {},
   ) {}
 
+  private projectDueFollowUps(
+    read: (() => readonly DueFollowUp[]) | undefined,
+  ): FollowUpDueAttentionItem[] {
+    let due: readonly DueFollowUp[];
+    try {
+      due = read?.() ?? [];
+    } catch {
+      // Follow-ups are read from a file of their own; the rest still lists.
+      return [];
+    }
+    return due.map((followUp) => ({
+      id: `follow-up-due:${followUp.id}`,
+      kind: 'follow-up-due',
+      title: truncate(followUp.next, MAX_DESCRIPTION_LENGTH),
+      ...(followUp.about
+        ? { body: truncate(followUp.about, MAX_DESCRIPTION_LENGTH) }
+        : {}),
+      createdAt: followUp.createdAt,
+      // When it became due, so moving it to a later date is a new entry.
+      updatedAt: followUp.due,
+      ...(followUp.project ? { projectSlug: followUp.project } : {}),
+      source: { followUpId: followUp.id },
+      due: followUp.due,
+      owner: followUp.owner,
+      openHref: followUp.taskId
+        ? `/tasks/${encodeURIComponent(followUp.taskId)}`
+        : notificationSessionHref({ sessionId: followUp.sessionId ?? '' }),
+    }));
+  }
+
   /** An unreadable record must not take the whole list down with it. */
   private failuresSince(): string | undefined {
     try {
@@ -410,6 +442,10 @@ export class AttentionProjectionService {
        * absent means unknown, which projects none.
        */
       isOperator?: boolean;
+      /** The later kinds this client can show (`OPT_IN_ATTENTION_KINDS`). */
+      kinds?: ReadonlySet<string>;
+      /** The follow-ups that are due and this person may see. */
+      dueFollowUps?: () => readonly DueFollowUp[];
       /**
        * Whether the caller passes this Station's HTTP boundary and
        * station-control dispatch scope for `POST /delegations/:taskId/respond`
@@ -568,6 +604,9 @@ export class AttentionProjectionService {
       ...pairingItems,
       ...pullRequestFeedbackItems,
       ...setupItems,
+      ...(viewer?.kinds?.has('follow-up-due')
+        ? this.projectDueFollowUps(viewer.dueFollowUps)
+        : []),
     ];
     // The inventory's key (`conversationAcknowledgementKey`), so a person's
     // acknowledgement on one device holds on every device they use.

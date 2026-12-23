@@ -98,7 +98,7 @@ async function openCompactSessionDetail(
 
   await installMockOrchestrationSse(page);
   await seedOrchestrationRoutes(page);
-  await page.route('**/api/attention', (route) =>
+  await page.route('**/api/attention*', (route) =>
     route.fulfill({
       json: {
         success: true,

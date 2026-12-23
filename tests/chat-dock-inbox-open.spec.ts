@@ -423,7 +423,7 @@ for (const [mode, width, theme, decision] of [
     await installMockOrchestrationSse(page);
     await storeConversation(page, true);
     await mockStoredTurnDirectory(page);
-    await page.route('**/api/attention', (route) =>
+    await page.route('**/api/attention*', (route) =>
       route.fulfill(
         json({
           success: true,

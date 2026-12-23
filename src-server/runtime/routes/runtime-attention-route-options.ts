@@ -16,6 +16,7 @@ import {
   runtimeRequestPrincipalMayAccessHttpRoute,
 } from '../../security/runtime-request-security.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
+import type { WorkFollowUp } from '../../services/projects/work-follow-up.js';
 import { isAgentOriginatedRequest } from '../mcp/station-control-caller.js';
 import type { StationControlDispatchScope } from '../mcp/station-control-dispatch-scope.js';
 import { pairingDecisionAuthority } from './pairing-decision-authority.js';
@@ -45,6 +46,8 @@ export interface RuntimeAttentionRouteDependencies {
    * passkey confirmation, whatever its own scope holds, so it is a decider.
    */
   operatorSessionCurrent?: (request: Request, credential: string) => boolean;
+  /** Absent on a hosted Station, which keeps no follow-ups. */
+  workFollowUp?: Pick<WorkFollowUp, 'due'>;
 }
 
 /**
@@ -57,6 +60,8 @@ export function runtimeAttentionRouteOptions(
 ): AttentionRouteOptions {
   return {
     readAuthorityForRequest: deps.readAuthorityForRequest,
+    dueFollowUps: (request) =>
+      deps.workFollowUp?.due(request, Date.now()) ?? [],
     // #2323 S5 review M6: plugin proposals are addressed to the operator,
     // decided by the same resolver `/api/plugin-proposals` reads.
     // Station's own agents resolve as the operator too; they see none
