@@ -135,6 +135,7 @@ export function AgentDefaultsSection({
   onRegionChange,
   projectOverride,
   projectReadReady = true,
+  first,
   children,
 }: {
   config: AppConfig;
@@ -160,6 +161,8 @@ export function AgentDefaultsSection({
    * this card, after the four fields with bespoke controls.
    */
   children?: ReactNode;
+  /** Rows above the model and prompt editors. */
+  first?: ReactNode;
 }) {
   const { navigate } = useNavigation();
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
@@ -185,6 +188,7 @@ export function AgentDefaultsSection({
 
   return (
     <SettingsSection icon="▾" title="Agent runs" id="section-agent-runs">
+      {first}
       <div className="agent-defaults__panel">
         <div
           className="settings__field"

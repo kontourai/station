@@ -129,6 +129,7 @@ The optional [Durable Station Agent](#durable-station-agent) owner sits above th
 - <a id="operationaleventdelivery"></a>[OperationalEventDelivery](modules/background-services.md#operationaleventdelivery)
 - <a id="operationaleventsubscriptions"></a>[OperationalEventSubscriptions](modules/background-services.md#operationaleventsubscriptions)
 - <a id="nativeinvocationruns"></a>[NativeInvocationRuns](modules/background-services.md#nativeinvocationruns)
+- <a id="keepawake"></a>[KeepAwake](modules/background-services.md#keepawake)
 - <a id="schedulerledger-and-builtinscheduler"></a>[SchedulerLedger and BuiltinScheduler](modules/background-services.md#schedulerledger-and-builtinscheduler)
 - <a id="isolatedrepaircontroller"></a>[IsolatedRepairController](modules/background-services.md#isolatedrepaircontroller)
 - <a id="monitoring-history-and-agent-catalog-reads"></a>[Monitoring history and Agent catalog reads](modules/background-services.md#monitoring-history-and-agent-catalog-reads)

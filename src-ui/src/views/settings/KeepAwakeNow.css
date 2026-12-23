@@ -1,0 +1,7 @@
+/* Under the setting's description, and one step stronger than it: this line is
+   the answer someone opened the page for. */
+.keep-awake-now {
+  display: block;
+  margin-top: var(--k-space-1);
+  color: var(--text-primary);
+}

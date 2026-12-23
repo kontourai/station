@@ -1,3 +1,4 @@
+import './KeepAwakeNow.css';
 import {
   type KeepAwakeStatus,
   useKeepAwakeQuery,
@@ -25,7 +26,7 @@ const UNAVAILABLE: Record<string, string> = {
   darwin: 'macOS didn’t accept it. Station keeps trying.',
   linux: 'This needs systemd’s login service. Station keeps trying.',
   win32:
-    'Windows didn’t accept it. An organization’s rules can block it. Station keeps trying.',
+    'Windows refused, which an organization’s rules can do. Station keeps trying.',
 };
 
 /** Why the Station computer is or isn't awake, for someone who wonders. */
@@ -53,8 +54,8 @@ export function KeepAwakeNow() {
   const status = useKeepAwakeQuery(undefined, { refetchInterval: REFRESH_MS });
   if (status.data === null) return null;
   return (
-    <p className="settings__field-hint keep-awake-now">
+    <span className="keep-awake-now">
       {status.data ? keepAwakeSentence(status.data) : '\u00a0'}
-    </p>
+    </span>
   );
 }

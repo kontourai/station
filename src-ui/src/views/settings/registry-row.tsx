@@ -74,6 +74,7 @@ export function renderSettingRow({
   stationValue,
   pending,
   onResetToInherited,
+  now,
 }: RegistryRowComponentProps): ReactNode {
   if (definition.userFacing === false) return null;
 
@@ -188,7 +189,12 @@ export function renderSettingRow({
           key={key}
           {...row}
           label={catalogEntry?.title ?? definition.label}
-          description={<SettingDescription definition={definition} />}
+          description={
+            <>
+              <SettingDescription definition={definition} />
+              {now}
+            </>
+          }
           status={badge}
           control={
             <Toggle

@@ -6185,6 +6185,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // Stable OS, architecture, total memory and CPU count of this Station's
     // own computer: less than the resource-posture read above reports.
     { method: 'GET', path: '/api/system/machine' },
+    // Whether this Station's computer is kept awake, and how many chats,
+    // automations and jobs it runs: counts only, no names.
+    { method: 'GET', path: '/api/system/keep-awake' },
     { method: 'GET', path: '/api/system/runtime' },
     { method: 'GET', path: '/api/system/skills' },
     { method: 'GET', path: '/api/system/status' },

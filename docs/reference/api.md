@@ -9228,6 +9228,16 @@ is separate from enforcement state; see
 [Linux service workload budgets](../guides/development.md#linux-service-workload-budgets)
 for platform scope and admission behavior.
 
+### Keep awake
+
+`GET /api/system/keep-awake` returns `KeepAwakeStatus`
+(`@kontourai/station-contracts/system-status`): the `state` (`awake`, `idle`,
+`off`, `battery`, `starting` or `unavailable`), the running `work` as counts of
+`chats`, `automations` and `jobs`, the `batteryFloorPercent`, the computer's
+own `battery` when it has one, and its `platform`. It names no chat. Paired
+devices can read it. Hosted Stations and older hosts answer 404.
+[KeepAwake](../../src-server/services/power/keep-awake.ts) owns it.
+
 ### Workload Budgets
 
 The [workload routes](../../src-server/routes/system/workload-routes.ts) answer

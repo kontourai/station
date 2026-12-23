@@ -32,7 +32,7 @@ import type {
   SettingProvenanceEntry,
 } from '@kontourai/station-contracts/settings-registry';
 import { USER_FACING_APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   type SharingCounts,
   type SharingDisclosure,
@@ -118,6 +118,14 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   // Embedded in the Your knowledge card, after the personal store row.
   knowledge: ['knowledgeStores'],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
+
+/** Agent runs opens with this one; the rest follow the card's own editors. */
+const [AGENT_RUNS_FIRST, ...AGENT_RUNS_REST] =
+  STATION_SETTING_KEYS_BY_SECTION['agent-runs'];
+export const AGENT_RUNS_KEYS = {
+  first: [AGENT_RUNS_FIRST],
+  rest: AGENT_RUNS_REST,
+} as const;
 
 export type StationSettingsSectionId =
   keyof typeof STATION_SETTING_KEYS_BY_SECTION;
@@ -271,7 +279,7 @@ export function StationConfigSection({
     const overrideValue = overridable
       ? projectOverride.values[overrideKey]
       : undefined;
-    const row = renderSettingRow({
+    return renderSettingRow({
       readOnly,
       definition:
         key === 'defaultMaxTurns' && config.runtime === 'strands'
@@ -288,6 +296,7 @@ export function StationConfigSection({
       provenance: provenance?.[key as string],
       runtimeDefault: hostDerivedDefault(config, key),
       containerScope,
+      ...(key === 'keepAwakeWhileAgentsWork' ? { now: <KeepAwakeNow /> } : {}),
       ...(overridable
         ? {
             projectName: projectOverride.name,
@@ -320,13 +329,6 @@ export function StationConfigSection({
           ? projectOverride.onChange(overrideKey, value)
           : onChange({ ...config, [key]: value } as AppConfig),
     });
-    if (key !== 'keepAwakeWhileAgentsWork') return row;
-    return (
-      <Fragment key={key}>
-        {row}
-        <KeepAwakeNow />
-      </Fragment>
-    );
   });
 
   const content =

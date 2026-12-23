@@ -5,7 +5,12 @@ An automation is work Station runs for you on a schedule: every weekday at
 (it was called Schedule; old `/schedule` links still work).
 
 For a one-time job, the built-in scheduler sets a timer for the scheduled
-time as it approaches. Keep the host running and awake. A busy host, the
+time as it approaches. Keep the host running and awake: Station holds off
+sleep while something runs
+([Keep this computer awake](settings.md#keep-this-computer-awake)), but it does
+not wake a sleeping computer. An automation due during sleep runs once, within
+about a minute of waking, unless it belongs to a chat or a Project and is more
+than 6 hours late. A busy host, the
 agent and notification delivery can all add delay. The regular minute check
 picks up jobs if the timer is missed.
 
@@ -24,8 +29,8 @@ skipped because it was too late, and a dashed outline means Station cannot
 tell how it ended. The status reads **Active**, **Paused** or **Running**, or
 **Done** for a one-time automation that has had its run (it lists last, says
 when it ran, and has no Pause or Resume; **Run now** still runs it again), or
-**Missed** when its time came while Station was off and it was more than 6
-hours late, so it never ran. A
+**Missed** when its time came while Station was off or its computer was asleep
+and it was more than 6 hours late, so it never ran. A
 row can carry a flag: **Last 2 runs didn't work**, or **Paused itself after 5
 runs that didn't work** when Station turned it off. "Didn't work" covers runs
 that failed and runs whose outcome Station cannot tell. Open **⋯** on a row

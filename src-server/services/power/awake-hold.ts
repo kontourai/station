@@ -20,14 +20,18 @@ const HELD_LINE = 'held';
 /**
  * ES_CONTINUOUS | ES_SYSTEM_REQUIRED: the system stays up and the display may
  * turn off. The request belongs to the thread that made it, so the program
- * then waits on that thread for Station's end of the pipe to close.
+ * then waits on that thread for Station's end of the pipe to close. Windows
+ * ends the request when a person puts the computer to sleep, so it is made
+ * again every 30 seconds; otherwise nothing would hold after waking.
  */
 const WINDOWS_PROGRAM = [
   "$ErrorActionPreference = 'Stop'",
   '$power = Add-Type -Name Power -Namespace Station -PassThru -MemberDefinition \'[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);\'',
-  'if ($power::SetThreadExecutionState([uint32]2147483649) -eq 0) { exit 1 }',
+  '$awake = [uint32]2147483649',
+  'if ($power::SetThreadExecutionState($awake) -eq 0) { exit 1 }',
   `[Console]::Out.WriteLine('${HELD_LINE}')`,
-  '[void][Console]::In.ReadToEnd()',
+  '$closed = [Console]::OpenStandardInput().ReadAsync([byte[]]::new(1), 0, 1)',
+  'while (-not $closed.Wait(30000)) { [void]$power::SetThreadExecutionState($awake) }',
 ].join('; ');
 
 /**

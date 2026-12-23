@@ -17,7 +17,7 @@ const BATTERY_FLOOR_PERCENT = 20;
 const CHECK_MS = 5_000;
 /** Bridges the pause between two steps of the same work. */
 const RELEASE_AFTER_MS = 30_000;
-const BATTERY_EVERY_MS = 60_000;
+const BATTERY_EVERY_MS = 30_000;
 const PROVEN_MS = 10_000;
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 5 * 60_000;

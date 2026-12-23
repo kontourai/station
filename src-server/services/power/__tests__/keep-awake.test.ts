@@ -86,14 +86,14 @@ describe('keeping the computer awake', () => {
     await pass(5_000);
     expect(host.open).toBe(1);
     host.battery = { discharging: true, percent: 20 };
-    await pass(65_000);
+    await pass(35_000);
     expect(host.open).toBe(0);
     expect(keepAwake.status()).toMatchObject({
       state: 'battery',
       battery: { percent: 20 },
     });
     host.battery = { discharging: false, percent: 20 };
-    await pass(65_000);
+    await pass(35_000);
     expect(keepAwake.status().state).toBe('awake');
     keepAwake.stop();
   });

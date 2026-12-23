@@ -1276,6 +1276,33 @@ Disabling the preview removes the provider when the UI observes the change and
 cancels pending client dictation. See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
 for requirements, limits and error recovery.
 
+### Keep this computer awake
+
+**Settings → General → Agent runs → Keep this computer awake while agents
+work** is on by default. The computer Station runs on then does not go to sleep
+from being idle while something runs: a chat that is replying, an agent's
+background task or child agent, or an automation. About 30 seconds after the
+last of them ends, it may sleep again. An open chat, one that waits for your
+answer, and an open terminal don't count. Work that runs on another Station
+keeps that Station's computer awake, not this one.
+
+The line under the switch says what is going on, such as **Awake now: 2 chats
+are working.**
+
+Only sleep from being idle is held off. The screen can turn off, and closing a
+laptop's lid or choosing Sleep works as always. On battery, Station does this
+only above 20% charge: at 20% it lets go, also in the middle of a run, and it
+starts again when the charger is connected. It never wakes a sleeping computer;
+see [Automations](automations.md).
+
+| System | How | Limits |
+| --- | --- | --- |
+| macOS | `caffeinate`, listed by `pmset -g assertions` | |
+| Windows | A system request held by a hidden Windows PowerShell | An organization's rules can block it. On battery, laptops with Modern Standby still sleep 5 minutes after their own sleep time. |
+| Linux | `systemd-inhibit --what=idle`, listed by `systemd-inhibit --list` | Needs systemd's login service, so most containers can't. A desktop with its own sleep timer, such as GNOME, may still sleep; turn that timer off there. |
+
+When Station ends in any way, a crash included, the request ends with it.
+
 ## Developer tools
 
 **Account and usage preview** is a device-only preview owned by the Station UI team.
