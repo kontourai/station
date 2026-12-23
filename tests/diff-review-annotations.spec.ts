@@ -152,7 +152,7 @@ async function seedRoutes(page: Page) {
         success: true,
         data: {
           diff: SAMPLE_PATCH,
-          files: [{ path: 'src/app.ts', change: 'changed', staged: false }],
+          files: [{ path: 'foo.ts', change: 'changed', staged: false }],
           revision: 'a'.repeat(64),
         },
       }),
