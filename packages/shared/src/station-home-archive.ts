@@ -1692,10 +1692,12 @@ export function keepRestoredStationHomeBackup(
   homeDir: string,
   backupDir: string,
 ): string {
-  const home = canonicalStationHome(homeDir);
+  // Resolved exactly as the restore resolved it: the kept directory of a
+  // backup not named by an update id comes from its path.
+  const backup = realpathSync(resolve(backupDir));
   return keepEarlierCopy(
-    keptHomeDataDirectory(home, backupDir),
-    realpathSync(resolve(backupDir)),
+    keptHomeDataDirectory(canonicalStationHome(homeDir), backup),
+    backup,
   );
 }
 

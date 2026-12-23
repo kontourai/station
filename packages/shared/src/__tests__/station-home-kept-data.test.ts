@@ -7,6 +7,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  symlinkSync,
   truncateSync,
   writeFileSync,
 } from 'node:fs';
@@ -15,6 +16,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   createStationHomeUpdateBackup,
+  keepRestoredStationHomeBackup,
   restoreStationHomeUpdateBackup,
   type StationHomeUpdateRestoreOptions,
   stationHomeStateFingerprint,
@@ -87,6 +89,20 @@ describe('restoring the earlier data', () => {
     expect(() => restore()).toThrow(StationHomeNewerDataError);
     expect(read('projects', 'mine', 'project.json')).toBe('"mine"');
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps the earlier copy beside what it replaced, however the backup is spelled',
+    () => {
+      const alias = join(home, '..', '..', 'alias');
+      symlinkSync(join(backupDir, '..'), alias);
+      renameSync(backupDir, join(backupDir, '..', 'by-hand'));
+      const spelled = join(alias, 'by-hand');
+      const { replacedDir } = restore({ backupDir: spelled });
+      const earlier = keepRestoredStationHomeBackup(home, spelled);
+      expect(join(earlier, '..')).toBe(join(replacedDir, '..'));
+      expect(existsSync(join(earlier, 'home', 'zz-store.bin'))).toBe(true);
+    },
+  );
 
   it('leaves the home exactly as it was when the copy fails', () => {
     const before = stationHomeStateFingerprint(home);
