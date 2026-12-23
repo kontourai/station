@@ -20,15 +20,23 @@
  */
 import { statfsSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
 
-const pragma = (db: DatabaseSync, name: 'busy_timeout' | 'secure_delete') =>
+/** What these need of a database: `node:sqlite`'s own class, however it was loaded. */
+export interface EraseHandle {
+  exec(sql: string): void;
+  prepare(sql: string): {
+    get(...values: unknown[]): Record<string, unknown> | undefined;
+    all(...values: unknown[]): Record<string, unknown>[];
+  };
+}
+
+const pragma = (db: EraseHandle, name: 'busy_timeout' | 'secure_delete') =>
   Number(Object.values(db.prepare(`PRAGMA ${name}`).get() ?? {})[0] ?? 0);
 
 /** A name taken from the schema, as SQL can refer to it. */
 const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
-function withoutWaiting<T>(db: DatabaseSync, work: () => T): T {
+function withoutWaiting<T>(db: EraseHandle, work: () => T): T {
   const timeout = pragma(db, 'busy_timeout');
   db.exec('PRAGMA busy_timeout = 0');
   try {
@@ -39,7 +47,7 @@ function withoutWaiting<T>(db: DatabaseSync, work: () => T): T {
 }
 
 /** The full-text search tables of this file, read from it so none is missed. */
-function searchTables(db: DatabaseSync): string[] {
+function searchTables(db: EraseHandle): string[] {
   return db
     .prepare(
       "SELECT name FROM sqlite_schema WHERE type='table' AND sql LIKE 'CREATE VIRTUAL TABLE%USING fts5%'",
@@ -54,7 +62,7 @@ function searchTables(db: DatabaseSync): string[] {
  * transaction. `false` when that switch could not be set because another
  * connection is writing: call it again before relying on it.
  */
-export function overwriteDeletedText(db: DatabaseSync): boolean {
+export function overwriteDeletedText(db: EraseHandle): boolean {
   db.exec('PRAGMA secure_delete = ON');
   return withoutWaiting(db, () => {
     let complete = true;
@@ -82,7 +90,7 @@ export function overwriteDeletedText(db: DatabaseSync): boolean {
  * otherwise still holds what was just overwritten. `false` while another
  * connection reads or writes: the next call finishes it.
  */
-export function emptyWriteAhead(db: DatabaseSync): boolean {
+export function emptyWriteAhead(db: EraseHandle): boolean {
   try {
     return withoutWaiting(
       db,
@@ -104,7 +112,7 @@ export function emptyWriteAhead(db: DatabaseSync): boolean {
  * What earlier edits and deletions left in the file stays until
  * `eraseLeftovers`.
  */
-export function eraseRows(db: DatabaseSync, remove: () => void): boolean {
+export function eraseRows(db: EraseHandle, remove: () => void): boolean {
   const before = pragma(db, 'secure_delete');
   try {
     if (!overwriteDeletedText(db))
@@ -124,7 +132,7 @@ export function eraseRows(db: DatabaseSync, remove: () => void): boolean {
 }
 
 /** Rebuilding a file can need twice its size in additional space. */
-function hasRoomToRebuild(db: DatabaseSync): boolean {
+function hasRoomToRebuild(db: EraseHandle): boolean {
   const file = db
     .prepare('PRAGMA database_list')
     .all()
@@ -146,7 +154,7 @@ function hasRoomToRebuild(db: DatabaseSync): boolean {
  *
  * It may renumber the rows of a table without an INTEGER PRIMARY KEY.
  */
-export function eraseLeftovers(db: DatabaseSync): boolean {
+export function eraseLeftovers(db: EraseHandle): boolean {
   try {
     return withoutWaiting(db, () => {
       if (!hasRoomToRebuild(db) || !overwriteDeletedText(db)) return false;
@@ -163,7 +171,7 @@ export function eraseLeftovers(db: DatabaseSync): boolean {
   }
 }
 
-export const tableExists = (db: DatabaseSync, name: string) =>
+export const tableExists = (db: EraseHandle, name: string) =>
   !!db
     .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?")
     .get(name);
