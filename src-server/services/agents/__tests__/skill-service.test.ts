@@ -2618,4 +2618,35 @@ describe('SkillService', () => {
     await earlier;
     expect(names()).toEqual(['alpha', 'beta']);
   });
+
+  test('an Agent that is already set up gets skills back, and their new text', async () => {
+    writeSkill('alpha');
+    writeSkill('other');
+    await service.discoverSkills(testDir);
+    // What an Agent keeps: a tool made while its skill wasn't there.
+    const tool = service.getSkillTool(['beta'])!;
+    expect(service.getSkillCatalogPrompt(['beta'])).toBe('');
+    expect(await tool.execute({ name: 'beta' })).toHaveProperty('error');
+
+    writeSkill('beta');
+    await service.discoverSkills(testDir);
+    expect(service.getSkillCatalogPrompt(['beta'])).toContain('beta');
+    expect((await tool.execute({ name: 'beta' })).content).toContain(
+      'beta body',
+    );
+
+    writeFileSync(
+      join(testDir, 'skills', 'beta', 'SKILL.md'),
+      '---\nname: beta\ndescription: beta\n---\nNew text',
+    );
+    await service.discoverSkills(testDir);
+    expect((await tool.execute({ name: 'beta' })).content).toContain(
+      'New text',
+    );
+
+    // Only what it was given, however the model asks.
+    expect(await tool.execute({ name: 'other' })).toHaveProperty('error');
+    expect(JSON.stringify(tool.parameters)).not.toContain('enum');
+    expect(service.getSkillTool([])).toBeNull();
+  });
 });

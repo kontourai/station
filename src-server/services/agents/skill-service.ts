@@ -901,14 +901,17 @@ export class SkillService {
 
   // ── Prompt Generation (Tier 1) ─────────────────────────
 
-  getSkillCatalogPrompt(skillNames?: string[]): string {
-    const allSkills = Array.from(this.registry.values()).filter(
-      (skill) => skill.sourceCurrent?.() !== false,
+  /** The skills an Agent assigned `skillNames` has now; all without a list. */
+  private assignedSkills(skillNames?: string[]): RegisteredSkill[] {
+    return Array.from(this.registry.values()).filter(
+      (skill) =>
+        skill.sourceCurrent?.() !== false &&
+        (skillNames === undefined || skillNames.includes(skill.name)),
     );
-    const filtered =
-      skillNames !== undefined
-        ? allSkills.filter((s) => skillNames.includes(s.name))
-        : allSkills;
+  }
+
+  getSkillCatalogPrompt(skillNames?: string[]): string {
+    const filtered = this.assignedSkills(skillNames);
     if (filtered.length === 0) return '';
 
     const entries = filtered.map((s) => ({
@@ -926,35 +929,37 @@ export class SkillService {
 
   // ── Tool Definition (Tier 2 + 3) ───────────────────────
 
+  /**
+   * The tool an Agent keeps for as long as it lives, so it reads the current
+   * skills at each call and offers no fixed list of names: the instructions
+   * name them, from `getSkillCatalogPrompt`. It exists for an Agent whose
+   * assigned skill isn't there yet, because that skill can come back.
+   */
   getSkillTool(skillNames?: string[]): {
     name: string;
     description: string;
     parameters: object;
     execute: (input: any) => Promise<any>;
   } | null {
-    const allSkills = Array.from(this.registry.values()).filter(
-      (skill) => skill.sourceCurrent?.() !== false,
-    );
-    const skills =
-      skillNames !== undefined
-        ? allSkills.filter((s) => skillNames.includes(s.name))
-        : allSkills;
-    if (skills.length === 0) return null;
-    const schema = toReadToolSchema(skills, { toolName: 'activate_skill' });
+    if (skillNames ? skillNames.length === 0 : this.registry.size === 0)
+      return null;
+    const schema = toReadToolSchema([], { toolName: 'activate_skill' });
+    const { enum: _names, ...name } = schema.parametersJsonSchema.properties
+      .name as { enum?: unknown };
 
     return {
       name: schema.name,
       description: schema.description,
-      parameters: schema.parametersJsonSchema,
+      parameters: {
+        ...schema.parametersJsonSchema,
+        properties: { ...schema.parametersJsonSchema.properties, name },
+      },
       execute: async (input: any) => {
         const start = Date.now();
-        const result = handleSkillRead(
-          skills.filter((skill) => skill.sourceCurrent?.() !== false),
-          {
-            name: input.name,
-            resource: input.resource,
-          },
-        );
+        const result = handleSkillRead(this.assignedSkills(skillNames), {
+          name: input.name,
+          resource: input.resource,
+        });
         skillActivations.add(1, { skill: input.name || 'unknown' });
         skillActivationDuration.record(Date.now() - start, {
           skill: input.name || 'unknown',
