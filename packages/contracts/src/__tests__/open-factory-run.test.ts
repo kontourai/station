@@ -105,3 +105,31 @@ describe('Open Factory run request parsers', () => {
     ).toThrow('blank');
   });
 });
+
+test('local execution does not accept endpoints, credentials, cloud tags or caller-supplied Task facts', () => {
+  const local = {
+    agentId: 'reviewer',
+    modelId: 'widget:small',
+    subject: { taskId: 'task-1', requiredAnswer: 'approve' },
+  };
+  const request = {
+    ...preview,
+    local,
+    mapping: { workers: { foreman: 'station.local-ollama' } },
+  };
+  expect(parseOpenFactoryRunPreviewRequest(request).local).toEqual(local);
+  for (const override of [
+    { baseUrl: 'https://example.invalid' },
+    { apiKey: 'value' },
+    { modelId: 'widget:cloud' },
+    { modelId: 'widget-cloud' },
+    { agentId: 'ab345678-1234-4321-8321-123456789abc' },
+    { subject: { ...local.subject, taskDigest: 'caller' } },
+  ])
+    expect(() =>
+      parseOpenFactoryRunPreviewRequest({
+        ...request,
+        local: { ...local, ...override },
+      }),
+    ).toThrow(InvalidOpenFactoryRunRequestError);
+});

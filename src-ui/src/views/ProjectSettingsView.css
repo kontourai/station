@@ -250,20 +250,34 @@
   gap: var(--k-space-1);
 }
 
-.project-settings__workspace-option {
+.project-settings__workspace-options {
+  display: grid;
+  gap: var(--k-space-2);
+}
+
+.project-settings__workspace-option.choice-tile {
   display: flex;
   align-items: center;
   min-block-size: 44px;
   gap: var(--k-space-3);
+  padding: var(--k-space-2) var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  cursor: pointer;
+}
+
+.project-settings__workspace-option:has(> input:checked) {
+  border-color: var(--st-accent);
+  background: var(--k-panel-raised);
+}
+
+.project-settings__workspace-option.choice-tile:has(> input:disabled) {
+  color: var(--k-text-muted);
+  cursor: not-allowed;
 }
 
 .project-settings__workspace-option .editor-hint {
   display: block;
-}
-
-.project-settings__workspace-option input {
-  flex: none;
-  accent-color: var(--st-accent);
 }
 
 .project-views__actions {
@@ -284,13 +298,63 @@
   text-align: start;
 }
 
-/* The route scroller keeps the phone save bar at its visible edge. */
-.project-frame__body:has(> .project-settings__editor--phone) {
-  overflow: visible;
+.project-settings__scroll {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--k-space-6);
+}
+
+.project-settings__scroll > * {
+  margin-block: 0;
+}
+
+/* A phone's settings fit the route's height, so the list or the fields scroll
+   by themselves and the save bar stays below them, above the dock. */
+.route-transition:has(.project-settings__editor--phone) {
+  min-block-size: 0;
 }
 
 .project-settings__editor--phone {
-  display: block;
+  flex: 1 1 auto;
+  flex-flow: column nowrap;
+  align-items: stretch;
+  gap: 0;
+  min-block-size: 0;
+  padding: 0;
+}
+
+.project-settings__editor--phone > .project-settings__content {
+  flex: 0 1 auto;
+  gap: 0;
+  min-block-size: 0;
+  max-inline-size: calc(45rem + var(--k-space-4) * 2);
+}
+
+/* Beside the section list, the content holds only the save bar. */
+.project-settings__editor--phone
+  > .section-navigation
+  + .project-settings__content {
+  flex: none;
+}
+
+/* The dock's grip reaches 8px over the page. A save bar control scrolled into
+   view stops above it, with its focus ring. */
+.project-frame__body:has(> .project-settings__editor--phone) {
+  scroll-padding-block-end: var(--k-space-3);
+}
+
+/* Above a keyboard a tall save bar would leave no room for a field. Keep three
+   rows; the project page then scrolls to reach the rest of the bar. */
+.project-settings__editor--phone > .section-navigation,
+.project-settings__editor--phone .project-settings__scroll {
+  flex: 0 1 auto;
+  min-block-size: calc(var(--st-touch) * 3);
+  padding: var(--k-space-4);
+  overflow: hidden auto;
+  /* Room for the focus ring of a control scrolled to either edge. */
+  scroll-padding-block: var(--k-space-2);
 }
 
 .project-settings__editor > .section-navigation {
@@ -298,7 +362,7 @@
 }
 
 .project-settings__editor--phone > .section-navigation {
-  inline-size: 100%;
+  inline-size: auto;
 }
 
 .project-settings__title h2 {

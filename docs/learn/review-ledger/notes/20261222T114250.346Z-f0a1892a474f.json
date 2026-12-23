@@ -1,0 +1,7 @@
+{
+  "revision": "b1f8465e451844d871fcd541eb066fe7166ebe1d",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Read the lines that cite the coverage matrix. They point to it as the owner of browser coverage and quote no row text. The matrix edit adds the phone Back journeys to the Home row, with their Chromium emulation limit, so the plan's scenarios and references stay accurate. The plan itself is unedited.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

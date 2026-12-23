@@ -19,7 +19,7 @@ import {
 import { act, cleanup, render } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { PendingPairingReconciler } from '../components/PendingPairingReconciler';
+import PendingPairingReconciler from '../components/PendingPairingReconciler';
 
 vi.mock('../lib/compatibilityLoader', () => ({
   checkHostCompatibility: async () => ({

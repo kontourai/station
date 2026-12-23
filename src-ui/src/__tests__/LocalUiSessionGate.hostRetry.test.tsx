@@ -25,7 +25,7 @@ import {
 import { PlatformBootstrap } from '../platform/PlatformProfileContext';
 
 vi.mock('../components/GuidedConnect', () => ({
-  GuidedConnect: ({
+  default: ({
     onSessionEstablished,
   }: {
     onSessionEstablished?: () => void;

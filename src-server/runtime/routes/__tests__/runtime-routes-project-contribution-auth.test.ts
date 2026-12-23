@@ -47,6 +47,7 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 // The runtime support composition is out of scope here; the credential
 // pipeline under test is NOT mocked.
@@ -317,7 +318,7 @@ describe('project contribution routes over the REAL auth path (execution offers 
         },
       ),
       environmentSecurityService: environmentSecurityServiceFor(pairing),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
     });
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
     const result = configureRuntimeRoutesProduction(
