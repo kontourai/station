@@ -274,8 +274,14 @@ callout whose action is a primary button (`callout-action:…:primary`) or holds
 second control (`callout-action:…:extra`, one per extra control) fail. The two
 are counted separately, so a baselined callout that gains a control fails even
 though its inherited primary is already in the baseline. Each finding prints its own fix.
-Use `ReadFailure` for failed reads and `ErrorState` for other errors, with one
-next step where the surface can offer recovery. The alert scan also covers
+A message that a condition inserts into the page also fails: `loose-message` for a
+bare element and `inserted-notice` for a shared error block. Such a message uses
+`AttachedNotice`, `WriteOutcome` or a toast; a state that is there when the page
+opens goes inside `LastingState`
+([rule](../patterns/frontend.md#styling-and-responsive-behavior)). The scan reads
+structure and names, so it cannot tell whether a screen really moves.
+Use `ReadFailure` for failed reads and `ErrorState` where an error replaces the
+content, with one next step where the surface can offer recovery. The alert scan also covers
 Connect React source, conditional and local constant role values, JSX prop
 spreads, `createElement` props and DOM role writes in TypeScript. The gate prints the
 current alert count and its baseline. Reduce the file counts as alerts migrate.
