@@ -5,6 +5,7 @@ import {
   projectRuntimeEventsToMessages,
   TURN_COMPLETED_AFTER_INTERRUPTION_CODE,
   TURN_ENGINE_ENDED_MESSAGE,
+  TURN_OBSERVATION_LOST_MESSAGE,
   turnInterruptedContinueBoundaryId,
   turnInterruptedContinueClientTurnId,
 } from '../runtime-event-projection.js';
@@ -110,6 +111,54 @@ describe('projectRuntimeEventsToMessages', () => {
     expect(settled.map((row) => row.role)).toEqual(['user', 'assistant']);
     expect(settled[1]?.parts).toEqual(open[1]?.parts);
     expect(settled[1]?.metadata?.turnEnded).toBe('completed');
+  });
+
+  it('gives a cut-off answer one explanation, whether or not Station lost its ending', () => {
+    const turn = { turnId: 'cut', invocationId: 'call' };
+    const started = [
+      ev({ ...turn, method: 'turn.started', prompt: 'Review' }),
+      ev({ ...turn, method: 'content.text-delta', delta: 'Half an answer' }),
+    ];
+    const lost = ev({
+      ...turn,
+      method: 'session.state-changed',
+      sessionId: 't1',
+      sessionState: 'blocked',
+      turnObservationLost: {
+        boundaryId: 'b',
+        providerTurnId: turn.turnId,
+        invocationId: turn.invocationId,
+      },
+    });
+    const cutOff = (invocationId: string) =>
+      ev({
+        ...turn,
+        method: 'turn.aborted',
+        invocationId,
+        reason: 'stream_ended_without_finish',
+      });
+    const said = (...events: CanonicalRuntimeEvent[]) =>
+      projectRuntimeEventsToMessages(events, { markEndedTurns: true })
+        .filter((row) => row.role !== 'user')
+        .flatMap((row) => row.parts.map((part) => part.text));
+    const endedEarly =
+      '_The response ended early. Check the work before continuing._';
+
+    expect(said(...started, cutOff('call'))).toEqual([
+      'Half an answer',
+      endedEarly,
+    ]);
+    // Lost, then an ending that is not this invocation's: only the loss.
+    const stillLost = said(...started, lost, cutOff('stale'));
+    expect(stillLost).toEqual([
+      'Half an answer',
+      TURN_OBSERVATION_LOST_MESSAGE,
+    ]);
+    // Its own ending arrives: that replaces the loss.
+    expect(said(...started, lost, cutOff('stale'), cutOff('call'))).toEqual([
+      'Half an answer',
+      endedEarly,
+    ]);
   });
 
   it('restores a terminal answer from a newest-window text suffix while preserving earlier tool commentary', () => {
