@@ -909,10 +909,10 @@ with both set it must verify as `Valid`, signed by that certificate. Setting onl
 `WINDOWS_SIGN_COMMAND` (which only Nightly implements so far), fails the job.
 Each protected platform job checks only its own credentials before it starts
 its signing operation. There is no shared credential-aggregator job and no
-desktop matrix with cross-platform secrets: macOS receives Apple plus Tauri
-updater material, Windows receives Authenticode plus Tauri updater material,
-Linux receives only Tauri updater material, and each mobile job receives only
-its platform credentials.
+desktop matrix with cross-platform secrets: macOS receives Apple
+material, Windows receives Authenticode material, Linux receives none, and each
+mobile job receives only its platform credentials. Update signing has
+[its own job](#desktop-updater-keys).
 
 Play build signing and upload both use GitHub OIDC federation rather than a
 downloadable Google service-account key or GitHub-held Android keystore.
@@ -948,7 +948,12 @@ Until both are recorded, a tagged desktop build stops.
   `STABLE_UPDATER_PRIVATE_KEY` and `STABLE_UPDATER_PRIVATE_KEY_PASSWORD`. It
   [signs the archives](../../scripts/sign-desktop-updates.mjs), checks every
   signature against the reviewed public key, and uploads only the signatures.
-  Release assembly checks them again.
+  Release assembly checks them again. This job installs no dependencies: it
+  [fetches only the signer](../../scripts/fetch-update-signer.mjs) that the
+  lockfile pins. It also
+  [refuses to run](../../scripts/check-signing-environment.mjs) unless its
+  environment requires a reviewer and admits only `v*` tags. It signs whatever
+  the build jobs produced, so review the candidate before approving it.
 - **Publication** compares the release's `station-updater-public-key.txt` with
   the reviewed Stable key and refuses any other. A candidate built before Stable
   had its own key therefore cannot be published or promoted.

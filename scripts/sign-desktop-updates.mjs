@@ -6,8 +6,8 @@
  * The desktop build jobs also need credentials that live in another GitHub
  * environment, and a job can use only one. They upload unsigned archives; this
  * step signs exactly those, checks every signature against the reviewed public
- * key, and writes only the `.sig` files. It needs nothing installed beyond
- * Node and the pinned Tauri CLI.
+ * key, and writes only the `.sig` files. It needs only Node and the signer that
+ * `fetch-update-signer.mjs` verified; the job installs nothing else.
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -47,17 +47,25 @@ export function desktopUpdateArchives(tag) {
 }
 
 /**
- * The signer reads the key and password from its environment, so neither
- * appears in an argument list. `--app-version` binds the version: an older
- * genuine archive cannot be announced as this release.
+ * Runs the pinned CLI's own entry point: no `npx`, so nothing is looked up. The
+ * signer reads the key and password from its environment, which holds nothing
+ * else it does not need, so neither appears in an argument list.
+ * `--app-version` binds the version: an older genuine archive cannot be
+ * announced as this release.
  */
-function tauriSign(archive, version, env) {
+function tauriSign(archive, version, env, signer) {
   const result = spawnSync(
-    process.platform === 'win32' ? 'npx.cmd' : 'npx',
-    ['--no', 'tauri', 'signer', 'sign', '--app-version', version, archive],
+    process.execPath,
+    [signer, 'signer', 'sign', '--app-version', version, archive],
     {
       encoding: 'utf8',
-      env,
+      env: {
+        PATH: env.PATH ?? '',
+        HOME: env.HOME ?? '',
+        TAURI_SIGNING_PRIVATE_KEY: env.TAURI_SIGNING_PRIVATE_KEY,
+        TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+          env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? '',
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     },
@@ -72,6 +80,7 @@ export function signDesktopUpdates({
   artifactsRoot,
   outputDir,
   tag,
+  signer,
   keysFile,
   env = process.env,
   sign = tauriSign,
@@ -82,6 +91,7 @@ export function signDesktopUpdates({
     fail('the output directory is missing');
   if (readdirSync(outputDir).length > 0)
     fail('the output directory is not empty');
+  if (!signer || !existsSync(signer)) fail('the pinned signer is missing');
   const updaterPublicKey = loadDesktopUpdaterKeys(keysFile).stable;
   const version = repositoryVersionForTag(tag);
   const sources = desktopUpdateArchives(tag).map(({ artifact, archive }) => {
@@ -98,7 +108,7 @@ export function signDesktopUpdates({
     for (const { path, archive } of sources) {
       const copy = join(scratch, archive);
       copyFileSync(path, copy);
-      sign(copy, version, env);
+      sign(copy, version, env, signer);
       if (!existsSync(`${copy}.sig`)) fail(`${archive} was not signed`);
       // The producer's bytes, not the copy the signer could have touched.
       verifyTauriUpdaterSignature({
@@ -126,6 +136,7 @@ if (invokedDirectly(import.meta.url)) {
         '--artifacts-root': 'artifactsRoot',
         '--output-dir': 'outputDir',
         '--tag': 'tag',
+        '--signer': 'signer',
       }[args[index]];
       if (!key || key in options || args[index + 1] === undefined)
         fail(

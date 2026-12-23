@@ -40,6 +40,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
+      - name: Require the protected update signing environment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/check-signing-environment.mjs
       - id: source
         name: Bind tag, package version, and source commit
         env:
@@ -599,18 +603,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: "${{ needs.preflight.outputs.sha }}", persist-credentials: false }
-      - name: Setup pinned pnpm
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with: { install: false }
-
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
-      - run: npm run dependencies:ci
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - name: Require the protected signing environment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/check-signing-environment.mjs
       - name: Download the unsigned desktop archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: station-desktop-*
           path: ${{ runner.temp }}/station-desktop-archives
+      # After the download, so no build output can touch it. There is no
+      # dependency install: a package's script could replace the signer.
+      - name: Fetch only the signer the lockfile pins
+        run: node scripts/fetch-update-signer.mjs --output-dir "$RUNNER_TEMP/update-signer"
       - name: Sign each archive and verify it against the reviewed Stable key
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.STABLE_UPDATER_PRIVATE_KEY }}
@@ -618,7 +625,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir release-assets
-          node scripts/sign-desktop-updates.mjs --tag "$RELEASE_TAG" --artifacts-root "$RUNNER_TEMP/station-desktop-archives" --output-dir release-assets
+          node scripts/sign-desktop-updates.mjs --signer "$RUNNER_TEMP/update-signer/node_modules/@tauri-apps/cli/tauri.js" --tag "$RELEASE_TAG" --artifacts-root "$RUNNER_TEMP/station-desktop-archives" --output-dir release-assets
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with: { subject-path: release-assets/* }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

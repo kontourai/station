@@ -948,7 +948,19 @@ async function promotionFixture() {
     policySha: 'c'.repeat(40),
     workflowSha: 'd'.repeat(40),
     assetsDir: staged.assets,
+    updaterPublicKey: staged.updaterPublicKey,
   });
+  // Promotion checks the reviewed key itself, not only the step before it.
+  await expect(
+    createPromotionPlan({
+      ...plan,
+      assetsDir: staged.assets,
+      updaterPublicKey: minisignPublicKey(
+        generateKeyPairSync('ed25519').publicKey,
+        Buffer.from('87654321'),
+      ),
+    }),
+  ).rejects.toThrow('does not match validation authority');
   const refs = new Map([[TAG, staged.env.RELEASE_SHA]]);
   const files = new Map<string, Map<string, Buffer>>([
     [
@@ -1040,6 +1052,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
     const result = await copyCandidateToFinal({
       plan: f.plan,
       assetsDir: f.assets,
+      updaterPublicKey: f.updaterPublicKey,
       github: f.github,
       journalPath: f.journalPath,
       receiptPath: f.receiptPath,
@@ -1160,6 +1173,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: join(f.runnerTemp, 'repair-journal.json'),
         receiptPath: f.receiptPath,
@@ -1174,6 +1188,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: join(f.runnerTemp, 'missing-repair-journal.json'),
         receiptPath: f.receiptPath,
@@ -1192,6 +1207,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: f.journalPath,
         receiptPath: f.receiptPath,
@@ -1210,6 +1226,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: f.journalPath,
         receiptPath: f.receiptPath,
@@ -1231,6 +1248,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: f.journalPath,
         receiptPath: f.receiptPath,
@@ -1244,6 +1262,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: join(f.runnerTemp, 'retry.json'),
         receiptPath: f.receiptPath,

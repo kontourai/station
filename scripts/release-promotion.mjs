@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { loadDesktopUpdaterKeys } from './lib/desktop-updater-keys.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { taggedStoreIdentity } from './lib/native-release-config.mjs';
 import {
@@ -159,8 +160,11 @@ export async function createPromotionPlan({
   policySha,
   workflowSha,
   assetsDir,
+  updaterPublicKey,
 }) {
   const identity = publicationIdentity('promote', producerTag);
+  // The reviewed Stable key. The release's own copy proves nothing about it.
+  if (!updaterPublicKey) fail('the reviewed updater public key is required');
   if (
     !SHA.test(sourceSha ?? '') ||
     !SHA.test(policySha ?? '') ||
@@ -172,7 +176,7 @@ export async function createPromotionPlan({
   );
   validateReleaseInventory(inventory, {
     assetsDir,
-    updaterPublicKey: join(assetsDir, 'station-updater-public-key.txt'),
+    updaterPublicKey,
   });
   assertOnlyExpectedAssets(assetsDir, producerTag, {
     allowSignedHostManifest: true,
@@ -449,7 +453,8 @@ export class PromotionGithubClient {
  * @param {{
  *   plan: Awaited<ReturnType<typeof createPromotionPlan>>, assetsDir: string,
  *   github: Pick<PromotionGithubClient, "source" | "release" | "createRef" | "createDraft" | "upload">,
- *   journalPath: string, receiptPath: string, repairReceipt?: string
+ *   journalPath: string, receiptPath: string, repairReceipt?: string,
+ *   updaterPublicKey: string
  * }} options
  */
 export async function copyCandidateToFinal({
@@ -459,13 +464,18 @@ export async function copyCandidateToFinal({
   journalPath,
   receiptPath,
   repairReceipt,
+  updaterPublicKey,
 }) {
   assertPromotionPlan(plan);
   if (existsSync(journalPath))
     fail(
       'journal already exists; inspect the prior attempted effects before recovery',
     );
-  const current = await createPromotionPlan({ ...plan, assetsDir });
+  const current = await createPromotionPlan({
+    ...plan,
+    assetsDir,
+    updaterPublicKey,
+  });
   if (current.transferDigest !== plan.transferDigest)
     fail('local bytes changed after planning');
   if ((await github.source(plan.producerTag)) !== plan.sourceSha)
@@ -692,6 +702,7 @@ if (invokedDirectly(import.meta.url)) {
           policySha: required('policy-sha'),
           workflowSha: required('workflow-sha'),
           assetsDir: required('assets-dir'),
+          updaterPublicKey: loadDesktopUpdaterKeys().stable,
         }),
       );
     } else if (command === 'apply') {
@@ -699,6 +710,7 @@ if (invokedDirectly(import.meta.url)) {
       const result = await copyCandidateToFinal({
         plan,
         assetsDir: required('assets-dir'),
+        updaterPublicKey: loadDesktopUpdaterKeys().stable,
         github: new PromotionGithubClient({
           repository: process.env.GITHUB_REPOSITORY,
           token: process.env.GH_TOKEN,

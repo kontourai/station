@@ -725,15 +725,42 @@ describe('native release workflow topology', () => {
     expect(workflowJob(release, 'assemble-draft').needs).toContain(
       'sign-desktop-updates',
     );
+    // No dependency install: another package could replace the signer. The
+    // signer is fetched after the archives, so none of them can touch it.
+    const text = JSON.stringify(job);
+    expect(text).not.toMatch(/dependencies:ci|npm (ci|install|run)|pnpm|npx/);
+    expectStepOrder(job, [
+      'Require the protected signing environment',
+      'Download the unsigned desktop archives',
+      'Fetch only the signer the lockfile pins',
+      'Sign each archive and verify it against the reviewed Stable key',
+    ]);
+    // A release stops before it builds if the environment is unprotected.
+    expect(
+      namedStep(
+        workflowJob(release, 'preflight'),
+        'Require the protected update signing environment',
+      ).run,
+    ).toBe('node scripts/check-signing-environment.mjs');
   });
 
   it('publishes only a release that carries the reviewed Stable key', () => {
-    const run = String(
-      namedStep(
-        workflowJob(publish, 'publish'),
-        'Download and revalidate every staged release asset',
-      ).run,
+    const job = workflowJob(publish, 'publish');
+    const check = namedStep(
+      job,
+      'Download and revalidate every staged release asset',
     );
+    const run = String(check.run);
+    // Every mode takes it, and nothing is published before it.
+    expect(check.if).toBeUndefined();
+    const checkIndex = stepIndex(job, check.name as string);
+    for (const [index, step] of (job.steps ?? []).entries())
+      if (
+        /gh release (upload|edit|create)|--mode apply|release-promotion\.mjs (plan|apply)/.test(
+          String(step.run),
+        )
+      )
+        expect(index, step.name).toBeGreaterThan(checkIndex);
     expect(run).toContain('desktop-updater-keys.mjs --print stable');
     expect(run).toContain(
       '--updater-public-key "$RUNNER_TEMP/station-stable-updater.pub"',

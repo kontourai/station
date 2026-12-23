@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -10,6 +12,11 @@ import { join, resolve } from 'node:path';
 import { load } from 'js-yaml';
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { assertProtectedSigningEnvironment } from '../check-signing-environment.mjs';
+import {
+  fetchUpdateSigner,
+  lockedSignerPackages,
+} from '../fetch-update-signer.mjs';
 import { loadDesktopUpdaterKeys } from '../lib/desktop-updater-keys.mjs';
 import { createNativeReleaseConfig } from '../lib/native-release-config.mjs';
 import { verifyTauriUpdaterSignature } from '../lib/tauri-updater-signature.mjs';
@@ -92,6 +99,7 @@ describe('signing desktop updates for Stable', () => {
       artifactsRoot,
       outputDir,
       tag: TAG,
+      signer: join(root, 'node_modules/@tauri-apps/cli/tauri.js'),
       keysFile,
       env: env('stable'),
       ...options,
@@ -223,6 +231,159 @@ describe('signing desktop updates for Stable', () => {
     rmSync(join(artifactsRoot, second.artifact, second.archive));
     expect(() => run({ sign })).toThrow(/is missing or not a regular file/);
     expect(() => run({ sign, env: {} })).toThrow(/signing key is missing/);
+    expect(() => run({ sign, signer: join(root, 'no-signer.js') })).toThrow(
+      /pinned signer is missing/,
+    );
+  });
+
+  test('hands the signer nothing but its key, password, PATH and HOME', () => {
+    const signer = join(outputDir, '../recording-signer.mjs');
+    const record = `${signer}.json`;
+    writeFileSync(
+      signer,
+      `import { writeFileSync } from 'node:fs';
+writeFileSync(${JSON.stringify(record)}, JSON.stringify({ env: Object.keys(process.env), argv: process.argv.slice(2) }));
+process.exit(1);`,
+    );
+    try {
+      expect(() =>
+        run({ signer, env: { ...env('stable'), GITHUB_TOKEN: 'token' } }),
+      ).toThrow(/the Tauri signer failed/);
+      const seen = JSON.parse(readFileSync(record, 'utf8'));
+      expect(seen.env).not.toContain('GITHUB_TOKEN');
+      expect(seen.env).toEqual(
+        expect.arrayContaining(['TAURI_SIGNING_PRIVATE_KEY', 'PATH']),
+      );
+      expect(JSON.stringify(seen.argv)).not.toContain('stable-password');
+    } finally {
+      rmSync(signer, { force: true });
+      rmSync(record, { force: true });
+    }
+  });
+
+  describe('fetching the signer', () => {
+    const integrity = (bytes: Buffer) =>
+      `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
+    const lock = (entries: [string, string, string][]) =>
+      entries
+        .map(
+          ([name, version, hash]) =>
+            `  '${name}@${version}':\n    resolution: {integrity: ${hash}}\n`,
+        )
+        .join('\n');
+    const CLI = '@tauri-apps/cli';
+    const NATIVE = '@tauri-apps/cli-linux-x64-gnu';
+    const packed = () => {
+      const directory = makeTempDir('station-signer-package-');
+      mkdirSync(join(directory, 'package'));
+      writeFileSync(join(directory, 'package/tauri.js'), '// signer');
+      const made = spawnSync('tar', ['-czf', 'p.tgz', 'package'], {
+        cwd: directory,
+        windowsHide: true,
+      });
+      expect(made.status).toBe(0);
+      return readFileSync(join(directory, 'p.tgz'));
+    };
+    const fetchWith = (lockText: string, served: (url: string) => Buffer) => {
+      const directory = makeTempDir('station-signer-');
+      const lockfile = join(directory, 'pnpm-lock.yaml');
+      writeFileSync(lockfile, lockText);
+      const target = join(directory, 'out');
+      return {
+        target,
+        result: fetchUpdateSigner({
+          outputDir: target,
+          lockfile,
+          fetchPackage: async (url: string) => served(url),
+        }),
+      };
+    };
+
+    test('unpacks exactly the two packages the lockfile pins', async () => {
+      const bytes = packed();
+      const urls: string[] = [];
+      const { target, result } = fetchWith(
+        lock([
+          [CLI, '1.2.3', integrity(bytes)],
+          [NATIVE, '1.2.3', integrity(bytes)],
+        ]),
+        (url) => {
+          urls.push(url);
+          return bytes;
+        },
+      );
+      expect(await result).toBe(
+        join(target, 'node_modules/@tauri-apps/cli/tauri.js'),
+      );
+      expect(urls).toEqual([
+        `https://registry.npmjs.org/${CLI}/-/cli-1.2.3.tgz`,
+        `https://registry.npmjs.org/${NATIVE}/-/cli-linux-x64-gnu-1.2.3.tgz`,
+      ]);
+    });
+
+    test('unpacks nothing when either package differs from the lockfile', async () => {
+      const bytes = packed();
+      const { target, result } = fetchWith(
+        lock([
+          [CLI, '1.2.3', integrity(bytes)],
+          [NATIVE, '1.2.3', integrity(bytes)],
+        ]),
+        (url) => (url.includes('linux') ? Buffer.from('replaced') : bytes),
+      );
+      await expect(result).rejects.toThrow(/does not match the lockfile/);
+      expect(existsSync(target)).toBe(false);
+    });
+
+    test("pins both packages in this repository's own lockfile", () => {
+      expect(
+        lockedSignerPackages(join(root, 'pnpm-lock.yaml')).map(
+          ({ name }) => name,
+        ),
+      ).toEqual([CLI, NATIVE]);
+    });
+  });
+
+  test('accepts only a signing environment with a reviewer and v* tags alone', () => {
+    const environment = {
+      name: 'desktop-stable-signing',
+      protection_rules: [
+        { type: 'branch_policy' },
+        { type: 'required_reviewers', reviewers: [{ type: 'User' }] },
+      ],
+      deployment_branch_policy: { custom_branch_policies: true },
+    };
+    const policies = (...branch_policies: object[]) => ({
+      total_count: branch_policies.length,
+      branch_policies,
+    });
+    const tags = { name: 'v*', type: 'tag' };
+    const check = assertProtectedSigningEnvironment;
+    expect(() => check(environment, policies(tags))).not.toThrow();
+    expect(() => check(undefined, undefined)).toThrow(/does not exist/);
+    // What GitHub creates when a workflow names a missing environment.
+    expect(() =>
+      check(
+        {
+          ...environment,
+          protection_rules: [],
+          deployment_branch_policy: null,
+        },
+        policies(),
+      ),
+    ).toThrow(/requires no reviewer/);
+    expect(() =>
+      check({ ...environment, deployment_branch_policy: null }, policies()),
+    ).toThrow(/does not restrict which refs/);
+    for (const wrong of [
+      policies(),
+      policies(tags, { name: 'main', type: 'branch' }),
+      policies({ name: 'v*', type: 'branch' }),
+      policies({ name: '*', type: 'tag' }),
+      { ...policies(tags), total_count: 2 },
+    ])
+      expect(() => check(environment, wrong)).toThrow(
+        /v\* tags and nothing else/,
+      );
   });
 
   test('refuses keys that are unrecorded, shared between channels or malformed', () => {

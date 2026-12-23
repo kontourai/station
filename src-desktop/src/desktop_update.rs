@@ -1124,6 +1124,10 @@ mod tauri_glue {
     /// mistake from tampering, and the remedy is the same.
     pub(super) const UNTRUSTED_UPDATE: &str = "Station refused this update because it isn’t signed for this app’s update channel. Your current version wasn’t changed. Check again later.";
 
+    /// A genuine package announced as another version, or one that does not
+    /// say which version it is.
+    pub(super) const WRONG_VERSION_UPDATE: &str = "Station refused this update because its signature doesn’t match the version offered. Your current version wasn’t changed. Check again later.";
+
     /// The build-time table of every channel's public key and feed, at
     /// `plugins.<this key>`. `scripts/lib/native-release-config.mjs` writes it.
     pub(super) const UPDATE_CHANNELS_KEY: &str = "station-update-channels";
@@ -1191,11 +1195,13 @@ mod tauri_glue {
         match error {
             // Unsigned, damaged, or signed with another key: another
             // channel's, or nobody's this app trusts.
-            Error::Minisign(_)
-            | Error::Base64(_)
-            | Error::SignatureUtf8(_)
-            | Error::MissingSignedVersion
-            | Error::SignedVersionMismatch { .. } => UNTRUSTED_UPDATE.to_string(),
+            Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_) => {
+                UNTRUSTED_UPDATE.to_string()
+            }
+            // The right key, but not for the version the feed announced.
+            Error::MissingSignedVersion | Error::SignedVersionMismatch { .. } => {
+                WRONG_VERSION_UPDATE.to_string()
+            }
             // A feed that lists no signature fails while it is read. The
             // plugin has no error of its own for it, only the field's name.
             Error::Serialization(error) if error.to_string().contains("`signature`") => {
@@ -1918,6 +1924,17 @@ mod tauri_glue {
                 .err()
                 .expect("an unsigned release must not be offered");
             assert_eq!(refusal, UNTRUSTED_UPDATE);
+        }
+
+        #[test]
+        fn a_genuine_package_for_another_version_is_not_called_untrusted() {
+            let app = two_channel_app("stable", Some(STABLE_SIGNATURE), None);
+            let mut manifest = signed_manifest(STABLE_SIGNATURE);
+            manifest["version"] = "99.0.1".into();
+            let refusal = native_restore(app.handle(), &manifest, CHANNEL_PACKAGE)
+                .err()
+                .expect("a package signed for 99.0.0 is not 99.0.1");
+            assert_eq!(refusal, WRONG_VERSION_UPDATE);
         }
 
         #[test]
