@@ -113,4 +113,20 @@ describe('one run for everyone who asks', () => {
     void ask();
     expect(runs).toHaveLength(2);
   });
+
+  test('signing out somewhere else shows within the five seconds and one check', async () => {
+    const { runs, ask } = program();
+    const signedIn = ask();
+    runs[0]!.finish(ok('Logged in'));
+    await signedIn;
+    // Signed out in a terminal; Station is not told.
+    await vi.advanceTimersByTimeAsync(5_000);
+    const next = ask();
+    expect(runs).toHaveLength(2);
+    runs[1]!.finish(signedOut);
+    expect(await next).toEqual(signedOut);
+    // And it stays asked, not remembered, until someone signs in.
+    void ask();
+    expect(runs).toHaveLength(3);
+  });
 });
