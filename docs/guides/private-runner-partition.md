@@ -69,6 +69,9 @@ These jobs name a GitHub-hosted image directly and ignore the switch:
 - TestFlight delivery, which needs the reviewed Xcode 27 image.
 - The Seatbelt kernel checks, because Blacksmith's Mac image prints an extra
   line that those tests read as output.
+- The full test run behind `Main: Qualification` and releases.
+  Some process and network tests depend on the machine: on Depot `lsof` prints a
+  warning they read as an unclean result.
 - The secret scan, whose shared workflow treats every self-hosted runner as a
   physical host that needs a capacity lease.
 
