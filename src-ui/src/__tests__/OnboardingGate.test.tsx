@@ -63,6 +63,7 @@ let lastError:
   | undefined;
 let activeConnectionUrl = 'http://localhost:3242';
 let activeConnectionId = 'tailnet-station';
+let activeConnectionName = 'Tailnet Station';
 let connections: unknown[] = [];
 let reconnectLocal: (() => Promise<boolean>) | undefined;
 let renderHostConnectionDetails:
@@ -266,7 +267,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
       apiBase: activeConnectionUrl,
       activeConnection: {
         id: activeConnectionId,
-        name: 'Tailnet Station',
+        name: activeConnectionName,
         credentialState,
         lastSuccessAt,
         lastError,
@@ -609,6 +610,7 @@ describe('OnboardingGate', () => {
     lastError = undefined;
     activeConnectionUrl = 'http://localhost:3242';
     activeConnectionId = 'tailnet-station';
+    activeConnectionName = 'Tailnet Station';
     connections = [];
     // archive#1194: resolved, no explicit choice yet — the
     // representative "config has loaded" default for every existing test
@@ -1786,6 +1788,27 @@ describe('OnboardingGate', () => {
     expect(
       screen.getByRole('button', { name: 'Underlying app action' }),
     ).toBeTruthy();
+  });
+
+  test('names the Station by its address while it only has the seeded name', async () => {
+    currentStatus = chatReadyStatus();
+    credentialState = 'required';
+    activeConnectionName = 'Default';
+
+    render(
+      <OnboardingGate>
+        <div>App</div>
+        <StationDetailsSurface />
+      </OnboardingGate>,
+    );
+
+    const details = await screen.findByRole('dialog', {
+      name: 'Station details',
+    });
+    expect(details.textContent).toContain(
+      'Request access to reconnect to localhost:3242.',
+    );
+    expect(details.textContent).not.toContain('reconnect to Default');
   });
 
   test('surfaces one credential reconnect action after a protected request is rejected', async () => {

@@ -601,6 +601,12 @@ export function JoinDevicePairingPanel({
       ? loadPendingExchange(restorableEndpoint, 'direct')
       : null,
   );
+  // "Default" is the name a page gives its own Station before that Station has
+  // answered. It is shown by its address instead of as a name.
+  const directName =
+    directLabel === 'Default'
+      ? directEndpoint && stationAddressForDisplay(directEndpoint)
+      : directLabel;
   const requestLabel = directLabel || pending?.targetConnectionLabel;
   const pendingLabel =
     requestLabel === 'Default' || requestLabel === pending?.endpoint
@@ -632,10 +638,14 @@ export function JoinDevicePairingPanel({
   const [error, setError] = useState<string | null>(null);
   // Guidance after a recovery step; not a failure, so not the error box.
   const [notice, setNotice] = useState<string | null>(null);
-  const [numberMismatch, setNumberMismatch] = useState<Pick<
-    PendingPairingExchange,
-    'endpoint' | 'requestKind' | 'targetConnectionLabel'
-  > | null>(null);
+  // A request the Station said no to: by a wrong number, or by declining it.
+  const [turnedDown, setTurnedDown] = useState<
+    | (Pick<
+        PendingPairingExchange,
+        'endpoint' | 'requestKind' | 'targetConnectionLabel'
+      > & { numberMismatch: boolean })
+    | null
+  >(null);
   // An address the panel itself refused, shown on that field.
   const [addressError, setAddressError] = useState<string | null>(null);
   const addressErrorId = useId();
@@ -834,11 +844,9 @@ export function JoinDevicePairingPanel({
           return;
         }
 
-        if (
-          completion.status === 'declined' &&
-          completion.reason === 'match_mismatch'
-        ) {
-          setNumberMismatch({
+        if (completion.status === 'declined') {
+          setTurnedDown({
+            numberMismatch: completion.reason === 'match_mismatch',
             endpoint: pending.endpoint,
             requestKind: pending.requestKind,
             targetConnectionLabel: pendingLabel,
@@ -849,25 +857,23 @@ export function JoinDevicePairingPanel({
         if (completion.status === 'expired' && pending.requestKind === 'code')
           setManualCode('');
         const message =
-          completion.status === 'declined'
-            ? pairingStateCopy('declined-access-request', pendingLabel).message
-            : completion.status === 'expired'
+          completion.status === 'expired'
+            ? pairingStateCopy(
+                pending.requestKind === 'direct'
+                  ? 'expired-access-request'
+                  : 'expired-pairing-code',
+                pendingLabel,
+              ).message
+            : completion.status === 'unavailable'
               ? pairingStateCopy(
                   pending.requestKind === 'direct'
-                    ? 'expired-access-request'
-                    : 'expired-pairing-code',
+                    ? 'unavailable-access-request'
+                    : 'unavailable-pairing-code',
                   pendingLabel,
                 ).message
-              : completion.status === 'unavailable'
-                ? pairingStateCopy(
-                    pending.requestKind === 'direct'
-                      ? 'unavailable-access-request'
-                      : 'unavailable-pairing-code',
-                    pendingLabel,
-                  ).message
-                : completion.status === 'identity-changed'
-                  ? 'The Station identity changed during pairing.'
-                  : 'Couldn’t connect. Check the code and try again.';
+              : completion.status === 'identity-changed'
+                ? 'The Station identity changed during pairing.'
+                : 'Couldn’t connect. Check the code and try again.';
         setError(message);
         setPending(null);
       });
@@ -1271,15 +1277,20 @@ export function JoinDevicePairingPanel({
   const mismatch =
     pending && pending.requestId === mismatchedRequestId
       ? {
+          numberMismatch: true,
           endpoint: pending.endpoint,
           requestKind: pending.requestKind,
           targetConnectionLabel: pendingLabel,
         }
-      : numberMismatch;
+      : turnedDown;
   if (mismatch) {
     const needsCode = mismatch.requestKind === 'code';
     const copy = pairingStateCopy(
-      needsCode ? 'mismatch-pairing-code' : 'mismatch-access-request',
+      !mismatch.numberMismatch
+        ? 'declined-access-request'
+        : needsCode
+          ? 'mismatch-pairing-code'
+          : 'mismatch-access-request',
       mismatch.targetConnectionLabel,
     );
     return (
@@ -1290,7 +1301,7 @@ export function JoinDevicePairingPanel({
           type="button"
           style={primaryBtnStyle}
           onClick={() => {
-            setNumberMismatch(null);
+            setTurnedDown(null);
             setPending(null);
             setError(null);
             if (needsCode) {
@@ -1375,7 +1386,7 @@ export function JoinDevicePairingPanel({
           {accountBoundDeviceRequest ? (
             <>
               The Station owner can approve <strong>“{approvalName}”</strong> in
-              Notifications. Your shared work opens after approval.
+              the Inbox. Your shared work opens after approval.
             </>
           ) : (
             <>
@@ -1703,8 +1714,8 @@ export function JoinDevicePairingPanel({
                 `The Station owner must approve ${currentDeviceNoun().noun} before it can open shared Projects.`
               ) : (
                 <>
-                  {directLabel
-                    ? `Ask to connect to ${directLabel}. Approve this device on that computer.`
+                  {directName
+                    ? `Ask to connect to ${directName}. Approve this device on that computer.`
                     : originIsStation
                       ? 'Ask to connect. Approve this device on the computer running Station.'
                       : 'Enter the address of the computer running Station, then request access.'}{' '}
@@ -2922,6 +2933,8 @@ export function HostDevicePairingPanel({
   const creatingOffer = useRef(false);
   // #6048: a typed address that did not answer as this Station, kept until
   // the address changes or the code is made anyway.
+  const [endpointError, setEndpointError] = useState<string | null>(null);
+  const endpointErrorId = useId();
   const [endpointCheck, setEndpointCheck] = useState<{
     endpoint: string;
     result: 'different-station' | 'unreachable';
@@ -2953,8 +2966,18 @@ export function HostDevicePairingPanel({
     pausedApiBase.current = null;
     setError(null);
     setEndpointCheck(null);
+    setEndpointError(null);
     setAuthBlocked(false);
     setOperatorHandoff(false);
+    // A refused address is said at the field it was typed in. The panel's own
+    // error sits below the device list, out of sight of the button.
+    const refuseAddress = options.check ? setEndpointError : setError;
+    if (options.check && !URL.canParse(target)) {
+      refuseAddress(
+        'That isn’t a web address. Use one like https://studio.example.ts.net.',
+      );
+      return false;
+    }
     creatingOffer.current = true;
     setCreating(true);
     try {
@@ -2962,7 +2985,7 @@ export function HostDevicePairingPanel({
       // A pairing code carries a secret, so the phone's decoder accepts only
       // HTTPS; a loopback address would point the phone at itself.
       if (!isPairableEndpoint(address.href)) {
-        setError(
+        refuseAddress(
           isLoopbackOrUnspecifiedUrl(address.href)
             ? `This address only works ${currentDeviceNoun().onStationComputer}. Use an HTTPS address your phone can reach, such as Tailscale HTTPS.`
             : 'Use a reachable HTTPS address for a pairing code. For a local HTTP address, choose Nearby Stations or enter the address on the phone and request access.',
@@ -3030,6 +3053,7 @@ export function HostDevicePairingPanel({
 
   // "Pair phone": learn every reachable route, then open on the best one.
   const [routes, setRoutes] = useState<PairingRoute[] | null>(null);
+  const offerRoute = routes?.find((route) => route.url === offer?.endpoint);
   const [showOtherOptions, setShowOtherOptions] = useState(!quickPair);
   const [noHttpsRoute, setNoHttpsRoute] = useState(false);
   const autoOfferAttempted = useRef(false);
@@ -3224,7 +3248,10 @@ export function HostDevicePairingPanel({
               endpointFieldRef.current = event.target.value;
               setEndpoint(event.target.value);
               setEndpointCheck(null);
+              setEndpointError(null);
             }}
+            aria-invalid={endpointError ? true : undefined}
+            aria-describedby={endpointError ? endpointErrorId : undefined}
             style={
               endpointIsLoopback
                 ? { borderColor: 'var(--status-error, #e66)' }
@@ -3232,7 +3259,15 @@ export function HostDevicePairingPanel({
             }
           />
         </label>
-        {endpointIsLoopback ? (
+        {endpointError ? (
+          <small
+            id={endpointErrorId}
+            role="alert"
+            style={{ color: 'var(--status-error, #e66)' }}
+          >
+            {endpointError}
+          </small>
+        ) : endpointIsLoopback ? (
           <small role="note" style={{ color: 'var(--status-error, #e66)' }}>
             Localhost points to the phone. Use your computer’s reachable
             address.
@@ -3836,12 +3871,16 @@ export function HostDevicePairingPanel({
                   url={qrTarget === 'app' ? (pairingLink ?? payload) : payload}
                   size={208}
                 />
-                {routes?.length === 1 && routes[0]!.url === offer.endpoint && (
+                {/* The other device asks for this address when the code is
+                    typed. The chooser above already shows a listed one. */}
+                {(routes === null || routes.length <= 1 || !offerRoute) && (
                   <div className="pairing-quick__address">
                     <code>{offer.endpoint}</code>
-                    <span className="pairing-quick__hint">
-                      {routes[0]!.hint}
-                    </span>
+                    {offerRoute && (
+                      <span className="pairing-quick__hint">
+                        {offerRoute.hint}
+                      </span>
+                    )}
                   </div>
                 )}
                 {qrTarget === 'app' ? (

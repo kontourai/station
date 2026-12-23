@@ -44,7 +44,7 @@ const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   rate_limited:
     'This Station is refusing further pairing attempts for now. Wait a minute, then try again.',
   invalid_offer:
-    'This Station has no open pairing offer matching that code. Create a new code on the Station.',
+    'That code doesn’t work on this Station. It may be mistyped, already used or replaced. Check it, or create a new code on the Station.',
   offer_expired:
     'That pairing code has expired. Create a new code on the Station and use it before it runs out.',
   offer_unavailable:

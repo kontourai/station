@@ -505,7 +505,7 @@ describe('device pairing panels', () => {
     );
     expect(onPaired).not.toHaveBeenCalled();
     expect(screen.getByText('482 913')).toBeTruthy();
-    expect(screen.getByText(/In Notifications on/)).toBeTruthy();
+    expect(screen.getByText(/In the Inbox on/)).toBeTruthy();
     fireEvent.click(screen.getByText('Approve using a terminal'));
     expect(
       screen.getByText('station environment access approve pending-request'),
@@ -733,9 +733,7 @@ describe('device pairing panels', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
-    expect(
-      await screen.findByText('In Notifications on the Station'),
-    ).toBeTruthy();
+    expect(await screen.findByText('In the Inbox on the Station')).toBeTruthy();
     expect(screen.getByText('482 913')).toBeTruthy();
   });
 
@@ -1778,6 +1776,23 @@ describe('device pairing panels', () => {
     }
   });
 
+  test('names a Station by its address while it only has the seeded name', () => {
+    mockRequesterFetch();
+    render(
+      <JoinDevicePairingPanel
+        initialMode="direct"
+        directEndpoint="https://studio.example.test:8443"
+        directLabel="Default"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(/Ask to connect to studio\.example\.test:8443\./),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Default/)).toBeNull();
+  });
+
   test.each([
     { reason: undefined, text: 'The Station declined this access request.' },
     { reason: 'match_mismatch', text: 'Number didn’t match' },
@@ -1813,8 +1828,10 @@ describe('device pairing panels', () => {
 
       expect(await screen.findByText(text)).toBeTruthy();
       expect(screen.queryByText('482 913')).toBeNull();
-      if (reason)
-        expect(screen.getByRole('button', { name: 'Ask again' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Ask again' })).toBeTruthy();
+      if (!reason)
+        expect(screen.getByText('Access request declined')).toBeTruthy();
+      expect(screen.queryByText('Connection request failed')).toBeNull();
       expect(onPaired).not.toHaveBeenCalled();
       expect(fetchMock).toHaveBeenCalledTimes(2);
     },

@@ -226,7 +226,7 @@ export function MatchNumberApprovalLocations({
   return (
     <div className="pairing-wait__destinations">
       <strong className="pairing-card-label">Where to approve it</strong>
-      <span>In Notifications on {stationName}</span>
+      <span>In the Inbox on {stationName}</span>
       <span>At the top of Station › Devices with access</span>
     </div>
   );

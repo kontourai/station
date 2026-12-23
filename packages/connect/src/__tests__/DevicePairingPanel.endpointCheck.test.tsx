@@ -132,6 +132,45 @@ describe('Connect a device: checking a typed address (#6048)', () => {
     expect(created).toEqual([TYPED]);
   });
 
+  test('shows the typed address under its code, for typing on the other device', async () => {
+    const { request } = station('same-station');
+    await typeAndCreate(request);
+    await screen.findByTestId('pairing-qr');
+    expect(screen.getByText('CODE1')).toBeTruthy();
+    expect(screen.getByText(TYPED)).toBeTruthy();
+  });
+
+  test.each([
+    [
+      'garden studio',
+      'That isn’t a web address. Use one like https://studio.example.ts.net.',
+    ],
+    [
+      'http://127.0.0.1:3481',
+      'This address only works on this computer. Use an HTTPS address your phone can reach, such as Tailscale HTTPS.',
+    ],
+  ])(
+    'refuses %s at the address field, and editing clears it',
+    async (typed, message) => {
+      const { request, checked, created } = station('same-station');
+      await typeAndCreate(request, typed);
+      const field = screen.getByLabelText('Pairing endpoint');
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toBe(message);
+      expect(field.getAttribute('aria-describedby')).toBe(alert.id);
+      // Between the field and its button, not below the device list.
+      expect(
+        alert.compareDocumentPosition(
+          screen.getByRole('button', { name: 'Create pairing code' }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(checked).toEqual([]);
+      expect(created).toEqual([]);
+      fireEvent.change(field, { target: { value: TYPED } });
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+
   test('editing the address clears the warning', async () => {
     const { request } = station('different-station');
     await typeAndCreate(request);
