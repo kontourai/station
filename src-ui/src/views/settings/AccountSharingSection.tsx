@@ -386,10 +386,10 @@ function SharingControls({
         cause instanceof StationHttpError &&
         cause.code === 'consent_unavailable'
       ) {
-        // The shared copy for a 503 would drop the reason Station gave.
         setError({
           title: 'Station could not open the review',
-          description: cause.message,
+          description:
+            'Nothing changed. Try again in a minute. If this continues, restart Station.',
         });
         return;
       }
