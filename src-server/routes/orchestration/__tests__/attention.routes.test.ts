@@ -198,6 +198,7 @@ describe('Attention Routes', () => {
     expect(list).toHaveBeenCalledWith(authority, {
       mayDecidePairingRequests: false,
       isOperator: false,
+      kinds: new Set(),
     });
     expect(acknowledge).toHaveBeenCalledWith('session-failed:alpha', authority);
   });
