@@ -4,7 +4,8 @@ import {
 } from '@kontourai/station-shared/return-focus';
 
 /** Rows that can leave a list while the keyboard is on one of them. */
-const ROWS = '.notification-history__row, .attention-item';
+const ROWS =
+  '.notification-history__row, .attention-item, .need-row, .finished-row';
 const ROW_CONTROL = '.row-menu__trigger, button:not(:disabled), a[href]';
 
 /**

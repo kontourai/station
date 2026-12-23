@@ -42,7 +42,10 @@ import {
   useInboxSnooze,
 } from '../../components/notifications/snooze';
 import { unsentMessages } from '../../components/notifications/unsent-messages';
-import { useUnreadChats } from '../../components/notifications/useUnreadChats';
+import {
+  useMarkChatOpened,
+  useUnreadChats,
+} from '../../components/notifications/useUnreadChats';
 import {
   describeReadFailureDetail,
   ErrorState,
@@ -144,7 +147,7 @@ function Inbox({
   const contextFor = useInboxContext();
   const flags = useSurfaceVisibilityFlags();
   const snooze = useInboxSnooze();
-  const completion = useInboxUpdateCompletion(inbox);
+  const completion = useInboxUpdateCompletion(inbox, useMarkChatOpened());
   const { ref, columns } = useInboxColumns();
   const [choice, setChoice] = useState<string>();
   const [edit, setEdit] = useState<AttentionEditState>('clean');

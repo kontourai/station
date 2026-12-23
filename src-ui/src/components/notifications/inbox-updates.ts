@@ -63,7 +63,14 @@ function completion(
     : undefined;
 }
 
-export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
+export function useInboxUpdateCompletion(
+  inbox: AttentionInboxController,
+  /**
+   * What else marking a row done does, noted when it is pressed and run only
+   * once Undo is gone. `undefined` for a row with nothing more to do.
+   */
+  alongside?: (row: InboxUpdate) => (() => Promise<unknown>) | undefined,
+) {
   const phases = usePendingUndoPhases();
   const { authority } = inbox;
   const key = (row: InboxUpdate) =>
@@ -86,7 +93,9 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
     const captured = rows.flatMap((row) => {
       const target = completion(row);
       const rowKey = key(row);
-      return target && !pending.has(rowKey) ? [{ key: rowKey, target }] : [];
+      return target && !pending.has(rowKey)
+        ? [{ key: rowKey, target, also: alongside?.(row) }]
+        : [];
     });
     if (!captured.length) return;
     const pairs = failedTurnPairs(inbox.items, inbox.notifications);
@@ -108,9 +117,15 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
       isCurrent: authority.isCurrent,
       commit: async () => {
         const results = await Promise.allSettled(
-          captured.map(async ({ target }) => {
+          captured.map(async ({ target, also }) => {
             if (!authority.isCurrent()) return { saved: false };
             const saved = await completeInboxUpdate(target, authority);
+            if (saved && also && authority.isCurrent())
+              try {
+                await also();
+              } catch {
+                return { saved, mirrorFailed: true };
+              }
             if (!saved || target.kind !== 'attention') return { saved };
             const paired = await Promise.allSettled(
               (pairs.get(target.id) ?? []).flatMap((id) => {
@@ -145,7 +160,7 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
         const summary = `${saved} of ${n} updates saved.`;
         if (mirrorFailed)
           toastStore.upsert({
-            message: "Couldn't mark a related notification done.",
+            message: "Marked done here, but not everywhere it's listed.",
             detail: summary,
             tone: 'error',
             duration: 0,

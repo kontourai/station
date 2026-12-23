@@ -11,6 +11,7 @@ import {
   WarningGlyph,
 } from '../icons/Glyph';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
+import { ListRow } from './ListRow';
 import type { Need, NeedKind } from './needs-model';
 import { WorkEntry } from './WorkEntry';
 import './needs.css';
@@ -81,7 +82,13 @@ export function NeedRow({
     </>
   );
   return (
-    <li className="need-row" data-selected={selected || undefined} {...gesture}>
+    <ListRow
+      className="need-row"
+      selected={selected}
+      menuItems={menuItems}
+      onSnoozeMenu={() => setMenuOpen(true)}
+      gesture={gesture}
+    >
       <NeedMark kind={need.kind} />
       {'work' in target ? (
         <WorkEntry
@@ -126,6 +133,6 @@ export function NeedRow({
       >
         {need.action}
       </Button>
-    </li>
+    </ListRow>
   );
 }

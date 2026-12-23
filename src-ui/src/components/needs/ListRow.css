@@ -1,0 +1,49 @@
+/* The row lies over its actions; both give the pair its height, so a label
+   that wraps is never cut off. */
+.swipe-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  touch-action: pan-y;
+}
+
+.swipe-row > * {
+  grid-area: 1 / 1;
+}
+
+.swipe-row__content {
+  margin-inline-end: calc(-1 * var(--swipe-action-offset));
+  background: var(--k-panel);
+  transition: margin-inline-end var(--motion-fast) var(--ease-standard);
+}
+
+.swipe-row__content[data-dragging] {
+  transition: none;
+}
+
+.swipe-row__actions {
+  display: grid;
+  width: var(--swipe-action-width);
+  align-content: center;
+  justify-self: end;
+  gap: var(--k-space-1);
+  grid-auto-flow: column;
+  padding: var(--k-space-1);
+  background: var(--k-panel-raised);
+}
+
+.swipe-row__actions[hidden] {
+  display: none;
+}
+
+.swipe-row__actions > .button {
+  height: auto;
+  min-block-size: var(--touch-target-min, 44px);
+  padding-inline: var(--k-space-1);
+  white-space: normal;
+}
+
+.swipe-row + .swipe-row,
+.swipe-row + :is(.need-row, .finished-row),
+:is(.need-row, .finished-row) + .swipe-row {
+  border-block-start: 1px solid var(--k-line);
+}

@@ -2062,7 +2062,7 @@ test('a changed hidden notification does not reduce the number of displayed upda
     expect(toastStore.getSnapshot()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          message: "Couldn't mark a related notification done.",
+          message: "Marked done here, but not everywhere it's listed.",
           metadata: expect.objectContaining({
             detail: '1 of 1 updates saved.',
           }),

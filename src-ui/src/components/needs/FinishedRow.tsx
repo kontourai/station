@@ -12,6 +12,7 @@ import type { InboxContextPart } from '../notifications/inboxContext';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { useNotificationOpen } from '../notifications/useNotificationOpen';
 import { finishedAt, finishedResult } from './finished-result';
+import { ListRow } from './ListRow';
 import './needs.css';
 import './FinishedRow.css';
 
@@ -118,10 +119,12 @@ export function FinishedRow({
   );
   const act = onSelect ?? open;
   return (
-    <li
+    <ListRow
       className="finished-row"
-      data-selected={selected || undefined}
-      {...gesture}
+      selected={selected}
+      menuItems={menuItems}
+      onSnoozeMenu={() => setMenuOpen(true)}
+      gesture={gesture}
     >
       {href && !onSelect ? (
         <a
@@ -159,6 +162,6 @@ export function FinishedRow({
       )}
       {children}
       {error ? <DecisionError error={error} /> : null}
-    </li>
+    </ListRow>
   );
 }

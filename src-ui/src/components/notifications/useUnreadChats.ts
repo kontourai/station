@@ -1,8 +1,11 @@
 import {
+  useAcknowledgeConversationMutation,
   useConversationInventoryQuery,
   useOrchestrationSessionsQuery,
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
+import { finishedThread } from '../needs/finished-result';
+import type { InboxUpdate } from './inbox-updates';
 
 /**
  * Whether this person has yet to open each chat, by the chat's id and by the
@@ -27,4 +30,34 @@ export function useUnreadChats(): ReadonlyMap<string, boolean> {
     }
     return unread;
   }, [chats, sessions]);
+}
+
+/**
+ * For a finished entry marked done: marks its chat as opened as well, so it
+ * leaves Home and every other device too. Called when the entry is pressed, it
+ * notes what the chat held then; only running the result writes. Whatever
+ * arrives in the chat after the press therefore stays new.
+ */
+export function useMarkChatOpened(): (
+  row: InboxUpdate,
+) => (() => Promise<unknown>) | undefined {
+  const { data: chats } = useConversationInventoryQuery();
+  const { data: sessions } = useOrchestrationSessionsQuery();
+  const { mutateAsync } = useAcknowledgeConversationMutation();
+  return (row) => {
+    const thread =
+      row.kind === 'notification' ? finishedThread(row.item) : undefined;
+    if (!thread) return undefined;
+    const conversationId =
+      (sessions ?? []).find((session) => session.threadId === thread)
+        ?.conversationId ?? thread;
+    const chat = (chats ?? []).find(({ id }) => id === conversationId);
+    const readState = chat?.readState;
+    if (!chat || !readState || 'unavailable' in readState || !readState.unread)
+      return undefined;
+    const { id, updatedAt } = chat;
+    const { version } = readState;
+    return () =>
+      mutateAsync({ conversationId: id, updatedAt, readVersion: version });
+  };
 }

@@ -48,7 +48,7 @@ import {
 import { useInboxContext } from './inboxContext';
 import { snoozeMenuItems, useInboxSnooze } from './snooze';
 import { unsentCount } from './unsent-count';
-import { useUnreadChats } from './useUnreadChats';
+import { useMarkChatOpened, useUnreadChats } from './useUnreadChats';
 import './NotificationHistory.css';
 
 const NEEDS_YOU_LIMIT = 3;
@@ -94,7 +94,7 @@ function NotificationHistoryPanel({
   );
   const contextFor = useInboxContext();
   const snooze = useInboxSnooze();
-  const completion = useInboxUpdateCompletion(inbox);
+  const completion = useInboxUpdateCompletion(inbox, useMarkChatOpened());
   const sheet = useIsMobile();
   const jobs = useSchedulerJobs();
   const now = useCoarseNow();
