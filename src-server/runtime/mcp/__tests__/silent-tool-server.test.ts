@@ -364,6 +364,23 @@ describe('a tool server that has not answered', () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(subject.rebuilt).toEqual([]);
   });
+
+  test('nothing is reported or tried again once Station has begun to stop', async () => {
+    const server = await toolServer({ silent: true });
+    const subject = station(
+      [at('server', server.endpoint)],
+      { a: ['server'] },
+      { attemptMs: 500 },
+    );
+    await subject.load();
+    // Closing the connections comes much later in a real shutdown.
+    subject.connections.stop();
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(subject.statuses.get('server')?.connecting).toBe(true);
+    expect(server.starts()).toBe(1);
+    await expect(subject.load()).resolves.toBeDefined();
+    expect(server.starts()).toBe(1);
+  });
 });
 
 describe('a tool server that has answered', () => {
