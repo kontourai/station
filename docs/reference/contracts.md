@@ -2963,6 +2963,10 @@ sample. The optional `storage` field reports total and available bytes on
 the Station home volume for the personal operator in Station Fleet. Absence
 means unknown. These readings are display-only and carry no execution authority.
 
+`StationMachineFacts` (also `system-status`) is the `GET /api/system/machine`
+answer: platform, architecture, total memory and logical CPU count. Read another
+host's answer through `parseStationMachineFacts`, which keeps only known values.
+
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory
 budget's source (`environment`, `settings` or `default`), saved settings and

@@ -257,7 +257,8 @@ the inset, so scrollback appearing never takes columns from the grid. Handing
 a mounted view a different session object (including a fresh attachment of the
 same terminal) first resets its emulator to a fresh terminal,
 because the new attachment replays its terminal from the oldest retained
-output; the history is drawn once. A session `reset` does the same.
+output; the history is drawn once. A session `reset` does the same, and the
+view briefly says "Some earlier output is no longer kept."
 
 `toTerminalViewSession(session)` adapts a `TerminalSession` from the
 [terminal session store](#terminal-sessions). Output the store hands a
@@ -287,7 +288,8 @@ Escape then Tab moves focus out of the terminal (Shift+Tab backwards);
 Shift+F10 opens the context menu (Copy, Paste, Select all, Add to chat, Find,
 Jump to latest, Clear) at the caret, and a right-click at the pointer; the
 menu flips above or left of that point when it would leave the viewport.
-Copy and paste outcomes show briefly on the terminal and are announced.
+Copy and paste outcomes, and output the host no longer keeps, show briefly on
+the terminal and are announced.
 
 A focused view keeps Copy, Paste, Find and Select all: ⌘C, ⌘V, ⌘F and ⌘A on a
 Mac, Ctrl+Shift+C, V, F and A elsewhere, where plain Ctrl+C copies only while

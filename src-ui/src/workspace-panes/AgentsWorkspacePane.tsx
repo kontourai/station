@@ -3,7 +3,10 @@ import {
   childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
-import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
+import {
+  useConversationInventoryQuery,
+  useOrchestrationSessionsQuery,
+} from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   type ComponentProps,
@@ -59,6 +62,11 @@ import { sessionIconAgent } from '../utils/sessionDisplay';
 import { WORK_STATUS_WORDS } from '../utils/work-status-words';
 import { ChildWorkRow } from './agents/ChildWorkRow';
 import {
+  delegateAttention,
+  rollUpChat,
+  rollupCounts,
+} from './agents/chatRollup';
+import {
   type AllChatsGroup,
   type AllChatsRow,
   type ChildWorkListView,
@@ -77,6 +85,7 @@ import {
   uniqueChatKey,
   workCountLabel,
 } from './agents/childWorkSelectors';
+import { DelegateOutcome } from './agents/DelegateOutcome';
 import { withReportedChildWork } from './agents/reportedChildWork';
 import { useOpenChildWork } from './agents/useOpenChildWork';
 import './agents/AgentsWorkspacePane.css';
@@ -95,6 +104,13 @@ import './agents/AgentsWorkspacePane.css';
  * so it lists at least what any one chat lists. It groups that work by chat.
  * The store holds what this window has seen: tool calls from when it
  * connected, and finished ones only while their chat is open.
+ *
+ * "This chat" answers "what came back, and what needs me": work waiting on
+ * a person leads, then running, failed and finished work, under one count
+ * line once there is more than one child (`chatRollup`). What a delegate
+ * waits on, its last reply and its pull requests come from the session list,
+ * the row's own activity read and the cached conversation list; a fact none
+ * of them holds is left out.
  *
  * One bridge, and it retires itself: a running engine subagent whose child
  * item carries the pre-contract per-task stop seam (Claude's legacy path),
@@ -288,7 +304,7 @@ export function AgentsWorkspacePane({
   const activeChat = useNavigation((state) => state.activeChat);
   // Navigation carries the chat's DURABLE id; the stores are keyed by the
   // session key. `useChatStoreKey` is the store's own resolution.
-  const chatKey = useChatStoreKey(runningFor ?? activeChat ?? null);
+  const chatKey = useChatStoreKey(runningFor ?? activeChat ?? null, station);
   const [storedScope, setStoredScope] = useState(readScope);
   // No chat on screen: there is no "this conversation" to show.
   const scope: ChildWorkScope = runningFor
@@ -515,15 +531,52 @@ export function AgentsWorkspacePane({
     const session = threadId ? sessionByThread.get(threadId) : undefined;
     return session ? sessionIconAgent(session, agents) : undefined;
   };
+  // The conversation list the chat inbox keeps: read when it is already
+  // here, never requested for this pane.
+  const { data: conversations } = useConversationInventoryQuery({
+    enabled: false,
+    ...(station ? { readTarget: station } : {}),
+  });
+  const pullRequestsByConversation = useMemo(
+    () =>
+      new Map(
+        conversations?.flatMap(({ id, pullRequests }) =>
+          pullRequests?.length ? [[id, pullRequests] as const] : [],
+        ),
+      ),
+    [conversations],
+  );
+  const attentionOf = (entry: BackgroundTaskEntry) =>
+    delegateAttention(entry, sessionByThread.get(entry.delegateThreadId ?? ''));
   const taskRow = (entry: BackgroundTaskEntry) => {
     const child = taskChild(entry);
+    const agent = delegateIcon(entry.delegateThreadId);
+    const session = sessionByThread.get(entry.delegateThreadId ?? '');
+    const rolledUp =
+      scope === 'chat' && !runningFor && entry.source === 'delegate-session';
     return (
       <TickingTaskRow
         key={entry.id}
         entry={entry}
         chatPanelChild={runningFor ? child : undefined}
         onOpen={child ? () => openChildWork(child, entry.title) : undefined}
-        agent={delegateIcon(entry.delegateThreadId)}
+        agent={agent}
+        {...(rolledUp
+          ? {
+              attention: attentionOf(entry),
+              agentName: agent?.name,
+              renderOutcome: (events) => (
+                <DelegateOutcome
+                  entry={entry}
+                  session={session}
+                  events={events}
+                  pullRequests={pullRequestsByConversation.get(
+                    session?.conversationId ?? entry.delegateThreadId ?? '',
+                  )}
+                />
+              ),
+            }
+          : {})}
         provider={
           sessionByThread.get(
             entry.sessionThreadId ?? entry.delegateThreadId ?? '',
@@ -607,6 +660,19 @@ export function AgentsWorkspacePane({
       </span>
     </h3>
   );
+
+  const rollup = rollUpChat(
+    runningRows,
+    finishedRows,
+    (row) => row.kind === 'task' && attentionOf(row.entry) !== undefined,
+  );
+  const counts = allChats ? [] : rollupCounts(rollup);
+  const sections = [
+    { label: WORK_STATUS_WORDS.needsYou, rows: rollup.needsYou },
+    { label: WORK_STATUS_WORDS.working, rows: rollup.running },
+    { label: WORK_STATUS_WORDS.failed, rows: rollup.failed },
+    { label: 'Finished', rows: rollup.finished },
+  ].filter(({ rows }) => rows.length > 0);
 
   const nothing = runningCount === 0 && finishedCount === 0;
   let body: ReactNode;
@@ -715,26 +781,27 @@ export function AgentsWorkspacePane({
           </>
         ) : (
           <>
-            {runningCount > 0 && (
-              <section className="background-tasks-sheet__section">
-                {sectionLabel(WORK_STATUS_WORDS.working, runningRows)}
-                <ul className="background-tasks-sheet__list">
-                  {runningRows.map((row) => workRow(row, false))}
-                </ul>
-              </section>
+            {counts.length > 0 && (
+              <p className="agents-pane__summary">
+                {counts.map(({ key, text }) => (
+                  <span key={text} data-count={key}>
+                    {text}
+                  </span>
+                ))}
+              </p>
             )}
-            {finishedCount > 0 && (
-              <section className="background-tasks-sheet__section">
-                {sectionLabel('Finished', finishedRows)}
+            {sections.map(({ label, rows }) => (
+              <section key={label} className="background-tasks-sheet__section">
+                {sectionLabel(label, rows)}
                 <ul className="background-tasks-sheet__list">
-                  {finishedRows.map((row) => workRow(row, false))}
+                  {rows.map((row) => workRow(row, false))}
                 </ul>
-                {finishedOmitted > 0 && (
-                  <p className="agents-pane__note">
-                    {finishedOmitted} older not shown.
-                  </p>
-                )}
               </section>
+            ))}
+            {finishedOmitted > 0 && (
+              <p className="agents-pane__note">
+                {finishedOmitted} older not shown.
+              </p>
             )}
           </>
         )}
