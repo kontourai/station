@@ -7713,6 +7713,8 @@ export function configureRuntimeRoutes(
     durableTaskQuestionWake = taskQuestionWake;
     const taskReviewLead = new TaskReviewLeadReader({
       eventStore: roomEventStore,
+      startedEngine: (sessionId) =>
+        context.orchestrationService.firstStartedEngineOfThread(sessionId),
       startedMetadata: (sessionId) =>
         context.orchestrationService.firstStartedMetadataOfThread(sessionId),
       callerRecord: resolveStationControlCallerRecord,

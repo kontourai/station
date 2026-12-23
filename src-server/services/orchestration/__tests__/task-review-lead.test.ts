@@ -46,6 +46,7 @@ function reader(lead: Lead) {
       ],
       listTurnEventsByMethods: () => [],
     },
+    startedEngine: () => lead.provider,
     startedMetadata: () => ({ agentSlug: lead.slug ?? 'review-lead' }),
     callerRecord: () => ({
       principal: { id: OWNER, source: 'session-owner' },

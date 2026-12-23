@@ -150,6 +150,7 @@ function boot(path: string, indeterminate: boolean | 'refused' = false): World {
   const committedAtSubmit: string[][] = [];
   const leadReader = new TaskReviewLeadReader({
     eventStore: store,
+    startedEngine: () => 'claude',
     startedMetadata: () => undefined,
     callerRecord: () => undefined,
     target: () => undefined,

@@ -29,6 +29,8 @@ export interface TaskReviewLeadPorts {
     | 'conversationSessions'
     | 'turnStartedByClientTurn'
   >;
+  /** The engine its start recorded, which outlives the Session's own row. */
+  startedEngine(sessionId: string): string | undefined;
   startedMetadata(sessionId: string): Record<string, unknown> | undefined;
   callerRecord(sessionId: string): StationControlCallerRecord | undefined;
   target(sessionId: string): StationControlDispatchTarget | undefined;
@@ -44,8 +46,7 @@ export class TaskReviewLeadReader {
   constructor(private readonly ports: TaskReviewLeadPorts) {}
 
   agentName(sessionId: string): string {
-    const provider =
-      this.ports.eventStore.readSessionByThread(sessionId)?.provider;
+    const provider = this.ports.startedEngine(sessionId);
     return (
       this.ports.eventStore.sessionAgentPresentation(sessionId)
         ?.agentDisplayName ??
