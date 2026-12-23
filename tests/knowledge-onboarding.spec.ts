@@ -97,11 +97,24 @@ async function mockKnowledgeReadRoutes(
 }
 
 test.describe('Knowledge onboarding (product, mocked)', () => {
-  test('Obsidian validation reports adapter rejection and failed requests without an unhandled error', async ({
+  test('Obsidian validation tells an adapter rejection from a failed request and recovers with Retry', async ({
     page,
   }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
+    const rootWrites: unknown[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (
+        request.method() !== 'GET' &&
+        pathname.startsWith('/api/knowledge/roots')
+      )
+        rootWrites.push({ pathname, body: request.postDataJSON() });
+    });
+    const validation = {
+      pathname: '/api/knowledge/roots/validate',
+      body: { adapterId: 'kit-obsidian-store', storeRoot: '/mock/not-a-vault' },
+    };
     await mockKnowledgeReadRoutes(page, {
       status: CHAT_READY_STATUS,
       roots: [],
@@ -128,7 +141,8 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
         name: 'Connect an existing Obsidian vault instead',
       })
       .click();
-    await section.getByPlaceholder('/path/to/vault').fill('/mock/not-a-vault');
+    const vaultPath = section.getByPlaceholder('/path/to/vault');
+    await vaultPath.fill('/mock/not-a-vault');
     await section.getByRole('button', { name: 'Validate' }).click();
 
     // The adapter's own reason, verbatim — never a generic error message.
@@ -150,14 +164,30 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
     );
     await section.getByRole('button', { name: 'Validate' }).click();
     const failure = section.getByRole('alert');
-    await expect(failure).toContainText(
-      'Vault validation could not be completed',
-    );
+    await expect(failure).toContainText('Couldn’t check the folder');
     await expect(failure).toContainText('Try again in a moment.');
     await expect(section.getByText(MOCK_REASON)).toHaveCount(0);
     await expect(
       section.getByRole('button', { name: 'Connect' }),
     ).toBeDisabled();
+    // The app never repeats a failed check without being asked.
+    expect(rootWrites).toEqual([validation, validation]);
+
+    await page.route('**/api/knowledge/roots/validate', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { ok: true } }),
+      }),
+    );
+    await failure.getByRole('button', { name: 'Retry' }).click();
+    await expect(
+      section.getByRole('button', { name: 'Connect' }),
+    ).toBeEnabled();
+    await expect(failure).toHaveCount(0);
+    await expect(vaultPath).toHaveValue('/mock/not-a-vault');
+    // Retry sent one more check of the same path and connected nothing.
+    expect(rootWrites).toEqual([validation, validation, validation]);
     expect(pageErrors).toEqual([]);
   });
 
@@ -211,16 +241,42 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
   });
 
   test('Settings shows an existing personal root', async ({ page }) => {
+    const rootWrites: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (
+        request.method() !== 'GET' &&
+        pathname.startsWith('/api/knowledge/roots')
+      )
+        rootWrites.push(`${request.method()} ${pathname}`);
+    });
     await mockKnowledgeReadRoutes(page, {
       status: CHAT_READY_STATUS,
       roots: [PERSONAL_ROOT],
     });
 
     await page.goto('/settings?section=knowledge');
-
-    await expect(page.getByText('/mock/knowledge/personal')).toBeVisible({
+    const section = page.locator('#section-knowledge');
+    await expect(section.getByText(/Personal knowledge is on/)).toBeVisible({
       timeout: 10_000,
     });
-    await expect(page.getByText(/Personal knowledge is on/)).toBeVisible();
+
+    // The location stays folded until asked for, and opens from the keyboard.
+    const summary = section.locator('summary', {
+      hasText: 'Personal knowledge store · Default File Store',
+    });
+    const path = section.getByText('/mock/knowledge/personal');
+    await expect(summary).toBeVisible();
+    await expect(path).toBeHidden();
+    // The launch screen keeps the keyboard until it closes over the ready page.
+    await expect(
+      page.getByRole('dialog', { name: 'Starting Station', exact: true }),
+    ).toHaveCount(0);
+    await summary.press('Enter');
+    await expect(path).toBeVisible();
+    await expect(summary).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(path).toBeHidden();
+    expect(rootWrites).toEqual([]);
   });
 });

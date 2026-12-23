@@ -1,0 +1,9 @@
+{
+  "revision": "b857c373236f3352d83e75defb826d0ee98b8e1d",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked the integration guide's public API route and the SDK package instructions against the Files reference. The same published hooks, contract links and verification requirements apply. No export map, plugin import or hosting change.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the integration guide's public API route and the SDK package instructions against the Files reference. The same published hooks, contract links and verification requirements apply. No export map, plugin import or hosting change.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

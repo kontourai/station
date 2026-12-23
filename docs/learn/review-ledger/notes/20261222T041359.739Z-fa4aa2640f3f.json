@@ -1,0 +1,7 @@
+{
+  "revision": "6dc957a8c870fbc5b26ac8ac7c06b06a07119ac7",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the guide’s refusal and draft recovery steps against the review fixture with Station’s shared error styles loaded. Chromium confirmed a readable explanation, reachable Refresh review, retained draft, new head confirmation and no repeated write. This is synthetic forge evidence only.","inputs":["tests/pull-request-review.spec.ts"]}
+  ]
+}

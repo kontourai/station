@@ -243,7 +243,7 @@ the sheet scrolls or activates what it started on.
 
 A phone dock dragged by its bar rests on one of four levels, resolved in
 [`dockSnap.ts`](../../src-ui/src/components/chat-dock/dockSnap.ts): Collapsed
-(the bar), Half, Tall (75%) and Full (the viewport minus the toolbar). Half is
+(the bar), Half, Tall (75%) and Full (the space below the toolbar). Half is
 45% of the viewport and never under 380px, which is what it is on a 390×844
 phone: at 300px on a 667px-tall phone the bar and a three-line composer left
 about 105px of transcript. The floor stops 100px short of Tall, so it tapers
@@ -254,6 +254,11 @@ where it was released.
 A flick up opens Full, a moderate flick down moves down one level and never
 closes an open dock, and a fast flick down collapses it. The resize grip's
 arrow keys move one level for keyboards and assistive technology.
+
+The web update and offline reading actions take their own rows above the
+workspace. A full phone dock leaves those rows visible. On a short touch
+screen, the open dock covers the toolbar and can use the rows' space while
+the keyboard is open. See [offline reading](../design/offline-outbound-queue.md).
 
 The top edge of a phone dock is a grab band: a solid full-width strip
 (`--dock-grip-band`, 8px) with the grip centred in it, there at every size, at
@@ -766,8 +771,10 @@ another way. An item with a `⋯` opens that same menu through the
 [`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
 An item with no `⋯`, such as a file in the tree, opens a
 [`ContextMenu`](../../src-ui/src/components/ContextMenu.tsx) at the pointer, on
-the layer above whatever hosts the item. In the phone Chats list, a hold selects
-the row. Elsewhere a phone inbox row's hold opens its Details sheet.
+the layer above whatever hosts the item. In **Files**, focus a file or folder
+and press **Shift+F10** to open its actions. **Escape** returns focus to the
+row. In the phone Chats list, a hold selects the row. Elsewhere a phone inbox
+row's hold opens its Details sheet.
 
 Wire the gesture with
 [`useContextMenuGesture`](../../src-ui/src/hooks/useContextMenuGesture.ts).
@@ -797,10 +804,10 @@ Android's WebView sends a buttonless one, just outside the selected text, when
 a selection-handle drag ends. Refusing it would hide the selection toolbar
 (Copy, Share, Cite) until the next long-press. The terminal opens its own
 menu (Copy, Paste, Add to chat) and the guard leaves a menu it already
-answered alone. Because the Shift case requires
-the right mouse button, Shift+F10 is meant to open Station's menu. That rests on
-keyboard-raised events reporting `button: 0`, which jsdom tests assume and no
-desktop WebView run has confirmed. In the Tauri apps,
+answered alone. Files handles Shift+F10 directly because macOS browsers may
+omit the keyboard context menu event. Controls that rely on that event
+expect `button: 0`, which jsdom tests assume and no desktop WebView run has
+confirmed. In the Tauri apps,
 [`NativeContextMenuGuard`](../../src-ui/src/components/NativeContextMenuGuard.tsx)
 refuses every other right-click that no control claimed. Without it the
 WebView would offer Reload and, in nightly and dev builds, Inspect Element.
