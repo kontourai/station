@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { StationConnection } from '../../connections/station-connection';
 import { AgentsWorkspacePane } from '../../workspace-panes/AgentsWorkspacePane';
 import {
@@ -20,14 +20,18 @@ export function SessionContextSheet({
   anchorRef,
   returnFocusTarget,
   onClose,
-  runningWork,
   ...props
-}: SessionContextCardProps & {
+}: {
   anchorRef: RefObject<HTMLElement | null>;
   returnFocusTarget?: HTMLElement | null;
-  runningWork?: { sessionId: string; station?: StationConnection };
   onClose: () => void;
-}) {
+} & (
+  | { task: ReactNode }
+  | (SessionContextCardProps & {
+      runningWork?: { sessionId: string; station?: StationConnection };
+    })
+)) {
+  const runningWork = 'runningWork' in props ? props.runningWork : undefined;
   return (
     <ResponsiveDialogSurface
       layer="popover"
@@ -36,35 +40,43 @@ export function SessionContextSheet({
       historyMode="entry"
       anchorRef={anchorRef}
       returnFocusTarget={returnFocusTarget}
-      overlayClassName="session-context-sheet-overlay"
+      overlayClassName="session-context-sheet-overlay responsive-sheet"
       panelClassName="session-context-sheet-panel"
     >
       <ResponsiveDialogHeader
         title="This chat"
-        closeLabel={props.details ? 'Close details' : 'Close chat context'}
+        closeLabel={
+          'task' in props || props.details
+            ? 'Close details'
+            : 'Close chat context'
+        }
         onClose={onClose}
       />
       <div className="session-context-card session-context-card--sheet">
-        <SessionContextRows
-          {...props}
-          details={
-            props.details && {
-              ...props.details,
-              runningWork: runningWork && (
-                <AgentsWorkspacePane
-                  station={runningWork.station}
-                  runningFor={runningWork.sessionId}
-                  onNavigate={onClose}
-                />
-              ),
+        {'task' in props ? (
+          props.task
+        ) : (
+          <SessionContextRows
+            {...props}
+            details={
+              props.details && {
+                ...props.details,
+                runningWork: runningWork && (
+                  <AgentsWorkspacePane
+                    station={runningWork.station}
+                    runningFor={runningWork.sessionId}
+                    onNavigate={onClose}
+                  />
+                ),
+              }
             }
-          }
-          inventoryTrigger={returnFocusTarget}
-          wrap={(action) => {
-            onClose();
-            action();
-          }}
-        />
+            inventoryTrigger={returnFocusTarget}
+            wrap={(action) => {
+              onClose();
+              action();
+            }}
+          />
+        )}
       </div>
     </ResponsiveDialogSurface>
   );

@@ -174,12 +174,12 @@ vi.mock('../platform/useBundledServerStatus', () => ({
 }));
 
 vi.mock('../components/notifications/NotificationHistory', () => ({
-  NotificationHistory: () => null,
+  default: () => null,
 }));
 
 vi.mock('../components/header/HelpMenu', () => ({ HelpMenu: () => null }));
 vi.mock('../components/header/OverflowMenu', () => ({
-  OverflowMenu: () => null,
+  default: () => null,
 }));
 
 /**

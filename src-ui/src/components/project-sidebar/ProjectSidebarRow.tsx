@@ -48,7 +48,7 @@ const loadProjectSidebarViewRows = () =>
     default: module.ProjectSidebarViewRows,
   }));
 
-/** The Project's channels and Task rooms load on demand. */
+/** The Project's channels load on demand. */
 const loadProjectSidebarConversations = () =>
   import('./ProjectSidebarConversations').then((module) => ({
     default: module.ProjectSidebarConversations,

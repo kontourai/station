@@ -297,3 +297,28 @@ test('Settings still offers revocation after the Autopilot preview is turned off
   view.unmount();
   client.clear();
 });
+
+test('the all-chat confirmation describes the remaining limits before the operator grants access', async () => {
+  vi.mocked(getJson).mockResolvedValueOnce(
+    Response.json({ success: true, data: [] }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AutopilotGrantSettings />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'Start autopilot for all chats',
+    }),
+  );
+  expect(
+    screen.getByRole('button', {
+      name: 'Confirm autopilot for all chats',
+      description:
+        'Autopilot approves routine requests across your chats. Workspace and policy limits still apply.',
+    }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(authenticatedFetch).not.toHaveBeenCalled();
+});

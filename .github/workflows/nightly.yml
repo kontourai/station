@@ -20,7 +20,7 @@ jobs:
   delivery-decide:
     name: Decide Nightly publication
     if: ${{ github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 10
     permissions: { contents: read, actions: read }
     outputs:
@@ -81,7 +81,7 @@ jobs:
     name: 1 · Source gate (lint, typecheck, browser smoke)
     needs: [delivery-decide]
     if: ${{ github.ref == 'refs/heads/main' && needs.delivery-decide.outputs.publish == 'true' }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 45
     # actions: read is for the merge-queue receipt lookup's run and job listings.
     permissions: { contents: read, actions: read }
@@ -418,7 +418,7 @@ jobs:
     name: 4 · Record the CLI ship the cohort did not
     needs: [test-gate, nightly-cli, native-cohort]
     if: ${{ always() && github.event_name != 'pull_request' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha && needs['nightly-cli'].outputs.ledger_ready == 'success' }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 15
     permissions: { contents: read }
     steps:

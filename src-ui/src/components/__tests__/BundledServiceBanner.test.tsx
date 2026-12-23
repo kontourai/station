@@ -13,7 +13,7 @@ import {
   BANNER_PRIORITY,
   bannerStore,
 } from '../../contexts/banner-store';
-import { BundledServiceBanner } from '../BundledServiceBanner';
+import BundledServiceBanner from '../BundledServiceBanner';
 import { captureTroubleshootSeeds } from '../troubleshoot/__tests__/captureTroubleshootSeeds';
 
 const baseStatus = {

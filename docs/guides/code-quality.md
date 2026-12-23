@@ -217,7 +217,8 @@ back to the event base if the tip is missing or unrelated. Each build has
 its own dependency install. The hosted job reports the normalized gzip
 delta and reuses both builds for the
 [cold Home probe](development.md#cold-home-first-paint). The aggregate blocks
-confirmed growth in pre-paint requests or bytes without owner approval.
+confirmed growth past the pre-paint request and byte limits without owner
+approval.
 The gzip delta stays advisory. Measurement failures appear in the job log. With `STATION_PR_HEAVY_CHECKS=when-armed`, the report waits for arming.
 
 ```bash

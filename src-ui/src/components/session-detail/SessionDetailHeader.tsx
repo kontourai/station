@@ -33,6 +33,8 @@ export function SessionDetailHeader({
   connected,
   connectionLabel,
   currentActivity,
+  taskSummary,
+  canReply,
   onOpenInChat,
   menuActions,
 }: {
@@ -51,6 +53,8 @@ export function SessionDetailHeader({
   connected: boolean;
   connectionLabel?: string;
   currentActivity?: string;
+  taskSummary?: boolean;
+  canReply?: boolean;
   /** Present only when this session reopens as a real chat. */
   onOpenInChat?: () => void;
   menuActions: readonly SessionDetailMenuAction[];
@@ -69,7 +73,9 @@ export function SessionDetailHeader({
     return (
       <PeerTaskHeader
         session={session}
+        summary={taskSummary}
         view="conversation"
+        canReply={canReply}
         title={title}
         badge={{ label: statusWord, tone: sessionStateTone(state) }}
         actions={<SessionDetailMoreMenu actions={menuActions} />}

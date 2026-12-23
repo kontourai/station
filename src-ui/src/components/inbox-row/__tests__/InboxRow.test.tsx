@@ -626,12 +626,12 @@ describe('paired Station runs', () => {
   }
 
   it.each([{ compact: true }, { size: 'slim' as const, chatList: {} }, {}])(
-    'distinguishes a read-only task from a live peer tab in %j',
+    'distinguishes a delegated task from a live peer tab in %j',
     (options) => {
       const row = pairedRun('completed');
       renderRow(row, options);
       expect(
-        screen.getByRole('button', { name: /Read-only task/i }),
+        screen.getByRole('button', { name: /Delegated task/i }),
       ).toBeTruthy();
       cleanup();
       renderRow(
@@ -639,7 +639,7 @@ describe('paired Station runs', () => {
         options,
       );
       expect(
-        screen.queryByRole('button', { name: /Read-only task/i }),
+        screen.queryByRole('button', { name: /Delegated task/i }),
       ).toBeNull();
       expect(
         screen.getByRole('button', { name: /Station: Studio/ }),
@@ -686,7 +686,7 @@ describe('paired Station runs', () => {
     renderRow({ ...pairedRun('running'), facts: undefined }, { compact: true });
     expect(
       screen.getByRole('button', {
-        name: /Read-only task.*Station: Paired Station/,
+        name: /Delegated task.*Station: Paired Station/,
       }),
     ).toBeTruthy();
   });

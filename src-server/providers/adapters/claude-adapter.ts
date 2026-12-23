@@ -950,6 +950,8 @@ type ClaudeSessionRecord = {
   engineExitFinalized?: boolean;
   /** The newest turn this adapter dispatched, kept after it ends. */
   lastDispatchedTurnId?: string;
+  promptSuggestions?: boolean;
+  suggestionFor?: { turnId: string; sessionId: string };
   /** Stops observing the engine process's exit. */
   stopWatchingEngineExit?: () => void;
   /**
@@ -1243,6 +1245,8 @@ function claudeArtifactsSpawnEnv(enabled: boolean): ClaudeArtifactsSpawnEnv {
 }
 
 export interface ClaudeAdapterOptions {
+  promptSuggestionsEnabled?: () => boolean;
+  onPromptSuggestion?: (threadId: string, turnId: string, text: string) => void;
   resolvePluginGateways?: import('../../services/plugins/plugin-tool-gateway.js').ResolvePluginGateways;
   resolveMcpOAuth?: EngineMcpOAuthResolver;
   resolveSourceHome?: (
@@ -2828,6 +2832,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       input.threadId,
     );
     let sdkQuery: Query;
+    const promptSuggestions =
+      !input.reviewIsolation &&
+      !serverDelegation(input.metadata) &&
+      this.options.promptSuggestionsEnabled?.() === true;
     let configuredClaudeEndpoint: boolean;
     // After station-control, so the browser server reuses its credential.
     let builtinServers: Record<string, McpServerConfig> | undefined;
@@ -2863,6 +2871,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         appHomeEnv?.ANTHROPIC_BASE_URL ?? connectionEnv?.ANTHROPIC_BASE_URL,
       );
       restriction?.assertCurrent();
+      if (promptSuggestions) options.promptSuggestions = true;
       sdkQuery = sdk.query({ prompt: promptQueue, options });
     } catch (error) {
       this.options.revokeStationControlCallerToken?.(input.threadId);
@@ -2905,6 +2914,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     const probeServer = probeSuffix ? `probe${probeSuffix}` : undefined;
     const record: ClaudeSessionRecord = {
       session,
+      promptSuggestions,
       ...(restriction
         ? { toolRestriction: restriction, toolRestrictionPending: true }
         : {}),
@@ -3717,6 +3727,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // nothing else is running and the CLI cannot say otherwise, and on its
     // `command_lifecycle` `started` when it can — so the published order is
     // the engine's order.
+    record.suggestionFor = undefined;
     record.lastDispatchedTurnId = turnId;
     recordClaudeTurnDispatched(record, turnId, {
       context: this.sdkTurnContext(record),
@@ -4552,7 +4563,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         );
       },
       installStep: 'Install the Claude CLI and ensure `claude` is on PATH.',
-      authStep: 'Run `claude auth login` before starting Station.',
+      authStep:
+        'Run `claude auth login` on the Station computer, then check the connection.',
       signal: options?.signal,
     });
     const sentence = claudeExecutableSentence(executable);
@@ -4653,7 +4665,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           ),
         }),
       installStep: 'Install the Claude CLI and ensure `claude` is on PATH.',
-      authStep: 'Run `claude auth login` before starting Station.',
+      authStep:
+        'Run `claude auth login` on the Station computer, then check the connection.',
       signal,
     });
     // The program set for this engine is there, but is a launcher: say that,
@@ -6326,11 +6339,45 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       );
       record.nativeOwnershipClaimed = true;
     }
+    // Claude sends at most one prediction after the result, without a turn ID.
+    if (message.type === 'prompt_suggestion') {
+      const target = record.suggestionFor;
+      record.suggestionFor = undefined;
+      if (
+        target &&
+        target.sessionId === message.session_id &&
+        !record.activeTurnId &&
+        this.sessions.get(record.session.threadId) === record &&
+        this.options.promptSuggestionsEnabled?.()
+      ) {
+        this.options.onPromptSuggestion?.(
+          record.session.threadId,
+          target.turnId,
+          message.suggestion,
+        );
+      }
+      return;
+    }
+    if (message.type === 'result') record.suggestionFor = undefined;
     mapClaudeSdkMessage({
       provider: this.provider,
       record: record as ClaudeMessageState,
       message,
-      publish: (event) => this.publish(event),
+      publish: (event) => {
+        this.publish(event);
+        if (
+          record.promptSuggestions &&
+          message.type === 'result' &&
+          event.method === 'turn.completed' &&
+          event.finishReason === 'stop' &&
+          event.turnId === record.lastDispatchedTurnId
+        ) {
+          record.suggestionFor = {
+            turnId: event.turnId,
+            sessionId: message.session_id,
+          };
+        }
+      },
       logInfo: (message, details) =>
         (this.options.logger ?? console).info?.(message, details),
       interruptEngine: () => {

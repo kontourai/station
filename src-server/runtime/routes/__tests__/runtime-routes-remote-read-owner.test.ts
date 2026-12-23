@@ -22,6 +22,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { PeerCredentialStore } from '../../../services/peers/peer-credential-store.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
@@ -214,7 +215,7 @@ async function composedStation() {
         },
       ],
     }),
-    taskGraphService: { listTasks: () => [] },
+    taskGraphService: routeTaskGraphStub(),
     projectService: { listProjects: () => [] },
     sshEnvironmentService: deepStub({
       list: () => [

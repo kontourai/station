@@ -23,7 +23,7 @@ const fixture = `
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
   import {ToastProvider} from './src-ui/src/contexts/ToastContext';
   import {NotificationContainer} from './src-ui/src/components/notifications/NotificationContainer';
-  import {NotificationHistory} from './src-ui/src/components/notifications/NotificationHistory';
+  import NotificationHistory from './src-ui/src/components/notifications/NotificationHistory';
   const stamp = new Date().toISOString();
   const failed = (slug, title) => ({
     id: 'session-failed:' + slug,

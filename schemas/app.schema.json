@@ -445,6 +445,11 @@
       "default": false,
       "description": "Turn on Claude Code's Artifact tool (publishes pages to claude.ai; needs a claude.ai subscription login) for Claude sessions started afterwards. Default off."
     },
+    "promptSuggestions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Suggest a follow-up after a chat reply. Native Claude and Codex predictions can use provider quota."
+    },
     "chatHostImages": {
       "type": "boolean",
       "default": true,

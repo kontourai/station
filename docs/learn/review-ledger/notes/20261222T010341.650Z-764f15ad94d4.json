@@ -1,0 +1,15 @@
+{
+  "revision": "f9a09e8561abbdc7a225efef4c9a6dfb688d027e",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Checked the Add a grant disclosure in Permissions and safety, validation, refusal and successful save. Active grants and Revoke remain available with the form closed. No grant matching or persistence changes.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the architecture, engine consolidation and Settings references against the delegation grant owner. These edits describe the existing match rule and the Settings form. The runtime schema, engine handling and configuration store remain unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked the architecture, engine consolidation and Settings references against the delegation grant owner. These edits describe the existing match rule and the Settings form. The runtime schema, engine handling and configuration store remain unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the architecture, engine consolidation and Settings references against the delegation grant owner. These edits describe the existing match rule and the Settings form. The runtime schema, engine handling and configuration store remain unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the authority-scoped grant test with the form open and closed. The editor retains refused input, clears consent after a successful write, and leaves the existing grant list and revoke control visible. Station boundaries are unchanged.","inputs":["src-ui/src/views/settings/__tests__/DelegationGrantSettings.test.tsx"]}
+  ]
+}
