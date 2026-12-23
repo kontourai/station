@@ -1,0 +1,23 @@
+{
+  "revision": "e18d3cc4b50c83b237801cf0c1f04fd60a7cf94b",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Read the follow-up diff: when Station cannot open a review, the screen now shows its own wording that nothing changed and what to try, instead of the server's text. The pages say a failed review gives its reason and keeps the draft, which still holds.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Read the follow-up diff: when Station cannot open a review, the screen now shows its own wording that nothing changed and what to try, instead of the server's text. The pages say a failed review gives its reason and keeps the draft, which still holds.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Read the follow-up diff: when Station cannot open a review, the screen now shows its own wording that nothing changed and what to try, instead of the server's text. The pages say a failed review gives its reason and keeps the draft, which still holds.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Read the follow-up diff: when Station cannot open a review, the screen now shows its own wording that nothing changed and what to try, instead of the server's text. The pages say a failed review gives its reason and keeps the draft, which still holds.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Read the follow-up diff: when Station cannot open a review, the screen now shows its own wording that nothing changed and what to try, instead of the server's text. The pages say a failed review gives its reason and keeps the draft, which still holds.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Read the changed assertion: it expects the screen's own wording when no review could be opened. No cited claim changes.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Read the changed assertion: it expects the screen's own wording when no review could be opened. No cited claim changes.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Read the changed assertion: it expects the screen's own wording when no review could be opened. No cited claim changes.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Read the changed assertion: it expects the screen's own wording when no review could be opened. No cited claim changes.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}
