@@ -177,6 +177,31 @@
   );
 }
 
+/* A send that failed wears the shared warning colours (`WarningNote`) over
+   the card's own opaque panel, with its icon on the first line. */
+.message.system.ephemeral-message--failure {
+  padding-inline-start: calc(var(--k-space-3) + 1lh + var(--k-space-2));
+  border-color: var(--st-warning-line);
+  background: linear-gradient(var(--st-warning-soft), var(--st-warning-soft))
+    var(--k-panel);
+}
+
+.ephemeral-message__icon {
+  position: absolute;
+  inset-block-start: var(--ephemeral-pad-block);
+  inset-inline-start: var(--k-space-3);
+  display: grid;
+  place-items: center;
+  width: 1lh;
+  height: 1lh;
+  color: var(--st-warning-ink);
+}
+
+.ephemeral-message__icon > svg {
+  width: var(--st-icon);
+  height: var(--st-icon);
+}
+
 /* The words end the card or stand one gap above its action: the paragraph
    margin under them was a second gap. */
 .message.ephemeral-message p:last-of-type {

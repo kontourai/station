@@ -3,7 +3,7 @@ import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
 import { scaledPx } from '../../lib/font-preferences';
 import type { FullAccessRefusalNotice } from '../../utils/approvalMode';
 import { Button } from '../Button';
-import { CloseGlyph } from '../icons/Glyph';
+import { CloseGlyph, WarningGlyph } from '../icons/Glyph';
 import { Skeleton } from '../state';
 import { FullAccessRefusalCard } from './FullAccessRefusalCard';
 import { LazyMarkdown } from './LazyMarkdown';
@@ -39,6 +39,8 @@ interface EphemeralMsg {
   content: string;
   contentType?: 'html' | 'markdown';
   action?: EphemeralAction;
+  /** A send that failed: it looks like the warning it is. */
+  sendFailure?: boolean;
   contentParts?: { type: string; content?: string }[];
   /** #1796: rendered as a structured card, never as Markdown. */
   fullAccessRefusal?: FullAccessRefusalNotice;
@@ -133,6 +135,9 @@ export function EphemeralMessage({
   // A task settle is one status line; the default notice padding would make
   // it as tall as the multi-paragraph notices this card replaced.
   const compact = Boolean(msg.backgroundTaskNotice);
+  // The full-access card and a task's settle line have a look of their own.
+  const failure =
+    msg.sendFailure && !msg.fullAccessRefusal && !msg.backgroundTaskNotice;
 
   return (
     <div
@@ -140,6 +145,7 @@ export function EphemeralMessage({
       className={[
         'message system ephemeral-message',
         compact && 'ephemeral-message--compact',
+        failure && 'ephemeral-message--failure',
         isRemoving && 'removing',
       ]
         .filter(Boolean)
@@ -157,6 +163,11 @@ export function EphemeralMessage({
       >
         <CloseGlyph />
       </Button>
+      {failure ? (
+        <span className="ephemeral-message__icon" aria-hidden="true">
+          <WarningGlyph />
+        </span>
+      ) : null}
       {msg.fullAccessRefusal ? (
         <FullAccessRefusalCard notice={msg.fullAccessRefusal} />
       ) : msg.backgroundTaskNotice ? (
