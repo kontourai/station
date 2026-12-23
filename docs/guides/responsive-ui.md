@@ -786,7 +786,11 @@ gesture: one control whose click it owns, plus a second act behind a hold.
 
 [`wantsNativeContextMenu`](../../src-ui/src/lib/native-context-menu.ts) leaves
 three cases to the platform: Shift held on a mouse right-click (`button === 2`),
-a text-entry field, and a press on selected text. The terminal opens its own
+a text-entry field, and a press on selected text. A menu with no pointer
+(0, 0) or no button (`button === -1`) acts on a selection inside its target.
+Android's WebView sends a buttonless one, just outside the selected text, when
+a selection-handle drag ends. Refusing it would hide the selection toolbar
+(Copy, Share, Cite) until the next long-press. The terminal opens its own
 menu (Copy, Paste, Add to chat) and the guard leaves a menu it already
 answered alone. Because the Shift case requires
 the right mouse button, Shift+F10 is meant to open Station's menu. That rests on
