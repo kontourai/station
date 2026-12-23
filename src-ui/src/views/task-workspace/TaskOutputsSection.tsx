@@ -342,6 +342,7 @@ export function TaskOutputRow({
                   if (deleteRef.current) onDelete?.(deleteRef.current);
                 })
               }
+              data-danger=""
               aria-label={`Delete output ${output.title}`}
             >
               Delete

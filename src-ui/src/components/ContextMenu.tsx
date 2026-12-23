@@ -4,6 +4,7 @@ import {
   type ContextMenuPoint,
   useContextMenuGesture,
 } from '../hooks/useContextMenuGesture';
+import { rowButtons } from '../lib/native-context-menu';
 import { FOCUSABLE_SELECTOR } from '../utils/focusable';
 import { dangerLast } from './ActionOverflowMenu';
 import { AnchoredMenu } from './AnchoredMenu';
@@ -123,7 +124,8 @@ export function ContextMenu({
  * item and render `menu` inside it. The keyboard opens it under what is
  * focused, and closing it puts focus back there.
  *
- * `actions` repeats what the item shows, never more. Pass none when the item
+ * `actions` repeats what the item shows, never more; buttons the item marks with
+ * `data-row-buttons` are listed above them. Pass none when the item
  * has only its own open action: the platform then keeps the gesture.
  */
 export function useItemContextMenu({
@@ -141,6 +143,7 @@ export function useItemContextMenu({
     at: ContextMenuPoint;
     origin: HTMLElement;
     returnFocus: HTMLElement;
+    lead: readonly ContextMenuAction[];
   } | null>(null);
   const enabled = actions.length > 0;
   const gesture = useContextMenuGesture({
@@ -156,6 +159,7 @@ export function useItemContextMenu({
         at: contextMenuAnchor(returnFocus, point),
         origin,
         returnFocus,
+        lead: rowButtons(origin.querySelector('[data-row-buttons]')),
       });
       return true;
     },
@@ -164,9 +168,11 @@ export function useItemContextMenu({
     gesture,
     menu: open && enabled && (
       <ContextMenu
-        {...open}
+        at={open.at}
+        origin={open.origin}
+        returnFocus={open.returnFocus}
         label={label}
-        actions={actions}
+        actions={[...open.lead, ...actions]}
         onClose={() => setOpen(null)}
       />
     ),

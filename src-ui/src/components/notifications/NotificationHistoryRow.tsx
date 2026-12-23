@@ -175,7 +175,10 @@ export function NotificationHistoryRow({
             <div className="notification-history__item-title">{title}</div>
             {children}
             {(primaryAction || openAction) && (
-              <div className="notification-history__footer-row">
+              <div
+                className="notification-history__footer-row"
+                data-row-buttons=""
+              >
                 {openAction}
                 {primaryAction && (
                   <NoticeAction

@@ -117,6 +117,8 @@ export interface ResponsiveDialogSurfaceProps {
 interface ResponsiveSurfaceActionsProps {
   children: ReactNode;
   className?: string;
+  /** These are a row's own buttons, listed first in its menu (`rowButtons`). */
+  'data-row-buttons'?: string;
 }
 
 interface ResponsiveDialogHeaderProps {
@@ -202,9 +204,13 @@ export function ResponsiveDialogCloseButton({
 export function ResponsiveSurfaceActions({
   children,
   className = '',
+  'data-row-buttons': rowButtons,
 }: ResponsiveSurfaceActionsProps) {
   return (
-    <div className={`${className} responsive-surface-actions`.trim()}>
+    <div
+      className={`${className} responsive-surface-actions`.trim()}
+      data-row-buttons={rowButtons}
+    >
       {children}
     </div>
   );

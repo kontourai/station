@@ -64,7 +64,10 @@ describe('pull request row context menu', () => {
     expect(screen.queryByRole('menu')).toBeNull();
     expect(rightClick(open)).toBe(true);
     const menu = screen.getByRole('menu', { name: 'More actions for #42' });
-    expect(menu).toBeTruthy();
+    // Never Unlink on its own: opening the pull request comes first.
+    expect(menu.querySelector('[role=menuitem]')?.textContent).toBe(
+      'Open pull request',
+    );
     const trigger = screen.getByRole('button', {
       name: 'More actions for #42',
     });

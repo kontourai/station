@@ -70,11 +70,17 @@ export function PullRequestRow({
   detail?: ReactNode;
 }) {
   const menu = useRef<OverflowMenuHandle>(null);
-  // A right-click or hold anywhere on the row opens its `⋯`: the same rows,
-  // at the pointer.
+  // A right-click or hold anywhere on the row opens its `⋯` rows at the pointer,
+  // under what a press on the row does.
   const gesture = useContextMenuGesture({
     enabled: overflow.length > 0,
-    onOpen: (_row, point) => menu.current?.open(point) ?? false,
+    onOpen: (_row, point) =>
+      menu.current?.open(
+        point,
+        onOpen
+          ? [{ key: 'open', label: 'Open pull request', onSelect: onOpen }]
+          : [],
+      ) ?? false,
   });
   const state = compactState ? pullRequestStateChip(compactState) : undefined;
   const StateGlyph =

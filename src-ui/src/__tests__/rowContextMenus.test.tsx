@@ -238,6 +238,7 @@ describe('an automation row', () => {
     list({ onOpen });
     expect(rightClick(screen.getByTestId('job-row-digest'))).toBe(true);
     expect(rows('Actions for Morning digest')).toEqual([
+      'Open automation',
       'Run now',
       'Pause',
       'Edit',
@@ -374,6 +375,7 @@ test('an Inbox message opens its ⋯ on a right-click but not on a finger’s ho
       label="Update"
       mark={{ tone: 'neutral', Glyph: () => null }}
       updatedAt={new Date(NOW).toISOString()}
+      openAction={<a href="/chats">Open chat</a>}
     >
       <p>All checks passed</p>
     </NotificationHistoryRow>,
@@ -383,6 +385,8 @@ test('an Inbox message opens its ⋯ on a right-click but not on a finger’s ho
   expect(rightClick(body)).toBe(false);
   fireEvent.pointerUp(body, { pointerType: 'touch', button: 0 });
   expect(rightClick(body)).toBe(true);
+  // What the message is for comes first.
+  expect(rows('Message actions')).toEqual(['Open chat', 'Mute this agent']);
   fireEvent.click(screen.getByRole('menuitem', { name: 'Mute this agent' }));
   expect(dismiss).toHaveBeenCalledTimes(1);
 });

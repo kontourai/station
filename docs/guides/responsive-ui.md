@@ -787,6 +787,13 @@ not reachable another way. There are four ways to wire it:
 - **The item places its own menu**, such as an inbox row or a file in the tree:
   render `ContextMenu` at the point.
 
+A right-click menu starts with what people most often do with the item, even
+when the item has a button for it, and ends with what removes it. It never holds
+only a dangerous action. `ActionRow` marks its buttons `data-row-buttons`, and
+the menu lists them above the `⋯` rows (`rowButtons`). A row with a `handleRef`
+passes its own first action as `open`'s second argument. Mark a plain button that
+deletes `data-danger`. Allow and Deny stay on their card, never in a menu.
+
 An item's menu may repeat an action from the item's own page. Your own agent
 offers its page's Chat, Duplicate and Delete, and a Task card offers the Task
 header's moves and Copy link. Reuse the action's owner, so its limits and its

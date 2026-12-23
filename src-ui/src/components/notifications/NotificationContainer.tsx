@@ -540,7 +540,10 @@ function ToastCard({
       </div>
 
       {linkOnly && items.length > 0 && (
-        <div className="toast-card__actions">
+        <div
+          className="toast-card__actions"
+          data-row-buttons={isApproval ? undefined : ''}
+        >
           {firstVisible >= 0 && (
             <Button
               variant="ghost"
@@ -578,7 +581,11 @@ function ToastCard({
       )}
 
       {!linkOnly && notification.actions && notification.actions.length > 0 && (
-        <div className="toast-card__actions">
+        // Allow and Deny are pressed on the card, never from a menu.
+        <div
+          className="toast-card__actions"
+          data-row-buttons={isApproval ? undefined : ''}
+        >
           {ownActions.map((action, index) =>
             action.inMenu ? null : (
               <Button

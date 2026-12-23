@@ -481,7 +481,10 @@ export function ReviewThreadCard({
             </Button>
           ) : (
             !replying && (
-              <ResponsiveSurfaceActions className="review-thread__footer">
+              <ResponsiveSurfaceActions
+                className="review-thread__footer"
+                data-row-buttons=""
+              >
                 <Button
                   ref={replyTrigger}
                   size="sm"

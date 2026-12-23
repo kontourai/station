@@ -245,7 +245,10 @@ function AutomationRow({
   const { navigate } = useNavigation();
   const menu = useRef<OverflowMenuHandle>(null);
   const gesture = useContextMenuGesture({
-    onOpen: (_row, point) => menu.current?.open(point) ?? false,
+    onOpen: (_row, point) =>
+      menu.current?.open(point, [
+        { key: 'open', label: 'Open automation', onSelect: () => onOpen(job) },
+      ]) ?? false,
   });
   const runNow = useRunNow(job, {
     onStarted: () => actions.onRunStarted(job),

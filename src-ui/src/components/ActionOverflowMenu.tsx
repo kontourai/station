@@ -13,6 +13,7 @@ import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import type { ContextMenuPoint } from '../hooks/useContextMenuGesture';
 import {
   onInnerLink,
+  rowButtons,
   wantsNativeContextMenu,
 } from '../lib/native-context-menu';
 import {
@@ -125,16 +126,21 @@ export interface OverflowAction {
 
 /**
  * Opens the menu from outside its trigger: the right-click or hold on the row
- * the `⋯` belongs to (`useContextMenuGesture`), so that gesture shows exactly
- * the rows the `⋯` does. `open` returns false when there is no menu to open (no
- * rows, or one row rendered as its own button), so the caller can leave the
- * gesture to the platform instead of running a command nobody chose.
+ * the `⋯` belongs to (`useContextMenuGesture`), so that gesture shows the rows
+ * the `⋯` does. `lead` goes above them: what the row itself does, which the `⋯`
+ * leaves out because the row shows it. `open` returns false when there is no
+ * menu to open (no rows, or one row rendered as its own button), so the caller
+ * can leave the gesture to the platform instead of running a command nobody
+ * chose.
  *
  * With `at` the menu opens at that point, else at the `⋯`. Either way focus
  * goes back to the `⋯` on close.
  */
 export interface OverflowMenuHandle {
-  open: (at?: ContextMenuPoint | null) => boolean;
+  open: (
+    at?: ContextMenuPoint | null,
+    lead?: readonly OverflowAction[],
+  ) => boolean;
 }
 
 /** Sorts destructive rows to the end; see `OverflowAction.tone`. */
@@ -320,6 +326,8 @@ export function ActionOverflowMenu({
   const [{ at, ...position }, setPosition] = useState<
     React.CSSProperties & { at?: ContextMenuPoint }
   >({});
+  // What the row itself does, above the `⋯` rows; none when the `⋯` opened it.
+  const [lead, setLead] = useState<readonly OverflowAction[]>([]);
   const reasonIdPrefix = useId();
   const ownRef = useRef<HTMLButtonElement | null>(null);
   const sheet = presentation === 'sheet';
@@ -455,7 +463,7 @@ export function ActionOverflowMenu({
    */
   const rowCount = actions.reduce(
     (count, row) => count + (row.folded?.length ?? 1),
-    0,
+    lead.length,
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: a changed row count invalidates the measured menu height.
   useLayoutEffect(() => {
@@ -494,7 +502,7 @@ export function ActionOverflowMenu({
   const hasMenu =
     !disabled && actions.length > 0 && !(inlineSingle && actions.length === 1);
   const openMenu = useCallback(
-    (at?: ContextMenuPoint | null) => {
+    (at?: ContextMenuPoint | null, lead: readonly OverflowAction[] = []) => {
       const trigger = ownRef.current;
       if (!hasMenu || !trigger) return false;
       // An open, not a toggle: one hold can ask twice (the platform's own
@@ -503,7 +511,10 @@ export function ActionOverflowMenu({
       if (openRef.current) return true;
       // Focus first, so `useMenuFocus` returns focus to the `⋯` on close.
       trigger.focus();
-      setPosition(at ? { at } : pressPosition(trigger, actions.length));
+      setLead(lead);
+      setPosition(
+        at ? { at } : pressPosition(trigger, actions.length + lead.length),
+      );
       setOpen(true);
       return true;
     },
@@ -512,9 +523,10 @@ export function ActionOverflowMenu({
   useImperativeHandle(handleRef, () => ({ open: openMenu }), [openMenu]);
 
   // A row or card marked `data-row-menu` opens this menu on a right-click and
-  // the menu key. Mouse and keyboard only: a row that also answers a hold wires
-  // `useContextMenuGesture` to `handleRef` instead. On the row itself, because
-  // most of these rows are drawn in a list's own loop, with no hook of theirs.
+  // the menu key, under the buttons drawn beside the `⋯`. Mouse and keyboard
+  // only: a row that also answers a hold wires `useContextMenuGesture` to
+  // `handleRef` instead. On the row itself, because most of these rows are drawn
+  // in a list's own loop, with no hook of theirs.
   useEffect(() => {
     const row = hasMenu
       ? ownRef.current?.closest<HTMLElement>('[data-row-menu]')
@@ -529,7 +541,8 @@ export function ActionOverflowMenu({
       )
         return;
       const { clientX: x, clientY: y } = event;
-      if (!openMenu(x === 0 && y === 0 ? null : { x, y })) return;
+      const buttons = rowButtons(ownRef.current?.closest('[data-row-buttons]'));
+      if (!openMenu(x === 0 && y === 0 ? null : { x, y }, buttons)) return;
       event.preventDefault();
       event.stopPropagation();
     };
@@ -610,7 +623,7 @@ export function ActionOverflowMenu({
             )
           : [action],
       );
-  const ordered = [...listed].sort(dangerLast);
+  const ordered = [...lead, ...listed].sort(dangerLast);
   const hasGlyphColumn =
     reserveGlyphColumn ||
     actions.some(
@@ -800,7 +813,8 @@ export function ActionOverflowMenu({
         aria-expanded={open}
         onClick={(event) => {
           event.stopPropagation();
-          setPosition(pressPosition(event.currentTarget, ordered.length));
+          setLead([]);
+          setPosition(pressPosition(event.currentTarget, listed.length));
           setOpen((wasOpen) => !wasOpen);
         }}
       >

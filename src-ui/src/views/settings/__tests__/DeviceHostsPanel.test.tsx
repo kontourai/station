@@ -30,6 +30,7 @@ import {
   chooseOverflow,
   openOverflow,
   overflowItems,
+  rightClickItems,
 } from '../../../__tests__/helpers/overflow-menu';
 import { DeviceHostsPanel } from '../DeviceHostsPanel';
 
@@ -333,6 +334,25 @@ describe('Settings › Device hosts (#1973)', () => {
 
   // Review M3: every action folded out of the host row is still there, in
   // order, with Remove destructive and last — and each still does its job.
+  test('a right-click on a host starts with its test and ends with Remove', async () => {
+    const calls = stub(() =>
+      json({ success: true, data: { hosts: [HOST], host: HOST } }),
+    );
+    mount();
+    expect(rightClickItems(await screen.findByText('Studio Mac'))).toEqual([
+      { name: 'Enable device helper', danger: false },
+      { name: 'Test connection', danger: false },
+      { name: 'Edit', danger: false },
+      { name: 'Remove', danger: true },
+    ]);
+    // The menu presses the row's own button, which still asks first.
+    await click(screen.getByRole('menuitem', { name: 'Enable device helper' }));
+    expect(
+      screen.getByText(/Station will copy the device helper/),
+    ).toBeTruthy();
+    expect(calls.every((call) => call.method === 'GET')).toBe(true);
+  });
+
   test('the host menu holds sharing, Disable helper, Edit and a destructive Remove, and each works', async () => {
     const calls = stub((method, path) => {
       if (path === '/api/mobile-devices/shares' && method === 'GET')

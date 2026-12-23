@@ -291,6 +291,11 @@ describe('a row marked for its ⋯', () => {
     expect(rightClick(screen.getByText('Tide tables'))).toBe(true);
     const menu = screen.getByRole('menu', { name: 'Row actions' });
     expect([menu.style.left, menu.style.top]).toEqual(['40px', '50px']);
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((row) => row.textContent),
+    ).toEqual(['Open', 'Pin']);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
     expect(pin).toHaveBeenCalled();
     const open = screen.getByRole('button', { name: 'Open' });
@@ -323,7 +328,69 @@ describe('a row marked for its ⋯', () => {
     rerender(<MarkedRow rows={['Pin', 'Copy']} />);
     const menu = screen.getByRole('menu');
     expect([menu.style.left, menu.style.top]).toEqual(['40px', '50px']);
-    expect(within(menu).getAllByRole('menuitem')).toHaveLength(2);
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(3);
+  });
+
+  test('starts with the row’s own buttons and ends with what removes it', () => {
+    const preview = vi.fn();
+    const remove = vi.fn();
+    render(
+      <div data-row-menu="">
+        <p>tide-tables.md</p>
+        <ActionRow
+          secondary={
+            <button type="button" data-danger="" onClick={remove}>
+              Remove
+            </button>
+          }
+          primary={
+            <button type="button" aria-label="Preview file" onClick={preview}>
+              Preview
+            </button>
+          }
+          overflow={[{ key: 'copy', label: 'Copy', onSelect: pin }]}
+          overflowLabel="More actions"
+        />
+      </div>,
+    );
+    const listed = () =>
+      screen.getAllByRole('menuitem').map((row) => row.textContent);
+    rightClick(screen.getByText('tide-tables.md'));
+    expect(listed()).toEqual(['Preview', 'Copy', 'Remove']);
+    expect(document.querySelectorAll('[role=menu] hr')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Preview' }));
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(remove).not.toHaveBeenCalled();
+    // The ⋯ itself keeps to what is folded behind it.
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(listed()).toEqual(['Copy']);
+  });
+
+  test('a switch beside the ⋯ is listed with its state', () => {
+    const turn = vi.fn();
+    render(
+      <div data-row-menu="">
+        <p>Morning digest</p>
+        <ActionRow
+          secondary={
+            <label>
+              <input type="checkbox" checked onChange={turn} /> Scheduled
+            </label>
+          }
+          overflow={[
+            { key: 'remove', label: 'Remove', tone: 'danger', onSelect: pin },
+          ]}
+          overflowLabel="Routine actions"
+        />
+      </div>,
+    );
+    rightClick(screen.getByText('Morning digest'));
+    const scheduled = screen.getByRole('menuitemcheckbox', {
+      name: 'Scheduled',
+    });
+    expect(scheduled.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(scheduled);
+    expect(turn).toHaveBeenCalledTimes(1);
   });
 
   // A review thread holds its lead's note, which has a ⋯ of its own.
