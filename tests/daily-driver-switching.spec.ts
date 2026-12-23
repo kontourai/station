@@ -552,6 +552,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(said).toBeVisible({ timeout: 15_000 });
     const picker = page.getByLabel('Model to use instead');
     const all = page.getByRole('button', { name: 'Use for all 3' });
+    const first = page.getByRole('button', { name: 'Only the first' });
     const directory = process.env.STATION_UI_EVIDENCE_DIR;
     if (directory) mkdirSync(directory, { recursive: true });
     for (const width of [1440, 390])
@@ -560,6 +561,14 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         await page.emulateMedia({ colorScheme: theme });
         await expect(said).toBeInViewport();
         await expect(picker).toBeInViewport();
+        // One row: the model, and both ways to use it.
+        const tops = await Promise.all(
+          [picker, all, first].map(async (control) => {
+            const box = (await control.boundingBox())!;
+            return box.y + box.height / 2;
+          }),
+        );
+        expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
         // Its own fill, not the composer's transparent icon buttons.
         await expect(all).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         const file = `held-${width}-${theme}.png`;

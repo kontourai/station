@@ -855,16 +855,20 @@
 
 .queued-messages__hold-answer {
   display: flex;
-  flex: 1 1 18rem;
-  flex-wrap: wrap;
+  /* Beside the text on a desktop, its own full row on a phone. */
+  flex: 1 1 20rem;
   align-items: center;
   gap: var(--k-space-1);
   min-width: 0;
 }
 
 .queued-messages__hold-answer select {
-  flex: 1 1 9rem;
+  flex: 1 1 7rem;
   min-width: 0;
+}
+
+.queued-messages__hold-answer .button {
+  flex: none;
 }
 
 .chat-input__queue-notice {
