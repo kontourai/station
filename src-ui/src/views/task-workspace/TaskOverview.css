@@ -92,6 +92,10 @@
   min-width: calc(var(--k-space-6) * 2);
 }
 
+/* The plan's notice hangs past the card's lower edge, which cards clip. */
+.page-section.task-room-rail-content {
+  overflow: visible;
+}
 .task-room-rail-content {
   position: relative;
   font-size: var(--k-text-sm);

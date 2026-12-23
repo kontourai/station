@@ -637,51 +637,6 @@ export function TaskRoomRail({
         </Button>
       }
     >
-      {unread ? (
-        <TaskPlanNotice
-          title={checklistNotice || "Couldn't load the plan."}
-          attempt={document.errorUpdateCount}
-          action={
-            <Button
-              size="sm"
-              disabled={document.isFetching}
-              onClick={() => void document.refetch()}
-            >
-              Retry
-            </Button>
-          }
-        />
-      ) : checklistNotice ? (
-        <TaskPlanNotice
-          title={checklistNotice}
-          action={
-            <Button
-              size="sm"
-              onClick={() => {
-                setChecklistNotice('');
-                onBrief();
-              }}
-            >
-              Open plan
-            </Button>
-          }
-        />
-      ) : unsavedPlanChat ? (
-        <TaskPlanNotice
-          title="The plan wasn't saved. Create it again from the chat."
-          action={
-            <Button
-              size="sm"
-              onClick={async () => {
-                if (!(await openChatsStore.openConversation(unsavedPlanChat)))
-                  setChecklistNotice("Couldn't open the chat. Try again.");
-              }}
-            >
-              Open chat
-            </Button>
-          }
-        />
-      ) : null}
       <section>
         {goal ? (
           <div className="task-room-goal">
@@ -741,6 +696,52 @@ export function TaskRoomRail({
           </section>
         ) : null;
       })}
+      {/* Last, so it never changes how the sections above are laid out. */}
+      {unread ? (
+        <TaskPlanNotice
+          title={checklistNotice || "Couldn't load the plan."}
+          attempt={document.errorUpdateCount}
+          action={
+            <Button
+              size="sm"
+              disabled={document.isFetching}
+              onClick={() => void document.refetch()}
+            >
+              Retry
+            </Button>
+          }
+        />
+      ) : checklistNotice ? (
+        <TaskPlanNotice
+          title={checklistNotice}
+          action={
+            <Button
+              size="sm"
+              onClick={() => {
+                setChecklistNotice('');
+                onBrief();
+              }}
+            >
+              Open plan
+            </Button>
+          }
+        />
+      ) : unsavedPlanChat ? (
+        <TaskPlanNotice
+          title="The plan wasn't saved. Create it again from the chat."
+          action={
+            <Button
+              size="sm"
+              onClick={async () => {
+                if (!(await openChatsStore.openConversation(unsavedPlanChat)))
+                  setChecklistNotice("Couldn't open the chat. Try again.");
+              }}
+            >
+              Open chat
+            </Button>
+          }
+        />
+      ) : null}
     </PageSection>
   );
 }
