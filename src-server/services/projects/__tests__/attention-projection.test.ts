@@ -2678,6 +2678,38 @@ describe('AttentionProjectionService', () => {
  * the whole agreement, shape by shape.
  */
 describe('the bell agrees with the client fold (station#3227 B1)', () => {
+  test('a queue held for a model is one item however many wait, gone once it moves', async () => {
+    const held = {
+      threadId: 'thread-held',
+      lifecycleState: 'idle' as const,
+      status: 'ready' as const,
+      hasActiveTurn: false,
+    };
+    const waiting = await makeService({
+      sessions: [baseSession({ ...held, heldQueue: { model: 'opus' } })],
+    }).list();
+    expect(waiting.items).toMatchObject([
+      {
+        id: 'needs_input:thread-held',
+        kind: 'needs_input',
+        openHref: '/?chat=thread-held&dock=open',
+      },
+    ]);
+    // Settled, or not asking yet because a turn still runs.
+    for (const sessions of [
+      [baseSession(held)],
+      [
+        baseSession({
+          ...held,
+          lifecycleState: 'running',
+          hasActiveTurn: true,
+          heldQueue: { model: 'opus' },
+        }),
+      ],
+    ])
+      expect((await makeService({ sessions }).list()).items).toEqual([]);
+  });
+
   describe('a blocked session projects the waiting-on-you item', () => {
     test('a bare blocked session projects needs_input, saying it is blocked and why', async () => {
       const service = makeService({
