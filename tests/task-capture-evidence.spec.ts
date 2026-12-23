@@ -68,8 +68,8 @@ test.describe
     let screenshot: Buffer = Buffer.alloc(0);
 
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
-    test.beforeAll(async ({}, info) => {
-      info.setTimeout(360_000);
+    test.beforeAll(async ({}, testInfo) => {
+      testInfo.setTimeout(360_000);
       root = mkdtempSync(join(tmpdir(), 'station-capture-review-'));
       hub = await startLoopbackDeviceHub(() => screenshot);
       live = await allocateLiveStation(
@@ -94,7 +94,7 @@ test.describe
       });
       await startStation(live, false, {
         environment,
-        logFile: info.outputPath('station.log'),
+        logFile: testInfo.outputPath('station.log'),
       });
       const credential = readE2EOperatorCredential(live.home);
       await seedE2EFirstRunDecision(live.api, credential);
@@ -102,11 +102,11 @@ test.describe
     });
 
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
-    test.afterAll(async ({}, info) => {
-      info.setTimeout(120_000);
+    test.afterAll(async ({}, testInfo) => {
+      testInfo.setTimeout(120_000);
       if (live) await stopStation(live, { environment });
       if (hub) await hub.close();
-      if (info.status !== info.expectedStatus) return;
+      if (testInfo.status !== testInfo.expectedStatus) return;
       if (root) rmSync(root, { recursive: true, force: true });
       if (live)
         rmSync(stationRootForLiveHome(live.home), {
@@ -118,8 +118,8 @@ test.describe
     test('keeps the reply’s evidence through resolve, a guest’s withdrawal and restart', async ({
       browser,
       page,
-    }, info) => {
-      info.setTimeout(300_000);
+    }, testInfo) => {
+      testInfo.setTimeout(300_000);
       const mock = await browser.newPage({
         viewport: { width: 402, height: 874 },
       });
@@ -276,7 +276,7 @@ test.describe
         ).toBeEnabled();
       };
       await proof();
-      await page.screenshot({ path: info.outputPath('replied.png') });
+      await page.screenshot({ path: testInfo.outputPath('replied.png') });
 
       await thread.hover();
       await thread
@@ -290,7 +290,7 @@ test.describe
         .click();
       await proof();
       await expect(image).toBeVisible();
-      await page.screenshot({ path: info.outputPath('resolved.png') });
+      await page.screenshot({ path: testInfo.outputPath('resolved.png') });
 
       // Share the Task with a Viewer, whose access never includes its review.
       const operator = {
@@ -397,12 +397,12 @@ test.describe
           expect([403, 404]).toContain(status);
       };
       await withdrawn();
-      await guest.screenshot({ path: info.outputPath('withdrawn.png') });
+      await guest.screenshot({ path: testInfo.outputPath('withdrawn.png') });
 
       await stopStation(live, { environment });
       await startStation(live, false, {
         environment,
-        logFile: info.outputPath('restarted.log'),
+        logFile: testInfo.outputPath('restarted.log'),
       });
       await guest.goto('about:blank');
       await guest.goto(link);
