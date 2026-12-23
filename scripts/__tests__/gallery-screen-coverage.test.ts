@@ -60,7 +60,9 @@ describe('ui module graph', () => {
     'src-ui/src/Button.tsx': 'export const Button = 1;',
     'src-ui/src/main.css': '',
     'src-ui/src/helper.ts': 'export const helper = 1;',
-    'src-ui/src/View.tsx': "import './View.css';",
+    'src-ui/src/View.tsx':
+      "import './View.css'; import styles from './Inline.css?inline';",
+    'src-ui/src/Inline.css': '',
     'src-ui/src/View.css': '',
   });
   const graph = createUiModuleGraph(root);
@@ -91,6 +93,7 @@ describe('ui module graph', () => {
     expect(eager.has('src-ui/src/View.css')).toBe(false);
     const all = graph.closure(['src-ui/index.html'], { followDynamic: true });
     expect(all.has('src-ui/src/View.css')).toBe(true);
+    expect(all.has('src-ui/src/Inline.css')).toBe(true);
     expect(all.has('src-ui/src/types.ts')).toBe(false);
   });
 
@@ -118,7 +121,6 @@ describe('gallery screen sources', () => {
       'src-ui/src/main.tsx',
       'src-ui/src/Deleted.tsx',
       'src-ui/src/Deleted.ts',
-      'src-ui/src/views/schedule/automationRow.d.ts',
     ]) {
       expect(
         selectGalleryScreens([...paths, path], { moduleGraph }),
@@ -128,6 +130,8 @@ describe('gallery screen sources', () => {
     // Other Gallery inputs are left to Nightly without dropping the UI part.
     const other = [
       'packages/contracts/src/index.ts',
+      // Types only, so it renders nothing itself.
+      'src-ui/src/views/schedule/automationRow.d.ts',
       'package.json',
       'tests/screenshots.spec.ts',
     ];
