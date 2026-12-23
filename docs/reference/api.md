@@ -3515,7 +3515,9 @@ provider turn. An external engine can be usable through orchestration without
 appearing in this active-Agent map. Missing identities return 404; known inactive
 ones return 409; pending activation returns 503. A listed built-in
 `station-browser` entry with no recorded status is left out of `integrations`
-rather than reported disconnected.
+rather than reported disconnected. An integration reads `"connected": false,
+"connecting": true` while its server has not answered yet and Station is still
+trying; its tools join the Agent when it does. One that failed carries `error`.
 
 ```http
 GET /agents/:slug/health

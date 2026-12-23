@@ -170,6 +170,20 @@ Individual tool decisions and Station's permission checks still apply.
 Autopilot can still run a tool without asking. Other engines use their own
 approval rules.
 
+For Agents on Station's own engine, a tool server that does not answer never
+holds up Station. Starting Station or saving a setting waits up to two seconds
+for all tool servers together, then goes on; a message sent in the first
+seconds waits up to five more for tools still on their way. A server that
+answers later gives its tools to those Agents without a restart, under the
+same approval rules, and a turn already running carries on with the tools it
+started with. After about a minute with no answer the
+[Agent's health](../reference/api.md#get-agent-health) says so, and Station
+keeps trying in the background, at most every five minutes. A server that
+refuses is reported at once and tried again when you save a setting or choose
+**Reconnect**. A connected server keeps its connection when settings are
+saved, unless it no longer answers or its own settings changed. A chat does
+not yet say which tools are missing.
+
 Station Control is provided by Station, never attached: in full to Station
 Assistant and explicitly designated coordinator sessions, and, with the
 **Station tools in chats** Feature Preview on (off by default), as a small set
