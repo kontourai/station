@@ -322,7 +322,6 @@
   display: grid;
   gap: 10px;
   padding-top: 10px;
-  max-width: 420px;
 }
 .pairing-quick__more-body .pairing-quick__hint,
 .pairing-quick__more-body .pairing-quick__actions {

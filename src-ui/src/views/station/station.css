@@ -126,7 +126,7 @@
 }
 
 .station-devices__group {
-  margin: var(--k-space-6) 0 0;
+  margin: var(--k-space-3) 0 calc(var(--k-space-2) * -1);
   font-size: var(--k-text-lg);
 }
 

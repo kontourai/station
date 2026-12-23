@@ -405,6 +405,11 @@ describe('GuidedConnect', () => {
     const notice = screen.getByRole('alert').textContent ?? '';
     expect(notice).toContain('as many devices as it allows');
     expect(notice).toContain('station environment access devices');
+    // A command reads as code, without the marks around it.
+    expect(notice).not.toContain('`');
+    expect(screen.getByText('station environment access devices').tagName).toBe(
+      'CODE',
+    );
     expect(notice).toContain('station environment access revoke');
     expect(notice).not.toContain('fresh');
   });

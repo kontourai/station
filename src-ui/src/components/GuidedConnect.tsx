@@ -23,7 +23,13 @@ import {
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { pairingDeepLinkScheme } from '@kontourai/station-connect/pairing-deep-link';
 import { authenticatedFetch } from '@kontourai/station-sdk';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
@@ -59,6 +65,15 @@ interface GuidedConnectProps {
    * gate renders beside it is covered (#2612).
    */
   notice?: LocalUiAccessNotice;
+}
+
+/** A command between backticks reads as code, not as punctuation. */
+function withCommands(text: string): ReactNode[] {
+  return text
+    .split('`')
+    .map((part, index) =>
+      index % 2 === 1 ? <code key={`${index}:${part}`}>{part}</code> : part,
+    );
 }
 
 /**
@@ -186,7 +201,7 @@ export default function GuidedConnect({
         </p>
         {(notice || pairingError) && (
           <p role="alert" className="guided-connect__notice">
-            {pairingError ?? notice}
+            {withCommands(pairingError ?? notice ?? '')}
           </p>
         )}
         <section
