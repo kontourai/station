@@ -309,7 +309,7 @@ test('a checklist edit is discarded when the Plan changes during planning', asyn
     screen.getByRole('checkbox', { name: 'Answers return here' }),
   );
   await screen.findByText(
-    'The plan changed. Check the latest checklist and try again.',
+    'The plan changed meanwhile. Check it and try again.',
   );
   expect(mocks.plan).toHaveBeenCalledOnce();
   expect(mocks.commit).not.toHaveBeenCalled();
