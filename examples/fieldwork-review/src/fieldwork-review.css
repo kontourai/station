@@ -256,6 +256,10 @@
     padding: 0;
   }
 
+  .fieldwork-review[data-reviewing] #fieldwork-review-title {
+    scroll-margin-top: var(--k-space-2);
+  }
+
   /* The page has no height of its own to fill. 17rem is what stays around the
      frame: Station's bars, this card's title and its buttons. */
   .fieldwork-review[data-reviewing] .fieldwork-review__frame {

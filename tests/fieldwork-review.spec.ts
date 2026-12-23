@@ -273,6 +273,19 @@ test.describe('Fieldwork Review plugin', () => {
     const desktopFrameBox = await frame.boundingBox();
     expect(desktopFrameBox?.width).toBeGreaterThan(500);
 
+    // An open review follows Station's theme and keeps its decision.
+    const other = theme === 'light' ? 'dark' : 'light';
+    await page.evaluate((next) => {
+      document.documentElement.dataset.theme = next;
+    }, other);
+    await expect(fieldwork.getByRole('main')).toHaveAttribute(
+      'data-theme',
+      other,
+    );
+    await expect(reviewField.getByTestId('decided-chip')).toHaveText(
+      'Accepted',
+    );
+
     await page.getByRole('button', { name: 'Close review' }).click();
     await expect(page.getByTestId('fieldwork-review-placeholder')).toBeVisible({
       timeout: 15_000,
