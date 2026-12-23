@@ -10,9 +10,11 @@ import {
   captureScreen,
   captureScreens,
   createRetryBudget,
+  failedScreenFields,
   MAX_SECOND_CAPTURES,
   MAX_SETTLE_WINDOW_MS,
   readSettleWindow,
+  requireEveryScreen,
   type ScreenAttemptPorts,
 } from '../../tests/helpers/gallery-screen-attempt';
 
@@ -522,6 +524,43 @@ describe('every screen of a run', () => {
       'cleanup failed: room still there',
     ]);
     expect(events.at(-1)).toBe('finish c');
+  });
+
+  it('ends the run red, naming the screen whose cleanup failed', async () => {
+    const names = ['a', 'b', 'c'];
+    const verdict = async (cleanupFails?: string) => {
+      const { run, results } = await runScreens(
+        names.map((name) => ({ name })),
+        { cleanupFails },
+      );
+      await run;
+      const logged: string[] = [];
+      const shots = [...results].map(([name, result]) => ({
+        screen: { name },
+        ...(result.final.ok
+          ? { ok: true }
+          : failedScreenFields(result, ['a console line'])),
+      }));
+      return {
+        logged,
+        end: () =>
+          requireEveryScreen(shots, names.length, (line) => logged.push(line)),
+      };
+    };
+    const red = await verdict('b');
+    expect(red.end).toThrow(
+      '2 of 3 did; failed: b: cleanup failed: room still there',
+    );
+    expect(red.logged).toEqual(['b: cleanup failed: room still there']);
+    const green = await verdict();
+    expect(green.end).not.toThrow();
+    expect(green.logged).toEqual([]);
+  });
+
+  it('ends the run red when a selected screen left no result', () => {
+    expect(() =>
+      requireEveryScreen([{ screen: { name: 'a' }, ok: true }], 2, () => {}),
+    ).toThrow('1 of 2 did; failed: none recorded');
   });
 
   it('finishes a screen whose page cannot be left, and stops there', async () => {

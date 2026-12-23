@@ -66,7 +66,6 @@ import {
   type ControlMovement,
   type ControlNameDiff,
   createFailedRequestLog,
-  failedScreenReason,
   formatControlChangeTable,
   type GalleryFault,
   isChunkPath,
@@ -95,6 +94,7 @@ import {
   failedScreenFields,
   MAX_SECOND_CAPTURES,
   readSettleWindow,
+  requireEveryScreen,
   type SecondCaptureRecord,
 } from './helpers/gallery-screen-attempt';
 import {
@@ -12782,18 +12782,6 @@ function readGalleryCheckout() {
     };
   }
 }
-/** One line per failed screen, naming a lost lazy chunk as such (#5028). */
-function failedShotReasons(shots: Shot[]): string[] {
-  return shots
-    .filter((shot) => !shot.ok)
-    .map((shot) =>
-      failedScreenReason(
-        shot.screen.name,
-        shot.error ?? 'screen did not render',
-        shot.appError,
-      ),
-    );
-}
 
 test('build gallery — capture key screens', async ({ page }) => {
   const browserErrors: string[] = [];
@@ -13633,13 +13621,9 @@ test('build gallery — capture key screens', async ({ page }) => {
     }
   }
 
-  const failedReasons = failedShotReasons(shots);
-  for (const reason of failedReasons) console.log(reason);
-  const ok = shots.filter((shot) => shot.ok).length;
-  expect(
-    ok,
-    `every selected gallery screen should render; failed: ${failedReasons.join('; ') || 'none recorded'}`,
-  ).toBe(selectedScreens.length);
+  requireEveryScreen(shots, selectedScreens.length, (line) =>
+    console.log(line),
+  );
   const projectHashes = new Map(
     shots
       .filter((shot) => shot.ok && shot.screen.name.startsWith('project-'))

@@ -10,6 +10,7 @@ import {
   chunkLoadFailed,
   diffControlNames,
   type FailedRequestRecord,
+  failedScreenReason,
   formatAppErrorIdentity,
   hasAppErrorSurface,
   measureControlMovement,
@@ -434,6 +435,38 @@ export function failedScreenFields(
     ].join('\n'),
     ...(!final.ok && final.appError ? { appError: final.appError } : {}),
   };
+}
+
+/**
+ * The run's last word: red unless every selected screen was captured. It names
+ * each failed screen, a lost lazy chunk as such (#5028), and counts screens
+ * that left no result at all.
+ */
+export function requireEveryScreen(
+  shots: readonly {
+    screen: { name: string };
+    ok: boolean;
+    error?: string;
+    appError?: AppErrorObservation;
+  }[],
+  selected: number,
+  log: (line: string) => void,
+): void {
+  const reasons = shots
+    .filter((shot) => !shot.ok)
+    .map((shot) =>
+      failedScreenReason(
+        shot.screen.name,
+        shot.error ?? 'screen did not render',
+        shot.appError,
+      ),
+    );
+  for (const reason of reasons) log(reason);
+  const ok = shots.length - reasons.length;
+  if (ok !== selected)
+    throw new Error(
+      `every selected gallery screen should render, but ${ok} of ${selected} did; failed: ${reasons.join('; ') || 'none recorded'}`,
+    );
 }
 
 /** What `captureScreens` needs of a screen. */
