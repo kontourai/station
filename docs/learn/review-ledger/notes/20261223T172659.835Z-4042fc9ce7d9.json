@@ -1,0 +1,9 @@
+{
+  "revision": "8cb5c417b192d25942f315b1230fccf74e61c628",
+
+  "notes": [
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"The generated installer core now carries the same first statement as Station's other Windows PowerShell programs, which sets that shell's own module folder in the child process only. Decoded both versions: two functions differ. The plan describes the core's steps, trust checks and Windows PowerShell 5.1 floor, and none of those changed.","inputs":["docs/plans/2675-slice-w-install-ps1.md","install.ps1"]},
+
+    {"path":"docs/user/getting-started.md","note":"install.ps1 changed only inside its generated core. The install command, what it asks and where it installs are unchanged, and the core never changes the module path of the window it is run from.","inputs":["docs/user/getting-started.md","install.ps1"]}
+  ]
+}

@@ -5949,6 +5949,26 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     flex-wrap: nowrap;
   }
 
+  /* The scene shows through the toolbar, which is clear only while nothing
+     else is under it. iOS scrolling the page up for the keyboard puts the
+     page's own text there (`data-viewport-moved`, useMobileVisualViewport.ts):
+     the bar is then solid, as it is wherever transparency is turned off. */
+  :root[data-viewport-moved] .app-toolbar {
+    --st-decoration-surface: var(--k-bg);
+  }
+
+  /* A page that is a chat follows the visible area, as the dock does: its
+     header stays under the toolbar and its transcript gives up the height the
+     keyboard took, as on Android. Not the single-pane page, whose chat is
+     taller than the screen and scrolls: moved down, its message box would go
+     behind the keyboard. */
+  :root[data-viewport-moved="keyboard"]
+    .content-view:has(#chat-workspace-pane):not(
+      :has([data-workspace-pane-route])
+    ) {
+    padding-top: var(--visual-viewport-top, 0px);
+  }
+
   /* The action cluster shares the toolbar's single row. */
   .app-toolbar__actions {
     flex-wrap: nowrap;
