@@ -29,6 +29,7 @@ import {
 } from '@kontourai/station-connect';
 import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import { useUserLookup } from '@kontourai/station-sdk';
+import { DeviceRemovedError } from '@kontourai/station-sdk/authority-observation';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   onlineManager,
@@ -263,7 +264,8 @@ function createHarness(): Harness {
 }
 
 function Probe() {
-  const { status, namespace, refused, reobserve } = useAuthorityPersistence();
+  const { status, namespace, refused, removed, reobserve } =
+    useAuthorityPersistence();
   const boot = useClientBootstrapReadiness();
   (Probe as unknown as { reobserve?: () => void }).reobserve = reobserve;
   const client = useQueryClient();
@@ -312,6 +314,7 @@ function Probe() {
       data-boot-status={boot.status}
       data-shared-realtime={String(boot.sharedRealtime)}
       data-refused={String(refused === true)}
+      data-removed={String(removed === true)}
       data-namespace={namespace ?? ''}
       data-projects={
         projects.data ? JSON.stringify(projects.data) : projects.status
@@ -1611,6 +1614,39 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     await act(async () => connections?.markDeviceSession(id));
     await waitFor(() =>
       expect(probe().getAttribute('data-status')).toBe('verified'),
+    );
+  });
+
+  it('keeps the word that a device was removed through a throttled answer, and drops it for a plain refusal', async () => {
+    const harness = createHarness();
+    const refusedAs = (error: Error) => async () => {
+      throw error;
+    };
+    harness.observationPlan.set('default', async () => OBS_DEFAULT);
+    renderTree(harness, { localBrowser: true });
+    const { id } = await addHome('removed');
+    await act(async () => connections?.markDeviceSession(id));
+    await switchTo(id);
+    await waitFor(() =>
+      expect(probe().getAttribute('data-status')).toBe('verified'),
+    );
+    const answersNext = async (error: Error) => {
+      harness.observationPlan.set('default', refusedAs(error));
+      await act(async () => connections?.markDeviceSession(id));
+      await act(async () => connections?.markCredentialRequired(id));
+      await waitFor(() =>
+        expect(probe().getAttribute('data-refused')).toBe('true'),
+      );
+    };
+    await answersNext(new DeviceRemovedError('No access'));
+    expect(probe().getAttribute('data-removed')).toBe('true');
+    // Asked again too soon, the Station leaves the reason out.
+    await answersNext(new StationHttpError(429, 'Try later'));
+    expect(probe().getAttribute('data-removed')).toBe('true');
+    // An answer about the credential itself replaces it.
+    await answersNext(UNAUTHORIZED);
+    await waitFor(() =>
+      expect(probe().getAttribute('data-removed')).toBe('false'),
     );
   });
 

@@ -107,7 +107,10 @@
 
 import { useConnections } from '@kontourai/station-connect';
 import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
-import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
+import {
+  DeviceRemovedError,
+  getAuthorityObservation,
+} from '@kontourai/station-sdk/authority-observation';
 import {
   type ApiRequestScope,
   DEFAULT_CLIENT_REQUEST_TIMEOUT_MS,
@@ -229,9 +232,15 @@ interface ActiveAuthorityClient {
  */
 function failedObservationPersistence(
   unauthorized: boolean,
+  removed: boolean,
   reobserve: () => void,
 ): AuthorityPersistenceContextValue {
-  const failed = { namespace: null, observation: null, refused: unauthorized };
+  const failed = {
+    namespace: null,
+    observation: null,
+    refused: unauthorized,
+    removed: unauthorized && removed,
+  };
   return unauthorized
     ? { ...failed, status: 'unavailable' }
     : { ...failed, status: 'unverified', reobserve };
@@ -446,6 +455,18 @@ export function AuthorityQueryProvider({
     observationFailed &&
     (rejectedBrowser ||
       isUnauthorizedObservationFailure(observationQuery.error));
+  // The Station that said this device was removed. Being asked too often makes
+  // it answer without the reason, and the credential's state changes the key,
+  // so this is kept per Station until that Station gives another answer about
+  // the credential itself.
+  const removedFrom = useRef<string | null>(null);
+  if (observationQuery.error instanceof DeviceRemovedError)
+    removedFrom.current = boundApiBase;
+  else if (
+    observationQuery.isSuccess ||
+    isUnauthorizedObservationFailure(observationQuery.error)
+  )
+    removedFrom.current = null;
 
   // One live client per verified namespace. Retirement happens the moment
   // this namespace stops being verified (switch starts, credential lapses) —
@@ -778,7 +799,11 @@ export function AuthorityQueryProvider({
   if (observationFailed) {
     return (
       <AuthorityPersistenceContext.Provider
-        value={failedObservationPersistence(unauthorized, reobserve)}
+        value={failedObservationPersistence(
+          unauthorized,
+          removedFrom.current !== null && removedFrom.current === boundApiBase,
+          reobserve,
+        )}
       >
         <EphemeralTree key={ephemeralKey}>
           <AuthoritySwitchInvalidator />

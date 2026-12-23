@@ -3,6 +3,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { expect, test } from 'vitest';
 import { BrowserAccessRecovery } from '../components/LocalUiSessionGate';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 test('a browser whose access ended says so, names the Station by its address, and offers the way back', async () => {
@@ -23,4 +24,27 @@ test('a browser whose access ended says so, names the Station by its address, an
   expect(
     await screen.findByRole('dialog', { name: 'Station details' }),
   ).toBeTruthy();
+});
+
+test('says the browser was removed when the Station said so', () => {
+  renderWithIsolatedConnections(
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: 'unavailable',
+        namespace: null,
+        observation: null,
+        refused: true,
+        removed: true,
+      }}
+    >
+      <BrowserAccessRecovery />
+    </AuthorityPersistenceContext.Provider>,
+  );
+  expect(
+    screen.getByRole('heading', { name: 'This browser was removed' }),
+  ).toBeTruthy();
+  const notice = screen.getByRole('status').textContent ?? '';
+  expect(notice).toContain('To use it again, add it on your computer');
+  // Confirmed, so the other cause is no longer offered as a guess.
+  expect(notice).not.toContain('its sign-in ended');
 });

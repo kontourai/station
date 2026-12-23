@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { BrowserSessionRemoved } from '../contexts/BrowserSessionContext';
 import { developerFeatures } from '../hooks/developer-features';
 import { SEEDED_STATION_CONNECTION_NAME } from '../hooks/useActiveStationName';
@@ -110,15 +111,20 @@ export function BrowserAccessRecovery() {
     activeConnection && (!name || name === SEEDED_STATION_CONNECTION_NAME)
       ? stationAddressForDisplay(activeConnection.url)
       : name || 'this Station';
-  // The Station says only that this sign-in is refused, not who ended it or
-  // why, so the page names both causes and never a person.
+  // A Station that says so confirms the removal, never by whom. Without that
+  // word (an older Station, or a record that is gone) both causes are named.
+  const { removed } = useAuthorityPersistence();
+  const device = currentDeviceNoun().sentenceStart;
   return (
     <main id="station-main" className="local-ui-session-recovery">
-      <h1>{currentDeviceNoun().sentenceStart} no longer has access</h1>
+      <h1>
+        {removed ? `${device} was removed` : `${device} no longer has access`}
+      </h1>
       <div className="local-ui-session-recovery__notice" role="status">
         <p>
-          It was removed from {station}, or its sign-in ended. Connect it again,
-          or ask whoever runs that Station.
+          {removed
+            ? `It can’t open ${station} anymore. To use it again, add it on your computer, or ask whoever runs that Station.`
+            : `It was removed from ${station}, or its sign-in ended. Connect it again, or ask whoever runs that Station.`}
         </p>
         <Button variant="primary" onClick={openStationDetails}>
           Connect again

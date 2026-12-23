@@ -1,4 +1,5 @@
 import { PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH } from '@kontourai/station-contracts/environment-security';
+import { saysDeviceWasRemoved } from '@kontourai/station-sdk/authority-observation';
 import { describeStationFailure } from '../utils/stationFailure';
 import {
   LOCAL_UI_SESSION_HOST_RETRY_DELAYS_MS,
@@ -203,8 +204,10 @@ async function readLocalUiIdentity(
       // demoting the browser to first-run pairing.
       return { kind: 'host-unavailable' };
     }
-    return response.ok
-      ? { kind: 'authenticated' }
+    if (response.ok) return { kind: 'authenticated' };
+    const refusal: unknown = await response.json().catch(() => null);
+    return saysDeviceWasRemoved(refusal)
+      ? { kind: 'access-required', notice: { kind: 'removed' } }
       : { kind: 'access-required' };
   } catch {
     // #1654: a thrown fetch used to share one outcome — and one message — with a
