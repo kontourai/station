@@ -1,5 +1,6 @@
+import { useDeleteAgentMutation } from '@kontourai/station-sdk';
 import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
-import { type AgentData, useAgentActions } from '../contexts/AgentsContext';
+import { type AgentData } from '../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { dispatchNewChatIntent } from '../lib/newChatIntent';
 import type { NavigationView } from '../types';
@@ -97,7 +98,9 @@ function AgentsViewForStation({
     createdNotice,
     validationErrors,
   } = useAgentsViewModel({ agents, onNavigate, route, authority });
-  const { deleteAgent } = useAgentActions();
+  const { mutateAsync: deleteAgent } = useDeleteAgentMutation({
+    requestScope: authority,
+  });
   const chatWith = (
     agent: AgentData | undefined,
     slug: string | null | undefined,
