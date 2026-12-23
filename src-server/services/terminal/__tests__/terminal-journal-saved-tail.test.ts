@@ -166,10 +166,15 @@ describe('saved terminal history', () => {
     const { directory, journal } = await saved();
     await print(journal, 1, 5_300);
     const before = await files(directory);
-    const refuse = () =>
-      Promise.reject(Object.assign(new Error('busy'), { code: 'EBUSY' }));
-    vi.mocked(unlink).mockImplementation(refuse);
+    let refused = 0;
+    vi.mocked(unlink).mockImplementation(() => {
+      refused++;
+      return Promise.reject(
+        Object.assign(new Error('busy'), { code: 'EBUSY' }),
+      );
+    });
     await print(journal, 5_301, 6_500);
+    expect(refused).toBeGreaterThan(0);
     const kept = numbers(await journal.read());
     expect(kept).toEqual(range(kept[0]!, 6_500));
     expect(await files(directory)).toEqual(expect.arrayContaining(before));
