@@ -180,11 +180,12 @@ Station such an open is refused rather than minting an unfenced preview.
 _Avoid_: an editor, browser, native file handle, or renderer supplied by persistence
 
 **Worktree diff**:
-The shared diff pane, including a Task's **Inspect worktree diff** action, reads
-tracked changes, staged or not, against the last commit plus non-ignored
+The shared diff pane, including a Task's **Inspect worktree diff** action,
+reads tracked changes, staged or not, against the last commit plus non-ignored
 untracked regular file additions: what **Commit** can record. It is not a
 per-turn baseline. New empty files remain file entries and binary additions
-have a binary marker, without invented text hunks. File Preview's separate per-file Changes view retains its explicit `untracked` state.
+have a binary marker, without invented text hunks. File Preview's separate
+per-file Changes view retains its explicit `untracked` state.
 
 The [reader](../../../src-server/services/projects/workspace-diff-service.ts)
 uses the coding route's confined repository/config snapshot and never stages
