@@ -3091,6 +3091,11 @@ whole test run.
 - Waiters are admitted in arrival order. Each waiter writes a ticket under the
   pool's `queue/` directory, and only the earliest N live tickets may claim a
   slot. A ticket whose waiter died is removed by the next reader.
+- A push keeps its place. The pre-push hook gives all its slotted checks one
+  arrival, `STATION_HEAVY_CHECK_QUEUED_AT`, set ten minutes before the hook
+  started. A push therefore goes ahead of checks that arrived in those minutes,
+  and a check that has waited longer stays ahead of every new push. No slot is
+  held between a push's checks.
 - The wait is bounded. After `STATION_HEAVY_CHECK_SLOT_WAIT_MS` (default 30
   minutes) the slot runner exits with status 1 and names the holders. For a
   slotted pre-push step, the hook reports an infrastructure failure, prints

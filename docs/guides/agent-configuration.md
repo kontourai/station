@@ -535,6 +535,16 @@ load → MCP connect → ready → chat → reload
 4. **chat** — `POST /api/agents/:slug/chat` streams a response; the runtime creates an `InjectableStream` to interleave approval events with model output
 5. **reload** — `reloadAgents()` prepares the replacement connection set, publishes the new agents, and retires superseded connections without a full restart
 
+A Station-engine turn is stored as it runs: outside a crash-durable turn, each
+model step appends the whole response so far under one message ID. Station
+merges those records when it reads the conversation for a model, so each tool
+call is sent once and the history limit counts messages. Text, tool results and
+attachments in earlier records are kept unless a later one repeats them. A
+message sent during the turn keeps its place between the steps. Stored files
+and the transcript people read are unchanged. The conversation list's message
+count and the Agent's message statistics count each response once. The read is
+[`memory-adapter-prompt-view.ts`](../../src-server/adapters/file/memory-adapter-prompt-view.ts).
+
 The **Crash-durable Station Agent** Feature Preview is off by default. When on,
 Station's VoltAgent and Strands adapters record text turns in the private
 `data/agent-runtime/steps.sqlite` journal through `@kontourai/agent-runtime`.
