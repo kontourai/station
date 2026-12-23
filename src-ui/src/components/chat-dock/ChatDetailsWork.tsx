@@ -826,9 +826,16 @@ export function ChatDetailsWork({
             {(['inputs', 'decisions', 'verification-delivery'] as const).map(
               (id) => {
                 const entry = group(id);
+                // Step results show only once a Flow step has put one there:
+                // nothing captures them for a chat yet, and "not captured"
+                // would otherwise draw a chip that opens an empty list.
+                const shown =
+                  id === 'verification-delivery'
+                    ? Boolean(entry?.items.length)
+                    : entry?.state !== 'empty';
                 return (
                   entry &&
-                  entry.state !== 'empty' && (
+                  shown && (
                     <Button
                       key={id}
                       size="sm"

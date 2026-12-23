@@ -128,7 +128,10 @@ const labels: Readonly<Record<SessionInventoryV2GroupId, string>> = {
   decisions: 'Decisions',
   outputs: 'Outputs',
   'work-items': 'Work items',
-  'verification-delivery': 'Verification & delivery',
+  // What a Flow's steps found (gate and policy verdicts, gate evaluations):
+  // Release 05's word, so the Task and Details name it alike. Never
+  // "Verified" or "Checked", which say someone other than the agent looked.
+  'verification-delivery': 'Step results',
   sources: 'Sources',
   kept: 'Kept',
   attention: 'Attention',

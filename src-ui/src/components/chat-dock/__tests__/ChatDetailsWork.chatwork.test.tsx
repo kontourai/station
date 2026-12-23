@@ -103,8 +103,17 @@ const sentRows: Partial<Record<string, SessionInventoryV2Row[]>> = {
 function groups(
   byGroup: Partial<Record<string, SessionInventoryV2Row[]>>,
 ): SessionInventoryV2Group[] {
-  return SESSION_INVENTORY_V2_GROUP_IDS.map((id) => {
+  return SESSION_INVENTORY_V2_GROUP_IDS.map((id): SessionInventoryV2Group => {
     const items = byGroup[id] ?? [];
+    // As the server answers today: nothing captures Step results for a chat.
+    if (id === 'verification-delivery' && !items.length)
+      return {
+        id,
+        owner,
+        state: 'not-captured',
+        items: [],
+        gaps: [{ kind: 'not-captured' }],
+      } as SessionInventoryV2Group;
     return {
       id,
       owner,
@@ -245,4 +254,14 @@ test('changed files say what happened to each file in words, not letters', async
   // No bare status letter is left for a reader to decode.
   expect(within(added).queryByText('A')).toBeNull();
   expect(within(changed).queryByText('M')).toBeNull();
+});
+
+test('Step results stay out of Work while nothing has captured one', async () => {
+  mount();
+  // Work has drawn its chips: the tool-call outcomes are there.
+  expect(await screen.findByRole('button', { name: /^Failed 1/ })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Step results/ })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /^Verification & delivery/ }),
+  ).toBeNull();
 });
