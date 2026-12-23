@@ -255,6 +255,7 @@ describe('what a refusal says to do', () => {
       expect(command.startsWith(program())).toBe(true);
       const printed = execFileSync('sh', ['-c', `printf '%s\\n' ${command}`], {
         encoding: 'utf8',
+        windowsHide: true,
       });
       expect(printed.split('\n')).toEqual([
         program(),
