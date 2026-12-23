@@ -2096,6 +2096,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     maximized: boolean;
     remembered: boolean;
   } | null>(null);
+  // Off phones a draft changes only whether the dock is open, so this is all
+  // its dismissal has to undo. Without it the dock stayed open and, with no
+  // chat behind the draft, put up its own: Escape seemed to do nothing.
+  const draftOpenedDock = useRef(false);
   const revealDockForDraft = useCallback(() => {
     if (isFullscreenPlacement) return;
     dismissPhoneLayer();
@@ -2110,7 +2114,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         };
         setDockState(true, true);
       }
-    } else if (!isDockOpen) setDockState(true, lastDockMaximized);
+    } else if (!isDockOpen) {
+      draftOpenedDock.current = true;
+      setDockState(true, lastDockMaximized);
+    }
   }, [
     isFullscreenPlacement,
     dismissPhoneLayer,
@@ -2166,11 +2173,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       if (!before.open) setDockState(false, before.remembered);
       else if (before.remembered) collapseMaximizedDock();
       else setDockState(true, false);
+    } else if (draftOpenedDock.current && !isMobile) {
+      restingSuppressed.current = true;
+      setDockState(false, lastDockMaximized);
     }
     closeNewChatDraft();
   }, [
     closeNewChatDraft,
     isFullscreenPlacement,
+    isMobile,
     setDockState,
     collapseMaximizedDock,
     lastDockMaximized,
@@ -2188,8 +2199,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (before && !before.maximized) setDockState(true, false);
   }, [isMobile, setDockState]);
   useEffect(() => {
-    if (!showNewChatModal) dockBeforeDraft.current = null;
+    if (showNewChatModal) return;
+    dockBeforeDraft.current = null;
+    draftOpenedDock.current = false;
   }, [showNewChatModal]);
+  // Folded by hand while the draft is open, the dock is the person's again:
+  // reopening it is their choice, which Escape must not undo.
+  // Keyed on the dock alone: the draft appears a render before the dock it
+  // asked for opens.
+  useEffect(() => {
+    if (!isDockOpen) draftOpenedDock.current = false;
+  }, [isDockOpen]);
   // Home's start composer steps aside for the ambient dock's draft, as it
   // does for a chat the dock shows; a full-screen pane's draft is its own.
   useEffect(() => {

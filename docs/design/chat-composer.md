@@ -470,8 +470,9 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   draft opened from that button returns focus to it if focus is not already
   elsewhere. Nothing is created until the draft is sent. Dismissing the dock's own draft folds
   the dock to its toolbar, since there is no chat behind it; a draft someone
-  asked for (New chat, a Project or plugin request) dismisses as before, back
-  to the dock's own draft with its text kept. A chat that was picked but
+  asked for (New chat, a Project or plugin request) puts the dock back as it
+  was with its text kept: folded again if the draft unfolded it, else open on
+  the chat behind it or the dock's own draft. A chat that was picked but
   could not be opened keeps its recovery prompt in its place, and a session
   a link names (a notification, or an older Activity link) opens its reader:
   the dock does not open its own draft while that session is on its way in.
@@ -484,7 +485,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   [`ChatDockContentArea`](../../src-ui/src/components/chat-dock/ChatDockContentArea.tsx)).
 - **Leaving.** Escape, Back or **Cancel return** dismisses an explicitly
   opened draft and hands back its text. On a phone this restores the dock size the
-  draft replaced. Start closes it as started before
+  draft replaced; elsewhere it folds a dock the draft unfolded, unless the person
+  has folded and reopened it since. Start closes it as started before
   navigating, opening the chat at the size the dock had, as `focusSession`
   does. Going to another chat (tab, inbox, toast, `?chat=`, history),
   compared by chat identity, leaves the draft and keeps the dock as that

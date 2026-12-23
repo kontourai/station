@@ -741,10 +741,8 @@ for (const preview of [false, true]) {
     await startComposer(page)
       .getByRole('textbox', { name: 'What would you like done?' })
       .press('Escape');
+    await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
     await expect(startComposer(page)).toHaveCount(0);
-    if ((await dockToggle.getAttribute('aria-pressed')) === 'true') {
-      await dockToggle.click();
-    }
     await expect(page).not.toHaveURL(/dock=open/);
     await page
       .getByRole('button', { name: 'Other Project', exact: true })
@@ -768,9 +766,54 @@ for (const preview of [false, true]) {
     await startComposer(page)
       .getByRole('textbox', { name: 'What would you like done?' })
       .press('Escape');
+    // New chat opened the folded dock, so Escape folds it again. The folded
+    // dock is the settled state: a missing draft alone is also true for a
+    // moment while an open dock swaps this draft for its own.
+    await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
     await expect(startComposer(page)).toHaveCount(0);
   });
 }
+
+test('Escape folds a dock that New chat opened and leaves an open one open', async ({
+  page,
+}) => {
+  await seedRoutes(page);
+  await page.goto('/?dock=open');
+  const dockToggle = page.getByRole('button', {
+    name: 'Bottom region',
+    exact: true,
+  });
+  const text = startComposer(page).getByRole('textbox', {
+    name: 'What would you like done?',
+  });
+  // The dock's own draft folds it. New chat is then a request of its own.
+  await text.press('Escape');
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+
+  await openNewChatForViewport(page);
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'true');
+  await text.fill('Compare the two layouts');
+  await text.press('Escape');
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(startComposer(page)).toHaveCount(0);
+
+  await openNewChatForViewport(page);
+  await expect(text).toHaveValue('Compare the two layouts');
+
+  // Folded and reopened by hand, the dock is no longer New chat's to fold.
+  await dockToggle.click();
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+  await dockToggle.click();
+  await expect(text).toBeVisible();
+  const asked = await text.elementHandle();
+  await text.press('Escape');
+  // The dock's own draft takes over, so wait for the one asked for to go.
+  await expect
+    .poll(() => asked?.evaluate((box) => box.isConnected))
+    .toBe(false);
+  await expect(text).toHaveValue('Compare the two layouts');
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'true');
+});
 
 test('new chat selected and hovered rows meet contrast in light and dark themes', async ({
   page,
