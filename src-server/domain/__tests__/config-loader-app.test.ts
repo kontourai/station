@@ -32,6 +32,7 @@ import type { AppConfig } from '@kontourai/station-contracts/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigLoader } from '../config-loader.js';
 import {
+  AppConfigConflictError,
   appConfigSourceSignature,
   DEFAULT_MODEL,
   DEFAULT_SYSTEM_PROMPT,
@@ -368,7 +369,9 @@ describe('config-loader-app', () => {
     });
 
     await functionalUpdate;
-    await expect(staleReplacement).rejects.toThrow('App configuration changed');
+    await expect(staleReplacement).rejects.toBeInstanceOf(
+      AppConfigConflictError,
+    );
     await expect(loader.loadAppConfig()).resolves.toEqual(
       expect.objectContaining({ region: 'eu-west-1' }),
     );
@@ -436,7 +439,7 @@ describe('config-loader-app', () => {
         derived = true;
         return { defaultModel: 'station-model' };
       }),
-    ).rejects.toThrow('App configuration changed');
+    ).rejects.toBeInstanceOf(AppConfigConflictError);
     expect(derived).toBe(false);
     expect((await loadAppConfigFile(tempDir)).defaultModel).toBe(
       `external-model-${'x'.repeat(externalGeneration)}`,
@@ -463,7 +466,7 @@ describe('config-loader-app', () => {
         { ...current, defaultModel: 'station-model' },
         { expectedSourceSignature },
       ),
-    ).rejects.toThrow('App configuration changed');
+    ).rejects.toBeInstanceOf(AppConfigConflictError);
     expect((await loadAppConfigFile(tempDir)).defaultModel).toBe(
       'external-model',
     );
