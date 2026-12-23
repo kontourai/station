@@ -9,6 +9,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -1896,6 +1897,129 @@ test('home-schema incompatibility is specific and path-free across the native br
   expect(readFileSync(join(home, 'existing-data.txt'), 'utf8')).toBe(
     'preserve me',
   );
+});
+
+/**
+ * A failed update whose earlier data was not put back. The record is one a
+ * launcher installed before this check existed leaves behind.
+ */
+describe('a home whose failed update is unsettled', () => {
+  const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  function unsettled(update: object = {}) {
+    const stationRoot = realpathSync(root());
+    const home = join(stationRoot, 'instances', 'stable');
+    const installRoot = join(stationRoot, 'installs', 'stable');
+    mkdirSync(join(home, 'service'), { recursive: true, mode: 0o700 });
+    mkdirSync(join(installRoot, 'runtime', 'update-backups', id), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(home, 'service', 'stable.json'),
+      JSON.stringify({
+        platform: process.platform,
+        instanceId: 'stable',
+        kind: 'archive',
+        baseDir: home,
+        installRoot,
+      }),
+      { mode: 0o600 },
+    );
+    writeFileSync(
+      join(installRoot, 'runtime', 'service-state.json'),
+      JSON.stringify({
+        protocol: 1,
+        activeVersion: '1.0.0',
+        update: {
+          id,
+          fromVersion: '1.0.0',
+          targetVersion: '1.1.0',
+          status: 'needs-operator',
+          attempts: 1,
+          restoreAttempts: 3,
+          ...update,
+        },
+      }),
+    );
+    return { home, stationRoot };
+  }
+  const liveService = (home: string) =>
+    upsertInstance(
+      'stable',
+      {
+        port: 3242,
+        type: 'service',
+        pid: process.ppid,
+        birth: lookupProcessBirthFingerprint(process.ppid)!,
+      },
+      home,
+    );
+  const operations = (home: string, stationRoot: string) =>
+    [
+      ['ensureHomeSchema', { home }],
+      ['ensureHomeSchemaAndIdentity', { home }],
+      ['prepareDesktopRuntime', { home, root: stationRoot }],
+      [
+        'claimSidecar',
+        {
+          home,
+          id: 'desktop-sidecar-1',
+          instance: { type: 'sidecar', status: 'starting', port: 0 },
+        },
+      ],
+    ] as const;
+
+  test('refuses every step of the desktop start, names no path and claims nothing', () => {
+    const { home, stationRoot } = unsettled();
+    for (const [operation, input] of operations(home, stationRoot)) {
+      const result = bridgeChild(operation, input);
+      expect(result.status, operation).toBe(1);
+      expect(JSON.parse(result.stdout), operation).toEqual({
+        ok: false,
+        error: { code: 'HOME_UPDATE_UNFINISHED' },
+      });
+      expect(result.stdout + result.stderr).not.toContain(home);
+    }
+    // Ensuring the schema would have created or migrated it.
+    expect(existsSync(join(home, STATION_HOME_SCHEMA_FILE))).toBe(false);
+    expect(readInstanceRegistry(home).instances).toEqual({});
+  });
+
+  test('refuses between restore attempts, once no launcher holds the home', () => {
+    const { home, stationRoot } = unsettled({
+      status: 'pending',
+      phase: 'restoring',
+      restoreAttempts: 1,
+    });
+    const refused = bridgeChild('prepareDesktopRuntime', {
+      home,
+      root: stationRoot,
+    });
+    expect(JSON.parse(refused.stdout).error).toEqual({
+      code: 'HOME_UPDATE_UNFINISHED',
+    });
+    // While its launcher lives the update is under way, not undecided.
+    liveService(home);
+    const underWay = bridgeChild('prepareDesktopRuntime', {
+      home,
+      root: stationRoot,
+    });
+    expect(JSON.parse(underWay.stdout)).toEqual({
+      ok: true,
+      kind: 'service-owned',
+    });
+  });
+
+  test('a launcher that gave up is a decision even while it still runs', () => {
+    const { home, stationRoot } = unsettled();
+    liveService(home);
+    const result = bridgeChild('prepareDesktopRuntime', {
+      home,
+      root: stationRoot,
+    });
+    expect(JSON.parse(result.stdout).error).toEqual({
+      code: 'HOME_UPDATE_UNFINISHED',
+    });
+  });
 });
 
 /**

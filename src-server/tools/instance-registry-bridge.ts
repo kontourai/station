@@ -23,6 +23,10 @@ import {
   StationHomeResetRequiredError,
   StationHomeSchemaDowngradeError,
 } from '@kontourai/station-shared/station-home-schema';
+import {
+  readStationHomeUpdateHold,
+  StationHomeUpdateUnfinishedError,
+} from '@kontourai/station-shared/station-home-update-hold';
 import { quarantineLegacyServiceManifest } from './legacy-service-manifest-quarantine.js';
 
 type Operation =
@@ -199,6 +203,7 @@ function redactedCode(
   | 'REGISTRY_UNTRUSTED'
   | 'INVALID_INPUT'
   | 'HOME_SCHEMA_INCOMPATIBLE'
+  | 'HOME_UPDATE_UNFINISHED'
   | 'SUPERVISOR_IDENTITY_UNAVAILABLE'
   | 'OPERATION_FAILED' {
   if (
@@ -213,6 +218,8 @@ function redactedCode(
     error instanceof StationHomeSchemaDowngradeError
   )
     return 'HOME_SCHEMA_INCOMPATIBLE';
+  if (error instanceof StationHomeUpdateUnfinishedError)
+    return 'HOME_UPDATE_UNFINISHED';
   const message = error instanceof Error ? error.message : '';
   if (message === 'invalid input') return 'INVALID_INPUT';
   if (
@@ -295,6 +302,29 @@ export function readRegistryInstances(
   });
 }
 
+function liveServices(stationHome: string) {
+  return readRegistryInstances(stationHome).filter(
+    (instance) =>
+      instance.type === 'service' &&
+      typeof instance.port === 'number' &&
+      typeof instance.pid === 'number' &&
+      instance.pidAlive === true,
+  );
+}
+
+/**
+ * Refuses a home whose failed update still has to be settled. While an update
+ * is under way its launcher holds the home as a live service, and the desktop
+ * reports that service; a launcher that has given up is a decision to make,
+ * whether or not it is still running.
+ */
+function refuseUnsettledHome(stationHome: string): void {
+  const hold = readStationHomeUpdateHold(stationHome);
+  if (!hold) return;
+  if (hold.state === 'pending' && liveServices(stationHome).length > 0) return;
+  throw new StationHomeUpdateUnfinishedError(hold);
+}
+
 /**
  * Compatibility entry point for the native bridge.  The transaction itself is
  * isolated so this protocol adapter cannot grow another filesystem authority.
@@ -322,6 +352,8 @@ export async function runInstanceRegistryBridge(): Promise<void> {
     operation === 'ensureHomeSchema' ||
     operation === 'ensureHomeSchemaAndIdentity'
   ) {
+    // First: ensuring the schema can migrate the home.
+    refuseUnsettledHome(stationHome!);
     ensureStationHomeSchemaSync(stationHome!);
     if (operation === 'ensureHomeSchemaAndIdentity') {
       const birth = desktopParentBirth();
@@ -338,13 +370,8 @@ export async function runInstanceRegistryBridge(): Promise<void> {
     return;
   }
   if (operation === 'prepareDesktopRuntime') {
-    const services = readRegistryInstances(stationHome!).filter(
-      (instance) =>
-        instance.type === 'service' &&
-        typeof instance.port === 'number' &&
-        typeof instance.pid === 'number' &&
-        instance.pidAlive === true,
-    );
+    refuseUnsettledHome(stationHome!);
+    const services = liveServices(stationHome!);
     if (services.length > 1)
       fail('instance registry has ambiguous service owners');
     if (services.length === 1) {
@@ -416,6 +443,22 @@ export async function runInstanceRegistryBridge(): Promise<void> {
     process.ppid,
     operation === 'publishSidecar',
   );
+  if (claim.won) {
+    // Read only once the claim is ours: a service that was updating when this
+    // desktop looked earlier may have failed since, and from here no launcher
+    // that holds the home can be running.
+    try {
+      refuseUnsettledHome(stationHome!);
+    } catch (error) {
+      removeOwnedInstance(id, {
+        home: stationHome!,
+        pid: process.ppid,
+        ownTypes: ['sidecar'],
+        removeWhenOwnerGone: true,
+      });
+      throw error;
+    }
+  }
   process.stdout.write(
     `${JSON.stringify({ ok: true, ...sidecarClaimOutput(claim) })}\n`,
   );

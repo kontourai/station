@@ -1,0 +1,319 @@
+/**
+ * Whether a Station home is waiting for a failed update to be settled.
+ *
+ * The fixed service launcher (packaging/portable-server/bin/station-launcher.mjs)
+ * backs the home up, trials the next version on it and, when the trial fails,
+ * puts the backup back. While that is unfinished the home may hold the trial's
+ * writes, or half of a restore, and a later launcher start puts the backup
+ * back over whatever is there. A Station started on it meanwhile would lose
+ * everything done in it, so nothing but that launcher's own child may.
+ *
+ * This reads only what launchers already write, because the launcher file is
+ * fixed at `service install`: the home's service manifests
+ * (`<home>/service/*.json`) name the install root, whose
+ * `runtime/service-state.json` is the launcher's record and whose
+ * `runtime/update-backups/<update id>` is the earlier copy of the home.
+ *
+ * What makes a hold is that earlier copy. Without one no restore can happen,
+ * so a record that is stale, damaged or about another home never blocks a
+ * healthy Station: a manifest naming a removed install, a copied or moved
+ * home, or an update that never made a backup is not a hold.
+ */
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+} from 'node:fs';
+import { basename, join } from 'node:path';
+import { isObjectRecord } from './object-record.js';
+import { lookupProcessBirthFingerprint } from './process-identity.mjs';
+import {
+  readServiceLauncherContext,
+  serviceUpdatePaths,
+} from './service-launcher-protocol.js';
+
+/** Starts the refusal's line; the desktop app matches it to stop retrying. */
+export const STATION_HOME_UPDATE_UNFINISHED = 'STATION_HOME_UPDATE_UNFINISHED';
+
+const UPDATE_ID = /^[0-9a-f-]{36}$/;
+const VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]*$/;
+
+export interface StationHomeUpdateHold {
+  homeDir: string;
+  /** The service whose launcher owns the unfinished update. */
+  instance: string;
+  installRoot: string;
+  updateId: string;
+  /** The copy of the home from before the update. */
+  backupDir: string;
+  /** Absent when the launcher's record cannot be read. */
+  fromVersion?: string;
+  targetVersion?: string;
+  /** `unreadable`: a backup is there, but not a record that explains it. */
+  state: 'pending' | 'needs-operator' | 'unreadable';
+}
+
+function realOrSelf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+function readJson(path: string): unknown {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Archive services registered for exactly this home, by install root. */
+function launcherServices(
+  homeDir: string,
+): { instance: string; installRoot: string }[] {
+  let names: string[];
+  try {
+    names = readdirSync(join(homeDir, 'service')).sort();
+  } catch {
+    return [];
+  }
+  return names.flatMap((name) => {
+    if (!name.endsWith('.json')) return [];
+    const manifest = readJson(join(homeDir, 'service', name));
+    if (
+      !isObjectRecord(manifest) ||
+      manifest.platform !== process.platform ||
+      typeof manifest.installRoot !== 'string' ||
+      manifest.installRoot === ''
+    )
+      return [];
+    // A copied or moved home carries the original's manifest: that service's
+    // launcher restores the original, never this one.
+    if (
+      typeof manifest.baseDir === 'string' &&
+      realOrSelf(manifest.baseDir) !== realOrSelf(homeDir)
+    )
+      return [];
+    return [
+      {
+        instance:
+          typeof manifest.instanceId === 'string'
+            ? manifest.instanceId
+            : basename(name, '.json'),
+        installRoot: manifest.installRoot,
+      },
+    ];
+  });
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return lstatSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Completed backups; a staging copy's name (`.<id>.…tmp`) is not one. */
+function updateBackups(installRoot: string): string[] {
+  const root = join(serviceUpdatePaths(installRoot).runtime, 'update-backups');
+  try {
+    return readdirSync(root)
+      .filter((name) => UPDATE_ID.test(name) && isDirectory(join(root, name)))
+      .map((name) => join(root, name));
+  } catch {
+    return [];
+  }
+}
+
+function holdOf(
+  homeDir: string,
+  service: { instance: string; installRoot: string },
+): StationHomeUpdateHold | null {
+  const backups = updateBackups(service.installRoot);
+  if (backups.length === 0) return null;
+  const { state: statePath } = serviceUpdatePaths(service.installRoot);
+  const state = readJson(statePath);
+  const update = isObjectRecord(state) ? state.update : undefined;
+  if (
+    isObjectRecord(update) &&
+    typeof update.id === 'string' &&
+    typeof update.status === 'string'
+  ) {
+    // A settled update whose backup the launcher has not swept yet.
+    if (update.status !== 'pending' && update.status !== 'needs-operator')
+      return null;
+    const backupDir = backups.find((path) => basename(path) === update.id);
+    if (!backupDir) return null;
+    const version = (value: unknown) =>
+      typeof value === 'string' && VERSION.test(value) ? value : undefined;
+    return {
+      homeDir,
+      ...service,
+      updateId: update.id,
+      backupDir,
+      fromVersion: version(update.fromVersion),
+      targetVersion: version(update.targetVersion),
+      state: update.status,
+    };
+  }
+  // A readable record with no update: the backup is a leftover.
+  if (
+    isObjectRecord(state) &&
+    state.update === undefined &&
+    'protocol' in state
+  )
+    return null;
+  // No record says which copy matters; the person decides, and every copy is
+  // kept whatever they choose.
+  const [backupDir] = backups;
+  return {
+    homeDir,
+    ...service,
+    updateId: basename(backupDir),
+    backupDir,
+    state: 'unreadable',
+  };
+}
+
+/** The unfinished update this home is waiting for, or null. Read-only. */
+export function readStationHomeUpdateHold(
+  homeDir: string,
+): StationHomeUpdateHold | null {
+  for (const service of launcherServices(homeDir)) {
+    if (!existsSync(service.installRoot)) continue;
+    const hold = holdOf(homeDir, service);
+    if (hold) return hold;
+  }
+  return null;
+}
+
+export interface LauncherAncestryDependencies {
+  env?: NodeJS.ProcessEnv;
+  parentPid?: number;
+  parentOf?: (pid: number) => number | null;
+  birthOf?: (pid: number) => string | null | undefined;
+}
+
+function parentOfProcess(pid: number): number | null {
+  const probe =
+    process.platform === 'win32'
+      ? spawnSync(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").ParentProcessId`,
+          ],
+          { encoding: 'utf8', timeout: 10_000, windowsHide: true },
+        )
+      : spawnSync('ps', ['-o', 'ppid=', '-p', String(pid)], {
+          encoding: 'utf8',
+          timeout: 5_000,
+          windowsHide: true,
+        });
+  const parent = Number(probe.stdout?.trim());
+  return probe.status === 0 && Number.isInteger(parent) && parent > 0
+    ? parent
+    : null;
+}
+
+/**
+ * Whether this process is the server the held update's own launcher is
+ * trialling. The environment alone cannot say so: any process a Station
+ * starts can inherit or set a variable. The operating system's parent links
+ * can: the launcher that holds the install's lock started `service run`, and
+ * `service run` started this process. A server started from a shell the
+ * trialled Station opened has that shell and the Station between them.
+ */
+export function startedByHoldingLauncher(
+  hold: StationHomeUpdateHold,
+  dependencies: LauncherAncestryDependencies = {},
+): boolean {
+  const context = readServiceLauncherContext(dependencies.env ?? process.env);
+  if (
+    context?.role !== 'trial' ||
+    context.updateId !== hold.updateId ||
+    realOrSelf(context.installRoot) !== realOrSelf(hold.installRoot)
+  )
+    return false;
+  const lock = readJson(
+    join(serviceUpdatePaths(hold.installRoot).runtime, 'service-state.lock'),
+  );
+  if (
+    !isObjectRecord(lock) ||
+    !Number.isInteger(lock.pid) ||
+    typeof lock.birth !== 'string'
+  )
+    return false;
+  const supervisor = dependencies.parentPid ?? process.ppid;
+  const launcher = (dependencies.parentOf ?? parentOfProcess)(supervisor);
+  if (launcher !== lock.pid) return false;
+  const birthOf = dependencies.birthOf ?? lookupProcessBirthFingerprint;
+  return birthOf(launcher as number) === lock.birth;
+}
+
+export class StationHomeUpdateUnfinishedError extends Error {
+  readonly code = STATION_HOME_UPDATE_UNFINISHED;
+
+  constructor(readonly hold: StationHomeUpdateHold) {
+    super(describeStationHomeUpdateHold(hold));
+    this.name = 'StationHomeUpdateUnfinishedError';
+  }
+}
+
+/**
+ * `value` as one word a person can paste into their shell, or null when that
+ * is not certain (a control character, or a quote on Windows, whose shells
+ * disagree about escaping one).
+ */
+function pasteable(value: string): string | null {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: that is the test
+  if (value === '' || /[\u0000-\u001f\u007f]/.test(value)) return null;
+  if (/^[A-Za-z0-9_./:@%+,-]+$/.test(value)) return value;
+  if (process.platform === 'win32')
+    return /["%$`!]/.test(value) ? null : `"${value}"`;
+  return `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
+/** The command that settles the hold, or null when it cannot be pasted. */
+export function stationHomeUpdateRecoverCommand(
+  hold: StationHomeUpdateHold,
+): string | null {
+  const instance = pasteable(hold.instance);
+  const base = pasteable(hold.homeDir);
+  return instance && base
+    ? `station service recover --instance=${instance} --base=${base}`
+    : null;
+}
+
+/** One line that starts with the code, then what happened and what to run. */
+export function describeStationHomeUpdateHold(
+  hold: StationHomeUpdateHold,
+): string {
+  const target = hold.targetVersion ? ` to Station ${hold.targetVersion}` : '';
+  const command = stationHomeUpdateRecoverCommand(hold);
+  return (
+    `${STATION_HOME_UPDATE_UNFINISHED}: The update${target} didn't finish, and your earlier data wasn't put back. ` +
+    'Station is staying closed so nothing gets overwritten. ' +
+    (command
+      ? `Choose which data to use with: ${command}`
+      : 'Choose which data to use with station service recover, naming this service and its folder.')
+  );
+}
+
+/** The boot gate: runs before anything reads or writes the home. */
+export function assertStationHomeUpdateSettled(
+  homeDir: string,
+  dependencies: LauncherAncestryDependencies = {},
+): void {
+  const hold = readStationHomeUpdateHold(homeDir);
+  if (hold && !startedByHoldingLauncher(hold, dependencies))
+    throw new StationHomeUpdateUnfinishedError(hold);
+}
