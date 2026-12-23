@@ -258,23 +258,14 @@ describe.skipIf(!CHROMIUM)('hidden tabs over HTTP/1.1 (#6937)', () => {
             at.push(await tab.evaluate(() => window.received.length));
         return at;
       };
-      const settle = async () => {
-        // Tabs without locks call the roll on their own clocks.
-        for (const tab of tabs)
-          if (!tab.isClosed()) await tab.clock.runFor(8_000);
-      };
-      await settle();
-      await expect.poll(() => fixture.streams()).toBe(1);
+      // Tabs without locks call the roll every few seconds, in real time.
+      const settled = { timeout: 15_000 };
+      await expect.poll(() => fixture.streams(), settled).toBe(1);
       fixture.publish('one');
       await expect.poll(async () => Math.max(...(await connected()))).toBe(1);
       const keeper = (await connected()).indexOf(1);
       await tabs[keeper]!.close();
-      await expect
-        .poll(async () => {
-          await settle();
-          return fixture.streams();
-        })
-        .toBe(1);
+      await expect.poll(() => fixture.streams(), settled).toBe(1);
       fixture.publish('two');
       await expect.poll(async () => Math.max(...(await connected()))).toBe(2);
     },

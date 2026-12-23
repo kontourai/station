@@ -71,7 +71,12 @@ function fakeLocks() {
       });
       next();
     });
-  return { request };
+  const query = async () => ({
+    pending: [...names].flatMap(([name, { waiting }]) =>
+      waiting.map(({ mode }) => ({ name, mode })),
+    ),
+  });
+  return { request, query };
 }
 
 /** What another tab of this browser says and holds. */
@@ -277,6 +282,27 @@ describe('hidden tab streams (#6937)', () => {
       );
     },
   );
+
+  test('a tab shown just before the hidden one listens is not missed', async () => {
+    const locks = fakeLocks();
+    useLocks(locks);
+    install();
+    show(false);
+    await wait();
+    expect(getSseRelease()).toBe('secondary');
+    show(true);
+    show(false);
+    // Waiting its turn while another tab is visible, which then goes away and
+    // is replaced in the same instant.
+    const first = otherTab('b', locks);
+    first.show();
+    await wait();
+    expect(getSseRelease()).toBe('all');
+    first.crash();
+    otherTab('c', locks).show();
+    await wait(0);
+    expect(getSseRelease()).toBe('all');
+  });
 
   test('a tab opened in the background releases without waiting', async () => {
     const locks = fakeLocks();

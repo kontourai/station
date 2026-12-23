@@ -112,14 +112,17 @@ export function installHiddenTabStreamRelease(): () => void {
     await locks.request(KEEPER_LOCK, { signal }, async () => {
       while (!signal.aborted) {
         await locks.request(VISIBLE_LOCK, { signal }, async () => {
-          if (signal.aborted) return;
-          setSseRelease('secondary');
-          await Promise.race([
-            aborted(signal),
-            new Promise<void>((done) => {
-              otherShown = done;
-            }),
-          ]);
+          const shown = new Promise<void>((done) => {
+            otherShown = done;
+          });
+          // A tab may have said it was shown just before this listened. It asks
+          // for the lock first, so then it is waiting for this one.
+          const { pending = [] } = await locks.query();
+          const waiting = pending.some(({ name }) => name === VISIBLE_LOCK);
+          if (!signal.aborted && !waiting) {
+            setSseRelease('secondary');
+            await Promise.race([aborted(signal), shown]);
+          }
           otherShown = undefined;
         });
         // A shown tab asks for the lock before it says so, and gets it next.
