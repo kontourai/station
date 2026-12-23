@@ -1,0 +1,7 @@
+{
+  "revision": "c3e49289a539e5ad0cbe2b1c4af0be0c6b207a7f",
+
+  "notes": [
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Promotion now checks the reviewed Stable updater key instead of the release's own copy. Same-byte transfer and provenance rules are unchanged.","inputs":["scripts/release-promotion.mjs"]}
+  ]
+}

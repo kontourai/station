@@ -1,0 +1,9 @@
+{
+  "revision": "c3e49289a539e5ad0cbe2b1c4af0be0c6b207a7f",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Only the wording for a package signed for another version changed. Registration, logging and signature checks described here are unchanged.","inputs":["src-desktop/src/desktop_update.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Only the wording for a package signed for another version changed. Registration, logging and signature checks described here are unchanged.","inputs":["src-desktop/src/desktop_update.rs"]}
+  ]
+}
