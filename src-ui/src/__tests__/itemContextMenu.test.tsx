@@ -72,9 +72,16 @@ function ButtonsItem({ actions }: { actions: readonly ContextMenuAction[] }) {
 }
 
 /** A row drawn in a list's own loop: marked, with no hook of its own. */
-function MarkedRow({ rows = ['Pin'] }: { rows?: string[] }) {
+function MarkedRow({
+  rows = ['Pin'],
+  children,
+}: {
+  rows?: string[];
+  children?: React.ReactNode;
+}) {
   return (
     <div data-row-menu="">
+      {children}
       <p>Tide tables</p>
       <a href="/elsewhere">Elsewhere</a>
       <input aria-label="Name" />
@@ -317,6 +324,27 @@ describe('a row marked for its ⋯', () => {
     const menu = screen.getByRole('menu');
     expect([menu.style.left, menu.style.top]).toEqual(['40px', '50px']);
     expect(within(menu).getAllByRole('menuitem')).toHaveLength(2);
+  });
+
+  // A review thread holds its lead's note, which has a ⋯ of its own.
+  test('a marked item inside another answers only for itself', () => {
+    render(
+      <MarkedRow>
+        <div data-row-menu="">
+          <p>Lead’s note</p>
+          <ActionRow
+            overflow={[{ key: 'retry', label: 'Retry', onSelect: pin }]}
+            overflowLabel="Note actions"
+          />
+        </div>
+      </MarkedRow>,
+    );
+    const open = () => screen.getByRole('menu').getAttribute('aria-label');
+    rightClick(screen.getByText('Tide tables'));
+    expect(open()).toBe('Row actions');
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    rightClick(screen.getByText('Lead’s note'));
+    expect(open()).toBe('Note actions');
   });
 
   test('with nothing behind the ⋯, the platform keeps its menu', () => {

@@ -49,7 +49,8 @@ export function ReviewLeadNote({
     });
   }
   return (
-    <div className="review-lead-note">
+    // Its own item: a right-click elsewhere on the thread is the thread's.
+    <div className="review-lead-note" data-row-menu="">
       <p role="status">
         {turn.agentName}{' '}
         {turn.state === 'finished'
