@@ -377,6 +377,9 @@ test.describe
       for (const status of await guestReads())
         expect([403, 404]).toContain(status);
 
+      // The link the guest had while it worked, to try again later.
+      const link = guest.url();
+      expect(link).toContain(shared.publication.shareId);
       await unshareProjectTask(
         live.api,
         'pricing-app',
@@ -396,7 +399,6 @@ test.describe
       await withdrawn();
       await guest.screenshot({ path: info.outputPath('withdrawn.png') });
 
-      const link = guest.url();
       await stopStation(live, { environment });
       await startStation(live, false, {
         environment,
