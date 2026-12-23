@@ -338,6 +338,7 @@ function Panel({
           ],
           onOpenModel,
           lineage: {
+            askingChat: { id: 'lead', title: 'Plan the harbor release' },
             parent: 'parent',
             children: ['child'],
             inventory: new Map([
@@ -459,9 +460,13 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   expect(await lineage.findByText('Haiku → Sonnet')).toBeTruthy();
   expect(lineage.getByText('Release agent · GPT-5')).toBeTruthy();
   expect(lineage.getByText('Reviewer · Subagent')).toBeTruthy();
+  expect(lineage.getByText('Started from')).toBeTruthy();
+  fireEvent.click(
+    lineage.getByRole('button', { name: 'Plan the harbor release' }),
+  );
   fireEvent.click(lineage.getByRole('button', { name: 'Transcript polish' }));
   fireEvent.click(lineage.getByRole('button', { name: 'Review the fold' }));
-  expect(onOpen.mock.calls).toEqual([['parent'], ['child']]);
+  expect(onOpen.mock.calls).toEqual([['lead'], ['parent'], ['child']]);
   const usage = within(screen.getByRole('region', { name: 'Usage' }));
   expect(usage.getByText('1,590')).toBeTruthy();
   expect(usage.getByText('$0.25 reported · €0.58 est.')).toBeTruthy();
