@@ -37,8 +37,8 @@ import {
   isClientOrigin,
 } from '@kontourai/station-contracts/client-origin';
 import {
-  automationRunPromptName,
   isLowContentPrompt,
+  stationPromptName,
 } from '@kontourai/station-contracts/conversation-title';
 import { sessionDeliveryChannels } from '@kontourai/station-contracts/engine-capability-matrix';
 import type {
@@ -1080,8 +1080,8 @@ export function extractDisplayTitle(
 }
 
 function displayPromptTitle(prompt: string): string | undefined {
-  // An Automation run's framed prompt is titled by the automation it names.
-  const normalized = (automationRunPromptName(prompt) ?? prompt)
+  // A message Station framed is titled by the automation or Task it names.
+  const normalized = (stationPromptName(prompt) ?? prompt)
     .replace(/^\s*\[Timezone:\s*[^\]]*\]\s*/i, '')
     .replace(/\s+/g, ' ')
     .trim();
