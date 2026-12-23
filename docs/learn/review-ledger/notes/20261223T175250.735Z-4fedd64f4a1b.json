@@ -1,0 +1,9 @@
+{
+  "revision": "2e3ae02b6bc00398cdcb051886baec28f261b6eb",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"ActionOverflowMenu gained an optional closeOnBack for form fields: Back closes the open menu and keeps the form, using the same dialog history as sheets. Existing callers keep their behaviour, so the menu, sheet and Back descriptions hold.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ActionOverflowMenu.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"ScheduleView.css keeps the picked Agent's name on one line and the filter above the list. The page describes which Agent to choose, not that layout; its steps hold.","inputs":["docs/user/getting-started.md","src-ui/src/views/ScheduleView.css"]}
+  ]
+}

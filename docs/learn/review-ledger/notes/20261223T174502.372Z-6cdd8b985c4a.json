@@ -1,0 +1,7 @@
+{
+  "revision": "4a379142dc094513374943fa78850353dc42a5a2",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the lazy-surface passage against LazyBoundary and recoverLazyBoundaries. A part whose own load failed still asks for missing styles before it shows; a part that never failed no longer does, which this page does not describe otherwise.","inputs":["docs/guides/testing.md","src-ui/src/components/LazyBoundary.tsx"]}
+  ]
+}

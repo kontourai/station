@@ -35,6 +35,7 @@ import {
   redactDeep,
   sanitizeError,
   sanitizeFreeText,
+  systemErrorCode,
 } from '@kontourai/station-shared/redaction';
 import type { Context } from 'hono';
 import { cors } from 'hono/cors';
@@ -169,7 +170,7 @@ function allowlistedAuthClientMessage(error: unknown): string | undefined {
 }
 
 type RuntimeErrorResponseContext = {
-  json: (body: unknown, status: 500) => Response;
+  json: (body: unknown, status: 500 | 507) => Response;
 };
 
 type RouteErrorResponseContext = {
@@ -198,12 +199,15 @@ function unexpectedRuntimeErrorResponse(
       });
     }
   }
+  // A full disk (or a used-up quota) is the operator's to fix, so say so.
+  const reason = systemErrorCode(error);
+  const full = reason === 'ENOSPC' || reason === 'EDQUOT';
   return c.json(
     {
       success: false,
-      error: { code: 'internal_error', correlationId },
+      error: { code: full ? 'storage_full' : 'internal_error', correlationId },
     },
-    500,
+    full ? 507 : 500,
   );
 }
 
