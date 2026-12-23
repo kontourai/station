@@ -943,3 +943,5 @@ function validFallbackConnectionId(id: unknown): id is string {
 
 /** A settings save refused because the stored file was edited meanwhile. */
 export const SETTINGS_FILE_CHANGED_CODE = 'settings_file_changed';
+export const SETTINGS_FILE_CHANGED_MESSAGE =
+  'The settings file changed while Station was saving, so this change was not saved. Try again.';

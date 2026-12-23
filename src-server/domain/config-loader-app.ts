@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { type BigIntStats, constants, realpathSync, renameSync } from 'node:fs';
 import { chmod, lstat, mkdir, open, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { AppConfig } from '@kontourai/station-contracts/config';
+import {
+  type AppConfig,
+  SETTINGS_FILE_CHANGED_MESSAGE,
+} from '@kontourai/station-contracts/config';
 import {
   INTERNAL_APP_CONFIG_FIELDS,
   NULLABLE_APP_CONFIG_KEYS,
@@ -39,9 +42,7 @@ function getAppConfigPath(projectHomeDir: string): string {
 
 export class AppConfigConflictError extends Error {
   constructor() {
-    super(
-      'The settings file changed while Station was saving, so this change was not saved. Try again.',
-    );
+    super(SETTINGS_FILE_CHANGED_MESSAGE);
     this.name = 'AppConfigConflictError';
   }
 }

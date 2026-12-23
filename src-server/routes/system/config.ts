@@ -20,6 +20,7 @@ import {
   firstRunStateForTransition,
   type NewChatDefault,
   SETTINGS_FILE_CHANGED_CODE,
+  SETTINGS_FILE_CHANGED_MESSAGE,
 } from '@kontourai/station-contracts/config';
 import {
   FLEET_CONTRIBUTION_SCOPE_KEY,
@@ -1810,7 +1811,7 @@ export function createConfigRoutes(
         return c.json(
           {
             success: false,
-            error: error.message,
+            error: SETTINGS_FILE_CHANGED_MESSAGE,
             code: SETTINGS_FILE_CHANGED_CODE,
             persisted: false,
           },

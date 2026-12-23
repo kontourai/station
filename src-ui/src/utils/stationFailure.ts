@@ -1,4 +1,7 @@
-import { SETTINGS_FILE_CHANGED_CODE } from '@kontourai/station-contracts/config';
+import {
+  SETTINGS_FILE_CHANGED_CODE,
+  SETTINGS_FILE_CHANGED_MESSAGE,
+} from '@kontourai/station-contracts/config';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
@@ -143,7 +146,7 @@ export function describeStationFailure(
   if (code === SETTINGS_FILE_CHANGED_CODE)
     return {
       title: 'Not saved',
-      body: 'The settings file changed while Station was saving, so this change was not saved. Try again.',
+      body: SETTINGS_FILE_CHANGED_MESSAGE,
       retryable: true,
       authority,
       delivery: refused ? 'refused' : 'uncertain',
