@@ -1,0 +1,7 @@
+{
+  "revision": "fbf3e90019677d6d69c21cc7d387d0d5ce2e7aad",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"pull-request-guides.md cites the spec for refusal and Refresh review behaviour, which is unchanged; the edits only measure the title against the bar's 8px reach and wait for the drawn diff before the large-text screenshots.","inputs":["tests/pull-request-review.spec.ts"]}
+  ]
+}

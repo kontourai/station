@@ -16,7 +16,7 @@
 .task-overview[hidden] {
   display: none;
 }
-.task-overview .task-room-rail-content {
+.task-overview .task-room-rail-content__body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: var(--k-space-5);
@@ -92,15 +92,20 @@
   min-width: calc(var(--k-space-6) * 2);
 }
 
+/* The plan's notice hangs past the card's lower edge, which cards clip. */
+.page-section.task-room-rail-content {
+  overflow: visible;
+}
 .task-room-rail-content {
+  position: relative;
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
 }
 
-.task-room-rail-content > section:first-child {
+.task-room-rail-content__body > section:first-child {
   grid-column: 1 / -1;
 }
-.task-room-rail-content > section > h3 {
+.task-room-rail-content__body > section > h3 {
   font-size: var(--k-text-md);
   font-weight: var(--st-w-strong);
   margin: 0 0 var(--k-space-1);
@@ -109,6 +114,6 @@
   margin: 0;
   line-height: var(--k-leading-normal);
 }
-.task-room-rail-content > section > p {
+.task-room-rail-content__body > section > p {
   color: var(--k-text-muted);
 }

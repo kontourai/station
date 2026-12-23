@@ -92,6 +92,20 @@ yourself gets it. A delegated task, a chat an agent or a schedule started, and
 a chat on a hosted Station never do, and a conversation that began before the
 set existed keeps what it had.
 
+To see what one chat has, open **This chat** (the chat's details: the card
+beside a wide dock, the header chip on a narrower one, or **This chat** in
+the Chat actions sheet on a phone). With the preview on it has a **Station
+tools** row: the number of tools, with the list and how they reach the engine
+under it, or **Not in this chat** with the one reason, in the words the
+Agent's row uses, plus the chat's own reasons: another agent started it, it
+began before the preview was on (or a schedule started it), its start asked
+for none, it already holds Station Control (a coordinator), or the engine
+refused the server. **Agent’s tools** opens the Agent's Tools tab. The row
+shows what the chat's latest start was handed (`stationTools` on the Session
+summary, recorded by the resolver that built the start and folded with the
+engine's tool-server receipt); a restart that resolves again records again.
+With the preview off the row is not shown.
+
 Engines differ in how they are held to the list:
 
 - Claude Code: an in-process server that registers only the set. Its
