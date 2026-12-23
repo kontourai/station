@@ -3493,9 +3493,9 @@ nested?, undrawn?, revision, patchError? }` compared with the last commit. `nest
 repositories a commit leaves out. `undrawn` lists new files the patch does not
 contain: a possible secret, a link, or one that is too large. Say so beside the
 patch. `fetchCodingDiff` returns only a string, so it fails instead. When Station knows the files but cannot draw
-the patch, `patchError` says why, and the files can still be committed. Each file has its `path`, `change`
-(`new`, `changed` or `deleted`), whether any of it is `staged`, and a `concern`
-when a new file looks like a secret.
+the patch, `patchError` says why, and the files can still be committed. Each
+file has its `path`, `change` (`new`, `changed` or `deleted`), whether any of it
+is `staged`, and a `concern` when a new file looks like a secret.
 
 If the folder no longer matches `revision`, nothing is committed and the route
 returns `409 changes-moved`. A file left out keeps its change, and stays staged

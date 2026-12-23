@@ -185,6 +185,11 @@ chooser to open **Changes** or **Terminal**.
 Check that the Agent can both answer a question about a file and run a
 Station tool before you rely on it for work.
 
+To commit from **Changes**, tick the files you want, write a message, then
+choose **Commit**. The list holds everything that differs from the last commit,
+staged or not. A new file that may hold a secret starts unticked. If the folder
+changed after the list was shown, nothing is committed and the new list appears.
+
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or
 replayed. Reconnecting can reattach a retained shell; restarting Station may
