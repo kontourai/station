@@ -1488,10 +1488,6 @@
     "src-ui/src/components/remote-session/RemoteSessionReader.tsx": {
       "literal-alert:p": 1
     },
-    "src-ui/src/components/review/IndependentReviewRunModal.tsx": {
-      "raw-select:select": 3,
-      "literal-alert:p": 2
-    },
     "src-ui/src/components/review/ReviewLayout.tsx": {
       "literal-alert:p": 1
     },
@@ -1505,6 +1501,9 @@
       "legacy-token:--text-secondary": 2,
       "legacy-token:--error-text": 2,
       "legacy-token:--bg-primary": 1
+    },
+    "src-ui/src/components/room/AgentStewardshipControls.tsx": {
+      "kit-select:Select": 1
     },
     "src-ui/src/components/room/RoomComposer.tsx": {
       "literal-alert:p": 1
@@ -1660,6 +1659,9 @@
     },
     "src-ui/src/components/visual-assistance/LiveConversation.tsx": {
       "raw-checkbox:input": 1
+    },
+    "src-ui/src/components/voice/SpeechServiceSelect.tsx": {
+      "kit-select:Select": 1
     },
     "src-ui/src/components/voice/VoiceOrb.css": {
       "legacy-token:--health-error": 2,
@@ -2317,7 +2319,8 @@
       "legacy-token:--text-secondary": 1
     },
     "src-ui/src/views/monitoring/ContextDiagnostics.tsx": {
-      "raw-select:select": 1
+      "raw-select:select": 1,
+      "kit-select:Select": 1
     },
     "src-ui/src/views/monitoring/MonitoringHeader.tsx": {
       "bespoke-action:\"button button--secondary\"": 1,
@@ -2517,7 +2520,6 @@
       "literal-alert:p": 4
     },
     "src-ui/src/views/project-settings/ProjectDocumentImport.tsx": {
-      "raw-select:select": 2,
       "literal-alert:p": 1
     },
     "src-ui/src/views/project-settings/ProjectKnowledgeSources.tsx": {
@@ -2659,7 +2661,6 @@
       "raw-checkbox:input": 1
     },
     "src-ui/src/views/settings/DelegationGrantSettings.tsx": {
-      "raw-select:select": 4,
       "raw-checkbox:input": 2
     },
     "src-ui/src/views/settings/DesktopUpdateCheck.tsx": {
@@ -2863,7 +2864,8 @@
     "src-ui/src/views/task-workspace/TaskRelationships.tsx": {
       "alert-with-action:p": 5,
       "raw-select:select": 1,
-      "literal-alert:p": 8
+      "literal-alert:p": 8,
+      "kit-select:Select": 1
     },
     "src-ui/src/views/task-workspace/TaskResumeSection.tsx": {
       "literal-alert:p": 2
@@ -2979,6 +2981,9 @@
     },
     "src-ui/src/workspace-panes/RegionEmptyChooser.tsx": {
       "literal-alert:p": 1
+    },
+    "src-ui/src/workspace-panes/SavedAgentTeams.tsx": {
+      "kit-select:Select": 1
     },
     "src-ui/src/workspace-panes/SessionInventory.css": {
       "legacy-token:--border-primary": 20,
