@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import legacy from '../../../domain/__fixtures__/shared-working-state-v1.json';
@@ -22,6 +23,8 @@ vi.mock('../../../utils/logger.js', () => ({
 const workers = vi.hoisted(() => ({
   constructed: 0,
   terminated: 0,
+  /** Starts and ends, in the order they happened. */
+  life: [] as string[],
 }));
 // Count construction and termination while keeping the real worker and SQLite.
 vi.mock('node:worker_threads', async (importOriginal) => {
@@ -30,6 +33,8 @@ vi.mock('node:worker_threads', async (importOriginal) => {
     constructor(...args: ConstructorParameters<typeof actual.Worker>) {
       super(...args);
       workers.constructed += 1;
+      workers.life.push('start');
+      this.once('exit', () => workers.life.push('end'));
     }
     override terminate() {
       workers.terminated += 1;
@@ -611,6 +616,62 @@ describe('project task room working state', () => {
       await working.close();
     }
   });
+
+  test('a save whose answer was lost is not written twice by the next worker', async () => {
+    directory = makeTempDir('station-room-working-lost-reply-');
+    const lost = join(directory, 'lost');
+    const losesOneReply = join(directory, 'worker.ts');
+    const real = new URL(
+      '../project-task-room-working-state-worker.ts',
+      import.meta.url,
+    ).href;
+    // The real worker. Its first commit lands, and only the answer goes missing.
+    writeFileSync(
+      losesOneReply,
+      `import { existsSync, writeFileSync } from 'node:fs';
+       import { parentPort } from 'node:worker_threads';
+       const send = parentPort!.postMessage.bind(parentPort);
+       if (!existsSync(${JSON.stringify(lost)}))
+         parentPort!.postMessage = (message: any) => {
+           if (message?.result?.kind !== 'committed') return send(message);
+           writeFileSync(${JSON.stringify(lost)}, '');
+         };
+       void import(${JSON.stringify(real)});`,
+    );
+    workers.life = [];
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+      {
+        workerSourceUrl: pathToFileURL(losesOneReply),
+        responseTimeoutMs: 2_000,
+      },
+    );
+    const save = () =>
+      working.settle({
+        scope,
+        intentId: 'intent',
+        intentDigest: 'digest',
+        actorId: 'operator',
+        epoch: 1,
+        operations: [operation('op', 'hello')],
+      });
+    try {
+      await working.read({ scope });
+      await expect(save()).resolves.toEqual({ kind: 'unavailable' });
+      expect(existsSync(lost)).toBe(true);
+      await expect(save()).resolves.toMatchObject({
+        kind: 'duplicate',
+        text: 'hello',
+      });
+      await expect(working.read({ scope })).resolves.toMatchObject({
+        text: 'hello',
+      });
+      // The first worker had ended before the second one started.
+      expect(workers.life).toEqual(['start', 'end', 'start']);
+    } finally {
+      await working.close();
+    }
+  }, 30_000);
 
   test('a worker that keeps failing is tried again only after a pause', async () => {
     directory = makeTempDir('station-room-working-pause-');

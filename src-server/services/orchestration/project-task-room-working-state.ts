@@ -286,17 +286,42 @@ export function createProjectTaskRoomWorkingState(
       operation: string;
       timer: ReturnType<typeof setTimeout>;
       beforeCommit?: () => Promise<boolean>;
+      /** The worker it was sent to, once one could take it. */
+      target?: Worker;
     }
   >();
   const watchers = new Set<() => void>();
+  /**
+   * The last worker while it ends. No other starts before it has: it may still
+   * be inside a commit, and only its end settles whether that commit landed.
+   */
+  let ending: Promise<unknown> | undefined;
+  const afterEnding = (next: () => void) => {
+    if (ending) void ending.then(next);
+    else next();
+  };
   /** Detached first, so its exit is a retirement rather than a failure. */
   const detach = () => {
     const owned = worker;
     worker = undefined;
     if (!owned) return;
-    const termination = owned.terminate().catch(() => undefined);
+    answered = false;
+    const termination: Promise<unknown> = owned
+      .terminate()
+      .catch(() => undefined)
+      .then(() => {
+        if (ending === termination) ending = undefined;
+        retiring.delete(termination);
+      });
+    ending = termination;
     retiring.add(termination);
-    void termination.then(() => retiring.delete(termination));
+  };
+  const notifyWatchers = () => {
+    for (const watcher of watchers) {
+      try {
+        watcher();
+      } catch {}
+    }
   };
   const settlePending = (reason: UnavailableReason) => {
     for (const entry of pending.values()) {
@@ -307,9 +332,10 @@ export function createProjectTaskRoomWorkingState(
     pending.clear();
   };
   /**
-   * What was in flight is unavailable, and its outcome is read back from
-   * SQLite. The next request starts a fresh worker, so one slow or broken
-   * answer never leaves every Task's brief unavailable until a restart.
+   * What was in flight is unavailable; sending it again reads its receipt from
+   * SQLite, so nothing is written twice. The next request starts a fresh
+   * worker, so one slow or broken answer never leaves every Task's brief
+   * unavailable until a restart.
    */
   const fail = (reason: UnavailableReason) => {
     failures += 1;
@@ -320,15 +346,15 @@ export function createProjectTaskRoomWorkingState(
     if (closed || !watchers.size) return;
     // Watchers ask for nothing themselves, so they need the worker back.
     clearTimeout(rewatchTimer);
-    rewatchTimer = setTimeout(() => {
-      if (closed || worker || !watchers.size) return;
-      acquire();
-      for (const watcher of watchers) {
-        try {
-          watcher();
-        } catch {}
-      }
-    }, retryPauseMs);
+    rewatchTimer = setTimeout(
+      () =>
+        afterEnding(() => {
+          if (closed || !watchers.size) return;
+          acquire();
+          notifyWatchers();
+        }),
+      retryPauseMs,
+    );
     rewatchTimer.unref?.();
   };
   const retireIfIdle = () => {
@@ -357,7 +383,6 @@ export function createProjectTaskRoomWorkingState(
         : {}),
     });
     worker = started;
-    answered = false;
     // Only the current worker's events count; a retired one has been detached.
     const current = () => worker === started;
     started.on('message', (value: any) => {
@@ -374,18 +399,14 @@ export function createProjectTaskRoomWorkingState(
   };
   const onMessage = (from: Worker, value: any) => {
     if (value?.type === 'changed') {
-      for (const watcher of watchers) {
-        try {
-          watcher();
-        } catch {}
-      }
+      notifyWatchers();
       return;
     }
     if (value?.type === 'before-commit' && Number.isSafeInteger(value.id)) {
       const entry = pending.get(value.id);
       void Promise.resolve(entry?.beforeCommit?.() ?? true)
         .then((allowed) => {
-          if (!closed)
+          if (worker === from)
             from.postMessage({
               type: 'before-commit-result',
               id: value.id,
@@ -393,7 +414,7 @@ export function createProjectTaskRoomWorkingState(
             });
         })
         .catch(() => {
-          if (!closed)
+          if (worker === from)
             from.postMessage({
               type: 'before-commit-result',
               id: value.id,
@@ -426,27 +447,33 @@ export function createProjectTaskRoomWorkingState(
         return resolve({ kind: 'unavailable' } as T);
       }
       const id = ++sequence;
-      let target: Worker;
-      try {
-        target = acquire();
-      } catch {
-        fail('worker-error');
-        reportUnavailable(value.type, 'worker-error');
-        resolve({ kind: 'unavailable' } as T);
-        return;
-      }
       const timer = setTimeout(
         () => {
-          if (worker === target) fail('response-deadline');
+          const entry = pending.get(id);
+          if (!entry) return;
+          if (entry.target) return fail('response-deadline');
+          // The last worker is still ending, so nothing was sent.
+          pending.delete(id);
+          reportUnavailable(value.type, 'response-deadline');
+          resolve({ kind: 'unavailable' } as T);
         },
         answered ? responseTimeoutMs : responseTimeoutMs * WORKER_START_BUDGETS,
       );
       pending.set(id, { resolve, timer, beforeCommit, operation: value.type });
-      try {
-        target.postMessage({ id, value });
-      } catch {
-        fail('post-message-failed');
-      }
+      afterEnding(() => {
+        const entry = pending.get(id);
+        if (!entry) return;
+        try {
+          entry.target = acquire();
+        } catch {
+          return fail('worker-error');
+        }
+        try {
+          entry.target.postMessage({ id, value });
+        } catch {
+          fail('post-message-failed');
+        }
+      });
     });
   return Object.freeze({
     readRevisionOrdinals: (
@@ -589,7 +616,10 @@ export function createProjectTaskRoomWorkingState(
       if (watchers.size === 1 && !closed) {
         // A worker started here is told to watch as it starts.
         if (worker) worker.postMessage({ value: { type: 'watch' } });
-        else acquire();
+        else
+          afterEnding(() => {
+            if (!closed && watchers.size) acquire();
+          });
       }
       return () => {
         watchers.delete(listener);
