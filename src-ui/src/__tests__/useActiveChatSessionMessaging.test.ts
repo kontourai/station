@@ -2658,7 +2658,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       const last = chat?.ephemeralMessages?.at(-1);
       expect(last?.content).toMatch(notice);
       expect(last?.content).toContain('Check it before sending again');
-      expect(last?.content).toContain('Your message is back in the composer.');
+      expect(last?.content).toContain('It’s still in the box below.');
       expect(last?.content).not.toContain('Retrying may help');
       expect(last?.content).not.toContain('Provider session creation');
       expect(last?.action).toBeUndefined();
@@ -2684,7 +2684,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     const notice = blocked?.ephemeralMessages?.at(-1);
     expect(notice?.content).toContain('Kiro is not installed.');
     expect(notice?.content).toContain('Your message wasn’t sent.');
-    expect(notice?.content).toContain('back in the composer');
+    expect(notice?.content).toContain('It’s still in the box below.');
     expect(notice?.action).toMatchObject({
       label: 'Start again',
       note: 'Continues from this chat’s history',
@@ -3332,7 +3332,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
         /Your earlier message may still be running|Another start is still in progress|The previous agent is still stopping/,
       );
       expect(notice?.content).toContain(
-        'Your message is back in the composer.',
+        'It’s still in the box below.',
       );
       expect(notice?.action).toBeUndefined();
     },

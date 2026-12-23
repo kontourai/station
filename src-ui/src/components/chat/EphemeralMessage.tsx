@@ -192,6 +192,7 @@ export function EphemeralMessage({
         <>
           <Button
             size="sm"
+            variant={failure ? 'primary' : undefined}
             className="ephemeral-message__action"
             onClick={onAction}
             aria-describedby={

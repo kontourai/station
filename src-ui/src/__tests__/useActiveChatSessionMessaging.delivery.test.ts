@@ -1680,7 +1680,7 @@ describe('useSendMessage: durable before the request', () => {
         String(message.content).includes('discarded'),
     );
     expect(String(notice?.content)).toContain('the old words');
-    expect(String(notice?.content)).not.toContain('back in the composer');
+    expect(String(notice?.content)).not.toContain('in the box below');
   });
 
   it('an offline send of a discarded message is not reported as "Send unavailable"; its text comes back', async () => {

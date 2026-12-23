@@ -52,7 +52,7 @@ describe('translateChatError', () => {
         }),
       ).toEqual({
         title: 'Harbor couldn’t start',
-        body: 'It said: cannot read its settings file. Your message wasn’t sent.',
+        body: 'It said: cannot read its settings file.',
         hint: 'Once that’s fixed, send it again.',
       });
     });

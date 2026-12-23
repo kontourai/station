@@ -230,6 +230,8 @@ function useControlUnder(
 }
 
 interface ScrollToBottomButtonProps {
+  /** A message of the reader's was not sent, and says so at the end. */
+  notice?: boolean;
   /** Whether the reader needs it. It stays for its exit after this clears. */
   shown: boolean;
   onClick: () => void;
@@ -243,6 +245,7 @@ interface ScrollToBottomButtonProps {
 
 export function ScrollToBottomButton({
   shown,
+  notice = false,
   onClick,
   corner,
 }: ScrollToBottomButtonProps) {
@@ -270,6 +273,9 @@ export function ScrollToBottomButton({
     };
   }, [shown, present]);
   if (!present) return null;
+  const label = notice
+    ? 'Scroll to bottom: a message wasn’t sent'
+    : 'Scroll to bottom';
   const button = (
     <button
       ref={buttonRef}
@@ -286,8 +292,9 @@ export function ScrollToBottomButton({
       aria-hidden={!shown || undefined}
       tabIndex={shown ? undefined : -1}
       onClick={shown ? onClick : undefined}
-      title="Scroll to bottom"
-      aria-label="Scroll to bottom"
+      data-notice={notice || undefined}
+      title={label}
+      aria-label={label}
     >
       <svg
         aria-hidden="true"

@@ -455,7 +455,7 @@ export function translateChatError(
       body: [
         signIn?.body ?? cause,
         ...(held ? [`Station couldn’t confirm that ${agent} stopped.`] : []),
-        'Your message wasn’t sent.',
+        ...(held || !cause ? ['Your message wasn’t sent.'] : []),
       ]
         .filter(Boolean)
         .join(' '),

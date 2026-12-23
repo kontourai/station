@@ -2440,9 +2440,11 @@ export function useSendMessage(
             // Said only when the rollback put the draft back: a user who
             // typed during the send keeps what they typed instead.
             (
-              err.code === SESSION_START_INDETERMINATE_CODE || turnStartBlocked
+              err.code === SESSION_START_INDETERMINATE_CODE ||
+                err.code === PROVIDER_SESSION_START_FAILED_CODE ||
+                turnStartBlocked
             ) && 'input' in rollbackComposer
-              ? ' Your message is back in the composer.'
+              ? ' It’s still in the box below.'
               : // An outbox send: its row was kept above (`indeterminate`)
                 // and the composer was not touched, so the message waits in
                 // the pending list.

@@ -39,6 +39,12 @@
     background-color var(--motion-fast) var(--ease-standard);
 }
 
+/* Something at the end needs the reader. */
+.chat-scroll-to-bottom[data-notice] {
+  border-color: var(--st-warning-line);
+  color: var(--st-warning-ink);
+}
+
 .chat-scroll-to-bottom[data-leaving] {
   opacity: 0;
   transform: scale(0.9);
@@ -177,13 +183,12 @@
   );
 }
 
-/* A send that failed wears the shared warning colours (`WarningNote`) over
+/* A send that failed wears the shared warning line and ink (`WarningNote`) on
    the card's own opaque panel, with its icon on the first line. */
 .message.system.ephemeral-message--failure {
   padding-inline-start: calc(var(--k-space-3) + 1lh + var(--k-space-2));
   border-color: var(--st-warning-line);
-  background: linear-gradient(var(--st-warning-soft), var(--st-warning-soft))
-    var(--k-panel);
+  background: color-mix(in srgb, var(--st-warning-ink) 8%, var(--k-panel));
 }
 
 .ephemeral-message__icon {
