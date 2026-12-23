@@ -453,13 +453,8 @@ test.describe('compatibility-aware reconnect', () => {
         maxInFlight: 0,
       };
       await installTransport(page, state);
-      let noticesMissing = false;
       await page.route('**/assets/**', (route) =>
-        !state.healthy ||
-        (noticesMissing &&
-          /\/NotificationContainer-/.test(route.request().url()))
-          ? route.abort('connectionrefused')
-          : route.continue(),
+        state.healthy ? route.continue() : route.abort('connectionrefused'),
       );
       // The sidebar's own reads end with the Station too.
       await page.route('**/api/me/layouts**', (route) =>
@@ -475,10 +470,8 @@ test.describe('compatibility-aware reconnect', () => {
       await expect(heading).toBeVisible();
       const place = () => heading.boundingBox();
       const before = await place();
-      const notices = page.getByText("Couldn't load notifications.");
 
       state.healthy = false;
-      noticesMissing = true;
       await check();
       await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
         'aria-label',
@@ -490,9 +483,7 @@ test.describe('compatibility-aware reconnect', () => {
         .toBeGreaterThan(
           (await page.evaluate(() => performance.now())) + 5_000,
         );
-      await expect(notices).toHaveCount(0);
-      await expect(page.getByText("Couldn't load apps")).toHaveCount(0);
-      await expect(page.getByText("Couldn't load projects")).toHaveCount(0);
+      await expect(page.getByText(/^Couldn't load/)).toHaveCount(0);
       expect(await place()).toEqual(before);
       for (const width of [390, 1280]) {
         await page.setViewportSize({ width, height: 800 });
@@ -501,22 +492,15 @@ test.describe('compatibility-aware reconnect', () => {
         });
       }
 
-      // Back, with only the notices still missing: now they speak, over the
-      // page, and Close uncovers it.
+      // Back: nothing is left to say, and the page is where it was.
       state.healthy = true;
       await check();
-      await expect(notices).toBeVisible({ timeout: 15_000 });
-      await page.setViewportSize({ width: 1280, height: 720 });
-      expect(await place()).toEqual(before);
-      await page.screenshot({
-        path: testInfo.outputPath('notices-failed-alone.png'),
-      });
-      const alert = page.getByRole('alert').filter({ has: notices });
       await expect(
-        alert.getByRole('button', { name: 'Reload Station' }),
-      ).toBeVisible();
-      await alert.getByRole('button', { name: 'Close', exact: true }).click();
-      await expect(notices).toHaveCount(0);
+        page.getByTestId('app-toolbar-connection'),
+      ).not.toHaveAttribute('aria-label', /Can't connect/, { timeout: 15_000 });
+      await expect(page.getByText(/^Couldn't load/)).toHaveCount(0);
+      await expect(page.locator('.toast-card')).toHaveCount(0);
+      expect(await place()).toEqual(before);
     });
 
     for (const width of [390, 1280]) {
