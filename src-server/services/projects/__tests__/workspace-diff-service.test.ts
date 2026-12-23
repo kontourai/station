@@ -45,19 +45,20 @@ async function patch(f: ReturnType<typeof fixture>) {
 }
 
 describe('bounded worktree additions', () => {
-  test('clean stays empty; tracked unstaged bytes stay compatible; staged-only stays excluded; ignored files stay excluded', async () => {
+  test('clean stays empty; staged and unstaged edits read against the last commit; ignored files stay excluded', async () => {
     const f = fixture();
     expect((await patch(f)).body.data?.diff).toBe('');
     f.put('tracked.txt', 'staged\n');
     f.git(['add', 'tracked.txt']);
-    expect((await patch(f)).body.data?.diff).toBe('');
+    // Commit records it, so the person has to see it.
+    expect((await patch(f)).body.data?.diff).toContain('+staged');
     f.put('tracked.txt', 'unstaged\n');
     f.put('ignored/.env', 'secret ignored\n');
     writeFileSync(join(f.root, '.git/info/exclude'), 'private.txt\n');
     f.put('private.txt', 'private excluded\n');
     const before = f.state();
     expect((await patch(f)).body.data?.diff).toBe(
-      f.git(['diff', '--no-color']),
+      f.git(['diff', '--no-color', 'HEAD']),
     );
     expect(f.state()).toEqual(before);
   });

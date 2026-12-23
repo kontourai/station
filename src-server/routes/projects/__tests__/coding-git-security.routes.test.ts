@@ -41,6 +41,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import type { FileTreeService } from '../../../services/projects/file-tree-service.js';
 import { createCodingRoutes } from '../coding.js';
+import { withShownFiles } from './fixtures/shown-commit.js';
 
 const OPERATOR: PrincipalRef = {
   id: LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -120,10 +121,14 @@ async function post(
   body: Record<string, unknown>,
   caller: 'operator' | 'collaborator' = 'operator',
 ) {
+  const sent =
+    path === '/git/commit'
+      ? await withShownFiles((read) => makeApp().request(read), body)
+      : body;
   const res = await makeApp().request(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-test-caller': caller },
-    body: JSON.stringify(body),
+    body: JSON.stringify(sent),
   });
   return { status: res.status, json: (await res.json()) as any };
 }

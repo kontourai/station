@@ -25,6 +25,7 @@ import {
   type CodingGitRefusal,
   commitRepository,
   pushRepository,
+  readCommitFiles,
 } from '../../services/projects/coding-git-actions.js';
 import {
   FilePreviewError,
@@ -418,12 +419,18 @@ function refusalMessage(refusal: CodingGitRefusal): string {
         )} look${refusal.files.length === 1 ? 's' : ''} like secrets. Add them to .gitignore or remove them, then commit again`;
     case 'nothing-to-commit':
       return 'There is nothing to commit';
+    case 'changes-moved':
+      return 'Nothing was committed: the files changed after this list was read. Look at the new list, then commit again';
+    case 'partial-merge':
+      return 'Nothing was committed: this repository is in the middle of a merge, cherry-pick or revert, which git records as a whole. Choose every file, or finish it in a terminal';
+    case 'no-author':
+      return 'Git does not know your name and email yet. Set them on this computer with git config --global user.name "Your name" and git config --global user.email "you@example.com", then commit again';
     case 'unresolved-conflicts':
       return 'Resolve and stage the conflicting files in Git, then commit again';
     case 'too-many-changes':
       return 'More than 5000 files would be committed. Add build output and dependencies to .gitignore, or commit from a terminal';
     case 'detached-head':
-      return 'The repository is not on a branch (detached HEAD). Check out a branch, then push';
+      return 'The repository is not on a branch (detached HEAD). Check out or create a branch, then try again';
     case 'invalid-branch':
       return 'That is not a branch Station can push';
     case 'invalid-remote-name':
@@ -1136,9 +1143,29 @@ export function createCodingRoutes(
       if (location instanceof Response) return location;
       // A multi-repo workspace root isn't itself a repo; return an empty diff
       // instead of letting `git diff` fail with "not a git repository".
-      return await gitRead(c, location, { diff: '' }, async (repository) => ({
-        diff: await readWorkspaceDiff(repository),
-      }));
+      return await gitRead(
+        c,
+        location,
+        { diff: '', files: [], revision: null },
+        async (repository) => {
+          // What Commit takes back. Read before the patch: if the folder
+          // changes in between, the revision is the older one, and a commit
+          // from this answer is refused rather than recording the unseen.
+          const shown = await readCommitFiles(
+            repository.top,
+            async (args) =>
+              (
+                await execGit([...repository.repoArgs, ...args], {
+                  cwd: repository.top,
+                  encoding: 'utf-8',
+                  timeout: GIT_QUICK_TIMEOUT_MS,
+                  maxBuffer: 16 * 1024 * 1024,
+                })
+              ).stdout,
+          );
+          return { diff: await readWorkspaceDiff(repository), ...shown };
+        },
+      );
     } catch (e: unknown) {
       return gitFailure(c, e);
     }
@@ -1387,13 +1414,16 @@ export function createCodingRoutes(
     validate(gitCommitSchema),
     async (c) => {
       codingOps.add(1, { operation: 'git-commit' });
-      const { projectSlug, path, message } = getBody(c);
+      const { projectSlug, path, message, revision, paths } = getBody(c);
       const repository = await projectRepository(c, projectSlug, path);
       if (repository instanceof Response) return repository;
       try {
-        const outcome = await commitRepository(repository.root, message, {
-          projectRoot: repository.projectRoot,
-        });
+        const outcome = await commitRepository(
+          repository.root,
+          message,
+          { revision, paths },
+          { projectRoot: repository.projectRoot },
+        );
         if (!outcome.ok) return refusalResponse(c, outcome.refusal);
         return c.json({ success: true, data: outcome.value });
       } catch (e: unknown) {

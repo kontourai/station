@@ -6,6 +6,7 @@ import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principa
 import type { FileTreeService } from '../../../services/projects/file-tree-service.js';
 import { execGitSync } from '../../../utils/git-exec.js';
 import { createCodingRoutes } from '../coding.js';
+import { withShownFiles } from './fixtures/shown-commit.js';
 
 /**
  * Full integration test for the coding git-ops endpoints. NOTHING is mocked:
@@ -33,11 +34,15 @@ function git(cwd: string, ...args: string[]): string {
   return (execGitSync(args, { cwd, encoding: 'utf-8' }) as string).trim();
 }
 
-async function post(path: string, body: unknown) {
+async function post(path: string, body: Record<string, unknown>) {
+  const sent =
+    path === '/git/commit'
+      ? await withShownFiles((read) => app.request(read), body)
+      : body;
   const res = await app.request(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify(sent),
   });
   return { status: res.status, json: (await res.json()) as any };
 }

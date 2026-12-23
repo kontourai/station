@@ -79,6 +79,7 @@ import { listVerifiedWorktrees } from '../../../services/projects/verified-workt
 import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
 import { execGit } from '../../../utils/git-exec.js';
 import { createCodingRoutes } from '../coding.js';
+import { withShownFiles } from './fixtures/shown-commit.js';
 
 const SECRET = 'TOP-SECRET-OUTSIDE-CONTENT';
 const OUTSIDE_BRANCH = 'outside-only-branch';
@@ -181,10 +182,15 @@ function app() {
 }
 
 async function post(path: string, body: Record<string, unknown>) {
+  const asked = { projectSlug: 'acme', ...body };
+  const sent =
+    path === '/git/commit'
+      ? await withShownFiles((read) => app().request(read), asked)
+      : asked;
   const res = await app().request(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ projectSlug: 'acme', ...body }),
+    body: JSON.stringify(sent),
   });
   const text = await res.text();
   return { status: res.status, text, json: JSON.parse(text) as any };

@@ -1,4 +1,6 @@
-import { lstat, open } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { lstat, mkdtemp, open, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { guardChildStdin } from '../../utils/child-stdin.js';
 import {
@@ -27,6 +29,9 @@ export type CodingGitRefusal =
   | { code: 'git-dir-outside-project'; reason: string }
   | { code: 'secrets'; files: Array<{ path: string; reason: string }> }
   | { code: 'nothing-to-commit' }
+  | { code: 'changes-moved' }
+  | { code: 'partial-merge' }
+  | { code: 'no-author' }
   | { code: 'unresolved-conflicts' }
   | { code: 'too-many-changes' }
   | { code: 'detached-head' }
@@ -145,6 +150,127 @@ export async function readWorkspaceChangedPaths(
   );
 }
 
+/** One file a commit would record, as the person choosing sees it. */
+export interface CommitFile {
+  path: string;
+  change: 'new' | 'changed' | 'deleted';
+  /** Some or all of the change is already in git's staging area. */
+  staged: boolean;
+  /** Why this new file should not be chosen without a look. */
+  concern?: string;
+}
+
+/**
+ * What `commit` would record now, and a `revision` that names it. The list a
+ * person sees and the commit they press for both come from here: a commit
+ * whose revision is not the one shown is refused (`changes-moved`).
+ */
+export async function readCommitFiles(
+  root: string,
+  runGit: (args: string[]) => Promise<string>,
+): Promise<{ files: CommitFile[]; revision: string }> {
+  const changes = await readWorkspaceChangedPaths(runGit);
+  const files = new Map<string, CommitFile>();
+  const digest = createHash('sha256');
+  digest.update(
+    await runGit(['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => ''),
+  );
+  for (const { path, status } of changes) {
+    const [index, folder] = status;
+    const seen = files.get(path);
+    // A file staged as deleted and then written again is listed twice.
+    const change = seen
+      ? 'changed'
+      : status === '??' || (index === 'A' && folder !== 'D')
+        ? 'new'
+        : index === 'D' || folder === 'D'
+          ? 'deleted'
+          : 'changed';
+    const staged = seen?.staged || (index !== ' ' && index !== '?');
+    digest.update(`\0${status}\0${path}`);
+    // Added and removed again: the commit records nothing for it.
+    const concern = change === 'new' ? secretLookingPathReason(path) : null;
+    if (status !== 'AD')
+      files.set(path, { path, change, staged, ...(concern && { concern }) });
+    try {
+      // The commit records the folder's content, so an edit that leaves the
+      // status alone still has to change the revision.
+      const stat = await lstat(join(root, path), { bigint: true });
+      digest.update(
+        `\0${stat.mode}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`,
+      );
+    } catch {
+      digest.update('\0gone');
+    }
+  }
+  return {
+    files: [...files.values()].sort((a, b) => (a.path < b.path ? -1 : 1)),
+    revision: digest.digest('hex'),
+  };
+}
+
+export interface CommitResult {
+  sha: string;
+  /** Files a hook changed or added while committing, if any. */
+  changedByHook: string[];
+}
+
+/** What the person was shown, and which of it they chose. */
+export interface CommitChoice {
+  revision: string;
+  paths: readonly string[];
+}
+
+/** Whether the person told git who they are; it would otherwise guess. */
+async function configuredAuthor(root: string): Promise<boolean> {
+  return (
+    !!(process.env.GIT_AUTHOR_NAME || (await configValue(root, 'user.name'))) &&
+    !!(process.env.GIT_AUTHOR_EMAIL || (await configValue(root, 'user.email')))
+  );
+}
+
+/** A merge, cherry-pick or revert that has not been committed yet. */
+async function operationInProgress(root: string): Promise<boolean> {
+  for (const ref of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) {
+    try {
+      await git(root, ['rev-parse', '--verify', '--quiet', ref]);
+      return true;
+    } catch {
+      // Not this one.
+    }
+  }
+  return false;
+}
+
+/** A git command's environment that reads and writes `index` instead. */
+function usingIndex(index: string): NodeJS.ProcessEnv {
+  return { GIT_INDEX_FILE: index, GIT_LITERAL_PATHSPECS: '1' };
+}
+
+/**
+ * Makes the person's own index agree with the commit for the files in it.
+ * A file they left out keeps whatever they had staged.
+ */
+async function settleIndex(
+  root: string,
+  scratch: string,
+  paths: ReadonlySet<string>,
+): Promise<void> {
+  const list = join(scratch, 'committed');
+  await writeFile(list, `${[...paths].join('\0')}\0`, { mode: 0o600 });
+  await git(
+    root,
+    [
+      'reset',
+      '-q',
+      'HEAD',
+      `--pathspec-from-file=${list}`,
+      '--pathspec-file-nul',
+    ],
+    { timeout: 120_000, env: { GIT_LITERAL_PATHSPECS: '1' } },
+  );
+}
+
 async function containsPrivateKey(file: string): Promise<boolean> {
   const handle = await open(file, 'r');
   try {
@@ -193,7 +319,11 @@ async function secretFiles(
 }
 
 /** `git add -A` for exactly `paths`, taken literally, fed on stdin. */
-function addPaths(root: string, paths: readonly string[]): Promise<void> {
+function addPaths(
+  root: string,
+  paths: readonly string[],
+  index: string,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawnGit(
       [
@@ -205,7 +335,7 @@ function addPaths(root: string, paths: readonly string[]): Promise<void> {
       ],
       {
         cwd: root,
-        env: { GIT_LITERAL_PATHSPECS: '1' },
+        env: usingIndex(index),
         stdio: ['pipe', 'ignore', 'pipe'],
         // Part of the operator's Commit: `git add` runs the index hook in a
         // terminal too.
@@ -302,28 +432,36 @@ const CHANGED_WHILE_CHECKING: CodingGitRefusal = {
 };
 
 /**
- * Commits every change in `root` with `message`, after the refusals in the
- * header. Returns the new commit's id.
+ * Commits the chosen files in `root` with `message`, after the refusals in
+ * the header. `choice` names what the person was shown: if the folder no
+ * longer matches it, nothing is committed. A file left out keeps its change,
+ * and stays staged if it was. Returns the new commit's id.
  */
 export async function commitRepository(
   root: string,
   message: string,
+  choice: CommitChoice,
   /** The Project's folder, symlink-resolved; `root` is it or inside it. */
   scope: { projectRoot: string },
-): Promise<CodingGitOutcome<{ sha: string }>> {
+): Promise<CodingGitOutcome<CommitResult>> {
   const checked = await refuseByConfig(root, scope?.projectRoot);
   if ('refusal' in checked) return { ok: false, refusal: checked.refusal };
 
-  const changes = await readWorkspaceChangedPaths((args) => git(root, args));
-  if (changes.length === 0) {
+  const all = await readWorkspaceChangedPaths((args) => git(root, args));
+  if (all.length === 0) {
     return { ok: false, refusal: { code: 'nothing-to-commit' } };
+  }
+  const chosen = new Set(choice.paths);
+  const changes = all.filter(({ path }) => chosen.has(path));
+  if (changes.length === 0) {
+    return { ok: false, refusal: { code: 'changes-moved' } };
   }
   if (changes.length > MAX_COMMIT_PATHS) {
     return { ok: false, refusal: { code: 'too-many-changes' } };
   }
   // Adding an unmerged path would mark the working copy as the resolution.
   if (
-    changes.some(
+    all.some(
       ({ status }) =>
         status.includes('U') || status === 'AA' || status === 'DD',
     )
@@ -338,25 +476,76 @@ export async function commitRepository(
   if (!(await checked.location.unchanged())) {
     return { ok: false, refusal: CHANGED_WHILE_CHECKING };
   }
-  // A staged deletion has no index entry left for git add to match.
-  const paths = changes
-    .filter(({ status }) => status !== 'D ')
-    .map(({ path }) => path);
-  if (paths.length > 0) await addPaths(root, paths);
-  // `add` changed the index and the object store; what must still hold is
-  // that they are the same files.
-  if (!(await checked.location.sameIdentity())) {
-    return { ok: false, refusal: CHANGED_WHILE_CHECKING };
+  const shown = async () => {
+    const now = await readCommitFiles(root, (args) => git(root, args));
+    return now.revision === choice.revision ? now.files : null;
+  };
+  const files = await shown();
+  const listed = new Set(files?.map(({ path }) => path));
+  if (!files || choice.paths.some((path) => !listed.has(path))) {
+    return { ok: false, refusal: { code: 'changes-moved' } };
   }
-  await git(root, ['commit', '-q', '-m', message], {
-    timeout: 120_000,
-    // As in the operator's terminal: the repository's hooks run, and the
-    // operator's own signing applies (`gpg.*` in the repository's config
-    // was refused above).
-    hardening: { operatorSigning: true, operatorHooks: true },
-  });
-  const sha = (await git(root, ['rev-parse', 'HEAD'])).trim();
-  return { ok: true, value: { sha } };
+  const everything = files.every(({ path }) => chosen.has(path));
+  // Git records a merge as a whole or not at all.
+  if (!everything && (await operationInProgress(root))) {
+    return { ok: false, refusal: { code: 'partial-merge' } };
+  }
+  try {
+    await git(root, ['symbolic-ref', '--quiet', 'HEAD']);
+  } catch {
+    return { ok: false, refusal: { code: 'detached-head' } };
+  }
+  if (!(await configuredAuthor(root))) {
+    return { ok: false, refusal: { code: 'no-author' } };
+  }
+
+  // The commit is built in an index of its own: the last commit plus the
+  // chosen files. The folder is compared with what was shown before and after
+  // git reads those files, so what is committed is what was compared, and a
+  // commit that fails leaves the person's own index alone.
+  const scratch = await mkdtemp(join(tmpdir(), 'station-commit-'));
+  try {
+    const index = join(scratch, 'index');
+    const own = { env: usingIndex(index), timeout: 120_000 };
+    const born = await git(root, ['rev-parse', '--verify', '--quiet', 'HEAD'])
+      .then(() => true)
+      .catch(() => false);
+    await git(root, ['read-tree', born ? 'HEAD' : '--empty'], own);
+    await addPaths(root, [...chosen], index);
+    if (!(await shown())) {
+      return { ok: false, refusal: { code: 'changes-moved' } };
+    }
+    // The object store and git directory must still be the ones checked.
+    if (!(await checked.location.sameIdentity())) {
+      return { ok: false, refusal: CHANGED_WHILE_CHECKING };
+    }
+    const tree = (await git(root, ['write-tree'], own)).trim();
+    await git(root, ['commit', '-q', '-m', message], {
+      ...own,
+      // As in the operator's terminal: the repository's hooks run, and the
+      // operator's own signing applies (`gpg.*` in the repository's config
+      // was refused above).
+      hardening: { operatorSigning: true, operatorHooks: true },
+    });
+    const sha = (await git(root, ['rev-parse', 'HEAD'])).trim();
+    const changedByHook = (
+      await git(root, [
+        'diff-tree',
+        '-r',
+        '-z',
+        '--name-only',
+        '--no-renames',
+        tree,
+        sha,
+      ])
+    )
+      .split('\0')
+      .filter(Boolean);
+    await settleIndex(root, scratch, new Set([...chosen, ...changedByHook]));
+    return { ok: true, value: { sha, changedByHook } };
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
 }
 
 export interface PushRequest {

@@ -9,6 +9,7 @@ import {
   realpathSync,
   type Stats,
 } from 'node:fs';
+import { devNull } from 'node:os';
 import { join, sep } from 'node:path';
 import { execGit } from '../../utils/git-exec.js';
 import type { ReadRepository } from './git-read-repository.js';
@@ -313,8 +314,19 @@ export async function readWorkspaceDiff(
       if (pending.length > 128) refuse('more than 128 pending directories');
     }
   }
-  // Keep plain diff's index-relative behavior, but never emit terminal colors.
-  let patch = await git(['diff', '--no-color'], MAX_PATCH_BYTES);
+  // Against the last commit, staged or not: what Commit would record. Without
+  // a commit yet, everything is new.
+  const base = await git(
+    ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'],
+    MAX_LIST_BYTES,
+  )
+    .then((sha) => sha.trim())
+    .catch(async () =>
+      (
+        await git(['hash-object', '-t', 'tree', devNull], MAX_LIST_BYTES)
+      ).trim(),
+    );
+  let patch = await git(['diff', '--no-color', base], MAX_PATCH_BYTES);
   const list = () =>
     git(['ls-files', '--others', '--exclude-standard', '-z'], MAX_LIST_BYTES);
   const listing = await list();
