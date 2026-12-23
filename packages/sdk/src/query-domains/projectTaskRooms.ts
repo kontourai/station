@@ -250,9 +250,10 @@ export function useProjectTaskRoomDocumentQuery(taskId: string) {
         signal,
       }),
     staleTime: 0,
-    // 503: Station couldn't read the plan just now, and can again by itself.
-    refetchInterval: ({ state: { error } }) =>
-      error instanceof StationHttpError && error.status === 503
+    // Station couldn't read the plan just now, and can again by itself.
+    refetchInterval: ({ state: { data, error } }) =>
+      data?.kind === 'unavailable' ||
+      (error instanceof StationHttpError && error.status === 503)
         ? DOCUMENT_RECOVERY_READ_MS
         : false,
   });

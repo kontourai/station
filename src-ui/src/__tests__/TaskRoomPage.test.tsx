@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   commit: vi.fn(),
   refresh: vi.fn(),
   scopeCurrent: vi.fn(() => true),
-  briefError: false,
+  briefError: undefined as object | undefined,
   rereadBrief: vi.fn(),
   brief:
     '# Goal\nShip a calm chat room.\n\n## Done when\n- [x] Chat comes first\n- [ ] Answers return here',
@@ -38,7 +38,7 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
   useSubmitProjectTaskRoomBatchMutation: () => ({ mutateAsync: mocks.commit }),
   useProjectTaskRoomDocumentQuery: () =>
     mocks.briefError
-      ? { isError: true, refetch: mocks.rereadBrief }
+      ? { ...mocks.briefError, refetch: mocks.rereadBrief }
       : { data: { kind: 'snapshot', text: mocks.brief, revision: 'r1' } },
 }));
 vi.mock('@kontourai/station-sdk/task-outputs', async (actual) => ({
@@ -100,7 +100,7 @@ function mount(children: React.ReactNode) {
   );
 }
 beforeEach(() => {
-  mocks.briefError = false;
+  mocks.briefError = undefined;
   mocks.rereadBrief.mockReset();
   mocks.brief =
     '# Goal\nShip a calm chat room.\n\n## Done when\n- [x] Chat comes first\n- [ ] Answers return here';
@@ -489,14 +489,20 @@ test('a linked Task renders the imported plan without loading external images', 
   expect(document.querySelector('img')).toBeNull();
 });
 
-test('a plan that could not be read says so instead of asking for a checklist', () => {
-  mocks.briefError = true;
-  mount(<TaskRoomRail task={task} onBrief={() => {}} />);
-  expect(screen.getByText("Couldn't load the plan")).toBeTruthy();
-  expect(screen.queryByText(/^Add /)).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(mocks.rereadBrief).toHaveBeenCalledOnce();
-});
+test.each([
+  ['refused', { isError: true }],
+  ['answered as unavailable', { data: { kind: 'unavailable' } }],
+])(
+  'a plan that was %s says so instead of asking for a checklist',
+  (_, read) => {
+    mocks.briefError = read;
+    mount(<TaskRoomRail task={task} onBrief={() => {}} />);
+    expect(screen.getByText("Couldn't load the plan")).toBeTruthy();
+    expect(screen.queryByText(/^Add /)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mocks.rereadBrief).toHaveBeenCalledOnce();
+  },
+);
 
 test('a Task whose proposed plan was never saved says so, and opens its chat', async () => {
   const link = {

@@ -800,7 +800,7 @@ export function TaskRoomEditorPane({
           {rejection}
         </p>
       ) : null}
-      {document.isError ? (
+      {document.isError || document.data?.kind === 'unavailable' ? (
         <ErrorState
           variant="compact"
           title="Couldn't load the latest brief"
@@ -827,7 +827,7 @@ export function TaskRoomEditorPane({
             >
               {text}
             </BriefMarkdown>
-          ) : document.isError ? null : (
+          ) : !documentLoaded || !documentAuthorityCurrent ? null : (
             <p>
               Add a goal and a Done when checklist to give this Task direction.
             </p>

@@ -1225,9 +1225,16 @@ describe('TaskRoomEditorPane', () => {
     expect(mocks.document.refetch).toHaveBeenCalledOnce();
   });
 
-  test('a plan that could not be read offers Retry, not an empty plan', () => {
-    mocks.document.data = undefined;
-    mocks.document.isError = true;
+  test.each([
+    { read: 'refused', data: undefined, isError: true },
+    {
+      read: 'answered as unavailable',
+      data: { kind: 'unavailable' },
+      isError: false,
+    },
+  ])('a plan that was $read offers Retry, not an empty plan', (read) => {
+    mocks.document.data = read.data as never;
+    mocks.document.isError = read.isError;
     render(<TaskRoomEditorPane taskId="task-1" startInPreview />);
     expect(screen.getByRole('alert').textContent).toContain(
       "Couldn't load the latest brief",

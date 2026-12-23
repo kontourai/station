@@ -548,6 +548,9 @@ export function TaskRoomRail({
       : undefined;
   const source = planDocument?.text || task.description || '';
   const unsavedPlanChat = planDocument?.text === '' ? planChatId : undefined;
+  // Refused, or answered as unavailable: either way nobody read the plan.
+  const unread =
+    document.isError || (current !== undefined && planDocument === undefined);
   const PlanMarkdown = task.workItemRef ? LazyTaskMarkdown : LazyMarkdown;
   const { goal, checklist, doneSection, lines, newline, section } =
     taskPlan(source);
@@ -640,7 +643,7 @@ export function TaskRoomRail({
           </div>
         ) : document.isLoading ? (
           <SkeletonBlock label="Loading brief" />
-        ) : document.isError ? null : (
+        ) : unread ? null : (
           <p>Add the goal to the plan.</p>
         )}
       </section>
@@ -694,7 +697,7 @@ export function TaskRoomRail({
               </Button>
             }
           />
-        ) : document.isError ? (
+        ) : unread ? (
           <ErrorState
             variant="compact"
             title="Couldn't load the plan"
