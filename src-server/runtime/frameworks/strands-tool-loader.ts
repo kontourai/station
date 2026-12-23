@@ -453,8 +453,15 @@ export async function loadStrandsTools(options: {
             custody: opts.mcpCustody,
             logger: opts.logger,
           }),
+          {
+            claim,
+            taken: () => {
+              retained = true;
+            },
+          },
         );
-        if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
+        if (!isStrandsClientCurrent(connected.client))
+          throw new MCPLocalCustodyError('stale');
         const concurrent = state.mcpClients.get(toolId);
         if (concurrent && concurrent !== connected.client) {
           client = concurrent;

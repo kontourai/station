@@ -368,6 +368,7 @@ async function createMCPTools(
   custody: MCPLocalConnectionCustody,
   /** Fences this load against a change made since it read `toolDef`. */
   claim: MCPLocalClaim,
+  retain: () => void,
   /**
    * A one-way signal back to the per-tool loop, so the loop learns what THIS
    * call did rather than inferring it from a runtime-wide map a concurrent
@@ -403,8 +404,10 @@ async function createMCPTools(
           },
           mcpConnectionStatus.has(mcpKey),
         ),
+        { claim, taken: retain },
       );
-      if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
+      if (mcpConfig.isUsable?.() === false)
+        throw new MCPLocalCustodyError('stale');
       const concurrent = mcpConfigs.get(mcpKey);
       if (concurrent && concurrent !== mcpConfig) {
         if (concurrent.isUsable?.() === false)
@@ -798,6 +801,9 @@ export async function loadAgentTools(
           integrationSecretResolver,
           custody,
           claim,
+          () => {
+            retained = true;
+          },
           () => {
             failureRecordedByConnectSeam = true;
           },

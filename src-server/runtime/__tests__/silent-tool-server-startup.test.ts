@@ -81,7 +81,10 @@ async function homeWith(
     mkdirSync(join(home, ...path.slice(0, -1)), { recursive: true });
     writeFileSync(join(home, ...path), JSON.stringify(value));
   };
-  write(['config', 'app.json'], { builtinAgentEngineConnectionId: null });
+  write(['config', 'app.json'], {
+    defaultModel: 'fixture:latest',
+    builtinAgentEngineConnectionId: null,
+  });
   write(
     ['config', 'providers.json'],
     [

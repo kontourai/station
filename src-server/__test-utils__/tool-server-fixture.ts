@@ -73,7 +73,8 @@ export function toolServerFixtures(): (options?: {
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(chunk as Buffer);
       const { id, method } = JSON.parse(Buffer.concat(chunks).toString());
-      if (method === 'server/discover' || method === 'initialize') starts += 1;
+      // The client's first request; an older server is then asked again.
+      if (method === 'server/discover') starts += 1;
       if (answering) reply(id, method, response);
       else held.push(() => reply(id, method, response));
     });

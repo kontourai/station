@@ -80,6 +80,15 @@ export interface ToolServerOpener<C> {
   reopen(): Promise<void>;
 }
 
+/**
+ * The claim a loader read the definition under. A new attempt takes it over,
+ * so nothing can change between that read and the connection.
+ */
+export interface OfferedClaim {
+  claim: MCPLocalClaim;
+  taken(): void;
+}
+
 /** What a loader needs to open a connection, whichever engine it serves. */
 export interface ToolServerConnectionSources {
   configLoader: Pick<ConfigLoader, 'getProjectHomeDir' | 'loadIntegration'>;
@@ -191,8 +200,9 @@ export class ToolServerConnections {
     toolId: string,
     definition: ToolDef,
     opener: ToolServerOpener<C>,
+    offered?: OfferedClaim,
   ): Promise<C> {
-    const attempt = await this.attemptFor(toolId, definition, opener);
+    const attempt = await this.attemptFor(toolId, definition, opener, offered);
     if (!attempt.connected)
       await withinDeadline(attempt.settled, this.waitLeft(attempt), () => {
         attempt.late = true;
@@ -260,9 +270,10 @@ export class ToolServerConnections {
     toolId: string,
     definition: ToolDef,
     opener: ToolServerOpener<C>,
+    offered?: OfferedClaim,
   ): Promise<Attempt> {
     const attempt = this.usableAttempt(toolId, definition);
-    if (!attempt) return this.start(toolId, definition, opener);
+    if (!attempt) return this.start(toolId, definition, opener, offered);
     if (!attempt.connected || (await this.stillAnswers(attempt, opener)))
       return attempt;
     // Whoever published it retires it when the replacement is published.
@@ -272,7 +283,7 @@ export class ToolServerConnections {
     }
     return (
       this.usableAttempt(toolId, definition) ??
-      this.start(toolId, definition, opener)
+      this.start(toolId, definition, opener, offered)
     );
   }
 
@@ -296,10 +307,12 @@ export class ToolServerConnections {
     toolId: string,
     definition: ToolDef,
     opener: ToolServerOpener<C>,
+    offered?: OfferedClaim,
   ): Attempt {
     if (this.stopped) throw new MCPLocalCustodyError('stale');
     this.cancelRetry(toolId);
-    const claim = this.custody.acquire(toolId, 'managed');
+    const claim = offered?.claim ?? this.custody.acquire(toolId, 'managed');
+    offered?.taken();
     const attempt: Attempt = {
       definition,
       claim,
