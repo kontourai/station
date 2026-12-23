@@ -998,7 +998,7 @@ function LayoutStackHost({
       }
       return (
         <Empty
-          label={`${paneEntry.descriptor.name} unavailable`}
+          label={`${paneEntry.descriptor.name} ${presentation.turnedOff ? 'is turned off' : 'unavailable'}`}
           description={`${presentation.reasonLabel}${presentation.actionLabel ? ` Next: ${presentation.actionLabel}.` : ''}`}
           action={
             presentation.reviewExtensions ? (
