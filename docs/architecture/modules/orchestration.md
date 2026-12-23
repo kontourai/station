@@ -1056,7 +1056,22 @@ conversation, never the failed Session's native cursor, and a stopped
 redelivery is redelivered the same way. So is either one whose start the
 engine refused (`session.exited` with `start-refused`, not started since, and no
 turn): nothing carried its seed. An open or uncertain seed turn, a
-failed boundary seed and a failed fork seed stay refused. These refusals carry the closed
+failed boundary seed and a failed fork seed stay refused, except the reset a
+person's **Start again** records, which is redelivered like a plain
+continuation.
+
+A start that failed and may have left its engine running holds the chat
+(`heldSessionStart`): every send is refused with `session_start_held`, before
+the inbox, so waiting messages stay in order and the person learns why.
+`ConversationLineage.continuePastHeldStart` is the only way on. A Session that
+never existed gives up its place in the lineage (`releaseUnstartedReservation`),
+taking any reset or handoff reserved for it along, and the chat then continues
+through the ordinary `continue-from-history` reset: a new Session, never the
+engine's saved conversation. `OrchestrationService.startChatAgain` first stops
+the old engine if its adapter still has it, and drops whatever it reports later.
+An unstarted reset opens as the chat did, also when its start failed.
+
+The context-delivery refusals above carry the closed
 `conversation-context-unavailable` code. Deliberate empty context and the
 framework's native memory companion retain their separate contracts.
 

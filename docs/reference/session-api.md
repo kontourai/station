@@ -100,7 +100,9 @@ another successor with it. A seed turn that is still open or
 uncertain is refused, as is a failed native return, context-boundary seed or
 fork seed. These refusals carry the code `conversation-context-unavailable`.
 When the engine refused the start after a context boundary that carries history
-or a summary, the message asks the person to choose again how to continue.
+or a summary, the message asks the person to choose again how to continue. A
+boundary recorded by [starting a blocked chat again](#start-a-blocked-chat-again)
+is redelivered instead.
 
 New native-return reservations pin the exact catch-up text and its SHA-256 digest
 alongside ordered source Session cutoffs and omission facts in the existing event
@@ -743,6 +745,7 @@ or `unconfirmed` one a `reasonCode` and a fixed `reason`, never the refusal's
 own text). `reasonCode` is one of `not_permitted`, `device_not_permitted`,
 `may_have_been_sent`, `start_deadline`, `unreadable_entry`, `session_ended`,
 `execution_engine_changed`, `execution_credential_changed`, `provider_session_start_failed`,
+`session_start_held`,
 `model_not_advertised`, `continuation_workspace_unbound`,
 `continuation_workspace_direct_mismatch`,
 `continuation_workspace_project_context_missing`,
@@ -2092,8 +2095,11 @@ A person continues by sending the refused message again with
 `"startAgain": true` and the same `clientTurnId`, as **Start again** does in the
 app. Station stops the old engine if it can still reach it, ignores anything it
 says later, and starts a new Session of the same conversation from its own
-history, never from the engine's saved conversation. The message is sent once
-however often the request is repeated. `startAgain` does nothing to a chat that
+history, never from the engine's saved conversation. A reset or handoff the
+failed Session was reserved for is kept. The message is sent once however often
+the request is repeated, after any messages already waiting. A chat whose first
+start failed has nothing to continue: send its message under a new
+`conversationId`. `startAgain` does nothing to a chat that
 is not blocked, and is ignored unless a person's own credential sends it: an
 agent stays refused. A Station that predates it never answers
 `session_start_held`.

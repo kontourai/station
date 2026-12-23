@@ -81,7 +81,9 @@ acceptance and its durability; a provider boundary records possible execution;
 canonical events record what Station observed. A successful command or completed
 turn does not by itself prove a Task or review passed. Start failure can occur
 after engine creation or during later binding work, and an indeterminate start may have no returned
-Session object. Inspect the recorded state before deciding whether to retry.
+Session object. Inspect the recorded state before deciding whether to retry. A start is indeterminate
+only while something it launched may still be running; an adapter that knows nothing is left says so,
+and the chat may start another. A failed start was never given a message.
 
 Delegation carries parent identity, depth, tool restrictions, and approval policy.
 Which restrictions reach the engine depends on its capability and tool-policy
