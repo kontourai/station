@@ -30,6 +30,7 @@ import {
 } from './reviewEvidenceCopy';
 import { SurveyFlowReviewDetail } from './SurveyFlowReviewDetail';
 import './review-detail.css';
+import { useToast } from '../../contexts/ToastContext';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import {
   describeFailedAction,
@@ -293,6 +294,19 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
     !hasDetail &&
     selectedId === deepLink;
 
+  const { showToast } = useToast();
+  // A toast, not a line above the list: arriving late, it would push the list.
+  useEffect(() => {
+    if (deepLinkMissing)
+      showToast(
+        'That review item is no longer pending.',
+        undefined,
+        undefined,
+        undefined,
+        'warning',
+      );
+  }, [deepLinkMissing, showToast]);
+
   const pendingIds = changes.map((change) => change.id);
   useDecisionSurface('proposed-change', pendingIds.length > 0);
   // Not idle also covers a read waiting for the connection to return.
@@ -400,9 +414,6 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
 
   return (
     <div className="pane-host review-layout">
-      {deepLinkMissing && (
-        <p role="status">That review item is no longer pending.</p>
-      )}
       {/* Above the split pane: a phone's open detail covers the list. */}
       {changesError && changes.length > 0 && (
         <ErrorState

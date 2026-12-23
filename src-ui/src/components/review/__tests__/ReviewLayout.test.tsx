@@ -48,6 +48,11 @@ let bulkDecisionPending = false;
 const refetchChanges = vi.fn();
 let agentsFailed = false;
 const retryAgents = vi.fn();
+const showToast = vi.fn();
+
+vi.mock('../../../contexts/ToastContext', () => ({
+  useToast: () => ({ showToast }),
+}));
 
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -300,6 +305,7 @@ describe('the review layout kind', () => {
     bulkApprove.mockReset().mockReturnValue([]);
     bulkReject.mockReset().mockReturnValue([]);
     runReview.mockReset();
+    showToast.mockReset();
     changes = [makeChange()];
     surveyReviews = [makeSurveyReview()];
     reviewReceipts = [makeReceipt()];
@@ -443,9 +449,14 @@ describe('the review layout kind', () => {
 
     renderLayout();
 
-    expect(screen.getByRole('status').textContent).toBe(
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(showToast.mock.calls[0]?.[0]).toBe(
       'That review item is no longer pending.',
     );
+    // Said beside the page, so the list stays where it is.
+    expect(
+      screen.queryByText('That review item is no longer pending.'),
+    ).toBeNull();
     expect(screen.queryByTestId('review-queue-detail')).toBeNull();
   });
 
@@ -474,9 +485,7 @@ describe('the review layout kind', () => {
 
     renderLayout();
 
-    expect(
-      screen.queryByText('That review item is no longer pending.'),
-    ).toBeNull();
+    expect(showToast).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toContain(notice);
     expect(screen.getByText('Select an item')).toBeTruthy();
   });
@@ -761,6 +770,27 @@ describe('the review layout kind', () => {
       }),
       expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
+  });
+
+  test('Back closes only the review form, which keeps what was typed', async () => {
+    renderLayout();
+    const open = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Run independent review' }),
+      );
+    open();
+    fireEvent.change(screen.getByLabelText('Reviewer agent slugs'), {
+      target: { value: 'sol' },
+    });
+    const address = window.location.href;
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(window.location.href).toBe(address);
+
+    open();
+    expect(
+      screen.getByLabelText<HTMLInputElement>('Reviewer agent slugs').value,
+    ).toBe('sol');
   });
 
   test('says the agent list failed to load and offers to try again', () => {

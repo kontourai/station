@@ -101,7 +101,7 @@
 .schedule__field input,
 .schedule__field textarea,
 .schedule__field select,
-.schedule__field .agent-picker__trigger {
+.schedule__field .searchable-choice__trigger {
   box-sizing: border-box;
   min-height: max(2.5rem, var(--touch-target-min, 0px));
   padding-block: 0.5rem;
@@ -120,7 +120,7 @@
 /* Select reserves its own inline space for the chevron. */
 .schedule__field input,
 .schedule__field textarea,
-.schedule__field .agent-picker__trigger {
+.schedule__field .searchable-choice__trigger {
   padding-inline: var(--k-space-3);
 }
 /* The text controls draw their focus as the ring below; the Agent trigger
@@ -139,7 +139,7 @@
 .schedule__field input:focus,
 .schedule__field textarea:focus,
 .schedule__field select:focus,
-.schedule__field .agent-picker__trigger:focus-visible {
+.schedule__field .searchable-choice__trigger:focus-visible {
   border-color: var(--accent-primary);
   box-shadow: 0 0 0 3px
     color-mix(in srgb, var(--accent-primary) 12%, transparent);
@@ -393,18 +393,12 @@ fieldset.schedule-mode-editor__presets {
     overflow-wrap: anywhere;
   }
 
-  label.schedule-mode-editor__time-row,
-  .agent-picker__option {
+  label.schedule-mode-editor__time-row {
     min-height: var(--st-touch);
   }
 }
 
 /* ── Agent Picker ── */
-.agent-picker__trigger {
-  width: 100%;
-  text-align: left;
-}
-
 /* One line: what it runs on gives way before the name does. */
 .agent-picker__trigger-name,
 .agent-picker__trigger-model {
@@ -421,101 +415,6 @@ fieldset.schedule-mode-editor__presets {
   color: var(--text-muted);
 }
 
-/* Layer and anchoring belong to `ResponsiveDialogSurface` and the shared
-   `.composer-popover-*` shell; a z-index here is trapped inside the overlay's
-   stacking context and could never lift the panel above its dialog. */
-.agent-picker__dropdown {
-  --composer-popover-width: 440px;
-  display: flex;
-  flex-direction: column;
-}
-/* The list scrolls by itself, so the filter stays above it. */
-.agent-picker__options {
-  min-height: 0;
-  overflow-y: auto;
-}
-/* The trigger, the list and a click outside already say where this is and
-   how to leave on desktop; the phone sheet keeps its title and close. */
-.composer-popover-overlay:not([data-sheet])
-  > .agent-picker__dropdown
-  > .responsive-dialog-header {
-  display: none;
-}
-
-.agent-picker__filter-wrap {
-  padding: 0.375rem;
-  border-bottom: 1px solid var(--border-primary);
-}
-
-.agent-picker__filter {
-  width: 100%;
-  padding: 0.375rem 0.5rem;
-  border: 1px solid var(--border-primary);
-  border-radius: 0.25rem;
-  background: var(--bg-input);
-  color: var(--text-primary);
-  font-size: var(--st-body);
-  box-sizing: border-box;
-}
-
-.agent-picker__option {
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  padding: 0.5rem 0.75rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.agent-picker__option--selected {
-  background: var(--bg-highlight);
-}
-
-/* An eligible Agent that cannot run right now stays visible and refuses the
-   click, because its reason is the only thing that says what to fix. */
-.agent-picker__option:disabled {
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
 .agent-picker__option-reason {
   color: var(--warning-text);
-}
-
-.agent-picker__option:hover:not(.agent-picker__option--selected) {
-  background: var(--bg-hover);
-}
-
-.agent-picker__option-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.agent-picker__option-name {
-  font-size: var(--st-prose);
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.agent-picker__option-slug {
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  margin-left: 6px;
-  font-weight: 400;
-}
-
-.agent-picker__option-meta {
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  margin-top: 1px;
-}
-
-.agent-picker__check {
-  color: var(--accent-primary);
-  font-size: var(--st-body);
 }

@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -116,6 +117,15 @@ beforeEach(() => {
   });
   state.candidate.mockReset().mockResolvedValue({ revision: 4 });
 });
+/** The list opens once both reads have settled. */
+async function chooseChat(name: string) {
+  const field = screen.getByLabelText<HTMLButtonElement>('Link a chat');
+  await waitFor(() => expect(field.disabled).toBe(false));
+  fireEvent.click(field);
+  const list = screen.getByRole('dialog', { name: 'Link a chat' });
+  fireEvent.click(within(list).getByRole('button', { name }));
+}
+
 test('restores exact creation across a new live activation and opens the returned Task', async () => {
   state.create
     .mockRejectedValueOnce(new Error('lost acknowledgement'))
@@ -164,9 +174,7 @@ test('a failed relationship refresh withholds cached rows, titles and actions un
   const client = new QueryClient();
   render(view('work-chats', task, client));
   await screen.findByRole('button', { name: 'Implementation' });
-  fireEvent.change(screen.getByLabelText('Link a chat'), {
-    target: { value: 'candidate-chat' },
-  });
+  await chooseChat('Private candidate');
   state.readChats.mockRejectedValueOnce(new Error('Task access unavailable'));
   await act(async () => {
     await client.refetchQueries({ queryKey: ['task-relationships'] });
@@ -182,7 +190,7 @@ test('a failed relationship refresh withholds cached rows, titles and actions un
   expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Unlink' })).toBeNull();
   expect(
-    (screen.getByLabelText('Link a chat') as HTMLSelectElement).disabled,
+    (screen.getByLabelText('Link a chat') as HTMLButtonElement).disabled,
   ).toBe(true);
   const link = screen.getByRole('button', { name: 'Link chat' });
   expect((link as HTMLButtonElement).disabled).toBe(true);
@@ -200,9 +208,7 @@ test('a failed inventory refresh hides cached titles and candidates and blocks m
   const client = new QueryClient();
   render(view('work-chats', task, client));
   await screen.findByRole('button', { name: 'Implementation' });
-  fireEvent.change(screen.getByLabelText('Link a chat'), {
-    target: { value: 'candidate-chat' },
-  });
+  await chooseChat('Private candidate');
   state.inventory.mockRejectedValueOnce(new Error('Inventory unavailable'));
   await act(async () => {
     await client.refetchQueries({ queryKey: ['task-work-chat-candidates'] });
@@ -217,7 +223,7 @@ test('a failed inventory refresh hides cached titles and candidates and blocks m
   expect(screen.queryByText('Implementation')).toBeNull();
   expect(screen.queryByText('Private candidate')).toBeNull();
   expect(
-    (screen.getByLabelText('Link a chat') as HTMLSelectElement).disabled,
+    (screen.getByLabelText('Link a chat') as HTMLButtonElement).disabled,
   ).toBe(true);
   for (const name of ['Link chat', 'Unlink']) {
     const button = screen.getByRole('button', { name });
@@ -248,10 +254,7 @@ test.each(['task-relationships', 'task-work-chat-candidates'])(
         }),
     );
     render(view('work-chats', task, client));
-    await screen.findByRole('option', { name: 'Private candidate' });
-    fireEvent.change(screen.getByLabelText('Link a chat'), {
-      target: { value: 'candidate-chat' },
-    });
+    await chooseChat('Private candidate');
     fireEvent.click(screen.getByRole('button', { name: 'Link chat' }));
     await waitFor(() => expect(state.candidate).toHaveBeenCalledTimes(1));
     const read =
@@ -307,10 +310,7 @@ test.each([true, false])(
       .mockResolvedValueOnce({});
     const mounted = render(view('work-chats'));
     if (linked) {
-      await screen.findByRole('option', { name: 'Implementation' });
-      fireEvent.change(screen.getByLabelText('Link a chat'), {
-        target: { value: 'canonical-chat' },
-      });
+      await chooseChat('Implementation');
       fireEvent.click(screen.getByRole('button', { name: 'Link chat' }));
     } else
       fireEvent.click(await screen.findByRole('button', { name: 'Unlink' }));
