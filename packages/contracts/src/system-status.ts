@@ -1,9 +1,120 @@
 import type { ACPEngineInstallRecipe } from './acp.js';
 import type { EngineConnectionId, EngineId } from './agent-identity.js';
 
+/**
+ * How one resource is coping. Busy is not the same as struggling: a level
+ * rises when work waits for the resource or space is short, not because a
+ * percentage is high.
+ */
+export const MACHINE_LOAD_LEVELS = ['fine', 'elevated', 'severe'] as const;
+export type MachineLoadLevel = (typeof MACHINE_LOAD_LEVELS)[number];
+
+export interface MachineLoadSpace {
+  level: MachineLoadLevel;
+  totalBytes: number;
+  availableBytes: number;
+}
+
+/**
+ * How the answering Station's machine is coping. Each resource is absent when
+ * it could not be read or is not shared with the caller, never zero.
+ * Display only: it never decides where work runs.
+ */
+export interface MachineLoad {
+  /** The answering host's clock. Use the receipt time to judge freshness. */
+  sampledAt: number;
+  cpu?: { level: MachineLoadLevel; busyPercent: number; cpuCount: number };
+  /** Memory the system can still give out, which is more than idle memory. */
+  memory?: MachineLoadSpace;
+  /** The volume holding the Station home. */
+  storage?: MachineLoadSpace;
+}
+
+/** The highest level among the resources that were read. */
+export function worstMachineLoadLevel(
+  load: MachineLoad,
+): MachineLoadLevel | undefined {
+  const ranks = [load.cpu, load.memory, load.storage].flatMap((resource) =>
+    resource ? [MACHINE_LOAD_LEVELS.indexOf(resource.level)] : [],
+  );
+  return ranks.length ? MACHINE_LOAD_LEVELS[Math.max(...ranks)] : undefined;
+}
+
+function parseLoadLevel(value: unknown): MachineLoadLevel | undefined {
+  return MACHINE_LOAD_LEVELS.find((level) => level === value);
+}
+
+function parseLoadSpace(value: unknown): MachineLoadSpace | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { level, totalBytes, availableBytes } = value as Record<
+    string,
+    unknown
+  >;
+  const parsed = parseLoadLevel(level);
+  if (
+    !parsed ||
+    !Number.isSafeInteger(totalBytes) ||
+    !Number.isSafeInteger(availableBytes) ||
+    (totalBytes as number) <= 0 ||
+    (availableBytes as number) < 0 ||
+    (availableBytes as number) > (totalBytes as number)
+  )
+    return undefined;
+  return {
+    level: parsed,
+    totalBytes: totalBytes as number,
+    availableBytes: availableBytes as number,
+  };
+}
+
+/**
+ * Reads a load reading another Station sent. A resource it cannot read is
+ * dropped; an answer with no readable resource at all is `undefined`.
+ */
+export function parseMachineLoad(value: unknown): MachineLoad | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { sampledAt, cpu, memory, storage } = value as Record<string, unknown>;
+  if (!Number.isSafeInteger(sampledAt) || (sampledAt as number) < 0)
+    return undefined;
+  const reading: MachineLoad = { sampledAt: sampledAt as number };
+  if (typeof cpu === 'object' && cpu !== null) {
+    const { level, busyPercent, cpuCount } = cpu as Record<string, unknown>;
+    const parsed = parseLoadLevel(level);
+    if (
+      parsed &&
+      typeof busyPercent === 'number' &&
+      busyPercent >= 0 &&
+      busyPercent <= 100 &&
+      Number.isSafeInteger(cpuCount) &&
+      (cpuCount as number) > 0
+    )
+      reading.cpu = {
+        level: parsed,
+        busyPercent,
+        cpuCount: cpuCount as number,
+      };
+  }
+  const memorySpace = parseLoadSpace(memory);
+  if (memorySpace) reading.memory = memorySpace;
+  const storageSpace = parseLoadSpace(storage);
+  if (storageSpace) reading.storage = storageSpace;
+  return reading.cpu || reading.memory || reading.storage ? reading : undefined;
+}
+
+/** What a paired Station's machine reported when this Station asked. */
+export type PeerMachineLoad =
+  | { state: 'shared'; load: MachineLoad }
+  /** Its owner has not turned sharing on for this connection. */
+  | { state: 'not-shared' }
+  /** It runs a version that cannot report its load. */
+  | { state: 'unsupported' }
+  | { state: 'unavailable' };
+
 /** Point-in-time resources on the answering Station host, not the viewing device. */
 export interface HostResourceSnapshot {
   sampledAt: number;
+  /** Absent on older hosts. */
+  load?: MachineLoad;
   memory: { totalBytes: number; freeBytes: number };
   /** Station home volume, available to the process. Omitted when unknown. */
   storage?: { totalBytes: number; availableBytes: number };

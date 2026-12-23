@@ -1,0 +1,23 @@
+{
+  "revision": "ca3edf4082a9e4ba16ad28255971aab93b7a4946",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Compared account history, retained observations, chart day ranges and capture coverage to the guide. Daily rollups stay in UTC. The same local formatter labels the Station and provider observations independently, with a missing-time label for unusable values. The account selector, credential check and endpoint remain unchanged.","inputs":["src-ui/src/views/EngineAccountOverview.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the local timestamp and missing-time cases against the account and activity views. These use controlled data. They cannot establish the availability of a live provider observation or a successful login.","inputs":["src-ui/src/__tests__/EngineAccountOverview.test.tsx"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Checked the UTC activity and device-local observation distinction against EngineActivity and AccountWindows. The change does not affect MCP catalog trust, a device grant, remote observation permission or the account that supplied the reading.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the UTC activity and device-local observation distinction against EngineActivity and AccountWindows. The change does not affect MCP catalog trust, a device grant, remote observation permission or the account that supplied the reading.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced the discovery hook through Home, FoundEngineRows and HomeChatDefault. Links and Retry remain available without the row controls. A failed refresh hides cached actions and the default. Sign-in, Add and choosing a ready Agent still require a user action. A successful discovery never writes a starter receipt or runs a command.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced the discovery hook through Home, FoundEngineRows and HomeChatDefault. Links and Retry remain available without the row controls. A failed refresh hides cached actions and the default. Sign-in, Add and choosing a ready Agent still require a user action. A successful discovery never writes a starter receipt or runs a command.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the discovery hook through Home, FoundEngineRows and HomeChatDefault. Links and Retry remain available without the row controls. A failed refresh hides cached actions and the default. Sign-in, Add and choosing a ready Agent still require a user action. A successful discovery never writes a starter receipt or runs a command.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked setup, keyboard focus across discovery, Add and the saved default chooser against Getting started. Tests wait for the real controls. Only an authenticated account-wide week can supply the subscription detail, which disappears on a failed refresh or sign-out.","inputs":["src-ui/src/components/home/__tests__/FoundEngines.test.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The existing allowance exception for the words “this week” follows the moved Home row. The displayed wording is unchanged. There is no new history heading or state label, and no change to Task or tracker terminology.","inputs":["src-ui/src/__tests__/session-state-word-consistency.test.ts"]}
+  ]
+}

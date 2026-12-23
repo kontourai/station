@@ -36,16 +36,21 @@ const sdk = vi.hoisted(() => ({
     > => ({ observed: false }),
   ),
   add: vi.fn(),
+  current: true,
   usageWindows: undefined as
     | Array<{
         id: string;
         label: string;
         usedPercent: number;
+        scope?: 'account';
         durationSeconds?: number;
       }>
     | undefined,
   usageEngines: [] as string[],
+  usageError: false,
+  accountSignedIn: true,
   config: undefined as unknown,
+  configListeners: new Set<() => void>(),
   agents: [] as unknown[],
   agentsLoaded: true,
   catalog: [] as unknown[],
@@ -77,6 +82,7 @@ vi.mock('@kontourai/station-sdk', async () => {
           }
           // What the route does: the stored default is now the chosen one.
           sdk.config = { ...(sdk.config as object), newChatDefault: value };
+          for (const notify of sdk.configListeners) notify();
           setFailed(false);
           if (sdk.holdRecord) sdk.releaseRecord = () => options?.onSuccess?.();
           else options?.onSuccess?.();
@@ -104,9 +110,23 @@ vi.mock('@kontourai/station-sdk', async () => {
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: (id: string) => {
     sdk.usageEngines.push(id);
-    return { data: { activeProfileRef: null }, isSuccess: true };
+    return {
+      data: {
+        activeProfileRef: null,
+        accounts: [
+          {
+            ref: null,
+            authState: sdk.accountSignedIn
+              ? 'authenticated'
+              : 'unauthenticated',
+          },
+        ],
+      },
+      isSuccess: true,
+    };
   },
   useEngineAccountUsageQuery: () => ({
+    isError: sdk.usageError,
     data: sdk.usageWindows
       ? {
           status: 'ok',
@@ -119,6 +139,7 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
+    isCurrent: () => sdk.current,
     apiBase: 'http://station.test',
     authorityKey: sdk.authorityKey,
   }),
@@ -141,9 +162,15 @@ vi.mock('../../../contexts/AgentsContext', () => ({
   useAgents: () => sdk.agents,
   useAgentsLoaded: () => sdk.agentsLoaded,
 }));
-vi.mock('../../../contexts/ConfigContext', () => ({
-  useConfig: () => sdk.config,
-}));
+vi.mock('../../../contexts/ConfigContext', async () => {
+  const { useSyncExternalStore } = await import('react');
+  // Saving invalidates the shared config query for the rows and the chooser.
+  const subscribe = (notify: () => void) => {
+    sdk.configListeners.add(notify);
+    return () => sdk.configListeners.delete(notify);
+  };
+  return { useConfig: () => useSyncExternalStore(subscribe, () => sdk.config) };
+});
 vi.mock('../../engine-sign-in/EngineSignInPanel', () => ({
   EngineSignInPanel: ({ connectionId }: { connectionId: string }) => (
     <div data-testid="sign-in-sheet">Sign-in sheet for {connectionId}</div>
@@ -232,6 +259,19 @@ const OPENCODE_UNCHECKED = engine({
   prerequisites: [prerequisite('opencode-cli', 'installed')],
 });
 
+async function renderChoices(element: React.ReactElement) {
+  const view = render(element);
+  await waitFor(() => {
+    expect(
+      screen.queryAllByRole('status', {
+        name: /^Loading (engine actions|chat default)$/,
+      }),
+    ).toHaveLength(0);
+  });
+  expect(screen.queryByText(/^Couldn't load /)).toBeNull();
+  return view;
+}
+
 function Harness({
   onAddProject = vi.fn(),
   onConnectElse = vi.fn(),
@@ -307,6 +347,8 @@ beforeEach(() => {
   sdk.recheckEngines.mockImplementation(async () => ({ observed: false }));
   sdk.usageWindows = undefined;
   sdk.usageEngines = [];
+  sdk.usageError = false;
+  sdk.accountSignedIn = true;
   sdk.config = undefined;
   sdk.agents = [];
   sdk.agentsLoaded = true;
@@ -314,13 +356,27 @@ beforeEach(() => {
   sdk.recordFails = false;
   sdk.holdRecord = false;
   sdk.releaseRecord = null;
+  sdk.current = true;
   sdk.add.mockReset();
   sdk.refetch.mockReset();
 });
 afterEach(cleanup);
 
 describe('Home — what Station found', () => {
-  test('ready: each signed-in engine shows Signed in, the weekly allowance left for Claude Code only, and the default tag', () => {
+  test('empty Home preserves keyboard focus on Next steps as engine actions arrive', async () => {
+    const view = render(<Harness />);
+    expect(screen.queryByRole('status')).toBeNull();
+    const next = screen.getByRole('button', { name: 'Connect something else' });
+    next.focus();
+    sdk.connections = [CODEX_SIGNED_OUT];
+    view.rerender(<Harness />);
+    expect(
+      await screen.findByRole('button', { name: 'Sign in to Codex' }),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(next);
+  });
+
+  test('each signed-in engine shows its weekly allowance and the default row is tagged', async () => {
     sdk.connections = [
       CLAUDE_SIGNED_IN,
       engine({
@@ -334,10 +390,10 @@ describe('Home — what Station found', () => {
     ];
     sdk.usageWindows = [
       {
-        id: 'weekly',
+        id: 'seven-day',
+        scope: 'account',
         label: 'Weekly',
         usedPercent: 38,
-        durationSeconds: 604_800,
       },
     ];
     sdk.config = {
@@ -346,7 +402,7 @@ describe('Home — what Station found', () => {
     sdk.agents = [
       { slug: 'claude-agent', execution: { agentConnectionId: 'claude' } },
     ];
-    render(<Harness />);
+    await renderChoices(<Harness />);
 
     expect(screen.getByTestId('lede').textContent).toBe(
       'Station found two coding engines on Studio Mac, both signed in. You can start right away.',
@@ -370,7 +426,7 @@ describe('Home — what Station found', () => {
 
   test('can cancel while sign-in loads and reopen the selected engine’s panel', async () => {
     sdk.connections = [CLAUDE_SIGNED_IN, GOOSE_SIGNED_OUT, OPENCODE_UNCHECKED];
-    render(<Harness />);
+    await renderChoices(<Harness />);
 
     expect(screen.getByTestId('lede').textContent).toBe(
       'Station found three coding engines on Studio Mac. One needs you to sign in.',
@@ -402,7 +458,7 @@ describe('Home — what Station found', () => {
 
   test('leaving the Station while account sign-in loads discards the request', async () => {
     sdk.connections = [CODEX_SIGNED_OUT];
-    const { rerender } = render(<Harness />);
+    const { rerender } = await renderChoices(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
     expect(
       screen.getByRole('status', { name: 'Loading sign-in' }),
@@ -422,7 +478,7 @@ describe('Home — what Station found', () => {
 
   test('the signed-out Codex row opens its account sheet and keeps the command there', async () => {
     sdk.connections = [CODEX_SIGNED_OUT];
-    render(<Harness />);
+    await renderChoices(<Harness />);
 
     const row = screen.getByRole('listitem');
     expect(row.textContent).toContain('Codex');
@@ -448,9 +504,9 @@ describe('Home — what Station found', () => {
     expect(sdk.refetch).toHaveBeenCalled();
   });
 
-  test('with nothing verified signed in, an engine Station cannot check is offered as "Use OpenCode"; with one signed in it is the pill', () => {
+  test('with nothing verified signed in, an engine Station cannot check is offered as "Use OpenCode"; with one signed in it is the pill', async () => {
     sdk.connections = [CODEX_SIGNED_OUT, OPENCODE_UNCHECKED];
-    const { unmount } = render(<Harness />);
+    const { unmount } = await renderChoices(<Harness />);
     const rows = screen.getAllByRole('listitem');
     const opencode = rows.find((row) => row.textContent?.includes('OpenCode'))!;
     expect(
@@ -462,7 +518,7 @@ describe('Home — what Station found', () => {
     unmount();
 
     sdk.connections = [CLAUDE_SIGNED_IN, OPENCODE_UNCHECKED];
-    render(<Harness />);
+    await renderChoices(<Harness />);
     const after = screen
       .getAllByRole('listitem')
       .find((row) => row.textContent?.includes('OpenCode'))!;
@@ -470,16 +526,38 @@ describe('Home — what Station found', () => {
     expect(after.textContent).toContain('Sign-in not checked');
   });
 
-  test('an allowance that cannot be read leaves only the Signed in pill, with no subscription claim', () => {
+  test('an allowance that cannot be read leaves only the Signed in pill, with no subscription claim', async () => {
     sdk.connections = [CLAUDE_SIGNED_IN];
     sdk.usageWindows = undefined;
-    render(<Harness />);
+    await renderChoices(<Harness />);
     const row = screen.getByRole('listitem');
     expect(row.textContent).toContain('Signed in');
     expect(row.textContent).not.toContain('subscription');
   });
 
-  test('only Claude Code and Codex read Signed in', () => {
+  test.each(['failed refresh', 'signed out'])(
+    'hides a cached account allowance after %s',
+    async (reason) => {
+      sdk.connections = [CLAUDE_SIGNED_IN];
+      sdk.usageWindows = [
+        {
+          id: 'feature',
+          label: 'Weekly',
+          durationSeconds: 604800,
+          usedPercent: 100,
+        },
+        { id: 'weekly', scope: 'account', label: 'Weekly', usedPercent: 38 },
+      ];
+      const view = await renderChoices(<Harness />);
+      expect(screen.getByText(/62% of this week left/)).toBeTruthy();
+      sdk.usageError = reason === 'failed refresh';
+      sdk.accountSignedIn = reason !== 'signed out';
+      view.rerender(<Harness />);
+      expect(screen.queryByText(/subscription/)).toBeNull();
+    },
+  );
+
+  test('only Claude Code and Codex read Signed in', async () => {
     sdk.connections = [
       engine({
         id: 'goose',
@@ -491,13 +569,13 @@ describe('Home — what Station found', () => {
         ],
       }),
     ];
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(screen.getByRole('listitem').textContent).not.toContain('Signed in');
   });
 
-  test('not checked: an engine Station cannot check says so, with the reason, and offers no sign-in', () => {
+  test('not checked: an engine Station cannot check says so, with the reason, and offers no sign-in', async () => {
     sdk.connections = [OPENCODE_UNCHECKED];
-    render(<Harness />);
+    await renderChoices(<Harness />);
 
     const row = screen.getByRole('listitem');
     expect(row.textContent).toContain('Sign-in not checked');
@@ -510,7 +588,7 @@ describe('Home — what Station found', () => {
     expect(sdk.usageEngines).toEqual([]);
   });
 
-  test('a detected engine is only a suggestion: nothing is added until the person chooses Add', () => {
+  test('a detected engine is only a suggestion: nothing is added until the person chooses Add', async () => {
     sdk.connections = [CLAUDE_SIGNED_IN];
     sdk.detected = [
       {
@@ -523,7 +601,7 @@ describe('Home — what Station found', () => {
         registryEntryId: 'kiro',
       } satisfies ExternalEngineReadinessProjection,
     ];
-    render(<Harness />);
+    await renderChoices(<Harness />);
 
     expect(sdk.add).not.toHaveBeenCalled();
     expect(screen.getByText('Found on this computer')).toBeTruthy();
@@ -531,6 +609,35 @@ describe('Home — what Station found', () => {
     expect(sdk.add).toHaveBeenCalledTimes(1);
     expect(sdk.add.mock.calls[0][0]).toBe('kiro');
   });
+
+  test.each(['success', 'stale success', 'stale failure'])(
+    'Home Add only refreshes or reports errors for the initiating account (%s)',
+    async (outcome) => {
+      sdk.detected = [
+        {
+          engineId: 'kiro',
+          name: 'Kiro CLI',
+          detected: true,
+          ready: false,
+          source: null,
+          reason: 'not_connected',
+          registryEntryId: 'kiro',
+        } satisfies ExternalEngineReadinessProjection,
+      ];
+      await renderChoices(<Harness />);
+      fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
+      expect(sdk.add).toHaveBeenCalledOnce();
+      const callbacks = sdk.add.mock.calls[0][1];
+      sdk.current = outcome === 'success';
+      act(() => {
+        if (outcome === 'stale failure')
+          callbacks.onError(new Error('old account'));
+        else callbacks.onSuccess();
+      });
+      expect(sdk.refetch).toHaveBeenCalledTimes(outcome === 'success' ? 1 : 0);
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
 
   // What the status route sends for a built-in engine whose program is on the
   // computer and signed out while Station has no connection for it (the
@@ -545,11 +652,11 @@ describe('Home — what Station found', () => {
     reason: 'sign_in_required',
   } satisfies ExternalEngineReadinessProjection;
 
-  test('a built-in engine on the computer that Station has not added is found: Home says so and Add opens the engine page’s own add flow', () => {
+  test('a built-in engine on the computer that Station has not added is found: Home says so and Add opens the engine page’s own add flow', async () => {
     sdk.connections = [];
     sdk.detected = [CODEX_DETECTED_UNREGISTERED];
     const onSetUpEngine = vi.fn();
-    render(<Harness onSetUpEngine={onSetUpEngine} />);
+    await renderChoices(<Harness onSetUpEngine={onSetUpEngine} />);
 
     expect(screen.getByTestId('lede').textContent).toBe(
       'Station found one coding engine on Studio Mac. Add it to start.',
@@ -564,14 +671,14 @@ describe('Home — what Station found', () => {
     expect(sdk.add).not.toHaveBeenCalled();
   });
 
-  test('that engine ends the nothing-installed state: Home stops asking for an install and lists it', () => {
+  test('that engine ends the nothing-installed state: Home stops asking for an install and lists it', async () => {
     sdk.detected = [CODEX_DETECTED_UNREGISTERED];
-    render(<Nothing />);
+    await renderChoices(<Nothing />);
     expect(screen.getByTestId('nothing').textContent).toBe('false');
     expect(screen.getByRole('button', { name: 'Add Codex' })).toBeTruthy();
   });
 
-  test('the connection Station lists as available for that engine is what the add flow opens', () => {
+  test('the connection Station lists as available for that engine is what the add flow opens', async () => {
     sdk.connections = [
       engine({
         id: 'codex-native',
@@ -583,15 +690,15 @@ describe('Home — what Station found', () => {
     ];
     sdk.detected = [CODEX_DETECTED_UNREGISTERED];
     const onSetUpEngine = vi.fn();
-    render(<Harness onSetUpEngine={onSetUpEngine} />);
+    await renderChoices(<Harness onSetUpEngine={onSetUpEngine} />);
     fireEvent.click(screen.getByRole('button', { name: 'Add Codex' }));
     expect(onSetUpEngine).toHaveBeenCalledWith('codex-native');
   });
 
-  test('an engine Station has already added is listed once, whatever the status also says', () => {
+  test('an engine Station has already added is listed once, whatever the status also says', async () => {
     sdk.connections = [CODEX_SIGNED_OUT];
     sdk.detected = [CODEX_DETECTED_UNREGISTERED];
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(screen.getAllByText('Codex')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Add Codex' })).toBeNull();
     expect(
@@ -599,12 +706,12 @@ describe('Home — what Station found', () => {
     ).toBeTruthy();
   });
 
-  test('a program that is not on the computer, or is turned off, is not offered as an add', () => {
+  test('a program that is not on the computer, or is turned off, is not offered as an add', async () => {
     sdk.detected = [
       { ...CODEX_DETECTED_UNREGISTERED, detected: false },
       { ...CODEX_DETECTED_UNREGISTERED, reason: 'disabled' },
     ];
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(screen.queryByRole('button', { name: 'Add Codex' })).toBeNull();
   });
 
@@ -624,7 +731,7 @@ describe('Home — what Station found', () => {
     expect(screen.getByRole('button', { name: 'Add a project' })).toBeTruthy();
   });
 
-  test('the Signed in, Off and Sign-in not checked rows each end in a shared status pill, with no hand-built pill left', () => {
+  test('the Signed in, Off and Sign-in not checked rows each end in a shared status pill, with no hand-built pill left', async () => {
     sdk.connections = [
       CLAUDE_SIGNED_IN,
       OPENCODE_UNCHECKED,
@@ -636,7 +743,7 @@ describe('Home — what Station found', () => {
         prerequisites: [prerequisite('codex-cli', 'installed')],
       }),
     ];
-    const { container } = render(<Harness />);
+    const { container } = await renderChoices(<Harness />);
     const pills = Array.from(container.querySelectorAll('.status-pill')).map(
       (pill) => [pill.className, pill.textContent],
     );
@@ -649,7 +756,7 @@ describe('Home — what Station found', () => {
     expect(container.querySelector('.home-found__pill')).toBeNull();
   });
 
-  test('a refused Add says so in the shared error state under the list', () => {
+  test('a refused Add says so in the shared error state under the list', async () => {
     sdk.connections = [CLAUDE_SIGNED_IN];
     sdk.detected = [
       {
@@ -666,7 +773,7 @@ describe('Home — what Station found', () => {
       (_id: string, options: { onError: (error: unknown) => void }) =>
         options.onError(new Error('refused')),
     );
-    const { container } = render(<Harness />);
+    const { container } = await renderChoices(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain(
@@ -677,7 +784,7 @@ describe('Home — what Station found', () => {
     expect(container.querySelector('p[role="alert"]')).toBeNull();
   });
 
-  test('an Add that saved the engine but could not start it says why, not "try again"', () => {
+  test('an Add that saved the engine but could not start it says why, not "try again"', async () => {
     sdk.connections = [CLAUDE_SIGNED_IN];
     sdk.detected = [
       {
@@ -700,7 +807,7 @@ describe('Home — what Station found', () => {
           }),
         ),
     );
-    render(<Harness />);
+    await renderChoices(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain(
@@ -765,9 +872,9 @@ describe('Home — Change default', () => {
       .getAllByRole('listitem')
       .find((row) => row.textContent?.includes('Default for new chats'));
 
-  test('keeps setup actions together and opens the default chooser beneath its trigger', () => {
+  test('keeps setup actions together and opens the default chooser beneath its trigger', async () => {
     twoReadyEngines();
-    render(<Harness />);
+    await renderChoices(<Harness />);
     const links = screen.getByRole('navigation', { name: 'Next steps' });
     expect(
       Array.from(links.querySelectorAll('button')).map((b) => b.textContent),
@@ -789,9 +896,9 @@ describe('Home — Change default', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
   });
 
-  test('picking an Agent records it as chosen, closes the chooser and moves the tag', () => {
+  test('picking an Agent records it as chosen, closes the chooser and moves the tag', async () => {
     twoReadyEngines();
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(tagRow()?.textContent).toContain('Claude Code');
 
     fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
@@ -816,10 +923,10 @@ describe('Home — Change default', () => {
     available: true,
   };
 
-  test('a default with no found-engine row is named under the links, and the old tag goes', () => {
+  test('a default with no found-engine row is named under the links, and the old tag goes', async () => {
     twoReadyEngines();
     sdk.agents = [...sdk.agents, STATION_AGENT];
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(tagRow()?.textContent).toContain('Claude Code');
     expect(screen.queryByTestId('home-found-default')).toBeNull();
 
@@ -843,11 +950,11 @@ describe('Home — Change default', () => {
     ).toBeTruthy();
   });
 
-  test('a stored default with no row is named on arrival, and moving it back to a row hides the line', () => {
+  test('a stored default with no row is named on arrival, and moving it back to a row hides the line', async () => {
     twoReadyEngines();
     sdk.agents = [...sdk.agents, STATION_AGENT];
     sdk.config = { newChatDefault: { agent: 'station', reason: 'chosen' } };
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(screen.getByTestId('home-found-default').textContent).toBe(
       'New chats start on Station Assistant.',
     );
@@ -861,34 +968,34 @@ describe('Home — Change default', () => {
     expect(tagRow()?.textContent).toContain('Codex');
   });
 
-  test("the line names the model when the default Agent records one, as Customize's line does", () => {
+  test("the line names the model when the default Agent records one, as Customize's line does", async () => {
     twoReadyEngines();
     sdk.agents = [
       ...sdk.agents,
       { ...STATION_AGENT, execution: { modelId: 'example-model-1' } },
     ];
     sdk.config = { newChatDefault: { agent: 'station', reason: 'chosen' } };
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(screen.getByTestId('home-found-default').textContent).toBe(
       'New chats start on Station Assistant · Example Model 1.',
     );
   });
 
-  test("a default Station picked first says why, in Customize's words", () => {
+  test("a default Station picked first says why, in Customize's words", async () => {
     twoReadyEngines();
     sdk.agents = [...sdk.agents, STATION_AGENT];
     sdk.config = {
       newChatDefault: { agent: 'station', reason: 'first-signed-in' },
     };
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(screen.getByTestId('home-found-default').textContent).toBe(
       'New chats start on Station Assistant because it was signed in first.',
     );
   });
 
-  test('opening the chooser puts focus in its Select, and Cancel returns it to Change default', () => {
+  test('opening the chooser puts focus in its Select, and Cancel returns it to Change default', async () => {
     twoReadyEngines();
-    render(<Harness />);
+    await renderChoices(<Harness />);
     const change = screen.getByRole('button', { name: 'Change default' });
     fireEvent.click(change);
     expect(document.activeElement).toBe(
@@ -902,9 +1009,9 @@ describe('Home — Change default', () => {
     expect(change.getAttribute('aria-expanded')).toBe('false');
   });
 
-  test('a successful pick returns focus to Change default', () => {
+  test('a successful pick returns focus to Change default', async () => {
     twoReadyEngines();
-    render(<Harness />);
+    await renderChoices(<Harness />);
     const change = screen.getByRole('button', { name: 'Change default' });
     fireEvent.click(change);
     fireEvent.change(screen.getByLabelText('New chats start on'), {
@@ -914,10 +1021,10 @@ describe('Home — Change default', () => {
     expect(document.activeElement).toBe(change);
   });
 
-  test('a save that finishes after focus moved elsewhere closes the chooser and leaves focus alone', () => {
+  test('a save that finishes after focus moved elsewhere closes the chooser and leaves focus alone', async () => {
     twoReadyEngines();
     sdk.holdRecord = true;
-    render(<Harness />);
+    await renderChoices(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
     fireEvent.change(screen.getByLabelText('New chats start on'), {
       target: { value: 'codex-agent' },
@@ -930,10 +1037,10 @@ describe('Home — Change default', () => {
     expect(document.activeElement).toBe(other);
   });
 
-  test('a save from a chooser that was dismissed never closes the one reopened since', () => {
+  test('a save from a chooser that was dismissed never closes the one reopened since', async () => {
     twoReadyEngines();
     sdk.holdRecord = true;
-    render(<Harness />);
+    await renderChoices(<Harness />);
     const change = screen.getByRole('button', { name: 'Change default' });
     fireEvent.click(change);
     fireEvent.change(screen.getByLabelText('New chats start on'), {
@@ -949,9 +1056,9 @@ describe('Home — Change default', () => {
     expect(screen.getByLabelText('New chats start on')).toBeTruthy();
   });
 
-  test('Cancel is the same height class as the Select, not a small button', () => {
+  test('Cancel is the same height class as the Select, not a small button', async () => {
     twoReadyEngines();
-    render(<Harness />);
+    await renderChoices(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
     expect(
       screen.getByRole('button', { name: 'Cancel' }).className,
@@ -966,6 +1073,7 @@ describe('Home — Change default', () => {
     sdk.connectionsErrorKeepsRows = true;
     const { unmount } = render(<Harness />);
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Change default' })).toBeNull();
     expect(screen.queryByTestId('home-found-default')).toBeNull();
     unmount();
 
@@ -994,27 +1102,27 @@ describe('Home — Change default', () => {
     expect(container.querySelector('.skeleton-block')).toBeNull();
   });
 
-  test("a default that cannot start says so in Customize's words", () => {
+  test("a default that cannot start says so in Customize's words", async () => {
     twoReadyEngines();
     sdk.agents = [...sdk.agents, { ...STATION_AGENT, available: false }];
     sdk.config = { newChatDefault: { agent: 'station', reason: 'chosen' } };
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(screen.getByTestId('home-found-default').textContent).toBe(
       "New chats start on Station Assistant, which can't start right now.",
     );
   });
 
-  test('nothing is said under the links while no default is stored', () => {
+  test('nothing is said under the links while no default is stored', async () => {
     twoReadyEngines();
     sdk.config = {};
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(screen.queryByTestId('home-found-default')).toBeNull();
   });
 
-  test('a refused write says so, keeps the chooser open and leaves the tag where it was', () => {
+  test('a refused write says so, keeps the chooser open and leaves the tag where it was', async () => {
     twoReadyEngines();
     sdk.recordFails = true;
-    render(<Harness />);
+    await renderChoices(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
     fireEvent.change(screen.getByLabelText('New chats start on'), {
       target: { value: 'codex-agent' },
@@ -1024,19 +1132,19 @@ describe('Home — Change default', () => {
     expect(tagRow()?.textContent).toContain('Claude Code');
   });
 
-  test('Cancel closes it without writing', () => {
+  test('Cancel closes it without writing', async () => {
     twoReadyEngines();
-    render(<Harness />);
+    await renderChoices(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByLabelText('New chats start on')).toBeNull();
     expect(sdk.record).not.toHaveBeenCalled();
   });
 
-  test('is not offered while no default is stored', () => {
+  test('is not offered while no default is stored', async () => {
     twoReadyEngines();
     sdk.config = {};
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(screen.queryByRole('button', { name: 'Change default' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Add a project' })).toBeTruthy();
     expect(
@@ -1044,16 +1152,16 @@ describe('Home — Change default', () => {
     ).toBeTruthy();
   });
 
-  test('is not offered while the catalog is unread, or when nothing can be chosen', () => {
+  test('is not offered while the catalog is unread, or when nothing can be chosen', async () => {
     twoReadyEngines();
     sdk.agentsLoaded = false;
-    const { unmount } = render(<Harness />);
+    const { unmount } = await renderChoices(<Harness />);
     expect(screen.queryByRole('button', { name: 'Change default' })).toBeNull();
     unmount();
 
     sdk.agentsLoaded = true;
     sdk.agents = [];
-    render(<Harness />);
+    await renderChoices(<Harness />);
     expect(screen.queryByRole('button', { name: 'Change default' })).toBeNull();
   });
 });

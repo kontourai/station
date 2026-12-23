@@ -1,24 +1,9 @@
-import { useCredentialRecoveryQuery } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { InfoTip } from '../../components/InfoTip';
+import { useEngineRecovery } from '../../hooks/useEngineRecovery';
 import type { AgentEditorFormProps } from './types';
 
-/**
- * archive#3551: which ACCOUNT of the bound engine this agent runs on.
- *
- * Credential profiles have always stored one app-home per account
- * (`credentialProfileStorageId(engineId, ref)` keys them two-dimensionally),
- * and archive#3530 let an agent name one. This is the control that sets it.
- *
- * Only engines with an app-home channel have a credential-profile concept at
- * all — the server's `APP_HOME_ENGINES` table (`routes/connections/app-home.ts`)
- * lists exactly `claude` and `codex`. Rather than duplicate that table here
- * (a second list that eventually disagrees with the first), the control keys
- * off the server's own answer: `credential-recovery` 404s / errors for a
- * connection that has no such channel, so `data == null` means "this engine
- * has no accounts to choose between" and the control renders nothing at all.
- * An inert dropdown would be worse than its absence.
- */
+/** The saved Agent can follow the engine account or pin a profile by ref. */
 export function AgentEditorCredentialProfile({
   form,
   setForm,
@@ -26,25 +11,16 @@ export function AgentEditorCredentialProfile({
 }: Pick<AgentEditorFormProps, 'form' | 'setForm' | 'locked'>) {
   const connectionId = form.execution.agentConnectionId;
   const {
-    data: recovery,
-    isLoading,
-    isError,
-  } = useCredentialRecoveryQuery(connectionId || undefined);
+    scope,
+    recovery: { data: recovery, isLoading, isError },
+  } = useEngineRecovery(connectionId || undefined);
 
   const pinned = form.execution.credentialProfileRef ?? '';
   const profiles = recovery?.profiles ?? [];
   const connectionActiveRef = recovery?.application?.activeProfileRef;
 
-  // Independent review (Codex): loading and a failed request both produce an
-  // absent projection, and treating either as "this engine has no accounts"
-  // told a user with a VALID pin that it has no effect and to clear it. Say
-  // what is actually true instead.
-  if (isLoading || isError) {
-    // returning null for an UNPINNED agent made the
-    // control vanish while loading or after a failed request, which is
-    // indistinguishable from an engine that has no accounts at all — the same
-    // conflation this branch exists to remove, just for the other population.
-    // The user could neither pick an account nor tell why they could not.
+  // Failed reads cannot establish whether a saved profile still exists.
+  if (!scope || isLoading || isError) {
     return (
       <div className="editor-field">
         <span className="editor-label">Account</span>
@@ -61,47 +37,32 @@ export function AgentEditorCredentialProfile({
     );
   }
 
-  // No app-home channel for this engine: render nothing rather than a control
-  // that cannot mean anything.
-  if (!recovery) {
-    // A pin authored from the CLI on an engine that cannot deliver it is an
-    // authoring-time validation state, never a silent drop
-    // (agent-engine-unification.md §5). Surface it instead of hiding the field.
-    if (!pinned) return null;
+  if (!recovery && !pinned) return null;
+  const engineAccount = connectionActiveRef
+    ? `the engine's account (${connectionActiveRef})`
+    : "the engine's account";
+
+  // A missing pin still needs the picker so the owner can clear it.
+  if (!profiles.length && !pinned) {
     return (
       <div className="editor-field">
         <label className="editor-label" htmlFor="ae-credential-profile">
           Account
         </label>
-        <input
-          id="ae-credential-profile"
-          className="editor-input"
-          value={pinned}
-          readOnly
-          aria-describedby="ae-credential-profile-hint"
-        />
-        <span className="editor-hint" id="ae-credential-profile-hint">
-          This agent pins the account <strong>{pinned}</strong>, but its engine
-          has no separate accounts to apply it to, so the pin has no effect.
-          Clear it, or move the agent to an engine that supports accounts.
-        </span>
+        <output className="editor-readonly" id="ae-credential-profile">
+          Uses {engineAccount}
+        </output>
+        {recovery?.application?.capability !== 'unsupported' && (
+          <span className="editor-hint">
+            No separate accounts yet. Add them on the engine&apos;s page in
+            Customize › Engines.
+          </span>
+        )}
       </div>
     );
   }
-
-  // A ref that no longer names an enrolled profile (the profile was deleted,
-  // or the agent was authored against another engine's account). Keep it
-  // selectable so saving an unrelated edit cannot silently discard it, and say
-  // plainly that it will not resolve.
-  const pinnedIsKnown =
-    !pinned || profiles.some((profile) => profile.ref === pinned);
-
-  // With no accounts the guidance is the next action, so it stays visible;
-  // with accounts, the tooltip only explains the choice.
-  const noAccounts = profiles.length === 0;
-  const describeFallback = connectionActiveRef
-    ? `Use the engine's account (${connectionActiveRef})`
-    : "Use the engine's account";
+  const missingPin =
+    pinned && !profiles.some((profile) => profile.ref === pinned);
 
   return (
     <div className="editor-field">
@@ -109,58 +70,41 @@ export function AgentEditorCredentialProfile({
         <label className="editor-label" htmlFor="ae-credential-profile">
           Account
         </label>
-        {!noAccounts && (
-          <InfoTip label="Account">
-            Choose which account this agent runs on. Leave unset to follow the
-            connection&apos;s account.
-          </InfoTip>
-        )}
+        <InfoTip label="Account">
+          Choose which account this agent runs on. Leave unset to follow the
+          connection&apos;s account.
+        </InfoTip>
       </div>
       <Select
         id="ae-credential-profile"
         value={pinned}
         disabled={locked}
-        aria-describedby={
-          [
-            noAccounts ? 'ae-credential-profile-empty' : null,
-            !pinnedIsKnown ? 'ae-credential-profile-hint' : null,
-          ]
-            .filter(Boolean)
-            .join(' ') || undefined
-        }
-        onChange={(event) =>
+        aria-describedby={missingPin ? 'ae-credential-profile-hint' : undefined}
+        onChange={(event) => {
+          const credentialProfileRef = event.currentTarget.value || undefined;
           setForm((current) => ({
             ...current,
             execution: {
               ...current.execution,
-              // Empty selection clears the pin outright rather than persisting
-              // an empty string, so "no pin" is one representable state.
-              credentialProfileRef: event.target.value || undefined,
+              credentialProfileRef,
             },
-          }))
-        }
+          }));
+        }}
       >
-        <option value="">{describeFallback}</option>
+        <option value="">Use {engineAccount}</option>
         {profiles.map((profile) => (
           <option key={profile.ref} value={profile.ref}>
             {profile.label ? `${profile.label} (${profile.ref})` : profile.ref}
           </option>
         ))}
-        {!pinnedIsKnown && (
+        {missingPin && (
           <option value={pinned}>{pinned} (not on this engine)</option>
         )}
       </Select>
-      {noAccounts && (
-        <span className="editor-hint" id="ae-credential-profile-empty">
-          No separate accounts yet. Add them on the engine&apos;s page in
-          Customize › Engines.
-        </span>
-      )}
-      {!pinnedIsKnown && (
+      {missingPin && (
         <span className="editor-hint" id="ae-credential-profile-hint">
-          <strong>{pinned}</strong> isn't an account on this engine, so the
-          session will fail rather than run on a different account. Pick another
-          account or clear it.
+          <strong>{pinned}</strong> is unavailable on this engine. Choose the
+          engine’s account or another account before starting a chat.
         </span>
       )}
     </div>

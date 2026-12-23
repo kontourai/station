@@ -247,7 +247,7 @@ The [evidence resolver](../../scripts/qualification-evidence.mjs) can reuse a
 successful run for the same exact source from an admitted main, release or
 manual `PR: CI` workflow, within 24 hours. Historical Nightly runs that actually
 completed full qualification remain eligible; the new usability gate is not.
-It requires all twelve canonical source jobs (including three process-heavy
+It requires all fourteen canonical source jobs (including five process-heavy
 slices) to have completed successfully in
 the current run attempt, bound to the same source, plus an unexpired receipt
 artifact and a final run/attempt identity check. Trusted main and historical
@@ -350,10 +350,10 @@ command above; failed-source repair stays in its existing bounded episode.
 
 `STATION_QUALIFICATION_RUNNER_PROFILE` selects `free` (default), `expanded` or `custom`.
 Free runs at most two ordinary and one process-heavy corpus jobs concurrently;
-Expanded runs four and two. On Free the three process-heavy slices therefore
-run one after another, not side by side; each slice gets about a third of
-the files and its own 30-minute deadline. That headroom is unmeasured until
-a hosted run reports per-slice durations. Every matrix leg and canonical phase remains.
+Expanded runs four and two. On Free the five process-heavy slices therefore
+run one after another, not side by side; each slice gets about a fifth of
+the files and its own 30-minute deadline. With three slices the longest took
+25 minutes on 2026-12-22 and passed 30 the next day. Every matrix leg and canonical phase remains.
 Unknown profiles fail before fanout. Custom requires positive integer
 `STATION_QUALIFICATION_ORDINARY_SLOTS` (1–4),
 `STATION_QUALIFICATION_PROCESS_HEAVY_SLOTS` (1–2), and

@@ -918,6 +918,8 @@ export const MATCH_NUMBER_PATTERN = /^[0-9]{6}$/;
 interface DevicePairingRequestBase {
   /** Where a viewer authorized to approve this request enters the number. */
   numberEntry?: 'here' | 'passkey-page';
+  /** The approver may send `shareMachineLoad` with this delegation's approval. */
+  offersLoadSharing?: true;
   /** Receiver-owned grant category, visible before approval. */
   kind?: PairedDeviceKind;
   requestId: string;
@@ -1155,6 +1157,13 @@ export interface PairedDevice {
   viewerCanRename?: boolean;
   /** Incoming delegation grants only. Listing hint, never authorization to revoke. */
   viewerCanRevoke?: boolean;
+  /**
+   * Incoming delegation grants only: whether the owner lets that Station see
+   * how busy this machine is. Absent on an older Station.
+   */
+  sharesMachineLoad?: boolean;
+  /** Whether this reader may change that. A listing hint, never authorization. */
+  viewerCanShareLoad?: boolean;
   /**
    * #4519: device lists only. Present while a managed policy that allows no
    * remote clients keeps this unrevoked device from authenticating. It is
@@ -1532,6 +1541,12 @@ export interface StationCapabilityFlags {
    */
   portableExecutionOffers?: boolean;
   /**
+   * #6919: this build answers `GET /api/system/machine-load` for a connected
+   * Station whose owner turned sharing on, and accepts that choice when a
+   * connection is approved. It never says whether anything is shared.
+   */
+  machineLoad?: boolean;
+  /**
    * #485 receiver request-claim slice: this build understands the opt-in
    * `attemptId` field on `POST /api/orchestration/delegations` — a receiver
    * that advertises this flag durably claims an accepted portable create
@@ -1745,6 +1760,7 @@ export interface PeerStationReadiness {
     version: string;
     portableExecutionOffers?: boolean;
     delegationAttemptClaims?: boolean;
+    machineLoad?: boolean;
   };
   status: StationReadinessStatus;
   /**
