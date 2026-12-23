@@ -1,0 +1,9 @@
+{
+  "revision": "9f116a8ff453a8d540381e4bc3b12efaa197a3f7",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed the GET /api/conversations signal from the SDK inventory query through the route, bounded history read and Node timer yields. Only an already cancelled read with the exact abort reason or its timer wrapper exits with an empty 499 instead of logging an internal error. Caller access, list and read-state data, first answer and Task follow-up instructions are unchanged. Both cancellation cases reproduced the false 500 at 6fb7937b11. At 9f116a8ff4 all 168 route and history tests passed, including unrelated failures and a fresh read after cancellation. No live provider or network disconnect was exercised.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the GET /api/conversations signal from the SDK inventory query through the route, bounded history read and Node timer yields. Only an already cancelled read with the exact abort reason or its timer wrapper exits with an empty 499 instead of logging an internal error. Caller access, list and read-state data, first answer and Task follow-up instructions are unchanged. Both cancellation cases reproduced the false 500 at 6fb7937b11. At 9f116a8ff4 all 168 route and history tests passed, including unrelated failures and a fresh read after cancellation. No live provider or network disconnect was exercised.","inputs":["src-server/routes/chat/conversations.ts"]}
+  ]
+}

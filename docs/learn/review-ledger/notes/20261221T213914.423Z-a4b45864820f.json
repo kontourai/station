@@ -1,0 +1,7 @@
+{
+  "revision": "cf55d4dd48eabc6cbeaee115f97263937d18dd47",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Projects coverage entry against the manual Veritas setup case. It checks the no-CLI command and both touch targets at 320px in the existing browser suite. It does not install Veritas or follow the external link.","inputs":["tests/coding-layout-plan-panel.spec.ts"]}
+  ]
+}

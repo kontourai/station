@@ -112,8 +112,13 @@
   clip-path: inset(0);
 }
 
+/* Its own compositing layer. Without one, Android's WebView left stale
+   pixels inside the clipped layer when the keyboard shrank the dock: a copy
+   of the dock's bar painted over the transcript until something scrolled.
+   The sky stays fixed to the window, so the picture is unchanged. */
 .chat-dock__workspace > .workspace-landscape .station-sky {
   position: fixed;
+  will-change: transform;
 }
 
 .station-sky[data-scene="coast"] {

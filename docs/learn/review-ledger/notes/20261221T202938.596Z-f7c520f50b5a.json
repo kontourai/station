@@ -1,0 +1,9 @@
+{
+  "revision": "e98262cf65812eae416e5518f1fec7182c1179a7",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Checked the phone Chat actions menu and desktop This chat entry against the same delegated session. Both show the receiver and original outcome, with Copy ID fully in view. There is no change to permissions or navigation.","inputs":["tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the phone Chat actions menu and desktop This chat entry against the same delegated session. Both show the receiver and original outcome, with Copy ID fully in view. There is no change to permissions or navigation.","inputs":["tests/station-connection-chat.spec.ts"]}
+  ]
+}

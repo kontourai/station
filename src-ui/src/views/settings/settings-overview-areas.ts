@@ -16,14 +16,14 @@ const AREAS: readonly {
     setting: 'keyboard-shortcuts',
     title: 'Keyboard shortcuts',
   },
-  { setting: 'model-picker-preferences', title: 'Chat and voice' },
+  { setting: 'model-picker-preferences', title: 'Chat' },
   {
     setting: 'show-estimated-costs',
     title: 'Show estimates',
   },
   { setting: 'chat-dock-position', title: 'Chat layout' },
   { setting: 'push-notifications', title: 'Sounds', openPage: true },
-  { setting: 'speech-to-text', title: 'Voice input' },
+  { setting: 'speech-to-text', title: 'Voice' },
   {
     setting: 'default-approval-mode',
     title: 'Permissions and safety',

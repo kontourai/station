@@ -280,6 +280,7 @@ export function NeedsInputReply({
           fileAttachmentsSupported={files}
           fontSize={14}
           dockHeight={400}
+          currentModel={context?.modelId}
           canModelSelect={false}
           availableModels={[]}
           modelQuery={null}
@@ -306,7 +307,6 @@ export function NeedsInputReply({
           onModelSelect={() => {}}
           onModelReset={() => {}}
           onModelClose={() => {}}
-          onModelOpen={() => {}}
           onModelRuntimeOptionChange={() => {}}
           onApprovalModeChange={() => {}}
           onCommandSelect={async () => {}}
@@ -316,7 +316,7 @@ export function NeedsInputReply({
           updateFromInput={setText}
           closeAll={() => {}}
           submitAction={{
-            label: 'Send answer',
+            label: mutation.isPending ? 'Sending…' : 'Send answer',
             placeholder: 'Answer this request',
           }}
         />
@@ -329,11 +329,8 @@ export function NeedsInputReply({
             : 'Review this answer, then send again.'}
         </p>
       )}
-      {attempt && !sent && (
-        <Button
-          onClick={submit}
-          disabled={!context || changed || mutation.isPending}
-        >
+      {attempt && mutation.isError && (
+        <Button onClick={submit} disabled={!context || changed}>
           Retry same answer
         </Button>
       )}

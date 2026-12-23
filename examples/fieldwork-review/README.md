@@ -68,6 +68,10 @@ its normal export event on success. An unreadable output is shown as a failed
 check. The public facade does not classify an unfinished review separately
 from other export failures.
 
+A review saved in a storage format newer than this Fieldwork reads, for example
+after Station is rolled back, is refused with 409 and asks the reader to update
+Station. The saved files are not changed. Other failures stay a generic 500.
+
 The run list is keyed to the API base and project. The output check also
 includes the run ID. A change of API base remounts the project view. See the
 transport limits above for remote Stations.

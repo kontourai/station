@@ -9,8 +9,12 @@
 .flow-run-console {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  container: flow-console / inline-size;
+  overflow-wrap: anywhere;
+  background: var(--k-panel);
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 .flow-run-console--empty {
@@ -72,16 +76,17 @@
 .flow-run-console__run-id {
   font-family: var(--k-font-mono);
   font-size: var(--k-text-sm);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .flow-run-console__run-meta {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--k-space-2);
   font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 .flow-run-console__status {
@@ -93,28 +98,6 @@
   min-width: 0;
   overflow-y: auto;
   padding: var(--k-space-4);
-}
-
-/* A phone has no room for the run list beside the detail: the list sits above
-   it and the console scrolls as one page, so the detail is never a squeezed
-   region that scrolls without a control to reach it by keyboard. */
-@media (max-width: 768px) {
-  .flow-run-console {
-    flex-direction: column;
-    overflow-y: auto;
-  }
-
-  .flow-run-console__sidebar {
-    width: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--k-line);
-    overflow-y: visible;
-  }
-
-  .flow-run-console__detail {
-    flex: none;
-    overflow-y: visible;
-  }
 }
 
 .flow-run-console__detail-body {
@@ -135,7 +118,7 @@
   font-family: var(--k-font-mono);
   font-size: var(--k-text-lg);
   color: var(--k-text);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .flow-run-console__detail-sub {
@@ -143,9 +126,9 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--k-space-1);
+  gap: var(--k-space-1) var(--k-space-3);
   font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 .flow-run-console__next-action {
@@ -206,6 +189,7 @@
 }
 
 .flow-run-console__evidence-row {
+  flex-wrap: wrap;
   display: flex;
   justify-content: space-between;
   gap: var(--k-space-3);
@@ -215,12 +199,12 @@
 .flow-run-console__evidence-claim {
   font-family: var(--k-font-mono);
   color: var(--k-text);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .flow-run-console__evidence-meta {
   font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 .flow-run-console__hint {
@@ -236,10 +220,44 @@
   padding: 0;
 }
 
-.flow-run-console__error {
-  margin: 0;
-  font-size: var(--k-text-sm);
-  color: var(--k-negative);
+.flow-run-console .flow-gate-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-2);
+}
+
+.flow-run-console .flow-gate-card__actions + .flow-gate-card__meta {
+  margin-top: var(--k-space-2);
+}
+
+.flow-run-console .flow-gate-card__copy-btn {
+  min-height: 44px;
+  flex-shrink: 0;
+}
+
+.flow-run-console .flow-gate-card__header {
+  flex-wrap: wrap;
+}
+
+/* Narrow panes, including phones, use one scroll region. The empty detail
+   has no keyboard control of its own. */
+@container flow-console (max-width: 768px) {
+  .flow-run-console__sidebar,
+  .flow-run-console__detail {
+    flex: 0 0 100%;
+    overflow-y: visible;
+  }
+
+  .flow-run-console__sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--k-line);
+  }
+
+  .flow-run-console__detail {
+    padding: var(--k-space-3);
+  }
 }
 
 /* Run-detail loading (archive#2651): canonical Skeleton lines inside the

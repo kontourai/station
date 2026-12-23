@@ -1,0 +1,7 @@
+{
+  "revision": "af741a6044a9e4b9098d11f1359267dde5b4a638",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed transcript reading position, held tool rows and pending follow-ups against TranscriptVirtualizer. Row measurement stays synchronous while React batches the visible range update. The documented hold and return behavior still applies. A 30-turn Chromium reproduction kept the same row at both widths, including after queueing a follow-up. The four WebKit Work layouts passed. This evidence covers browser fixtures only.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/TranscriptVirtualizer.tsx"]}
+  ]
+}

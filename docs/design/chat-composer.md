@@ -14,6 +14,19 @@
 > This is the contract for the chat composer/dock and for the principle it
 > enforces. Revise this doc — not just the code — when direction changes.
 
+## Suggested next prompt
+
+When [Suggest next prompt](../user/settings.md) is on, an idle, writable
+chat can show one follow-up from the latest completed reply. A sparkle and
+muted text distinguish it from a draft. Keep the whole prompt readable,
+including on phones. Tapping the text or pressing Tab or Right Arrow in
+the empty field puts it in the focused draft. The usual send arrow sends
+the visible prompt in one tap. Esc or the close button dismisses it for
+that turn. Suggestions yield to typed text, attachments and quoted context.
+A suggestion must read as the person's own message. When a reply's next step is
+in the assistant's voice ("I can add a test"), show the engine's prediction
+instead, or nothing.
+
 ## Agent & model in the composer toolbar
 
 On phones, replies put draft actions in `+` and keep the Agent mark beside
@@ -21,8 +34,8 @@ the draft. `+` stays the only leading control while a chat opens or resolves.
 Then it offers Attach, Saved drafts and Clear message only, because the
 conversation's own actions are not yet available. The bar sits inset from the
 screen's side edges but not its bottom, so above the keyboard the draft keeps
-its two-line floor. An empty draft shows Mic; typing replaces it with Send, and no
-empty Send slot remains. Hints stay to one line (**Type a message…**,
+its two-line floor. An empty draft shows Mic. Typing or showing a suggested prompt replaces
+it with Send. No empty Send slot remains. Hints stay to one line (**Type a message…**,
 **Start typing…**, **Draft a follow-up…**), so the empty bar keeps one height as
 the hint changes. The field grows as text wraps and scrolls internally once it reaches
 30% of the available height, bounded between 88px and 160px. During a turn,
@@ -259,11 +272,10 @@ current phone screen, with its paperclip, mic, Agent & model picker and
 | Project page | ![Baseline Project page](../learn/media/project-start-before.png) | ![Project start composer](../learn/media/project-start-after.png) |
 
 The three historical frames record #3490's redesign at the revisions in the
-media manifest. They predate the current Project identity marks, run locations,
-Agent grouping and Agent & model overrides. Today, Project Overview offers
-**Chat** and **Task** above the shared composer. Choosing either moves focus
-to the prompt. If the empty Project finishes loading while you’re navigating
-the sidebar, focus stays in the sidebar.
+media manifest. Later Project identity marks, server run-location updates, Agent
+grouping and Agent & model overrides are not pictured in them; they are not captures or visual qualification of the current
+composer. The Project page no longer mounts a start composer, so its After
+frame has no current counterpart.
 The **⋯** they show held only **Use a visual skill**. Home still offers it;
 New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
 `prompt-links` is on.
@@ -608,14 +620,12 @@ the switch, the choice shows the reason.
 New chat and the handoff dialog use the existing model picker. Handoff runtime
 settings stay with the exact request when a lost response requires a safe retry.
 On an engine override, **Use Agent defaults** returns to the authored engine and
-model through that handoff when the switch is open. Whenever it is not, the
-picker's reset is disabled with the reason (the open resolution's refusal reads
-"This conversation can’t change its engine right now."). The composer's reset
-chip is not shown when the open resolution denies changes. While the reset is
+model through that handoff when the switch is open. The reset is in the picker
+only; the composer has no reset control of its own. The picker leaves it out
+when the open resolution denies changes. While the reset is
 temporarily blocked (a turn running, or queued or offline messages unresolved,
-still being checked or with their state unavailable) the chip stays in place,
-disabled, with the reason as its accessible description, and the picker states
-the reason as text, so the row does not shift each turn. It never falls
+still being checked or with their state unavailable) it stays in the picker,
+disabled, with the reason as text. It never falls
 back to a model-only reset that would leave the engine override in place. In a
 new-start
 picker, resetting also clears an explicit Station choice, restoring configured
@@ -691,7 +701,12 @@ composer share one **Open task** action. It opens the sender’s Activity
 record for a peer and the local child Session for a local run. If a remote
 dispatch returns no sender record, the confirmation has no link. With
 Paired Station chats off, a peer record shows read-only task output through
-the sender’s authorized events API. **Connect a Station for this task** keeps the
+the sender’s authorized events API. With the preview on, Chat checks the
+receiver’s conversation and the current connection before offering a reply.
+The composer sends through that connection and lets you draft while a turn
+is running. Reply access alone grants neither Stop nor approval controls.
+
+**Connect a Station for this task** keeps the
 task draft, chosen Station and Project resource while setup opens; returning
 refreshes discovery and still requires an explicit **Run task** action.
 Editing the task message updates the originating draft, so Cancel retains
@@ -1577,8 +1592,10 @@ without the directory retain the explicitly labelled loaded-window map.
 
 - **Turn rail.** A 16px gutter over the transcript's right edge, inside its
   scrollbar, with one tick per indexed turn placed by its ordinal position. The loaded
-  fallback places ticks by their positions among transcript rows. The rows on screen are drawn as a band, and their turns' ticks are
-  highlighted; both are written from the scroll handler, once per frame. At rest
+  fallback places ticks by their positions among transcript rows. A band marks
+  the visible rows and highlights their turns. Scrolling and mounting a new
+  range of rows schedule the same measurement once per frame, so a jump to
+  an unmounted turn updates the map when its rows appear. At rest
   the ticks are faint, so a long chat's packed ticks do not read as a dashed
   bar; pointing at or focusing the rail brings them up, and the current turn
   and marked turns stay at full strength. Hover
@@ -1871,8 +1888,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   Model does not stretch into unused space. Both composers share the horizontal
   selector rail. Selectors keep an 88px minimum (112px for Model or with an icon).
   The rail scrolls instead of wrapping, its trailing edge faded until scrolled
-  to the end. A model caption with an Agent-move hint keeps 144px so the hint
-  remains visible.
+  to the end.
 - On an ACP engine the approval control says who decides which actions ask
   (#3290). OpenCode, whose rules Station sets at launch, offers Station's
   approval modes, with OpenCode-specific descriptions. Its Default says
@@ -2161,9 +2177,12 @@ simple per-device preference rather than claiming to detect an attached keyboard
   started on another Station takes text only, so Start with files attached
   refuses that and says why. Each composer owns its own dictation: a transcript goes only to
   the composer whose mic started it, and a composer that closes stops its
-  dictation and takes the transcript with it. An unavailable mic stays focusable;
-  tapping or activating it opens its reason, including when the composer cannot
-  accept dictation.
+  dictation and takes the transcript with it. Opening another chat in the same
+  composer does the same. Until someone has chosen who hears them, or when the
+  chosen service cannot be used, the mic opens **Set up dictation**, which
+  names the recipient and records only after **Record**. A mic that setup
+  cannot help stays focusable; tapping or activating it opens its reason,
+  including when the composer cannot accept dictation.
   With the Station Voice preview, Talk in an existing writable host chat
   sends a separate speech turn through the same composer controller and
   binds playback to the accepted provider turn. A draft does not block it:
@@ -2174,7 +2193,8 @@ simple per-device preference rather than claiming to detect an attached keyboard
   queued message has no turn of its own to read a reply from.
   A phone composer folds Talk behind the mic: the mic opens a Voice menu
   whose rows name and describe Dictate and Talk with the agent, and a
-  capture in progress keeps the one-tap stop. A row that cannot run says
+  capture in progress keeps the one-tap stop in the same place, with
+  **Discard recording** beside it. Typing does not hide either. A row that cannot run says
   why; when neither can, the mic is unavailable and gives the one reason.
   Wider composers keep Talk, a speech bubble with sound waves, beside a mic
   that only dictates. A recording
@@ -2321,9 +2341,9 @@ handoffs and Discard undo keep it. A draft holds up to 16. A chip opens the
 passage in context, an optional comment (up to 2,000 characters; with the
 preview on) and **Go to source**; the chip's own × removes it. Removing an anchor removes the
 space its insert added. Citing focuses the composer with the caret after the
-marker, so the person types on; in a phone browser and the Android app that
-raises the keyboard, while the iOS app's keyboard waits for a tap on the
-composer ([native capabilities](native-capabilities.md)). With a
+marker, so the person types on; on a phone that raises the keyboard (the
+native apps each need a shell hook for it; see
+[native capabilities](native-capabilities.md)). With a
 mouse and the preview on, it also opens the editor. Drafts saved with
 v1 answer quotes reload as anchored citations.
 
