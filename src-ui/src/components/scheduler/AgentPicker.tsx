@@ -17,14 +17,24 @@ import {
   schedulerAgentOptions,
   schedulerAgentRunnability,
 } from './schedulerAgentOptions';
+import '../../views/ScheduleView.css';
+import '../ChoiceMenu.css';
 
 export function AgentPicker({
   value,
   onChange,
   catalogErrorId,
   anyEngine = false,
+  id,
+  label,
+  allowUnavailable = false,
 }: {
   value: string;
+  /** The form field that names this choice; its label points at `id`. */
+  id?: string;
+  label?: string;
+  /** The choice records who did the work, so the Agent need not run now. */
+  allowUnavailable?: boolean;
   /** Offer every engine: the automation runs in a chat, not on Station's engine. */
   anyEngine?: boolean;
   onChange: (slug: string) => void;
@@ -101,15 +111,18 @@ export function AgentPicker({
         // `choice-trigger` is #1546's shared picker vocabulary. This render
         // path is newer than that change, so the merge could not carry the
         // class onto it — every trigger in this picker wears it.
-        className="choice-trigger agent-picker__trigger"
+        id={id}
+        className={`choice-trigger agent-picker__trigger${label ? ' choice-trigger--field' : ''}`}
         disabled
         // #1536 R5: "Agent unavailable" overclaimed — no Agent has been found
         // unavailable; the CATALOG did not load, which is a different fact and
         // the one the host's message explains. Pointing at that message rather
         // than restating it keeps one account of the failure.
-        aria-label="Agent catalog unavailable"
+        aria-label={label ? `${label}, ${value}` : 'Agent catalog unavailable'}
         {...(catalogErrorId ? { 'aria-describedby': catalogErrorId } : {})}
-      />
+      >
+        {label && <span className="agent-picker__trigger-name">{value}</span>}
+      </button>
     );
   }
 
@@ -142,9 +155,15 @@ export function AgentPicker({
     <>
       <button
         type="button"
+        id={id}
         ref={triggerRef}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={
+          label && `${label}, ${selected?.name ?? (value || 'Select agent…')}`
+        }
         onClick={() => setOpen(!open)}
-        className="choice-trigger agent-picker__trigger"
+        className={`choice-trigger agent-picker__trigger${label ? ' choice-trigger--field' : ''}`}
       >
         {selected && <AgentIcon agent={selected} size="small" />}
         <span className="agent-picker__trigger-name">
@@ -162,7 +181,7 @@ export function AgentPicker({
       {open && (
         <ResponsiveDialogSurface
           layer="popover"
-          ariaLabel="Choose scheduled Agent"
+          ariaLabel={label ?? 'Choose scheduled Agent'}
           onClose={() => setOpen(false)}
           historyMode="entry"
           anchorRef={triggerRef}
@@ -175,7 +194,7 @@ export function AgentPicker({
           panelClassName="composer-popover-panel agent-picker__dropdown"
         >
           <ResponsiveDialogHeader
-            title="Agent"
+            title={label ?? 'Agent'}
             closeLabel="Close Agent picker"
             onClose={() => setOpen(false)}
           />
@@ -198,7 +217,8 @@ export function AgentPicker({
               <button
                 type="button"
                 key={a.slug}
-                disabled={!runnability.runnable}
+                disabled={!allowUnavailable && !runnability.runnable}
+                aria-current={a.slug === value || undefined}
                 onClick={() => select(a.slug)}
                 className={`agent-picker__option ${a.slug === value ? 'agent-picker__option--selected' : ''}`}
               >

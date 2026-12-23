@@ -199,6 +199,8 @@ export function ActionOverflowMenu({
   triggerText,
   triggerGlyph,
   triggerVariant = 'secondary',
+  triggerProps,
+  matchTriggerWidth = false,
   reserveGlyphColumn = false,
   closeWhen,
   onOpenChange,
@@ -261,6 +263,13 @@ export function ActionOverflowMenu({
   triggerText?: React.ReactNode;
   triggerGlyph?: React.ReactNode;
   triggerVariant?: 'primary' | 'secondary';
+  /** A form field's label target, and keys a choice opens on. */
+  triggerProps?: Pick<
+    React.ComponentPropsWithoutRef<'button'>,
+    'id' | 'onKeyDown'
+  >;
+  /** Open at least as wide as the trigger, as a form field's list does. */
+  matchTriggerWidth?: boolean;
   /**
    * Keep the 16px glyph slot on every row even when no row has a glyph. The
    * dock passes this: its menu sits beside the header's menus, and the slot
@@ -366,6 +375,7 @@ export function ActionOverflowMenu({
     const trigger = ownRef.current;
     if (!menu || !trigger) return;
     const anchor = trigger.getBoundingClientRect();
+    if (matchTriggerWidth) menu.style.minWidth = `${anchor.width}px`;
     const box = menu.getBoundingClientRect();
     // jsdom lays nothing out; keep the press-time position rather than
     // "correcting" it from a 0x0 box.
@@ -404,6 +414,7 @@ export function ActionOverflowMenu({
           top: `${anchor.bottom + MENU_GAP_PX}px`,
           maxHeight: `${Math.max(roomBelow, MENU_ROW_PX)}px`,
         };
+    if (matchTriggerWidth) next.minWidth = anchor.width;
     let start = inset('left') + VIEWPORT_GUTTER_PX;
     let end = window.innerWidth - inset('right') - VIEWPORT_GUTTER_PX;
     if (fold?.posture === 'folded' && fold.axis === 'vertical') {
@@ -428,7 +439,7 @@ export function ActionOverflowMenu({
     setPosition((current) =>
       JSON.stringify(current) === JSON.stringify(next) ? current : next,
     );
-  }, []);
+  }, [matchTriggerWidth]);
 
   /**
    * Rows come and go under an open menu (a card takes some, another chat
@@ -749,6 +760,7 @@ export function ActionOverflowMenu({
   return (
     <>
       <button
+        {...triggerProps}
         ref={setTrigger}
         type="button"
         className={`${triggerClassName ?? (triggerText && triggerVariant === 'primary' ? '' : 'action-overflow__trigger')} ${triggerText ? `button button--${triggerVariant} button--small action-overflow__trigger--labelled action-overflow__trigger--${triggerVariant}` : ''}${open ? ' is-active' : ''}`}
