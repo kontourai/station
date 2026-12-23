@@ -260,6 +260,13 @@ workspace. A full phone dock leaves those rows visible. On a short touch
 screen, the open dock covers the toolbar and can use the rows' space while
 the keyboard is open. See [offline reading](../design/offline-outbound-queue.md).
 
+An open Project room gives up the height of any row that appears above it and
+takes it back when the row leaves, so its message box stays whole above the
+dock. Opening, dragging or closing the dock does not resize the room. A page
+that places itself by measuring its own position uses `watchSpaceAbove` in
+[`space-above.ts`](../../src-ui/src/lib/space-above.ts): it reports rows above
+the page and never the dock.
+
 The top edge of a phone dock is a grab band: a solid full-width strip
 (`--dock-grip-band`, 8px) with the grip centred in it, there at every size, at
 rest and during a drag, and tinted with the brand colour while dragged or
@@ -386,6 +393,12 @@ against, where it was. The chat dock follows the visible area through
 behind it stay on screen above the dock instead of scrolling off and leaving a
 blank band. The value is 0 wherever the visible area starts at the layout
 viewport's top.
+While the value is above 0 the document element also carries
+`data-viewport-moved`: `keyboard`, or `zoom` when the reader pinched in and
+panned. The toolbar is then solid, because page content passes under it. For
+`keyboard`, a page that is a chat moves down by the same distance, so its header
+stays under the toolbar and its transcript gives up the height. The single-pane
+page is the exception: its chat scrolls and is taller than the screen.
 [useSoftKeyboardTarget](../../src-ui/src/hooks/useSoftKeyboardTarget.ts) derives
 an open software keyboard from a focused text entry plus a keyboard-sized
 inset; the collapsed phone dock bar hides while it types into another surface.
@@ -449,10 +462,72 @@ compact inventory restores focus to the **This chat** chip, then to the card's
 ### Coding tools on phones
 
 The Coding workbench uses the shared mobile predicate to replace the desktop
-rail with a header tool picker; on the Chat page it leads the chat's own mobile
-header rather than adding a bar above it. Its Tools Dialog lists the current host's panes
-with labels and counts; the same navigation owner selects them. The tool gets
-the full workbench width. See [mobile tool navigation](../design/placement.md#mobile-tool-navigation-2026-10-27).
+rail with a tool picker. The picker is the leading control of the one header
+row on every pane: the chat's own header on the Chat page (its Chats list, an
+open chat and a new chat alike) and the workbench bar on a tool. It is the same
+52 by 44px box in the same place on each: the pane's glyph and a caret, quiet
+like the controls beside it, with the pane in its accessible name (**Switch
+tool, current: Files**). On a tool, Back follows it, then the pane's name as
+the row's heading, then the pane's own controls. Back returns to Chat, or to
+Files from a File preview. No pane's header is without the picker.
+
+The picker opens the shared Dialog as a sheet titled **Tools**: one column of
+the shared sheet rows, the pane on screen marked, a changed-file count at the
+Diff row's end, then **Add tool** and the Browser address field. The same
+navigation owner selects a pane as the desktop rail's. The tool gets the full
+workbench width. See [the Coding header family](../design/placement.md#coding-header-family-2026-12-18).
+
+### Coding header family
+
+Every pane of the Coding workbench has one head row, drawn by the workbench:
+its bar when a pane is the page, the side panel's head beside Chat and the
+lower panel's over the Terminal. A pane draws no title row of its own there.
+It puts its controls into the head's two slots through
+[`PaneHeadSlots`](../../src-ui/src/workspace-panes/PaneHeadSlots.tsx): a
+strip after the name (the Terminal's tabs, a File preview's File and Changes
+toggle, the Diff's counts) and actions before the trailing corner. The leading
+slot is the row's free space whether or not a pane fills it, so the actions
+and the close stay in the trailing corner on every pane and while a pane's
+content is still loading. When the row is short the name gives first, to an
+ellipsis, then the strip scrolls; the actions keep their size.
+
+The row is the Chat header's own
+([ChatWorkspaceHeader.css](../../src-ui/src/components/chat-dock/ChatWorkspaceHeader.css)):
+44px with an 8px gutter and 4px between controls, a strong title in that
+header's own type (14px on a computer), and the shared `IconButton` at 28px
+with a 16px glyph. On a phone or any touch screen each action is 44px, and a
+phone's glyphs are that header's 14px. With the Chat workspace preview on, the
+bar above Chat keeps its breadcrumb for assistive technology and gives its row
+back, so Chat's header and a panel's head start on one line. On a phone the
+workbench also takes back the room the chat header leaves for the dock's grab
+band, which the centre does not draw.
+
+The Diff pane's rows under its head are this row too: the git row (the
+Changes and Pull requests switch, the branch, Push) and the bar of the Pull
+requests list and of a review. They take the gutter, the gap, the type and the
+control and glyph sizes above, including 44px controls on a phone or touch
+screen in the workbench. A Diff pane placed in another layout keeps 28px
+git-row controls with 44px hit areas, and its Pull requests bars draw their
+icons as 44px boxes side by side. When the branch moves below the switch on a
+phone, each line of the git row is 44px, so no hit area reaches past the
+pane. The Pull requests list and a review, bar included, read in one centred
+60rem column; a narrower pane keeps a 16px gutter for their text, and the bar
+reaches out to the head's 8px.
+
+A phone's head has room for the picker, Back, the name and one or two
+controls. The slots say so (`compact`): the Diff folds its four tools behind
+one **⋯**, and a File preview moves **Copy path** into its **⋯**. Those menus
+are sheets there, with the host's own rows (**Pop out**, **Remove pane**)
+merged in, so a head never has two **⋯**.
+
+[coding-header-family.browser.test.tsx](../../src-ui/src/__tests__/coding-header-family.browser.test.tsx)
+mounts the workbench, the chat headers and the Terminal's strip in Chromium at
+390px and 1440px in both themes and measures the rows. The Files, Diff, File
+preview and Browser panes are stand-ins that fill the slots as those panes
+do, so it does not cover their own head code.
+[conversation-pull-request-links.spec.ts](../../tests/conversation-pull-request-links.spec.ts)
+mounts the real Diff pane body inside the workbench's root and measures its
+git row and Pull requests bar at both widths.
 
 A tool can use [ToolControls](../../src-ui/src/components/ToolControls.tsx) for
 contextual controls that float within its own scrolling region. Render them
@@ -583,7 +658,8 @@ something; Connections is the first adopter.
 
 The mobile chat header keeps the conversation title on one line with the
 assistant beneath it. Coding omits the repeated conversation crumb on its chat
-page; pane drill-ins retain the return-to-chat crumb. Conversation switching remains directly
+page; a pane keeps the way back to the chat, the breadcrumb on a computer and
+Back on a phone. Conversation switching remains directly
 reachable. Choose the Project in the new-chat composer; the active conversation
 keeps its original Project. A phone browser retries an unavailable Station without reloading, and
 rechecks on foreground or network return. A refused credential waits for explicit
@@ -859,8 +935,10 @@ Legacy built-in Coding links open Chat. A Project layout that declares
 suspends the dock’s Chat controller. On a phone, the tool picker opens a
 declared pane in place of Chat. On wide screens, opening a file from Files
 shows its preview beside Chat. **Back to Files** returns to the file tree
-without adding a browser history entry. Check keyboard fitting on a real
-phone as well as in the browser emulator.
+without adding a browser history entry. The workbench's chat header does not
+repeat the app toolbar’s navigation and Station controls, and has no size
+control: a layout's centre is not a dock, so there is nothing to size. Check
+keyboard fitting on a real phone as well as in the browser emulator.
 
 ### Phone chat shell
 
@@ -884,6 +962,10 @@ In Chats, the down arrow collapses the dock. In chat, Back returns to Chats
 or, when reading a subagent, to its parent. Back wears one mark about the chats
 behind the one on screen: a green dot while any of them is working, and the
 number with unread replies. The same facts are its description.
+The first time a chat opens, its title, the line under it and Back show while the
+rest of the bar loads
+([`PendingMobileHeader`](../../src-ui/src/components/chat-dock/PendingMobileHeader.tsx)).
+The controls' space is kept, so nothing moves when they arrive.
 
 Chats floats **New chat** above the list. At narrow widths the Chats menu also
 holds Search and Filter. Filters combine Station, Project and status. Hold a conversation or

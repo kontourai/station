@@ -123,7 +123,7 @@
 .commit-result {
   position: absolute;
   z-index: var(--layer-sticky);
-  inset-inline: var(--k-space-3);
+  inset-inline: var(--k-space-2);
   bottom: var(--k-space-2);
   height: 0;
 }

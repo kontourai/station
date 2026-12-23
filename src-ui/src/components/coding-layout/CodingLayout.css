@@ -140,6 +140,8 @@
 }
 
 .coding-layout__terminal-tab-close {
+  display: inline-grid;
+  place-items: center;
   background: none;
   border: none;
   color: var(--text-secondary);
@@ -161,64 +163,11 @@
   background: var(--bg-hover);
 }
 
-.coding-layout__terminal-tab-add {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--st-prose);
-  padding: 0 8px;
-  height: 32px;
-}
-
-.coding-layout__terminal-tab-add:hover {
-  color: var(--text-primary);
-}
-
 .coding-layout__terminal-empty {
   display: flex;
   align-items: center;
   justify-content: center;
   height: 100%;
-}
-
-.coding-layout__terminal-empty-content {
-  /* A token, not a grey that fails contrast on the dark terminal ground. */
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-secondary);
-}
-
-.coding-layout__terminal-empty-icon {
-  /* The prompt glyph is the one thing here that is the terminal's own. */
-  font-size: var(--st-title);
-  font-family: var(--font-mono);
-  opacity: 0.4;
-}
-
-.coding-layout__terminal-empty p {
-  margin: 0;
-  font-size: var(--st-body);
-}
-
-.coding-layout__terminal-empty button {
-  background: none;
-  border: 1px solid var(--border-primary);
-  color: var(--text-secondary);
-  padding: 8px 16px;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--st-body);
-}
-
-.coding-layout__terminal-empty button:hover {
-  color: var(--text-primary);
-  border-color: var(--accent-primary);
 }
 
 .coding-layout__terminal-tab-rename {
@@ -350,13 +299,8 @@
     font-size: var(--st-body);
   }
 
-  .coding-layout__terminal-tab-add {
-    min-width: 44px;
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--st-body);
+  .coding-layout__terminal-bar {
+    --icon-button-size: 44px;
   }
 
   .coding-layout__terminal-toggle,
@@ -377,13 +321,8 @@
     font-size: max(var(--st-field-floor), var(--st-heading)) !important;
   }
 
-  .coding-layout__terminal-empty button,
   .coding-layout .branch-toolbar button {
     min-height: 44px;
-  }
-
-  .coding-layout__terminal-empty button {
-    font-size: var(--st-body);
   }
 
   .coding-layout__new-terminal-option {

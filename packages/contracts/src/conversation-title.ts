@@ -126,3 +126,35 @@ export function automationRunPromptName(
     : undefined;
   return name || undefined;
 }
+
+const TASK_REVIEW_PREAMBLE =
+  /^\s*\[Station\] Review comments on the Task "([^"\r\n]{1,200})"/;
+/** Room for the kind after the Task's name, within every title bound. */
+const TASK_REVIEW_NAME_CHARS = 48;
+
+/** The first line of a review sent to a Task's lead. It names the chat too. */
+export function taskReviewPromptOpening(taskTitle: string): string {
+  const name = taskTitle.replace(/\s+/g, ' ').replaceAll('"', "'").trim();
+  const chars = Array.from(name || 'Untitled');
+  const bounded =
+    chars.length <= TASK_REVIEW_NAME_CHARS
+      ? chars.join('')
+      : `${chars
+          .slice(0, TASK_REVIEW_NAME_CHARS - 1)
+          .join('')
+          .trimEnd()}\u2026`;
+  return `[Station] Review comments on the Task "${bounded}".`;
+}
+
+/**
+ * The name for a chat whose first message Station framed: an Automation run's,
+ * or review comments sent to a Task's lead. Undefined for any other message.
+ */
+export function stationPromptName(
+  text: string | undefined,
+): string | undefined {
+  const task = text ? TASK_REVIEW_PREAMBLE.exec(text)?.[1]?.trim() : undefined;
+  return task
+    ? `${task} \u00b7 review comments`
+    : automationRunPromptName(text);
+}

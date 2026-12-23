@@ -159,6 +159,18 @@ describe('#3157 Claude usage-limit stop', () => {
     return { projection, dispatch };
   }
 
+  test('the limit text is not a model that answered', () => {
+    const record = claudeRecord('thread-limited-model');
+    const reply = structuredClone(RATE_LIMIT_REPLY) as unknown as {
+      message: { model: string };
+      error?: string;
+    };
+    reply.message.model = 'claude-opus-5-6';
+    delete reply.error;
+    drive(record, [reply as unknown as SDKMessage, RATE_LIMIT_REPLY]);
+    expect(record.lastReportedModel).toBe('claude-opus-5-6');
+  });
+
   test('carries the rejected window reset into the failure and arms a wait until it', async () => {
     const record = claudeRecord('thread-limited');
     const events = drive(record, [
