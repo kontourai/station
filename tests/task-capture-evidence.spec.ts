@@ -140,6 +140,7 @@ test.describe
       const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
         cwd: repository,
         encoding: 'utf8',
+        windowsHide: true,
       }).trim();
       await createProject(page, 'pricing-app', repository);
       const taskId = await createTaskFromProject(
