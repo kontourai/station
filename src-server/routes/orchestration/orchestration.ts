@@ -3391,6 +3391,27 @@ export function createOrchestrationRoutes(
     );
   };
 
+  /** The refusal of a send to a chat that a failed engine start blocks. */
+  const startHeldRefusal = async (
+    c: Context,
+    conversationId: unknown,
+    failure = '',
+  ): Promise<Response | undefined> =>
+    typeof conversationId === 'string' &&
+    (await orchestrationService.chatStartIsHeld?.(
+      conversationId,
+      readAuthorityFor(c),
+    ))
+      ? c.json(
+          {
+            success: false,
+            code: SESSION_START_HELD_CODE,
+            error: sessionStartHeldMessage(failure),
+          },
+          409,
+        )
+      : undefined;
+
   /**
    * #3568: a key the inbox is starting in this process now, from before its
    * start begins until it answers, including past its deadline (`inFlight`).
@@ -4051,21 +4072,28 @@ export function createOrchestrationRoutes(
           );
       }
       if (
-        startAgain &&
         body.conversationId &&
-        resolvedTarget.environment.kind === 'current' &&
-        personCredentialRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c))
-      )
-        await orchestrationService.startChatAgain(
-          body.conversationId,
-          readAuthorityFor(c),
-          {
-            actorId: principal?.id ?? userId,
-            clientOrigin: JSON.stringify(
-              resolveClientOriginForRequest(c.req.raw),
-            ),
-          },
-        );
+        resolvedTarget.environment.kind === 'current'
+      ) {
+        if (
+          startAgain &&
+          personCredentialRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c))
+        )
+          await orchestrationService.startChatAgain(
+            body.conversationId,
+            readAuthorityFor(c),
+            {
+              actorId: principal?.id ?? userId,
+              clientOrigin: JSON.stringify(
+                resolveClientOriginForRequest(c.req.raw),
+              ),
+            },
+          );
+        // Before the inbox: behind waiting messages this one would wait too,
+        // and nobody would learn that the chat needs starting again.
+        const heldStart = await startHeldRefusal(c, body.conversationId);
+        if (heldStart) return heldStart;
+      }
       // #3568: a follow-up to a busy conversation waits in its inbox rather
       // than being refused. Only for a caller that may read the conversation,
       // whose body names exactly the binding the inbox will continue through,
@@ -4385,24 +4413,14 @@ export function createOrchestrationRoutes(
         startCode === SESSION_START_HELD_CODE ||
         startCode === SESSION_START_INDETERMINATE_CODE
       ) {
-        const conversationId = getBody(c).conversationId;
         // Said at once, not only on the next send: the start that just failed
         // now blocks this chat, and was never given the message.
-        if (
-          typeof conversationId === 'string' &&
-          (await orchestrationService.chatStartIsHeld(
-            conversationId,
-            readAuthorityFor(c),
-          ))
-        )
-          return c.json(
-            {
-              success: false,
-              code: SESSION_START_HELD_CODE,
-              error: sessionStartHeldMessage(errorMessage(error)),
-            },
-            409,
-          );
+        const heldStart = await startHeldRefusal(
+          c,
+          getBody(c).conversationId,
+          errorMessage(error),
+        );
+        if (heldStart) return heldStart;
       }
       const busyCode = errorCode(error);
       if (busyCode && INBOX_BUSY_REFUSAL_CODES.has(busyCode)) {

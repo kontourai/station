@@ -3126,7 +3126,7 @@ export class AcpAdapter implements ProviderAdapterShape {
             }`,
             ENGINE_SIGN_IN_REQUIRED_CODE,
           )
-        : closedBeforeStart && lastStderrLine
+        : closedBeforeStart
           ? new Error(
               redactSecrets(
                 engineFacingProbeMessage(caught, config, lastStderrLine),

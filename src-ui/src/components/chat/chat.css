@@ -219,6 +219,13 @@
   margin-top: var(--k-space-3);
 }
 
+.ephemeral-message__action-note {
+  display: block;
+  margin-top: var(--k-space-1);
+  color: var(--text-muted);
+  font-size: var(--k-text-sm);
+}
+
 .ephemeral-message.removing {
   opacity: 0;
   transform: scale(0.95) translateY(-10px);

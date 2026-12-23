@@ -2685,7 +2685,10 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(notice?.content).toContain('Kiro is not installed.');
     expect(notice?.content).toContain('Your message wasn’t sent.');
     expect(notice?.content).toContain('back in the composer');
-    expect(notice?.action?.label).toBe('Start again');
+    expect(notice?.action).toMatchObject({
+      label: 'Start again',
+      note: 'Continues from this chat’s history',
+    });
     expect(blocked?.input).toBe('continue');
     expect(blocked?.status).not.toBe('error');
     const first = sendExecutionMessageMock.mock.calls.at(-1)![1];

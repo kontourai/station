@@ -321,6 +321,8 @@ export type EphemeralMessage = ChatMessage & {
   action?: {
     label: string;
     handler: () => void;
+    /** One short line under the button: what pressing it does. */
+    note?: string;
     /** Ask first with the shared unconfirmed-message discard. */
     confirm?: 'unconfirmed-discard';
   };
@@ -2156,6 +2158,8 @@ export function createEphemeralMessageState(
     action?: {
       label: string;
       handler: () => void;
+      /** One short line under the button: what pressing it does. */
+      note?: string;
       /** Ask first with the shared unconfirmed-message discard. */
       confirm?: 'unconfirmed-discard';
     };

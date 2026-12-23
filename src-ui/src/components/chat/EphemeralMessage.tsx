@@ -28,6 +28,8 @@ const BackgroundTaskNoticeCard = lazy(() =>
 interface EphemeralAction {
   label: string;
   handler: () => void;
+  /** One short line under the button: what pressing it does. */
+  note?: string;
   /** Ask first, with the risk stated (`UnconfirmedDiscardConfirm`). */
   confirm?: 'unconfirmed-discard';
 }
@@ -176,13 +178,26 @@ export function EphemeralMessage({
         <ConfirmedAction label={msg.action.label} onConfirm={onAction} />
       ) : null}
       {msg.action && onAction && !msg.action.confirm && (
-        <Button
-          size="sm"
-          className="ephemeral-message__action"
-          onClick={onAction}
-        >
-          {msg.action.label}
-        </Button>
+        <>
+          <Button
+            size="sm"
+            className="ephemeral-message__action"
+            onClick={onAction}
+            aria-describedby={
+              msg.action.note ? `${messageId}-action-note` : undefined
+            }
+          >
+            {msg.action.label}
+          </Button>
+          {msg.action.note ? (
+            <small
+              id={`${messageId}-action-note`}
+              className="ephemeral-message__action-note"
+            >
+              {msg.action.note}
+            </small>
+          ) : null}
+        </>
       )}
     </div>
   );

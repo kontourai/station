@@ -37,65 +37,67 @@ describe('translateChatError', () => {
     );
   });
 
-  const HELD =
-    "Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.";
-  it.each([
-    [
-      'no known cause',
-      HELD,
-      'The agent couldn’t start',
-      'Station couldn’t confirm that it stopped. Your message wasn’t sent.',
-    ],
-    [
-      'the engine’s own words',
-      `Station could not start kiro-cli: it is not installed, or not runnable, on the computer Station runs on. ${HELD}`,
-      'The agent couldn’t start',
-      'Station could not start kiro-cli: it is not installed, or not runnable, on the computer Station runs on. Station couldn’t confirm that it stopped. Your message wasn’t sent.',
-    ],
-  ])('a chat blocked by a failed start: %s', (_case, message, title, body) => {
-    expect(
-      translateChatError({ status: 409, code: 'session_start_held', message }),
-    ).toMatchObject({
-      title,
-      body,
-      hint: 'Start again continues this chat from its history.',
-      retryable: false,
-    });
-  });
+  describe('an agent that could not start', () => {
+    const HELD =
+      "Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.";
+    const SAID =
+      'Harbor stopped before it finished starting. It said: cannot read its settings file';
 
-  it.each([
-    [
-      'names the cause',
-      'Harbor stopped before it finished starting. It said: cannot read its settings file',
-      'Harbor stopped before it finished starting. It said: cannot read its settings file. Your message wasn’t sent.',
-    ],
-    [
-      'keeps output out of the card',
-      'Error: {\n  "stack": "at start (engine.js:1:1)"\n}',
-      'Station couldn’t start this chat’s agent. Your message wasn’t sent.',
-    ],
-  ])('a failed start that left nothing running %s', (_case, message, body) => {
-    const translation = translateChatError({
-      status: 400,
-      code: 'provider_session_start_failed',
-      message,
+    it('names the cause once and says to send again when nothing is left of it', () => {
+      expect(
+        translateChatError({
+          code: 'provider_session_start_failed',
+          message: SAID,
+          agentName: 'Harbor',
+        }),
+      ).toEqual({
+        title: 'Harbor couldn’t start',
+        body: 'It said: cannot read its settings file. Your message wasn’t sent.',
+        hint: 'Once that’s fixed, send it again.',
+      });
     });
-    expect(translation).toMatchObject({
-      title: 'The agent couldn’t start',
-      body,
-      hint: 'Once that is fixed, send again.',
-    });
-    expect(translation.retryable).not.toBe(false);
-  });
 
-  it('a blocked chat whose engine is signed out says to sign in', () => {
-    const translation = translateChatError({
-      status: 409,
-      code: 'session_start_held',
-      message: `OAuth session expired and could not be refreshed. ${HELD}`,
+    it('leaves the next step to the button when the chat is blocked', () => {
+      expect(
+        translateChatError({
+          code: 'session_start_held',
+          message: `${SAID}. ${HELD}`,
+          agentName: 'Harbor',
+        }),
+      ).toEqual({
+        title: 'Harbor couldn’t start',
+        body: 'It said: cannot read its settings file. Station couldn’t confirm that Harbor stopped. Your message wasn’t sent.',
+        retryable: false,
+      });
+      expect(
+        translateChatError({ code: 'session_start_held', message: HELD }),
+      ).toMatchObject({
+        title: 'The agent couldn’t start',
+        body: 'Station couldn’t confirm that the agent stopped. Your message wasn’t sent.',
+      });
     });
-    expect(translation.title).toBe('This engine needs to be signed in');
-    expect(translation.body).toMatch(/Your message wasn’t sent\.$/);
+
+    it('says to sign in when that is the cause', () => {
+      const translation = translateChatError({
+        code: 'session_start_held',
+        message: `OAuth session expired and could not be refreshed. ${HELD}`,
+        agentName: 'Harbor',
+      });
+      expect(translation.title).toBe('This engine needs to be signed in');
+      expect(translation.body).toMatch(/Your message wasn’t sent\.$/);
+    });
+
+    it('keeps output out of the card and offers it in Details', () => {
+      expect(
+        translateChatError({
+          code: 'provider_session_start_failed',
+          message: 'Error: {\n  "stack": "at start (engine.js:1:1)"\n}',
+        }),
+      ).toMatchObject({
+        body: 'Your message wasn’t sent.',
+        disclosureRaw: true,
+      });
+    });
   });
 
   // #2269: a Station-owned deadline is not a transient engine failure, so

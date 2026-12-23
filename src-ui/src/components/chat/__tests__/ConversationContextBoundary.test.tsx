@@ -25,7 +25,7 @@ describe('ConversationContextBoundary', () => {
   test.each([
     [
       'continue-from-history',
-      'The agent started over and read recent messages from this chat.',
+      'The agent started fresh and read this chat’s recent messages.',
     ],
     [
       'empty-next-cold-start',

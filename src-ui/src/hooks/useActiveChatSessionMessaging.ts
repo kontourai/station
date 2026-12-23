@@ -20,6 +20,7 @@ import {
   errorCodeOf,
   isSteerConflictCode,
   MODEL_NOT_ADVERTISED_CODE,
+  PROVIDER_SESSION_START_FAILED_CODE,
 } from '@kontourai/station-contracts/provider';
 import {
   type ChatHttpError,
@@ -97,6 +98,7 @@ import {
   type ChatErrorTranslation,
   chatErrorHintFor,
   SESSION_START_INDETERMINATE_CODE,
+  translateChatError,
 } from '../utils/chatErrorTranslation';
 import { liveTurnTarget } from '../utils/conversation-activity';
 import { userFacingErrorMessage } from '../utils/errorText';
@@ -2296,7 +2298,17 @@ export function useSendMessage(
         // the two raw-error surfaces produced it.
         const translated =
           foreground?.translation ??
-          describeStationFailure(err, connection, resolvedTurnId);
+          (err.code === SESSION_START_HELD_CODE ||
+          err.code === PROVIDER_SESSION_START_FAILED_CODE
+            ? {
+                ...describeStationFailure(err, connection, resolvedTurnId),
+                ...translateChatError({
+                  code: err.code,
+                  message: err.message,
+                  agentName: latestState?.agentName,
+                }),
+              }
+            : describeStationFailure(err, connection, resolvedTurnId));
         const terminalSession = foregroundIndeterminate
           ? false
           : (translated as ChatErrorTranslation).terminalSession;
@@ -2458,6 +2470,7 @@ export function useSendMessage(
               : startHeld && !dispatchClaim
                 ? {
                     label: 'Start again',
+                    note: 'Continues from this chat’s history',
                     handler: () => {
                       if (options?.claimRetry && !options.claimRetry()) return;
                       const now = activeChatsStore.getSnapshot()[sessionId];

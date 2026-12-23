@@ -2736,6 +2736,37 @@ describe('Start again: a chat whose failed engine start may have left something 
     await blocked(world, 'two', { ...on, startAgain: true });
   });
 
+  test('messages waiting behind the failed one go after it, in order, once the chat starts again', async () => {
+    const world = open({ modelPerTurn: false });
+    world.adapter.holdTurns = true;
+    const first = await world.send('one', 'message one');
+    expect(first.status, await first.clone().text()).toBe(200);
+    for (const key of ['two', 'three']) {
+      const queued = await world.send(key, `message ${key}`, {
+        ...on,
+        whenBusy: 'queue',
+      });
+      expect(queued.status, await queued.clone().text()).toBe(202);
+    }
+    world.adapter.holdTurns = false;
+    world.adapter.failNextStart = new Error('The engine stopped answering.');
+    world.adapter.complete();
+    await eventually(() => expect(world.adapter.failNextStart).toBeUndefined());
+    // Neither is lost or tried again, and a new one learns why at once.
+    await blocked(world, 'four', { ...on, whenBusy: 'queue' });
+    expect(world.adapter.turns).toHaveLength(1);
+    const again = await world.send('four', 'message four', {
+      ...on,
+      whenBusy: 'queue',
+      startAgain: true,
+    });
+    expect([200, 202]).toContain(again.status);
+    await eventually(() => expect(world.adapter.turns).toHaveLength(4));
+    expect(
+      world.prompts().map((prompt) => /message (\w+)$/.exec(prompt)?.[1]),
+    ).toEqual(['one', 'two', 'three', 'four']);
+  });
+
   test('a late old engine adds nothing to the chat and does not break it', async () => {
     const world = await blockedChat();
     const old = world.adapter.starts.at(-1)!.threadId;

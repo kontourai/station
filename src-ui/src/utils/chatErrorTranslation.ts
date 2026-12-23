@@ -113,6 +113,8 @@ interface ChatErrorInput {
    * `errorText` / `error` / `message` the wire shape actually populated.
    */
   message: string;
+  /** The chat's agent, where the copy can name it. */
+  agentName?: string;
   /**
    * archive#1827: the originating `RuntimeErrorEvent.code`, when the caller
    * has one (the live orchestration event path does; the persisted
@@ -361,7 +363,14 @@ export { SESSION_START_INDETERMINATE_CODE };
  * person can read. Anything longer or shaped like output stays in Details.
  */
 function startFailureCause(message: string): string {
-  const cause = message.replace(/[\s.]+$/, '').trim();
+  const cause = message
+    // The card's title already says it could not start.
+    .replace(
+      /^.{1,80}? stopped before it finished starting\. (?=It said: )/,
+      '',
+    )
+    .replace(/[\s.]+$/, '')
+    .trim();
   return cause && cause.length <= 240 && !/[\n{}]/.test(cause)
     ? `${cause}.`
     : '';
@@ -428,36 +437,32 @@ export function translateChatError(
     };
   }
 
-  // The engine could not start and nothing of it is left: the cause is the
-  // news, and sending again starts it afresh.
-  if (code === PROVIDER_SESSION_START_FAILED_CODE) {
+  // The chat's engine failed to start. With nothing of it left, sending again
+  // starts it afresh. Otherwise the chat is blocked until the person starts it
+  // again, which the card's own action does.
+  const held = code === SESSION_START_HELD_CODE;
+  if (held || code === PROVIDER_SESSION_START_FAILED_CODE) {
+    const agent = input.agentName ?? 'the agent';
     const cause = startFailureCause(
-      text.replace(/^The agent's session couldn't start: /, ''),
+      text
+        .replace(SESSION_START_HELD_SUFFIX, '')
+        .replace(/^The agent's session couldn't start: /, ''),
     );
-    const known = cause ? engineAuthTranslation(cause) : undefined;
+    const signIn = cause ? engineAuthTranslation(cause) : undefined;
     return {
-      title: known?.title ?? 'The agent couldn’t start',
-      body: `${known?.body ?? (cause || 'Station couldn’t start this chat’s agent.')} Your message wasn’t sent.`,
-      hint: known?.hint ?? 'Once that is fixed, send again.',
-      ...(cause ? {} : { disclosureRaw: true }),
-    };
-  }
-
-  // The chat's engine failed to start and may still be there, so the chat is
-  // blocked until the person starts it again. The cause leads when the server
-  // sent one with it. "Start again" is the card's own action.
-  if (code === SESSION_START_HELD_CODE) {
-    const cause = startFailureCause(
-      text.replace(SESSION_START_HELD_SUFFIX, ''),
-    );
-    const known = cause ? engineAuthTranslation(cause) : undefined;
-    return {
-      title: known?.title ?? 'The agent couldn’t start',
-      body: `${
-        known ? `${known.body} ` : cause ? `${cause} ` : ''
-      }Station couldn’t confirm that it stopped. Your message wasn’t sent.`,
-      hint: 'Start again continues this chat from its history.',
-      retryable: false,
+      title:
+        signIn?.title ?? `${input.agentName ?? 'The agent'} couldn’t start`,
+      body: [
+        signIn?.body ?? cause,
+        ...(held ? [`Station couldn’t confirm that ${agent} stopped.`] : []),
+        'Your message wasn’t sent.',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      ...(held
+        ? { retryable: false }
+        : { hint: signIn?.hint ?? 'Once that’s fixed, send it again.' }),
+      ...(cause || held ? {} : { disclosureRaw: true }),
     };
   }
 
