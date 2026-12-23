@@ -19,6 +19,12 @@
   text-decoration: none;
 }
 
+/* One line each: finished work is a list to run down, not to study. */
+.finished-row .need-row__title {
+  display: block;
+  white-space: nowrap;
+}
+
 .finished-row {
   position: relative;
 }

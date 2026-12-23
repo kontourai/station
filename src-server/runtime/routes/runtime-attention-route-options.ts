@@ -48,6 +48,8 @@ export interface RuntimeAttentionRouteDependencies {
   operatorSessionCurrent?: (request: Request, credential: string) => boolean;
   /** Absent on a hosted Station, which keeps no follow-ups. */
   workFollowUp?: Pick<WorkFollowUp, 'due'>;
+  /** Absent on a hosted Station, which hides the scheduler. */
+  visibleAutomations?: AttentionRouteOptions['visibleAutomations'];
 }
 
 /**
@@ -60,6 +62,7 @@ export function runtimeAttentionRouteOptions(
 ): AttentionRouteOptions {
   return {
     readAuthorityForRequest: deps.readAuthorityForRequest,
+    visibleAutomations: deps.visibleAutomations,
     dueFollowUps: (request) =>
       deps.workFollowUp?.due(request, Date.now()) ?? [],
     // #2323 S5 review M6: plugin proposals are addressed to the operator,

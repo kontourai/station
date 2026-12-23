@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { relativeTime } from '../../utils/relativeTime';
 import type { WorkFacts } from '../../views/home/work-facts';
 import { Button } from '../Button';
@@ -57,6 +58,12 @@ export function NeedRow({
   expanded?: boolean;
 }) {
   const { target } = need;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const gesture = useContextMenuGesture({
+    // Work has the menu of the chat list on its own text (`WorkEntry`).
+    enabled: menuItems.length > 0 && !('work' in target),
+    onOpen: () => setMenuOpen(true),
+  });
   const text = (
     <>
       <span className="need-row__title">{need.title}</span>{' '}
@@ -68,7 +75,7 @@ export function NeedRow({
     </>
   );
   return (
-    <li className="need-row">
+    <li className="need-row" {...gesture}>
       <NeedMark kind={need.kind} />
       {'work' in target ? (
         <WorkEntry
@@ -95,7 +102,12 @@ export function NeedRow({
       )}
       {menuItems.length > 0 && (
         <span className="need-row__menu">
-          <RowMenu items={menuItems} label={`Actions for ${need.title}`} />
+          <RowMenu
+            items={menuItems}
+            label={`Actions for ${need.title}`}
+            open={menuOpen}
+            onOpenRequest={setMenuOpen}
+          />
         </span>
       )}
       <Button

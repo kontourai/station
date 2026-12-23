@@ -1321,6 +1321,75 @@ describe('AttentionProjectionService', () => {
         };
       };
 
+      describe('a follow-up that is due', () => {
+        const due = {
+          id: 'f1',
+          next: 'Send the invoice',
+          owner: 'Sam',
+          due: '2026-12-23T09:00:00.000Z',
+          createdAt: '2026-12-20T09:00:00.000Z',
+          project: 'billing-api',
+          about: 'Approve the invoice migration',
+          taskId: 'task-1',
+        };
+
+        test('is listed and counted once for a client that knows the kind', async () => {
+          const viewer = {
+            kinds: new Set(['follow-up-due']),
+            dueFollowUps: () => [due],
+          };
+          const service = makeService({
+            // Its own alert is an update, never a second entry in the number.
+            notifications: [
+              {
+                id: 'alert',
+                source: 'work-follow-up',
+                category: 'work-follow-up',
+                title: 'Work needs attention',
+                status: 'delivered',
+                priority: 'normal',
+                createdAt: due.due,
+                updatedAt: due.due,
+              },
+            ],
+          });
+          const { items, needsYouCount, needsYouCountByProject } =
+            await service.list(undefined, viewer);
+          expect(items).toEqual([
+            expect.objectContaining({
+              kind: 'follow-up-due',
+              title: 'Send the invoice',
+              body: 'Approve the invoice migration',
+              owner: 'Sam',
+              openHref: '/tasks/task-1',
+            }),
+          ]);
+          expect(needsYouCount).toBe(1);
+          expect(needsYouCountByProject).toEqual({ 'billing-api': 1 });
+        });
+
+        test('is left out, and out of the number, for a client that does not', async () => {
+          const { items, needsYouCount } = await makeService({}).list(
+            undefined,
+            { dueFollowUps: () => [due] },
+          );
+          expect(items).toEqual([]);
+          expect(needsYouCount).toBe(0);
+        });
+
+        test('that cannot be read leaves the other entries listed', async () => {
+          const { needsYouCount } = await makeService({
+            sessions: [cutOff()],
+          }).list(undefined, {
+            kinds: new Set(['follow-up-due']),
+            dueFollowUps: () => {
+              throw new Error('unreadable');
+            },
+          });
+          expect(needsYouCount).toBe(1);
+        });
+      });
+
       describe('a failed chat in the number', () => {
         const failed = (overrides: Record<string, unknown> = {}) =>
           cutOff({

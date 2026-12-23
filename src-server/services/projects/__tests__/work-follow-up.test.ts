@@ -227,3 +227,62 @@ test('a resolved blocker can alert again after dismissal and restart', async () 
   await tick(3);
   expect((await notify.list()).some((r) => r.id !== first.id)).toBe(true);
 });
+
+test('a follow-up is due from its time until it is done or moved, for its owner only', async () => {
+  let enabled = true;
+  const work = new WorkFollowUp({
+    home: temp('due-follow-ups-'),
+    inputs: () => inputs(),
+    enabled: () => enabled,
+    owner: (request) => request.headers.get('x-person') === 'owner',
+    hasTurn: () => true,
+  });
+  const owner = new Request('http://station.test', {
+    headers: { 'x-person': 'owner' },
+  });
+  const now = Date.parse(at);
+  const minutes = (count: number) =>
+    new Date(now + count * 60_000).toISOString();
+  const id = '00000000-0000-4000-8000-000000000001';
+  const fields = { next: 'Ship it', owner: 'Sam', resume: 'Open the Task' };
+  const source = { task: { taskId: 'one', taskCreatedAt: at } };
+  const due = (request = owner) => work.due(request, now).map((d) => d.id);
+
+  await work.save(owner, {
+    kind: 'create',
+    id,
+    source,
+    fields: { ...fields, due: minutes(1) },
+  });
+  expect(due()).toEqual([]);
+  const update = (revision: number, dueAt: string, complete = false) =>
+    work.save(owner, {
+      kind: 'update',
+      id,
+      revision,
+      fields: { ...fields, due: dueAt },
+      complete,
+    });
+
+  await update(1, minutes(0));
+  expect(due()).toEqual([id]);
+  expect(work.due(owner, now)[0]).toMatchObject({
+    next: 'Ship it',
+    about: 'Fix one',
+    taskId: 'one',
+    due: minutes(0),
+  });
+  // Reading it again, as opening the Inbox does, changes nothing.
+  expect(due()).toEqual([id]);
+  expect(due(new Request('http://station.test'))).toEqual([]);
+  enabled = false;
+  expect(due()).toEqual([]);
+  enabled = true;
+
+  await update(2, minutes(60));
+  expect(due()).toEqual([]);
+  await update(3, minutes(-60));
+  expect(due()).toEqual([id]);
+  await update(4, minutes(-60), true);
+  expect(due()).toEqual([]);
+});

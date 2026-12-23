@@ -10,6 +10,7 @@
   grid-template-columns: minmax(0, 1fr);
   padding: 0 var(--inbox-gutter) var(--k-space-5);
   overflow-y: auto;
+  font-size: var(--k-text-md);
 }
 
 .inbox-page__column {

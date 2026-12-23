@@ -1,4 +1,8 @@
 import { AttentionSnoozeUntilError } from '@kontourai/station-contracts/attention';
+import {
+  automationNeedsPerson,
+  type SchedulerJob,
+} from '@kontourai/station-contracts/scheduler';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
@@ -77,6 +81,8 @@ export function createAttentionRoutes(
     ) => boolean;
     /** The follow-ups due for this request's person. Absent projects none. */
     dueFollowUps?: (request: Request) => readonly DueFollowUp[];
+    /** The automations this request may read, as the Automations page lists them. */
+    visibleAutomations?: (c: Context) => Promise<SchedulerJob[]>;
   } = {},
 ) {
   const app = new Hono();
@@ -117,15 +123,28 @@ export function createAttentionRoutes(
         }
       : {}),
   });
-  app.get('/', async (c) =>
-    c.json({
-      success: true,
-      data: await attention.list(
+  app.get('/', async (c) => {
+    const [projection, automations] = await Promise.all([
+      attention.list(
         options.readAuthorityForRequest?.(c.req.raw),
         viewerFor(c),
       ),
-    }),
-  );
+      // The requests must list even when the schedule can't be read.
+      options.visibleAutomations?.(c).catch(() => undefined),
+    ]);
+    return c.json({
+      success: true,
+      data: {
+        ...projection,
+        ...(automations
+          ? {
+              automationsNeedingYou: automations.filter(automationNeedsPerson)
+                .length,
+            }
+          : {}),
+      },
+    });
+  });
   app.post('/:id/ack', async (c) => {
     const id = param(c, 'id');
     const authority = options.readAuthorityForRequest?.(c.req.raw);

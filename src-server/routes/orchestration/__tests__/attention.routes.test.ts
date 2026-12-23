@@ -46,6 +46,59 @@ describe('Attention Routes', () => {
     expect(list).toHaveBeenCalledOnce();
   });
 
+  test('GET / counts the automations this person may see that need them', async () => {
+    const list = vi.fn().mockResolvedValue({
+      pendingCount: 0,
+      items: [],
+      needsYouCount: 0,
+    });
+    const job = (name: string, state: object) => ({
+      name,
+      provider: 'built-in',
+      enabled: true,
+      ...state,
+    });
+    const read = async (visibleAutomations: () => Promise<unknown[]>) =>
+      (
+        await json(
+          await createAttentionRoutes({ list } as never, {
+            visibleAutomations: visibleAutomations as never,
+          }).request('/'),
+        )
+      ).data;
+    const counted = await read(async () => [
+      job('failed three times', { consecutiveFailures: 3 }),
+      job('paused itself', {
+        enabled: false,
+        pausedItself: { at: '2026-12-23T10:00:00.000Z', failures: 5 },
+      }),
+      job('works', { consecutiveFailures: 0 }),
+      job('failed, then turned off', {
+        enabled: false,
+        consecutiveFailures: 2,
+      }),
+      // Its runs are hidden from this person, so nothing says it failed.
+      job('hidden runs', {}),
+    ]);
+    expect(counted.automationsNeedingYou).toBe(2);
+
+    const unread = await read(async () => {
+      throw new Error('schedule unavailable');
+    });
+    expect(unread).toEqual({ pendingCount: 0, items: [], needsYouCount: 0 });
+  });
+
+  test('GET / passes on the later kinds a client names, and none for an older one', async () => {
+    const list = vi.fn().mockResolvedValue({ pendingCount: 0, items: [] });
+    const app = createAttentionRoutes({ list } as never);
+    await app.request('/?kinds=follow-up-due');
+    await app.request('/');
+    expect(list.mock.calls.map((call) => [...call[1].kinds])).toEqual([
+      ['follow-up-due'],
+      [],
+    ]);
+  });
+
   test('#2323 S5 review M6: GET / tells the projection whether the viewer is the operator, and fails closed without a resolver', async () => {
     const list = vi.fn().mockResolvedValue({ pendingCount: 0, items: [] });
     await createAttentionRoutes({ list } as never, {

@@ -853,6 +853,12 @@ export interface AttentionProjection {
   /** Pending decisions for this viewer by Project slug. Older Stations omit this field. */
   needsYouCountByProject?: Record<string, number>;
   /**
+   * Automations that need this person (`automationNeedsPerson`), on top of
+   * `needsYouCount`: they are listed from their own read, not as items.
+   * Absent when none was read, or from an older Station.
+   */
+  automationsNeedingYou?: number;
+  /**
    * Absent when the read covered every source, so a consumer cannot read an
    * empty array as "nothing was reported". See {@link AttentionSourceUnavailable}.
    */

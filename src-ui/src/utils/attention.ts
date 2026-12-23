@@ -102,13 +102,17 @@ export function countPendingAttention(items: AttentionItem[]): number {
 /** Shared by the Inbox page, the bell list and the bell badge. */
 export function needsYouAttentionTotal(
   attention:
-    | { items: readonly AttentionItem[]; needsYouCount?: number }
+    | {
+        items: readonly AttentionItem[];
+        needsYouCount?: number;
+        automationsNeedingYou?: number;
+      }
     | undefined,
 ): number {
   return (
-    attention?.needsYouCount ??
-    attention?.items.filter(isNeedsYouAttentionItem).length ??
-    0
+    (attention?.needsYouCount ??
+      attention?.items.filter(isNeedsYouAttentionItem).length ??
+      0) + (attention?.automationsNeedingYou ?? 0)
   );
 }
 
