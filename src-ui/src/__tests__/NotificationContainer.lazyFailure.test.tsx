@@ -29,9 +29,8 @@ import {
 /**
  * The toast stack loads after the entry bundle (`main.tsx`). When its chunk
  * fails, the failure reads as the stack's own: "Couldn\'t load notifications.",
- * drawn where the toasts stand (fixed, top right) and not in the page flow,
- * where it once squeezed the shell from the bottom edge. Retry imports again
- * and the notices that waited in the eager store draw once.
+ * drawn above framed pages or where the toasts stand in an unframed workspace.
+ * Retry imports again and the notices that waited in the eager store draw once.
  */
 const chunk = vi.hoisted(() => ({ fail: true, attempts: 0 }));
 const notifications = vi.hoisted(
@@ -47,25 +46,22 @@ const notifications = vi.hoisted(
     ] as Array<Record<string, unknown>>,
 );
 
-// A failed import: reading the module's export throws while `chunk.fail` is
-// set, which rejects the loader's promise as a dropped chunk request does.
-vi.mock(
-  '../components/notifications/NotificationContainer',
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import('../components/notifications/NotificationContainer')
-      >();
-    return {
-      get ConnectedNotificationContainer() {
-        chunk.attempts += 1;
-        if (chunk.fail)
-          throw new Error('Failed to fetch dynamically imported module');
-        return actual.NotificationContainer;
-      },
-    };
-  },
-);
+// Reject the download, then let Retry load the real stack. The built UI
+// test in tests/notifications.spec.ts covers the browser's failed URL cache.
+vi.mock('../lib/retryableUiChunk', () => ({
+  retryableUiChunk: (_name: string, load: () => Promise<unknown>) => ({
+    resetFailure: vi.fn(),
+    async load() {
+      chunk.attempts += 1;
+      if (chunk.fail)
+        throw new TypeError('Failed to fetch dynamically imported module');
+      return load();
+    },
+  }),
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibility: () => ({ flags: new Set(), previewsLoading: false }),
+}));
 vi.mock('../contexts/ToastContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ToastContext')>()),
   useNotificationHistory: () => notifications,
@@ -85,7 +81,9 @@ vi.mock('../contexts/NavigationContext', () => {
   };
 });
 
+import { Button } from '../components/Button';
 import { LazyNotificationContainer } from '../components/notifications/LazyNotificationContainer';
+import { PageCallout } from '../components/PageCallout';
 
 import {
   claimApprovalThreads,
@@ -102,7 +100,10 @@ afterEach(() => {
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
   '../index.css',
+  '../components/chat-dock/ChatDockHeader.css',
+  '../components/chat-dock/ChatWorkspaceHeader.css',
   '../components/LazyBoundary.css',
+  '../components/PageCallout.css',
   '../components/notifications/LazyNotificationContainer.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
@@ -163,9 +164,7 @@ describe('a failed load of the toast stack', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain("Couldn't load notifications.");
     expect(alert.textContent).not.toContain('this part of Station');
-    expect(alert.parentElement?.className).toBe(
-      'notification-container-unavailable',
-    );
+    expect(alert.dataset.lazySurface).toBe('notifications');
     // Nothing of the stack is drawn while it is unavailable.
     expect(
       screen.queryByText('Raised while the stack was unavailable'),
@@ -198,7 +197,131 @@ describe.skipIf(!chromiumAvailable)(
       await browser?.close();
     });
 
-    test('is a fixed row at the top right and leaves the workspace at the full height', async () => {
+    test.each([390, 1440])(
+      'keeps both Retry buttons reachable when Settings cannot save at %ipx',
+      async (width) => {
+        const view = render(
+          <>
+            <main className="app__main">
+              <PageCallout
+                calloutId="settings-save-error"
+                tone="error"
+                ariaLabel="Settings save error"
+                role="alert"
+                action={<Button variant="secondary">Retry</Button>}
+              >
+                Could not save settings. Check your connection and try again.
+              </PageCallout>
+              <input type="search" aria-label="Filter settings" />
+            </main>
+            <LazyNotificationContainer />
+          </>,
+        );
+        await screen.findByText("Couldn't load notifications.");
+        const page = await browser.newPage({
+          viewport: { width, height: 844 },
+          hasTouch: width === 390,
+        });
+        try {
+          await page.setContent(`<!doctype html><style>${css}</style>
+            <div id="root">
+              ${view.container.innerHTML}
+            </div>`);
+          const save = page.getByRole('alert', { name: 'Settings save error' });
+          const notices = page.getByRole('alert').filter({
+            hasText: "Couldn't load notifications.",
+          });
+          const bottom = await notices.evaluate(
+            (el) => el.getBoundingClientRect().bottom,
+          );
+          const top = await save.evaluate(
+            (el) => el.getBoundingClientRect().top,
+          );
+          expect(top).toBeGreaterThanOrEqual(bottom);
+          if (width === 390) {
+            const workspace = page.locator('main');
+            await workspace.evaluate((el) => el.setAttribute('inert', ''));
+            expect(
+              await page.locator('.lazy-boundary__error').isVisible(),
+            ).toBe(false);
+            await workspace.evaluate((el) => el.removeAttribute('inert'));
+          }
+          for (const control of [
+            save.getByRole('button', { name: 'Retry' }),
+            page.getByRole('searchbox'),
+            notices.getByRole('button', { name: 'Retry' }),
+          ]) {
+            await page.keyboard.press('Tab');
+            expect(
+              await control.evaluate((el) => el.matches(':focus-visible')),
+            ).toBe(true);
+            if (width === 390) await control.tap({ timeout: 3000 });
+            else await control.click({ timeout: 3000 });
+          }
+        } finally {
+          await page.close();
+        }
+      },
+    );
+
+    test.each([
+      [390, 844, 'page-frame__header', 'is-maximized'],
+      [1440, 900, 'project-frame__bar', 'is-maximized'],
+      [390, 480, 'page-frame__header', 'is-maximized'],
+      [390, 480, 'project-frame__bar', ''],
+      [1440, 540, 'page-frame__header', 'is-maximized'],
+    ] as const)(
+      'clears Chat and the revealed %s×%s %s actions',
+      async (width, height, frame, mode) => {
+        const view = render(<LazyNotificationContainer />);
+        await screen.findByRole('alert');
+        const phone = width === 390;
+        const page = await browser.newPage({
+          viewport: { width, height },
+          hasTouch: phone,
+        });
+        try {
+          // The page behind Chat stays mounted. On short phones even the
+          // half dock fills the screen and covers the toolbar.
+          const header = `<div class="chat-workspace-header" ${phone ? 'data-mobile data-touch' : ''}>
+            <button style="margin-inline-start:auto">More</button>
+          </div>`;
+          await page.setContent(`<!doctype html><style>${css}</style>
+            <div id="root">
+              <main class="app__main">
+                <header class="app-toolbar"></header>
+                <div class="${frame}" style="text-align:right"><button>Settings</button></div>
+                <section class="chat-dock chat-dock--bottom ${mode}"
+                  style="--chat-visual-viewport-top:0px;--chat-visual-viewport-height:100dvh;height:calc(100dvh - var(--app-toolbar-total-height))">
+                  ${phone ? header : `<div class="chat-dock__header region-chrome is-maximized">${header}</div>`}
+                  <div style="flex:1 1 auto;height:100%;min-height:0"></div>
+                </section>
+              </main>
+              ${view.container.innerHTML}
+            </div>`);
+          const bar = page.locator('.chat-dock > :first-child');
+          const alert = page.getByRole('alert');
+          const gap =
+            (await alert.evaluate((el) => el.getBoundingClientRect().top)) -
+            (await bar.evaluate((el) => el.getBoundingClientRect().bottom));
+          expect(gap).toBeGreaterThanOrEqual(0);
+          expect(gap).toBeLessThanOrEqual(12);
+          const activate = async (name: string) => {
+            const control = page.getByRole('button', { name });
+            if (phone) await control.tap({ timeout: 3000 });
+            else await control.click({ timeout: 3000 });
+          };
+          await activate('More');
+          await activate('Retry');
+          await page.locator('.chat-dock').evaluate((el) => el.remove());
+          await activate('Settings');
+        } finally {
+          await page.close();
+        }
+      },
+    );
+
+    test('leaves an unframed workspace at full height and clears a page header when one opens', async () => {
       const view = render(<LazyNotificationContainer />);
       await screen.findByRole('alert');
       const row = view.container.innerHTML;
@@ -219,18 +342,13 @@ describe.skipIf(!chromiumAvailable)(
             const workspace = document
               .getElementById('workspace')!
               .getBoundingClientRect();
-            const box = document
-              .querySelector('.notification-container-unavailable')
-              ?.getBoundingClientRect();
+            const error = document.querySelector(
+              '[data-lazy-surface="notifications"]',
+            );
+            const box = error?.getBoundingClientRect();
             return {
               workspaceHeight: workspace.height,
-              position: box
-                ? getComputedStyle(
-                    document.querySelector(
-                      '.notification-container-unavailable',
-                    )!,
-                  ).position
-                : null,
+              position: error ? getComputedStyle(error).position : null,
               top: box?.top ?? null,
               right: box ? window.innerWidth - box.right : null,
               width: box?.width ?? null,
@@ -246,6 +364,21 @@ describe.skipIf(!chromiumAvailable)(
         expect(withIt.top).toBeLessThan(120);
         expect(withIt.right).toBe(20);
         expect(withIt.width).toBeLessThanOrEqual(400);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.locator('#workspace').evaluate((workspace) => {
+          workspace.innerHTML =
+            '<div class="page-frame__header"><h1>Automation</h1><button>Pause</button></div>';
+        });
+        const header = page.getByRole('heading', { name: 'Automation' });
+        const bottom = await page
+          .getByRole('alert')
+          .evaluate((el) => el.getBoundingClientRect().bottom);
+        expect(
+          await header.evaluate((el) => el.getBoundingClientRect().top),
+        ).toBeGreaterThanOrEqual(bottom);
+        await page
+          .getByRole('button', { name: 'Pause' })
+          .click({ timeout: 3000 });
       } finally {
         await page.close();
       }

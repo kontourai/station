@@ -1,17 +1,35 @@
 import type { RunSummary } from '@kontourai/station-contracts/runs';
 
-/**
- * The log id a `?run=` link names: the last `:` segment of a qualified run id
- * (`schedule:<provider>:<job>:<log>`), or the link itself, decoded. An
- * undecodable link names no log.
- */
-export function runLinkLogId(target: string): string | undefined {
-  const qualified = target.startsWith('schedule:')
-    ? target.split(':').at(-1)
-    : target;
-  if (!qualified) return undefined;
+export function parseQualifiedScheduleRun(runId: string | null) {
+  if (!runId?.startsWith('schedule:')) return null;
+  const [, providerId, jobName, logId, ...rest] = runId.split(':');
+  if (!providerId || !jobName || !logId || rest.length) return null;
   try {
-    return decodeURIComponent(qualified);
+    return {
+      providerId: decodeURIComponent(providerId),
+      jobName: decodeURIComponent(jobName),
+      logId: decodeURIComponent(logId),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** A qualified link can use a log alias only within the job it names. */
+export function runLinkLogId(
+  target: string,
+  run: RunSummary,
+): string | undefined {
+  if (target.startsWith('schedule:')) {
+    const parsed = parseQualifiedScheduleRun(target);
+    return parsed &&
+      parsed.jobName === run.sourceId &&
+      parsed.providerId === run.providerId
+      ? parsed.logId
+      : undefined;
+  }
+  try {
+    return decodeURIComponent(target);
   } catch {
     return undefined;
   }
@@ -23,7 +41,7 @@ export function runLinkLogId(target: string): string | undefined {
  * page, its run table, and the page a deleted automation's kept run opens on.
  */
 export function runMatchesLink(run: RunSummary, target: string): boolean {
-  const logId = runLinkLogId(target);
+  const logId = runLinkLogId(target, run);
   return (
     run.runId === target ||
     (logId !== undefined &&

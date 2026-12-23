@@ -215,8 +215,10 @@ every other route. These rules make it a region rather than a special case
   - **The page is seen, not covered.** A page open — a landing in `main`
     through `showSurface` or the model's open, which both go through `commit`
     in `RegionModelContext` — restores any maximized dock region on every
-    device: a maximized dock fills the phone workspace below its app toolbar,
-    and on a desktop a maximized side region hides `.main-content` while a
+    device. A maximized dock fills the phone workspace below its app toolbar.
+    On a [short touch screen](../guides/responsive-ui.md#phone-dock-sizes)
+    an open bottom dock also covers the toolbar, even at Half. On a desktop
+    a maximized side region hides `.main-content` while a
     maximized bottom region takes its row. The dock stays open beside or
     below the page, and the reader's maximize memory (`lastDockMaximized`,
     what `focusSession` reopens Chat with) is kept. This holds for Home's row
@@ -2248,6 +2250,9 @@ The Chats list and reader stay mounted while switching between them, preserving
 list position, the search, and unsent composer text. Collapse and reopen retain
 the selected view. Browser Back returns a phone reader to the Chats list even
 after a direct link or reload; reopening it restores its canonical chat identity.
+Back does not return to a chat closed from its own menu, until a reload. In
+browsers that cannot report entry positions, two Back presses then show nothing
+new, and a chat closed and opened again can still return.
 Late send admission does not select a chat the reader has left. A collapsed chat retains its title and actions. Activating
 a chat command in the collapsed header reveals the dock. A new conversation
 URL reveals its reader. A covered reader

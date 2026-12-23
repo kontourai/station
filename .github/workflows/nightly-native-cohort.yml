@@ -31,6 +31,9 @@ on:
       marketing_version: { required: false, type: string }
       bundle_version: { required: false, type: string }
       reservation_tag: { required: false, type: string }
+      # The caller's scan or exception decision. Every distributing job checks it.
+      security_decision: { required: false, type: string, default: '' }
+      security_policy: { required: false, type: string, default: '' }
 
 permissions:
   contents: read
@@ -46,6 +49,39 @@ jobs:
     timeout-minutes: 30
     permissions: { contents: read }
     steps:
+      - &security-decision
+        name: Require a current Nightly security decision
+        shell: bash
+        env:
+          GATE: ${{ vars.STATION_NIGHTLY_SECURITY_GATE }}
+          DECISION: ${{ inputs.security_decision }}
+          SOURCE: ${{ inputs.source_sha }}
+          POLICY: ${{ inputs.security_policy }}
+          BOUNDARY: nightly
+          JOB_MINUTES: '90'
+        run: |
+          set -euo pipefail
+          expires=${DECISION##*/}
+          identity="$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$BOUNDARY/$SOURCE/$POLICY"
+          now=$(date +%s)
+          problem=''
+          if [[ ! "$expires" =~ ^[1-9][0-9]{9}$ ]] ||
+             [[ "$DECISION" != "npm/$identity/$expires" && "$DECISION" != "exception/$identity/$expires" ]]; then
+            problem='failed, missing or mismatched'
+          elif (( now + JOB_MINUTES * 60 >= expires || expires > now + 21600 )); then
+            problem='expired'
+          fi
+          case "$GATE" in
+            enforce) level=error ;;
+            '' | report) level=warning ;;
+            *)
+              echo '::error::STATION_NIGHTLY_SECURITY_GATE must be report or enforce.'
+              exit 1
+              ;;
+          esac
+          [ -n "$problem" ] || exit 0
+          echo "::$level::Nightly security decision is $problem. Enforcement stops this publication; report mode lets it continue."
+          [ "$level" = warning ]
       - name: Require the identity the staging phase bound before any promotion job can run
         run: |
           test -n '${{ inputs.marketing_version }}'
@@ -155,6 +191,7 @@ jobs:
       GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_PLAY_SERVICE_ACCOUNT: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
     steps:
+      - *security-decision
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
@@ -265,6 +302,7 @@ jobs:
     environment: native-release
     permissions: { contents: write, actions: read }
     steps:
+      - *security-decision
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
@@ -385,6 +423,9 @@ jobs:
       delivery: upload
       distribute_external: true
       channel: nightly
+      nightly_decision_from_caller: true
+      nightly_security_decision: ${{ inputs.security_decision }}
+      nightly_security_policy: ${{ inputs.security_policy }}
       source_sha: ${{ inputs.source_sha }}
       source_ref: refs/tags/${{ inputs.reservation_tag }}
       marketing_version: ${{ inputs.marketing_version }}

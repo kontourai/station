@@ -104,6 +104,8 @@ function createMockService() {
     enableJob: vi.fn().mockResolvedValue(undefined),
     disableJob: vi.fn().mockResolvedValue(undefined),
     removeJob: vi.fn().mockResolvedValue(undefined),
+    restartMonitor: vi.fn().mockResolvedValue('restarted'),
+    resolveIndeterminateMonitor: vi.fn().mockResolvedValue('resolved'),
     subscribe: vi.fn().mockReturnValue(() => {}),
     broadcast: vi.fn(),
   };
@@ -731,6 +733,46 @@ describe('Scheduler Routes', () => {
     });
     expect(svc.removeJob).not.toHaveBeenCalled();
   });
+
+  test.each([
+    ['restart', undefined],
+    ['resolve', { triggerId: 'trigger-1', action: 'resolve' }],
+  ])(
+    'POST /jobs/:target/monitor/%s answers a Project job exactly like an absent one',
+    async (action, sent) => {
+      const svc = createMockService();
+      const admitAutomationJob = vi.fn(() => ({
+        ok: false as const,
+        status: 404 as const,
+        code: 'automation_not_found',
+        error: 'Automation not found.',
+      }));
+      svc.listJobs.mockResolvedValue([
+        {
+          ...mockJob,
+          projectId: 'project-1',
+          createdBy: { userId: 'human:local:person-a' },
+        },
+      ]);
+      const app = createSchedulerRoutes(svc as any, logger as any, {
+        admitAutomationJob,
+      });
+      for (const name of ['daily-report', 'absent']) {
+        const response = await app.request(`/jobs/${name}/monitor/${action}`, {
+          method: 'POST',
+          ...(sent ? { body: JSON.stringify(sent) } : {}),
+        });
+        expect(response.status).toBe(404);
+        expect(await json(response)).toEqual({
+          success: false,
+          error: 'Job not found',
+        });
+      }
+      expect(admitAutomationJob).not.toHaveBeenCalled();
+      expect(svc.restartMonitor).not.toHaveBeenCalled();
+      expect(svc.resolveIndeterminateMonitor).not.toHaveBeenCalled();
+    },
+  );
 
   test('POST /jobs/:target/run triggers a run', async () => {
     const { app, svc } = setup();

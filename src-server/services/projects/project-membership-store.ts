@@ -369,6 +369,29 @@ export class ProjectMembershipStore {
       .map((member) => structuredClone(member.principal));
   }
 
+  /**
+   * Active people who hold `action` in this local Project, for choices Station
+   * offers an already admitted administrator.
+   */
+  peopleHolding(
+    localProjectId: string,
+    action: ProjectMemberAction,
+  ): ProjectMemberView[] {
+    return this.db
+      .prepare(
+        'SELECT record FROM project_members WHERE project_id=? ORDER BY principal_id',
+      )
+      .all(localProjectId)
+      .map((row) => this.parseMember(row.record))
+      .filter(
+        (member) =>
+          member.status === 'active' &&
+          member.principal.kind === 'human' &&
+          this.actions(member.role).includes(action),
+      )
+      .map((member) => ({ ...member, actions: this.actions(member.role) }));
+  }
+
   invitationScope(token: string): ProjectMembershipScope {
     const { scope, invitation } = this.pendingInvitation(token);
     this.requireGrant(scope, invitation.invitedBy, invitation.role);

@@ -34,7 +34,12 @@ const filesState: { data: unknown; isLoading: boolean; error: unknown } = {
 };
 
 vi.mock('@kontourai/station-sdk', () => ({
-  useCodingFilesQuery: () => ({ ...filesState, refetch: refetchFiles }),
+  useCodingFilesQuery: () => ({
+    ...filesState,
+    refetch: refetchFiles,
+    fetchStatus: 'idle',
+    dataUpdatedAt: filesState.data ? Date.now() : 0,
+  }),
   useCreateCodingFileMutation: () => ({
     mutate: createMutate,
     error: createError,
@@ -188,11 +193,12 @@ describe('FileTreePanel', () => {
   });
 
   test('offers a retry of the file listing after a read failure', () => {
-    filesState.data = [];
+    filesState.data = undefined;
     filesState.error = new Error('The workspace could not be read');
     renderPanel();
 
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText("Couldn't load files")).toBeTruthy();
+    expect(screen.queryByText('Try again in a moment.')).toBeNull();
     expect(screen.queryByText('The workspace could not be read')).toBeNull();
     expect(refetchFiles).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -200,6 +206,49 @@ describe('FileTreePanel', () => {
     expect(createMutate).not.toHaveBeenCalled();
     expect(renameMutate).not.toHaveBeenCalled();
     expect(deleteMutate).not.toHaveBeenCalled();
+  });
+
+  test('a temporary failure keeps the last file list and offers one refresh', () => {
+    filesState.error = new StationHttpError(503, 'Unavailable');
+    renderPanel();
+    expect(screen.getByText('app.ts')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('From ');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(refetchFiles).toHaveBeenCalledTimes(1);
+  });
+
+  test('a refused refresh hides the previous listing and its file actions', () => {
+    const panel = renderPanel();
+    fireEvent.contextMenu(screen.getByText('app.ts'));
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
+
+    filesState.error = new StationHttpError(403, 'private path', {
+      code: 'outside-project',
+    });
+    const refresh = () =>
+      panel.rerender(
+        <FileTreePanel
+          projectSlug="project"
+          workingDir="/repo"
+          onFileSelect={vi.fn()}
+        />,
+      );
+    refresh();
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Choose a folder in this Project',
+    );
+    expect(screen.queryByText('private path')).toBeNull();
+    expect(screen.queryByText('app.ts')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'New file or folder' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    filesState.error = null;
+    refresh();
+    expect(screen.getByText('app.ts')).toBeTruthy();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   test('the filter input prunes the tree to matches', () => {
@@ -424,6 +473,20 @@ describe('FileTreePanel', () => {
       { projectSlug: 'project', path: 'src/app.ts' },
       expect.objectContaining({ content: 'const x = 1;' }),
     );
+  });
+
+  test('a refused preview explains the failed read without attaching a file', async () => {
+    previewProjectWorkspaceFileMock.mockRejectedValue(
+      new StationHttpError(403, 'private path'),
+    );
+    renderPanel();
+    fireEvent.contextMenu(screen.getByText('app.ts'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to chat' }));
+    expect((await screen.findByRole('status')).textContent).toBe(
+      "Couldn't add the file to chat. Station refused this device access.",
+    );
+    expect(previewProjectWorkspaceFileMock).toHaveBeenCalledTimes(1);
+    expect(addFileMock).not.toHaveBeenCalled();
   });
 
   test('an attached file offers Remove from chat and shows a marker', () => {

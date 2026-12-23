@@ -353,7 +353,8 @@ export function ProjectDocumentImport({
     }
   }
   if (!saved && !hasLocalFiles && !error && (!eligible.length || !canManage)) {
-    if (!canManage || !sourcesAvailable) return null;
+    // With no library at all, the section above already offers to add one.
+    if (!canManage || !sourcesAvailable || !roots.length) return null;
     return (
       <p>
         {roots.some((root) => root.adapterId === 'kit-default-store')
