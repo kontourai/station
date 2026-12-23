@@ -8,7 +8,10 @@ import {
   GALLERY_SCREEN_ENTRIES,
   GALLERY_SHELL_ENTRIES,
 } from '../../tests/gallery-screen-sources.mjs';
-import { selectGalleryScreens } from '../gallery-pr-selection.mjs';
+import {
+  MAX_PR_GALLERY_SCREENS,
+  selectGalleryScreens,
+} from '../gallery-pr-selection.mjs';
 import {
   galleryCoverage,
   isGalleryUiPath,
@@ -99,7 +102,7 @@ describe('ui module graph', () => {
 });
 
 describe('gallery screen sources', () => {
-  it('narrows only fully mapped PRs and widens mixed, deleted and shared paths', () => {
+  it('captures the UI part of a mixed PR and defers shell, deleted and unmapped UI paths', () => {
     const paths = [
       'src-ui/src/views/schedule/automation-page.css',
       'src-ui/src/components/monitoring/event-entry/utils.ts',
@@ -116,15 +119,41 @@ describe('gallery screen sources', () => {
       'src-ui/src/Deleted.tsx',
       'src-ui/src/Deleted.ts',
       'src-ui/src/views/schedule/automationRow.d.ts',
-      'package.json',
-      'tests/screenshots.spec.ts',
     ]) {
       expect(
         selectGalleryScreens([...paths, path], { moduleGraph }),
         path,
       ).toBeNull();
     }
+    // Other Gallery inputs are left to Nightly without dropping the UI part.
+    const other = [
+      'packages/contracts/src/index.ts',
+      'package.json',
+      'tests/screenshots.spec.ts',
+    ];
+    expect(selectGalleryScreens([...paths, ...other], { moduleGraph })).toEqual(
+      selection,
+    );
+    expect(selectGalleryScreens(other, { moduleGraph })).toBeNull();
   }, 60000);
+
+  it('defers a selection too large for the PR job', () => {
+    const path = 'src-ui/src/Shared.tsx';
+    const loadedBy = (count: number) => {
+      const entries = Object.values(GALLERY_SCREEN_ENTRIES).slice(0, count);
+      return {
+        closure: (from: string[]) =>
+          new Set(entries.includes(from) ? [path] : []),
+      };
+    };
+    const select = (count: number) =>
+      selectGalleryScreens([path], { moduleGraph: loadedBy(count) });
+    expect(Object.keys(GALLERY_SCREEN_ENTRIES).length).toBeGreaterThan(
+      MAX_PR_GALLERY_SCREENS + 1,
+    );
+    expect(select(MAX_PR_GALLERY_SCREENS)).toHaveLength(MAX_PR_GALLERY_SCREENS);
+    expect(select(MAX_PR_GALLERY_SCREENS + 1)).toBeNull();
+  });
 
   it('names entries the app actually loads from its HTML entry', () => {
     const graph = createUiModuleGraph(process.cwd());
