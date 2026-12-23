@@ -11,7 +11,6 @@ import {
 import { Button } from '../components/Button';
 import { WorkListsUpdatingProbe } from '../components/refresh/WorkListsUpdatingProbe';
 import { SkeletonList } from '../components/state';
-import { useApiBase } from '../contexts/ApiBaseContext';
 import { useConfig } from '../contexts/ConfigContext';
 import type { NavigationView } from '../types';
 import { RequiredSlotHost } from '../workspace-panes/RequiredSlotHost';
@@ -93,14 +92,13 @@ interface HomeViewProps {
 
 function BuiltinHome({ continuation, onNavigate }: HomeViewProps) {
   const model = useHomeViewModel(onNavigate);
-  const { apiBase } = useApiBase();
   return (
     <HomeWorkspacePaneBindingProvider
       binding={{ model, continuation, onNavigate }}
     >
       <WorkListsUpdatingProbe
         source={model.workUpdating}
-        streamApiBase={apiBase}
+        streamApiBase={model.apiBase}
       />
       <HomeWorkspacePane
         descriptor={WORKSPACE_HOME_PANE_DESCRIPTOR}
