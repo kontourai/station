@@ -1298,6 +1298,7 @@ and prints its reason; anything it cannot read decides heavy.
 Arming (`auto_merge_enabled`, run name `PR armed`) starts a run that spends
 the heavy part on the current head, and a push to an armed pull request runs
 heavy. Re-arming a head that already reads verified runs only the cheap part.
+A new `PR armed` run cancels an older one still live on the same head.
 Under `when-armed` a head whose newest run deferred the heavy part reads
 `Source verification policy` pending ("heavy checks run once armed"), never
 success, so arming cannot enqueue it before the armed run passes; a head
@@ -2270,7 +2271,8 @@ So a break already on `main` does not turn unrelated
 PRs red, while breaking the same screen another way stays red. A crash or
 test-level assertion with no failing screen, a failing screen `main` lacks,
 more than 40 failing screens, an incomplete capture, or an attribution that
-cannot run also stays red. A PR failure hidden behind an earlier failing
+cannot run also stays red; when a tool failed, the verdict says the failure was
+not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
 assertion in the same test is not seen until `main` is fixed, a different
 console error on an otherwise identical failure is not distinguished, and the
 excused screens get no pixel report. The base judge is authoritative for honest
