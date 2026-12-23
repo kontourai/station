@@ -1816,7 +1816,8 @@ a handoff of built supervisor and workload host bundles. The command-session
 suite runs there as well: output caps, exits and ACP engine terminals without a
 PTY (its PTY restart cases are POSIX-only). So do the terminal session,
 real-socket and retention suites, typing into cmd.exe on ConPTY, their cases
-built on POSIX job control POSIX-only; and the agent-run and script-runner
+built on POSIX job control POSIX-only; the history file privacy suite, which
+reads the permissions Windows reports; and the agent-run and script-runner
 suite with the launch builder's cases: package managers' batch shims run
 through cmd.exe, and an approved command reaches cmd with its quotes as shown
 (#3994). The floor also runs `release.yml`'s Windows Authenticode observation
