@@ -113,9 +113,21 @@ impl Offer {
 
     fn confirmation(&self, choice: Choice) -> String {
         let text = self.text(choice);
+        // The title already asks "Restore earlier data?"; say only which.
+        let which = text
+            .heading
+            .split_once(": ")
+            .map_or(text.heading.as_str(), |(_, which)| which);
+        let mut letters = which.chars();
+        let which: String = letters
+            .next()
+            .into_iter()
+            .flat_map(char::to_uppercase)
+            .chain(letters)
+            .collect();
         format!(
-            "{}\n{}\n\nThe other copy is kept in {}",
-            text.heading,
+            "{}\n{}\n\nThe other copy is kept in:\n{}",
+            which,
             text.details.join(" "),
             self.kept_dir
         )
@@ -299,6 +311,7 @@ mod tests {
     #[test]
     fn the_confirmation_says_what_is_missing_and_where_the_other_copy_goes() {
         let text = offer(None, None).confirmation(Choice::Current);
+        assert!(text.starts_with("Last changed Dec 23\n"));
         assert!(text.contains("Some data is missing."));
         assert!(text.contains("/home/instances/.stable.kept-data/0f8fad5b"));
     }

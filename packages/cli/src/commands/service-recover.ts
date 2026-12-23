@@ -53,8 +53,8 @@ export function describeKeptHomeData(kept: readonly KeptHomeData[]): string[] {
   return kept.flatMap((entry) => [
     `${describeBytes(entry.bytes)} from ${describeMoment(entry.since)}: ${entry.path}`,
     entry.inUse
-      ? '  needed to finish a restore'
-      : `  to remove it: service recover --remove-kept=${entry.id}, with this --base`,
+      ? 'needed to finish a restore'
+      : `to delete it, run service recover with the same --base and --remove-kept=${entry.id}`,
   ]);
 }
 
