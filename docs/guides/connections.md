@@ -86,6 +86,10 @@ Starting a Session checks readiness again. A live model catalog alone does not
 verify a completed turn.
 
 If the Engine inventory cannot finish in time, try **Customize → Engines** again shortly.
+A server that accepts connections but never answers does not stop Station from starting
+or hide the list. Its row says it could not be reached or verified, and you can turn it
+off there. If it is the engine you chose for Station's own Agent, your choice stays saved
+and Station uses the engine again once it answers.
 A CLI shown in system diagnostics is a separate PATH observation. An unavailable
 check retains the last observed presence or reports it as unknown.
 
