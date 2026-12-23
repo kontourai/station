@@ -2337,6 +2337,12 @@ function getInvalidationKeysForRequest(method: string, path: string): string[] {
   )
     keys.push('tasks');
   if (path.includes('/knowledge')) keys.push('knowledge');
+  if (path.startsWith('/api/registry/layouts/')) {
+    // A layout override changes the availability of already-open Project
+    // panes. Only removal can also uninstall the contributing plugin.
+    keys.push('projects', 'registry');
+    if (method !== 'DELETE') return keys;
+  }
   if (path.includes('/registry')) keys.push('skills', 'integrations', 'agents');
 
   return [...new Set(keys)];

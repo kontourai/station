@@ -19,6 +19,7 @@ import {
   type TaskPriority,
   type TaskRecord,
   type TaskStatus,
+  type TaskWorkChatPresentation,
   taskStatusLabel,
 } from './task-graph.js';
 import { WAITING_ON_YOU_RUNGS } from './task-lane-attention.js';
@@ -214,6 +215,7 @@ export type TaskLaneRung =
   | 'finished'
   | 'stopped'
   | 'runDraft'
+  | 'roomRequest'
   | 'backlog'
   | 'notStarted';
 
@@ -288,7 +290,7 @@ export interface TaskBoardDerivation extends TaskLaneDerivation {
 }
 
 export interface TaskLaneInput {
-  task: TaskRecord & Partial<TaskMemoryAttention>;
+  task: TaskRecord & Partial<TaskMemoryAttention> & TaskWorkChatPresentation;
   /**
    * The summary of the Task's run: `task.sessionId`'s, or the execution its
    * conversation has since moved on to (`currentSessionId`). `unreadable`:
@@ -905,6 +907,23 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
       certainty: factsKnown ? 'observed' : 'partial',
     };
   }
+  // An independent room request can start work without assigning a lead.
+  if (
+    task.status === 'in_progress' &&
+    task.hasDispatchedRoomRequest &&
+    !sessionId
+  )
+    return {
+      ...base,
+      placement: lane('idle'),
+      rung: 'roomRequest',
+      tone: 'neutral',
+      word: taskStatusLabel(task.status),
+      statusGlyph: glyph,
+      factTime: task.updatedAt,
+      nextAction: openTask,
+      certainty: factsKnown ? 'observed' : 'partial',
+    };
   // 21. Not yet picked up.
   if (
     (task.status === 'todo' || task.status === 'triage') &&

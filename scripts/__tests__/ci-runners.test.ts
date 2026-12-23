@@ -7,6 +7,7 @@ import {
 import {
   BLACKSMITH_CHECKOUT_ACTION,
   blacksmithPolicyFindings,
+  PAID_PULL_REQUEST_SLOTS,
   REVIEWED_RUNNERS,
   resolveReviewedRunners,
   runnerSwitch,
@@ -27,6 +28,15 @@ function evaluate(expression: string, setting?: string, event = 'push') {
     { STATION_CI_RUNNERS: setting },
     { event_name: event },
   );
+}
+
+/** One workflow's jobs with the switch as written, not resolved. */
+function writtenJobs(name: string): Record<string, any> {
+  const workflow = readWorkflowDocuments({ asWritten: true }).find(
+    ({ file }) => file === `.github/workflows/${name}`,
+  );
+  if (!workflow) throw new Error(`Missing workflow ${name}`);
+  return (workflow.document as { jobs: Record<string, any> }).jobs;
 }
 
 describe('CI runner switch', () => {
@@ -62,6 +72,45 @@ describe('CI runner switch', () => {
     expect(resolveReviewedRunners(expression)).toBe('ubuntu-22.04');
   });
 
+  it('keeps Windows pull request checks on GitHub and its queue job on the provider', () => {
+    const expression = writtenJobs('windows-pr-verification.yml')[
+      'windows-pr-portable'
+    ]['runs-on'];
+    expect(expression).toBe(
+      runnerSwitch('windows-latest', { scope: 'mergeQueue' }),
+    );
+    for (const [name, runner] of Object.entries(
+      REVIEWED_RUNNERS['windows-latest'],
+    ))
+      for (const setting of [name, `${name}-queue`]) {
+        expect(evaluate(expression, setting, 'merge_group')).toBe(runner);
+        expect(evaluate(expression, setting, 'pull_request_target')).toBe(
+          'windows-latest',
+        );
+      }
+    for (const setting of [undefined, 'github'])
+      expect(evaluate(expression, setting, 'merge_group')).toBe(
+        'windows-latest',
+      );
+    expect(resolveReviewedRunners(expression)).toBe('windows-latest');
+  });
+
+  it('builds iOS on the provider before landing and on GitHub after it', () => {
+    const expression =
+      writtenJobs('build-ios.yml')['build-ios-verification']['runs-on'];
+    expect(expression).toBe(
+      runnerSwitch('macos-26', { scope: 'beforeLanding' }),
+    );
+    for (const [name, runner] of Object.entries(REVIEWED_RUNNERS['macos-26'])) {
+      for (const event of ['pull_request_target', 'merge_group'])
+        expect(evaluate(expression, name, event)).toBe(runner);
+      expect(evaluate(expression, name, 'push')).toBe('macos-26');
+      expect(evaluate(expression, `${name}-queue`, 'merge_group')).toBe(runner);
+      expect(evaluate(expression, `${name}-queue`, 'push')).toBe('macos-26');
+    }
+    expect(resolveReviewedRunners(expression)).toBe('macos-26');
+  });
+
   it('leaves no provider image in the workflows once switched back', () => {
     const switched = readWorkflowDocuments();
     const written = readWorkflowDocuments({ asWritten: true });
@@ -78,6 +127,65 @@ describe('CI runner switch', () => {
     expect(runners(switched)).not.toMatch(
       /blacksmith|depot|STATION_CI_RUNNERS/,
     );
+  });
+
+  it('frees pull requests from the shared slots only on a paid provider', () => {
+    const jobs = writtenJobs('ci.yml');
+    const group = (
+      id: string,
+      setting: string | undefined,
+      { run = 1, event = 'pull_request_target', bot = false } = {},
+    ) =>
+      new Function(
+        'vars',
+        'github',
+        'matrix',
+        'format',
+        'endsWith',
+        `return ${jobs[id].concurrency.group.replace(/^\$\{\{|\}\}$/g, '')};`,
+      )(
+        { STATION_CI_RUNNERS: setting },
+        {
+          event_name: event,
+          run_id: run,
+          repository: 'kontourai/station',
+          ref: 'ref',
+          sha: 'sha',
+          event: {
+            pull_request: {
+              number: 4940,
+              user: { login: bot ? 'station-automation[bot]' : 'octocat' },
+              head: {
+                sha: 'head',
+                ref: bot ? 'changeset-release/main' : 'feature',
+                repo: { full_name: 'kontourai/station' },
+              },
+              base: { sha: 'base' },
+            },
+          },
+        },
+        { shard: 1 },
+        (pattern: string, ...values: unknown[]) =>
+          pattern.replace(/\{(\d+)\}/g, (_match, index) =>
+            String(values[Number(index)] ?? ''),
+          ),
+        (value: unknown, suffix: string) => String(value).endsWith(suffix),
+      );
+    expect(Object.keys(PAID_PULL_REQUEST_SLOTS)).toEqual([
+      'fast-checks-statics',
+      'fast-checks-shard',
+    ]);
+    for (const id of Object.keys(PAID_PULL_REQUEST_SLOTS)) {
+      for (const paid of ['depot', 'blacksmith']) {
+        expect(group(id, paid)).toMatch(/^ci-pr-paid-/);
+        expect(group(id, paid, { run: 2 })).not.toBe(group(id, paid));
+        expect(group(id, paid, { bot: true })).toBe('ci-pr-release-bot');
+        expect(group(id, paid, { event: 'merge_group' })).toMatch(/^ci-fast-/);
+      }
+      // Pull requests stay on GitHub here, so its pool still needs the slots.
+      for (const setting of [undefined, 'github', 'depot-queue'])
+        expect(group(id, setting)).toMatch(/^ci-pr-(shards|statics)-even$/);
+    }
   });
 
   it('keeps a bare, unlisted or reworded provider image refused', () => {

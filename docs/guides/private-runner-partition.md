@@ -30,6 +30,14 @@ commit is needed.
 gh variable set STATION_CI_RUNNERS --repo kontourai/station --body depot-queue
 ```
 
+Two jobs are exceptions, because a provider bills their minutes at several times
+the Linux rate. The Windows check runs on the provider only in the merge queue.
+The iOS build of a commit that already landed on `main` runs on GitHub.
+
+PR checks normally share three static-check slots and five test-shard slots,
+sized for GitHub's pool. With `depot` or `blacksmith` each PR run gets its own,
+so PRs do not wait for each other and use more paid minutes at once.
+
 To go back to GitHub's runners, which are free for this public repository:
 
 ```bash
@@ -37,11 +45,17 @@ gh variable set STATION_CI_RUNNERS --repo kontourai/station --body github
 ```
 
 Check which runner a job got by the runner name at the top of its log. The
-choice is read when a job is created, so queued and running jobs keep the runner
-they have. GitHub documents that a rerun keeps the original event's commit, so
-start a new run instead: push, turn auto-merge off and on, or let the merge queue
-build a new group. A provider that runs out of paid or free minutes may fail jobs
-instead of passing them to GitHub, so switch back before that happens.
+switch affects new workflow runs. On 2026-12-23 a merge run that started before
+a switch kept GitHub's runners even for the jobs it created afterwards. GitHub
+documents that a rerun keeps the original event's commit, so start a new run
+instead: push, turn auto-merge off and on, or let the merge queue build a new
+group. A provider that runs out of paid or free minutes may fail jobs instead of
+passing them to GitHub, so switch back before that happens.
+
+A provider's image is not GitHub's. A job must install what it uses, such as a
+default Rust toolchain. Depot's machines also carry an AWS identity, so the
+browser suites start Station with `AWS_EC2_METADATA_DISABLED=true`; otherwise
+Bedrock finds that identity and is refused.
 
 These jobs name a GitHub-hosted image directly and ignore the switch:
 
@@ -55,6 +69,9 @@ These jobs name a GitHub-hosted image directly and ignore the switch:
 - TestFlight delivery, which needs the reviewed Xcode 27 image.
 - The Seatbelt kernel checks, because Blacksmith's Mac image prints an extra
   line that those tests read as output.
+- The full test run behind `Main: Qualification` and releases.
+  Some process and network tests depend on the machine: on Depot `lsof` prints a
+  warning they read as an unclean result.
 - The secret scan, whose shared workflow treats every self-hosted runner as a
   physical host that needs a capacity lease.
 

@@ -153,6 +153,10 @@ const PROCESS_BOUNDARY_ACCEPT_RUNS = [
  */
 const EXECUTED_BY_OWN_TEST: ReadonlyArray<readonly [string, string]> = [
   [
+    'proof-repo-guardrails.mjs',
+    'scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts',
+  ],
+  [
     'architecture-ratchet.mjs',
     'scripts/__tests__/architecture-ratchet.test.ts',
   ],

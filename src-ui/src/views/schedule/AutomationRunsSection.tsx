@@ -21,6 +21,7 @@ import { useRunsQuery } from '../../hooks/useScheduler';
 import { durationText } from '../../utils/runTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { runMoment } from './AutomationFacts';
+import { AutomationMonitor } from './AutomationMonitor';
 import {
   type AutomationRun,
   automationRuns,
@@ -34,6 +35,7 @@ import type { useRunDestinations } from './useAutomationActions';
 
 /** Runs the log shows before "Show more". */
 const LOG_PREVIEW_ROWS = 5;
+const STRIP_RUNS = 16;
 
 const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   worked: 'Worked',
@@ -161,19 +163,16 @@ export function AutomationRunsSection({
   const [showAll, setShowAll] = useState(false);
   const focusRef = useRef<HTMLLIElement | null>(null);
   const target = findRunTarget(rows, runTarget);
-  // Whether the read has settled and lists no run the link names, counting
-  // runs the short log leaves out (those are older, not missing).
-  const allRows = useMemo(
-    () => automationRuns(query.data ?? [], job, Number.POSITIVE_INFINITY),
-    [job, query.data],
-  );
   const targetIndex = target ? rows.indexOf(target) : -1;
   const expanded = showAll || targetIndex >= LOG_PREVIEW_ROWS;
   const visible = expanded ? rows : rows.slice(0, LOG_PREVIEW_ROWS);
   const targetId = target?.id;
   useDeepLinkRunFocus(runTarget, targetId, focusRef, linkArrival);
 
-  const finished = rows.filter((row) => row.outcome !== 'running');
+  const finished = rows
+    .filter((row) => row.outcome !== 'running')
+    .slice(0, STRIP_RUNS);
+  const summary = runsSummary(finished);
   const outcomes = finished
     .map((row) => row.outcome as Exclude<AutomationRun['outcome'], 'running'>)
     .reverse();
@@ -191,7 +190,7 @@ export function AutomationRunsSection({
     !failure &&
     query.data !== undefined &&
     query.isFetchedAfterMount &&
-    !findRunTarget(allRows, runTarget);
+    !target;
 
   // A read that failed with nothing cached to show is the family's failure row
   // and Retry, alone in the card. Runs held from an earlier answer keep their
@@ -233,14 +232,15 @@ export function AutomationRunsSection({
         <div className="automation-page__strip">
           <OutcomeCells
             outcomes={outcomes}
-            label={runsSummary(rows)}
+            label={summary}
             className="automation-strip--page"
           />
-          <span className="automation-page__muted">{runsSummary(rows)}</span>
+          <span className="automation-page__muted">{summary}</span>
         </div>
         {plainLog ? (
           <JobDetail
             name={job.name}
+            displayName={job.displayName}
             providerId={job.provider}
             autoOpenRun={runTarget}
             showHistoryNotice={false}
@@ -292,6 +292,15 @@ export function AutomationRunsSection({
         >
           That run is no longer available.
         </p>
+      )}
+      {job.monitor && (
+        <AutomationMonitor
+          key={job.unattendedPrincipal?.jobId ?? job.name}
+          name={job.name}
+          jobId={job.unattendedPrincipal?.jobId}
+          monitor={job.monitor}
+          state={job.monitorState}
+        />
       )}
       {body}
     </PageSection>

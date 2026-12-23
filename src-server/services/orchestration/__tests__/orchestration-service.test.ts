@@ -25131,9 +25131,12 @@ describe('OrchestrationService', () => {
         provider: 'claude',
         threadId: 'store-busy-thread',
         createdAt: new Date().toISOString(),
-        method: 'content.text-delta',
-        itemId: eventId,
-        delta: eventId,
+        // Not a delta: only an event that can move the lifecycle reads the
+        // projection this test makes fail.
+        method: 'tool.started',
+        turnId: 'store-busy-turn',
+        toolCallId: eventId,
+        toolName: 'Read',
       }) as CanonicalRuntimeEvent;
 
     // The real node:sqlite BUSY shape.
@@ -25290,9 +25293,11 @@ describe('OrchestrationService', () => {
           provider: 'claude',
           threadId: 'surfacing-blocked-thread',
           createdAt: new Date().toISOString(),
-          method: 'content.text-delta',
-          itemId: 'busy-trigger',
-          delta: 'x',
+          // Reads the projection made to fail above; a delta would not.
+          method: 'tool.started',
+          turnId: 'busy-turn',
+          toolCallId: 'busy-trigger',
+          toolName: 'Read',
         } as CanonicalRuntimeEvent),
       ).toBe(true);
       await vi.waitFor(() =>
@@ -32497,7 +32502,7 @@ describe('OrchestrationService', () => {
       function readinessCliStdout(): string {
         const json = {
           evidenceCheckRan: true,
-          reportArtifactPath: '.kontourai/veritas/evidence/veritas-123.json',
+          reportArtifactPath: '.veritas/evidence/veritas-123.json',
           reportRunId: 'veritas-123',
           reportSourceKind: 'working-tree',
           message: 'Evidence Check and report completed.',

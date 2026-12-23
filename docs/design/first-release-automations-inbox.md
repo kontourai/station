@@ -71,7 +71,7 @@ On a phone: "Next up" shows three rows, with no sideways scroll.
 
 ### `automations-inbox-03` Automation page
 
-On a phone: The same page in one column. Amended while building: a run that opens its chat or task is one link with a trailing chevron and no separate link words, through the shared link-row variant in the page styles ([#5776](https://github.com/kontourai/station/issues/5776)); a skipped or running run has no link and no chevron. A file-output automation's run table keeps every column in reach: in a narrow table, Duration, Missed and Type stand under Started at, and Output stays pinned at the trailing edge ([#5777](https://github.com/kontourai/station/issues/5777)).
+On a phone: The same page in one column. Amended while building: a run that opens its chat or task is one link with a trailing chevron and no separate link words, through the shared link-row variant in the page styles ([#5776](https://github.com/kontourai/station/issues/5776)); a skipped or running run has no link and no chevron. A file-output automation's run table keeps every column in reach: on a phone each row labels its Duration, Missed and Type in place, and Output never covers another cell ([#5777](https://github.com/kontourai/station/issues/5777)).
 
 1. **A status pill beside the name.** Today Pause is hidden in a clickable status cell. _(layout; slice 5.14)_
 2. **Run now, Pause, Edit and ⋯ (Duplicate, Delete).** All are existing operations. Amended while building: a page header shows at most two labelled actions (#3045), so Run now and Pause or Resume are the buttons, Edit is the first item behind ⋯ above Duplicate and Delete, as the phone render draws, and a Done automation shows Run now alone. _(layout; slice 5.14)_

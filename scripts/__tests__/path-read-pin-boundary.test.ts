@@ -936,7 +936,7 @@ describe('whole-tree scans are run or classified (#2176)', () => {
     expect(new Set(REPO_SCAN_SUITES).size).toBe(REPO_SCAN_SUITES.length);
   });
 
-  it('the repo-scans CI job runs exactly the one list, on same-repository pull requests', () => {
+  it('the repo-scans CI job runs exactly the one list, on same-repository pull requests and merge groups', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     // publish-surface packs packages/cli and asserts the built entrypoint is
     // in the tarball, so the scans build the CLI they inspect first; the
@@ -955,8 +955,8 @@ describe('whole-tree scans are run or classified (#2176)', () => {
     );
     // The checkout's own `ref:` line, not the concurrency group (which also
     // names the head sha).
-    expect(job).toMatch(
-      /\n {10}ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}\n/,
+    expect(job).toContain(
+      `\n          ref: \${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}\n`,
     );
   });
 });

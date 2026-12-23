@@ -33,6 +33,7 @@ export const TABLED_CAPABILITY_FLAGS: readonly string[] = Object.freeze([
   'projectViewPreferences',
   'projectRoomLive',
   'projectRoomCoordinator',
+  'agentStewardship',
   'cliSessionGroups',
   'projectRoomMessageActions',
   'readMarkers',
@@ -44,5 +45,6 @@ export const TABLED_CAPABILITY_FLAGS: readonly string[] = Object.freeze([
   'sessionPersonReads',
   'taskResume',
   'troubleshootPrepare',
+  'usageConnectionFilters',
   'webPushNotifications',
 ]);

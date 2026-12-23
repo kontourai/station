@@ -464,16 +464,17 @@ export function ChatDockMobileHeader({
                     {agentIdentity && ' · '}
                   </span>
                 )}
+                {automationHeldReason && (
+                  <span title={automationHeldReason}>
+                    {'Automation chat'}
+                    <span className="sr-only">: {automationHeldReason}</span>
+                    {agentIdentity && ' · '}
+                  </span>
+                )}
                 {agentIdentity && (identityLine || agentIdentity.name)}
                 {sessionProjectMismatchLabel &&
                   ` · ${sessionProjectMismatchLabel}`}
                 {sentFromApp && ` · Sent from ${sentFromApp}`}
-                {automationHeldReason && (
-                  <span title={automationHeldReason}>
-                    {' · Automation chat'}
-                    <span className="sr-only">{automationHeldReason}</span>
-                  </span>
-                )}
               </span>
             )}
         </span>

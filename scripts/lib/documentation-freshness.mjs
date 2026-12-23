@@ -17,10 +17,11 @@ import {
   reviewDecisionChanged,
 } from './review-history.mjs';
 import {
-  isNoteArchiveFile,
-  listNoteArchiveFilesAt,
-  listReviewLedgerFiles,
+  createReviewBlobCache,
+  gitBlobOid,
+  listNoteArchiveOidsAt,
   listReviewNoteFilesAt,
+  listWorkingNoteArchiveFiles,
   noteArchiveFile,
   parseNoteArchive,
   REVIEW_LEDGER_DIR,
@@ -115,16 +116,39 @@ export function documentationFreshnessMode(env = process.env) {
   return { mode: 'scoped', reason: 'stale entries this change touches block' };
 }
 
-/** JSON with sorted keys, so key order never reads as an edit. */
-function stableJson(value) {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
-  if (value && typeof value === 'object')
-    return `{${Object.keys(value)
-      .sort()
-      .filter((key) => value[key] !== undefined)
-      .map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`)
-      .join(',')}}`;
-  return JSON.stringify(value);
+/** Structural JSON equality ignoring key order and undefined properties. */
+function sameJsonValue(left, right) {
+  if (Object.is(left, right)) return true;
+  if (
+    left === null ||
+    right === null ||
+    typeof left !== 'object' ||
+    typeof right !== 'object'
+  ) {
+    return JSON.stringify(left) === JSON.stringify(right);
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right)) return false;
+    if (left.length !== right.length) return false;
+    for (let index = 0; index < left.length; index += 1) {
+      if (!sameJsonValue(left[index], right[index])) return false;
+    }
+    return true;
+  }
+  const leftKeys = Object.keys(left);
+  let definedLeft = 0;
+  for (const key of leftKeys) {
+    const value = left[key];
+    if (value === undefined) continue;
+    definedLeft += 1;
+    if (!Object.hasOwn(right, key) || !sameJsonValue(value, right[key]))
+      return false;
+  }
+  let definedRight = 0;
+  for (const key of Object.keys(right)) {
+    if (right[key] !== undefined) definedRight += 1;
+  }
+  return definedLeft === definedRight;
 }
 
 const byPath = (entries) =>
@@ -139,8 +163,7 @@ function changedEntries(before, current) {
     [...current]
       .filter(
         ([path, entry]) =>
-          !before.has(path) ||
-          stableJson(before.get(path)) !== stableJson(entry),
+          !before.has(path) || !sameJsonValue(before.get(path), entry),
       )
       .map(([path]) => path),
   );
@@ -215,7 +238,12 @@ const noteProblem = (path, rule, problem) => ({
  * @param {{ from?: string, to?: string }} baseline the coverage baseline at the
  * merge base (`from`) and in this change (`to`)
  */
-export function appendOnlyNoteProblems(root, mergeBase, { from, to }) {
+export function appendOnlyNoteProblems(
+  root,
+  mergeBase,
+  { from, to },
+  blobCache = undefined,
+) {
   const problems = [];
   const reader = createLearningSourceReader(root);
   const blobs = (ref, files) =>
@@ -223,29 +251,36 @@ export function appendOnlyNoteProblems(root, mergeBase, { from, to }) {
       root,
       files.map((file) => `${ref}:${file}`),
     ).map((bytes) => bytes?.toString('utf8'));
-  const baseArchives = listNoteArchiveFilesAt(root, mergeBase);
-  const [baseBytes, headBytes] = [mergeBase, 'HEAD'].map((ref) =>
-    blobs(ref, baseArchives),
-  );
-  baseArchives.forEach((file, index) => {
-    const disk = reader.exists(file)
-      ? reader.read(file).toString('utf8')
-      : undefined;
-    if (headBytes[index] !== baseBytes[index] || disk !== baseBytes[index])
+  const baseArchiveOids = listNoteArchiveOidsAt(root, mergeBase);
+  const headArchiveOids = listNoteArchiveOidsAt(root, 'HEAD');
+  const baseArchives = [...baseArchiveOids.keys()];
+  for (const [file, baseOid] of baseArchiveOids) {
+    const headOid = headArchiveOids.get(file);
+    let diskOid;
+    const cached = blobCache?.workingTree.get(file);
+    if (cached) {
+      const oidField = baseOid.length === 64 ? 'oid64' : 'oid40';
+      if (cached[oidField] === undefined)
+        cached[oidField] = gitBlobOid(cached.rawBuffer, baseOid.length);
+      diskOid = cached[oidField];
+    } else if (reader.exists(file)) {
+      diskOid = gitBlobOid(reader.read(file), baseOid.length);
+    }
+    if (headOid !== baseOid || diskOid !== baseOid)
       problems.push(
         noteProblem(
           file,
           'archive-changed',
-          `note archive ${file} exists at the merge base but was ${disk === undefined || headBytes[index] === undefined ? 'removed' : 'modified'}; archives are immutable; restore it and add notes with npm run docs:review:record`,
+          `note archive ${file} exists at the merge base but was ${diskOid === undefined || headOid === undefined ? 'removed' : 'modified'}; archives are immutable; restore it and add notes with npm run docs:review:record`,
         ),
       );
-  });
+  }
   const baseNotes = listReviewNoteFilesAt(root, mergeBase);
   const landed = new Set(baseArchives);
   /** Notes moved by an accepted archive. */
   const moved = new Set();
-  for (const archive of listReviewLedgerFiles(root).filter(
-    (file) => isNoteArchiveFile(file) && !landed.has(file),
+  for (const archive of listWorkingNoteArchiveFiles(root).filter(
+    (file) => !landed.has(file),
   )) {
     const held = parseNoteArchive(
       archive,
@@ -304,8 +339,10 @@ export function appendOnlyNoteProblems(root, mergeBase, { from, to }) {
   // Privacy redactions retain the original review context and every byte
   // outside recognized private hostnames. Reworded claims and removed inputs
   // cannot satisfy this exact transformation, nor can an edited archive.
+  const workingHas = (file) =>
+    blobCache ? blobCache.workingTree.has(file) : reader.exists(file);
   const removedNotes = baseNotes.filter(
-    (file) => !reader.exists(file) && !moved.has(file),
+    (file) => !workingHas(file) && !moved.has(file),
   );
   const atBase = blobs(mergeBase, removedNotes);
   for (const [index, file] of removedNotes.entries()) {
@@ -320,7 +357,8 @@ export function appendOnlyNoteProblems(root, mergeBase, { from, to }) {
   const currentNotes = new Set(listReviewNoteFilesAt(root, 'HEAD'));
   for (const file of baseNotes)
     if (
-      (!currentNotes.has(file) || !existsSync(join(root, file))) &&
+      (!currentNotes.has(file) ||
+        (!blobCache?.workingTree.has(file) && !existsSync(join(root, file)))) &&
       !moved.has(file)
     )
       problems.push(
@@ -605,6 +643,7 @@ export function resolveDocumentationFreshness({
   ledger,
   media,
   explain = false,
+  blobCache = undefined,
 } = {}) {
   const { mode, reason } = documentationFreshnessMode(env);
   const explanation = explain
@@ -694,10 +733,13 @@ export function resolveDocumentationFreshness({
       ...(explanation ? { explanation } : {}),
     };
   }
+  const cache = blobCache ?? (ledger ? undefined : createReviewBlobCache());
   const current = ledger
     ? { ledger, media }
-    : readReviewState(root, { history: false });
-  const previous = readReviewStateAt(root, selection.mergeBase);
+    : readReviewState(root, { history: false, blobCache: cache });
+  const previous = readReviewStateAt(root, selection.mergeBase, {
+    blobCache: cache,
+  });
   const touchedReviewInputs = createReviewInputComparator(root);
   const reader = createLearningSourceReader(root);
   const changedPaths = new Set(selection.paths);
@@ -831,7 +873,7 @@ export function resolveDocumentationFreshness({
     const baseState =
       baseCommit === selection.mergeBase
         ? previous
-        : readReviewStateAt(root, base);
+        : readReviewStateAt(root, base, { blobCache: cache });
     if (explanation) {
       explanation.coverage.status = 'evaluated-scoped-v3';
       explanation.context.resolvedBaseObservation = {
@@ -852,10 +894,15 @@ export function resolveDocumentationFreshness({
       };
     }
     appendOnlyProblems.push(
-      ...appendOnlyNoteProblems(root, selection.mergeBase, {
-        from: previous.ledger?.coverageBaseline,
-        to: current.ledger?.coverageBaseline,
-      }),
+      ...appendOnlyNoteProblems(
+        root,
+        selection.mergeBase,
+        {
+          from: previous.ledger?.coverageBaseline,
+          to: current.ledger?.coverageBaseline,
+        },
+        cache,
+      ),
     );
     for (const [kind, [before, now]] of Object.entries(entries)) {
       const landed = byPath(
@@ -1180,7 +1227,13 @@ export function createRepositorySnapshot(root) {
     if (!captured.has(file)) captured.set(file, reader.read(file));
     return captured.get(file);
   };
-  return { tracked, read };
+  const checked = new Set();
+  const checkFile = async (file) => {
+    if (captured.has(file) || checked.has(file)) return;
+    reader.checkFile(file);
+    checked.add(file);
+  };
+  return { tracked, read, checkFile };
 }
 
 /**
@@ -1195,11 +1248,22 @@ export async function checkDocumentationFreshness({
   policy,
   explain = false,
 } = {}) {
-  const { tracked, read } = createRepositorySnapshot(root);
-  let { ledger, media } = readReviewState(root, { history: false });
+  const { tracked, read, checkFile } = createRepositorySnapshot(root);
+  const blobCache = createReviewBlobCache();
+  let { ledger, media } = readReviewState(root, {
+    history: false,
+    blobCache,
+  });
   const resolved =
     policy ??
-    resolveDocumentationFreshness({ root, env, ledger, media, explain });
+    resolveDocumentationFreshness({
+      root,
+      env,
+      ledger,
+      media,
+      explain,
+      blobCache,
+    });
   if (resolved.mode !== 'scoped')
     ({ ledger, media } = withReviewHistory(root, { ledger, media }));
   if (resolved.mode === 'strict' && ledger.historyUnavailable)
@@ -1223,7 +1287,7 @@ export async function checkDocumentationFreshness({
     documents,
     tracked,
     read,
-    { reportMissing: true },
+    { reportMissing: true, checkSource: checkFile },
   );
   const captures = media
     ? await compileLearningMedia(media, tracked, read, { reportMissing: true })

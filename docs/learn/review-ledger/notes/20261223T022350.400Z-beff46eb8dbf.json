@@ -1,0 +1,21 @@
+{
+  "revision": "cf851db728c0e9aa97bc1ccf80c98687cfd5fb4b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Task Review now shows loading, then a failure with Retry, and says nothing is captured only after a read finds none. The map lists where these modules live and what owns them. No file moved and no owner changed. No prose change.","inputs":["docs/architecture/module-map.md","src-ui/src/views/task-workspace/review/ReviewCommentsRail.tsx","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx","src-ui/src/views/task-workspace/review/__tests__/TaskReviewTab.test.tsx"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"The MCP row on Devices with access now comes last, and the list stays in its loading state until the first access-request and people answers arrive or fail. This page says Devices with access uses the shared scope editor. The editor and its save precondition are unchanged. No prose change.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Task Review now shows loading, then a failure with Retry, and says nothing is captured only after a read finds none. The steps for Capture a Screen for Task review (Capture beside Screens, pick a session, clean workspace) are unchanged. No prose change.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The MCP row on Devices with access now comes last, and the list stays in its loading state until the first access-request and people answers arrive or fail. The Change access, Participate in shared Projects, Save and Cancel steps are unchanged. No prose change.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The MCP row on Devices with access now comes last, and the list stays in its loading state until the first access-request and people answers arrive or fail. The sign-in, refresh and passkey confirmation steps are unchanged. A failed read still shows the list or its error. No prose change.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/main.tsx","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"The MCP row on Devices with access now comes last, and the list stays in its loading state until the first access-request and people answers arrive or fail. The Device editor still sends the observed scope with a change. The dated test counts in the evidence table are historical. No prose change.","inputs":["docs/plans/multiplayer-access-control.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Task Review now shows loading, then a failure with Retry, and says nothing is captured only after a read finds none. This page points to the Task's Review tab and does not describe its loading or empty states. No prose change.","inputs":["docs/user/getting-started.md","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Task Review now shows loading, then a failure with Retry, and says nothing is captured only after a read finds none. The Task review and Capture instructions name the same controls and requirements, and do not describe loading or empty states. No prose change.","inputs":["docs/user/settings.md","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]}
+  ]
+}

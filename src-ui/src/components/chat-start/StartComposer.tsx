@@ -570,6 +570,20 @@ export function StartComposer({
     modelCut && !firstRun && agentModel
       ? shortModelLabel(agentModel, offeredModelLabels)
       : undefined;
+  const modelName = locationModel ? (
+    <span
+      className="start-composer__folder start-composer__model"
+      title={agentModel}
+    >
+      Uses {locationModel}
+    </span>
+  ) : null;
+  const folderTip =
+    project.status === 'ready' && project.folder && project.folderIsHelp ? (
+      <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
+    ) : null;
+  // With no workspace choice between them, the folder's help follows the name.
+  const tipBesideModel = Boolean(modelName && folderTip && !workspace);
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
@@ -992,14 +1006,16 @@ export function StartComposer({
       {(!hideLocation || workspace || locationModel) && (
         <div className="start-composer__location">
           {!hideLocation && stationControl}
-          {locationModel && (
-            <span
-              className="start-composer__folder start-composer__model"
-              title={agentModel}
-            >
-              Uses {locationModel}
-            </span>
-          )}
+          {locationModel &&
+            (tipBesideModel ? (
+              // The folder's "i" moves with the name: alone it took a line.
+              <span className="start-composer__model-help">
+                {modelName}
+                {folderTip}
+              </span>
+            ) : (
+              modelName
+            ))}
           {/* Where the chat runs is one line: the Station, the checkout or
               worktree, then the folder. In the bar this choice took a row of
               its own on a phone and pushed Start off the tools' row. */}
@@ -1051,7 +1067,7 @@ export function StartComposer({
             project.status === 'ready' &&
             project.folder &&
             (project.folderIsHelp ? (
-              <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
+              !tipBesideModel && folderTip
             ) : (
               <span
                 className="start-composer__folder"

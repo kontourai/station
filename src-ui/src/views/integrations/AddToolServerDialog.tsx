@@ -421,19 +421,25 @@ export function AddToolServerDialog({
               />
             ) : (
               (own || entry) && (
-                <div className="tool-server-add-actions">
-                  <Button disabled={pending} onClick={onClose}>
-                    Cancel
-                  </Button>
-                  <Button
-                    variant="primary"
-                    pending={pending}
-                    disabled={!ready}
-                    onClick={() => void addAndCheck()}
-                  >
-                    {action}
-                  </Button>
-                </div>
+                <ActionRow
+                  className="tool-server-add-actions"
+                  overflowLabel="More tool server actions"
+                  secondary={
+                    <Button disabled={pending} onClick={onClose}>
+                      Cancel
+                    </Button>
+                  }
+                  primary={
+                    <Button
+                      variant="primary"
+                      pending={pending}
+                      disabled={!ready}
+                      onClick={() => void addAndCheck()}
+                    >
+                      {action}
+                    </Button>
+                  }
+                />
               )
             )}
           </div>
@@ -530,7 +536,8 @@ export function AddToolServerDialog({
                       <span className="editor-label">Config</span>
                       <textarea
                         ref={paste}
-                        className="editor-input"
+                        className="editor-textarea"
+                        rows={cleaned ? 10 : undefined}
                         aria-describedby={pasteIssue ? pasteIssueId : undefined}
                         aria-invalid={pasteIssue ? true : undefined}
                         placeholder="Paste a server address or MCP JSON"

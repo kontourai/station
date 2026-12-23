@@ -28,7 +28,9 @@ explains that exception.
 Current SDK organization is split: `queryFactories.ts` contains shared query
 configurations, `queries.ts` is largely an export surface,
 `query-domains/` owns feature hooks, `client/` owns transport-facing operations,
-and `query-core.ts` supplies common React Query policy. Context hooks in
+and `query-core.ts` supplies common React Query policy. Home loads
+`queryFactories.ts`, so keys that only on-demand views read belong with their
+`query-domains/` owner, as the Task room's do. Context hooks in
 `hooks.ts` consume host-provided values; they are not interchangeable with a
 remote query. Plugin view models remain in the plugin, not in the public SDK.
 
@@ -215,12 +217,6 @@ with its feature. A new rule should have real consumers and one style owner.
   words; wider screens show the words. The Automation page's run log uses it
   ([AutomationRunsSection](../../src-ui/src/views/schedule/AutomationRunsSection.tsx)).
   A page never adds its own phone breakpoint for this.
-- A table whose secondary columns would be cut off in a narrow room is a
-  stacking table: `.page-table-wrap` on its scroll wrapper,
-  `.page-table__secondary` on those headers and cells, and the same facts in
-  `.page-table__stacked` in the first cell (page-layout.css). A narrow table
-  shows them under the first cell instead of in columns. The Automation run
-  table uses it ([JobDetail](../../src-ui/src/components/scheduler/JobDetail.tsx)).
 - Something an agent proposes in chat (an automation, an appearance, a Task,
   device access) uses [ProposalCard](../../src-ui/src/components/chat/ProposalCard.tsx):
   an optional kind line ("Task proposal · Accepted"), title and status, then

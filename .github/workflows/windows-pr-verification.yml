@@ -38,7 +38,7 @@ jobs:
     # gallery-pr-check.yml (scripts/__tests__/ci-workflow-contract.test.ts
     # pins all three); the header says why it fits this workflow's trust rule.
     if: github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))
-    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-windows-2025-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue') && github.event_name == 'merge_group' && 'depot-windows-2025-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue') && github.event_name == 'merge_group' && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -156,6 +156,10 @@ jobs:
             .kontourai/verification-output/
           include-hidden-files: true
           if-no-files-found: warn
+
+      # GitHub's Windows image has a default toolchain; other hosts' may not.
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+        if: ${{ steps.rust_relevance.outputs.relevant != 'false' }}
 
       - name: Compile desktop Rust tests
         if: ${{ steps.rust_relevance.outputs.relevant != 'false' }}

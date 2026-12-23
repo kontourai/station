@@ -1350,18 +1350,21 @@ export interface ChatBackgroundTasksView {
   toolHistoryLimited?: true;
 }
 
-/** Provider tasks are selected only from the Station that reported them. */
+/**
+ * Provider tasks are selected only from the Station that reported them.
+ * `chatThreads` are the chat's thread ids, as its tool and delegate cards
+ * are selected by.
+ */
 export function selectStationProviderItems(
-  state: BackgroundTasksState,
   registry: ChildWorkRegistryState,
-  chatThreadId: string,
+  chatThreads: ReadonlySet<string>,
   reportedThreadId?: string,
 ): ChildWorkItem[] {
   return Object.values(registry.items).filter(
     (item) =>
       item.producer === 'engine-subagent' &&
       item.status === 'running' &&
-      (state.providerReporters?.[item.reporterThreadId] === chatThreadId ||
+      (chatThreads.has(item.reporterThreadId) ||
         item.reporterThreadId === reportedThreadId),
   );
 }
@@ -1410,14 +1413,19 @@ export function providerTaskEntry(
  * suppresses that tool card — the provider task's richer representation
  * (description, subagent type) wins for as long as the provider still lists
  * it as active.
+ *
+ * A card keeps the thread its event named (an execution session for a tool,
+ * the parent conversation for a delegate), which need not be the chat's store
+ * key (#5780): `chatThreads` lists every id that names this chat.
  */
 export function selectChatBackgroundTasks(
   state: BackgroundTasksState,
   chatThreadId: string,
   providerTasks: ChatBackgroundTask[] | undefined,
+  chatThreads: ReadonlySet<string> = new Set([chatThreadId]),
 ): ChatBackgroundTasksView {
-  const forChat = Object.values(state.entries).filter(
-    (entry) => entry.chatThreadId === chatThreadId,
+  const forChat = Object.values(state.entries).filter((entry) =>
+    chatThreads.has(entry.chatThreadId),
   );
   const suppressedToolCallIds = new Set(
     (providerTasks ?? [])
@@ -1449,10 +1457,20 @@ export function selectChatBackgroundTasks(
   return {
     running,
     finished,
-    ...(state.limitedToolChats?.[chatThreadId]
+    ...(toolHistoryLimited(state, chatThreads)
       ? { toolHistoryLimited: true as const }
       : {}),
   };
+}
+
+/** Whether any of a chat's threads dropped raw tool rows. */
+export function toolHistoryLimited(
+  state: BackgroundTasksState,
+  chatThreads: ReadonlySet<string>,
+): boolean {
+  return Object.keys(state.limitedToolChats ?? {}).some((threadId) =>
+    chatThreads.has(threadId),
+  );
 }
 
 /** Closed chats retain a bounded recovery cache, not an unbounded second inventory. */

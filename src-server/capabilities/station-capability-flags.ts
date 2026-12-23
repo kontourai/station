@@ -85,6 +85,9 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // project-room-routes.ts, `PUT /:slug/room-coordinator` in projects.ts).
   // Served wherever Project rooms are; the preview decides if they answer.
   projectRoomCoordinator: true,
+  // #6397: Agent maintainers, suspension and saved teams, in
+  // src-server/routes/agent-stewardship.ts under `/api/tool-library`.
+  agentStewardship: true,
   // Scoped pairing (archive#1098): pairing grants/device sessions carry an
   // OAuth-style scope string, enforced by one route -> required-scope table.
   // src-server/security/pairing-route-scopes.ts,

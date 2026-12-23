@@ -1,0 +1,9 @@
+{
+  "revision": "5bca50d6649b2793689d2bf1a05ca7b31ff74746",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Checked the dead-code ceiling section against the changed script: only the fallow report schema version it accepts moved, from 11 to 13. This page names no version, and the commands and headroom it describes are unchanged.","inputs":["docs/guides/code-quality.md","scripts/fallow-ceiling.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the cited script and test changes: guardrail rules match raw fetch calls instead of the text fetch(, and one mutation case targets a callback that exists. This page describes neither.","inputs":["docs/guides/testing.md","scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts","scripts/proof-repo-guardrails.mjs"]}
+  ]
+}

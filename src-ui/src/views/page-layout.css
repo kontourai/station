@@ -520,36 +520,6 @@
   }
 }
 
-/* A stacking table: its secondary columns have their own cells while the
-   table has room, and in a narrow table (a phone, or a narrow pane) they leave
-   their columns and stand under the first cell, so no column is cut off. The
-   wrapper is `.page-table-wrap`, each secondary header and cell carries
-   `.page-table__secondary`, and the first cell holds the same facts in
-   `.page-table__stacked` (labels in `.page-table__stacked-label`). Only one of
-   the two is ever displayed. Sized by the table's own room, so a page needs
-   no breakpoint for it. */
-.page-table-wrap {
-  container: page-table / inline-size;
-}
-.page-table__stacked {
-  display: none;
-}
-
-@container page-table (max-width: 34rem) {
-  .page-table-wrap .page-table__secondary {
-    display: none;
-  }
-  .page-table__stacked {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--k-space-3);
-    margin-top: var(--k-space-1);
-  }
-  .page-table__stacked-label {
-    color: var(--k-text-muted);
-  }
-}
-
 /* Choice rows reserve room for option text and stack when their section narrows. */
 .page-section--choice-rows {
   container: page-choice-rows / inline-size;

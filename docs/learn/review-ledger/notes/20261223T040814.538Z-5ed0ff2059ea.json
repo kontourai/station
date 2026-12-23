@@ -1,0 +1,7 @@
+{
+  "revision": "9a12b604af84a830ef81e1f3f21b38b09b278a78",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Scoped review of the cited test file, not a full reread. pr-ci-supersession.test.ts expects replaced armed runs in the order GitHub lists them. The arming passage on this page, that a new armed run cancels an older one on the same head, matches it.","inputs":["docs/guides/testing.md","scripts/__tests__/pr-ci-supersession.test.ts"]}
+  ]
+}

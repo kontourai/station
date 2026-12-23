@@ -13,7 +13,7 @@ import {
   usePullRequestContextQuery,
   usePullRequestsQuery,
 } from '@kontourai/station-sdk';
-import { Input, Select } from '@kontourai/ui/react';
+import { Input } from '@kontourai/ui/react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
@@ -652,6 +652,22 @@ export function PullRequestsPanel({
       ),
     };
   });
+  const stateFilter = (
+    <fieldset className="pull-requests-panel__filter">
+      <legend className="sr-only">Pull request state</legend>
+      {FILTERS.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className="pull-requests-panel__filter-option"
+          aria-pressed={filter === option.value}
+          onClick={() => setFilter(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </fieldset>
+  );
   const list = (
     <section
       className={`pull-requests-panel${compact ? ' pull-requests-panel--preview' : ''}`}
@@ -659,51 +675,19 @@ export function PullRequestsPanel({
     >
       <div className="pull-requests-panel__bar">
         {compact ? (
-          <div className="filter-toolbar pull-requests-panel__search">
-            <Input
-              type="search"
-              aria-label={`Search loaded ${panelList.plural}`}
-              placeholder={`Search ${panelList.plural}`}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <Select
-              aria-label="Pull request state"
-              value={filter}
-              onChange={(event) => {
-                const next = FILTERS.find(
-                  ({ value }) => value === event.target.value,
-                );
-                if (next) setFilter(next.value);
-              }}
-            >
-              {FILTERS.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <Input
+            type="search"
+            aria-label={`Search loaded ${panelList.plural}`}
+            placeholder="Search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
         ) : (
-          <fieldset className="pull-requests-panel__filter">
-            <legend className="sr-only">Pull request state</legend>
-            {FILTERS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className="pull-requests-panel__filter-option"
-                aria-pressed={filter === option.value}
-                onClick={() => setFilter(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </fieldset>
+          stateFilter
         )}
         <div className="pull-requests-panel__tools">
           {activeChat && chatLinks.canWrite && (
             <IconButton
-              className="pull-requests-panel__icon"
               aria-label="Link a pull request"
               title="Link a pull request to this chat"
               aria-expanded={linking}
@@ -714,7 +698,6 @@ export function PullRequestsPanel({
             </IconButton>
           )}
           <IconButton
-            className="pull-requests-panel__icon"
             aria-label="Refresh"
             title="Refresh"
             disabled={pullRequests.isFetching}
@@ -727,6 +710,7 @@ export function PullRequestsPanel({
           </IconButton>
         </div>
       </div>
+      {compact && stateFilter}
       {lastKnown && identity && (
         <p className="pull-requests-panel__note" role="status">
           Last known for {identity.repository.owner}/{identity.repository.name}{' '}

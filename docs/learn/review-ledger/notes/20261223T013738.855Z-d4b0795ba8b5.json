@@ -1,0 +1,13 @@
+{
+  "revision": "0e33b2c7db7187c218286c37eb98b72f272483cb",
+
+  "notes": [
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Viewed: the location line shows Runs on Sample Station then the No project i; the bar shows the whole model name, so no Uses name is on the line and the new model-help wrapper (only rendered with a Uses name) does not apply. The capture stays accurate.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Dated before-image of the older start screen; the change only regroups a Uses name with the No project i, which this capture does not show. Kept as historical evidence.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Viewed: a Project start with no Uses name and no folder help on a location line; the StartComposer regrouping does not apply. The capture stays accurate.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Dated before-image of the older Project start; no Uses name or folder help shown, so the regrouping does not apply. Kept as historical evidence.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

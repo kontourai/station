@@ -6,11 +6,8 @@ import { ProjectKnowledgeStores } from '../ProjectKnowledgeStores';
 
 const state = vi.hoisted(() => ({
   roots: [] as KnowledgeStoreRoot[],
-  manage: true,
   error: false,
   graphError: false,
-  placeholderPermissions: false,
-  create: vi.fn(),
   recall: vi.fn(),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
@@ -23,13 +20,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useFeaturePreviewsQuery: () => ({ data: [] }),
   useKnowledgeSourceCapabilitiesQuery: () => ({
-    isPlaceholderData: state.placeholderPermissions,
-    data: {
-      canManageSources: state.manage,
-      canAttachLegacy: state.manage,
-      canCheckHostPaths: state.manage,
-    },
-    refetch: vi.fn(),
+    data: { canManageSources: true },
   }),
   useKnowledgeRootsQuery: () => ({
     data: state.roots,
@@ -37,11 +28,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     isError: state.error,
     error: new Error('Store read failed'),
     refetch: vi.fn(),
-  }),
-  useCreateKnowledgeRootMutation: () => ({
-    mutate: state.create,
-    isPending: false,
-    isError: false,
   }),
   useKnowledgeRecallGraph: (rootId: string, authorityKey: string) => {
     state.recall(rootId, authorityKey);
@@ -58,32 +44,9 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
 }));
 beforeEach(() => {
   state.roots = [];
-  state.manage = true;
   state.error = false;
   state.graphError = false;
-  state.placeholderPermissions = false;
-  state.create.mockClear();
   state.recall.mockClear();
-});
-
-test('creates a store for the current Project and reports failed detection without inventing absence', () => {
-  const view = render(
-    <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
-  expect(state.create).toHaveBeenCalledWith({
-    scope: { kind: 'project', projectSlug: 'demo' },
-    expectedProjectId: 'project-demo',
-    adapterId: 'kit-default-store',
-  });
-  state.error = true;
-  view.rerender(
-    <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
-  );
-  expect(screen.getByRole('alert').textContent).toContain(
-    "Couldn't load libraries",
-  );
-  expect(screen.queryByRole('button', { name: 'Create library' })).toBeNull();
 });
 
 test('detects only current Project stores and loads canonical records on expansion', async () => {
@@ -151,9 +114,15 @@ test('a failed fresh graph read withholds its retained record navigation', async
     <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
   );
   expect(screen.queryByText('Demo records')).toBeNull();
-  expect(screen.getByRole('alert').textContent).toContain(
-    "Couldn't load libraries",
-  );
+  // The Knowledge libraries section owns the one error and Retry for this read.
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(/Browse knowledge libraries/)).toBeNull();
+});
+
+test('shows nothing to browse until the Project has a library', () => {
+  render(<ProjectKnowledgeStores slug="demo" projectId="project-demo" />);
+  expect(screen.queryByText(/Browse knowledge libraries/)).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
 });
 
 test('Project identity survives a rename and excludes former or unbound registrations with the same name', () => {
@@ -187,63 +156,4 @@ test('Project identity survives a rename and excludes former or unbound registra
   expect(screen.getByText('Current source')).toBeTruthy();
   expect(screen.queryByText('Former private source')).toBeNull();
   expect(screen.queryByText('Unbound source')).toBeNull();
-});
-
-test('a read-only folder can coexist with a writable store for Task lessons', () => {
-  state.roots = [
-    {
-      id: 'notes',
-      projectId: 'project-demo',
-      adapterId: 'markdown-folder',
-      createdAt: '2026-10-03T00:00:00Z',
-      storeRoot: '/tmp/notes',
-      displayName: 'Team notes',
-      scope: { kind: 'project', projectSlug: 'demo' },
-    },
-  ];
-  const panel = <ProjectKnowledgeStores slug="demo" projectId="project-demo" />;
-  const view = render(panel);
-  expect(screen.getByText('Team notes')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
-  expect(state.create).toHaveBeenCalledWith({
-    scope: { kind: 'project', projectSlug: 'demo' },
-    expectedProjectId: 'project-demo',
-    adapterId: 'kit-default-store',
-  });
-  state.roots.push({
-    ...state.roots[0]!,
-    id: 'library',
-    adapterId: 'kit-default-store',
-    displayName: 'Lessons',
-  });
-  view.rerender(
-    <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
-  );
-  expect(screen.getByText('Lessons')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Create library' })).toBeNull();
-});
-
-test('a read-only Project connection does not offer store creation', () => {
-  state.manage = false;
-  render(<ProjectKnowledgeStores slug="demo" projectId="project-demo" />);
-  expect(screen.queryByRole('button', { name: 'Create library' })).toBeNull();
-  expect(state.create).not.toHaveBeenCalled();
-});
-
-test('held permissions cannot authorize store creation', () => {
-  state.placeholderPermissions = true;
-  const view = render(
-    <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
-  );
-  expect(screen.queryByRole('button', { name: 'Create library' })).toBeNull();
-  expect(
-    screen.getByRole('status', { name: 'Checking library permissions' }),
-  ).toBeTruthy();
-  expect(state.create).not.toHaveBeenCalled();
-  state.placeholderPermissions = false;
-  view.rerender(
-    <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
-  expect(state.create).toHaveBeenCalledOnce();
 });

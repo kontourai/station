@@ -10,8 +10,8 @@
  *   the link, with a trailing chevron and no separate link text; on a desktop
  *   the link reads as its words.
  * #5777: a file-output automation's run table keeps every column in reach at
- *   360px: Duration, Missed and Type stand under Started at, and Output stays
- *   pinned and fully on screen.
+ *   360px: each row labels its Duration, Missed and Type in place, and Output
+ *   stays fully on screen without covering another cell.
  */
 import { resolve } from 'node:path';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
@@ -27,6 +27,10 @@ import {
 
 const state = vi.hoisted(() => ({
   runs: [] as Array<Record<string, unknown>>,
+  mobile: false,
+}));
+vi.mock('../hooks/useIsMobile', () => ({
+  useIsMobile: () => state.mobile,
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn(), updateParams: vi.fn() }),
@@ -149,6 +153,7 @@ function runsCard(subject: SchedulerJob): string {
 
 let chatCard = '';
 let fileCard = '';
+let fileCardWide = '';
 
 beforeAll(() => {
   state.runs = [
@@ -183,7 +188,12 @@ beforeAll(() => {
       { runTarget: undefined, manual: true },
     ),
   ];
+  // The table takes its phone layout from the app's phone signal, as the
+  // page renders it at each width.
+  state.mobile = true;
   fileCard = runsCard(job({ target: undefined }));
+  state.mobile = false;
+  fileCardWide = runsCard(job({ target: undefined }));
 });
 
 const THEMES = ['light', 'dark'] as const;
@@ -376,66 +386,63 @@ describe.skipIf(!chromiumAvailable)('the Runs card, measured', () => {
               '.schedule__detail-logs-wrap',
             ) as HTMLElement;
             const wrapBox = wrap.getBoundingClientRect();
-            const secondaryShown = [
-              ...document.querySelectorAll('.page-table__secondary'),
-            ].filter(
-              (cell) => getComputedStyle(cell).display !== 'none',
-            ).length;
+            const inside = (box: DOMRect) =>
+              box.width > 0 &&
+              box.left >= wrapBox.left - 0.5 &&
+              box.right <= wrapBox.right + 0.5 &&
+              box.right <= window.innerWidth;
             const rows = [...document.querySelectorAll('tr[data-run-id]')].map(
               (row) => {
-                const stacked = row.querySelector(
-                  '.page-table__stacked',
-                ) as HTMLElement;
-                const stackedBox = stacked.getBoundingClientRect();
-                const started = row
-                  .querySelector('.schedule__log-started')!
-                  .getBoundingClientRect();
+                const cells = [...row.querySelectorAll('td')];
+                const boxes = cells.map((cell) => cell.getBoundingClientRect());
                 const output = [...row.querySelectorAll('button')]
                   .find((button) => button.textContent === 'Output')!
                   .getBoundingClientRect();
+                const overlaps = boxes.filter(
+                  (box) =>
+                    box !== boxes[boxes.length - 1] &&
+                    box.width > 0 &&
+                    box.left < output.right &&
+                    box.right > output.left &&
+                    box.top < output.bottom &&
+                    box.bottom > output.top,
+                ).length;
                 return {
-                  stacked: stacked.textContent ?? '',
-                  stackedShown: getComputedStyle(stacked).display !== 'none',
-                  stackedInside:
-                    stackedBox.left >= wrapBox.left - 0.5 &&
-                    stackedBox.right <= wrapBox.right + 0.5 &&
-                    stackedBox.width > 0,
-                  underStart:
-                    stackedBox.top >= started.top &&
-                    stackedBox.left >= started.left - 0.5 &&
-                    stackedBox.right <= started.right + 0.5,
-                  outputInside:
-                    output.left >= wrapBox.left - 0.5 &&
-                    output.right <= wrapBox.right + 0.5 &&
-                    output.right <= window.innerWidth,
+                  text: cells.map((cell) => cell.textContent).join(' | '),
+                  labelsShown: [
+                    ...row.querySelectorAll('.schedule__log-label'),
+                  ].filter(
+                    (label) => getComputedStyle(label).display !== 'none',
+                  ).length,
+                  cellsInside: boxes.every(inside),
+                  outputInside: inside(output),
+                  overlaps,
                 };
               },
             );
             return {
-              secondaryShown,
               rows,
               wrapScrolls: wrap.scrollWidth > wrap.clientWidth,
               pageScrolls:
                 document.documentElement.scrollWidth > window.innerWidth,
             };
           });
-          expect(m.secondaryShown).toBe(0);
           expect(m.pageScrolls).toBe(false);
           // Nothing is left past the table's edge to scroll to.
           expect(m.wrapScrolls).toBe(false);
           expect(m.rows).toHaveLength(2);
           for (const row of m.rows) {
-            expect(row.stackedShown).toBe(true);
-            expect(row.stackedInside).toBe(true);
-            expect(row.underStart).toBe(true);
+            expect(row.labelsShown).toBe(3);
+            expect(row.cellsInside).toBe(true);
             expect(row.outputInside).toBe(true);
+            expect(row.overlaps).toBe(0);
           }
           // Newest first: the manual retry, then the scheduled run.
-          expect(m.rows[0]!.stacked).toMatch(/Duration\s+2 min/);
-          expect(m.rows[0]!.stacked).toMatch(/Missed\s+-/);
-          expect(m.rows[0]!.stacked).toMatch(/Type\s+manual \(retry 1\/2\)/);
-          expect(m.rows[1]!.stacked).toMatch(/Missed\s+2/);
-          expect(m.rows[1]!.stacked).toMatch(/Type\s+cron/);
+          expect(m.rows[0]!.text).toMatch(/Duration\s*2 min/);
+          expect(m.rows[0]!.text).toMatch(/Missed\s*-/);
+          expect(m.rows[0]!.text).toMatch(/Type\s*manual \(retry 1\/2\)/);
+          expect(m.rows[1]!.text).toMatch(/Missed\s*2/);
+          expect(m.rows[1]!.text).toMatch(/Type\s*cron/);
         } finally {
           await page.close();
         }
@@ -476,13 +483,13 @@ describe.skipIf(!chromiumAvailable)('the Runs card, measured', () => {
     });
 
     test(`on a desktop the run table keeps its columns (${theme}, 1440px)`, async () => {
-      const file = await open(fileCard, 1440, theme);
+      const file = await open(fileCardWide, 1440, theme);
       try {
         const m = await file.evaluate(() => ({
           headers: [...document.querySelectorAll('.schedule__logs th')]
             .filter((th) => getComputedStyle(th).display !== 'none')
             .map((th) => th.textContent),
-          stacked: [...document.querySelectorAll('.page-table__stacked')].map(
+          labels: [...document.querySelectorAll('.schedule__log-label')].map(
             (span) => getComputedStyle(span).display,
           ),
         }));
@@ -494,7 +501,7 @@ describe.skipIf(!chromiumAvailable)('the Runs card, measured', () => {
           'Type',
           '',
         ]);
-        expect(m.stacked).toEqual(['none', 'none']);
+        expect(m.labels).toEqual(Array(6).fill('none'));
       } finally {
         await file.close();
       }

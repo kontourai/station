@@ -400,10 +400,13 @@ it.each(['api', 'serialized-ui'] as const)(
     expect(result.reply).toMatch(/^HTTP\/1.1 404/);
     expect(result.reply).toMatch(/connection: close/i);
     expect(result.reply).toContain('{"error":"Project not found"}');
+    // What the client could hand over includes both sockets' kernel buffers,
+    // which some hosts let grow past 10 MiB. Without the cap the server takes
+    // all of it.
     expect(
       result.supplied,
       'linger must stop reading after its byte cap',
-    ).toBeLessThan(6 * 1024 * 1024);
+    ).toBeLessThan(total / 2);
     expect(result.timedOut, 'refused socket exceeded its bounded linger').toBe(
       false,
     );
