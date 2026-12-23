@@ -51,6 +51,7 @@ async function exercise({
   terminalAtForceRefusal = false,
   attemptChangesAtForceRefusal = false,
   statusAtForceRefusal = undefined as string | undefined,
+  trigger = undefined as Record<string, unknown> | undefined,
 } = {}) {
   const cancelled: number[] = [];
   const forced: number[] = [];
@@ -184,7 +185,10 @@ async function exercise({
   writeFileSync(
     event,
     JSON.stringify({
-      workflow_run: { head_sha: old, pull_requests: [{ number: 7 }] },
+      workflow_run: trigger ?? {
+        head_sha: old,
+        pull_requests: [{ number: 7 }],
+      },
     }),
   );
   let code = 0;
@@ -215,6 +219,54 @@ async function exercise({
 // `{ code, cancelled, forced }` assertions stay as they are.
 let lastStdout = '';
 let lastForceRefused: number[] = [];
+
+describe('a re-armed pull request ends its older armed run', () => {
+  const armed = (id: number, overrides: Record<string, unknown> = {}) =>
+    run(id, { head_sha: head, display_title: 'PR armed', ...overrides });
+
+  it('cancels only older armed PR: CI runs of the same pull request and head', async () => {
+    const newest = armed(20);
+    const result = await exercise({
+      trigger: newest,
+      runs: [
+        armed(1),
+        armed(2, { status: 'pending' }),
+        // An unarmed push run also scans the sources; arming does not repeat it.
+        armed(3, { display_title: 'Source verification' }),
+        armed(4, { path: '.github/workflows/build-ios.yml' }),
+        armed(5, { pull_requests: [{ number: 8 }] }),
+        armed(6, { head_sha: old }),
+        armed(7, { event: 'merge_group' }),
+        newest,
+        armed(21),
+      ],
+    });
+    // Runs are listed by status, pending before in progress.
+    expect(result).toEqual({ code: 0, cancelled: [2, 1], forced: [] });
+  });
+
+  it.each([
+    ['the head moved', { changedHead: true }],
+    ['the runs finished', { completed: true }],
+    ['the pull request is a fork', { fork: true }],
+  ])('cancels nothing when %s', async (_name, world) => {
+    const newest = armed(20);
+    expect(
+      await exercise({ trigger: newest, runs: [armed(1), newest], ...world }),
+    ).toEqual({ code: 0, cancelled: [], forced: [] });
+  });
+
+  it('warns and continues when GitHub refuses one cancellation', async () => {
+    const newest = armed(20);
+    const result = await exercise({
+      trigger: newest,
+      runs: [armed(1), armed(2), newest],
+      refusedCancellations: [1],
+    });
+    expect(result).toEqual({ code: 0, cancelled: [2], forced: [] });
+    expect(lastStdout).toContain('::warning::');
+  });
+});
 
 describe('obsolete PR CI cancellation through the GitHub API', () => {
   it.each(['in_progress', 'queued', 'pending'])(
@@ -1709,6 +1761,12 @@ describe('supersession controller admission', () => {
     const metadata = ciRun('edited', { title: { from: 'old' } });
     expect(metadata.display_title).toBe('PR metadata');
     expect(admits(metadata)).toBe(false);
+  });
+
+  it('admits an arming, which replaces an older armed run', () => {
+    const armed = ciRun('auto_merge_enabled');
+    expect(armed.display_title).toBe('PR armed');
+    expect(admits(armed)).toBe(true);
   });
 
   it.each([

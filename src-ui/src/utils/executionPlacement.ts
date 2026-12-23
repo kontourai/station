@@ -2,6 +2,39 @@ import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contract
 import type { PeerCredentialSummary } from '@kontourai/station-sdk';
 
 /**
+ * A dispatch names a Station, not a folder. SSH takes precedence over a
+ * direct peer, even when several saved folders make the SSH route unusable.
+ * Keep the current Station sentinel out of the paired choices too.
+ */
+export function executionRoutes(
+  environments: readonly { profile: { environmentId?: string | null } }[] = [],
+  peers: readonly PeerCredentialSummary[] = [],
+) {
+  const seen = new Set<string>();
+  const ambiguous = new Set<string>();
+  for (const { profile } of environments) {
+    const id = profile.environmentId;
+    if (!id) continue;
+    if (seen.has(id)) ambiguous.add(id);
+    seen.add(id);
+  }
+  return {
+    ambiguous,
+    peerStations: peers.filter(
+      ({ environmentId }) =>
+        environmentId !== 'current' && !seen.has(environmentId),
+    ),
+  };
+}
+
+/** Display name for a peer option; the endpoint stands in when unlabeled. */
+export function peerStationLabel(
+  peer: Pick<PeerCredentialSummary, 'apiBase' | 'label'>,
+): string {
+  return peer.label ?? peer.apiBase;
+}
+
+/**
  * Why a task cannot be placed on another Station. One set of rules, read by
  * both the start composer's Station list (which offers only Stations with no
  * refusal) and the task launcher (which refuses the same cases), so the

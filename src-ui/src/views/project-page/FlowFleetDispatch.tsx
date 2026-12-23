@@ -28,11 +28,11 @@ import {
 } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useScopedProjectIdentityQuery } from '../../contexts/ProjectsContext';
-import { peerPlacementRefusals } from '../../utils/executionPlacement';
 import {
+  executionRoutes,
+  peerPlacementRefusals,
   peerStationLabel,
-  selectablePeerStations,
-} from '../../utils/peerEnvironmentOptions';
+} from '../../utils/executionPlacement';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { stationSectionPath } from '../station/station-sections';
 
@@ -101,9 +101,10 @@ function Assignments({
     enabled,
     expectedProjectId: localProjectId,
   });
-  const destinations = selectablePeerStations(peers.data, ssh.data).filter(
-    (peer) => peerPlacementRefusals(peer).length === 0,
-  );
+  const destinations = executionRoutes(
+    ssh.data,
+    peers.data,
+  ).peerStations.filter((peer) => peerPlacementRefusals(peer).length === 0);
   const peerKey = (row: (typeof destinations)[number]) =>
     JSON.stringify([row.environmentId, row.updatedAt]);
   const chosen = destinations.find((row) => peerKey(row) === destination);
