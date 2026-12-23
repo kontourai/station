@@ -192,8 +192,16 @@ describe('a queue waiting for a model', () => {
       lifecycleState: 'idle',
       answerability: { answerable: true },
       heldQueue: { model: 'opus' },
+      provider: 'claude',
+      controlMode: 'station-owned',
+      status: 'ready',
+      isLoaded: true,
+      isPersisted: true,
+      eventCount: 3,
+      createdAt: '2026-08-30T00:00:00.000Z',
+      updatedAt: '2026-08-30T00:00:00.000Z',
       ...patch,
-    } as OrchestrationSessionSummary);
+    });
 
   test('needs the person once no turn runs, and never hides a failure', () => {
     expect(held({})).toBe('Needs attention');
