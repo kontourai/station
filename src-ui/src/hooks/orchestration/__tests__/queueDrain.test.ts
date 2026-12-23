@@ -1423,7 +1423,12 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     });
   }
 
-  test.each(['muse_turn_slot_releasing', 'provider_session_start_failed'])(
+  test.each([
+    'muse_turn_slot_releasing',
+    'provider_session_start_failed',
+    // The person has to start the chat again first.
+    'session_start_held',
+  ])(
     'a hand-built %s refusal without SDK metadata retains the queued input',
     async (code) => {
       activeChatsStore.updateChat(threadId, {

@@ -2564,7 +2564,13 @@ describe('Start again: a chat whose failed engine start may have left something 
   const fails = async (world: World, key: string, extra = {}) => {
     world.adapter.failNextStart = new Error('The engine stopped answering.');
     const failed = await world.send(key, `message ${key}`, extra);
-    expect(failed.status, await failed.clone().text()).not.toBe(200);
+    // The cause first, then what it means for this chat.
+    expect(await failed.json()).toEqual({
+      success: false,
+      code: 'session_start_held',
+      error:
+        "The engine stopped answering. Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.",
+    });
     expect(world.adapter.failNextStart).toBeUndefined();
   };
   const blocked = async (world: World, key: string, extra = {}) => {

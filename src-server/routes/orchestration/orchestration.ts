@@ -79,6 +79,7 @@ import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type OrchestrationQuoteSource,
   QUOTE_SOURCE_MAX_BYTES,
+  SESSION_START_HELD_CODE,
   STAGED_CONVERSATION_HANDOFF_PREVIEW,
 } from '@kontourai/station-contracts/orchestration';
 import {
@@ -199,6 +200,10 @@ import {
 } from '../../services/orchestration/create-request-claims.js';
 import { assertInheritedDelegationToolPolicy } from '../../services/orchestration/delegation-tool-policy.js';
 import { redactInputRequestLinksForReader } from '../../services/orchestration/input-request-link-redaction.js';
+import {
+  SESSION_START_INDETERMINATE_CODE,
+  sessionStartHeldMessage,
+} from '../../services/orchestration/session-turn-boundary-binding.js';
 
 /** #3483: an authenticated request that is not a station-control (internal) call. */
 function isPersonRequest(request: Request): boolean {
@@ -4369,6 +4374,30 @@ export function createOrchestrationRoutes(
         );
       const settled = settledRefusal(error);
       if (settled) return settled;
+      const startCode = errorCode(error);
+      if (
+        startCode === SESSION_START_HELD_CODE ||
+        startCode === SESSION_START_INDETERMINATE_CODE
+      ) {
+        const conversationId = getBody(c).conversationId;
+        // Said at once, not only on the next send: the start that just failed
+        // now blocks this chat, and was never given the message.
+        if (
+          typeof conversationId === 'string' &&
+          (await orchestrationService.chatStartIsHeld(
+            conversationId,
+            readAuthorityFor(c),
+          ))
+        )
+          return c.json(
+            {
+              success: false,
+              code: SESSION_START_HELD_CODE,
+              error: sessionStartHeldMessage(errorMessage(error)),
+            },
+            409,
+          );
+      }
       const busyCode = errorCode(error);
       if (busyCode && INBOX_BUSY_REFUSAL_CODES.has(busyCode)) {
         try {

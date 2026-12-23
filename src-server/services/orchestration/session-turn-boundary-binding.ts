@@ -113,6 +113,12 @@ function sentence(message: string): string {
   return /[.!?]$/.test(trimmed) ? `${trimmed} ` : `${trimmed}. `;
 }
 
+const SESSION_START_HELD =
+  "Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.";
+
+const START_MAY_HAVE_COMPLETED =
+  'Provider session creation may have completed. Inspect the session before retrying.';
+
 export class SessionStartIndeterminateError
   extends Error
   implements ProviderFailure
@@ -126,11 +132,20 @@ export class SessionStartIndeterminateError
   constructor(cause?: unknown, reportedMessage?: string) {
     super(
       reportedMessage ??
-        `${cause instanceof Error ? sentence(cause.message) : ''}Provider session creation may have completed. Inspect the session before retrying.`,
+        `${cause instanceof Error ? sentence(cause.message) : ''}${START_MAY_HAVE_COMPLETED}`,
       { cause },
     );
     this.name = 'SessionStartIndeterminateError';
   }
+}
+
+/** The held refusal, led by the engine's own failure when it is known. */
+export function sessionStartHeldMessage(failure: string): string {
+  const cause = failure
+    .replace(START_MAY_HAVE_COMPLETED, '')
+    .replace(SESSION_START_HELD, '')
+    .trim();
+  return `${sentence(cause)}${SESSION_START_HELD}`;
 }
 
 /**
@@ -140,9 +155,7 @@ export class SessionStartIndeterminateError
 export class SessionStartHeldError extends Error {
   readonly code = SESSION_START_HELD_CODE;
   constructor() {
-    super(
-      "Station couldn't confirm that this chat's engine stopped after it failed to start. Your message wasn't sent.",
-    );
+    super(SESSION_START_HELD);
     this.name = 'SessionStartHeldError';
   }
 }

@@ -37,6 +37,42 @@ describe('translateChatError', () => {
     );
   });
 
+  const HELD =
+    "Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.";
+  it.each([
+    [
+      'no known cause',
+      HELD,
+      'The agent couldn’t start',
+      'Station couldn’t confirm that it stopped. Your message wasn’t sent.',
+    ],
+    [
+      'the engine’s own words',
+      `Station could not start kiro-cli: it is not installed, or not runnable, on the computer Station runs on. ${HELD}`,
+      'The agent couldn’t start',
+      'Station could not start kiro-cli: it is not installed, or not runnable, on the computer Station runs on. Station couldn’t confirm that it stopped. Your message wasn’t sent.',
+    ],
+  ])('a chat blocked by a failed start: %s', (_case, message, title, body) => {
+    expect(
+      translateChatError({ status: 409, code: 'session_start_held', message }),
+    ).toMatchObject({
+      title,
+      body,
+      hint: 'Start again continues this chat from its history.',
+      retryable: false,
+    });
+  });
+
+  it('a blocked chat whose engine is signed out says to sign in', () => {
+    const translation = translateChatError({
+      status: 409,
+      code: 'session_start_held',
+      message: `OAuth session expired and could not be refreshed. ${HELD}`,
+    });
+    expect(translation.title).toBe('This engine needs to be signed in');
+    expect(translation.body).toMatch(/Your message wasn’t sent\.$/);
+  });
+
   // #2269: a Station-owned deadline is not a transient engine failure, so
   // the fallback's retry hint must not appear, and the headline names the
   // deadline rather than a generic "Error". The codes come from the same

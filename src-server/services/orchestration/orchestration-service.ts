@@ -7855,6 +7855,19 @@ export class OrchestrationService {
     );
   }
 
+  /** Whether a failed engine start blocks this chat's next send. */
+  async chatStartIsHeld(
+    conversationId: string,
+    authority: SessionReadScope,
+  ): Promise<boolean> {
+    return (
+      (await this.conversationLineage.heldStartOf(
+        conversationId,
+        authority,
+      )) !== undefined
+    );
+  }
+
   /**
    * Sessions a chat moved past in {@link startChatAgain}. Kept in memory: a
    * restarted Station has no stream from an engine an earlier one launched.

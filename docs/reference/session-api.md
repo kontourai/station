@@ -2080,6 +2080,24 @@ process first; until it has stopped, a continuation or an Agent handoff is
 refused with `conversation_predecessor_engine_live` and nothing is sent. A
 send that names an earlier Session of a conversation whose engine cannot be
 resumed is refused with the conversation id to continue by instead.
+### Start a blocked chat again
+
+When a chat's engine fails to start, an engine that leaves nothing running costs
+the chat only that message: the next one starts another. If Station cannot
+confirm that, `POST /chat` answers `409` with `code: "session_start_held"`, led
+by the engine's own failure when it is known, and refuses every later message
+the same way. The message was not sent: a start is never given one.
+
+A person continues by sending the refused message again with
+`"startAgain": true` and the same `clientTurnId`, as **Start again** does in the
+app. Station stops the old engine if it can still reach it, ignores anything it
+says later, and starts a new Session of the same conversation from its own
+history, never from the engine's saved conversation. The message is sent once
+however often the request is repeated. `startAgain` does nothing to a chat that
+is not blocked, and is ignored unless a person's own credential sends it: an
+agent stays refused. A Station that predates it never answers
+`session_start_held`.
+
 A transport failure after dispatch can also leave the outcome uncertain.
 An intermediary's error page during a
 [queued send](../../src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts)

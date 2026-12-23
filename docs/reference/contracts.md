@@ -1987,6 +1987,10 @@ send settles it once the Session's engine is observed to have ended.
 its process ending, so it stays held until that turn reports its end; to
 send now, restart Station. `turn_start_busy`: another start on the Session (another
 request or Station process, or the engine's own start) has not finished.
+`session_start_held` (`SESSION_START_HELD_CODE`): the chat's engine failed to
+start and Station cannot confirm it stopped. A failed start is never given the
+message, so nothing was sent. Waiting or restarting Station does not clear it;
+see [starting a blocked chat again](session-api.md#start-a-blocked-chat-again).
 `conversation_predecessor_engine_live` (`CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE`):
 a continuation was refused because the conversation's current Session failed
 while its engine process still runs, and a successor would resume the same
@@ -2061,9 +2065,14 @@ process inside a still-running Codex scope is a `runtime.warning` with
 That type is how an adapter tells the start boundary that its start is settled:
 the boundary is released and the receipt is `rejected`, where every other
 adapter failure at start stays an indeterminate start that fences the thread. An
-adapter throws it only once the engine has answered with a refusal and what it
-spawned is torn down (an unconfirmed teardown is an `AggregateError`, an
-uncertain start whose end is not announced), and it owes the service the cause and
+adapter throws it only when nothing of the start is left running: it failed
+before anything was launched, or the whole process tree it launched is confirmed
+gone, whatever the reason it failed. `settledStartFailure` turns such a failure
+into the refusal, with the known code or `provider_session_start_failed`. A stop
+that timed out, or that saw only the engine's own process end, is not that
+(Copilot's SDK confirms no child processes; on Windows a process that already
+exited leaves its children unknown): it stays an uncertain start whose end is
+not announced. An adapter that announced the session owes the service the cause and
 the end of the session it had announced: a `runtime.error` carrying the code,
 then a `session.exited` (`start-refused`, no exit code), because
 `session.started` went out before `session/new` answered and the service binds
@@ -2078,9 +2087,7 @@ successor. A Stop that lands during `session/new` ends the session's events as
 `stopped` rather than as the refusal (the caller still receives the typed
 refusal). A
 raw start on the refused session id itself is refused (a different model is a
-`session-reattach-conflict`). A model the engine was asked to apply and
-answered differently (`ACP model application unverified`) stays an uncertain
-start. The nested start claim of a task dispatch and delegation keep their own
+`session-reattach-conflict`). The nested start claim of a task dispatch and delegation keep their own
 conservative uncertainty handling. A refusal raised from a lazy engine start
 inside a send (a restored session with no resume cursor but a model) is a
 `failed` receipt without the code, and ends with the row `closed`. An ACP steer delivered by the cancel + re-prompt fallback, for

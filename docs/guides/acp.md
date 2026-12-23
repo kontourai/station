@@ -1928,8 +1928,11 @@ snapshot was taken (the built-in Station Agent re-binds to an external engine
 once its ACP handshake completes). The engine is still spawned and handshaked
 before it can refuse: Station does not refuse from the connection list's cached
 model options, because those come from a probe session that can differ from the
-session a start actually creates. A refusal whose process teardown cannot be
-confirmed stays an uncertain start.
+session a start actually creates. Any other failed
+start is settled the same way once its whole process tree is confirmed gone, so
+the next message starts the engine again. One that cannot be confirmed stays an
+uncertain start, and the chat then offers
+[Start again](../reference/session-api.md#start-a-blocked-chat-again).
 
 An engine that answers `session/new` or `session/load` with ACP's
 `auth_required` error (code `-32000` with a message beginning "Authentication

@@ -2667,6 +2667,42 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     },
   );
 
+  it('a chat blocked by a failed start names the cause and starts again with the same message, once', async () => {
+    const held = () =>
+      new CodedOrchestrationError(
+        409,
+        "Kiro is not installed. Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.",
+        'session_start_held',
+      );
+    sendExecutionMessageMock.mockRejectedValueOnce(held());
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'continue');
+    });
+
+    const blocked = activeChatsStore.getSnapshot()[sessionId];
+    const notice = blocked?.ephemeralMessages?.at(-1);
+    expect(notice?.content).toContain('Kiro is not installed.');
+    expect(notice?.content).toContain('Your message wasn’t sent.');
+    expect(notice?.content).toContain('back in the composer');
+    expect(notice?.action?.label).toBe('Start again');
+    expect(blocked?.input).toBe('continue');
+    expect(blocked?.status).not.toBe('error');
+    const first = sendExecutionMessageMock.mock.calls.at(-1)![1];
+    expect(first).not.toHaveProperty('startAgain');
+
+    await act(async () => {
+      await notice!.action!.handler();
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+    expect(sendExecutionMessageMock.mock.calls.at(-1)![1]).toMatchObject({
+      startAgain: true,
+      message: 'continue',
+      clientTurnId: first.clientTurnId,
+    });
+    expect(activeChatsStore.getSnapshot()[sessionId]?.input).toBe('');
+  });
+
   // archive#3690: the queue path stopped attributing a
   // Station-side refusal to the agent, but the direct composer path still
   // wrote `status: 'error'` — which `chatLifecycleLabel` turns into "Failed"

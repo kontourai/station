@@ -12,6 +12,7 @@ import {
   APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   SESSION_CONFIGURATION_REPLACED_CODE,
+  SESSION_START_HELD_CODE,
   TURN_START_BUSY_CODE,
   TURN_START_HELD_CODE,
   TURN_START_HELD_UNTIL_RESTART_CODE,
@@ -354,6 +355,9 @@ const CONTINUATION_WORKSPACE_CODES: ReadonlySet<string> = new Set(
 /** `SessionStartIndeterminateError`'s code (src-server session-turn-boundary). */
 export { SESSION_START_INDETERMINATE_CODE };
 
+const SESSION_START_HELD_SUFFIX =
+  /\s*Station couldn't confirm that this chat's agent stopped after it failed to start\. Your message wasn't sent\.\s*$/;
+
 const SESSION_START_INDETERMINATE_SUFFIX =
   /\s*Provider session creation may have completed\. Inspect the session before retrying\.\s*$/;
 
@@ -409,6 +413,29 @@ export function translateChatError(
         noSend: 'Station may already have started this session.',
         neither: 'Station may already have started this session.',
       },
+    };
+  }
+
+  // The chat's engine failed to start and may still be there, so the chat is
+  // blocked until the person starts it again. The cause leads when the server
+  // sent one with it. "Start again" is the card's own action.
+  if (code === SESSION_START_HELD_CODE) {
+    const cause = text
+      .replace(SESSION_START_HELD_SUFFIX, '')
+      .replace(/[\s.]+$/, '')
+      .trim();
+    const translated = cause
+      ? (engineAuthTranslation(cause) ??
+        translateChatError({ status, message: cause }))
+      : undefined;
+    const known = translated && translated.title !== 'Error';
+    return {
+      title: known ? translated.title : 'The agent couldn’t start',
+      body: `${
+        known ? `${translated.body} ` : cause ? `${cause}. ` : ''
+      }Station couldn’t confirm that it stopped. Your message wasn’t sent.`,
+      hint: 'Start again continues this chat from its history.',
+      retryable: false,
     };
   }
 
