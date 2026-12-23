@@ -87,6 +87,7 @@ const css = [
   '../FilePreviewPane.css',
   '../../components/TaskMarkdown.css',
   '../InertRenderedMarkdown.css',
+  '../RelatedPaneStrip.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');

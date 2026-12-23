@@ -16,6 +16,7 @@ import {
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { Empty } from '../state';
+import './ActiveWorkContextFrame.css';
 
 export type ActiveWorkPanel = 'files' | 'context';
 

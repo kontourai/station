@@ -1905,7 +1905,7 @@ button:hover:where(:not(:disabled)) {
    is the product-level :focus-visible rule at the top of this file. */
 .region-chrome__back {
   display: inline-flex;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--space-1);
   min-width: 44px;
@@ -1922,13 +1922,6 @@ button:hover:where(:not(:disabled)) {
 
 .region-chrome__back:hover {
   background: var(--bg-tertiary);
-}
-
-/* A chat's whole title can be the way back: it gives way to the controls. */
-.region-chrome__back-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .region-chrome__back-glyph {
@@ -2606,7 +2599,7 @@ button:hover:where(:not(:disabled)) {
 
 .active-work-frame__file {
   display: grid;
-  grid-template-columns: 8ch minmax(0, 1fr);
+  grid-template-columns: 24px minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   width: 100%;

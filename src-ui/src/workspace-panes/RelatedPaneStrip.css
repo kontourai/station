@@ -7,6 +7,18 @@
   min-height: 0;
 }
 
+/* On a phone the way back carries the opener's name, which can be a chat's
+   whole title: it gives way to the header's controls. */
+.chat-dock__title > .region-chrome__back {
+  flex-shrink: 1;
+}
+
+.region-chrome__back-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* A related pane's opener and preview state, above its own toolbar. */
 .related-pane-strip {
   display: flex;
