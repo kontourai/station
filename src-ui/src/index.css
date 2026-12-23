@@ -4074,16 +4074,11 @@ button.background-tasks-banner:focus-visible {
   gap: 8px;
 }
 
-/* The kit's filled tone rules bind all four semantic fills to the unrelated
-   --k-brand-contrast token, whose value follows the brand fill (channel
-   retints and white-label themes change it), not the tones; when it was
-   white, every dark-theme tone failed AA. Station already has proven
-   quiet pairs for success, warning and error, so StatusBadge uses those
-   complete trios here. Border follows the quiet semantic border instead of
-   retaining a saturated ring around a muted chip. The kit has no info trio;
-   its existing quiet Active treatment is the toast contract: raised panel,
-   normal text, active border. Reuse that exact treatment rather than minting
-   new info colors. */
+/* Station shows a state as a quiet chip, not the kit's filled one: its proven
+   success, warning and error trios, with the matching quiet border. The kit has
+   no info trio, so Active reuses the toast's treatment: raised panel, normal
+   text, active border. The kit's fills are readable since ui 1.18, so this is a
+   choice of look, not a contrast repair. */
 .tone-positive {
   background: var(--success-bg);
   color: var(--success-text);
