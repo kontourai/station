@@ -21,6 +21,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
  * - The app toolbar stays at the top of the visible area when it starts
  *   below the layout viewport's top, as when iOS scrolls the page to the
  *   field the software keyboard types into (`visualViewport.offsetTop`).
+ *   Over a scene it is then solid, and a page that is a chat follows it.
  */
 const fixture = `
 import React from 'react';
@@ -176,9 +177,136 @@ test('phone chrome stands clear of the browser toolbar and keeps its names', asy
   }
 });
 
+/** The shell's own chain above a chat page, over the default scene. */
+const chatPageFixture = `
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {installVisualViewportInset} from './src-ui/src/hooks/useMobileVisualViewport';
+import {setActiveCustomAppearance} from './src-ui/src/lib/custom-appearance/controller';
+import './src-ui/src/components/chat/chat.css';
+import './src-ui/src/app-shell/route-transition.css';
+
+const viewport = new EventTarget();
+Object.assign(viewport, {height: 844, offsetTop: 0, scale: 1});
+Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
+window.__moveViewport = (next) => { Object.assign(viewport, next); viewport.dispatchEvent(new Event('scroll')); };
+installVisualViewportInset(window);
+setActiveCustomAppearance({version: 1, name: 'Scene', palette: {}, css: '', visual: {landscape: 0.65}});
+
+const chat = <section id="chat-workspace-pane" className="chat-dock chat-workspace-pane chat-workspace-pane--fullscreen" data-testid="chat">
+  <header style={{height: 52}}>Checkout flow</header>
+</section>;
+function Shell() {
+  const [singlePane, setSinglePane] = React.useState(false);
+  window.__setSinglePane = setSinglePane;
+  return <div className="app" style={{height: 844}}>
+    <div className="app__main" style={{height: 844}}>
+      <header className="app-toolbar" data-testid="app-toolbar">Station</header>
+      <main className="main-content">
+        <div className="content-view">
+          <div className="route-transition route-transition--fill">
+            {singlePane ? <div data-workspace-pane-route="" style={{height: '100%'}}>{chat}</div> : chat}
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>;
+}
+createRoot(document.getElementById('root')).render(<Shell/>);
+`;
+
+test('a chat page and a solid toolbar follow the area the iOS keyboard leaves visible', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    chatPageFixture,
+    [],
+    { reducedMotion: 'reduce' },
+  );
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+    });
+    const chat = page.getByTestId('chat');
+    await chat.waitFor({ timeout: 10_000 }).catch(() => {
+      throw new Error(`fixture did not mount: ${errors.join('; ')}`);
+    });
+    const read = () =>
+      page.evaluate(() => {
+        const box = (id: string) =>
+          document
+            .querySelector(`[data-testid="${id}"]`)!
+            .getBoundingClientRect();
+        const bar = box('app-toolbar');
+        const pane = box('chat');
+        const color = getComputedStyle(
+          document.querySelector('[data-testid="app-toolbar"]')!,
+        ).backgroundColor;
+        return {
+          barTop: bar.top,
+          chatBelowBar: pane.top - bar.bottom,
+          chatBottom: pane.bottom,
+          barIsSolid: !/rgba\(.*, 0(\.\d+)?\)|transparent/.test(color),
+        };
+      });
+    const atRest = {
+      barTop: 0,
+      chatBelowBar: 0,
+      chatBottom: 844,
+      barIsSolid: false,
+    };
+    await expect.poll(read).toEqual(atRest);
+
+    // The keyboard: the visible area is the lower 514px. The chat's header
+    // stays under the bar and its message box stays at the bottom edge.
+    await page.evaluate(() =>
+      window.__moveViewport({ height: 514, offsetTop: 330 }),
+    );
+    await expect
+      .poll(read)
+      .toEqual({ ...atRest, barTop: 330, barIsSolid: true });
+
+    // Pinched in and panned: the bar is solid, the page stays where it is.
+    await page.evaluate(() =>
+      window.__moveViewport({ height: 422, offsetTop: 200, scale: 2 }),
+    );
+    await expect.poll(read).toEqual({
+      ...atRest,
+      barTop: 200,
+      chatBelowBar: -200,
+      barIsSolid: true,
+    });
+
+    // The single-pane page scrolls a chat taller than the screen: it stays.
+    await page.evaluate(() => {
+      window.__setSinglePane(true);
+      window.__moveViewport({ height: 514, offsetTop: 330, scale: 1 });
+    });
+    await expect.poll(read).toEqual({
+      ...atRest,
+      barTop: 330,
+      chatBelowBar: -330,
+      barIsSolid: true,
+    });
+
+    await page.evaluate(() => {
+      window.__setSinglePane(false);
+      window.__moveViewport({ height: 844, offsetTop: 0 });
+    });
+    await expect.poll(read).toEqual(atRest);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 declare global {
   interface Window {
     __setToolbar(px: number): void;
     __setOffsetTop(px: number): void;
+    __moveViewport(next: {
+      height: number;
+      offsetTop: number;
+      scale?: number;
+    }): void;
+    __setSinglePane(on: boolean): void;
   }
 }
