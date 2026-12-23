@@ -1,0 +1,55 @@
+{
+  "revision": "f1ddadd24ee7111cd954aab8a58764dfd52b814b",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Rewrote the Nightly policy. Traced the decision from the scan workflow through npm, Play, desktop, TestFlight, portable and internal TestFlight publishers, and the exception from dispatch to approval history. Ran both scanners on this branch and fed their receipts to the exception script and a publisher check. No hosted Nightly has run this yet, and the exception environment does not exist yet.","inputs":["docs/guides/dependency-security.md",".github/workflows/release-advisory.yml","scripts/__tests__/release-advisory-gate.test.ts","scripts/__tests__/release-advisory-window.test.ts","scripts/nightly-security-exception.mjs","scripts/__tests__/nightly-security-exception.test.ts",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Added the recovery steps. Checked them against the attempt binding, the npm receipt recovery step, which runs without a decision, and the limit of two retries in recoveryDisposition. No hosted Nightly has run this yet.","inputs":["docs/guides/nightly.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/portable-nightly-publish.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/portable-nightly-publish-workflow.test.ts"]},
+
+    {"path":"docs/guides/releasing.md","note":"Corrected three statements that Nightly runs no advisory audit and that npm needs only source admission. Checked the Nightly row of the stage table against the publisher jobs. Expired-scan recovery for releases is unchanged.","inputs":["docs/guides/releasing.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/release-advisory.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/native-release-promotion.test.ts","scripts/__tests__/release-advisory-gate.test.ts","scripts/__tests__/release-advisory-window.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Added the decision check to cohort phase two. Staging still needs only the source gate, the verifier and ledger jobs are not gated, and re-running a failed verifier therefore still works.","inputs":["docs/guides/native-releases.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Corrected the Actions inventory paragraph and the release-advisory.yml callers. The schedules, triggers and names of the other workflows are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. The Nightly telemetry and version rows and the Stable and host-pointer rules it describes are unchanged.","inputs":["docs/guides/release-rings.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/release-advisory-window.test.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. TestFlight credentials, groups, profiles, update-feed and Play identity guidance are unchanged. Nightly uploads still consume the staged IPA.","inputs":["docs/guides/mobile-release.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. The store variables, tester groups and feed authority it describes are unchanged.","inputs":["docs/guides/store-entry.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. The page describes listing content and store identities, which are unchanged.","inputs":["docs/guides/store-listing.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. testflight-delivery.yml changed only its scan and upload admission; the build inputs this page cites are unchanged.","inputs":["docs/guides/android-build.md",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. testflight-delivery.yml changed only its scan and upload admission; desktop build steps are unchanged.","inputs":["docs/guides/desktop-build.md",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. testflight-delivery.yml changed only its scan and upload admission; tray behavior is unchanged.","inputs":["docs/guides/desktop-tray.md",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. testflight-delivery.yml changed only its scan and upload admission; channel ports and installer selection are unchanged.","inputs":["docs/guides/release-channel-ports.md",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. testflight-delivery.yml changed only its scan and upload admission; icon inputs are unchanged.","inputs":["src-desktop/icons/README.md",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"packaging/manifest/README.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. The portable publisher gained one check before its existing steps; manifest fields, signing, verification order and the owner gate are unchanged.","inputs":["packaging/manifest/README.md",".github/workflows/portable-nightly-publish.yml"]},
+
+    {"path":"docs/reference/station-weight.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. The weight job's trigger, source and advisory mode in nightly.yml are unchanged.","inputs":["docs/reference/station-weight.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. Its statement that Nightly has a separate source usability and artifact gate still holds. The only testing.md edits are the Nightly publisher sentence in the Actions inventory and the callers listed for release-advisory.yml.","inputs":["docs/contexts/operations/CONTEXT.md",".github/workflows/nightly.yml","docs/guides/testing.md"]},
+
+    {"path":"README.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. The README links to the Nightly guide and makes no claim about publication gates.","inputs":["README.md","docs/guides/nightly.md"]},
+
+    {"path":"scripts/README.md","note":"Compared this page with the Nightly security decision added for #6485: a scan job after the source gate, a check at the start of each distributing job, report-only by default. The script descriptions here do not cover Nightly publication. The only testing.md edits are the Nightly publisher sentence in the Actions inventory and the callers listed for release-advisory.yml.","inputs":["scripts/README.md",".github/workflows/nightly.yml","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The only testing.md edits are the Nightly publisher sentence in the Actions inventory and the callers listed for release-advisory.yml. The code-health and prepush sections this page relies on are unchanged.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The only testing.md edits are the Nightly publisher sentence in the Actions inventory and the callers listed for release-advisory.yml. The daily-driver qualification lanes this page relies on are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The only testing.md edits are the Nightly publisher sentence in the Actions inventory and the callers listed for release-advisory.yml. The host heavy-check slot, schedule and test-effectiveness sections it links to are unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The only testing.md edits are the Nightly publisher sentence in the Actions inventory and the callers listed for release-advisory.yml. The test guidance it links to is unchanged.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The only testing.md edits are the Nightly publisher sentence in the Actions inventory and the callers listed for release-advisory.yml. The test guidance it links to is unchanged.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The only testing.md edits are the Nightly publisher sentence in the Actions inventory and the callers listed for release-advisory.yml. The test guidance it links to is unchanged.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}
