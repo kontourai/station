@@ -1164,9 +1164,11 @@ you use a phone.
 An agent's setup warning names that agent; other ready agents can still run.
 
 You can start from Home while usage sharing is still undecided. On a new
-Station, one card under the message field asks about it, with your current
-setting selected and **See exactly what is sent**. **Save choice** keeps what you
-picked. Closing the card with × decides nothing and records nothing. If Station
+Station that has somewhere to send usage, one card on Home asks about it, with
+your current setting selected and **See exactly what is sent**. **Save choice** keeps what you
+picked. Closing the card with × decides nothing and records nothing.
+Without a destination, or with Do Not Track on, Home doesn't mention it;
+**Settings → Privacy & sharing** has the choice. If Station
 has not shown its usage notice yet, it sends no anonymous usage counts until
 you save a choice, here or in **Settings → Privacy & sharing**; detailed usage
 you already confirmed is not held back by that notice. A Station started from a

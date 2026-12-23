@@ -594,11 +594,6 @@ test.each([
     `Station is set to send anonymous usage counts.${TAIL}`,
   ],
   [
-    'Do Not Track',
-    { doNotTrack: true },
-    'Do Not Track is on, so nothing is shared. The choice you save applies if you turn it off.',
-  ],
-  [
     'confirmed Detailed with no Lite notice',
     {
       choices: { operator: 'full', kontour: 'full' },
@@ -624,11 +619,6 @@ test.each([
       expect(
         within(card).getByText('Additional destination: receiver.test'),
       ).toBeTruthy();
-      // Under Do Not Track the lede says it, so there is no second callout.
-      if (options && 'doNotTrack' in options)
-        expect(
-          screen.queryByRole('region', { name: 'Do Not Track' }),
-        ).toBeNull();
     } finally {
       await finish(host, view);
     }
@@ -909,59 +899,33 @@ test('Detailed confirmed for Kontour while the other destination lost its addres
   }
 });
 
-test('where no destination has an address the card says nothing is sent, with no choice line', async () => {
-  const host = await hostFixture({ noOperatorEndpoint: true });
-  const { view } = mount(host);
-  try {
-    const card = await screen.findByTestId('usage-sharing-card');
-    expect(lede(card)).toBe(
-      'Station has no usage destination here, so nothing is sent. The choice you save applies if one is configured.',
-    );
-    // The saved choices agree (both Anonymous), so that is what is selected.
-    expect(
-      screen.getByRole('radio', { name: SHARING_LABELS.lite }),
-    ).toHaveProperty('checked', true);
-    for (const tier of ['off', 'full'] as const)
-      expect(
-        screen.getByRole('radio', { name: SHARING_LABELS[tier] }),
-      ).toHaveProperty('checked', false);
-  } finally {
-    await finish(host, view);
-  }
-});
-
 test.each([
+  ['no destination has an address', { noOperatorEndpoint: true }],
+  ['Do Not Track is on', { doNotTrack: true }],
   [
-    'no destination counts',
-    { noOperatorEndpoint: true },
-    'Station has no usage destination here, so nothing is sent. Your choices for the two destinations differ; the one you save applies to both.',
-  ],
-  [
-    'Do Not Track is on',
-    { doNotTrack: true },
-    'Do Not Track is on, so nothing is shared. Your choices for the two destinations differ; the one you save applies to both once it is off.',
-  ],
-])(
-  'with %s and saved choices that differ, the card says why nothing is selected',
-  async (_state, options, line) => {
-    const host = await hostFixture({
-      ...options,
+    'no destination has an address and the saved choices differ',
+    {
+      noOperatorEndpoint: true,
       choices: { operator: 'lite', kontour: 'off' },
-    });
-    const { view } = mount(host);
+    },
+  ],
+] as const)(
+  'Home says nothing about usage sharing where %s',
+  async (_state, options) => {
+    const host = await hostFixture(
+      options as Parameters<typeof hostFixture>[0],
+    );
     try {
-      const card = await screen.findByTestId('usage-sharing-card');
-      expect(lede(card)).toBe(line);
-      for (const tier of ['off', 'lite', 'full'] as const)
-        expect(
-          screen.getByRole('radio', { name: SHARING_LABELS[tier] }),
-        ).toHaveProperty('checked', false);
-      const save = screen.getByRole('button', { name: 'Save choice' });
-      expect(save).toHaveProperty('disabled', true);
-      fireEvent.click(screen.getByRole('radio', { name: SHARING_LABELS.off }));
-      expect(save).toHaveProperty('disabled', false);
+      expect(await visit(host, { fresh: true })).toEqual([
+        'codex-import-offer',
+      ]);
+      expect(await visit(host, { fresh: false })).toEqual([]);
+      // Not asked is not answered: nothing is recorded in the person's name.
+      expect((await host.service.telemetryStatus()).liteConfirmations).toEqual(
+        {},
+      );
     } finally {
-      await finish(host, view);
+      await dispose(host);
     }
   },
 );
@@ -1462,21 +1426,6 @@ test('the returned card comes only while the choice is unconfirmed', async () =>
 
     atTime(T0 + 7 * DAY);
     // Not even a first Home brings it back.
-    expect(await visit(host, { fresh: true })).toEqual(['codex-import-offer']);
-  } finally {
-    await dispose(host);
-  }
-});
-
-test('under Do Not Track a close is final: nothing is sent, so asking again changes nothing', async () => {
-  const host = await hostFixture({ doNotTrack: true });
-  atTime(T0);
-  try {
-    await closeUsageCard(host, { fresh: true });
-    expect(
-      JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
-    ).not.toHaveProperty('usage-sharing-later');
-    atTime(T0 + 7 * DAY);
     expect(await visit(host, { fresh: true })).toEqual(['codex-import-offer']);
   } finally {
     await dispose(host);

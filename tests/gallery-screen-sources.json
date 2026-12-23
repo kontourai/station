@@ -571,14 +571,6 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/UsageTelemetryDisclosure.tsx"
     ],
-    "telemetry-dialog-dnt-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-dnt-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
     "telemetry-dialog-endpoint-desktop": [
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/UsageTelemetryDisclosure.tsx"

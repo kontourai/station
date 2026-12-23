@@ -1,7 +1,6 @@
 import {
   PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL,
   type TelemetryTier,
-  telemetrySendingForbidden,
 } from '@kontourai/station-contracts/product-telemetry';
 import {
   authenticatedFetch,
@@ -24,6 +23,7 @@ import {
   afterInitialStartup,
   initialStartupIsActive,
 } from '../lib/startup-presentation';
+import { isTelemetryDestination } from '../utils/telemetry-destination';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { HomeCard } from './home/HomeCard';
@@ -73,26 +73,15 @@ class SharingRecoveryPendingError extends Error {
  * Detailed does not wait for the anonymous-counts notice, so a confirmed
  * Detailed destination never says nothing is sent; where Detailed is
  * confirmed for one destination and not the other, each is named and the
- * other's own notice decides what it sends.
+ * other's own notice decides what it sends. With no destination at all Home
+ * has no card.
  */
 function usageSharingCardLede(state: {
   choice: TelemetryTier | undefined;
-  dnt: boolean;
   destinations: readonly CardDestination[];
 }): string {
   const tail =
     ' Choose once; you can change it in Settings → Privacy & sharing.';
-  // With nothing in force the radio falls back to the two saved choices, and
-  // an undefined choice here means those differ.
-  const differ = state.choice === undefined;
-  if (state.dnt)
-    return differ
-      ? 'Do Not Track is on, so nothing is shared. Your choices for the two destinations differ; the one you save applies to both once it is off.'
-      : 'Do Not Track is on, so nothing is shared. The choice you save applies if you turn it off.';
-  if (state.destinations.length === 0)
-    return differ
-      ? 'Station has no usage destination here, so nothing is sent. Your choices for the two destinations differ; the one you save applies to both.'
-      : 'Station has no usage destination here, so nothing is sent. The choice you save applies if one is configured.';
   const noneMayCount = !state.destinations.some(
     (destination) => destination.mayCount,
   );
@@ -180,12 +169,7 @@ export function UsageSharingPrompt({
     ['kontour', 'operator'] as const
   ).flatMap((id) => {
     const state = status.data?.publishers[id];
-    if (
-      !state ||
-      telemetrySendingForbidden(state) ||
-      state.endpointConfigured === false
-    )
-      return [];
+    if (!isTelemetryDestination(state)) return [];
     return [
       {
         name: id === 'kontour' ? 'Kontour' : 'the additional destination',
@@ -581,7 +565,6 @@ export function UsageSharingPrompt({
         <p>
           {usageSharingCardLede({
             choice: initialChoice,
-            dnt,
             destinations: cardDestinations,
           })}
         </p>

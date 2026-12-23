@@ -27,7 +27,8 @@ const loadUsageSharingPrompt = () =>
  * Station finds them), then the tip about apps on phones. Closing a card shows the
  * next one; a card that was closed does not come back, except the
  * usage-sharing card, which returns once a week later while its choice is
- * unconfirmed.
+ * unconfirmed. Where Station has nowhere to send usage, or may not, Home says
+ * nothing about it; Settings › Privacy & sharing has the choice.
  *
  * A Home that already has work or a
  * project is asked only for a usage-sharing choice Station still needs, the
@@ -80,22 +81,21 @@ export function HomeCardSlot({
   const revision = usage.dismissalRevision ?? '';
   // Closed once while the choice was unconfirmed: the card returns one time,
   // on the first visit at least a week later, only while it is still
-  // unconfirmed and Do Not Track is off. Closed again, or closed when it could
-  // not matter (confirmed, or Do Not Track), it stays closed for this wording.
+  // unconfirmed. Closed again, or closed once confirmed, it stays closed for
+  // this wording.
   const closedAt = returnScheduledAt(revision);
   const returned = closedAt !== undefined;
   const returnDue =
     returned &&
     visitStartedAt - closedAt >= USAGE_TELEMETRY_SNOOZE_DURATION_MS &&
-    usage.pendingChoice &&
-    !usage.dntActive;
+    usage.pendingChoice;
   const showUsageCard = returned ? returnDue : usage.outstanding || fresh;
   if (usage.askable && showUsageCard && !isDismissed('usage-sharing', revision))
     return (
       <UsageSharingCard
         usage={usage}
         onClose={() => {
-          if (!returned && usage.pendingChoice && !usage.dntActive) {
+          if (!returned && usage.pendingChoice) {
             scheduleReturn(revision, Date.now());
             setSettledThisVisit(true);
           } else settle('usage-sharing', revision);

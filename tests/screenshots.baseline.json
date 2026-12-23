@@ -1844,18 +1844,6 @@
       "sha256": "2e8ef908ddfff1fb8af0f74d74ed84a9aeaf94e460db3ced75d7f86186006773"
     },
     {
-      "name": "telemetry-dialog-dnt-desktop",
-      "width": 1440,
-      "height": 900,
-      "sha256": "9682268cffd378ce170844ce0c22a98b1b749c73e66236fd099afd0bebf31373"
-    },
-    {
-      "name": "telemetry-dialog-dnt-mobile",
-      "width": 390,
-      "height": 844,
-      "sha256": "f21cb4f0beb5004a1ef9e809ebfd60d3b3e692a225e381eb5c60f89c74aac6bf"
-    },
-    {
       "name": "telemetry-dialog-endpoint-desktop",
       "width": 1440,
       "height": 900,

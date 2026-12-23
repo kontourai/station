@@ -2340,7 +2340,6 @@ function telemetryConsentScreens(): Screen[] {
       [
         'dialog-default',
         'dialog-mixed',
-        'dialog-dnt',
         'dialog-endpoint',
         'dialog-detailed',
         'dialog-light',
@@ -2359,7 +2358,6 @@ function telemetryConsentScreens(): Screen[] {
         mode === 'dialog-mixed' ||
         mode === 'dialog-endpoint' ||
         mode === 'dialog-detailed' ||
-        mode === 'dialog-dnt' ||
         mode === 'settings-dnt-after-fix' ||
         mode === 'settings-detailed-expanded';
       // Kontour's own destination takes Lite only, as an official build's does,
@@ -2565,10 +2563,6 @@ function telemetryConsentScreens(): Screen[] {
             ])
               await expect(
                 card.getByRole('radio', { name, exact: true }),
-              ).toBeVisible();
-            if (dnt)
-              await expect(
-                card.getByText(/Do Not Track is on, so nothing is shared/),
               ).toBeVisible();
             if (endpoint)
               await expect(

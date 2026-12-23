@@ -36,6 +36,7 @@ import {
 } from '../hooks/useRecoveryConfig';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
 import { describeStationFailure } from '../utils/stationFailure';
+import { isTelemetryDestination } from '../utils/telemetry-destination';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { ResponsiveSurfaceActions } from './ResponsiveDialogSurface';
@@ -342,9 +343,10 @@ export interface UsageTelemetryDisclosureState {
   outstanding: boolean;
   /**
    * The choice can be offered to this caller and completed by it: a host that
-   * reports per-destination tiers, a caller allowed to record a notice, and no
-   * managed policy or missing destination that leaves nothing to decide. It
-   * says nothing about whether the choice was already seen.
+   * reports per-destination tiers, a caller allowed to record a notice, and
+   * somewhere to send to. Where nothing can be sent (no address, Do Not Track,
+   * a managed policy) there is nothing to ask. It says nothing about whether
+   * the choice was already seen.
    */
   askable: boolean;
   dismissalRevision?: string;
@@ -557,9 +559,11 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
       !query.isLoading &&
       !!query.data?.events &&
       !!query.data.publishers &&
+      Object.values(status.data?.publishers ?? query.data.publishers).some(
+        isTelemetryDestination,
+      ) &&
       actionable &&
-      !managedOff &&
-      !inactiveWithoutEndpoint,
+      !managedOff,
     pendingChoice,
     dntActive,
     outstanding: pendingChoice && !snoozed,
