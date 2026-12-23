@@ -428,3 +428,10 @@
 .chat-details-sheet > .session-context-card--sheet {
   min-block-size: 0;
 }
+
+/* Customize is a full-width 44px target, like Details' other rows. */
+.session-context-card:has(> [data-chat-details-section])
+  .chat-inspector__customization
+  > :is(button, .disclosure-toggle) {
+  min-block-size: 44px;
+}
