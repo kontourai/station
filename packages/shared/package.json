@@ -144,6 +144,7 @@
     "./service-launcher-protocol": "./src/service-launcher-protocol.ts",
     "./station-home-restore-marker": "./src/station-home-restore-marker.ts",
     "./station-home-update-hold": "./src/station-home-update-hold.ts",
+    "./station-home-update-settle": "./src/station-home-update-settle.ts",
     "./harness-questions": "./src/harness-questions.ts",
     "./input-request": "./src/input-request.ts",
     "./mcp-elicitation": "./src/mcp-elicitation.ts",

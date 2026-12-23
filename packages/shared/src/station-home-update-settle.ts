@@ -1,0 +1,295 @@
+/**
+ * Settles a failed update the way a person chose (station-home-update-hold.ts
+ * says when one is needed): put the earlier data back, or use the current
+ * data. Either way the other copy is kept, and the launcher's own record is
+ * closed, so no launcher, new or already installed, tries the restore again.
+ *
+ * The launcher's lock decides who may act. A launcher holds it for as long as
+ * it runs, also while it waits after giving up, so the service has to be
+ * stopped through its service manager first: one that is only killed is
+ * started again and restores. Holding the lock here keeps a launcher that
+ * does start, and a second window, from acting at the same time.
+ */
+import { randomUUID } from 'node:crypto';
+import {
+  copyFileSync,
+  existsSync,
+  linkSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { writeJsonDurably } from './durable-json-file.js';
+import { isObjectRecord } from './object-record.js';
+import {
+  lookupProcessBirthFingerprint,
+  resolveOwnProcessIdentity,
+} from './process-identity.mjs';
+import {
+  SERVICE_LAUNCHER_PROTOCOL,
+  serviceUpdatePaths,
+} from './service-launcher-protocol.js';
+import {
+  inspectStationHomeUpdateCopies,
+  keepCurrentStationHomeData,
+  restoreStationHomeUpdateBackup,
+  type StationHomeUpdateCopies,
+} from './station-home-archive.js';
+import { keptHomeDataDirectory } from './station-home-kept-data.js';
+import {
+  readStationHomeSchemaVersion,
+  STATION_HOME_SCHEMA_VERSION,
+} from './station-home-schema.js';
+import {
+  readStationHomeUpdateHold,
+  type StationHomeUpdateHold,
+} from './station-home-update-hold.js';
+
+export type StationHomeUpdateChoice = 'earlier' | 'current';
+
+/** Why a choice is not offered. */
+export type StationHomeUpdateChoiceProblem =
+  /** The earlier copy's own list of files cannot be read. */
+  | 'earlier-unreadable'
+  /** The Station that would open the current data cannot read its format. */
+  | 'current-too-new'
+  /** The current data has lost the file that says what it is. */
+  | 'current-incomplete';
+
+export interface StationHomeUpdateChoices extends StationHomeUpdateCopies {
+  hold: StationHomeUpdateHold;
+  problems: Partial<
+    Record<StationHomeUpdateChoice, StationHomeUpdateChoiceProblem>
+  >;
+  /** Where the copy that is not chosen will be. */
+  keptDir: string;
+}
+
+/**
+ * What can be chosen, read without changing anything. `openedBy` is who opens
+ * the home next: this Station (the desktop app, with its own server), or the
+ * service's previous version, which reads no newer format than its own.
+ */
+export function readStationHomeUpdateChoices(
+  hold: StationHomeUpdateHold,
+  openedBy: 'this-station' | 'service',
+): StationHomeUpdateChoices {
+  const copies = inspectStationHomeUpdateCopies(hold.homeDir, hold.backupDir);
+  const problems: StationHomeUpdateChoices['problems'] = {};
+  if (!copies.earlier) problems.earlier = 'earlier-unreadable';
+  const readable =
+    openedBy === 'service' && copies.earlier
+      ? Math.min(copies.earlier.homeSchemaVersion, STATION_HOME_SCHEMA_VERSION)
+      : STATION_HOME_SCHEMA_VERSION;
+  try {
+    if (readStationHomeSchemaVersion(hold.homeDir) > readable)
+      problems.current = 'current-too-new';
+  } catch {
+    problems.current = 'current-incomplete';
+  }
+  return {
+    ...copies,
+    hold,
+    problems,
+    keptDir: keptHomeDataDirectory(hold.homeDir, hold.backupDir),
+  };
+}
+
+/** The service is running, starting, or being settled by someone else. */
+export class StationUpdateLauncherBusyError extends Error {
+  readonly code = 'STATION_UPDATE_LAUNCHER_BUSY';
+
+  constructor(installRoot: string) {
+    super(
+      `STATION_UPDATE_LAUNCHER_BUSY: the service of ${installRoot} is still running, or another window is settling this update. Nothing was changed`,
+    );
+    this.name = 'StationUpdateLauncherBusyError';
+  }
+}
+
+/** Another window, or the launcher, settled it first. */
+export class StationHomeUpdateAlreadySettledError extends Error {
+  readonly code = 'STATION_HOME_UPDATE_ALREADY_SETTLED';
+
+  constructor() {
+    super(
+      'STATION_HOME_UPDATE_ALREADY_SETTLED: this update was settled in the meantime. Nothing was changed',
+    );
+    this.name = 'StationHomeUpdateAlreadySettledError';
+  }
+}
+
+/** The launcher's grace for a lock that is still being written. */
+const UNREADABLE_LOCK_GRACE_MS = 10_000;
+
+function lockIsHeld(path: string): boolean {
+  let holder: unknown;
+  try {
+    holder = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    holder = undefined;
+  }
+  if (
+    !isObjectRecord(holder) ||
+    !Number.isInteger(holder.pid) ||
+    typeof holder.birth !== 'string'
+  )
+    return Date.now() - statSync(path).mtimeMs < UNREADABLE_LOCK_GRACE_MS;
+  const pid = holder.pid as number;
+  try {
+    process.kill(pid, 0);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ESRCH') return false;
+  }
+  const birth = lookupProcessBirthFingerprint(pid);
+  // Unknown is held: only another start time proves the pid was reused.
+  return birth == null || birth === holder.birth;
+}
+
+/**
+ * The launcher's own lock (`acquireStateLock` in station-launcher.mjs), in its
+ * format, so launchers already installed respect it.
+ */
+function acquireLauncherLock(installRoot: string): () => void {
+  const lock = join(
+    serviceUpdatePaths(installRoot).runtime,
+    'service-state.lock',
+  );
+  const own = resolveOwnProcessIdentity(process.pid);
+  if (own.state !== 'exact')
+    throw new Error("this process's own start time could not be read");
+  const token = randomUUID();
+  const staged = `${lock}.${process.pid}.${token}.tmp`;
+  writeFileSync(
+    staged,
+    `${JSON.stringify({ pid: process.pid, birth: own.identity.start, token })}\n`,
+    { mode: 0o600, flag: 'wx' },
+  );
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        linkSync(staged, lock);
+        return () => {
+          try {
+            if (JSON.parse(readFileSync(lock, 'utf8')).token === token)
+              unlinkSync(lock);
+          } catch {
+            // Already gone, or someone else's: leave it.
+          }
+        };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      }
+      try {
+        const judged = readFileSync(lock, 'utf8');
+        if (lockIsHeld(lock)) break;
+        // Remove it only if it is still the lock that was judged stale.
+        const aside = `${lock}.stale.${process.pid}.${randomUUID()}`;
+        renameSync(lock, aside);
+        if (readFileSync(aside, 'utf8') !== judged) {
+          try {
+            linkSync(aside, lock);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+          }
+        }
+        rmSync(aside, { force: true });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      }
+    }
+    throw new StationUpdateLauncherBusyError(installRoot);
+  } finally {
+    rmSync(staged, { force: true });
+  }
+}
+
+/** The version `current` names, for a record that cannot say. */
+function currentVersion(installRoot: string): string {
+  const current = realpathSync(join(installRoot, 'current'));
+  if (dirname(current) !== realpathSync(join(installRoot, 'versions')))
+    throw new Error(`${installRoot}/current names no installed version`);
+  return basename(current);
+}
+
+/** Closes the launcher's record in a form every launcher accepts. */
+function closeLauncherRecord(
+  hold: StationHomeUpdateHold,
+  choice: StationHomeUpdateChoice,
+  keptDir: string,
+): void {
+  const { state: path } = serviceUpdatePaths(hold.installRoot);
+  let state: unknown;
+  try {
+    state = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    // Damaged: kept beside the data, and replaced by one that can be read.
+    if (existsSync(path))
+      copyFileSync(path, join(keptDir, 'service-state.damaged.json'));
+  }
+  const update = isObjectRecord(state) ? state.update : undefined;
+  if (
+    !isObjectRecord(state) ||
+    !isObjectRecord(update) ||
+    hold.state === 'unreadable'
+  ) {
+    writeJsonDurably(path, {
+      protocol: SERVICE_LAUNCHER_PROTOCOL,
+      activeVersion: currentVersion(hold.installRoot),
+    });
+    return;
+  }
+  writeJsonDurably(path, {
+    ...state,
+    activeVersion: update.fromVersion,
+    update: {
+      id: update.id,
+      fromVersion: update.fromVersion,
+      targetVersion: update.targetVersion,
+      ...(typeof update.requestId === 'string'
+        ? { requestId: update.requestId }
+        : {}),
+      status: choice === 'earlier' ? 'rolled-back' : 'failed',
+      reason:
+        choice === 'earlier' ? 'earlier-data-chosen' : 'current-data-chosen',
+      attempts: update.attempts,
+      finishedAt: new Date().toISOString(),
+    },
+  });
+}
+
+/**
+ * Applies the choice. The caller has stopped the service through its service
+ * manager. Returns where the copy that was not chosen is kept.
+ */
+export function settleStationHomeUpdate(
+  hold: StationHomeUpdateHold,
+  choice: StationHomeUpdateChoice,
+): { keptCopy: string } {
+  const release = acquireLauncherLock(hold.installRoot);
+  try {
+    if (readStationHomeUpdateHold(hold.homeDir)?.updateId !== hold.updateId)
+      throw new StationHomeUpdateAlreadySettledError();
+    const keptCopy =
+      choice === 'earlier'
+        ? restoreStationHomeUpdateBackup({
+            homeDir: hold.homeDir,
+            backupDir: hold.backupDir,
+            chosenByPerson: true,
+          }).replacedDir
+        : keepCurrentStationHomeData(hold);
+    closeLauncherRecord(
+      hold,
+      choice,
+      keptHomeDataDirectory(hold.homeDir, hold.backupDir),
+    );
+    return { keptCopy };
+  } finally {
+    release();
+  }
+}
