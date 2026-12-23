@@ -3722,7 +3722,7 @@ test('start setup names the requested effort on the trigger and the Model row', 
   const trigger = screen.getByTestId('run-setup-trigger');
   expect(
     trigger.querySelector('.composer-run-control__label')?.textContent,
-  ).toBe('Opus · High');
+  ).toBe('Claude Code · Opus · High');
   fireEvent.click(trigger);
   expect(
     screen.getByRole('button', {

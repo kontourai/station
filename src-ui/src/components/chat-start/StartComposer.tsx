@@ -27,6 +27,7 @@ import { filesFromDataTransfer } from '../../utils/attachment-file-transfer';
 import {
   MODEL_NOT_REPORTED,
   modelOptionLabel,
+  namedModelLabel,
   type SelectableModel,
   shortModelLabel,
 } from '../../utils/modelCapabilities';
@@ -314,8 +315,9 @@ function fitCompactTextarea(element: HTMLTextAreaElement) {
  * chip is a choice, Start is the one action.
  */
 /**
- * An older Station does not say who made an Agent. One that only carries its
- * engine's name is the engine's own: naming it would repeat its mark.
+ * Whether an Agent has initials of its own for a mark. An older Station does
+ * not say who made one; one that only carries its engine's name is the
+ * engine's own.
  */
 function madeByPerson(agent: AgentData): boolean {
   return (
@@ -605,7 +607,7 @@ export function StartComposer({
   const locationModel =
     modelCut && !firstRun && agentModel
       ? [
-          shortModelLabel(agentModel, offeredModelLabels),
+          namedModelLabel(shortModelLabel(agentModel, offeredModelLabels)),
           readyAgent?.effortLabel,
         ]
           .filter(Boolean)
@@ -945,7 +947,8 @@ export function StartComposer({
                     }
                     label={agentIdentity.label}
                     agentLabel={agentName}
-                    agentFirst={Boolean(
+                    agentFirst
+                    initials={Boolean(
                       readyAgent?.agent && madeByPerson(readyAgent.agent),
                     )}
                     modelLabel={agentModel}

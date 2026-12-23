@@ -1102,8 +1102,8 @@ describe('HomeView', () => {
     eventCount: 3,
   });
   test.each([
-    ['gpt-5.3-codex', 'gpt-5.3-codex', 'Codex · gpt-5.3-codex'],
-    ['gpt-5.4', 'gpt-5.4', 'Codex · gpt-5.4'],
+    ['gpt-5.3-codex', 'Codex · gpt-5.3-codex', 'Codex · gpt-5.3-codex'],
+    ['gpt-5.4', 'Codex · gpt-5.4', 'Codex · gpt-5.4'],
     ['Model not reported', 'Codex', 'Codex'],
   ])(
     'the compact start composer names the default selection (%s) on Agent & model',

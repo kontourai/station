@@ -233,7 +233,7 @@
   white-space: pre;
 }
 
-/* An Agent someone made: its name keeps the line and ends in an ellipsis when
+/* A new chat: the Agent's name keeps the line and ends in an ellipsis when
    it is long. The model follows it, quieter. Where eight characters of it, or
    the whole of a shorter one, do not fit, it wraps onto the line the label
    clips (`--composer-run-model`, set by the trigger). */

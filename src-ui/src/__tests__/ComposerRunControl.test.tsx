@@ -336,12 +336,64 @@ test('a reply label with no model prop shortens the model it derives', () => {
   );
 });
 
+test("an engine's own agent is named first too, by its mark, and its default is not advice there", () => {
+  render(
+    <ComposerRunControl
+      label="Claude Code · Default (recommended)"
+      agentLabel="Claude Code"
+      agentFirst
+      modelLabel="Default (recommended)"
+      icon={
+        <AgentIcon
+          agent={{ name: 'Claude Code', slug: 'claude', engineId: 'claude' }}
+          size="small"
+        />
+      }
+    >
+      <span />
+    </ComposerRunControl>,
+  );
+  const trigger = screen.getByTestId('run-setup-trigger');
+  expect(
+    trigger.querySelector('.composer-run-control__label')?.textContent,
+  ).toBe('Claude Code · Default');
+  expect(
+    trigger.querySelector('.composer-run-control__agent-mark svg'),
+  ).not.toBeNull();
+  // The whole of it stays in the name a screen reader and the tooltip give.
+  expect(trigger.getAttribute('aria-label')).toBe(
+    'Claude Code · Default (recommended)',
+  );
+});
+
+test('an engine without a mark of its own keeps the neutral one, never initials', () => {
+  render(
+    <ComposerRunControl
+      label="Local tool · o3"
+      agentLabel="Local tool"
+      agentFirst
+      modelLabel="o3"
+      icon={
+        <AgentIcon agent={{ name: 'Local tool', slug: 'local' }} size="small" />
+      }
+    >
+      <span />
+    </ComposerRunControl>,
+  );
+  const trigger = screen.getByTestId('run-setup-trigger');
+  expect(trigger.textContent).toBe('Local tool · o3');
+  expect(
+    trigger.querySelector('.composer-run-control__agent-mark svg'),
+  ).not.toBeNull();
+});
+
 test('an agent a person made is named first, and the model stays in the accessible name', () => {
   render(
     <ComposerRunControl
       label="Release notes writer · llama3.2:3b"
       agentLabel="Release notes writer"
       agentFirst
+      initials
       modelLabel="llama3.2:3b"
       icon={
         <AgentIcon

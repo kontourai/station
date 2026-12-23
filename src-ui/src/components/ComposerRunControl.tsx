@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { shortModelLabel } from '../utils/modelCapabilities';
+import { namedModelLabel, shortModelLabel } from '../utils/modelCapabilities';
 import { ComposerChoice } from './ComposerChoice';
 import {
   ComposerChoiceSummary,
@@ -38,6 +38,7 @@ export function ComposerRunControl({
   label,
   agentLabel,
   agentFirst = false,
+  initials = false,
   modelLabel,
   offeredModels,
   effort,
@@ -54,11 +55,10 @@ export function ComposerRunControl({
 }: {
   label: string;
   agentLabel?: string;
-  /**
-   * An agent a person made: its name leads, with its own initials and colour,
-   * and the model gives way to it. An engine's own agent is named by its mark.
-   */
+  /** A new chat names its Agent first, and the model gives way to it. */
   agentFirst?: boolean;
+  /** An Agent someone made has its own initials and colour for a mark. */
+  initials?: boolean;
   modelLabel?: string;
   /**
    * Every model label the current list offers, so a `route/model` label keeps
@@ -100,7 +100,7 @@ export function ComposerRunControl({
   const engineBrand = engineId && resolveBrandKey(engineId);
   const mark =
     agent && isValidElement<React.ComponentProps<typeof AgentIcon>>(icon)
-      ? cloneElement(icon, { fallbackGlyph: !agentFirst })
+      ? cloneElement(icon, { fallbackGlyph: !initials })
       : icon || <AgentGlyph />;
   const separator = label.lastIndexOf(' · ');
   const displayedModel =
@@ -109,8 +109,10 @@ export function ComposerRunControl({
   const namesAgent = agentFirst && Boolean(displayedAgent);
   // The trigger reads a `route/model` label as its model; the accessible
   // name, the tooltip and the panel keep the route.
-  const shownModel =
+  const shortModel =
     displayedModel && shortModelLabel(displayedModel, offeredModels);
+  const shownModel =
+    shortModel && namesAgent ? namedModelLabel(shortModel) : shortModel;
   // Effort qualifies a Model, so it is shown only beside one.
   const shownEffort = displayedModel ? effort : undefined;
   const contentId = useId();
@@ -197,9 +199,9 @@ export function ComposerRunControl({
               <span
                 className={`composer-run-control__label${namesAgent ? ' composer-run-control__label--agent-first' : ''}`}
               >
-                {/* An engine's mark names its Agent, so the scarce text goes to
-                    the Model. Initials do not: an Agent someone made leads
-                    with its name. The accessible name keeps the full label. */}
+                {/* A new chat leads with who will answer. In a reply the mark
+                    says it, so the scarce text goes to the Model. The
+                    accessible name keeps the full label. */}
                 {(namesAgent || !icon) && displayedAgent && (
                   <span className="composer-run-control__agent">
                     {displayedAgent}
