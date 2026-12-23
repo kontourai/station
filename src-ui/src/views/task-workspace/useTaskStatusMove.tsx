@@ -62,6 +62,14 @@ export interface TaskStatusMoverHandle {
   move: (to: TaskStatus) => void;
 }
 
+const MOVE_WORDS = {
+  done: 'Moved',
+  pending: 'Moving…',
+  notDone: 'Not moved',
+  whether: 'whether it moved',
+  notFound: 'The Task has not moved.',
+};
+
 /** A card's Move to: the write, its outcome and its confirmation. */
 export function TaskStatusMover({
   task,
@@ -76,6 +84,7 @@ export function TaskStatusMover({
     <>
       <WriteOutcome
         state={write.state}
+        words={MOVE_WORDS}
         onCheck={() => void write.check()}
         onRetry={() => void write.retry()}
       />
