@@ -7,7 +7,13 @@
  */
 
 import type { SshReachabilityEvidence } from '@kontourai/station-sdk';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -117,9 +123,7 @@ describe('SshComputerCreatorDialog', () => {
     const save = screen.getByRole('button', { name: 'Save computer' });
     expect((save as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen.getByText(
-        /Test the connection before saving — Station only saves a computer it has reached\./,
-      ),
+      screen.getByText(/Test the connection before saving\./),
     ).toBeTruthy();
   });
 
@@ -194,6 +198,9 @@ describe('SshComputerCreatorDialog', () => {
     fireEvent.change(screen.getByLabelText(/Project folder/), {
       target: { value: '/home/dev/project' },
     });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Name and Station port' }),
+    );
     fireEvent.change(screen.getByLabelText(/Station port/), {
       target: { value: '3141' },
     });
@@ -214,25 +221,7 @@ describe('SshComputerCreatorDialog', () => {
   test("an unknown host shows the scanned fingerprint and copies the server's own trust command, and Save stays disabled", async () => {
     const clipboard = vi.fn(async () => undefined);
     Object.assign(navigator, { clipboard: { writeText: clipboard } });
-    mocks.probe.mockResolvedValue(
-      reached({
-        level: 'discovered',
-        reachable: false,
-        summary: '192.168.1.20 has not been confirmed from this computer yet.',
-        action: `Station does not accept new host keys. Verify this fingerprint with the computer's owner, then run: ${TRUST_COMMAND}, and test again.`,
-        unknownHost: {
-          fingerprint: 'SHA256:6dPBcHKtaMBrKUJvC/6DcGGVXCEQvSlPO9lVCJ6L1DE',
-          keyType: 'ssh-ed25519',
-          knownHostsLine:
-            '192.168.1.20 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEZha2U=',
-          trustCommand: TRUST_COMMAND,
-        },
-        failure: {
-          code: 'host-key',
-          detail: 'Host key verification failed.',
-        },
-      }),
-    );
+    mocks.probe.mockResolvedValue(unknownHostProbe());
     render(<SshComputerCreatorDialog onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText(/Computer/), {
       target: { value: '192.168.1.20' },
@@ -351,6 +340,65 @@ describe('SshComputerCreatorDialog', () => {
       ).disabled,
     ).toBe(true);
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  test('a delayed result for the previous computer cannot enable Save after an edit', async () => {
+    let finish!: (value: SshReachabilityEvidence) => void;
+    const pending = new Promise<SshReachabilityEvidence>((resolve) => {
+      finish = resolve;
+    });
+    mocks.probe
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce(reached({ summary: 'Reached other-box.' }));
+    render(<SshComputerCreatorDialog onClose={vi.fn()} />);
+    const host = screen.getByLabelText(/Computer/);
+    const probe = screen.getByRole('button', { name: 'Test connection' });
+    const save = screen.getByRole('button', { name: 'Save computer' });
+    fireEvent.change(host, { target: { value: 'media-server' } });
+    fireEvent.click(probe);
+    expect(mocks.probe).toHaveBeenCalledWith('media-server');
+    fireEvent.change(host, { target: { value: 'other-box' } });
+    await act(async () => {
+      finish(reached());
+      await pending;
+    });
+    expect(save.hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByText('Reached')).toBeNull();
+    fireEvent.click(probe);
+    await screen.findByText('Reached other-box.');
+    fireEvent.click(save);
+    expect(mocks.create).toHaveBeenCalledExactlyOnceWith({
+      hostAlias: 'other-box',
+      remoteProjectPath: '~',
+    });
+  });
+
+  test('keeps an invalid port visible for correction instead of saving a different port', async () => {
+    mocks.probe.mockResolvedValue(reached());
+    render(<SshComputerCreatorDialog onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Computer/), {
+      target: { value: 'media-server' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
+    await screen.findByText('Reached');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Name and Station port' }),
+    );
+    const port = screen.getByLabelText(/Station port/);
+    const save = screen.getByRole('button', { name: 'Save computer' });
+    for (const value of ['-1234', '0', '65536', '12.34']) {
+      fireEvent.change(port, { target: { value } });
+      expect(save.hasAttribute('disabled')).toBe(true);
+      expect(screen.getByDisplayValue(value)).toBe(port);
+      expect(port.getAttribute('aria-invalid')).toBe('true');
+    }
+    fireEvent.change(port, { target: { value: '65535' } });
+    fireEvent.click(save);
+    expect(mocks.create).toHaveBeenCalledExactlyOnceWith({
+      hostAlias: 'media-server',
+      remoteProjectPath: '~',
+      remotePort: 65535,
+    });
   });
 
   test('editing the host retires the previous probe, so Save cannot ride another computer receipt', async () => {

@@ -6,12 +6,10 @@ import {
 import {
   KnowledgeRecallBrowser,
   knowledgeRootIncarnationKey,
-  useCreateKnowledgeRootMutation,
   useKnowledgeGraphQuery,
   useKnowledgeRecallGraph,
   useKnowledgeRecordQuery,
   useKnowledgeRootsQuery,
-  useKnowledgeSourceCapabilitiesQuery,
 } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useState } from 'react';
@@ -19,7 +17,7 @@ import { Button } from '../../components/Button';
 import { InfoTip } from '../../components/InfoTip';
 import { KnowledgeSourceSearch } from '../../components/KnowledgeSourceSearch';
 import { PageRow } from '../../components/PageRow';
-import { ErrorState, Skeleton, SkeletonBlock } from '../../components/state';
+import { ErrorState, Skeleton } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { errorText } from '../../utils/errorText';
 import './ProjectKnowledgeStores.css';
@@ -103,7 +101,6 @@ export function ProjectKnowledgeStores({
   return authority ? (
     <ScopedProjectKnowledgeStores
       key={`${projectId}:${slug}:${authority.apiBase}:${authority.authorityKey}`}
-      slug={slug}
       projectId={projectId}
       authority={authority}
     />
@@ -112,12 +109,15 @@ export function ProjectKnowledgeStores({
   );
 }
 
+/**
+ * Browses the libraries connected to this Project. The Knowledge libraries
+ * section above reads the same registry and owns its loading, failure, empty
+ * and create states, so this says nothing until there is a library to open.
+ */
 function ScopedProjectKnowledgeStores({
-  slug,
   projectId,
   authority,
 }: {
-  slug: string;
   projectId?: string;
   authority: ApiRequestScope;
 }) {
@@ -126,10 +126,6 @@ function ScopedProjectKnowledgeStores({
     requireRequestScope: true,
     keepPreviousData: false,
   });
-  const create = useCreateKnowledgeRootMutation(authority);
-  const capabilities = useKnowledgeSourceCapabilitiesQuery(authority);
-  const stores =
-    roots.data?.filter((root) => isProjectKnowledgeRoot(root, projectId)) ?? [];
   if (!projectId)
     return (
       <p>
@@ -137,6 +133,11 @@ function ScopedProjectKnowledgeStores({
         libraries.
       </p>
     );
+  const stores = roots.isError
+    ? []
+    : (roots.data?.filter((root) => isProjectKnowledgeRoot(root, projectId)) ??
+      []);
+  if (!stores.length) return null;
   return (
     <div className="project-knowledge-stores">
       <PageRow
@@ -150,53 +151,14 @@ function ScopedProjectKnowledgeStores({
             </InfoTip>
           </>
         }
-        control={
-          stores.every(
-            (root) => root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID,
-          ) &&
-          !roots.isLoading &&
-          !roots.isError &&
-          !capabilities.isError &&
-          !capabilities.isPending &&
-          !capabilities.isPlaceholderData &&
-          !capabilities.isFetching &&
-          capabilities.data?.canManageSources ? (
-            <Button
-              size="sm"
-              onClick={() =>
-                create.mutate({
-                  scope: { kind: 'project', projectSlug: slug },
-                  expectedProjectId: projectId,
-                  adapterId: 'kit-default-store',
-                })
-              }
-              disabled={create.isPending}
-            >
-              {create.isPending ? 'Creating…' : 'Create library'}
-            </Button>
-          ) : undefined
-        }
       />
-      {capabilities.isPlaceholderData && (
-        <SkeletonBlock count={1} label="Checking library permissions" />
-      )}
-      {roots.isLoading ? (
-        <Skeleton variant="line" />
-      ) : roots.isError ? (
-        <ErrorState
-          title="Couldn't load libraries"
-          action={<Button onClick={() => void roots.refetch()}>Retry</Button>}
+      {stores.map((root) => (
+        <Store
+          key={knowledgeRootIncarnationKey(root)}
+          root={root}
+          authority={authority}
         />
-      ) : (
-        stores.map((root) => (
-          <Store
-            key={knowledgeRootIncarnationKey(root)}
-            root={root}
-            authority={authority}
-          />
-        ))
-      )}
-      {create.isError && <ErrorState title="Couldn't create library" />}
+      ))}
     </div>
   );
 }

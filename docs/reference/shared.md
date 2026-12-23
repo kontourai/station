@@ -11,6 +11,7 @@ If you need a server-only provider interface such as `IBrandingProvider`, `IAuth
 
 For runtime helpers, use explicit subpaths:
 
+- `@kontourai/station-shared/conversation-message` — `abortReasonForDisplay` explains an unfinished response in live and replayed chats. Use the original event reason for diagnostics.
 - `@kontourai/station-shared/agent-message-frame` — agent-message framing and its read-side inverse; every message line is quoted under a fixed header. The server-recorded `clientOrigin.sender`, rather than framed text, identifies the sender. This grants no Session read, invocation or person authority.
 - `@kontourai/station-shared/parsers`
 - `@kontourai/station-shared/delegation-files` — coded file-delivery refusals and batch name/size/data checks for CLI preflight and server materialization; validation supplies no staging or execution authority
@@ -924,6 +925,8 @@ interface SchedulerJob {
   schedule?: SchedulerSchedule;
   agent?: string;
   target?: SchedulerAutomationTarget; // runs in a conversation, any engine
+  projectId?: string;                  // alternative to a conversation target
+  projectHold?: 'unavailable' | 'paused-or-archived' | 'preview-off'; // read-only
   createdBy?: { userId: string };      // read-only
   consecutiveFailures?: number;        // read-only, derived from runs
   lastSuccessAt?: string;              // read-only
