@@ -43,6 +43,12 @@
 
 .station-connect-modal-panel :focus-visible,
 .station-connect-page :focus-visible,
+a.station-connect-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
 .station-connect-btn:focus-visible {
   outline: 2px solid var(--accent-primary, #3b82f6);
   outline-offset: 2px;

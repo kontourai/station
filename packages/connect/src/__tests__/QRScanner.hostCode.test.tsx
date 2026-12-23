@@ -8,13 +8,7 @@
  * those pixels to the real `jsqr`, and the real pairing parser reads the
  * result. Only `QRDisplay` is replaced, to record the value the host gave it.
  */
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { encodeDevicePairingPayload } from '../core/devicePairing';
@@ -111,8 +105,7 @@ async function hostQrValue(expiresAt: number): Promise<string> {
       onCancel={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Create pairing code' }));
-  await screen.findByText(OFFER.manualCode);
+  await screen.findByTestId('pairing-qr');
   const value = screen.getByTestId('pairing-qr').getAttribute('data-payload');
   cleanup();
   vi.restoreAllMocks();

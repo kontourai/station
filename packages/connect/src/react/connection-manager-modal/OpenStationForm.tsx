@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { currentDeviceNoun } from '../../core/currentDevice';
+import { accessRequestNeedsOwnAddress } from '../../core/devicePairing';
 import { normalizeHostInput } from '../../core/hostInput';
 import {
   HttpConnectionConsent,
@@ -33,6 +34,8 @@ interface OpenStationFormProps {
    * is absent, not disabled, where it is not offered.
    */
   peerSetup?: { controllerName: string };
+  /** The packaged app may ask any Station; a browser page only its own. */
+  packagedApp?: boolean;
   /** Only the first choice: today's add-and-request flow. */
   onRequestAccess: () => void;
   /** The second choice, alone or with the first: hand over to the dialog. */
@@ -83,6 +86,7 @@ export function OpenStationForm({
   onDeviceSelectedChange,
   onPeerSelectedChange,
   peerSetup,
+  packagedApp = false,
   onRequestAccess,
   onSetUp,
   onEnterCode,
@@ -97,8 +101,17 @@ export function OpenStationForm({
   const chosen = deviceSelected || (peerSetup !== undefined && peerSelected);
   const valid = addressIsValid(url);
   const disabled = !valid || !chosen || checking || !httpConsent.allowed;
+  // A Station takes a browser's request only from its own address, so asking
+  // from here could never work: the way in is that address, or a code.
+  const ownAddress =
+    valid && deviceSelected && !(peerSetup !== undefined && peerSelected)
+      ? new URL(normalizeHostInput(url.trim())).origin
+      : undefined;
+  const askThere =
+    ownAddress !== undefined &&
+    accessRequestNeedsOwnAddress(ownAddress, packagedApp);
   const submit = () => {
-    if (disabled) return;
+    if (disabled || askThere) return;
     if (peerSetup !== undefined && peerSelected)
       onSetUp({
         address: url.trim(),
@@ -182,15 +195,32 @@ export function OpenStationForm({
         ) : null}
       </fieldset>
       <div className="station-connect-btn-row">
-        <button
-          type="button"
-          onClick={submit}
-          disabled={disabled}
-          className="station-connect-btn station-connect-btn--primary"
-        >
-          {checking ? 'Checking…' : 'Request access'}
-        </button>
+        {askThere ? (
+          <a
+            href={ownAddress}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="station-connect-btn station-connect-btn--primary"
+          >
+            Open that address
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={submit}
+            disabled={disabled}
+            className="station-connect-btn station-connect-btn--primary"
+          >
+            {checking ? 'Checking…' : 'Request access'}
+          </button>
+        )}
       </div>
+      {askThere ? (
+        <p className="station-connect-open__steps">
+          A browser asks for access on the Station’s own page. A code works from
+          here.
+        </p>
+      ) : null}
       <p className="station-connect-open__steps">
         Or connect with a code:{' '}
         <button

@@ -80,7 +80,6 @@ function station(
 async function typeAndCreate(request: typeof fetch, address = TYPED) {
   render(
     <HostDevicePairingPanel
-      quickPair
       apiBase="http://127.0.0.1:3481"
       publicEndpoint="http://127.0.0.1:3481"
       getCredential={() => 'device'}

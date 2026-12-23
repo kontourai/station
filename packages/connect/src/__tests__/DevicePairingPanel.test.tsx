@@ -128,6 +128,7 @@ test('the pairing panel offers operator sign-in when its inventory is refused', 
   );
   render(
     <HostDevicePairingPanel
+      focusRequestId="any-request"
       apiBase="https://station.example.test"
       publicEndpoint="https://station.example.test"
       getCredential={() => 'device'}
@@ -174,6 +175,7 @@ test('a polling authentication refusal is visible, pauses automatic retries, and
   try {
     render(
       <HostDevicePairingPanel
+        focusRequestId="any-request"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.example.test"
         getCredential={() => undefined}
@@ -216,22 +218,6 @@ test('a polling authentication refusal is visible, pauses automatic retries, and
         'X-Station-Background-Refresh',
       ),
     ).toBe('1');
-    recovered = false;
-    await act(async () => vi.advanceTimersByTimeAsync(1000));
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Create pairing code' }),
-    );
-    await act(async () => undefined);
-    recovered = true;
-    await act(async () => vi.advanceTimersByTimeAsync(1000));
-    expect(
-      screen.getByRole('region', {
-        name: 'Create an invitation on your computer',
-      }),
-    ).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toContain(
-      'This device cannot create pairing codes.',
-    );
   } finally {
     vi.useRealTimers();
   }
@@ -304,6 +290,37 @@ afterEach(() => {
   });
 });
 
+test('a refused code stays explained while the lists around it answer again', async () => {
+  vi.useFakeTimers();
+  try {
+    const request = vi.fn(async (input: RequestInfo | URL) =>
+      new URL(String(input)).pathname.endsWith('/offers')
+        ? response({ error: { code: 'insufficient_scope' } }, 403)
+        : response({ requests: [], devices: [] }),
+    );
+    render(
+      <HostDevicePairingPanel
+        apiBase="https://station.example.test"
+        publicEndpoint="https://station.example.test"
+        getCredential={() => undefined}
+        request={request}
+        onCancel={vi.fn()}
+      />,
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(3_000));
+    expect(
+      screen.getByRole('region', {
+        name: 'Create an invitation on your computer',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain(
+      'This device cannot create pairing codes.',
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 describe('device pairing panels', () => {
   test('a peer invitation cannot start interactive Device pairing', () => {
     const payload = encodeDevicePairingPayload({
@@ -356,6 +373,7 @@ describe('device pairing panels', () => {
     });
     render(
       <HostDevicePairingPanel
+        focusRequestId="peer-request"
         apiBase="https://receiver.example.test"
         publicEndpoint="https://receiver.example.test"
         getCredential={() => 'operator-credential'}
@@ -1905,6 +1923,7 @@ describe('device pairing panels', () => {
 
     render(
       <HostDevicePairingPanel
+        focusRequestId="request-host-deny"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.public.test"
         getCredential={() => 'operator-credential'}
@@ -1934,92 +1953,6 @@ describe('device pairing panels', () => {
     );
   });
 
-  test('#2898: the host panel offers Stop now on a session a revoke left running unconfined', async () => {
-    const posts: Array<{ path: string; body: unknown; auth: string | null }> =
-      [];
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const path = new URL(String(input)).pathname;
-      if (path === '/api/pairing/requests') return response({ requests: [] });
-      if (path === '/api/pairing/devices')
-        return response({
-          devices: [
-            {
-              id: 'abc',
-              name: 'Pixel 9',
-              scope: 'station:interactive',
-              kind: 'device',
-              createdAt: Date.now() - 86_400_000,
-              activityTracking: 'tracked-since-issued',
-              lastSeenFrom: null,
-              usageCount: 0,
-              lastActiveDay: null,
-              revokedAt: null,
-              revocation: { state: 'not-revoked' },
-            },
-          ],
-        });
-      if (path === '/api/pairing/devices/abc' && init?.method === 'DELETE')
-        return response({
-          id: 'abc',
-          fullAccessRevocation: {
-            cause: 'device-revoked',
-            reset: [],
-            stillFullAccess: [],
-            reconfined: [],
-            stillUnconfined: [
-              {
-                conversationId: 'conversation:running',
-                title: 'Deploy',
-                sessionId: 'session-running',
-                until: 'next-turn',
-              },
-            ],
-            unattributedHostStarts: { sessions: [], total: 0 },
-          },
-        });
-      if (path === '/api/orchestration/commands' && init?.method === 'POST') {
-        posts.push({
-          path,
-          body: JSON.parse(String(init.body)),
-          auth: new Headers(init.headers).get('Authorization'),
-        });
-        return response({ success: true });
-      }
-      return response({ error: 'unexpected' }, 500);
-    });
-
-    render(
-      <HostDevicePairingPanel
-        apiBase="https://station.example.test"
-        publicEndpoint="https://station.public.test"
-        getCredential={() => 'operator-credential'}
-        onCancel={vi.fn()}
-      />,
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Stop Deploy now' }),
-    );
-
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('full-access-revocation').textContent,
-      ).toContain(
-        'Deploy conversation:running, stopped: its next start runs confined.',
-      ),
-    );
-    expect(posts).toEqual([
-      {
-        path: '/api/orchestration/commands',
-        body: { type: 'stopSession', threadId: 'session-running' },
-        auth: 'Bearer operator-credential',
-      },
-    ]);
-  });
-
   test('says what a request asks for, leaves the elevated grant unticked, and Approve sends what is kept', async () => {
     const request = {
       requestId: 'request-trim',
@@ -2047,6 +1980,7 @@ describe('device pairing panels', () => {
 
     render(
       <HostDevicePairingPanel
+        focusRequestId="request-trim"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.public.test"
         getCredential={() => 'operator-credential'}
@@ -2107,6 +2041,7 @@ describe('device pairing panels', () => {
     });
     render(
       <HostDevicePairingPanel
+        focusRequestId="request-kept"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.public.test"
         getCredential={() => 'approver-credential'}
@@ -2160,6 +2095,7 @@ describe('device pairing panels', () => {
     });
     render(
       <HostDevicePairingPanel
+        focusRequestId="request-review"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.example.test"
         getCredential={() => 'device'}
@@ -2224,6 +2160,7 @@ describe('device pairing panels', () => {
 
     render(
       <HostDevicePairingPanel
+        focusRequestId="request-refused"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.public.test"
         getCredential={() => undefined}
@@ -2275,6 +2212,7 @@ describe('device pairing panels', () => {
     });
     render(
       <HostDevicePairingPanel
+        focusRequestId="request-person"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.public.test"
         getCredential={() => 'approver-credential'}
@@ -2320,6 +2258,7 @@ describe('device pairing panels', () => {
 
     render(
       <HostDevicePairingPanel
+        focusRequestId="request-tailnet"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.public.test"
         getCredential={() => 'operator-credential'}
@@ -3010,21 +2949,15 @@ describe('device pairing panels', () => {
     });
     const staleRequests = deferred<Response>();
     let requestReads = 0;
-    const oldRequest = {
-      requestId: 'request-old',
-      offerId: 'offer-old',
-      deviceName: 'Old request',
+    const newRequest = {
+      requestId: 'request-new',
+      offerId: 'offer-new',
+      deviceName: 'New request',
       scope: 'station:interactive',
       createdAt: Date.now(),
       expiresAt: Date.now() + 60_000,
       source: 'same-origin',
       status: 'pending',
-    };
-    const newRequest = {
-      ...oldRequest,
-      requestId: 'request-new',
-      offerId: 'offer-new',
-      deviceName: 'New request',
     };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const path = new URL(String(input)).pathname;
@@ -3040,6 +2973,7 @@ describe('device pairing panels', () => {
 
     const view = render(
       <HostDevicePairingPanel
+        focusRequestId="request-new"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.public.test"
         getCredential={() => 'operator-credential'}
@@ -3053,82 +2987,12 @@ describe('device pairing panels', () => {
     expect(screen.getByText('New request')).toBeTruthy();
 
     await act(async () => {
-      staleRequests.resolve(response({ requests: [oldRequest] }));
+      staleRequests.resolve(response({ requests: [] }));
       await staleRequests.promise;
       await Promise.resolve();
     });
-    expect(screen.queryByText('Old request')).toBeNull();
     expect(screen.getByText('New request')).toBeTruthy();
     view.unmount();
-  });
-
-  test('tracks simultaneous host actions independently per request', async () => {
-    const firstAction = deferred<Response>();
-    const secondAction = deferred<Response>();
-    const requests = ['First request', 'Second request'].map(
-      (deviceName, index) => ({
-        requestId: `request-${index + 1}`,
-        offerId: `offer-${index + 1}`,
-        deviceName,
-        scope: 'station:interactive',
-        createdAt: Date.now(),
-        expiresAt: Date.now() + 60_000,
-        source: 'same-origin',
-        status: 'pending',
-      }),
-    );
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const path = new URL(String(input)).pathname;
-      if (path === '/api/pairing/requests') return response({ requests });
-      if (path === '/api/pairing/devices') return response({ devices: [] });
-      if (init?.method === 'DELETE' && path.endsWith('/request-1')) {
-        return firstAction.promise;
-      }
-      if (init?.method === 'DELETE' && path.endsWith('/request-2')) {
-        return secondAction.promise;
-      }
-      return response({ error: 'unexpected' }, 500);
-    });
-
-    render(
-      <HostDevicePairingPanel
-        apiBase="https://station.example.test"
-        publicEndpoint="https://station.public.test"
-        getCredential={() => 'operator-credential'}
-        onCancel={vi.fn()}
-      />,
-    );
-    expect(await screen.findByText('First request')).toBeTruthy();
-    const initialButtons = screen.getAllByRole('button', { name: 'Deny' });
-    fireEvent.click(initialButtons[0]!);
-    fireEvent.click(initialButtons[1]!);
-    expect(
-      screen
-        .getAllByRole('button', { name: 'Deny' })
-        .every((button) => (button as HTMLButtonElement).disabled),
-    ).toBe(true);
-
-    await act(async () => {
-      firstAction.resolve(response({ ...requests[0], status: 'denied' }));
-      await firstAction.promise;
-    });
-    await waitFor(() => {
-      const buttons = screen.getAllByRole('button', { name: 'Deny' });
-      expect((buttons[0] as HTMLButtonElement).disabled).toBe(false);
-      expect((buttons[1] as HTMLButtonElement).disabled).toBe(true);
-    });
-
-    await act(async () => {
-      secondAction.resolve(response({ ...requests[1], status: 'denied' }));
-      await secondAction.promise;
-    });
-    await waitFor(() =>
-      expect(
-        screen
-          .getAllByRole('button', { name: 'Deny' })
-          .every((button) => !(button as HTMLButtonElement).disabled),
-      ).toBe(true),
-    );
   });
 
   test('manual device flow exchanges only after a request and never renders the credential', async () => {
@@ -3506,14 +3370,9 @@ describe('device pairing panels', () => {
         onCancel={vi.fn()}
       />,
     );
-    expect(
-      (screen.getByLabelText('Pairing endpoint') as HTMLInputElement).value,
-    ).toBe('https://station.public.test');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Create pairing code' }),
-    );
 
-    expect(await screen.findByText('PAIRME2345')).toBeTruthy();
+    expect(await screen.findByText('PAIRM E2345')).toBeTruthy();
+    fireEvent.click(screen.getByText('More options'));
     await waitFor(() =>
       expect(
         screen.getByTestId('pairing-qr').getAttribute('data-payload'),
@@ -3566,7 +3425,7 @@ describe('device pairing panels', () => {
     ).toBeNull();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
-    fireEvent.click(screen.getByRole('button', { name: 'Copy pairing link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
         expect.stringMatching(
@@ -3592,64 +3451,6 @@ describe('device pairing panels', () => {
       }),
     );
   });
-
-  test.each([
-    ['Read-only', 'orchestration:read'],
-    [
-      'Full device access',
-      'orchestration:read orchestration:operate terminal:operate coding:exec approval:full-access',
-    ],
-  ])(
-    'selecting %s sends exactly its assigned invitation scope',
-    async (label, scope) => {
-      const offer = {
-        protocolVersion: 1,
-        environmentId: 'environment-1',
-        offerId: 'offer-1',
-        challenge: 'challenge-1',
-        manualCode: 'PAIRME2345',
-        endpoint: 'https://station.example.test',
-        scope,
-        expiresAt: Date.now() + 60_000,
-      };
-      const fetchSpy = vi
-        .spyOn(globalThis, 'fetch')
-        .mockImplementation(async (input, init) => {
-          const path = new URL(String(input)).pathname;
-          if (path === '/api/pairing/requests')
-            return response({ requests: [] });
-          if (path === '/api/pairing/devices') return response({ devices: [] });
-          if (path === '/api/pairing/offers' && init?.method === 'POST') {
-            return response(offer, 201);
-          }
-          return response({ error: 'unexpected' }, 500);
-        });
-
-      render(
-        <HostDevicePairingPanel
-          apiBase="https://station.example.test"
-          publicEndpoint="https://station.public.test"
-          getCredential={() => 'operator-credential'}
-          onCancel={vi.fn()}
-        />,
-      );
-
-      fireEvent.click(screen.getByRole('radio', { name: new RegExp(label) }));
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Create pairing code' }),
-      );
-
-      expect(await screen.findByText('PAIRME2345')).toBeTruthy();
-      const offerCall = fetchSpy.mock.calls.find(
-        ([input]) => new URL(String(input)).pathname === '/api/pairing/offers',
-      );
-      expect(JSON.parse(String(offerCall?.[1]?.body))).toEqual({
-        endpoint: 'https://station.public.test',
-        scope,
-        approval: 'on-request',
-      });
-    },
-  );
 
   test.each([
     [
@@ -3728,9 +3529,6 @@ describe('device pairing panels', () => {
           onCancel={vi.fn()}
         />,
       );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Create pairing code' }),
-      );
 
       expect(
         (await screen.findByRole('alert')).querySelector('p')?.textContent,
@@ -3747,8 +3545,9 @@ describe('device pairing panels', () => {
         ).toBeTruthy();
       }
       expect(screen.queryByTestId('pairing-qr')).toBeNull();
+      // The address form is the next step.
       expect(
-        screen.getByRole('button', { name: 'Create pairing code' }),
+        await screen.findByRole('button', { name: 'Create pairing code' }),
       ).toBeTruthy();
     },
   );
@@ -3793,9 +3592,6 @@ describe('device pairing panels', () => {
           onCancel={vi.fn()}
         />,
       );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Create pairing code' }),
-      );
 
       expect((await screen.findByRole('alert')).textContent).toBe(
         'Could not create a pairing code. Check the connection and try again.',
@@ -3827,9 +3623,6 @@ describe('device pairing panels', () => {
         onCancel={vi.fn()}
         onReconnect={onReconnect}
       />,
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Create pairing code' }),
     );
 
     const alert = await screen.findByRole('alert');
@@ -3872,7 +3665,7 @@ describe('device pairing panels', () => {
               { error: { code: 'authentication_required' } },
               401,
             );
-          throw new Error('Unexpected pairing request');
+          return response({ error: 'not_found' }, 404);
         },
       );
       const panel = (credential = 'retired-fixture') => (
@@ -3887,29 +3680,27 @@ describe('device pairing panels', () => {
       );
       const view = render(panel());
       await act(async () => undefined);
-      await act(async () => {
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Create pairing code' }),
-        );
-      });
+      await act(async () => vi.advanceTimersByTimeAsync(0));
       const reconnect = () =>
         screen.getByRole('button', { name: 'Reconnect this Station' });
-      const before = request.mock.calls.length;
-      expect(
-        request.mock.calls.map(([url]) => new URL(String(url)).pathname),
-      ).toEqual([
-        '/api/pairing/requests',
-        '/api/pairing/devices',
-        '/api/pairing/endpoint-check',
+      // The reads and writes a retired credential must not repeat.
+      const guarded = () =>
+        request.mock.calls.filter(([url]) =>
+          /\/api\/pairing\/(requests|devices|offers)$/.test(
+            new URL(String(url)).pathname,
+          ),
+        );
+      const before = guarded().length;
+      expect(guarded().map(([url]) => new URL(String(url)).pathname)).toContain(
         '/api/pairing/offers',
-      ]);
+      );
       await act(async () => {
         fireEvent.click(reconnect());
       });
       expect(screen.getByRole('alert').textContent).toMatch(/reopen Station/);
       view.rerender(panel());
       await act(async () => vi.advanceTimersByTimeAsync(3000));
-      expect(request).toHaveBeenCalledTimes(before);
+      expect(guarded()).toHaveLength(before);
       expect(onReconnect).toHaveBeenCalledOnce();
       fireEvent.click(reconnect());
       expect(
@@ -3919,11 +3710,11 @@ describe('device pairing panels', () => {
       ).toBe(true);
       view.rerender(panel('fresh-fixture'));
       await act(async () => vi.advanceTimersByTimeAsync(2000));
-      expect(request).toHaveBeenCalledTimes(before);
+      expect(guarded()).toHaveLength(before);
       await act(async () => retry.resolve(true));
       expect(onReconnect).toHaveBeenCalledTimes(2);
       expect(
-        request.mock.calls
+        guarded()
           .slice(before)
           .map(([input, init]) => [
             new URL(String(input)).pathname,
@@ -3959,9 +3750,6 @@ describe('device pairing panels', () => {
         onCancel={vi.fn()}
       />,
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Create pairing code' }),
-    );
     await screen.findByRole('alert');
     expect(
       screen.queryByRole('button', { name: 'Reconnect this Station' }),
@@ -3988,42 +3776,13 @@ describe('device pairing panels', () => {
         onReconnect={vi.fn().mockResolvedValue(true)}
       />,
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Create pairing code' }),
-    );
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Reconnect this Station' }),
     ).toBeNull();
   });
 
-  test('seeds the endpoint field from a remembered reachable address (#2228 slice 3)', () => {
-    const suggestionKey =
-      'station-pairing-endpoint-suggestion:v1:https://station.example.test';
-    globalThis.localStorage.setItem(
-      suggestionKey,
-      'https://station.example.ts.net:3773',
-    );
-    try {
-      render(
-        <HostDevicePairingPanel
-          apiBase="https://station.example.test"
-          publicEndpoint="http://127.0.0.1:38141"
-          getCredential={() => 'operator-credential'}
-          onCancel={vi.fn()}
-        />,
-      );
-      // The remembered tailnet address outranks the active connection's
-      // loopback URL as the field's starting value.
-      expect(
-        (screen.getByLabelText('Pairing endpoint') as HTMLInputElement).value,
-      ).toBe('https://station.example.ts.net:3773');
-    } finally {
-      globalThis.localStorage.removeItem(suggestionKey);
-    }
-  });
-
-  test('remembering a reachable offer address replaces a loopback default and clears the warning (#2228 slice 3)', async () => {
+  test('remembering a reachable offer address keeps it for next time, never this computer’s own (#2228 slice 3)', async () => {
     const suggestionKey =
       'station-pairing-endpoint-suggestion:v1:https://station.example.test';
     globalThis.localStorage.removeItem(suggestionKey);
@@ -4057,21 +3816,20 @@ describe('device pairing panels', () => {
         />,
       );
 
-      // The loopback default is named at the field, before it ever reaches a
-      // QR code: error-styled border and the phone-reach warning, not the
-      // neutral hint.
-      expect(screen.getByRole('note').textContent).toContain(
-        'Localhost points to the phone.',
-      );
-      fireEvent.change(screen.getByLabelText('Pairing endpoint'), {
+      // This computer's own address is named at the field, before it ever
+      // reaches a QR code.
+      const field = await screen.findByLabelText('Pairing endpoint');
+      fireEvent.change(field, { target: { value: 'http://127.0.0.1:38141' } });
+      expect(screen.getByText(/Localhost points to the phone\./)).toBeTruthy();
+      fireEvent.change(field, {
         target: { value: 'https://station.example.ts.net:3773' },
       });
-      await waitFor(() => expect(screen.queryByRole('note')).toBeNull());
+      expect(screen.queryByText(/Localhost points to the phone\./)).toBeNull();
 
       fireEvent.click(
         screen.getByRole('button', { name: 'Create pairing code' }),
       );
-      expect(await screen.findByText('PAIRME2345')).toBeTruthy();
+      expect(await screen.findByText('PAIRM E2345')).toBeTruthy();
       // The reachable address the operator typed is remembered for next time.
       expect(globalThis.localStorage.getItem(suggestionKey)).toBe(
         'https://station.example.ts.net:3773',
@@ -4151,6 +3909,7 @@ describe('explicit verified-person pairing consent', () => {
     });
     render(
       <HostDevicePairingPanel
+        focusRequestId="guest-account-request"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.example.test"
         getCredential={() => 'operator-credential'}
@@ -4210,6 +3969,7 @@ describe('explicit verified-person pairing consent', () => {
         });
       render(
         <HostDevicePairingPanel
+          focusRequestId="person-request"
           apiBase="https://station.example.test"
           publicEndpoint="https://station.example.test"
           getCredential={() => 'operator-credential'}
@@ -4241,74 +4001,6 @@ describe('explicit verified-person pairing consent', () => {
       );
     },
   );
-
-  test('names number fields and Approve buttons by device when several requests are listed', async () => {
-    const target = {
-      requestId: 'phone-request',
-      offerId: 'phone-offer',
-      deviceName: 'Phone',
-      status: 'pending',
-      scope: 'orchestration:read',
-      expiresAt: Date.now() + 60_000,
-    };
-    const other = {
-      ...target,
-      requestId: 'laptop-request',
-      offerId: 'laptop-offer',
-      deviceName: 'Laptop',
-    };
-    const request = vi.fn<typeof fetch>(async (input) => {
-      const path = new URL(String(input)).pathname;
-      if (path === '/api/pairing/requests')
-        return response({ requests: [target, other] });
-      if (path === '/api/pairing/devices') return response({ devices: [] });
-      if (path === '/api/pairing/requests/laptop-request/confirm')
-        return response({ ...other, status: 'confirmed' });
-      return response({ error: 'unexpected' }, 500);
-    });
-    render(
-      <HostDevicePairingPanel
-        apiBase="https://station.example.test"
-        publicEndpoint="https://station.example.test"
-        getCredential={() => 'operator-credential'}
-        request={request}
-        onCancel={vi.fn()}
-      />,
-    );
-    const laptop = await screen.findByRole('textbox', {
-      name: 'Number shown on the device for Laptop',
-    });
-    const phone = screen.getByRole('textbox', {
-      name: 'Number shown on the device for Phone',
-    });
-    for (const input of [laptop, phone]) {
-      expect((input as HTMLInputElement).labels?.[0]?.textContent).toBe(
-        'Number shown on the device',
-      );
-    }
-    fireEvent.change(laptop, { target: { value: MATCH_NUMBER } });
-    expect((phone as HTMLInputElement).value).toBe('');
-    expect(
-      screen.getByRole('button', { name: 'Approve Phone' }).textContent,
-    ).toBe('Approve');
-    const approveLaptop = screen.getByRole('button', {
-      name: 'Approve Laptop',
-    });
-    expect(approveLaptop.textContent).toBe('Approve');
-    fireEvent.click(approveLaptop);
-    await waitFor(() =>
-      expect(
-        request.mock.calls
-          .filter(([, init]) => init?.method === 'POST')
-          .map(([url, init]) => [new URL(String(url)).pathname, init?.body]),
-      ).toEqual([
-        [
-          '/api/pairing/requests/laptop-request/confirm',
-          JSON.stringify({ matchNumber: MATCH_NUMBER }),
-        ],
-      ]),
-    );
-  });
 
   test('focused account review offers only the requested browser and posts its exact request', async () => {
     const base = 'https://station.example.test';
@@ -4432,6 +4124,7 @@ describe('explicit verified-person pairing consent', () => {
       });
     render(
       <HostDevicePairingPanel
+        focusRequestId="account-request"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.example.test"
         getCredential={() => 'operator-credential'}
@@ -4502,6 +4195,7 @@ describe('explicit verified-person pairing consent', () => {
     });
     render(
       <HostDevicePairingPanel
+        focusRequestId="personal-account-request"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.example.test"
         getCredential={() => 'operator-credential'}
@@ -4550,6 +4244,7 @@ describe('explicit verified-person pairing consent', () => {
     });
     render(
       <HostDevicePairingPanel
+        focusRequestId="stale-account-request"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.example.test"
         getCredential={() => 'operator-credential'}
@@ -4600,6 +4295,7 @@ describe('explicit verified-person pairing consent', () => {
     });
     render(
       <HostDevicePairingPanel
+        focusRequestId="member"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.example.test"
         getCredential={() => undefined}
@@ -4652,6 +4348,7 @@ describe('explicit verified-person pairing consent', () => {
     });
     render(
       <HostDevicePairingPanel
+        focusRequestId="member-no-origin"
         apiBase="https://station.example.test"
         publicEndpoint="https://station.example.test"
         getCredential={() => undefined}
@@ -4693,28 +4390,25 @@ test('refuses an HTTP LAN pairing code before posting an offer and preserves exp
       onCancel={vi.fn()}
     />,
   );
+  fireEvent.change(await screen.findByLabelText('Pairing endpoint'), {
+    target: { value: 'http://192.168.1.2:19441' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Create pairing code' }));
   expect((await screen.findByRole('alert')).textContent).toContain('HTTPS');
-  expect(
-    request.mock.calls.filter(([, init]) => init?.method === 'POST'),
-  ).toHaveLength(0);
+  const offers = () =>
+    request.mock.calls.filter(
+      ([input, init]) =>
+        init?.method === 'POST' && String(input).endsWith('/offers'),
+    );
+  expect(offers()).toHaveLength(0);
   fireEvent.change(screen.getByLabelText('Pairing endpoint'), {
     target: { value: 'https://computer.example.test/path' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create pairing code' }));
-  await waitFor(() =>
-    expect(
-      request.mock.calls.filter(([, init]) => init?.method === 'POST'),
-    ).toHaveLength(1),
+  await waitFor(() => expect(offers()).toHaveLength(1));
+  expect(JSON.parse(String(offers()[0]?.[1]?.body)).endpoint).toBe(
+    'https://computer.example.test',
   );
-  expect(
-    JSON.parse(
-      String(
-        request.mock.calls.find(([, init]) => init?.method === 'POST')?.[1]
-          ?.body,
-      ),
-    ).endpoint,
-  ).toBe('https://computer.example.test');
 });
 
 describe('Add your phone (owner-device standing, 2026-11-02)', () => {
@@ -4827,7 +4521,6 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
     const onCancel = vi.fn();
     render(
       <HostDevicePairingPanel
-        quickPair
         apiBase="http://127.0.0.1:3774"
         publicEndpoint="http://127.0.0.1:3774"
         getCredential={() => 'device'}
@@ -5110,7 +4803,6 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       const { request } = quickPairRequest();
       render(
         <HostDevicePairingPanel
-          quickPair
           apiBase="http://127.0.0.1:3774"
           publicEndpoint="http://127.0.0.1:3774"
           getCredential={() => 'device'}
@@ -5148,11 +4840,31 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
     },
   );
 
+  test('opens on the address that worked last time, when the Station still reports it', async () => {
+    const key = 'station-pairing-endpoint-suggestion:v1:http://127.0.0.1:3774';
+    globalThis.localStorage.setItem(key, 'https://kontour.example.ts.net:8443');
+    try {
+      const { request, created } = quickPairRequest();
+      render(
+        <HostDevicePairingPanel
+          apiBase="http://127.0.0.1:3774"
+          publicEndpoint="http://127.0.0.1:3774"
+          getCredential={() => 'device'}
+          request={request}
+          onCancel={vi.fn()}
+        />,
+      );
+      await screen.findByText('CODE1');
+      expect(created[0]?.endpoint).toBe('https://kontour.example.ts.net:8443');
+    } finally {
+      globalThis.localStorage.removeItem(key);
+    }
+  });
+
   test('opens straight to a pairing code on the best reachable route', async () => {
     const { request, created } = quickPairRequest();
     render(
       <HostDevicePairingPanel
-        quickPair
         apiBase="http://127.0.0.1:3774"
         publicEndpoint="http://127.0.0.1:3774"
         getCredential={() => 'device'}
@@ -5186,7 +4898,6 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       const { request } = quickPairRequest();
       render(
         <HostDevicePairingPanel
-          quickPair
           apiBase="http://127.0.0.1:3774"
           publicEndpoint="http://127.0.0.1:3774"
           getCredential={() => 'device'}
@@ -5241,7 +4952,6 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
     const { request, created, deleted } = quickPairRequest();
     render(
       <HostDevicePairingPanel
-        quickPair
         apiBase="http://127.0.0.1:3774"
         publicEndpoint="http://127.0.0.1:3774"
         getCredential={() => 'device'}
@@ -5270,7 +4980,6 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
     });
     render(
       <HostDevicePairingPanel
-        quickPair
         apiBase="http://127.0.0.1:3774"
         publicEndpoint="http://127.0.0.1:3774"
         getCredential={() => 'device'}

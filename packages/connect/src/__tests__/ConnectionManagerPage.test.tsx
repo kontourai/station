@@ -425,8 +425,39 @@ describe('opening another Station from the page: what to allow', () => {
     expect(within(form).queryByText(/send work to/)).toBeNull();
   });
 
+  it('in a browser, sends somebody to the other Station’s own page instead of a request it would refuse', async () => {
+    const checkCompatibility = vi.fn();
+    const { form } = await openForm({
+      peerSetup: peerSetup(),
+      checkCompatibility: checkCompatibility as never,
+    });
+    fireEvent.change(address(form), {
+      target: { value: 'https://notes-box.example.net/station' },
+    });
+    const link = within(form).getByRole('link', { name: 'Open that address' });
+    expect(link.getAttribute('href')).toBe('https://notes-box.example.net');
+    expect(
+      within(form).queryByRole('button', { name: 'Request access' }),
+    ).toBeNull();
+    // Enter must not send it either.
+    fireEvent.keyDown(address(form), { key: 'Enter' });
+    expect(checkCompatibility).not.toHaveBeenCalled();
+    // Sending work is this Station's own consent, so it goes on from here.
+    fireEvent.click(
+      within(form).getByRole('checkbox', {
+        name: /Let Studio Mac send work to/,
+      }),
+    );
+    expect(
+      within(form).getByRole('button', { name: 'Request access' }),
+    ).toHaveProperty('disabled', false);
+  });
+
   it('keeps Request access off until the address is valid and a choice is ticked', async () => {
-    const { form } = await openForm({ peerSetup: peerSetup() });
+    const { form } = await openForm({
+      peerSetup: peerSetup(),
+      hostAppName: 'Station',
+    });
     const request = within(form).getByRole('button', {
       name: 'Request access',
     });
@@ -499,7 +530,7 @@ describe('opening another Station from the page: what to allow', () => {
     );
   });
 
-  it('with only the first choice, saves the Station here and asks it for access, as before', async () => {
+  it('in the app, with only the first choice, saves the Station here and asks it for access, as before', async () => {
     const onSetUp = vi.fn();
     const checkCompatibility = vi.fn(async () => ({
       verdict: 'compatible',
@@ -508,6 +539,7 @@ describe('opening another Station from the page: what to allow', () => {
     }));
     const { form } = await openForm({
       peerSetup: peerSetup(onSetUp),
+      hostAppName: 'Station',
       checkCompatibility: checkCompatibility as never,
     });
     fireEvent.change(address(form), {

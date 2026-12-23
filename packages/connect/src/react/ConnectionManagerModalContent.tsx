@@ -949,6 +949,7 @@ export function ConnectionManagerModalContent({
                 ? { controllerName: peerSetup.controllerName }
                 : undefined
             }
+            packagedApp={Boolean(hostAppName)}
             onRequestAccess={() => {
               void handleAdd().catch((error) => {
                 setSelectionError(
@@ -1126,7 +1127,6 @@ export function ConnectionManagerModalContent({
 
       {panel === 'pair-host' && (pairingRefusal == null || focusRequestId) && (
         <HostDevicePairingPanel
-          quickPair={!focusRequestId}
           focusRequestId={focusRequestId}
           initialClientChannel={pairingClientChannel}
           apiBase={activeConnection?.url ?? window.location.origin}

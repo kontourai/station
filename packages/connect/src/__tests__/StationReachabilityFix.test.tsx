@@ -135,7 +135,6 @@ function station(
 function renderPanel(request: typeof fetch) {
   render(
     <HostDevicePairingPanel
-      quickPair
       apiBase="http://127.0.0.1:3481"
       publicEndpoint="http://127.0.0.1:3481"
       getCredential={() => 'device'}

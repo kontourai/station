@@ -16,7 +16,6 @@ import {
   type DevicePairingRequest,
   type PairedDevice,
   type PairingScope,
-  type PairingScopePreset,
   pairingScopePresetString,
   type StationProfileCredentialRef,
 } from '@kontourai/station-contracts';
@@ -55,11 +54,10 @@ import {
   hasCameraApi,
 } from '../core/cameraSupport';
 import {
-  DEVICE_ACCESS_LEVELS,
   describeDevicePowers,
   describeRequestedPowers,
 } from '../core/deviceAccessLevels';
-import { describeDeviceScope, deviceRevokeError } from '../core/deviceActivity';
+import { describeDeviceScope } from '../core/deviceActivity';
 import {
   deriveDefaultDeviceName,
   type NavigatorUAData,
@@ -117,7 +115,6 @@ import {
   AddPhoneConnected,
   DevicePowers,
 } from './add-phone/AddPhone';
-import { PairedDeviceList } from './connection-manager-modal/PairedDeviceList';
 import {
   inputStyle,
   primaryBtnStyle,
@@ -2097,27 +2094,6 @@ function isDevicePairingOffer(value: unknown): value is DevicePairingOffer {
   );
 }
 
-/** Device invitations offer use permissions; administration stays with the host. */
-const OFFERED_SCOPE_PRESETS = ['full-device', 'standard', 'read-only'] as const;
-
-const SCOPE_PRESET_COPY: Record<
-  (typeof OFFERED_SCOPE_PRESETS)[number],
-  { label: string; description: string }
-> = {
-  'full-device': {
-    label: DEVICE_ACCESS_LEVELS['full-device'].label,
-    description: DEVICE_ACCESS_LEVELS['full-device'].detail,
-  },
-  standard: {
-    label: DEVICE_ACCESS_LEVELS.standard.label,
-    description: DEVICE_ACCESS_LEVELS.standard.detail,
-  },
-  'read-only': {
-    label: DEVICE_ACCESS_LEVELS['read-only'].label,
-    description: DEVICE_ACCESS_LEVELS['read-only'].detail,
-  },
-};
-
 /** "4:09 left", short enough to stay on one line on a phone. */
 function timeLeft(expiresAt: number, now: number): string {
   // `now` ticks once a second, so a code just made could read as over its time.
@@ -2190,16 +2166,13 @@ export function HostDevicePairingPanel({
   onCancel,
   initialClientChannel = 'stable',
   onReconnect,
-  quickPair = false,
   focusRequestId,
 }: {
-  focusRequestId?: string;
   /**
-   * "Pair phone": open straight to a pairing code on the best route this
-   * Station reports, with every other reachable route one tap away. The
-   * access and address form stays available under "Other options".
+   * Reviews this one waiting request. Without it the panel adds a device: it
+   * opens straight to a code on the best route this Station reports.
    */
-  quickPair?: boolean;
+  focusRequestId?: string;
   apiBase: string;
   publicEndpoint: string;
   getCredential: () => string | undefined;
@@ -2238,34 +2211,31 @@ export function HostDevicePairingPanel({
   const nearbyRequests = ordinaryRequests.filter(
     (request) => !passedOver.has(request.requestId),
   );
-  const addingRequest =
-    focusRequestId || !quickPair
-      ? undefined
-      : (ordinaryRequests.find(
-          (request) => offer !== null && request.offerId === offer.offerId,
-        ) ??
-        (nearbyRequests.length === 1 &&
-        nearbyRequests[0]?.source === 'same-origin'
-          ? nearbyRequests[0]
-          : undefined));
+  const addingRequest = focusRequestId
+    ? undefined
+    : (ordinaryRequests.find(
+        (request) => offer !== null && request.offerId === offer.offerId,
+      ) ??
+      (nearbyRequests.length === 1 &&
+      nearbyRequests[0]?.source === 'same-origin'
+        ? nearbyRequests[0]
+        : undefined));
   const visibleRequests = focusRequestId
     ? requests.filter((request) => request.requestId === focusRequestId)
     : requests.filter(
         (request) =>
-          request !== addingRequest &&
-          (!quickPair || request.offerId === offer?.offerId),
+          request !== addingRequest && request.offerId === offer?.offerId,
       );
   // One phone at a time here. Whoever else asks is named in one line, and is
   // reviewed in the Inbox or at the top of Your devices.
-  const elsewhereRequests =
-    quickPair && !focusRequestId
-      ? requests.filter(
-          (request) =>
-            request !== addingRequest &&
-            request.status === 'pending' &&
-            !visibleRequests.includes(request),
-        )
-      : [];
+  const elsewhereRequests = !focusRequestId
+    ? requests.filter(
+        (request) =>
+          request !== addingRequest &&
+          request.status === 'pending' &&
+          !visibleRequests.includes(request),
+      )
+    : [];
   const [personBindingSelection, setPersonBindingSelection] = useState<{
     apiBase: string;
     requests: ReadonlySet<string>;
@@ -2359,9 +2329,6 @@ export function HostDevicePairingPanel({
   const [endpoint, setEndpoint] = useState(
     () => suggestPairingEndpoint(apiBase) ?? publicEndpoint,
   );
-  const [scopePreset, setScopePreset] = useState<
-    PairingScopePreset | 'full-device'
-  >(DEFAULT_PAIRING_SCOPE_PRESET);
   // What the next code lets the phone do. Nobody is asked before the code.
   const [phoneScope, setPhoneScope] = useState(() =>
     pairingScopePresetString(DEFAULT_PAIRING_SCOPE_PRESET),
@@ -2977,11 +2944,6 @@ export function HostDevicePairingPanel({
     }
   };
 
-  /**
-   * Revocation used to ignore the response entirely, so a rejected revoke —
-   * an expired credential, a device already gone — refreshed the list and left
-   * the user believing access had been cut. It reports failure now.
-   */
   /** station#3816: same authority and error shape as revoking. */
   const changeDeviceScope = async (
     device: PairedDevice,
@@ -3017,64 +2979,6 @@ export function HostDevicePairingPanel({
     } catch {
       setError(
         `This Station could not change access for “${device.name}”. Check the connection — its current access is unchanged.`,
-      );
-    } finally {
-      deviceActionIdsRef.current.delete(device.id);
-      setDeviceActionIds(new Set(deviceActionIdsRef.current));
-    }
-  };
-
-  const revokeDevice = async (device: PairedDevice) => {
-    if (deviceActionIdsRef.current.has(device.id)) return;
-    setError(null);
-    deviceActionIdsRef.current.add(device.id);
-    setDeviceActionIds(new Set(deviceActionIdsRef.current));
-    try {
-      const response = await authenticatedFetch(
-        `/api/pairing/devices/${device.id}`,
-        { method: 'DELETE' },
-      );
-      if (!response.ok) {
-        setError(deviceRevokeError(response.status));
-        return;
-      }
-      setRevocation(
-        readFullAccessRevocation(
-          await response.json().catch(() => null),
-          device.name,
-        ),
-      );
-      await refresh();
-    } catch {
-      setError(
-        `This Station could not remove “${device.name}”. Check the connection, then try again.`,
-      );
-    } finally {
-      deviceActionIdsRef.current.delete(device.id);
-      setDeviceActionIds(new Set(deviceActionIdsRef.current));
-    }
-  };
-
-  const removeRevokedDevice = async (device: PairedDevice) => {
-    if (deviceActionIdsRef.current.has(device.id)) return;
-    setError(null);
-    deviceActionIdsRef.current.add(device.id);
-    setDeviceActionIds(new Set(deviceActionIdsRef.current));
-    try {
-      const response = await authenticatedFetch(
-        `/api/pairing/devices/${device.id}/record`,
-        { method: 'DELETE' },
-      );
-      if (!response.ok) {
-        setError(
-          `This Station could not remove the revoked record for “${device.name}” (HTTP ${response.status}).`,
-        );
-        return;
-      }
-      await refresh();
-    } catch {
-      setError(
-        `This Station could not remove the revoked record for “${device.name}”. Check the connection, then try again.`,
       );
     } finally {
       deviceActionIdsRef.current.delete(device.id);
@@ -3178,11 +3082,7 @@ export function HostDevicePairingPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           endpoint: address.origin,
-          scope: quickPair
-            ? (options.scope ?? phoneScope)
-            : scopePreset === 'full-device'
-              ? FULL_DEVICE_ACCESS_SCOPE
-              : pairingScopePresetString(scopePreset),
+          scope: options.scope ?? phoneScope,
           approval: 'on-request',
         }),
       });
@@ -3230,11 +3130,11 @@ export function HostDevicePairingPanel({
 
   // "Pair phone": learn every reachable route, then open on the best one.
   const [routes, setRoutes] = useState<PairingRoute[] | null>(null);
-  const [showOtherOptions, setShowOtherOptions] = useState(!quickPair);
+  const [showOtherOptions, setShowOtherOptions] = useState(false);
   const [noHttpsRoute, setNoHttpsRoute] = useState(false);
   const autoOfferAttempted = useRef(false);
   useEffect(() => {
-    if (!quickPair) return;
+    if (focusRequestId) return;
     let cancelled = false;
     void (async () => {
       let reported: StationRoute[] = [];
@@ -3251,9 +3151,9 @@ export function HostDevicePairingPanel({
     return () => {
       cancelled = true;
     };
-  }, [quickPair, authenticatedFetch, publicEndpoint]);
+  }, [focusRequestId, authenticatedFetch, publicEndpoint]);
   useEffect(() => {
-    if (!quickPair || routes === null || autoOfferAttempted.current) return;
+    if (routes === null || autoOfferAttempted.current) return;
     autoOfferAttempted.current = true;
     const preferred = preferredPairingRoute(
       routes,
@@ -3273,12 +3173,12 @@ export function HostDevicePairingPanel({
       // access form, so there is always a next step.
       if (!created) setShowOtherOptions(true);
     });
-  }, [quickPair, routes, apiBase]);
+  }, [routes, apiBase]);
   // #6048: why no route exists, and the one fix (Feature Preview; a host
   // without it answers 404 and this stays null).
   const { reachability, reload: reloadReachability } = useStationReachability(
     authenticatedFetch,
-    quickPair,
+    !focusRequestId,
   );
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
@@ -3389,50 +3289,6 @@ export function HostDevicePairingPanel({
   );
   const manualPairingForm = (
     <>
-      {!quickPair && (
-        <p style={{ margin: 0, color: 'var(--text-secondary, #999)' }}>
-          Create a single-use invitation with the access selected below.
-        </p>
-      )}
-      {!quickPair && (
-        <fieldset
-          style={{
-            display: 'grid',
-            gap: 8,
-            border: '1px solid var(--border-primary, #333)',
-            borderRadius: 8,
-            padding: 12,
-            margin: 0,
-          }}
-        >
-          <legend
-            style={{ color: 'var(--text-secondary, #999)', padding: '0 4px' }}
-          >
-            Access
-          </legend>
-          {OFFERED_SCOPE_PRESETS.map((preset) => (
-            <label
-              key={preset}
-              className="requested-access__option choice-tile"
-            >
-              <input
-                type="radio"
-                name="pairing-scope-preset"
-                value={preset}
-                checked={scopePreset === preset}
-                onChange={() => setScopePreset(preset)}
-              />
-              <span>
-                <strong>{SCOPE_PRESET_COPY[preset].label}</strong>
-                <br />
-                <small style={{ color: 'var(--text-secondary, #999)' }}>
-                  {SCOPE_PRESET_COPY[preset].description}
-                </small>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
       <div>
         <label style={{ display: 'grid', gap: 6 }}>
           Station address
@@ -3534,7 +3390,7 @@ export function HostDevicePairingPanel({
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      {decisionMessage && !quickPair && (
+      {decisionMessage && focusRequestId && (
         <div className="pairing-error" role="alert" ref={decisionMessageRef}>
           {decisionMessage.title && <strong>{decisionMessage.title}</strong>}
           <p>{decisionMessage.message}</p>
@@ -4057,7 +3913,7 @@ export function HostDevicePairingPanel({
           )}
         </section>
       )}
-      {focusRequestId ? null : quickPair && addedDevice ? (
+      {focusRequestId ? null : addedDevice ? (
         <AddPhoneConnected
           key={addedDevice.id}
           name={addedDevice.name}
@@ -4172,7 +4028,7 @@ export function HostDevicePairingPanel({
             />
           }
         />
-      ) : quickPair && decisionMessage ? (
+      ) : decisionMessage ? (
         <div className="add-phone" role="alert">
           {decisionMessage.title && <h3>{decisionMessage.title}</h3>}
           <p>{decisionMessage.message}</p>
@@ -4194,7 +4050,7 @@ export function HostDevicePairingPanel({
             New code
           </button>
         </div>
-      ) : quickPair && (offer || !showOtherOptions) ? (
+      ) : offer || !showOtherOptions ? (
         <div className="pairing-quick">
           {/* A choice only when there is one to make; a single route is
               shown as its address under the code instead. */}
@@ -4414,203 +4270,39 @@ export function HostDevicePairingPanel({
             </button>
           )}
         </div>
-      ) : !offer ? (
-        showsSetupSteps && reachability ? (
-          <>
-            <StationReachabilityFix
-              reachability={reachability}
-              publishing={publishing}
-              error={publishError}
-              stranded={stranded}
-              onPublish={() => void publishTailnet()}
-              onStopSharing={(origin) => void unpublishTailnet(origin)}
-            />
-            <details className="pairing-reachability__manual">
-              <summary>Use another address</summary>
-              <div className="pairing-reachability__manual-body">
-                <p className="add-phone__quiet">
-                  Without Tailscale you need an https address that reaches{' '}
-                  {currentDeviceNoun().stationComputer}, such as your own domain
-                  or a tunnel.
-                </p>
-                {manualPairingForm}
-              </div>
-            </details>
-          </>
-        ) : (
-          <>
-            {noHttpsRoute && (
-              <p role="note" className="add-phone__quiet">
-                Your phone needs an https address that reaches{' '}
-                {currentDeviceNoun().stationComputer}: one from Tailscale, your
-                own domain or a tunnel.
+      ) : showsSetupSteps && reachability ? (
+        <>
+          <StationReachabilityFix
+            reachability={reachability}
+            publishing={publishing}
+            error={publishError}
+            stranded={stranded}
+            onPublish={() => void publishTailnet()}
+            onStopSharing={(origin) => void unpublishTailnet(origin)}
+          />
+          <details className="pairing-reachability__manual">
+            <summary>Use another address</summary>
+            <div className="pairing-reachability__manual-body">
+              <p className="add-phone__quiet">
+                Without Tailscale you need an https address that reaches{' '}
+                {currentDeviceNoun().stationComputer}, such as your own domain
+                or a tunnel.
               </p>
-            )}
-            {manualPairingForm}
-          </>
-        )
+              {manualPairingForm}
+            </div>
+          </details>
+        </>
       ) : (
-        <div style={{ display: 'grid', justifyItems: 'center', gap: 10 }}>
-          <p style={{ margin: 0, overflowWrap: 'anywhere' }}>
-            Connect to Station at <strong>{offer.endpoint}</strong>
-          </p>
-          <label style={{ display: 'grid', gap: 6, width: '100%' }}>
-            Scan with
-            <select
-              aria-label="Pairing QR destination"
-              value={qrTarget}
-              onChange={(event) =>
-                setQrTarget(event.target.value as 'app' | 'scanner')
-              }
-              className="pairing-select"
-            >
-              <option value="app">Phone’s Camera app</option>
-              <option value="scanner">
-                Station app: {PAIRING_LABELS.scanQrCode}
-              </option>
-            </select>
-          </label>
-          <QRDisplay
-            url={qrTarget === 'app' ? (pairingLink ?? payload) : payload}
-            size={240}
-            label={
-              qrTarget === 'app'
-                ? `Opens ${phoneAppName} on your phone`
-                : `In Station, choose ${PAIRING_LABELS.scanQrCode}`
-            }
-          />
-          <div>
-            Manual code: <strong>{offer.manualCode}</strong>
-          </div>
-          <button
-            type="button"
-            style={secondaryBtnStyle}
-            onClick={async () => {
-              setError(null);
-              try {
-                const response = await authenticatedFetch(
-                  `/api/pairing/offers/${encodeURIComponent(offer.offerId)}`,
-                  { method: 'DELETE' },
-                );
-                if (!response.ok)
-                  throw new Error('Invitation cancellation refused');
-                setOffer(null);
-              } catch {
-                setError(
-                  'Could not cancel this invitation. Check the connection and try again.',
-                );
-              }
-            }}
-          >
-            Cancel invitation
-          </button>
-          <small style={{ color: 'var(--text-secondary, #999)' }}>
-            Access: {describeDeviceScope(offer.scope)}
-          </small>
-          <small>
-            Expires {new Date(offer.expiresAt).toLocaleTimeString()}
-          </small>
-          <label style={{ display: 'grid', gap: 6, width: '100%' }}>
-            Station app on your phone
-            <select
-              aria-label="Pairing client channel"
-              value={clientChannel}
-              onChange={(event) =>
-                setClientChannel(
-                  event.target.value as Exclude<PairingDeepLinkChannel, 'dev'>,
-                )
-              }
-              className="pairing-select"
-            >
-              <option value="stable">Station</option>
-              <option value="nightly">Station Nightly</option>
-            </select>
-          </label>
-          <section
-            aria-label="Get Station on your phone"
-            style={{ display: 'grid', gap: 8 }}
-          >
-            {downloads.ios && (
-              <a href={downloads.ios} target="_blank" rel="noopener noreferrer">
-                {clientChannel === 'stable'
-                  ? 'Download on the App Store'
-                  : 'Join the iPhone beta'}
-              </a>
-            )}
-            {downloads.android && (
-              <a
-                href={downloads.android}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {clientChannel === 'stable'
-                  ? 'Get it on Google Play'
-                  : 'Join the Android beta'}
-              </a>
-            )}
-            {!downloads.ios && !downloads.android && (
-              <small>
-                Public mobile downloads for this channel are not available yet.
-                You can pair an app you already have installed.
-              </small>
-            )}
-          </section>
-          <button
-            type="button"
-            onClick={() =>
-              void navigator.clipboard?.writeText(pairingLink ?? '')
-            }
-            style={secondaryBtnStyle}
-          >
-            Copy pairing link
-          </button>
-          <label style={{ display: 'grid', gap: 6, width: '100%' }}>
-            Browser app address
-            <input
-              aria-label="Browser app address"
-              type="url"
-              value={browserUrl}
-              onChange={(event) => setBrowserUrl(event.target.value)}
-              style={inputStyle}
-            />
-          </label>
-          <small>
-            Use an address the other device can open in its browser.
-          </small>
-          <button
-            type="button"
-            disabled={!browserPairingLink}
-            onClick={() =>
-              void navigator.clipboard?.writeText(browserPairingLink ?? '')
-            }
-            style={secondaryBtnStyle}
-          >
-            Copy browser link
-          </button>
-          <small style={{ color: 'var(--text-secondary, #999)' }}>
-            Install {phoneAppName} on your phone before scanning with its Camera
-            app. Already in Station? Choose “Station app:{' '}
-            {PAIRING_LABELS.scanQrCode}” above, then {PAIRING_LABELS.scanQrCode}{' '}
-            on your phone. Without a camera, choose{' '}
-            {PAIRING_LABELS.enterPairingCode} and type the code and the Station
-            address.
-          </small>
-        </div>
-      )}
-
-      {!focusRequestId && !quickPair && devices.length > 0 && (
-        <section aria-label="Your devices">
-          <PairedDeviceList
-            devices={devices}
-            now={now}
-            onRevoke={(device) => void revokeDevice(device)}
-            onRemoveRevoked={(device) => void removeRevokedDevice(device)}
-            onChangeScope={(device, scope, expectedScope) =>
-              void changeDeviceScope(device, scope, expectedScope)
-            }
-            busyIds={deviceActionIds}
-          />
-        </section>
+        <>
+          {noHttpsRoute && (
+            <p role="note" className="add-phone__quiet">
+              Your phone needs an https address that reaches{' '}
+              {currentDeviceNoun().stationComputer}: one from Tailscale, your
+              own domain or a tunnel.
+            </p>
+          )}
+          {manualPairingForm}
+        </>
       )}
       {revocation && (
         <FullAccessRevocationNotice
@@ -4685,15 +4377,7 @@ export function HostDevicePairingPanel({
           )}
         </div>
       )}
-      {!focusRequestId && !quickPair && (
-        <small style={{ color: 'var(--text-secondary, #999)' }}>
-          {offer
-            ? 'To approve, type the six digits shown on the requesting device.'
-            : 'New devices appear in Your devices once approved.'}
-        </small>
-      )}
-      {/* The last two steps have their own way out. */}
-      {quickPair && turnedAway && !adding && !addedDevice && (
+      {turnedAway && !adding && !addedDevice && (
         <p role="status" className="add-phone__quiet" style={{ margin: 0 }}>
           {turnedAway} was turned down.
         </p>
@@ -4706,7 +4390,7 @@ export function HostDevicePairingPanel({
           Answer at the top of Your devices.
         </p>
       )}
-      {!(quickPair && (addedDevice || addingRequest)) && (
+      {(focusRequestId || !(addedDevice || addingRequest)) && (
         <button
           type="button"
           onClick={async () => {
@@ -4719,7 +4403,7 @@ export function HostDevicePairingPanel({
           }}
           style={secondaryBtnStyle}
         >
-          {quickPair && !focusRequestId && !decisionMessage ? 'Cancel' : 'Done'}
+          {focusRequestId || decisionMessage ? 'Done' : 'Cancel'}
         </button>
       )}
     </div>

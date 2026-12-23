@@ -315,7 +315,9 @@ test('paired browser signs in and changes access only after consent-origin passk
     expect(pairingRequest.status()).toBe(202);
     const pendingPairing = await pairingRequest.json();
     const pairingPage = await first.context.newPage();
-    await pairingPage.goto(`${appOrigin}/pairing-fixture`);
+    await pairingPage.goto(
+      `${appOrigin}/pairing-fixture?request=${pendingPairing.requestId}`,
+    );
     await expect(
       pairingPage.getByText(/New browser can see chats/),
     ).toBeVisible();
@@ -326,7 +328,7 @@ test('paired browser signs in and changes access only after consent-origin passk
       name: 'Review and confirm with passkey',
     });
     await expect(pairingReview).toBeVisible();
-    const deviceName = pairingPage.getByText('Second browser', { exact: true });
+    const deviceName = pairingPage.getByText('New browser', { exact: true });
     await expect(deviceName).toBeVisible();
     for (const width of [390, 1440]) {
       for (const theme of ['light', 'dark']) {
@@ -353,11 +355,7 @@ test('paired browser signs in and changes access only after consent-origin passk
         expect((await paintLuminance(deviceName)) > 0.5, name).toBe(
           theme === 'light',
         );
-        for (const text of [
-          pairingReview,
-          deviceName,
-          pairingPage.getByText('Just added', { exact: true }),
-        ]) {
+        for (const text of [pairingReview, deviceName]) {
           await expect(text).toBeVisible();
           expect(await contrastRatio(text), name).toBeGreaterThanOrEqual(4.5);
         }
