@@ -630,13 +630,6 @@ vi.mock('@kontourai/station-sdk', async () => {
           enabled: false,
           graduated: true,
         },
-        {
-          id: 'private-memory',
-          label: 'Private memory',
-          description: 'Now a setting.',
-          enabled: false,
-          graduated: true,
-        },
       ],
       refetch: vi.fn(),
     }),

@@ -1235,15 +1235,6 @@
       "configKey": "knowledgeStores"
     },
     {
-      "id": "private-memory-brief",
-      "label": "Start new chats with Private memory",
-      "help": "New chats get a brief of the memories you confirmed, which goes to the model provider.",
-      "scope": "station",
-      "section": "knowledge",
-      "route": "/settings?view=knowledge&highlight=private-memory-brief",
-      "configKey": "privateMemoryBrief"
-    },
-    {
       "id": "app-version",
       "label": "Version",
       "scope": "informational",

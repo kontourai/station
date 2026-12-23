@@ -1519,7 +1519,7 @@ sidebar button collapses the desktop map to a rail of icons, one for each row
 above; clicking a project icon opens its views without navigating first.
 Conversations and composer drafts stay in the chat dock and its inbox (⌘D).
 
-In [Orbit](settings.md#orbit), **Pin to sidebar** adds an agent to
+With the **Orbit** preview on, **Pin to sidebar** adds an agent to
 **Orbit agents**. Pins from Customize appear under **Shortcuts**. These
 sections appear when you pin something. Select a heading to collapse or
 expand its section. Use the heading’s **⋯** menu to move a section up or

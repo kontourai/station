@@ -13,7 +13,6 @@ import {
 import { createLocalFileKnowledgeLearningStore } from '@kontourai/flow-agents/knowledge-learning-file';
 import {
   formatLearningCitation,
-  LEARNING_REVIEW_PREVIEW,
   type LearningReviewContributionDisclosure,
   type LearningReviewRevisionRef,
   type LearningReviewSourceSelection,
@@ -79,17 +78,15 @@ export function composeLearningReviewRuntime(
   registry: FeaturePreviewRegistry,
   options: LearningRuntimeOptions,
 ) {
-  // Graduated from the `learning-lifecycle-review` preview on 2026-12-21.
-  // The store needs POSIX file semantics, so Windows hosts never offer it.
-  // Clients show the review only while the catalog lists this entry as on.
-  const enabled = () => process.platform !== 'win32';
-  registry.keepGraduated({
-    id: LEARNING_REVIEW_PREVIEW,
+  const preview = registry.bind({
+    id: 'learning-lifecycle-review',
     label: 'Learning lifecycle review',
     description:
-      'Now part of Project Sources. This switch can no longer be changed.',
-    enabled,
+      'Review evidence, approve guidance and inspect its activation and observed effects.',
   });
+  const enabled = () =>
+    process.platform !== 'win32' &&
+    preview.select({ enabled: () => true, disabled: () => false });
   const projectFor = (identity: string) =>
     options.projects().find((project) => project.id === identity) ??
     options.projects().find((project) => project.slug === identity);
@@ -528,6 +525,7 @@ export function composeLearningReviewRuntime(
     };
   }
   return {
+    preview,
     enabled,
     forProject,
     async forTask(

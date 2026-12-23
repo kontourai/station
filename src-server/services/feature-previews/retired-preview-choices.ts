@@ -38,19 +38,13 @@ interface RetiredPreviewSetting {
    * operator turns it on. Each is marked with the setting too.
    */
   readonly absorbs?: readonly string[];
-  /**
-   * The saved choice the setting takes over. A default-off setting takes a
-   * saved "on" (the default); a default-on setting takes a saved "off", so
-   * graduating never turns back on what the operator had turned off.
-   */
-  readonly carries?: boolean;
 }
 
 /**
- * The one list of retired previews that became settings. A saved choice equal
- * to `carries` (default `true`) is written into an unset key once at startup
- * ({@link liftRetiredPreviewChoices}); any other saved choice, or none, leaves
- * the key unset, which reads as its default.
+ * The one list of retired previews that became default-off settings. A saved
+ * "on" is written into an unset key once at startup
+ * ({@link liftRetiredPreviewChoices}); a saved "off", or none, leaves the key
+ * unset, which reads as off.
  */
 export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
   // 2026-12-18 (#6685).
@@ -113,13 +107,6 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
   { previewId: 'member-passkeys', settingKey: 'memberPasskeys' },
   { previewId: 'plugin-tool-gateway', settingKey: 'pluginToolGateway' },
   { previewId: 'storage-report', settingKey: 'storageSizeSamples' },
-  // Private memory graduated on, but its brief reaches the model provider: a
-  // saved "off" keeps the brief out of new chats until the owner turns it on.
-  {
-    previewId: 'private-memory',
-    settingKey: 'privateMemoryBrief',
-    carries: false,
-  },
 ];
 
 interface AppConfigWriter {
@@ -143,12 +130,7 @@ type LiftOutcome = 'lifted' | 'unset' | 'held' | 'already-lifted';
 async function liftRetiredPreviewChoice(
   homeDir: string,
   configLoader: AppConfigWriter,
-  {
-    previewId,
-    settingKey,
-    absorbs = [],
-    carries = true,
-  }: RetiredPreviewSetting,
+  { previewId, settingKey, absorbs = [] }: RetiredPreviewSetting,
 ): Promise<LiftOutcome> {
   const store = featurePreviewStateStore(homeDir);
   const saved = store.read();
@@ -159,11 +141,11 @@ async function liftRetiredPreviewChoice(
     (id) =>
       saved[id]?.enabled === false && saved[id]?.migratedTo !== settingKey,
   );
-  const lift = entry.enabled === carries && !held;
+  const lift = entry.enabled === true && !held;
   if (lift)
     await configLoader.mutateAppConfig((current) => {
       const update: Partial<AppConfig> = {};
-      if (current[settingKey] === undefined) update[settingKey] = carries;
+      if (current[settingKey] === undefined) update[settingKey] = true;
       return update;
     });
   for (const id of [previewId, ...absorbs])
@@ -173,13 +155,13 @@ async function liftRetiredPreviewChoice(
       return current;
     });
   if (lift) return 'lifted';
-  return entry.enabled === carries ? 'held' : 'unset';
+  return entry.enabled === true ? 'held' : 'unset';
 }
 
 /**
  * Settles one retired preview's saved choice once per home, for a graduation
  * that must not reverse a saved "off" (Wi-Fi connections, Installation
- * analytics, Provider failover, Orbit, Context compaction, Plugin updates).
+ * analytics, Provider failover, Plugin updates).
  * `apply` receives the saved choice, or `undefined` when the home never saved
  * one. The entry is then marked `migratedTo: marker`, written as an off choice
  * when there was none, so a later start is never decided by the old choice
@@ -302,8 +284,8 @@ interface SyncAppConfigSource {
 /**
  * One boolean setting that replaced a retired preview, read synchronously at
  * each use: the same `select` branch a consumer read from the preview's
- * selector. A key that is absent reads as its default (off unless `defaultOn`),
- * and a config that cannot be read selects off.
+ * selector. A key that is absent reads as off, and so does a config that
+ * cannot be read.
  */
 export class BooleanSettingSwitch implements FeaturePreviewSelector {
   private known: boolean | undefined;
@@ -312,7 +294,6 @@ export class BooleanSettingSwitch implements FeaturePreviewSelector {
   constructor(
     private readonly key: BooleanSettingKey,
     private readonly config: SyncAppConfigSource,
-    private readonly defaultOn = false,
   ) {}
 
   enabled(): boolean {
@@ -348,7 +329,7 @@ export class BooleanSettingSwitch implements FeaturePreviewSelector {
 
   private read(config: BooleanSettings | undefined): boolean {
     const value = config?.[this.key];
-    return this.defaultOn ? value !== false : value === true;
+    return value === true;
   }
 
   private observe(enabled: boolean): void {
@@ -363,13 +344,6 @@ const switches = new WeakMap<
   object,
   Map<BooleanSettingKey, BooleanSettingSwitch>
 >();
-
-/** Settings that read as on while their key is absent. */
-const DEFAULT_ON: ReadonlySet<BooleanSettingKey> = new Set(
-  RETIRED_PREVIEW_SETTINGS.filter(({ carries }) => carries === false).map(
-    ({ settingKey }) => settingKey,
-  ),
-);
 
 /**
  * The one switch for `key` over this config source, so every consumer in a
@@ -386,7 +360,7 @@ export function booleanSettingSwitch(
   }
   let found = byKey.get(key);
   if (!found) {
-    found = new BooleanSettingSwitch(key, config, DEFAULT_ON.has(key));
+    found = new BooleanSettingSwitch(key, config);
     byKey.set(key, found);
   }
   return found;

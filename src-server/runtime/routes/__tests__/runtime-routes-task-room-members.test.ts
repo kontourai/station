@@ -2084,6 +2084,8 @@ test('a signed-in Project member can open a published lesson until membership or
   const headers = { 'x-station-learning-project-id': f.project.id };
   const read = (person: typeof alice, query = '') =>
     f.request(person, `${path}/published/lessons${query}`, { headers });
+  expect((await read(bob)).status).toBe(404);
+  await f.featurePreviews.setEnabled('learning-lifecycle-review', true);
   await f.graph.updateTaskStatus(f.task.id, 'in_progress');
   await f.graph.updateTaskStatus(f.task.id, 'done');
   const source = {

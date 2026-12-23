@@ -206,7 +206,6 @@ const STATION_SAFETY_KEYS = [
   'taskTrackerFollowUps',
   // Whether new chats send a brief of the owner's Private memory to the
   // model provider.
-  'privateMemoryBrief',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

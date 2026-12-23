@@ -64,12 +64,12 @@ function mount(orbitId?: string) {
   );
 }
 
-test('direct navigation stays inert and the sidebar omits Orbit where the host does not offer it', () => {
+test('direct navigation stays inert and the sidebar omits the preview while off', () => {
   context.enabled = false;
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   mount();
-  expect(screen.getByText('Orbit is unavailable')).toBeTruthy();
+  expect(screen.getByText('Orbit is off')).toBeTruthy();
   expect(
     APP_DESTINATION_REGISTRY.getSidebar().some(
       (item) => item.id === 'standing-agents',

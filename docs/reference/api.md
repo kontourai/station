@@ -1136,14 +1136,13 @@ limited to an unavailable folder returns 503. See [live folder limits](../guides
 
 `POST /api/knowledge/roots/:rootId/records` accepts `expectedRegistrationId`.
 A mismatch or a registry unable to pin that registration returns 409 before
-creation. Older hosts may ignore the field. A host from before December 21,
-2026 honors it only while its Scoped recall preview is on.
+creation. Older hosts may ignore the field. Check preview availability
+before relying on this behavior.
 
-<a id="private-memory-preview"></a>
+## Private memory preview
 
-## Private memory
-
-On a personal Station, `POST /api/knowledge/memory/root` lets the host operator register their
+With the default-off `private-memory` Feature Preview enabled on a personal
+Station, `POST /api/knowledge/memory/root` lets the host operator register their
 author-private memory root. `POST /api/knowledge/memory/proposals` takes
 `{requestKey, candidate, evidence}` and stages a Corpus create proposal; the
 body is limited to 1 MiB. Matching retries return the same proposal ID, while
@@ -1227,8 +1226,8 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
   and `lineages` with one row per change, each naming its run.
 
 Unknown identity, hosted access, Project membership and delegation do not grant
-memory access. A hosted Station answers direct memory requests with 404.
-Erasure is not exposed by these routes. See
+memory access. With the preview off, direct memory requests return the standard
+`feature_preview_disabled` 404. Erasure is not exposed by these routes. See
 [Private memory](../guides/knowledge.md#private-memory-preview).
 
 ## Project knowledge source identity
@@ -4084,8 +4083,9 @@ belongs to the caller alone and is kept beside the Boards, under
 `layouts/personal-order/`. A Board created later is listed after the ordered
 ones, and a deleted one drops out. A duplicate slug or one the caller does not
 hold answers 400 with `code: "invalid_order"` and keeps the stored order.
-Extra body fields answer 400. Hosts that serve it advertise the
-`personalAppOrder` capability flag. A Board
+Extra body fields answer 400. While the `pane-apps` Feature Preview is off, the
+route answers 404 with `code: "feature_preview_disabled"` and writes nothing.
+Hosts that serve it advertise the `personalAppOrder` capability flag. A Board
 whose slug is `reorder` stays addressable through `GET`, `PUT` and `DELETE`.
 
 ### Create a Board
@@ -4153,11 +4153,10 @@ Board. A slug another Board uses is numbered past (`drops-2`).
 
 A plugin the caller cannot see and a pane that is not installed share one 404.
 A pane whose every mode needs a project, task or other context answers 400 with
-`code: "pane_needs_context"`. Extra body fields answer 400. Hosts that serve it
-advertise the `pluginPaneApps` capability flag. A Station from before Plugin
-apps graduated on 2026-12-21 answers these routes 404 with
-`code: "feature_preview_disabled"` while its `pane-apps` preview is off; the
-graduated `pane-apps` catalog entry reads on everywhere else.
+`code: "pane_needs_context"`. Extra body fields answer 400. While the
+`pane-apps` Feature Preview is off, the route answers 404 with
+`code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
+advertise the `pluginPaneApps` capability flag.
 
 The Board records how it was made in `config.paneApp`
 (`{ plugin, paneId, component, name }`). A copy of the Board
@@ -4181,8 +4180,9 @@ The POST takes `{ "plugin": "drops", "slugs": ["drops"] }`, the slugs the
 remove question named, and deletes each one that is still unchanged. It
 answers `{ plugin, removed, kept }`; a slug that is not such a Board is
 skipped. Apps › Discover and Apps › Library call it after the plugin's removal
-succeeds. Extra body fields answer 400. Hosts that serve them advertise the
-`pluginPaneAppRemoval` capability flag.
+succeeds. Extra body fields answer 400. Both routes answer the
+`feature_preview_disabled` 404 while `pane-apps` is off. Hosts that serve them
+advertise the `pluginPaneAppRemoval` capability flag.
 ### Add a plugin layout as an app
 
 ```http
@@ -4205,8 +4205,9 @@ numbered past (`enterprise-2`).
 A plugin the caller cannot see and a layout that is not installed share one
 404. A layout that needs a repository answers 400 with
 `code: "layout_needs_project"`: add it to a project instead. Extra body fields
-answer 400. Hosts that serve it advertise the `pluginLayoutApps` capability
-flag.
+answer 400. While the `pane-apps` Feature Preview is off, the route answers 404
+with `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
+advertise the `pluginLayoutApps` capability flag.
 
 ### Promote a Board into a project
 
@@ -8372,8 +8373,8 @@ The Orbit agent's `GET /:id/placement` leaf reports the assigned
 Station's status and the availability of routine management. The
 `GET /:id/channels` leaf lists eligible and retained Reach from channels.
 The operator binds or unbinds an exact `{kind, id}` on that leaf using
-`POST` or `DELETE`. These leaves require current access to the caller's own
-Orbit agent.
+`POST` or `DELETE`. These leaves require the Orbit preview and
+current access to the caller's own Orbit agent.
 
 The [scheduler routes](../../src-server/routes/operations/scheduler.ts) call
 [SchedulerService](../../src-server/services/scheduling/scheduler-service.ts),

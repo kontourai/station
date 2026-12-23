@@ -3,11 +3,17 @@ import {
   isOrbitDashboard,
   ORBIT_PATCHES,
   type OrbitDashboard,
+  STANDING_AGENT_PREVIEW,
 } from '@kontourai/station-contracts/standing-agents';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
+import {
+  FeaturePreviewDisabledError,
+  requireFeaturePreview,
+} from '../../services/feature-previews/feature-preview-refusal.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   StandingAgentError,
   type StandingAgentsService,
@@ -82,12 +88,15 @@ async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
 }
 
 export function createStandingAgentRoutes(deps: {
+  preview: FeaturePreviewSelector;
   service?: StandingAgentsService;
   person(c: Context): AgentSchedulePerson | undefined;
   operator(request: Request): boolean;
   logger: Logger;
 }) {
   const app = new Hono();
+  const checkPreview = () =>
+    requireFeaturePreview(deps.preview, STANDING_AGENT_PREVIEW, 'Orbit');
   const route =
     (
       operation: (
@@ -103,6 +112,7 @@ export function createStandingAgentRoutes(deps: {
     async (c: Context) => {
       c.header('Cache-Control', 'private, no-store');
       try {
+        checkPreview();
         if (!deps.service)
           throw new StandingAgentError(
             503,
@@ -115,6 +125,7 @@ export function createStandingAgentRoutes(deps: {
             'Sign in as a person to manage Orbit.',
           );
         const recheck = () => {
+          checkPreview();
           if (deps.person(c)?.userId !== person.userId)
             throw new StandingAgentError(
               403,
@@ -133,6 +144,8 @@ export function createStandingAgentRoutes(deps: {
           status,
         );
       } catch (error) {
+        if (error instanceof FeaturePreviewDisabledError)
+          return c.json(error.refusal, 404);
         if (error instanceof StandingAgentError)
           return c.json(
             { success: false, error: error.publicMessage, code: error.code },

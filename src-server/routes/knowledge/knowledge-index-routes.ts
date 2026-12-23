@@ -47,7 +47,7 @@ import {
 } from '../../services/knowledge/recall-ranking.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { projectKnowledgePersistenceError } from './knowledge-persistence-errors.js';
-import { MEMORY_UNAVAILABLE } from './memory-routes.js';
+import { MEMORY_PREVIEW_DISABLED } from './memory-routes.js';
 
 interface KnowledgeIndexRouteDeps {
   store: KnowledgeStoreProvider;
@@ -219,7 +219,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           ? body.rootId
           : undefined;
       if (requestedRootId && deps.previewDisabledForRoot?.(requestedRootId))
-        return c.json(MEMORY_UNAVAILABLE, 404);
+        return c.json(MEMORY_PREVIEW_DISABLED, 404);
       const embedder = deps.getEmbedder();
       if (!embedder) return c.json(NO_EMBEDDER_REFUSAL, 400);
       const rootIds = requestedRootId
@@ -452,7 +452,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
       }
 
       if (rootIds?.some((id) => deps.previewDisabledForRoot?.(id)))
-        return c.json(MEMORY_UNAVAILABLE, 404);
+        return c.json(MEMORY_PREVIEW_DISABLED, 404);
       const local = body.localRegistrationId !== undefined;
       const requestedHybrid = Array.isArray(body.indexedRegistrationId);
       const indexed =

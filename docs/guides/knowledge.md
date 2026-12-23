@@ -144,7 +144,7 @@ or other tools.
 **Project and Task rooms.** Room agents use the Project recorded for the
 session, including in named Project channels. They cannot read your
 personal sources through Knowledge, receive a private memory brief or
-contribute room messages to private memory.
+contribute room messages to private memory, even with Scoped recall off.
 
 When a Task is done, choose **Promote…** on a decision or dead end. Edit
 the lesson, check the Project and destination, then choose **Promote**.
@@ -416,13 +416,13 @@ flowchart LR
 The arrows show data flow. They do not imply automatic indexing or that every
 caller may read or rebuild every root.
 
-<a id="private-memory-preview"></a>
+## Private memory preview
 
-## Private memory
-
-On a personal Station, the host operator can create their author-private
-memory root through `POST /api/knowledge/memory/root`. Hosted Stations do not
-offer it. Project membership and delegation do not grant access to this root.
+**Private memory** is off by default in Settings → Advanced → Feature previews.
+With the preview on, the host operator can create their author-private memory
+root through `POST /api/knowledge/memory/root`. Disabling the preview hides the
+root and refuses memory operations; saved records and proposals remain on disk.
+Project membership and delegation do not grant access to this root.
 
 On Windows, Corpus can recover interrupted private memory writes when Station
 restarts while Windows keeps running. Corpus flushes files, but Node.js cannot
@@ -1599,13 +1599,8 @@ Those require their own configured service or device observation.
 
 ## Reviewed learning lifecycle
 
-On a personal Station on macOS or Linux, open a done Task and find
-**Lessons for the Project**. Windows hosts do not offer the review, and its
-routes answer 404 there. The review graduated from the **Learning lifecycle
-review** Feature Preview on 2026-12-21; the preview catalog keeps a
-`graduated` `learning-lifecycle-review` entry on hosts that offer it, which
-clients read before showing the review. Owner-reviewed activation can change
-future Task context; it does not install or deploy a Skill. Choose **Review as learning** on a standing
+With **Learning lifecycle review** enabled, open a done Task and find
+**Lessons for the Project**. Choose **Review as learning** on a standing
 decision or dead end. **Promote** writes a separate raw knowledge record.
 
 Edit the title and instructions, describe the expected effect and choose

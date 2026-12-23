@@ -5,7 +5,7 @@ import {
   chatMemorySettings,
 } from '../../knowledge-store/chat-memory-policy.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
-import { MEMORY_UNAVAILABLE } from './memory-routes.js';
+import { MEMORY_PREVIEW_DISABLED } from './memory-routes.js';
 
 export function createChatMemoryRoutes(deps: {
   enabled: () => boolean;
@@ -15,7 +15,7 @@ export function createChatMemoryRoutes(deps: {
   const app = new Hono();
   app.get('/memory/chat-modes', (c) => {
     c.header('Cache-Control', 'no-store');
-    if (!deps.enabled()) return c.json(MEMORY_UNAVAILABLE, 404);
+    if (!deps.enabled()) return c.json(MEMORY_PREVIEW_DISABLED, 404);
     if (!deps.owner(c.req.raw))
       return c.json(
         { success: false, error: 'Private memory access denied.' },
@@ -25,7 +25,7 @@ export function createChatMemoryRoutes(deps: {
   });
   const settings = async (c: Context) => {
     c.header('Cache-Control', 'no-store');
-    if (!deps.enabled()) return c.json(MEMORY_UNAVAILABLE, 404);
+    if (!deps.enabled()) return c.json(MEMORY_PREVIEW_DISABLED, 404);
     const id = c.req.param('conversationId');
     if (!id || id.length > 512 || id.includes('\0'))
       return c.json({ success: false, error: 'Invalid chat.' }, 400);

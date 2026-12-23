@@ -1032,6 +1032,11 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         headers,
         ...(mode ? { method: 'PUT', body: JSON.stringify({ mode }) } : {}),
       });
+    expect((await chat('a-chat')).status).toBe(404);
+    expect((await fetch(base + path + '/chat-modes', { headers })).status).toBe(
+      404,
+    );
+    await featurePreviews.setEnabled('private-memory', true);
     expect(await asOperatorUi(base, path + '/chat-modes')).toMatchObject({
       data: { modes: ['normal', 'read-only', 'temporary'] },
     });
@@ -1079,6 +1084,9 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         })
       ).success,
     ).not.toBe(true);
+    await featurePreviews.setEnabled('private-memory', false);
+    expect((await chat('a-chat', 'normal')).status).toBe(404);
+    await featurePreviews.setEnabled('private-memory', true);
     expect(await (await chat('a-chat')).json()).toMatchObject({
       data: { mode: 'temporary' },
     });
@@ -2253,6 +2261,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     };
     const agents = new StandingAgentsService({
       homeDir: home,
+      enabled: () => true,
       peers: () => [],
       scheduler: () => undefined,
       homeProject: () => projectId,
@@ -2274,12 +2283,13 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   }
 
   test('binding a personal home during a Knowledge read withholds the record until unbound', async () => {
-    const { base, home, knowledge } = await setup(
+    const { base, home, knowledge, featurePreviews } = await setup(
       false,
       undefined,
       undefined,
       true,
     );
+    await featurePreviews.setEnabled('private-memory', true);
     const id = 'a-agent';
     const bind = await channelBinding(home, id, null);
     const call = nativeKnowledgeCaller(base, id, A);
@@ -2390,13 +2400,17 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       });
       const room = nativeKnowledgeCaller(base, sessionId, A);
       const direct = nativeKnowledgeCaller(base, 'a-agent', A);
+      await featurePreviews.setEnabled('private-memory', true);
       expect((await direct('list_knowledge_roots', {})).data).toContainEqual(
         expect.objectContaining({ displayName: 'OPERATOR-PERSONAL-NOTE' }),
       );
-      expect(await room('list_knowledge_roots', {})).toMatchObject({
-        success: true,
-        data: [{ displayName: 'A-PROJECT-NOTE' }],
-      });
+      for (const enabled of [false, true]) {
+        await featurePreviews.setEnabled('scoped-recall', enabled);
+        expect(await room('list_knowledge_roots', {})).toMatchObject({
+          success: true,
+          data: [{ displayName: 'A-PROJECT-NOTE' }],
+        });
+      }
       const headers = {
         authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
         'content-type': 'application/json',

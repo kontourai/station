@@ -140,7 +140,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   ],
   chat: ['defaultChatFontSize', 'titleModel', 'promptSuggestions'],
   // Embedded in the Your knowledge card, after the personal store row.
-  knowledge: ['knowledgeStores', 'privateMemoryBrief'],
+  knowledge: ['knowledgeStores'],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 
 export type StationSettingsSectionId =
@@ -164,7 +164,6 @@ export const RETIRED_PREVIEW_SETTINGS = {
   storageSizeSamples: 'storage-report',
   pullRequestAgentFeedback: 'pull-request-agent-feedback',
   taskTrackerFollowUps: 'task-tracker-follow-ups',
-  privateMemoryBrief: 'private-memory',
 } as const satisfies Partial<Record<keyof AppConfig, string>>;
 
 /** A section's keys, without a retired-preview setting this host does not serve. */

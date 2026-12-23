@@ -111,7 +111,7 @@ tailnet.
 
 ## Wake a Standing Agent routine
 
-In **Orbit**, select an agent with a local home chat,
+Enable the **Orbit** preview. Select an agent with a local home chat,
 open **Setup**, add a routine and choose **Signed webhook**. Select a credential
 with `standingAgentRoutines: true`, save the routine, and turn on **Enabled**.
 Copy its **Routine ID** from **Setup**.

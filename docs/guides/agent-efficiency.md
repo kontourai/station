@@ -3,8 +3,8 @@
 Station can reduce repeated context and tool-schema loading while keeping the
 source, authority and result of each operation visible. Reviewed Project working
 configuration is available on personal hosts without a preview switch. Learning
-review is part of Station. Context compaction is a default-off
-[Feature preview](../user/settings.md#feature-previews). Task supervision (with
+lifecycle review and Context compaction are independent, default-off
+[Feature previews](../user/settings.md#feature-previews). Task supervision (with
 Coordinator chat) and GitHub automations are independent, default-off
 [Station settings](../user/settings.md#settings-that-replaced-feature-previews).
 Turning one on grants no additional tool permission.

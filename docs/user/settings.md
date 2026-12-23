@@ -700,7 +700,7 @@ preview was off, or never chosen, starts with everything off.
 
 ## Settings that replaced Feature previews
 
-On 2026-12-21 the owner retired every Feature Preview but Chat workspace.
+On 2026-12-21 the owner retired most Feature Previews; the ones still offered are listed under [Feature previews](#feature-previews).
 Previews whose behavior can spend credits, share data, widen access or start
 work by itself became ordinary Station settings, off by default. A Station
 whose preview was on starts with the setting on, once; after that only the
@@ -729,12 +729,6 @@ other setting off until you turn it on.
   and woken when work they can read needs them, fails or finishes; it also
   keeps opted-in Task supervision. Each wake is a model call. Off keeps each
   chosen chat and its notes; nothing is woken.
-- **Start new chats with Private memory** (**Settings → Your knowledge**): on
-  by default. New chats start with a brief of the memories you confirmed,
-  which goes to the chat's model provider. Off, no new chat gets it; your
-  memories, review and search stay. A Station that had the Private memory
-  preview off starts with this off.
-
 - **Resume agent turns after a crash** (**Settings → General → Agent runs**):
   Station Agent text turns keep running after a client disconnects and resume
   recorded model and tool steps after a restart. Every step is written to
@@ -794,7 +788,7 @@ other setting off until you turn it on.
 
 ## Orbit
 
-On a personal Station, **Orbit** gives a recurring responsibility its own chat.
+**Orbit** (`standing-agents`) gives a recurring responsibility its own chat.
 An **Agent** in **Customize** defines the engine, tools and instructions
 you can reuse across chats. In Orbit, you can use the same Agent template
 for Daybreak, which prepares a morning brief, and Radar, which checks
@@ -908,8 +902,8 @@ replies. Station checks the channel and linked identity on each delivery.
 Phone push and Slack bindings are pending.
 
 Starting the home chat and running routines can use model credits. New
-routines start paused. Orbit was a Feature Preview until December 21, 2026;
-saved settings and chats carry over.
+routines start paused. Turning the **Orbit** preview off prevents new routine
+turns and keeps your settings and chats.
 
 For **Crash-durable Station Agent**, an output-limit message means you should start a new turn to continue. Recovery replay for finished turns (completed, failed or cancelled) expires after seven days; this cleanup does not delete conversation history.
 
@@ -1193,6 +1187,11 @@ removed, or kept for a stated reason
 | `context-compaction` | Context compaction | Offers a bounded summary cold start and opt-in threshold compaction where supported. | Summary generation can spend model tokens. Old messages stay retained; native tool and approval state is omitted, not transferred. Unknown capacity prevents automatic compaction. |
 | `visual-assistance` | Visual assistance | [Ask about a screen](https://github.com/kontourai/station/blob/main/docs/guides/visual-assistance.md), get a pointer or prepare a chat draft. | Off by default. Ask and Guide send the pictures and question to the Station model and may use credits. Draft adds attachments for review before Send. |
 | `walkthroughs` | Walkthroughs | Imports narrated recordings and enables Task-bound Browser and Device clips. | One-time consented media/speech tool download; CPU use; recordings may contain private information. |
+| `standing-agents` | Orbit | Give recurring work a name, a dedicated chat, notes, routines and a patch that shows recent runs. | Starting the home chat and running routines can use model credits. New routines start paused. Turning the preview off prevents new routine turns and keeps your settings and chats. |
+| `learning-lifecycle-review` | Learning lifecycle review | Shows evidence, decisions, active guidance, effects and retirement in Project Sources. | Personal POSIX hosts only. Owner-reviewed activation can change future Task context; it does not install or deploy a Skill. |
+| `pane-apps` | Plugin apps | Adds **Add to my apps** to an installed plugin's layout, and to its pane that needs no project, in **Apps › Library**, and **Where it goes** to the install review. The app becomes your own: a row under Apps in the sidebar that opens it. | Off by default. Adds one personal Board per layout or pane, only for you; adding it again opens the same one. Plugin visibility still applies. Turning it off hides the actions; apps you added stay. While it is on, removing a plugin also removes the apps you added from its panes and have not changed. |
+| `apps-library` | Apps library | Adds a searchable launcher for your personal Boards and plugin layouts, with name, icon and description editing. | Uses existing personal-layout permissions; does not install plugins or grant access. |
+| `private-memory` | Private memory | Private memory you can check and search. New chats start with what you confirmed. No erasure yet. | Memory can contain personal information. Off by default. The brief reaches Station-engine chats and verified owner sessions in local Claude Code, Codex and ACP engines. Add or correct memories in **Your knowledge**. Choose **Private memory** in **More start options** or in an existing chat’s **More** menu. All modes keep the transcript. Disabling hides access and retains the store. Hosted Stations do not offer it. |
 
 Turning a preview on affects everyone who uses this Station.
 

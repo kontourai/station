@@ -475,7 +475,7 @@ test('an offer from another sign-in or with the preview off never opens setup', 
   host.calls.length = 0;
   offerOrbitChat(chat);
   mount();
-  expect(screen.getByText('Orbit is unavailable')).toBeTruthy();
+  expect(screen.getByText('Orbit is off')).toBeTruthy();
   expect(screen.queryByRole('form', { name: 'Review setup' })).toBeNull();
   expect(host.calls).toEqual([]);
 });

@@ -372,9 +372,7 @@ the rest.
 A graduation must not quietly turn back on background work or data sharing
 that a saved "off" was holding back. Settle that choice once with
 `settleRetiredPreviewChoice` before the work can start: Wi-Fi connections,
-Installation analytics, Provider failover, Orbit routines, automatic Context
-compaction and Plugin updates do, and Private memory carries a saved "off"
-into `privateMemoryBrief`.
+Installation analytics, Provider failover and Plugin updates do.
 
 ## Promote or remove
 

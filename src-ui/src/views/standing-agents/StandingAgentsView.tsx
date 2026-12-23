@@ -57,13 +57,11 @@ export function StandingAgentsView({
   usePageHeader(orbitHeader);
   const flags = useSurfaceVisibilityFlags();
   const scope = useHostRequestAuthorityScope();
-  // A host lists Orbit's graduated entry wherever it serves Orbit; an older
-  // one lists its preview choice.
   if (!flags.has(STANDING_AGENT_PREVIEW))
     return (
       <ErrorState
-        title="Orbit is unavailable"
-        description="This Station does not offer Orbit."
+        title="Orbit is off"
+        description="Enable it in Settings → Advanced → Feature previews."
       />
     );
   if (!scope) return <SkeletonBlock />;

@@ -83,15 +83,15 @@ ids, names, host references, and whether each home chat has started. The home
 chat flag records setup progress. The inventory also reports `loading`,
 `preview-off`, `unauthorized`, `unavailable` or `last-known`. After a
 failed refresh, `last-known` includes the previous authorized inventory and
-its timestamp. A warm inventory stays visible during a refresh. A Station
-whose catalog lists **Orbit** as off (an older one with its preview off)
-pauses the inventory, and so does a server preview refusal or
-`unauthorized`. For an explicit scoped read, use
+its timestamp. A warm inventory stays visible during a refresh. The
+**Orbit** preview pauses the inventory while off and enables it
+when switched on. A server preview refusal or `unauthorized` also pauses
+inventory polling. For an explicit scoped read, use
 `fetchStandingAgentInventory(scope, signal)` and handle transport errors.
 
 The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
 general read-only hooks in a granted Chat layout. Installing it is the opt-in.
-The Orbit route uses Station access checks.
+The Orbit route uses its own **Orbit** preview and Station access checks.
 
 ## Terminal sessions
 
@@ -2751,7 +2751,8 @@ host answers the route 404. `useAddPluginPaneAppMutation()` posts
 `{ plugin, paneId }` to `/api/me/layouts/from-plugin-pane` and answers the
 caller's Board that renders that pane, the one it already made when the pane
 was added before. It invalidates `['me', 'layouts']`. The server refuses a pane
-that needs a project and a plugin the caller cannot see. `isWorkspacePaneAppScreen` from the Pane
+that needs a project, a plugin the caller cannot see, and every call while the
+`pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
 subpath says which panes qualify.
 
 ### `usePluginPaneAppRemovalCapability()`, `usePluginPaneAppBoardsQuery(plugin, config?)` and `useRemovePluginPaneAppsMutation(options?)`
@@ -2773,8 +2774,8 @@ are still unchanged, and invalidates `['me', 'layouts']`.
 `/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
 answers the caller's Board made from that plugin layout, the one it already
 made when the layout was added before. It invalidates `['me', 'layouts']`. The
-server refuses a layout that needs a repository and a plugin the caller cannot
-see.
+server refuses a layout that needs a repository, a plugin the caller cannot
+see, and every call while the `pane-apps` Feature Preview is off.
 
 ### `useConversationsQuery(agentSlug: string | undefined, config?)`
 

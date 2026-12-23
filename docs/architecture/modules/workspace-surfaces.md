@@ -1424,7 +1424,7 @@ This serializes one running Station process over its store; it is not a claim
 of cross-process coordination.
 
 The [personal routes](../../../src-server/routes/me/personal-layouts.ts) resolve the
-request's authenticated principal.
+request's authenticated principal. Behind the `pane-apps` preview,
 `POST /api/me/layouts/from-plugin-pane` adds a visible installed plugin pane
 that needs no project as one such Board, idempotently, recording
 `config.paneApp`.
@@ -1449,7 +1449,7 @@ content in docked Boards and promoted Project Layouts. Legacy Layout tabs are
 retained. Live sections read scoped Task, attention, recent-work and Project
 queries; the Board persists configuration rather than copies of their records.
 
-The [Apps library](../../../src-ui/src/views/apps/AppsLibrary.tsx)
+The preview-gated [Apps library](../../../src-ui/src/views/apps/AppsLibrary.tsx)
 is a discovery and metadata surface over the existing personal-layout queries
 and mutations. The sidebar owns its entry and canonical Board navigation;
 [details editing](../../../src-ui/src/views/apps/AppDetailsDialog.tsx) sends only

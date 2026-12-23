@@ -4757,6 +4757,20 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       };
       const request = (path: string, init: RequestInit = {}) =>
         app.request(path, init, REMOTE_TAILNET_ENV);
+      expect(
+        (
+          await request('/api/knowledge/memory/root', {
+            method: 'POST',
+            headers,
+          })
+        ).status,
+      ).toBe(404);
+      expect(
+        (await knowledgeProvider!.listRoots()).some(
+          (root) => root.adapterId === 'corpus-private-memory',
+        ),
+      ).toBe(false);
+      await featurePreviews.setEnabled('private-memory', true);
       const created = await request('/api/knowledge/memory/root', {
         method: 'POST',
         headers,
@@ -4882,6 +4896,38 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           ),
         ).toBe(false);
       }
+      await featurePreviews.setEnabled('private-memory', false);
+      const disabledRecord = await request(
+        `/api/knowledge/roots/${root.id}/records?type=raw`,
+        { headers },
+      );
+      expect(disabledRecord.status).toBe(404);
+      expect(await disabledRecord.json()).toMatchObject({
+        code: 'feature_preview_disabled',
+      });
+      for (const [path, body] of [
+        ['/api/knowledge/index/rebuild', { rootId: root.id }],
+        ['/api/knowledge/index/search', { query: 'test', rootIds: [root.id] }],
+      ] as const) {
+        const refused = await request(path, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+        });
+        expect(refused.status).toBe(404);
+        expect(await refused.json()).toMatchObject({
+          code: 'feature_preview_disabled',
+        });
+      }
+      const hidden = await request('/api/knowledge/roots', { headers });
+      expect(
+        ((await hidden.json()) as { data: Array<{ id: string }> }).data.some(
+          (entry) => entry.id === root.id,
+        ),
+      ).toBe(false);
+      expect(
+        (await request('/api/knowledge/memory/proposals', { headers })).status,
+      ).toBe(404);
     });
 
     test('author-private roots follow the personal account and refuse a delegation peer', async () => {

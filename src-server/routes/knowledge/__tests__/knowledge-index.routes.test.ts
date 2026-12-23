@@ -159,7 +159,8 @@ describe('knowledge-index routes', () => {
       });
       expect(response.status).toBe(404);
       expect(await response.json()).toMatchObject({
-        error: 'This Station does not offer private memory.',
+        code: 'feature_preview_disabled',
+        previewId: 'private-memory',
       });
       expect(getEmbedder).not.toHaveBeenCalled();
     },

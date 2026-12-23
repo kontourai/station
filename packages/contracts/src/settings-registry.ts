@@ -691,18 +691,6 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
-    key: 'privateMemoryBrief',
-    scope: 'station',
-    descriptor: { kind: 'boolean' },
-    label: 'Start new chats with Private memory',
-    help: 'New chats get a brief of the memories you confirmed, which goes to the model provider.',
-    // Read at each new chat's first turn (runtime-routes.ts
-    // `memoryBriefProvider`).
-    description:
-      'Give each new chat a brief of the Private memory you confirmed. The brief goes to the chat’s model provider. Off, no new chat gets it and your memories stay in Your knowledge.',
-    defaultValue: true,
-  }),
-  defineSetting({
     key: 'storageSizeSamples',
     scope: 'station',
     descriptor: { kind: 'boolean' },

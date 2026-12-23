@@ -2,13 +2,14 @@
 
 [Issue #6294](https://github.com/kontourai/station/issues/6294) tracks decisions.
 Use the [current records](../../config/feature-previews/) for deadlines and
-promotion criteria; the December 21 retirement below removed all but one. A build can offer fewer previews. Device experiments and
+promotion criteria; the December 21 retirement below removed most of them; 14 stay previews. A build can offer fewer previews. Device experiments and
 the desktop installer have separate controls.
 
 ## December 21 retirement
 
 On December 21, 2026 the owner retired every Feature Preview but **Chat
-workspace**. Seven lanes removed 120 switches, their lifecycle records and
+workspace**; later decisions, noted below as Postponed, kept 13 more as
+previews. Seven lanes removed 115 switches, their lifecycle records and
 their settings rows. Previews whose behavior can spend credits, share data,
 widen access or start work by itself became Station settings, off by default
 and carried over once from a saved "on". The rest graduated into ordinary
@@ -19,6 +20,17 @@ data sharing that a saved "off" held back, startup keeps it off once
 ([`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)).
 
 `chat-workspace` is still offered, by the owner's decision.
+
+Postponed: Apps library and Plugin apps stay previews; Release 14's single
+Apps page replaces them.
+
+Postponed: Orbit stays a preview, so it adds no sidebar entry for everyone.
+
+Postponed: Private memory stays a preview until erasure works in Release 06.
+Its brief has no separate setting.
+
+Postponed: Learning lifecycle review stays a preview; Release 06 turns it
+into Project memory.
 
 Postponed: Visual assistance and Walkthroughs stay previews; they become one
 feature, "Show it", after the first Stable.
@@ -41,8 +53,8 @@ New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
 `pinnedLocalHost`, `conversationRetention`, `desktopNearbyDiscovery`,
 `stationDefaultTools`, `codexBoundTools`, `durableStationAgent`,
 `peerDelegationRecovery`, `fleetConsumerProbes`, `dynamicRoutePublications`,
-`localV1Gateway`, `memberPasskeys`, `pluginToolGateway`, `storageSizeSamples`
-(all off by default) and `privateMemoryBrief` (on by default). See
+`localV1Gateway`, `memberPasskeys`, `pluginToolGateway` and
+`storageSizeSamples`, all off by default. See
 [the settings reference](../reference/config.md) and
 [Settings that replaced Feature previews](../user/settings.md#settings-that-replaced-feature-previews).
 
@@ -53,7 +65,6 @@ preview" outcomes are superseded.
 | --- | --- | --- | --- |
 | `adaptive-skill-questions` | Adaptive skill questions | Chat | Graduated. |
 | `appearance-studio` | Appearance studio | Chat | Graduated. |
-| `apps-library` | Apps library | Chat | Graduated. |
 | `attention-snooze` | Attention snooze | Chat | Graduated. |
 | `automation-steps` | Automation steps | Projects | Folded into `githubAutomationTasks`. A saved "off" holds that setting off. |
 | `autopilot-mode` | Autopilot mode | Engines | Graduated. |
@@ -98,7 +109,6 @@ preview" outcomes are superseded.
 | `isolated-github-repairs` | Isolated GitHub repairs | Projects | Setting `isolatedGitHubRepairs`, off by default. A saved "on" carries over. |
 | `kept-worktree-sizes` | Kept worktree sizes | Projects | Graduated. |
 | `lan-listener` | Wi-Fi connections | Engines | Graduated into `lanListenerEnabled`. A home without a saved "on" turns the listener setting off once. |
-| `learning-lifecycle-review` | Learning lifecycle review | Engines | Graduated. |
 | `linked-conversation-history` | Linked conversation history | December additions | Graduated. |
 | `linux-tray-actions` | Linux tray actions | Chat | Graduated. |
 | `local-speech` | Local speech | Chat | Graduated. |
@@ -112,7 +122,6 @@ preview" outcomes are superseded.
 | `opencode-native-engine` | OpenCode native engine | Engines | Graduated. |
 | `ops-cockpit` | Ops Cockpit | Projects | Graduated. |
 | `owner-task-connections` | Local task connections | December additions | Graduated. |
-| `pane-apps` | Plugin apps | Chat | Graduated. |
 | `parallel-worktree` | Parallel worktree changes | Projects | Graduated. |
 | `peer-delegation-recovery` | Remote delegation recovery | Engines | Setting `peerDelegationRecovery`, off by default. A saved "on" carries over. |
 | `permissions-preview` | Preview approval modes | Engines | Graduated. |
@@ -122,7 +131,6 @@ preview" outcomes are superseded.
 | `plugin-recovery-inventory` | Plugin recovery inventory | Engines | Graduated. |
 | `plugin-tool-gateway` | Plugin tools for external engines | Engines | Setting `pluginToolGateway`, off by default. A saved "on" carries over. |
 | `plugin-updates` | Plugin updates | December additions | Graduated. A saved "off" pins each followed app once. |
-| `private-memory` | Private memory | Engines | Graduated. New `privateMemoryBrief` (on by default) carries a saved "off". |
 | `project-coordination` | Project memory, models and usage | Projects | Graduated. |
 | `project-pause-archive` | Pause Projects | Projects | Graduated. |
 | `project-room-coordinator` | Coordinator in #general | Projects | Graduated. |
@@ -150,7 +158,6 @@ preview" outcomes are superseded.
 | `shared-task-presence` | Shared Task presence | December additions | Graduated. |
 | `staged-agent-changes` | Stage chat Agent changes | Projects | Graduated. |
 | `stale-project-checkout` | Stale checkout warning | Projects | Graduated. |
-| `standing-agents` | Orbit | Projects | Graduated. A saved "off" pauses each enabled routine once. |
 | `start-workspace-choice` | Chat workspace choice | Projects | Graduated. |
 | `station-default-tools` | Station tools in chats | Chat | Setting `stationDefaultTools`, off by default. A saved "on" carries over. |
 | `station-fleet-dashboard` | Station Fleet | Engines | Graduated. |

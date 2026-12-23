@@ -200,13 +200,14 @@ address it gave a Board (#4405) and the collapsed rail's one dashboard button
 with its popup were retired with the old sidebar: the rail now shows each app
 as an icon. See [the quiet sidebar](#quiet-sidebar-first-release).
 
-The **Apps library** adds **Your apps** to this section's
+The default-off **Apps library** preview adds **Your apps** to this section's
 top, in the expanded sidebar and the phone drawer. It presents the same personal
 Layout inventory as searchable launch tiles, grouped by recorded plugin source,
 and edits metadata through the existing SDK mutations. Named creation opens the
 Board editor. Layout hosting, plugin admission and owner authority stay in their
 existing boundaries. See [the user journey](../user/personal-boards.md#browse-apps).
-Instance-shared Boards remain in #2997. A person's order is stored per person through `POST /api/me/layouts/reorder`
+Instance-shared Boards remain in #2997. Behind the Plugin apps preview, a
+person's order is stored per person through `POST /api/me/layouts/reorder`
 (#5463).
 
 The footer places labelled Customize and Settings rows at the bottom, with an
@@ -341,10 +342,10 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
   the chat. Focus then goes to the chat's composer, or its first control,
   not back to the menu button; closing the drawer any other way still
   returns focus to the button.
-- Discover is the add path for apps. The Apps library offers its launcher
-  through **Your apps** at the top of the expanded Apps section and in the
-  phone drawer, not on the rail. It graduated from a Feature Preview on
-  December 21, 2026 because it holds the only **New Board** entry.
+- Discover is the add path for apps. The default-off `apps-library` preview
+  still offers its launcher through **Your apps** at the top of the expanded
+  Apps section and in the phone drawer, not on the rail, until the Apps
+  destination replaces that preview.
 - Its footer reads the Customize items' signals on every page, the reads the
   Customize page makes, because the dot shares that page's derivation.
 - An app row keeps today's Board menu (Rename, Move to project, Open in,

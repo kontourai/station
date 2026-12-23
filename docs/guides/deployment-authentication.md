@@ -781,8 +781,8 @@ participating browser. **Viewer** allows reading. Both roles cover all
 published Tasks, Project Room messages and files shared in those rooms.
 
 Project memory and engine transcripts stay private when you share a Task.
-With [learning review](knowledge.md#reviewed-learning-lifecycle), the
-operator can select **Publish to Project members on activation**
+With [Learning lifecycle review](knowledge.md#reviewed-learning-lifecycle)
+enabled, the operator can select **Publish to Project members on activation**
 for a standing Task lesson. After review and approval, **Publish to Project
 members** makes the edited title and instructions available to members with
 view access to both this Project and the source Task. Open a shared item to

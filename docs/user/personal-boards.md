@@ -7,9 +7,12 @@ Tasks, approvals or conversations into it.
 
 ## Browse Apps
 
-Choose **Your apps** in the **Apps** section. On a phone, open the
+Enable **Apps library** in **Settings → Advanced → Feature previews**, then
+choose **Your apps** in the **Apps** section. On a phone, open the
 navigation drawer first. Expand the rail to see **Your apps**. Use
-**Discover** to add apps.
+**Discover** to add apps. Turning the preview off closes Apps and removes
+**Your apps**. Your Boards and their details stay under **Apps**, and Apps
+stays closed when you turn the preview on again.
 
 The Apps launcher searches your personal layouts by name, description, address
 and plugin. **Your Boards** lists records without a plugin source; **Plugin
@@ -112,14 +115,16 @@ stays visible and Save is blocked. **Reload current Board** lets you inspect the
 new version after confirming whether to discard your draft. A lost save response
 may have committed: refresh and inspect the Board before trying again.
 
-**Move to project…** makes the Board a Project Layout and removes the
+The Board’s sidebar menu offers **Rename**, **Open in** a region, **Move to
+project…**, and **Delete**. Moving makes it a Project Layout and removes the
 personal copy. If an interrupted move leaves two copies and either was edited,
 Station retains both and asks you to inspect them; retrying cannot discard the
 newer contents. Apply or dismiss a pending proposal before moving; unpublished
 content cannot travel into a Project. Saved dashboard sections and existing
 Layout tabs render in Main, a docked region, and the destination Project.
 
-The Board’s sidebar menu is an app's menu: **Open**, **Open beside chat**, **Move up** and **Move down**, **Rename** and
+With the **Plugin apps** preview on, the menu is an app's menu instead:
+**Open**, **Open beside chat**, **Move up** and **Move down**, **Rename** and
 **Remove…**. Your own Board keeps **Move to project…**; an installed app offers
 **Add to a project as a view…** and **About** instead. Station keeps the order
 you choose for you alone, across devices. **Remove…** asks first and offers

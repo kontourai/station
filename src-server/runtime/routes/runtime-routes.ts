@@ -473,7 +473,6 @@ import type { TerminalProcessSummary } from '@kontourai/station-contracts/orches
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import { STANDING_AGENT_PREVIEW } from '@kontourai/station-contracts/standing-agents';
 import {
   capScopeToGroup,
   isStationGroup,
@@ -638,7 +637,7 @@ import { createKnowledgeStoreRoutes } from '../../routes/knowledge/knowledge-sto
 import {
   createMemoryRoutes,
   isMemoryRootId,
-  MEMORY_UNAVAILABLE,
+  MEMORY_PREVIEW_DISABLED,
 } from '../../routes/knowledge/memory-routes.js';
 import { createNeo4jGraphRoutes } from '../../routes/knowledge/neo4j-graph-routes.js';
 import { createStationControlCallerRoutes } from '../../routes/mcp/station-control-caller-route.js';
@@ -972,7 +971,6 @@ import {
   keepRetiredPreviewSetting,
   observeSavedSettings,
   settingDisabledRefusal,
-  settleRetiredPreviewChoice,
 } from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
@@ -8543,28 +8541,20 @@ export function configureRuntimeRoutes(
     }
   }
 
-  // Orbit graduated on 2026-12-21; new routines still start paused. Clients
-  // show Orbit only where this entry is listed, which is wherever the host
-  // serves it (not on hosted Stations).
-  if (!isHostedTenantExecutionRequired())
-    context.featurePreviews.keepGraduated({
-      id: STANDING_AGENT_PREVIEW,
-      label: 'Orbit',
-      description: 'Now part of Station. This switch can no longer be changed.',
-      enabled: () => true,
-    });
+  const standingAgentsPreview = context.featurePreviews.bind({
+    id: 'standing-agents',
+    label: 'Orbit',
+    description:
+      'Give an agent its own chat, notes and routines. Starting a chat or running a routine can use model credits.',
+  });
   const inboundWebhooks = new InboundWebhookAuthorizationService(
     context.configLoader.getProjectHomeDir(),
     undefined,
     context.logger,
   );
-  // Held until startup settles the retired Orbit preview's saved choice
-  // (below, once the scheduler is composed); a failure keeps them held.
-  let orbitRoutinesHeld = true;
   const standingAgents = new StandingAgentsService({
     homeDir: context.configLoader.getProjectHomeDir(),
     scheduler: () => threadInbox && projectScheduler,
-    routinesHeld: () => orbitRoutinesHeld,
     receipt: (chat, key) =>
       context.orchestrationEventStore
         ? readOrbitReceipt(
@@ -8579,6 +8569,11 @@ export function configureRuntimeRoutes(
           conversationId,
         ),
       ),
+    enabled: () =>
+      standingAgentsPreview.select({
+        enabled: () => true,
+        disabled: () => false,
+      }),
     peers: () =>
       peerCredentialStore.list().map((peer) => ({
         id: peer.environmentId,
@@ -12805,15 +12800,11 @@ export function configureRuntimeRoutes(
     buildProjectResolutionRouteDeps(context).resolver;
   // #6000: adding an installed plugin's pane as a person's own app, and
   // #5462 its layout.
-  // Plugin apps graduated on 2026-12-21. Clients read this entry from the
-  // Station they add an app on, so an older Station that still refuses
-  // these routes answers with its own preview choice instead.
-  context.featurePreviews.keepGraduated({
+  const paneAppsPreview = context.featurePreviews.bind({
     id: 'pane-apps',
     label: 'Plugin apps',
     description:
-      'Now part of Apps › Library. This switch can no longer be changed.',
-    enabled: () => true,
+      'Add a plugin screen that needs no project to your apps in the sidebar.',
   });
   context.app.route(
     '/api/me',
@@ -12883,6 +12874,8 @@ export function configureRuntimeRoutes(
       canSeePlugin: canSeePluginForRequest,
       listPluginPanes: () =>
         layoutCatalog.listPluginWorkspacePaneContributions(),
+      paneAppsEnabled: () =>
+        paneAppsPreview.select({ enabled: () => true, disabled: () => false }),
       // #5462: an installed, enabled plugin layout, for adding it as an app.
       resolvePluginLayout: (plugin, layoutSlug) => {
         const item = layoutCatalog
@@ -15068,9 +15061,21 @@ export function configureRuntimeRoutes(
       () => true,
     ),
   );
-  // Private memory graduated on 2026-12-21; hosted Stations still do not
-  // offer it.
-  const memoryEnabled = () => isPersonalHost;
+  // Private memory stays a Feature Preview until erasure works (Release 06).
+  // Hosted Stations do not offer it.
+  const privateMemoryPreview = isPersonalHost
+    ? context.featurePreviews.bind({
+        id: 'private-memory',
+        label: 'Private memory',
+        description:
+          'Private memory you can check and search. New chats start with what you confirmed. No erasure yet.',
+      })
+    : undefined;
+  const memoryEnabled = () =>
+    privateMemoryPreview?.select({
+      enabled: () => true,
+      disabled: () => false,
+    }) === true;
   // A room execution can share a person’s principal without sharing their
   // audience. Its durable binding also applies after an engine change.
   const boundRoomProject = (id: string) =>
@@ -15166,15 +15171,6 @@ export function configureRuntimeRoutes(
   });
   memoryBriefProvider = createMemoryBriefProvider({
     ...memoryAccessDeps,
-    // The brief goes to the chat's model provider, so it also needs the
-    // default-on `privateMemoryBrief` setting, which a home that had the
-    // retired preview saved off starts with off. Reads and review do not.
-    enabled: () =>
-      memoryEnabled() &&
-      booleanSettingSwitch(
-        context.configLoader,
-        'privateMemoryBrief',
-      ).enabled(),
     review: memoryReview,
     sessionProject: memorySessionProject,
     sessionAllowsRead: (owner, id) =>
@@ -15185,7 +15181,7 @@ export function configureRuntimeRoutes(
     next: () => Promise<void>,
   ) => {
     if (!memoryEnabled() && isMemoryRootId(c.req.param('rootId')))
-      return c.json(MEMORY_UNAVAILABLE, 404);
+      return c.json(MEMORY_PREVIEW_DISABLED, 404);
     await next();
   };
   context.app.use('/api/knowledge/roots/:rootId', memoryRootPreviewGuard);
@@ -16563,26 +16559,6 @@ export function configureRuntimeRoutes(
   });
   roomMentionNotifications = notificationService;
   projectScheduler = schedulerService;
-  // Orbit graduated on 2026-12-21: a home that had its preview saved off
-  // pauses each enabled routine once, before any routine may run.
-  void settleRetiredPreviewChoice(
-    context.configLoader.getProjectHomeDir(),
-    STANDING_AGENT_PREVIEW,
-    'graduated',
-    async (saved) => {
-      if (saved === false)
-        await standingAgents.pauseRoutinesForRetiredPreview();
-    },
-  ).then(
-    () => {
-      orbitRoutinesHeld = false;
-    },
-    (error: unknown) =>
-      context.logger.warn(
-        'Orbit routines stay held: the retired preview choice could not be settled.',
-        { error },
-      ),
-  );
   automationActions = runtimeAutomationActions;
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);
@@ -16959,6 +16935,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/orchestration/standing-agents',
     createStandingAgentRoutes({
+      preview: standingAgentsPreview,
       service: isHostedTenantExecutionRequired() ? undefined : standingAgents,
       person: (c) =>
         isCurrentConversationPerson(c) ? agentSchedule.person(c) : undefined,

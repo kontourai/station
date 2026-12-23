@@ -160,7 +160,7 @@ On a phone: As the previous screen.
 | Project brief, memory and models | Turn on by default | Only the Brief graduates, as "Instructions for agents" under Project settings › General. Memory stays hidden, and "Models and effort" is removed as a section. |
 | Project schedules (inside Automations) | Hide for the first release | Owned by Projects. Stays off and hidden for the first release. Automations already supports editing and deleting these jobs. The form has no project picker, and failed runs have no Task link. |
 | Coordinator chat | Keep | Stays visible. Sub-options: project supervision, and Coordinator in #general (owned by Projects). The working picture graduated into it on 2026-12-18. |
-| Private memory | Graduated 2026-12-21 | Owner decision. Offered on personal Stations; hosted Stations do not offer it. |
+| Private memory | Keep | Stays visible, with its cost stated. Stays a Feature Preview (owner decision, 2026-12-23) until erasure works in Release 06. |
 | Pull request agent feedback | Setting, off by default | Became the `pullRequestAgentFeedback` setting in Agent runs on 2026-12-21 by owner decision (@briananderson1222), with Pull request head review and Settle when merged. A saved preview choice of on carries over. |
 | Cloud coding agents (Remote task engines) | Graduated 2026-12-21 | Owner decision. Each connection still needs its own acknowledgement and token. |
 | GitHub Copilot engine | Graduated 2026-12-21 | Owner decision. Offered on personal Stations; hosted runtimes refuse it. |
@@ -180,7 +180,7 @@ On a phone: As the previous screen.
 | Station orchestration instructions | Graduated in #5703 | The Tools tab on each Agent has the switch. The first turn shows the instructions Station prepared. The retired `station-orchestration-instructions` ID is reserved. |
 | Codex browser and device tools | Setting, off by default | Retired 2026-12-21 by owner decision into `codexBoundTools` under Agent runs. A saved preview choice of on carries over. |
 | Codex tool families | Graduated 2026-12-21 | Owner decision. The Codex version check still decides admission. |
-| Learning lifecycle review | Graduated 2026-12-21 | Owner decision. Personal macOS and Linux hosts; owner review still gates activation. |
+| Learning lifecycle review | Hide for the first release | Developer-only. Stays a Feature Preview (owner decision, 2026-12-23); Release 06 turns it into Project memory. |
 | Paired Station chats | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Workload budget settings | Developer tools | Owners edit budgets in Host options with Developer tools on. No separate preview switch. |
 | Third-party history | Setting, off by default | Graduated 2026-12-18 by owner decision (@briananderson1222). Host options has one switch plus a consent for each engine. A saved preview choice of on carries over. |

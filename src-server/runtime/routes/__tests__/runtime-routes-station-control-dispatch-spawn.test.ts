@@ -761,6 +761,8 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     );
     closers.push(() => result.projectRoomRuntime.close());
     await result.kitLifecycleReady;
+    if (options.privateMemories && !options.hosted)
+      await featurePreviews.setEnabled('private-memory', true);
     let resolvePort!: (port: number) => void;
     const listening = new Promise<number>((resolve) => {
       resolvePort = resolve;
@@ -1037,6 +1039,9 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       memoryOwner: ownerId,
       hosted: true,
     });
+    expect(
+      featurePreviews.list().some(({ id }) => id === 'private-memory'),
+    ).toBe(false);
     const request = DISPATCH['POST /chat']();
     const response = await post(
       base,
@@ -1206,6 +1211,9 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       expect(result.status, body).toBe(200);
       expect(observed.has(label), body).toBe(true);
     };
+    await featurePreviews.setEnabled('private-memory', false);
+    await chat('pitfall-owner', 'preview-off');
+    await featurePreviews.setEnabled('private-memory', true);
     await chat('pitfall-owner', 'first-match');
     await chat('pitfall-owner', 'repeat');
     await chat('pitfall-stranger', 'other-owner');

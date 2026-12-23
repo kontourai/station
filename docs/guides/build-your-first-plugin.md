@@ -260,8 +260,9 @@ the authenticated server API's source and filesystem admission.
    the Station that received the package. A desktop app can be connected to
    another machine. Look for your app in **Apps › Library** there.
 2. For a Project pane, open a Project and choose **Add pane**. For a standalone
-   pane, open the app in **Apps › Library** and choose **What it adds → Add to
-   my apps**. Open the new sidebar entry.
+   pane, enable **Plugin apps** under **Settings → Advanced → Feature previews**
+   if needed. In **Apps › Library**, open the app and choose **What it adds →
+   Add to my apps**. Open the new sidebar entry.
 3. If extensions are off, choose **Review and enable** in the pane or in
    **Apps › Discover**. Check the Station and origin together. This choice
    covers every extension from that Station on this device. Leave the decision

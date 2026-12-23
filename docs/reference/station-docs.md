@@ -629,7 +629,8 @@ INSTALL IS A PERSON'S DECISION. Agents must not install plugins, and `install_pl
 VERIFY THE SCREEN. Give the person the expected Station name and one safe,
 recognizable result to check with sample data. Check the Station menu before
 opening Apps › Library. Project panes open through Add pane. For a standalone
-pane, choose What it adds → Add to my apps, then open the sidebar entry. If extensions are off, the person can
+pane with the Plugin apps preview enabled, choose What it adds → Add to my
+apps, then open the sidebar entry. If extensions are off, the person can
 choose Review and enable in the pane or Apps › Discover. Explain that this
 trusts every extension from that Station on this device. Leave that choice
 to the person. If multiple apps fail together, check the host version and

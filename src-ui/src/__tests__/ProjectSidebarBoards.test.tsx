@@ -78,6 +78,8 @@ const {
    */
   appMenu: {
     previewOn: false,
+    /** The `apps-library` preview, toggled live with `sdk.notify()`. */
+    libraryOn: false,
     orderCapable: true as boolean | null,
     plugins: [] as Array<{ name: string; layout?: { slug: string } }>,
     reorders: [] as string[][],
@@ -245,7 +247,10 @@ vi.mock('@kontourai/station-sdk', () => {
     useProjectLayoutsQuery: () => ({ data: [] }),
     useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
     useFeaturePreviewsQuery: () => ({
-      data: [{ id: 'pane-apps', enabled: appMenu.previewOn }],
+      data: [
+        { id: 'pane-apps', enabled: appMenu.previewOn },
+        { id: 'apps-library', enabled: appMenu.libraryOn },
+      ],
     }),
     usePersonalAppOrderCapability: () => ({ data: appMenu.orderCapable }),
     usePluginsQuery: () => ({ data: appMenu.plugins }),
@@ -462,6 +467,7 @@ beforeEach(() => {
   // Observed while fault-injecting that case, not hypothesised.
   deviceSettingsStore.reset('projectSidebarCollapsed');
   appMenu.previewOn = false;
+  appMenu.libraryOn = false;
   appMenu.orderCapable = true;
   appMenu.plugins = [];
   appMenu.reorders.length = 0;
@@ -1777,5 +1783,43 @@ describe('an app row menu, with Plugin apps on (#5463)', () => {
     expect(appRows()).toContain('Delete');
     expect(appRows()).not.toContain('Remove…');
     expect(appRows()).not.toContain('Open beside chat');
+  });
+});
+
+describe('Your apps follows the Apps library preview', () => {
+  async function setLibrary(on: boolean) {
+    appMenu.libraryOn = on;
+    await act(async () => {
+      sdk.notify();
+      await vi.dynamicImportSettled();
+    });
+  }
+
+  test('off, on and off again shows the launcher only while on and never reopens it unasked', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    await renderSidebar(<ProjectSidebar />);
+    expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
+
+    await setLibrary(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Your apps' }));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    const library = await screen.findByRole('dialog', { name: 'Apps' });
+    expect(
+      within(library).getByRole('button', { name: /^Daily brief/ }),
+    ).toBeTruthy();
+
+    // Turning the preview off closes the open launcher and removes its entry.
+    await setLibrary(false);
+    expect(screen.queryByRole('dialog', { name: 'Apps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
+    // The Board itself stays in the ordinary Apps list.
+    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+
+    // Turning it back on offers the entry again without reopening the launcher.
+    await setLibrary(true);
+    expect(screen.getByRole('button', { name: 'Your apps' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Apps' })).toBeNull();
   });
 });

@@ -295,7 +295,6 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'fleet-consumer-probes': 'station',
   'storage-size-samples': 'station',
   'plugin-tool-gateway': 'station',
-  'private-memory-brief': 'station',
   'default-skill-registries': 'station',
   'workspace-checkpoints': 'station',
   'usage-limit-auto-resume': 'station',

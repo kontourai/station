@@ -14,14 +14,16 @@ import { createPersonalLayoutRoutes } from '../personal-layouts.js';
 
 const makeTempDir = trackTempDirs();
 
-function harness(options: { home?: string } = {}) {
+function harness(options: { previewOn?: boolean; home?: string } = {}) {
   const home = options.home ?? makeTempDir('station-app-order-');
+  let preview = options.previewOn ?? true;
   let nextId = 0;
   const routes = (who: string) =>
     createPersonalLayoutRoutes(ownedLayoutStore(new FileStorageAdapter(home)), {
       resolvePrincipal: () => humanPrincipal('test', who, who),
       listAgents: async () => [],
       newId: () => `board-${who}-${++nextId}`,
+      paneAppsEnabled: () => preview,
     });
   const app = routes('alice');
   const json = (body: unknown) => ({
@@ -33,6 +35,9 @@ function harness(options: { home?: string } = {}) {
     home,
     app,
     routes,
+    setPreview: (on: boolean) => {
+      preview = on;
+    },
     create: async (slug: string, target = app) =>
       (await target.request('/layouts', json({ slug, name: slug }))).status,
     reorder: (slugs: unknown, target = app) =>
@@ -114,6 +119,20 @@ describe('POST /layouts/reorder', () => {
     expect(await list(bob)).toEqual(['alpha', 'bravo']);
     // Bob cannot order Alice's apps into his list either.
     expect((await reorder(['charlie'], bob)).status).toBe(400);
+  });
+
+  test('answers the typed preview refusal while Plugin apps is off, and writes nothing', async () => {
+    const { create, reorder, list, setPreview } = harness({ previewOn: false });
+    await create('alpha');
+    await create('bravo');
+    const off = await reorder(['bravo', 'alpha']);
+    expect(off.status).toBe(404);
+    expect(await off.json()).toMatchObject({
+      code: 'feature_preview_disabled',
+    });
+    expect(await list()).toEqual(['alpha', 'bravo']);
+    setPreview(true);
+    expect((await reorder(['bravo', 'alpha'])).status).toBe(200);
   });
 
   test('refuses a body with other fields', async () => {

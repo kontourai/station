@@ -163,12 +163,6 @@ const GRADUATED_PREVIEWS: readonly {
       'Now part of Station, so it stays on. Connect local MCP apps to chats from Station → Devices.',
   },
   {
-    id: 'apps-library',
-    label: 'Apps library',
-    description:
-      'Now part of Station, so it stays on. Browse and personalize your Boards from Your apps.',
-  },
-  {
     id: 'hidden-warnings',
     label: 'Hide warnings until they change',
     description:
@@ -522,16 +516,6 @@ export function createFeaturePreviewRoutes(
             label: 'Workload budget settings',
             description:
               'Now part of Host options. This switch can no longer be changed.',
-            enabled: true,
-            graduated: true,
-          },
-          // Graduated 2026-12-21. Clients show private memory controls only
-          // while this entry reads as on; hosted Stations do not offer it.
-          {
-            id: 'private-memory',
-            label: 'Private memory',
-            description:
-              'Now part of Your knowledge and chat start options. This switch can no longer be changed.',
             enabled: true,
             graduated: true,
           },

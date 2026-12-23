@@ -145,36 +145,6 @@ describe.each(defaultOff)(
   },
 );
 
-describe('Private memory keeps a saved "off" out of new chats', () => {
-  const brief = (configLoader: ConfigLoader) =>
-    booleanSettingSwitch(configLoader, 'privateMemoryBrief').enabled();
-
-  test('a new home, or a saved "on", sends the brief and writes nothing', async () => {
-    for (const saved of [{}, { 'private-memory': true }] as Record<
-      string,
-      boolean
-    >[]) {
-      const { dir, configLoader } = await home(saved);
-      await lift(dir, configLoader);
-      expect(stored(dir)).toEqual({});
-      expect(brief(configLoader)).toBe(true);
-    }
-  });
-
-  test('a saved "off" turns the brief off once; the owner can turn it on, and Reset sends it again', async () => {
-    const { dir, configLoader } = await home({ 'private-memory': false });
-    expect((await lift(dir, configLoader))['private-memory']).toBe('lifted');
-    expect(stored(dir).privateMemoryBrief).toBe(false);
-    expect(brief(configLoader)).toBe(false);
-    await configLoader.updateAppConfig({ privateMemoryBrief: true });
-    await lift(dir, configLoader);
-    expect(brief(configLoader)).toBe(true);
-    await reset(configLoader, 'privateMemoryBrief');
-    await lift(dir, configLoader);
-    expect(brief(configLoader)).toBe(true);
-  });
-});
-
 describe('one lift over the whole table', () => {
   test('a saved "off" for an absorbed preview holds the setting off, and marks both', async () => {
     const { dir, configLoader } = await home({
@@ -209,15 +179,10 @@ describe('one lift over the whole table', () => {
   test("an operator's own value is never replaced", async () => {
     const { dir, configLoader } = await home({
       'project-schedules': true,
-      'private-memory': false,
     });
-    await configLoader.updateAppConfig({
-      projectSchedules: false,
-      privateMemoryBrief: true,
-    });
+    await configLoader.updateAppConfig({ projectSchedules: false });
     await lift(dir, configLoader);
     expect(stored(dir).projectSchedules).toBe(false);
-    expect(stored(dir).privateMemoryBrief).toBe(true);
   });
 
   test('one entry that fails is reported, and the rest still run', async () => {
@@ -399,7 +364,7 @@ describe('BooleanSettingSwitch', () => {
     expect(repairs.generation()).not.toBe(admitted);
   });
 
-  test('a config that cannot be read selects off, even for a default-on setting', () => {
+  test('a config that cannot be read selects off', () => {
     const unreadable = {
       readAppConfigSync: () => {
         throw new Error('unreadable');
@@ -407,9 +372,6 @@ describe('BooleanSettingSwitch', () => {
     };
     expect(
       booleanSettingSwitch(unreadable, 'githubAutomationTasks').enabled(),
-    ).toBe(false);
-    expect(
-      booleanSettingSwitch(unreadable, 'privateMemoryBrief').enabled(),
     ).toBe(false);
   });
 });

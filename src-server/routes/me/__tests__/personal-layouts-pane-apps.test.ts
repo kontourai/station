@@ -56,6 +56,7 @@ function writePlugin(home: string, name: string, panes: unknown[]) {
 
 function harness(
   options: {
+    previewOn?: boolean;
     canSeePlugin?: (pluginId: string) => boolean;
     panes?: unknown[];
   } = {},
@@ -63,6 +64,7 @@ function harness(
   const home = makeTempDir('station-pane-apps-');
   writePlugin(home, PLUGIN, options.panes ?? [pane()]);
   const catalog = new DistributionProfileService(home, undefined, undefined);
+  let preview = options.previewOn ?? true;
   let nextId = 0;
   const app = createPersonalLayoutRoutes(
     ownedLayoutStore(new FileStorageAdapter(home)),
@@ -71,6 +73,7 @@ function harness(
       listAgents: async () => [],
       newId: () => `board-${++nextId}`,
       listPluginPanes: () => catalog.listPluginWorkspacePaneContributions(),
+      paneAppsEnabled: () => preview,
       ...(options.canSeePlugin
         ? {
             canSeePlugin: (_c: unknown, id: string) =>
@@ -98,6 +101,9 @@ function harness(
     home,
     add,
     list,
+    setPreview: (on: boolean) => {
+      preview = on;
+    },
   };
 }
 
@@ -224,6 +230,21 @@ describe('POST /layouts/from-plugin-pane', () => {
     expect((await add({ plugin: PLUGIN, paneId: 'pane:other' })).status).toBe(
       404,
     );
+  });
+
+  test('refuses with the typed preview answer while Plugin apps is off, and writes nothing', async () => {
+    const { add, list, setPreview } = harness({ previewOn: false });
+    const response = await add();
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      code: 'feature_preview_disabled',
+      previewId: 'pane-apps',
+    });
+    expect(await list()).toEqual([]);
+    // The choice is read per request, not at composition.
+    setPreview(true);
+    expect((await add()).status).toBe(201);
   });
 
   test('refuses a body with fields it does not take', async () => {
@@ -437,6 +458,24 @@ describe('the app Boards removing a plugin takes away', () => {
     expect(((await again.json()) as { data: LayoutConfig }).data.slug).toBe(
       'drops',
     );
+  });
+
+  test('both answer the typed preview refusal while Plugin apps is off, and remove nothing', async () => {
+    const { add, app, list, setPreview } = harness();
+    await add();
+    setPreview(false);
+    const read = await app.request(
+      `/layouts/from-plugin-pane/boards?plugin=${PLUGIN}`,
+    );
+    const removal = await removeApps(app, ['drops']);
+    for (const response of [read, removal]) {
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'pane-apps',
+      });
+    }
+    expect(await list()).toHaveLength(1);
   });
 
   test('a Board named from-plugin-pane is still readable', async () => {

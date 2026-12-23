@@ -128,6 +128,14 @@ export class FeaturePreviewRegistry {
       description:
         'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
     });
+    // UI-only: the client shows the Apps library while this reads on. It
+    // stays a preview until Release 14's single Apps page replaces it.
+    this.rememberConsumer({
+      id: 'apps-library',
+      label: 'Apps library',
+      description:
+        'Browse, search and personalize your Boards in an app launcher.',
+    });
     this.state = featurePreviewStateStore(homeDir);
   }
 

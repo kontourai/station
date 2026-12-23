@@ -466,11 +466,6 @@
       "default": false,
       "description": "Record database sizes once a day for the storage report's growth figures. Default off. Replaced the storage-report Feature Preview's daily sampler."
     },
-    "privateMemoryBrief": {
-      "type": "boolean",
-      "default": true,
-      "description": "New chats on a personal Station start with a brief of the Private memory the owner confirmed, which goes to the model provider. Default on. A home that had the private-memory Feature Preview saved off starts with this off."
-    },
     "stationDefaultTools": {
       "type": "boolean",
       "default": false,
