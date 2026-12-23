@@ -19,10 +19,16 @@ export function ToolCallOutcomeStrip({
   items,
   partial,
   onOpen,
+  onOpenOutcome,
 }: {
   items: readonly SessionInventoryV2Row[];
   partial: boolean;
   onOpen?: () => void;
+  /** Opens the calls with one outcome, as ChatWork's chips did. */
+  onOpenOutcome?: (
+    outcome: (typeof outcomes)[number]['id'],
+    label: string,
+  ) => void;
 }) {
   const results = items.flatMap((row) =>
     row.kind === 'thread-tool-result' ? [row.terminalStatus] : [],
@@ -44,15 +50,26 @@ export function ToolCallOutcomeStrip({
         )}
       </h4>
       <div className="chat-details-work__chips">
-        {outcomes.map(({ id, label: outcome, tone }) => (
-          <StatusChip tone={tone} key={id}>
-            {outcome}{' '}
-            <OutcomeCount
-              value={results.filter((result) => result === id).length}
-              partial={partial}
-            />
-          </StatusChip>
-        ))}
+        {outcomes.map(({ id, label: outcome, tone }) => {
+          const value = results.filter((result) => result === id).length;
+          return onOpenOutcome && value > 0 ? (
+            <Button
+              key={id}
+              size="sm"
+              variant="ghost"
+              data-outcome={id}
+              onClick={() => onOpenOutcome(id, outcome)}
+            >
+              <StatusChip tone={tone}>
+                {outcome} <OutcomeCount value={value} partial={partial} />
+              </StatusChip>
+            </Button>
+          ) : (
+            <StatusChip tone={tone} key={id}>
+              {outcome} <OutcomeCount value={value} partial={partial} />
+            </StatusChip>
+          );
+        })}
       </div>
     </section>
   );

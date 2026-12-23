@@ -9,6 +9,7 @@ import type {
   AnySessionInventoryGroupPage,
   SessionInventoryScope,
   SessionInventoryV2GroupId,
+  SessionInventoryV2Row,
 } from '@kontourai/station-contracts/session-inventory';
 import type { StationBasisProjection } from '@kontourai/station-contracts/task-basis';
 import type { TurnChangedFile } from '@kontourai/station-contracts/turn-changed-files';
@@ -54,6 +55,21 @@ const fileLetters = {
   deleted: 'D',
   renamed: 'R',
 } satisfies Record<TurnChangedFile['status'], string>;
+
+/**
+ * A narrower view of one inventory group, as ChatWork offered: one tool-call
+ * outcome, the files sent with messages, or the plan snapshots.
+ */
+type WorkFilter = {
+  label: string;
+  keep: (row: SessionInventoryV2Row) => boolean;
+};
+
+const isAttachment = (row: SessionInventoryV2Row) =>
+  row.kind === 'thread-authored-input' &&
+  (row.inputKind === 'attachment' || row.attachmentDescriptors.length > 0);
+const isPlan = (row: SessionInventoryV2Row) =>
+  row.kind === 'station-plan-snapshot';
 
 function ChangedFiles({
   messages,
@@ -410,6 +426,17 @@ export function ChatDetailsWork({
 }) {
   const transcript = readTranscript?.();
   const messages = transcript?.messages ?? liveMessages;
+  // Each execution this chat handed off from, oldest first: its outputs are
+  // read only once its disclosure opens.
+  const earlierSessions = [
+    ...new Set(
+      messages.flatMap((message) =>
+        message.sessionId && message.sessionId !== sessionId
+          ? [message.sessionId]
+          : [],
+      ),
+    ),
+  ];
   const answers = useMemo(
     () => messages.filter((message) => message.answerEligible).reverse(),
     [messages],
@@ -421,6 +448,11 @@ export function ChatDetailsWork({
     answer ? 'answer' : 'whole',
   );
   const [list, setList] = useState<SessionInventoryV2GroupId>();
+  const [filter, setFilter] = useState<WorkFilter>();
+  const openList = (id: SessionInventoryV2GroupId, narrowed?: WorkFilter) => {
+    setFilter(narrowed);
+    setList(id);
+  };
   const [recordOpen, setRecordOpen] = useState(false);
   const [usedOpen, setUsedOpen] = useState(false);
   const recordId = useId();
@@ -539,7 +571,14 @@ export function ChatDetailsWork({
       partial={
         execution.count?.kind === 'at-least' || Boolean(execution.continuation)
       }
-      onOpen={() => setList('execution')}
+      onOpen={() => openList('execution')}
+      onOpenOutcome={(id, label) =>
+        openList('execution', {
+          label,
+          keep: (row) =>
+            row.kind === 'thread-tool-result' && row.terminalStatus === id,
+        })
+      }
     />
   );
 
@@ -554,8 +593,12 @@ export function ChatDetailsWork({
         ])}
         projection={projection}
         initial={{ scope, groupId: list }}
+        filter={filter}
         requestScope={authority}
-        onBack={() => setList(undefined)}
+        onBack={() => {
+          setFilter(undefined);
+          setList(undefined);
+        }}
         onCloseDetails={onCloseDetails}
       />
     );
@@ -685,12 +728,12 @@ export function ChatDetailsWork({
             </>
           )}
           {group('inputs')?.items.length ? (
-            <Button variant="ghost" onClick={() => setList('inputs')}>
+            <Button variant="ghost" onClick={() => openList('inputs')}>
               Messages
             </Button>
           ) : null}
           {group('sources')?.items.length ? (
-            <Button variant="ghost" onClick={() => setList('sources')}>
+            <Button variant="ghost" onClick={() => openList('sources')}>
               Sources
             </Button>
           ) : null}
@@ -767,6 +810,16 @@ export function ChatDetailsWork({
               ) : (
                 <Empty variant="compact" label="Nothing produced yet" />
               )}
+              {canRead &&
+                authority &&
+                earlierSessions.map((earlier, index) => (
+                  <EarlierProduced
+                    key={earlier}
+                    number={index + 1}
+                    sessionId={earlier}
+                    requestScope={authority}
+                  />
+                ))}
             </section>
           )}
           {files}
@@ -782,7 +835,7 @@ export function ChatDetailsWork({
                       key={id}
                       size="sm"
                       variant="secondary"
-                      onClick={() => setList(id)}
+                      onClick={() => openList(id)}
                     >
                       {id === 'inputs' ? 'Messages' : entry.label} {entry.count}
                     </Button>
@@ -790,6 +843,32 @@ export function ChatDetailsWork({
                 );
               },
             )}
+            {(
+              [
+                ['inputs', 'Files sent', isAttachment],
+                ['execution', 'Plans', isPlan],
+              ] as const
+            ).map(([id, label, keep]) => {
+              const raw = rawGroup(id);
+              const rows = raw?.items.filter(keep) ?? [];
+              // The preview holds two rows a group; with more to page in,
+              // the chip stays and its list pages the rest.
+              const partial =
+                raw?.count?.kind === 'at-least' || Boolean(raw?.continuation);
+              if (!rows.length && !(partial && raw?.state === 'available'))
+                return null;
+              return (
+                <Button
+                  key={label}
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => openList(id, { label, keep })}
+                >
+                  {label} {rows.length}
+                  {partial ? '+' : ''}
+                </Button>
+              );
+            })}
           </div>
         </>
       )}
@@ -813,12 +892,14 @@ export function ChatDetailsWork({
 function WorkGroupList({
   projection,
   initial,
+  filter,
   requestScope,
   onBack,
   onCloseDetails,
 }: {
   projection: NonNullable<ReturnType<typeof useSessionInventoryQuery>['data']>;
   initial: SessionInventorySelection;
+  filter?: WorkFilter;
   requestScope: ApiRequestScope;
   onBack: () => void;
   onCloseDetails?: () => void;
@@ -848,8 +929,23 @@ function WorkGroupList({
     [...pages.values()],
     selection.scope,
   );
+  const source = merged ?? projection;
   const model = buildSessionInventoryViewModel(
-    merged ?? projection,
+    filter
+      ? ({
+          ...source,
+          groups: source.groups.map((group) =>
+            group.id === selection.groupId
+              ? {
+                  ...group,
+                  items: group.items.filter((row) =>
+                    filter.keep(row as SessionInventoryV2Row),
+                  ),
+                }
+              : group,
+          ),
+        } as typeof source)
+      : source,
     selection,
     'full',
   );
@@ -858,6 +954,7 @@ function WorkGroupList({
       <Button variant="ghost" onClick={onBack}>
         ‹ Work
       </Button>
+      {filter && <h4>{filter.label}</h4>}
       <SessionInventory
         titleOwner="group"
         focusGroupToken={0}
@@ -903,6 +1000,72 @@ function Asked({ content }: { content: string }) {
       >
         {expanded ? 'Show less' : 'Show all'}
       </Button>
+    </div>
+  );
+}
+
+/**
+ * The outputs of an execution this chat handed off from, read only when
+ * opened, with the same scope checks as the chat's own.
+ */
+function EarlierProduced({
+  number,
+  sessionId,
+  requestScope,
+}: {
+  number: number;
+  sessionId: string;
+  requestScope: ApiRequestScope;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const inventory = useSessionInventoryQuery(
+    { kind: 'whole-session', sessionId },
+    { enabled: open, requestScope },
+  );
+  const outputs =
+    inventory.data?.groups.find((group) => group.id === 'outputs')?.items ?? [];
+  return (
+    <div>
+      <DisclosureToggle
+        expanded={open}
+        onToggle={() => setOpen(!open)}
+        controls={id}
+      >
+        Before handoff {number}
+      </DisclosureToggle>
+      {open && (
+        <div id={id}>
+          {inventory.isLoading ? (
+            <SkeletonBlock label="Loading earlier outputs" />
+          ) : inventory.isError ? (
+            <ErrorState
+              variant="compact"
+              title="Couldn’t read the earlier outputs"
+              action={
+                <Button onClick={() => void inventory.refetch()}>Retry</Button>
+              }
+            />
+          ) : outputs.length ? (
+            <ul className="chat-details-work__list">
+              {outputs.map((row) => (
+                <li key={row.key}>
+                  <bdi>
+                    {row.kind === 'station-session-output'
+                      ? row.output.label
+                      : row.key}
+                  </bdi>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty
+              variant="compact"
+              label="Nothing produced before this handoff"
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
