@@ -206,7 +206,7 @@ describe('Notifications inbox: a paired-Station item offers no local reply', () 
     renderPage();
     const local = row('attention-item', 'Local task needs input');
     expect(
-      within(local).getByText('Open the session to continue.'),
+      within(local).getByText('Open the session to answer this request.'),
     ).toBeTruthy();
     expect(
       within(local)

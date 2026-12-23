@@ -18,9 +18,14 @@ export function ComposerStopButton({
     <button
       ref={buttonRef}
       type="button"
-      onClick={onCancel}
+      onClick={() => {
+        if (!stopPending) onCancel();
+      }}
       tabIndex={0}
-      disabled={stopPending || disabled}
+      // Not `disabled` while it stops: that would drop keyboard focus before
+      // the message box can take it.
+      disabled={disabled}
+      aria-disabled={stopPending || undefined}
       aria-busy={stopPending || undefined}
       className="send-button chat-input__stop-btn"
       aria-label={

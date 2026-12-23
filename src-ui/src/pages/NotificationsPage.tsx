@@ -44,6 +44,7 @@ import {
   readFailureRetryable,
   SkeletonList,
 } from '../components/state';
+import { AttachedNotice } from '../components/state/AttachedNotice';
 import { Tabs, tabElementId, tabPanelElementId } from '../components/Tabs';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useProjects } from '../contexts/ProjectsContext';
@@ -115,6 +116,7 @@ export function NotificationsPage() {
   const workMap = flags.has('work-follow-up');
   const current = inbox.authority?.isCurrent();
   const snooze = useInboxSnooze();
+  const [retries, setRetries] = useState(0);
   const completion = useInboxUpdateCompletion(inbox);
   const [params, setParams] = useState(
     () => new URLSearchParams(window.location.search),
@@ -282,6 +284,9 @@ export function NotificationsPage() {
   const hasSnoozed = snoozedItems.length > 0 || snoozedNotifications.length > 0;
   const empty =
     pending.length === 0 && (activeTab !== 'all' || updates.length === 0);
+  // Rows already read stay on screen when the next read fails.
+  const showsRows =
+    pending.length > 0 || (activeTab === 'all' && updates.length > 0);
   const showEmpty =
     empty &&
     (activeTab === 'all' ? allReady : attentionReady) &&
@@ -449,6 +454,30 @@ export function NotificationsPage() {
             />
           </label>
         </div>
+        {/* Over the gap below the filters: the rows already here stay put. */}
+        <AttachedNotice
+          place="over"
+          notice={
+            error && showsRows
+              ? {
+                  tone: 'warning',
+                  text: "Can't reach Station. This list may be out of date.",
+                  ...(readFailureRetryable(error)
+                    ? {
+                        action: {
+                          label: 'Retry',
+                          onClick: () => {
+                            setRetries((count) => count + 1);
+                            void inbox.retry();
+                          },
+                        },
+                      }
+                    : {}),
+                  ...(retries > 0 ? { attempt: retries } : {}),
+                }
+              : null
+          }
+        />
       </div>
       <div
         className="notifications-page__panel"
@@ -476,7 +505,7 @@ export function NotificationsPage() {
           <SkeletonList label="Loading inbox" count={4} />
         ) : (
           <>
-            {error && (
+            {error && !showsRows && (
               <ErrorState
                 title="Couldn't load the inbox"
                 description={describeReadFailureDetail(error)}
@@ -625,13 +654,13 @@ function SnoozedSection({
               className="notifications-page__snoozed-row"
               tabIndex={key === focusedInstanceKey ? -1 : undefined}
             >
-              <InboxMarkTile mark={attentionKindMark(item.kind)} />
+              <InboxMarkTile mark={attentionKindMark(item)} />
               <div className="notifications-page__snoozed-text">
                 <span className="notifications-page__snoozed-title">
                   {item.title}
                 </span>
                 <span className="notifications-page__snoozed-when">
-                  {attentionKindLabel(item.kind)} · back{' '}
+                  {attentionKindLabel(item)} · back{' '}
                   {formatSnoozeUntil(item.snoozedUntil ?? '')}
                 </span>
               </div>
@@ -680,6 +709,7 @@ function RecentAppMessages({
   const messages = history.filter(
     (item) =>
       (item.dismissed || !item.undo) &&
+      !item.unlisted &&
       (includeActivity
         ? item.type !== 'tool-approval'
         : ['info', 'success', 'warning', 'error'].includes(
