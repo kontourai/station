@@ -1,0 +1,7 @@
+{
+  "revision": "f362e202ebf54d3b8c3b8ccccf53c3eb09448ea3",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Added library creation to the Files tab description after tracing Create library to ProjectKnowledgeSources. The generated topics change only for the reviewed Knowledge and concept guide edits; topic IDs, version and digest claims are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

@@ -109,8 +109,8 @@ limits. Preparing it does not execute work or replace an existing draft.
 
 Open the Project’s **Files** tab. Under **Folder and repositories**, check the
 project folder, manage repositories and connections, review learning, and
-inspect any enabled S3 prefixes. Use **Knowledge libraries** to register or
-attach a library and import documents. Use **Knowledge** for document
+inspect any enabled S3 prefixes. Use **Knowledge libraries** to create,
+register or attach a library and import documents. Use **Knowledge** for document
 categories and project rules.
 
 Repositories appear as provider and owner/repository links. Used for new chats names the selected repository; checkout details name the owning Station beside local paths. Source and Station access can show bounded operator-only GitHub CLI observations with the Repository sign-in details preview enabled. CLI sign-in and scopes do not prove repository permissions. Source registration does not grant execution or expose connector credentials. Project Knowledge registrations bind to the durable Project ID; an older unbound registration needs explicit operator attachment. Experimental S3 sources remain disabled by default pending AWS acceptance. See the [Knowledge guide](../guides/knowledge.md) and [Project membership](../design/project-membership.md).
