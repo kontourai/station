@@ -23,8 +23,9 @@ import {
   observeGalleryRequests,
 } from '../../tests/helpers/gallery-document-tracker';
 import {
-  cleanUpWithoutApp,
+  createScreenCleanup,
   leaveForEmptyPage,
+  runCleanups,
 } from '../../tests/helpers/gallery-leave-page';
 import {
   captureScreens,
@@ -271,6 +272,7 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
       viewport: { width: 800, height: 600 },
     });
     const page = await context.newPage();
+    const cleanUp = await createScreenCleanup(page, origin);
     const documents = createDocumentTracker();
     const failedRequests = createFailedRequestLog(origin, documents);
     const stopObserving = observeGalleryRequests(page, {
@@ -318,7 +320,7 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
               await page.evaluate(
                 "window.dispatchEvent(new Event('gallery-leave'))",
               );
-              await cleanUpWithoutApp(page, screen.name, async () => {
+              await cleanUp(screen.name, async () => {
                 await options.cleanedUp?.(page, screen.name);
               });
             },
@@ -529,6 +531,48 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
     expect(results.get('next')?.final.ok).toBe(true);
     // Not one step waited out its timeout.
     expect(performance.now() - started).toBeLessThan(15_000);
+  });
+
+  it('runs every cleanup step and puts stored values back when one fails', async () => {
+    const seen: unknown[] = [];
+    const ran: string[] = [];
+    const { results } = await capture(
+      [
+        { name: 'broken first', mode: 'lazy' },
+        { name: 'before', mode: 'lazy' },
+        { name: 'broken', mode: 'lazy' },
+        { name: 'after', mode: 'lazy' },
+      ],
+      async (page, screen) => {
+        seen.push([screen, await page.evaluate("localStorage.getItem('map')")]);
+        if (screen.startsWith('broken'))
+          await page.evaluate("localStorage.setItem('map', 'collapsed')");
+      },
+      {
+        cleanedUp: async (page, screen) => {
+          if (screen === 'before')
+            await page.evaluate("localStorage.setItem('map', 'open')");
+          if (!screen.startsWith('broken')) return;
+          await runCleanups([
+            () => page.getByRole('button', { name: 'Expand' }).click(),
+            async () => {
+              ran.push(screen);
+            },
+          ]);
+        },
+      },
+    );
+    expect(results.get('broken')?.errorLines[0]).toContain(
+      'The cleanup of Gallery screen "broken" used locator.click()',
+    );
+    expect(ran).toEqual(['broken first', 'broken']);
+    expect(seen).toEqual([
+      ['broken first', null],
+      ['before', null],
+      ['broken', 'open'],
+      ['after', 'open'],
+    ]);
+    expect(results.get('after')?.final.ok).toBe(true);
   });
 
   it("does not count the outgoing page's history change as the next document", async () => {

@@ -257,7 +257,9 @@ const passed: Outcome = {
   controlsAfterPhoto: { changed: false, added: [], removed: [], omitted: 0 },
   controlMovement: { compared: 0, moved: 0, largest: null },
 };
-const surfaceFailure = (failedRequests: FailedRequestRecord[]): Outcome => ({
+const surfaceFailure = (
+  failedRequests: FailedRequestRecord[],
+): Extract<Outcome, { ok: false }> => ({
   ok: false,
   message: 'identity',
   appError: {

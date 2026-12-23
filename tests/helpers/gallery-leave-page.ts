@@ -81,7 +81,7 @@ const INPUT_ACTIONS = [
  * API requests, `page.evaluate` on stored values and media emulation still
  * work.
  */
-export async function cleanUpWithoutApp(
+async function withoutApp(
   page: Page,
   screen: string,
   cleanup: () => Promise<void>,
@@ -121,4 +121,58 @@ export async function cleanUpWithoutApp(
   } finally {
     for (const undo of restore) undo();
   }
+}
+
+/**
+ * Runs every step of a cleanup, whatever an earlier one did, and then fails
+ * with what went wrong. A skipped step would leave its Project, route or
+ * setting behind for the screens after it.
+ */
+export async function runCleanups(
+  steps: readonly (() => Promise<unknown>)[],
+): Promise<void> {
+  const failures: string[] = [];
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (failures.length > 0) throw new Error(failures.join('\n'));
+}
+
+/** Source text: the scripts lane that tests this has no DOM lib. */
+const READ_STORAGE =
+  'JSON.stringify([localStorage, sessionStorage].map((store) => Object.entries(store)))';
+const writeStorage = (kept: string) =>
+  `{
+    const kept = JSON.parse(${JSON.stringify(kept)});
+    [localStorage, sessionStorage].forEach((store, index) => {
+      store.clear();
+      for (const [key, value] of kept[index]) store.setItem(key, value);
+    });
+  }`;
+
+/**
+ * Runs each screen's cleanup, after its page was left, for one capture. Call it
+ * before the first screen. When a cleanup fails, the browser's stored values go
+ * back to what they were after the last good one, or at the start, so a setting it did not undo (a collapsed map, say) does
+ * not show in every screen after it.
+ */
+export async function createScreenCleanup(page: Page, origin: string) {
+  await leaveForEmptyPage(page, origin);
+  let kept = await page.evaluate<string>(READ_STORAGE);
+  return async (
+    screen: string,
+    cleanup: () => Promise<void>,
+  ): Promise<void> => {
+    try {
+      await withoutApp(page, screen, cleanup);
+    } catch (error) {
+      await page.evaluate(writeStorage(kept));
+      throw error;
+    }
+    kept = await page.evaluate<string>(READ_STORAGE);
+  };
 }

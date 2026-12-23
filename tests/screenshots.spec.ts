@@ -85,8 +85,9 @@ import {
   observeGalleryRequests,
 } from './helpers/gallery-document-tracker';
 import {
-  cleanUpWithoutApp,
+  createScreenCleanup,
   leaveForEmptyPage,
+  runCleanups,
 } from './helpers/gallery-leave-page';
 import { createAuthenticatedE2ERequest } from './helpers/gallery-request';
 import {
@@ -935,7 +936,7 @@ async function seedScheduleScreenshotApi(
     await withRoute(page, '**/scheduler/jobs', fulfillJobs),
   ];
   return async () => {
-    for (const cleanup of cleanups.reverse()) await cleanup();
+    await runCleanups(cleanups.reverse());
   };
 }
 
@@ -1106,7 +1107,7 @@ function firstRunHomeSettleHooks(): {
         await withRoute(page, '**/api/connections/agents', emptyList),
       ];
       unroute = async () => {
-        for (const undo of unroutes.reverse()) await undo();
+        await runCleanups(unroutes.reverse());
       };
     },
     waitSettled: () => settle(),
@@ -2020,7 +2021,7 @@ function overlayDockProjectMismatchHooks(
     cleanup: async () => {
       // Polling must see the scenario's fixtures until its image and recovery
       // checks finish; removing them in afterGoto races the screenshot.
-      for (const cleanup of cleanups) await cleanup();
+      await runCleanups(cleanups);
       cleanups = [];
     },
   };
@@ -2178,7 +2179,7 @@ function withGalleryProjectsList(
       if (projects[0]) await expectGalleryHomeResolved(page, projects[0]);
     },
     cleanup: async () => {
-      for (const cleanup of cleanups) await cleanup();
+      await runCleanups(cleanups);
       cleanups = [];
     },
   };
@@ -3037,7 +3038,7 @@ function inventoryDrilldownScreens(): Screen[] {
               .toBeGreaterThanOrEqual(0);
           },
           cleanup: async () => {
-            for (const cleanup of cleanups.splice(0)) await cleanup();
+            await runCleanups(cleanups.splice(0));
           },
         };
       }),
@@ -3163,7 +3164,7 @@ function stationSwitcherScreens(): Screen[] {
         );
       },
       cleanup: async () => {
-        for (const cleanup of cleanups.splice(0)) await cleanup();
+        await runCleanups(cleanups.splice(0));
       },
     };
   });
@@ -4352,7 +4353,7 @@ function appsLibraryScreens(details = false): Screen[] {
           }
         },
         cleanup: async () => {
-          for (const cleanup of cleanups) await cleanup();
+          await runCleanups(cleanups);
           cleanups = [];
         },
       };
@@ -5169,7 +5170,7 @@ function projectOverviewScreens(): Screen[] {
             }
           },
           async cleanup() {
-            for (const restore of cleanup.splice(0)) await restore();
+            await runCleanups(cleanup.splice(0));
           },
         };
       }),
@@ -5501,13 +5502,16 @@ function projectRepositorySourceScreens(): Screen[] {
             ).toBe(true);
           },
           async cleanup() {
-            for (const cleanup of cleanups.splice(0)) await cleanup();
-            if (created) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${slug}`,
-              );
-              expect(removed.ok()).toBe(true);
-            }
+            await runCleanups([
+              ...cleanups.splice(0),
+              async () => {
+                if (!created) return;
+                const removed = await request.delete(
+                  `${resolveE2EApiBase()}/api/projects/${slug}`,
+                );
+                expect(removed.ok()).toBe(true);
+              },
+            ]);
           },
         };
       }),
@@ -6743,13 +6747,15 @@ function channelNavigationScreens(): Screen[] {
             await page.mouse.move(0, 0);
           },
           async cleanup() {
-            for (const release of cleanups.splice(0)) await release();
-            for (const projectSlug of created.splice(0)) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${projectSlug}`,
-              );
-              expect(removed.ok()).toBe(true);
-            }
+            await runCleanups([
+              ...cleanups.splice(0),
+              ...created.splice(0).map((projectSlug) => async () => {
+                const removed = await request.delete(
+                  `${resolveE2EApiBase()}/api/projects/${projectSlug}`,
+                );
+                expect(removed.ok()).toBe(true);
+              }),
+            ]);
           },
         };
         return screen;
@@ -7040,14 +7046,17 @@ function projectLibraryStateScreens(state: string): Screen[] {
           await page.mouse.move(0, 0);
         },
         async cleanup() {
-          for (const release of cleanups.splice(0)) await release();
-          if (createdProjectSlug) {
-            const removed = await request.delete(
-              `${resolveE2EApiBase()}/api/projects/${createdProjectSlug}`,
-            );
-            expect(removed.ok()).toBe(true);
-            createdProjectSlug = undefined;
-          }
+          await runCleanups([
+            ...cleanups.splice(0),
+            async () => {
+              if (!createdProjectSlug) return;
+              const removed = await request.delete(
+                `${resolveE2EApiBase()}/api/projects/${createdProjectSlug}`,
+              );
+              expect(removed.ok()).toBe(true);
+              createdProjectSlug = undefined;
+            },
+          ]);
         },
       };
       return screen;
@@ -7602,7 +7611,7 @@ function childChatScreens(): Screen[] {
           expect(overflow, 'the actual dock fits the viewport').toBe(false);
         },
         cleanup: async () => {
-          for (const cleanup of cleanups.reverse()) await cleanup();
+          await runCleanups(cleanups.reverse());
         },
       } satisfies Screen;
     }),
@@ -7865,7 +7874,7 @@ function agentsSheetScreens(): Screen[] {
           await page.mouse.move(0, 0);
         },
         cleanup: async () => {
-          for (const cleanup of cleanups.reverse()) await cleanup();
+          await runCleanups(cleanups.reverse());
         },
       } satisfies Screen;
     }),
@@ -9129,14 +9138,17 @@ function projectCoordinationScreens(): Screen[] {
             ).toBe(true);
           },
           async cleanup() {
-            for (const cleanup of cleanups.splice(0)) await cleanup();
-            if (created) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${slug}`,
-              );
-              expect(removed.ok()).toBe(true);
-              created = false;
-            }
+            await runCleanups([
+              ...cleanups.splice(0),
+              async () => {
+                if (!created) return;
+                const removed = await request.delete(
+                  `${resolveE2EApiBase()}/api/projects/${slug}`,
+                );
+                expect(removed.ok()).toBe(true);
+                created = false;
+              },
+            ]);
           },
         };
       }),
@@ -9277,7 +9289,7 @@ function externalHistoryScreens(): Screen[] {
           ).toBeVisible();
         },
         cleanup: async () => {
-          for (const cleanup of cleanups) await cleanup();
+          await runCleanups(cleanups);
           cleanups = [];
         },
       };
@@ -10513,7 +10525,7 @@ const SCREENS: Screen[] = [
         ).toBeDisabled();
       },
       cleanup: async () => {
-        for (const cleanup of cleanups) await cleanup();
+        await runCleanups(cleanups);
         cleanups = [];
       },
     };
@@ -11228,7 +11240,7 @@ const SCREENS: Screen[] = [
         try {
           await assertReducedMotion(page, '.skeleton');
         } finally {
-          for (const cleanup of cleanups.reverse()) await cleanup();
+          await runCleanups(cleanups.reverse());
         }
       },
     } satisfies Screen;
@@ -11634,7 +11646,7 @@ const SCREENS: Screen[] = [
           ).toBeVisible({ timeout: 10_000 });
           await expect(page.locator('.station-dialog__overlay')).toBeVisible();
         } finally {
-          for (const cleanup of cleanups.reverse()) await cleanup();
+          await runCleanups(cleanups.reverse());
         }
       },
     } satisfies Screen;
@@ -12855,6 +12867,7 @@ test('build gallery — capture key screens', async ({ page }) => {
   const origin = new URL(
     process.env.PW_BASE_URL ?? test.info().project.use.baseURL ?? '',
   ).origin;
+  const cleanUp = await createScreenCleanup(page, origin);
   const documents = createDocumentTracker();
   const assets = createGalleryAssetDiagnostics(
     origin,
@@ -13410,17 +13423,17 @@ test('build gallery — capture key screens', async ({ page }) => {
           cleanup: async () => {
             faultAttempt?.release();
             faultAttempt = null;
-            try {
-              await cleanUpWithoutApp(page, screen.name, async () => {
+            await cleanUp(screen.name, async () => {
+              try {
                 await screen.cleanup?.();
-              });
-            } finally {
-              if (faulted) await evictFaultedChunks();
-            }
-            if (screenFault(screen, 'fail-cleanup', attempt))
-              throw new Error(
-                'Gallery fault injection: the screen cleanup threw (fail-cleanup).',
-              );
+              } finally {
+                if (faulted) await evictFaultedChunks();
+              }
+              if (screenFault(screen, 'fail-cleanup', attempt))
+                throw new Error(
+                  'Gallery fault injection: the screen cleanup threw (fail-cleanup).',
+                );
+            });
           },
           now: () => performance.now(),
           wait: (ms) => page.waitForTimeout(ms),

@@ -2673,8 +2673,9 @@ Each screen's page is replaced with an empty one before its `cleanup` runs, so a
 cleanup puts back stored values, routes and server data and never uses the app.
 A click, key press or wait there fails at once and names the screen
 ([`gallery-leave-page.ts`](../../tests/helpers/gallery-leave-page.ts)). A cleanup
-that fails, fails its own screen without a second capture. The other screens keep
-their results, but what it left behind may show in later ones.
+that fails, fails its own screen without a second capture. Its other steps still
+run (`runCleanups`), the browser's stored values go back to what they were before
+that screen, and the other screens keep their results.
 
 Not verified: none of the four hosted runs this was built from (43751068714,
 43739274329, 43704347024, 43769487439) has been shown to have had a failed
