@@ -7,14 +7,12 @@ import { execFile, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { build } from 'esbuild';
@@ -26,6 +24,7 @@ import {
   readStationHomeUpdateHold,
   type StationHomeUpdateHold,
 } from '../../packages/shared/src/station-home-update-hold.js';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   addVersion,
   bundleLauncherFixtureCli,
@@ -38,9 +37,8 @@ import {
   waitFor,
 } from './fixtures/service-launcher-harness.js';
 
-// One for all: the cases run side by side.
-let temp = '';
-const makeTempDir = (prefix: string) => mkdtempSync(join(temp, prefix));
+// Removed at the end: the cases run side by side.
+const makeTempDir = trackTempDirs({ lifetime: 'file' });
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 let cli = '';
 let settleScript = '';
@@ -59,7 +57,6 @@ const installerCheck = (() => {
 })();
 
 beforeAll(async () => {
-  temp = mkdtempSync(join(tmpdir(), 'station-interruptions-'));
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   cli = await bundleLauncherFixtureCli();
@@ -83,7 +80,6 @@ beforeAll(async () => {
 afterAll(() => {
   vi.restoreAllMocks();
   process.exitCode = undefined;
-  rmSync(temp, { recursive: true, force: true });
 });
 
 const run = promisify(execFile);
