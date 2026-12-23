@@ -308,13 +308,17 @@ function currentBinding(
   const metadata = store
     .conversationSessions(conversationId)
     .map(({ sessionId }) => {
-      const events = store.listEvents(sessionId).map((item) => item.payload);
+      const events = store
+        .listEvents(sessionId)
+        .map((item) => item.payload)
+        .reverse();
       return (
-        events.findLast((event) => event.method === 'session.configured') ??
-        events.findLast((event) => event.method === 'session.started')
+        events.find((event) => event.method === 'session.configured') ??
+        events.find((event) => event.method === 'session.started')
       )?.metadata;
     })
-    .findLast((candidate) => candidate !== undefined);
+    .reverse()
+    .find((candidate) => candidate !== undefined);
   if (!metadata || typeof metadata.environmentId !== 'string') return null;
   return {
     environmentId: metadata.environmentId,
