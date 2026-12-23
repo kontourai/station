@@ -440,6 +440,20 @@ describe('Devices with access', () => {
     expect(change.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it.each([false, true])(
+    'offers Remove on the row itself, and asks first (phone %s)',
+    (isMobile) => {
+      state.isMobile = isMobile;
+      renderDevices();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Remove Phone · Safari' }),
+      );
+      expect(
+        screen.getByRole('alertdialog', { name: 'Remove Phone · Safari?' }),
+      ).toBeTruthy();
+    },
+  );
+
   it('says when each device connected as a short date, never an issued stamp', () => {
     renderDevices();
     expect(screen.getByText(/^Connected Nov 18\b/)).toBeTruthy();

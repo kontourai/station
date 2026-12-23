@@ -500,6 +500,22 @@ function DeviceEntry({
       )}
       {mayChange && (
         <Button
+          variant="ghost"
+          aria-label={
+            device.kind === 'delegation'
+              ? `Revoke access for ${device.name}`
+              : `${PAIRING_LABELS.removeDevice} ${device.name}`
+          }
+          disabled={busy}
+          onClick={onRemove}
+        >
+          {device.kind === 'delegation'
+            ? 'Revoke access'
+            : PAIRING_LABELS.removeDevice}
+        </Button>
+      )}
+      {mayChange && (
+        <Button
           ref={trigger}
           variant="secondary"
           aria-expanded={!!editing}

@@ -208,6 +208,7 @@ function ScopedReply({
         {discussion && <p role="status">This discussion is unavailable.</p>}
         <ReadOnlyReply
           role={role}
+          unsent={draft.trim()}
           checking={room.isFetching}
           recheck={async () => (await room.refetch()).isSuccess}
         />
@@ -317,10 +318,13 @@ function useGuestRole(
 
 function ReadOnlyReply({
   role,
+  unsent,
   checking,
   recheck,
 }: {
   role: ReturnType<typeof useGuestRole>;
+  /** What was typed before replying ended. It returns to the box with access. */
+  unsent: string;
   checking: boolean;
   recheck(): Promise<boolean>;
 }) {
@@ -331,7 +335,7 @@ function ReadOnlyReply({
     : role === 'viewer'
       ? 'Ask a Project admin for the Commenter role.'
       : 'Ask the operator to check “Participate in shared Projects” for this browser.';
-  return (
+  const row = (
     <PageRow
       className="account-entry__reply-access"
       label={role ? ROLE_NAMES[role] : 'Replies'}
@@ -358,5 +362,22 @@ function ReadOnlyReply({
         </Button>
       }
     />
+  );
+  if (!unsent) return row;
+  return (
+    <>
+      <RoomComposer
+        id={`${hintId}-unsent`}
+        label="Reply not sent"
+        placeholder=""
+        value={unsent}
+        onValueChange={() => {}}
+        onSend={() => {}}
+        canSend={false}
+        readOnly
+        sendLabel="Send reply"
+      />
+      {row}
+    </>
   );
 }

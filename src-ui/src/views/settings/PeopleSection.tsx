@@ -27,7 +27,7 @@ import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PersonList } from '../../components/people/PersonList';
 import { PersonRow } from '../../components/people/PersonRow';
-import { Empty, ErrorState } from '../../components/state';
+import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { errorText, userFacingErrorMessage } from '../../utils/errorText';
 import { plural } from '../../utils/plural';
 import {
@@ -110,7 +110,8 @@ function PeopleReadRefusal() {
     <PeopleFrame>
       <Empty
         variant="compact"
-        label="Ask the Station operator to review who can connect."
+        label="People can’t be shown in this browser"
+        description="Open the Station app on the computer that runs this Station."
       />
     </PeopleFrame>
   );
@@ -172,7 +173,13 @@ export function PeopleSection({
     ) : null;
   // The heading is a claim that the caller administers people; it waits for
   // the server's answer rather than appearing and being taken back.
-  if (people.isPending && !held) return null;
+  // The Station page already carries its heading, so there it shows the wait.
+  if (people.isPending && !held)
+    return showReadRefusal ? (
+      <PeopleFrame>
+        <SkeletonList count={2} label="Loading people" />
+      </PeopleFrame>
+    ) : null;
 
   const list = refused ? undefined : people.data;
   // The held secret's owner is pinned through the filter (below), so they
