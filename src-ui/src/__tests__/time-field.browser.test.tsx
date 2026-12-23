@@ -113,6 +113,10 @@ test('a finger gets the phone’s own picker behind a Station field', async () =
           background: style.backgroundColor,
         };
       });
+    // Both fade their border in; compare them once that is over.
+    await page.evaluate(() =>
+      Promise.all(document.getAnimations().map(({ finished }) => finished)),
+    );
     expect(await look('.picker-field__face')).toEqual(await look('#name'));
     expect(await page.locator('.picker-field__face').textContent()).toBe(
       '10:00 PM',

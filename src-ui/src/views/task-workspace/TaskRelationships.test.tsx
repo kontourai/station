@@ -320,7 +320,13 @@ test.each([true, false])(
     const client = new QueryClient();
     render(view('work-chats', task, client));
     const retry = await screen.findByRole('button', { name: 'Retry update' });
-    await screen.findByText('Implementation');
+    if (linked)
+      await waitFor(() =>
+        expect(
+          screen.getByLabelText<HTMLButtonElement>('Link a chat').disabled,
+        ).toBe(false),
+      );
+    else await screen.findByText('Implementation');
     expect(state.update).toHaveBeenCalledTimes(1);
     state.current = false;
     fireEvent.click(retry);

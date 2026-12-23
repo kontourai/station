@@ -3,9 +3,11 @@ import {
   useApiBase,
   useNavigation,
 } from '@kontourai/station-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { LaunchCard, ReviewCard, RunsCard } from './components';
 import {
+  reviewedOutputKey,
   useCloseReview,
   useLaunchRun,
   useOpenedRunCleanup,
@@ -82,6 +84,7 @@ function useProjectReviewModel(apiBase: string, projectSlug: string) {
     () => ({ apiBase, projectSlug }),
     [apiBase, projectSlug],
   );
+  const client = useQueryClient();
   const state = useReviewState();
   const { selectRun, setNotice } = state;
   const runs = useRuns(context, state.selectedRunId, selectRun);
@@ -116,6 +119,10 @@ function useProjectReviewModel(apiBase: string, projectSlug: string) {
     setNotice(null);
     for (const mutation of [launch, open, close])
       if (!mutation.isPending) mutation.reset();
+    if (output.error)
+      void client.resetQueries({
+        queryKey: reviewedOutputKey(context, state.selectedRunId),
+      });
     action();
   };
   return {

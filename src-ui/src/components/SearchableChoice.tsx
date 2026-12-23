@@ -6,6 +6,7 @@ import {
 } from './ResponsiveDialogSurface';
 import { Empty } from './state';
 import './ChoiceMenu.css';
+import './control-surfaces.css';
 import './SearchableChoice.css';
 
 export interface SearchableOption {

@@ -54,16 +54,6 @@ vi.mock('../../../contexts/ToastContext', () => ({
   useToast: () => ({ showToast }),
 }));
 
-// The marked lines are drawn in a real browser: file-comparison.browser.test.
-vi.mock('../../coding-layout/FileComparison', () => ({
-  default: ({ before, after }: { before: string; after: string }) => (
-    <>
-      <pre>{before}</pre>
-      <pre>{after}</pre>
-    </>
-  ),
-}));
-
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useHostRequestAuthorityScope: () => ({
@@ -308,9 +298,7 @@ function makeReceipt(
 }
 
 describe('the review layout kind', () => {
-  beforeEach(async () => {
-    // A dialog the last test left open takes its history step back after it.
-    await new Promise((settled) => setTimeout(settled, 20));
+  beforeEach(() => {
     window.history.replaceState({}, '', '/projects/project-a/layouts/review');
     approve.mockReset();
     reject.mockReset();
@@ -417,8 +405,12 @@ describe('the review layout kind', () => {
     renderLayout();
 
     const detail = screen.getByTestId('review-queue-detail');
-    expect(await within(detail).findByText('const value = 1;')).toBeTruthy();
-    expect(within(detail).getByText('const value = 2;')).toBeTruthy();
+    // Which lines are marked is drawn: see file-comparison.browser.test.
+    await waitFor(() =>
+      expect(detail.querySelector('.diff-stat')?.textContent).toBe(
+        '+1 −1 lines',
+      ),
+    );
 
     // Custom CSS is held off while this decision is on screen.
     expect(mountedDecisionSurfaces()).toContain('proposed-change');
@@ -785,6 +777,12 @@ describe('the review layout kind', () => {
   });
 
   test('Back closes only the review form, which keeps what was typed', async () => {
+    // Without an item the address belongs to Tasks (`app-shell/routing.ts`).
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/project-a/layouts/review?change=change-1',
+    );
     renderLayout();
     const open = () =>
       fireEvent.click(
