@@ -1172,9 +1172,10 @@ with a line pointing to the preview. The preview grants nothing: with it on,
 Station still refuses a program or environment change from a device that cannot
 run commands.
 
-**Continue after restart**: when Station
-restarts while an agent is working, the chat marks the cut-off turn ("Station
-restarted mid-turn" or the restart notice). That marker
+**Continue after restart** applies to turns that were still open when Station
+restarted. If the chat says the response ended early, Station already
+recorded the turn as stopped. Check the work before sending another message.
+When Station recovers an open turn, the restart notice
 offers **Continue** while it is still the chat's latest message, the chat has
 caught up, and no turn is running. Continue sends the agent a fixed note, as your message, asking it to
 first check its working directory (`git status`, `git log`), the Task's pull request and
