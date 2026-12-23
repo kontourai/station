@@ -1644,7 +1644,9 @@ chat leaves it when you open it, continue it or mark it done. Chats that failed
 before you updated to this version are listed apart and are not counted.
 
 Right-click a row, or hold it on a touch screen, for **Mark done** and the
-snooze choices. Choose a Project beside the heading to see only its entries;
+snooze choices. With **Swipe actions** on, a phone also shows them when you
+swipe a row to the left. Marking a finished entry done also marks its chat as
+opened, so it leaves Home and your other devices. **Undo** brings both back. Choose a Project beside the heading to see only its entries;
 Station remembers the choice on this device. The search in the top bar finds
 entries by title, text and Project.
 
