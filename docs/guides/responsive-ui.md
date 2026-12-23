@@ -125,6 +125,8 @@ and Escape dismisses it from the draft. A keyboard-focused trigger opens the
 modal surface with its usual focus management.
 
 A surface that owns focus on close can set `restoreFocusOnClose={false}`.
+A caller can also turn it off while the dialog is open, which leaves focus where
+it is: New Project does this when Create succeeds, so the new page takes focus.
 Open chat uses this to return focus to its opener on dismissal and move focus
 to the selected chat's composer when it becomes ready.
 
@@ -764,8 +766,8 @@ another way. An item with a `⋯` opens that same menu through the
 [`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
 An item with no `⋯`, such as a file in the tree, opens a
 [`ContextMenu`](../../src-ui/src/components/ContextMenu.tsx) at the pointer, on
-the layer above whatever hosts the item. A phone inbox row's hold opens its
-Details sheet.
+the layer above whatever hosts the item. In the phone Chats list, a hold selects
+the row. Elsewhere a phone inbox row's hold opens its Details sheet.
 
 Wire the gesture with
 [`useContextMenuGesture`](../../src-ui/src/hooks/useContextMenuGesture.ts).
@@ -779,7 +781,10 @@ item opened never starts a hold on the item, and a right-click there is that
 surface's own. The platform's own long-press `contextmenu` for the same hold
 is refused to the platform. On the item or its `⋯` menu's backdrop it reopens
 the menu, which Chromium's long-press can close by moving focus. Opens must be
-idempotent. Set `touchHold: false` on mostly
+idempotent. While a finger is down on
+an item with a hold, the hook refuses the platform's drag and text selection there:
+Android starts a draggable row's drag just before the hold completes and cancels
+the touch. A mouse on the same device still drags. Set `touchHold: false` on mostly
 selectable text: chat messages open their menu only on a mouse right-click,
 because a held finger there selects text. `useLongPress` is a different
 gesture: one control whose click it owns, plus a second act behind a hold.
@@ -804,9 +809,11 @@ origin gets the guard's one menu of its own: Open link (a click on the link, so
 it routes the way a left-click does) and Copy link. A browser tab keeps the
 browser's own menu. The behavior is covered in jsdom by the
 `*.contextMenu.test.tsx` suites, `NativeContextMenuGuard.test.tsx`, and the hold
-cases in `FileTreePanel.test.tsx` and `InboxRow.test.tsx`, and was rendered in
-Chromium. It has not been verified in WKWebView or WebView2, or on an iOS or
-Android device.
+cases in `FileTreePanel.test.tsx`, `InboxRow.test.tsx` and
+`InboxRow.touchHold.test.tsx`, and was rendered in
+Chromium. A Chats row's hold was also checked in Chrome on an Android emulator
+and Safari on an iOS simulator. Nothing here has been verified in WKWebView or
+WebView2, or on a physical phone.
 
 ### Chat list swipe actions
 

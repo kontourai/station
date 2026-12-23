@@ -469,6 +469,34 @@ describe('ResponsiveDialogSurface', () => {
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
+  test('a caller that turns the focus return off while the dialog is open keeps focus inside it', async () => {
+    setMobileViewport(false);
+    const surface = (returns: boolean) => (
+      <>
+        <button type="button">Opener</button>
+        {/* As a form that has just succeeded, on its way to a new page. */}
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="New item"
+          restoreFocusOnClose={returns}
+          onClose={() => {}}
+        >
+          <input aria-label="Name" />
+        </ResponsiveDialogSurface>
+      </>
+    );
+    const { rerender } = render(<button type="button">Opener</button>);
+    screen.getByRole('button', { name: 'Opener' }).focus();
+    rerender(surface(true));
+    const name = screen.getByLabelText('Name');
+    name.focus();
+    rerender(surface(false));
+    await act(async () => {
+      await new Promise(requestAnimationFrame);
+    });
+    expect(document.activeElement).toBe(name);
+  });
+
   test.each([
     { restoreFocusOnClose: undefined, destination: 'trigger' },
     { restoreFocusOnClose: false, destination: 'caller' },

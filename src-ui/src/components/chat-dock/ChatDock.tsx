@@ -5475,7 +5475,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             key: 'close-chat',
             group: 'settings' as const,
             label: 'Close chat',
-            onSelect: () => removeSession(activeSession.id),
+            onSelect: () => {
+              navigationStore.closeReaderChat(
+                mobileReaderHistoryId,
+                [
+                  activeChat,
+                  activeSession.id,
+                  activeSession.conversationId,
+                ].filter((id) => typeof id === 'string'),
+              );
+              removeSession(activeSession.id);
+            },
           },
         ]
       : []),
