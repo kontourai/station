@@ -397,6 +397,11 @@ group described above; integration uses source-specific groups and release
 qualification has its own group. The class input is validated before fanout.
 These groups do not reserve slots across other repositories.
 
+The bounds above were sized for GitHub's shared pool of twenty runners and have
+not been remeasured with a
+[paid provider](private-runner-partition.md#choosing-who-runs-ci), which sets no
+job limit. They apply to every job that runs on GitHub.
+
 The current operating choice is the existing Free shared pool. Coordinate
 repository budgets before increasing concurrency: Station, Flow Agents and
 other organization workflows compete for the same total and macOS limits.

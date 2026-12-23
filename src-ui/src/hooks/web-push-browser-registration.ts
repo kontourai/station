@@ -234,7 +234,8 @@ export async function enableBrowserPushSubscription({
   let subscription: PushSubscription | null = null;
   let created = false;
   let posted = false;
-  function requirePermission(permission = Notification.permission) {
+  function requirePermission() {
+    const permission = Notification.permission;
     onPermission(permission);
     if (permission !== 'granted')
       throw pushStateError('Notification permission denied');
@@ -242,7 +243,8 @@ export async function enableBrowserPushSubscription({
   try {
     const permission = await Notification.requestPermission();
     if (!isCurrent()) return false;
-    requirePermission(permission);
+    onPermission(permission);
+    if (permission !== 'granted') return false;
     const { publicKey } = await readWebPushOwner(owner);
     if (!isCurrent()) return false;
     const worker =

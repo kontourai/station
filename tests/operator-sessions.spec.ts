@@ -15,6 +15,7 @@ import { promisify } from 'node:util';
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
+import { contrastRatio, paintLuminance } from './helpers/color-contrast';
 import { test } from './helpers/fixture-audit';
 
 const run = promisify(execFile);
@@ -323,6 +324,8 @@ test('paired browser signs in and changes access only after consent-origin passk
       name: 'Review and confirm with passkey',
     });
     await expect(pairingReview).toBeVisible();
+    const deviceName = pairingPage.getByText('Second browser', { exact: true });
+    await expect(deviceName).toBeVisible();
     for (const width of [390, 1440]) {
       for (const theme of ['light', 'dark']) {
         await pairingPage.setViewportSize({
@@ -342,7 +345,20 @@ test('paired browser signs in and changes access only after consent-origin passk
         await pairingPage.screenshot({
           path: testInfo.outputPath(name),
           fullPage: true,
+          // Device row backgrounds transition after the text changes theme.
+          animations: 'disabled',
         });
+        expect((await paintLuminance(deviceName)) > 0.5, name).toBe(
+          theme === 'light',
+        );
+        for (const text of [
+          pairingReview,
+          deviceName,
+          pairingPage.getByText('Never used', { exact: true }),
+        ]) {
+          await expect(text).toBeVisible();
+          expect(await contrastRatio(text), name).toBeGreaterThanOrEqual(4.5);
+        }
         retainCapture(name);
       }
     }
@@ -399,10 +415,11 @@ test('paired browser signs in and changes access only after consent-origin passk
     );
     await captureConsentState(pairingConsent, 'empty');
     await numberField.fill('4829');
-    await confirmPairing.click();
+    await numberField.press('Enter');
     await expect(pairingConsent.getByRole('alert')).toContainText(
       'Type all six digits',
     );
+    await expect(numberField).toBeFocused();
     await captureConsentState(pairingConsent, 'incomplete');
     await numberField.fill('482 913');
     await expect(numberField).toHaveValue('482913');
@@ -429,7 +446,9 @@ test('paired browser signs in and changes access only after consent-origin passk
       'That’s more than six digits.',
     );
     await numberField.fill(pendingPairing.matchNumber);
-    await confirmPairing.click();
+    await numberField.press('Enter');
+    await expect(confirmPairing).toBeFocused();
+    await pairingConsent.keyboard.press('Enter');
     await expect(pairingConsent.getByRole('status')).toContainText('Applied.');
     await captureConsentState(pairingConsent, 'approved');
     const afterPairing = await host('GET', '/api/pairing/requests');

@@ -1633,22 +1633,20 @@ under, whatever the entry says, and its install recipe is shown with
 like `GET /acp/registry`, so an engine whose installer added its own bin
 directory to the shell rc after Station started can be found. Because it runs
 the host user's shell it needs `orchestration:operate`, while the `GET` never
-re-reads anything. The re-read is bounded by the login-shell timeout, runs at
-most once every 10 seconds, is shared by every request that arrives while one
-is running (including during the startup capture), and a failed re-read keeps
-the `PATH` Station already had. **Check again** uses it; a device without that
-scope is told so and still gets the plain list.
+re-reads anything. **Check again** requests a fresh PATH each time, even
+immediately after another check. A device without that scope still gets the
+plain list and an explanation.
 
-The answer also carries `detection`: what the host's one engine discovery saw,
-looked at once after the `PATH` was read again. At most one discovery runs at a
-time, and a request that arrives while one runs joins it. `detection` lists
-only the engines whose lookup completed in a discovery that began after the
-re-check (`status: 'observed'`, with `observedAt`), or says no look could be made
-(`status: 'unobserved'`: it ran out of its two-second budget, failed, or was
-already running before the re-check began). The budget stops the discovery's own
-work. An engine turned off is detected on its path and never started. Home and
-the engine page read "Station doesn’t see it" only from an observed row, and say
-Station could not check otherwise.
+Checks take turns. Each one reads the PATH before requesting engine discovery.
+The answer includes `detection`. An observed result carries `observedAt` and
+only the engine lookups completed by that scan. A slow cloud credential or
+local model probe cannot discard completed engine and PATH checks. An engine
+turned off is detected on its path and never started.
+
+A failed PATH read, an earlier scan already in progress or a timed-out engine
+lookup cannot establish that a program is missing. Home and the engine page say
+Station could not check in the absence of a fresh row. See the
+[API reference](../reference/api.md) for the time limits and failure reasons.
 
 ### Public agent registry
 

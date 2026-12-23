@@ -1357,7 +1357,9 @@ still fails verification. Independent workflows keep their own verdicts.
 On a merge group, `Merge-queue regression` checks the diff, integration plan
 and aggregate, then uses the trusted queue base to publish source status on
 the same runner. The separate workflow-run reconciler can recover a missed
-publication. Landing still requires both contexts.
+publication after the run ends; it does not run when a merge group starts, because
+it shares that job's lock and could hold a finished merge while waiting for a
+runner. Landing still requires both contexts.
 
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
@@ -1848,7 +1850,7 @@ negative Rust classification. Unknown inputs run the floor. The stable job
 still reports the
 `Windows PR portable floor` check. Its workflow is read from the protected base
 through `pull_request_target`, checks out the exact candidate repository and
-SHA, and executes on an ephemeral GitHub-hosted Windows runner with read-only
+SHA, and executes on an ephemeral hosted Windows runner with read-only
 permissions and no persisted credentials. Forks run the same proof; they are
 not silently converted into a skipped required check. Once a pull request enters
 the queue, `merge_group` runs the same floor against GitHub's temporary commit,
@@ -2214,7 +2216,8 @@ select only the application source being qualified.
 on admitted ready pull requests, in the same container (#2428, #3342).
 Four FIFO groups, assigned by PR number modulo four, limit PR captures
 to four runners. Another PR in that group waits. Newer events on the same
-PR still supersede obsolete work. An explicit rerun captures all screens.
+PR still supersede obsolete work. Only the `full-checks` label captures all
+screens here.
 Nightly uses its own workflow. The PR job
 captures the pinned PR head merged into the base tip the event fired against
 (`github.sha` under `pull_request_target`; the event's `base.sha` is the head's
@@ -2312,8 +2315,12 @@ fork PR the artifact is produced by the fork's code. A capture that did not
 complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
 of screens loading the changed UI components, runtime TypeScript helpers and styles using the
 `gate:for` import graph. Capture, comparison and product assertions share
-the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
-selection, a failed selector and the `full-checks` label use all screens.
+the selection. A PR that also changes other Gallery inputs, such as contracts
+or server code, captures only the screens its UI files load, and the job says
+so; Nightly covers what the other inputs reach. A shell, unmapped or deleted UI
+file, no changed UI file, or a selection over 500 screens captures nothing on
+the PR; Nightly covers it. The `full-checks` label, or a selector that fails,
+uses all screens.
 Attribution requires the exact requested set of screens and their capture
 records, including on a targeted run. Nightly captures all screens. A computed
 import the graph cannot follow can leave an affected screen out until Nightly.
@@ -3399,8 +3406,10 @@ was checked on one such macOS profile. Other developer, Windows and macOS
 profiles are unverified without those prerequisites. There is no automatic
 installer, profile-wide bootstrap change, silent skip or portability claim.
 
-Linux CI, Android, publish, and secret-scan jobs run on GitHub-hosted
-images. A private native Windows host remains for the hardware-reference
+Ordinary CI runs on GitHub's runners, with
+[one setting to use a paid provider](private-runner-partition.md#choosing-who-runs-ci).
+npm publishing, attestation and the secret scan stay on GitHub-hosted images. A
+private native Windows host remains for the hardware-reference
 performance lane, the Windows Vitest
 diagnostic, container-smoke Playwright, and recovering a leaked
 physical-host capacity lease. If a Linux job is reintroduced on that host, `ci:fast` alone

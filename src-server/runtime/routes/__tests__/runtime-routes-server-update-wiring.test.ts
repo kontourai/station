@@ -24,6 +24,7 @@ import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { ServerUpdateCoordinator } from '../../../services/server-update/server-update-coordinator.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
@@ -181,7 +182,7 @@ describe('configureRuntimeRoutes: the server update seams (#3851 F10)', () => {
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>
