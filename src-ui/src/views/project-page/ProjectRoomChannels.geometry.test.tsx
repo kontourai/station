@@ -195,6 +195,66 @@ describe.skipIf(!chromiumAvailable)(
       ]);
     });
 
+    test.each([570, 516, 372, 252])(
+      'a room %ipx wide keeps the channel name beside people and views',
+      async (width) => {
+        // ProjectRoom's own header: the title, who is here, the two views and
+        // Open room. 570px is the room in an 834px window; the narrower ones
+        // are a room beside a docked chat.
+        const title = markup(channels[0], false, true).match(
+          /<div class="project-room__title">[\s\S]*?<\/header>/,
+        );
+        expect(title).not.toBeNull();
+        const body = `<section class="project-room"><header class="project-room__header">${title?.[0].replace('</header>', '')}
+          <div class="project-room__presence"><span class="project-room__faces"><i style="display:block;width:20px;height:20px"></i><i style="display:block;width:20px;height:20px"></i></span><span class="project-room__names">A person with a long name, another person</span></div>
+          <nav class="project-room__tabs"><button class="button" style="width:94px">Conversation</button><button class="button" style="width:53px">Notes</button></nav>
+          <button class="button" style="width:83px">Open room</button></header></section>`;
+        const page = await browser.newPage({
+          viewport: { width, height: 700 },
+        });
+        try {
+          await page.setContent(
+            `<!doctype html><style>${css()}</style><body style="margin:0">${body}</body>`,
+          );
+          const measured = await page.evaluate(() => {
+            const box = (selector: string) => {
+              const el = document.querySelector<HTMLElement>(selector);
+              if (!el) throw new Error(`${selector} did not render`);
+              return el.getBoundingClientRect();
+            };
+            const label = document.querySelector<HTMLElement>(
+              '.room-channel__label',
+            );
+            const range = document.createRange();
+            if (!label) throw new Error('the channel name did not render');
+            range.selectNodeContents(label);
+            return {
+              name: box('.room-channel__label').width,
+              text: range.getBoundingClientRect().width,
+              lines: Math.round(
+                box('.room-channel__label').height /
+                  Number.parseFloat(getComputedStyle(label).lineHeight),
+              ),
+              faces: box('.project-room__faces').width,
+              right: Math.max(
+                ...Array.from(
+                  document.querySelectorAll('.project-room__header > *'),
+                  (el) => el.getBoundingClientRect().right,
+                ),
+              ),
+            };
+          });
+          expect(measured.name).toBeGreaterThan(40);
+          expect(measured.text).toBeLessThanOrEqual(measured.name + 1);
+          expect(measured.lines).toBe(1);
+          expect(measured.faces).toBeGreaterThanOrEqual(40);
+          expect(measured.right).toBeLessThanOrEqual(width + 0.5);
+        } finally {
+          await page.close();
+        }
+      },
+    );
+
     test('the switcher shows every name in full, the longest valid one included', async () => {
       const names = await measure(
         markup(channels[1], true),

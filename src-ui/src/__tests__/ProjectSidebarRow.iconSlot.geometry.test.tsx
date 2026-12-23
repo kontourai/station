@@ -213,6 +213,66 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
       }
     });
 
+    test.each([
+      { hasTouch: false, width: 1280, shares: true },
+      { hasTouch: true, width: 1280, shares: false },
+      { hasTouch: false, width: 390, shares: false },
+    ])(
+      'a name has the whole row with a mouse, and stands beside its buttons without one (touch=$hasTouch, width=$width)',
+      async ({ hasTouch, width, shares }) => {
+        const context = await browser.newContext({
+          viewport: { width, height: 800 },
+          hasTouch,
+        });
+        try {
+          const page = await context.newPage();
+          await page.setContent(
+            `<style>${css}</style><div class="sidebar sidebar--expanded" style="width:215px">${rowsMarkup(false)}</div>`,
+          );
+          const read = () =>
+            page.evaluate(() => {
+              const row = document.querySelector('.sidebar__project-row-main');
+              const name = row?.querySelector('.sidebar__project-name');
+              const actions = row?.querySelector('.sidebar__project-actions');
+              if (!row || !name || !actions)
+                throw new Error('the project row did not render');
+              const style = getComputedStyle(actions);
+              return {
+                row: row.getBoundingClientRect().toJSON(),
+                name: name.getBoundingClientRect().toJSON(),
+                actionsLeft: actions.getBoundingClientRect().left,
+                actions: Number(style.opacity),
+                faded: getComputedStyle(name).maskImage !== 'none',
+              };
+            });
+          const rest = await read();
+          await page.locator('.sidebar__project-btn').first().hover();
+          await page.waitForFunction(
+            () =>
+              getComputedStyle(
+                document.querySelector('.sidebar__project-actions') as Element,
+              ).opacity === '1',
+          );
+          const hover = await read();
+          if (shares) {
+            // The row's own 8px padding is all that is left of the name's right.
+            expect(rest.row.right - rest.name.right).toBeLessThanOrEqual(10);
+            expect(rest.actions).toBe(0);
+            expect(rest.faded).toBe(false);
+            expect(hover.faded).toBe(true);
+            expect(hover.actionsLeft).toBeLessThan(hover.name.right);
+            expect(hover.row).toEqual(rest.row);
+            expect(hover.name).toEqual(rest.name);
+          } else {
+            expect(hover.faded).toBe(false);
+            expect(hover.name.right).toBeLessThanOrEqual(hover.actionsLeft);
+          }
+        } finally {
+          await context.close();
+        }
+      },
+    );
+
     test('retired Activity reserves no navigation row or icon slot', () => {
       const { container } = render(
         <ProjectSidebarNav

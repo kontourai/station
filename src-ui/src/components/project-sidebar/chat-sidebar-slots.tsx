@@ -46,5 +46,5 @@ export function ChatSidebarSlot({
     },
     [register, name],
   );
-  return <div ref={ref} hidden={hidden} />;
+  return <div ref={ref} hidden={hidden} className="chat-sidebar-slot" />;
 }

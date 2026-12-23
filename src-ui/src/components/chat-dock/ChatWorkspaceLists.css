@@ -164,6 +164,16 @@
   min-height: var(--touch-target-min, 28px);
 }
 
+/* New chat always shows, so the name ends before it. */
+.sidebar__project-row-main:has(.chat-sidebar-group__new)
+  > .sidebar__project-btn {
+  grid-column-end: 5;
+}
+
+.sidebar__project-row-main > .chat-sidebar-slot {
+  grid-area: 1 / 5;
+}
+
 .sidebar__project-row-main:has(.chat-sidebar-group__new):focus-within
   > .sidebar__reorder-handle {
   opacity: 1;

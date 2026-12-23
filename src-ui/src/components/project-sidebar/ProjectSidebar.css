@@ -265,13 +265,49 @@
   position: relative;
 }
 
+/* With a mouse the name has the whole row. Its buttons lie over the end of it
+   while the row is pointed at or a key is on it, and the name fades out under
+   them, so nothing moves. The touch block below sets the variables: there the
+   name and the buttons stand side by side. */
 .sidebar__project-row-main {
   position: relative;
-  display: flex;
+  display: var(--row-display, grid);
+  grid-template-columns: minmax(0, 1fr) repeat(4, auto);
   align-items: center;
+  --row-buttons: 12px;
+}
+
+.sidebar__project-row-main:has(.sidebar__project-actions) {
+  --row-buttons: 60px;
+}
+
+.sidebar__project-row-main:has(.sidebar__reorder-handle) {
+  --row-buttons: 88px;
+}
+
+.sidebar__project-row-main:not(:hover, :has(:focus-visible, .is-active))
+  > :is(
+    .sidebar__project-disclosure,
+    .sidebar__project-actions,
+    .sidebar__reorder-handle
+  ) {
+  opacity: var(--row-button-rest, 0);
+}
+
+.sidebar__project-row-main:is(:hover, :has(:focus-visible, .is-active))
+  :is(.sidebar__project-name, .sidebar__project-attention-count) {
+  mask-image: var(
+    --row-fade,
+    linear-gradient(
+      to left,
+      transparent var(--row-buttons),
+      #000 calc(var(--row-buttons) + 16px)
+    )
+  );
 }
 
 .sidebar__project-btn {
+  grid-area: 1 / 1 / auto / -1;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -386,6 +422,7 @@
    or the handle itself is focused, so the rail stays quiet; it is still in the
    tab order either way, which is what keeps keyboard reorder reachable. */
 .sidebar__reorder-handle {
+  grid-area: 1 / 4;
   flex: 0 0 auto;
   margin-inline-end: var(--k-space-2);
   display: inline-flex;
@@ -399,13 +436,7 @@
   background: transparent;
   color: var(--text-muted);
   cursor: grab;
-  opacity: 0;
   touch-action: none;
-}
-
-.sidebar__project-row-main:hover .sidebar__reorder-handle,
-.sidebar__reorder-handle:focus-visible {
-  opacity: 1;
 }
 
 .sidebar__reorder-handle:hover {
@@ -424,15 +455,21 @@
 @media (pointer: coarse), (max-width: 768px) {
   /* No hover to reveal a row's buttons: they stand beside the name. */
   .sidebar {
-    --sidebar-row-display: flex;
-    --sidebar-name-fade: none;
-    --sidebar-count-under-buttons: 1;
+    --row-display: flex;
+    --row-fade: none;
   }
 
   .sidebar__project-disclosure[aria-expanded="true"],
   .sidebar__project-actions--touch,
   .sidebar__reorder-handle {
-    --sidebar-button-at-rest: 1;
+    --row-button-rest: 1;
+  }
+
+  .sidebar__project-row-main:not(:hover, :focus-within)
+    .sidebar__project-actions:not(.sidebar__project-actions--touch) {
+    position: absolute;
+    inset-inline-end: 0;
+    pointer-events: none;
   }
 
   .sidebar__home-button {
@@ -450,7 +487,6 @@
   }
 
   .sidebar__reorder-handle {
-    opacity: 1;
     width: 44px;
     height: 44px;
   }
@@ -532,6 +568,7 @@
 }
 
 .sidebar__project-disclosure {
+  grid-area: 1 / 2;
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -717,11 +754,6 @@
     padding-left: max(14px, var(--titlebar-inset-left, 0px));
   }
 
-  .sidebar .sidebar__project-disclosure {
-    width: 44px;
-    height: 44px;
-  }
-
   .sidebar {
     display: none;
     min-width: 0;
@@ -801,12 +833,8 @@
   font-size: var(--k-text-sm);
 }
 
-.sidebar__project-row:not(:hover):not(:focus-within)
-  .sidebar__project-disclosure[aria-expanded="false"] {
-  opacity: 0;
-}
-
 .sidebar__project-actions {
+  grid-area: 1 / 3;
   flex: none;
   min-inline-size: 32px;
   min-block-size: 32px;
@@ -815,90 +843,6 @@
   border: 0;
   border-radius: var(--k-radius-control);
   cursor: pointer;
-  opacity: 0;
-}
-
-.sidebar__project-row:not(:hover):not(:focus-within)
-  .sidebar__project-actions:not(.sidebar__project-actions--touch):not(
-    .is-active
-  ) {
-  position: absolute;
-  inset-inline-end: 0;
-  pointer-events: none;
-}
-
-.sidebar__project-row:hover .sidebar__project-actions,
-.sidebar__project-row:focus-within .sidebar__project-actions,
-.sidebar__project-actions--touch,
-.sidebar__project-actions.is-active {
-  opacity: 1;
-}
-
-/* With a mouse the name has the whole row. Its buttons lie over the end of it
-   while the row is pointed at or a key is on it, and the name fades out under
-   them, so nothing moves. The touch block above sets the variables: there the
-   name and the buttons stand side by side. */
-.sidebar:not(.sidebar--collapsed) .sidebar__project-row-main {
-  display: var(--sidebar-row-display, grid);
-  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
-}
-
-.sidebar__project-row-main > * {
-  grid-row: 1;
-}
-
-.sidebar__project-row-main > .sidebar__project-btn {
-  grid-column: 1 / -1;
-}
-
-.sidebar__project-row-main > .sidebar__project-disclosure {
-  grid-column: 2;
-}
-
-.sidebar__project-row-main > .sidebar__project-actions {
-  grid-column: 3;
-}
-
-.sidebar__project-row-main > .sidebar__reorder-handle {
-  grid-column: 4;
-}
-
-.sidebar__project-row-main:not(:hover, :has(:focus-visible, .is-active))
-  > :not(.sidebar__project-btn, .sidebar__rail-project-badges) {
-  opacity: var(--sidebar-button-at-rest, 0);
-}
-
-.sidebar:not(.sidebar--collapsed)
-  .sidebar__project-row-main:is(:hover, :has(:focus-visible, .is-active)) {
-  > :not(.sidebar__project-btn) {
-    opacity: 1;
-  }
-
-  .sidebar__project-name {
-    mask-image: var(
-      --sidebar-name-fade,
-      linear-gradient(
-        to left,
-        transparent var(--sidebar-row-buttons, 88px),
-        #000 calc(var(--sidebar-row-buttons, 88px) + var(--k-space-4))
-      )
-    );
-  }
-
-  .sidebar__project-attention-count {
-    opacity: var(--sidebar-count-under-buttons, 0);
-  }
-}
-
-/* Another person's Project has one button, not three. */
-.sidebar__project-row-main:not(:has(.sidebar__project-actions)) {
-  --sidebar-row-buttons: var(--k-space-3);
-}
-
-.sidebar__project-row-main:has(.sidebar__project-actions):not(
-  :has(.sidebar__reorder-handle)
-) {
-  --sidebar-row-buttons: 60px;
 }
 
 .sidebar__project-actions:hover {

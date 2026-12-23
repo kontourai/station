@@ -50,6 +50,9 @@
  * - A separate shrink-only baseline covers nonzero literal padding and gaps,
  *   uppercase transforms, letter spacing, em text sizes below 11px at
  *   the default Compact body size and shrinking a text size with CSS math.
+ * - `uneven-padding`, in that same baseline: the left and right padding of one
+ *   rule, or of one component's header and body, 1 to 6 px apart
+ *   (`scripts/lib/uneven-padding.mjs`).
  * - `owner-type-override`, in that same baseline: a rule outside a shared
  *   owner's stylesheet that sets the size, weight, leading or face of the
  *   owner's element (`.settings__section .page-section__title { font-size }`).
@@ -92,6 +95,7 @@ import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { cssDeclarations } from './lib/css-declarations.mjs';
 import { literalSpacingFindings } from './lib/literal-style-advisory.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { unevenPadding } from './lib/uneven-padding.mjs';
 import { compareUiCopy, parseUiSource } from './ui-copy-length.mjs';
 
 export { cssDeclarations };
@@ -117,6 +121,7 @@ const CASING_KINDS = new Set([
 ]);
 const DETAIL_KINDS = new Set([
   'literal-spacing',
+  'uneven-padding',
   ...CASING_KINDS,
   'letter-spacing',
   'font-size-small-em',
@@ -504,6 +509,8 @@ const REMEDIES = Object.freeze({
   'small-caps': 'display the label in sentence case.',
   'rendered-uppercase': 'render the label in sentence case.',
   'literal-spacing': 'use the owning layout recipe or a --k-space-* token.',
+  'uneven-padding':
+    'give both sides, or the header and the body, the same step; 1 to 6 px apart reads as a mistake.',
   'font-family-literal':
     'use var(--k-font-ui) or var(--k-font-mono), with no fallback of its own; a literal family ignores the Interface and Code font settings.',
   'heavy-weight': 'use --st-w-regular, --st-w-medium or --st-w-strong.',
@@ -1133,6 +1140,7 @@ export function cssSlopInventory(root = process.cwd()) {
         ? findings.filter(({ kind }) => CASING_KINDS.has(kind))
         : findings,
     );
+    record(file, unevenPadding(source));
     const roots = inspectChipRoots(source, file);
     if (Object.keys(roots).length) chipRoots[file] = roots;
   }
