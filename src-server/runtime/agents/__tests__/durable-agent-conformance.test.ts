@@ -24,6 +24,11 @@ import {
   durableEngines,
 } from '../../../__test-utils__/durable-engine-registry.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
+import { registerPostToolInbox } from '../../../services/orchestration/post-tool-inbox.js';
+import {
+  type AuthorizedTurnCorrelation,
+  runWithAuthorizedTurnCorrelation,
+} from '../../conversation/authorized-turn-correlation.js';
 import type { ITool } from '../../types.js';
 import {
   flushDurableAgentMemory,
@@ -64,6 +69,8 @@ async function fixture(
     partial?: ReturnType<typeof gate>;
     now?: () => number;
     tools?: ITool[];
+    /** Runs the turn as an authorized orchestration turn. */
+    correlation?: AuthorizedTurnCorrelation;
   } = {},
 ) {
   const dir = mkdtempDisposableSync(
@@ -220,35 +227,41 @@ async function fixture(
         },
       },
     });
+  const within = <T>(work: () => T): T =>
+    controls.correlation
+      ? runWithAuthorizedTurnCorrelation(controls.correlation, work)
+      : work();
   const consume = async (current: AgentTurnLease) =>
-    runWithAgentTurn(current, async () => {
-      await persistDurableAuthoredMessage(
-        current,
-        storage,
-        'authored',
-        'owner',
-      );
-      const agent = await makeAgent();
-      const response = await agent.streamText('authored', {
-        userId: 'owner',
-        conversationId: key.conversationId,
-      });
-      void response.text?.catch(() => {});
-      void response.usage?.catch(() => {});
-      void response.finishReason?.catch(() => {});
-      const chunks = [];
-      for await (const chunk of response.fullStream) {
-        chunks.push(chunk);
-        if (chunk.type === 'text-delta' && chunk.text === 'PARTIAL')
-          partialSeen.resolve();
-      }
-      // Some SDK versions report an error part, others reject the text promise.
-      const text = await response.text;
-      await response.usage;
-      await response.finishReason;
-      await flushDurableAgentMemory(current);
-      return { text, chunks };
-    });
+    runWithAgentTurn(current, () =>
+      within(async () => {
+        await persistDurableAuthoredMessage(
+          current,
+          storage,
+          'authored',
+          'owner',
+        );
+        const agent = await makeAgent();
+        const response = await agent.streamText('authored', {
+          userId: 'owner',
+          conversationId: key.conversationId,
+        });
+        void response.text?.catch(() => {});
+        void response.usage?.catch(() => {});
+        void response.finishReason?.catch(() => {});
+        const chunks = [];
+        for await (const chunk of response.fullStream) {
+          chunks.push(chunk);
+          if (chunk.type === 'text-delta' && chunk.text === 'PARTIAL')
+            partialSeen.resolve();
+        }
+        // Some SDK versions report an error part, others reject the text promise.
+        const text = await response.text;
+        await response.usage;
+        await response.finishReason;
+        await flushDurableAgentMemory(current);
+        return { text, chunks };
+      }),
+    );
   return {
     lease,
     armBeforeIntent: () => {
@@ -260,6 +273,7 @@ async function fixture(
     db,
     calls,
     results,
+    storage,
     consume,
     async recover() {
       dead = true;
@@ -477,5 +491,67 @@ for (const engine of durableEngines) {
     await expect(f.consume(f.lease)).rejects.toBeInstanceOf(native.refusal);
     expect(f.calls).toHaveLength(0);
     expect(executions).toBe(0);
+  });
+}
+
+/**
+ * Known gaps, by engine. Strands has no post-tool steering (#6828).
+ */
+const STEER_GAPS: Readonly<Record<string, string>> = { strands: '#6828' };
+
+for (const engine of durableEngines) {
+  const name = `${engine.id}: a post-tool steer is staged with the durable turn and stored once at its flush`;
+  const gap = STEER_GAPS[engine.id];
+  if (gap) {
+    it.skip(`${name} (known gap: ${gap})`, () => {});
+    continue;
+  }
+  it(name, async () => {
+    const steer = 'STEER_TEXT from the person';
+    const correlation = {
+      accountId: 'owner',
+      sessionId: 'conversation',
+      turnId: 'turn',
+      correlationId: 'durable-steer',
+    };
+    const f = await fixture(engine, 'unsafe', async () => 'EFFECT', {
+      correlation,
+    });
+    let offered = false;
+    const storedAtDispatch: boolean[] = [];
+    const unregister = registerPostToolInbox({
+      owns: (sessionId, turnId) =>
+        sessionId === correlation.sessionId && turnId === correlation.turnId,
+      deliver: (_sessionId, _turnId, inject) => {
+        if (offered) return;
+        offered = true;
+        inject({
+          key: 'steer-1',
+          text: steer,
+          canDispatch: () => true,
+          onNotDispatched: () => {},
+          onUnconfirmed: () => {},
+          onDispatched: async (persistMemory) => {
+            await persistMemory();
+            const stored = await f.storage.getMessages('owner', 'conversation');
+            storedAtDispatch.push(JSON.stringify(stored).includes(steer));
+          },
+        });
+      },
+    });
+    cleanup.push(unregister);
+    expect((await f.consume(f.lease)).text).toBe('DONE');
+    expect(JSON.stringify(f.calls.at(-1))).toContain(steer);
+    // Staged, not written, while the turn runs.
+    expect(storedAtDispatch).toEqual([false]);
+    const stored = await f.storage.getMessages('owner', 'conversation');
+    expect(
+      stored.filter((message) => JSON.stringify(message).includes(steer)),
+    ).toEqual([
+      expect.objectContaining({
+        id: 'inbox-steer:conversation:steer-1',
+        role: 'user',
+      }),
+    ]);
   });
 }

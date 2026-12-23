@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked this page for engine-selection, step-limit, message-count, history and span claims the change could affect: the conversation list's messageCount counts distinct message ids and the title prompt reads each message once (#6883). No claim on this page needed a change.","inputs":["docs/user/getting-started.md","src-server/routes/chat/conversations.ts"]}
+  ]
+}

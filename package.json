@@ -375,7 +375,7 @@
     "@cedar-policy/cedar-wasm": "4.15.0",
     "@github/copilot-sdk": "1.0.34",
     "@hono/node-server": "^2.1.11",
-    "@kontourai/conduit": "0.8.0",
+    "@kontourai/conduit": "0.9.0",
     "@kontourai/console-core": "^0.4.0",
     "@kontourai/console-server": "^1.1.0",
     "@kontourai/console-ui": "^0.3.0",

@@ -1,14 +1,16 @@
 # Design: Station's AI SDK engine
 
-> **Status: proposed 2026-12-18; implementation not started.** This record
-> designs slice 4 of #6634: an engine that drives Station's agent loop on
-> the AI SDK directly, behind a Feature Preview. The engine seam it plugs
-> into is typed by #6653. Nothing here has shipped. The direction (option D,
-> AI SDK only, with a Station-owned seam) comes from the
-> [consolidation record](ai-sdk-engine-consolidation.md) (updated with that
-> decision on [#6640](https://github.com/kontourai/station/pull/6640)). Until then, the
-> [runtime types](../../src-server/runtime/types.ts), the
-> [framework adapters](../../src-server/runtime/frameworks/) and the
+> **Status: implemented on the `feat/ai-sdk-engine` branch (#6820,
+> [#6882](https://github.com/kontourai/station/pull/6882)), 2026-12-22.**
+> This record designed slice 4 of #6634: an engine that drives Station's
+> agent loop on the AI SDK directly. It is selected by the internal
+> `runtime` setting's `ai-sdk` value; the Feature Preview this record
+> proposed was dropped (2026-12-21, [§0](#0-implementation-record)). §0
+> records what shipped and where the code differed from this design; the
+> sections after it are the 2026-12-18 proposal, corrected where it is now
+> false. The [AI SDK adapter](../../src-server/runtime/frameworks/ai-sdk-adapter.ts),
+> the other [framework adapters](../../src-server/runtime/frameworks/), the
+> [runtime types](../../src-server/runtime/types.ts) and the
 > [configuration reference](../reference/config.md) own current behavior.
 >
 > **Evidence snapshot:** source inspection of `origin/main` at `cfded76c8d`,
@@ -22,8 +24,88 @@
 > - the type definitions of `ai@6.0.350` and `ai@7.1.14`, unpacked with
 >   `npm pack` on 2026-12-18. Station installs `ai@6.0.346`.
 >
-> No tests were run and no provider was called. Line numbers are from these
-> revisions, and they will drift.
+> No tests were run and no provider was called for the proposal. Line
+> numbers are from these revisions, and they will drift. §0 is from the
+> implementation and its tests.
+
+## 0. Implementation record
+
+What shipped, on `feat/ai-sdk-engine`, and how it differs from the proposal
+below.
+
+**Decisions changed after the proposal:**
+
+- **No Feature Preview** (2026-12-21). Feature Previews are being retired
+  and capped (#6845), so `ai-sdk` is a value of the internal `runtime`
+  setting (`userFacing: false`), which is the opt-in. There is no
+  `ai-sdk-engine` preview, selecting framework, write refusal or lifecycle
+  record. Startup selects each `runtime` value by name, once; an unknown
+  value boots VoltAgent with a warning and never selects another engine.
+- **Strands is unchanged** for `topP` with `temperature` (§8.3) and for
+  tool-filter matching (§8.4). Slice 5 decides whether Strands stays. The
+  AI SDK engine follows VoltAgent on both (temperature wins; the VoltAgent
+  loader's matching).
+- **A denied turn records its usage.** The loop ends a denied turn with a
+  real `finish`, so `afterInvocation` counts the tokens the denied step
+  spent, once. VoltAgent's `onEnd` receives no output on a denial and
+  records nothing (#5390). This is a deliberate difference.
+
+**Corrections to the proposal, found in code:**
+
+- **The seam carries 15 event types, not 14** (§6). #6653 kept `usage` on
+  the stream, because Strands writes it to SSE, and added
+  `tool-approval-request` (with `allowedDecisions`) and
+  `mcp-elicitation-request`. The adapter maps each AI SDK part onto that
+  union (`mapAiSdkStreamPart`); the SDK's own approval part is dropped.
+- **Stored responses** (§4.3). Outside a durable turn the response is
+  written at each step under the turn's one message id, and the file store
+  appends every write, so a tool turn is stored as one record per step.
+  VoltAgent stores it the same way. Read back as is, a 12-call turn reached
+  the next prompt as 84 tool calls and lost its question (#6883). The prompt
+  view and native-memory history now read each message once
+  (`latestMessageVersions`): a run of consecutive records with one id keeps
+  its last record, and where a mid-turn steer was stored between two step
+  records, the later record keeps only the parts the earlier one lacks, so
+  the steer stays after the tool result it followed and before the response
+  to it (the order `session-api.md` requires; moving the whole response to
+  either side of the steer broke it). The history limit applies afterwards;
+  stored files are not rewritten.
+- **Tool output form.** VoltAgent stores a tool part's output in the
+  model-message form `{ type: 'json', value }` and unwraps it before its
+  model call. The AI SDK engine stores and reads the same form, so a
+  conversation reads the same on either engine.
+- **History window.** VoltAgent reads its default 10 stored messages,
+  because Station sets no `contextLimit`. The AI SDK engine reads the same
+  window.
+- **Tool schemas.** Only an AI SDK schema or a real Zod schema is handed to
+  the SDK as a schema. Zod 4's `z.toJSONSchema` returns a JSON schema that
+  keeps a `~standard` property (the station-knowledge tools), which the SDK
+  would otherwise convert as Zod and fail on. Found by the live chat turn.
+- **Steering.** The post-tool inbox step stores a dispatched steer through
+  the turn's staged store; its memory type is narrowed from VoltAgent's
+  `Memory` to the one `addMessages` method it uses.
+- **Conduit** (§5.4). Station's capabilities now declare influence per
+  phase: a native decision on `before-tool` only. On the existing two rows
+  this changed four decision cells from `native` to `unavailable`
+  (session-start, before-model, after-tool and stop), not only the two
+  §5.4 named: the deprecated `blocking: 'native'` had granted a decision on
+  every phase. All three rows pass the probe. The `station-ai-sdk` row
+  declares after-tool lifecycle `native` (Station's wrapper runs it per
+  call) and names that, and provider-executed tools, as limitations.
+- **Telemetry** (§7). The chat route did not make its `station.chat` span
+  active, so nothing could nest under it; the engine now runs inside it.
+  `recordInputs: false` and `recordOutputs: false` keep content off span
+  attributes, but the SDK still records a failure's message on the span, so
+  the engine passes a tracer that keeps only the exception's name and the
+  status code.
+
+**Test plan as built** (§9): the durable suite and the behavior matrix
+(`engine-behavior-matrix.test.ts`) run on all three engines through the
+registry. Strands' seven known gaps are skipped for Strands alone, by name,
+under #6828. A VoltAgent-written conversation reads back on the AI SDK
+engine with the same next prompt. A live turn through
+`/api/agents/:slug/chat` (a tool call, an approval and a denial) ran on this
+engine with `runtime: "ai-sdk"`, and on VoltAgent with `runtime` unset.
 
 ## 1. Decisions requested
 
@@ -32,9 +114,9 @@
 | 1 | `ToolLoopAgent`, or `streamText`/`generateText` directly? | Call `streamText` (and `generateText` outside durable turns) directly, from one Station-owned loop function ([§3](#3-the-loop-streamtext-not-toolloopagent)) |
 | 2 | How are messages persisted mid-stream without VoltAgent's `Memory`? | The engine writes them itself: the authored input before the loop starts, then the response at each step, through the existing `durableAgentMemory` staging proxy. The journal alone is not enough ([§4](#4-message-persistence-and-the-durable-journal)) |
 | 3 | Run Station's hooks through Conduit's `createAiSdkLoopCallbacks`, or Station's own projection? | Use Station's own projection for decisions, as the VoltAgent and Strands engines do. Use Conduit's `createAiSdkAdapter` profile for the conformance row. Adopt the loop callbacks once Conduit's deny outcome can carry Station's denial markers ([§5](#5-hooks-and-conduit)) |
-| 4 | What event union does the seam carry? | 15 type strings are consumed today. The typed seam should carry 14 of them: 12 engine events and 2 that Station injects. `usage` moves to the result promises ([§6](#6-the-stream-event-union)) |
+| 4 | What event union does the seam carry? | 15 type strings are consumed today. The typed seam should carry 14 of them: 12 engine events and 2 that Station injects. `usage` moves to the result promises ([§6](#6-the-stream-event-union)). *As built: all 15, with `usage` kept on the stream ([§0](#0-implementation-record)).* |
 | 5 | Trace store and `/observability/*`? | No Station trace store in slice 4. Emit AI SDK OpenTelemetry spans into Station's existing OTel pipeline, gated by managed policy. Retire `/observability/*` with slice 1 ([§7](#7-observability)) |
-| 6 | Settings | Add `ai-sdk` to `runtime`, accepted and selected only while the `ai-sdk-engine` preview is on. Give step limits, sampling and tool filters one definition each, for every engine ([§8](#8-settings)) |
+| 6 | Settings | Add `ai-sdk` to `runtime`, accepted and selected only while the `ai-sdk-engine` preview is on. Give step limits, sampling and tool filters one definition each, for every engine ([§8](#8-settings)). *As built: no preview; `ai-sdk` is a value of the internal `runtime` setting, and Strands keeps its own sampling and filter rules ([§0](#0-implementation-record)).* |
 
 The test plan is [§9](#9-test-plan), and the PR-sized breakdown is
 [§10](#10-slice-4-breakdown).
@@ -281,7 +363,7 @@ native through `prepareStep`. A deny throws `AiSdkToolDeniedError` before
 - **wait for a Station bump.** Conduit 0.9.0 is on npm (published
   2026-12-17T23:25Z as `latest`, with provenance), but Station pins `0.8.0`
   ([package.json](../../package.json), line 377), which has no `./ai-sdk`
-  export. Step 4a takes the bump.
+  export. Step 4a took the bump: Station now pins `0.9.0`.
 
 ### 5.3 Option two: Station's own projection (recommended)
 
@@ -458,6 +540,13 @@ alias (`dist/index-DkhrJIJo.d.ts`, lines 4381 and 4387).
 
 ### 8.1 `runtime` and the Feature Preview
 
+> **Superseded (2026-12-21).** No preview was built: `ai-sdk` is a value of
+> the internal `runtime` setting, selected at startup
+> ([§0](#0-implementation-record)). The rest of this subsection is the
+> proposal. Its list of call sites that special-case `'strands'` was
+> implemented: each now asks `stationRuntimeAppliesStepLimit` or names every
+> runtime explicitly.
+
 `runtime` is `'voltagent' | 'strands'` in
 [config.ts](../../packages/contracts/src/config.ts) (line 52), in the
 [settings registry](../../packages/contracts/src/settings-registry.ts) (lines
@@ -511,6 +600,9 @@ document that as a limit of Strands, not of the setting.
 
 ### 8.3 `topP` with `temperature`
 
+> **Dropped for Strands (2026-12-21).** Strands keeps passing both; slice 5
+> decides whether Strands stays. The AI SDK engine applies VoltAgent's rule.
+
 VoltAgent drops `topP` with a warning when `temperature` is also set, and
 binds `topP` per call because its constructor discards it (voltagent-adapter.ts,
 lines 536–560 and 1534–1547). Strands passes both through
@@ -523,6 +615,9 @@ so update the [configuration reference](../reference/config.md) (lines
 884–897).
 
 ### 8.4 Tool-filter matching
+
+> **Dropped for Strands (2026-12-21).** Strands keeps its own matcher; the
+> AI SDK engine loads tools through the VoltAgent loader and its matching.
 
 There are two matchers. VoltAgent's `matchesToolPattern`
 ([mcp-tool-names.ts](../../src-server/runtime/tools/mcp-tool-names.ts), lines
@@ -594,7 +689,9 @@ matrix with `npm run conduit:conformance:generate`, and keep
 
 ## 10. Slice 4 breakdown
 
-Each step is one PR.
+Each step was proposed as one PR; all six landed together on
+`feat/ai-sdk-engine` (#6882), with 4d built without a preview
+([§0](#0-implementation-record)).
 
 | Step | Scope | Exit criteria | Risks |
 | --- | --- | --- | --- |
@@ -629,7 +726,8 @@ Risks that span the slice:
    here.
 2. **Should the preview alone select the engine,** instead of `runtime: "ai-sdk"`
    plus the preview? `runtime` is not user-facing, so the preview is the only
-   control a person sees.
+   control a person sees. *Answered 2026-12-21: neither; no preview, and the
+   internal `runtime` setting is the opt-in.*
 3. **Should the `station-ai-sdk` row declare `after-tool` lifecycle `native` or
    `approximated`?** Conduit `v0.9.0`'s probe accepts `native` (`lifecycle-*`
    checks only `unavailable` vs non-`unavailable`), and fails instead on
@@ -637,10 +735,12 @@ Risks that span the slice:
    declares explicit per-phase `influence`
    ([§5.4](#54-what-becomes-native-and-the-matrix)). Whether the row claims
    `native` (Station's per-tool wrapper) or `approximated` (matching Conduit's
-   AI SDK profile) is a reporting choice, not a probe blocker.
+   AI SDK profile) is a reporting choice, not a probe blocker. *Answered:
+   `native`, with the per-tool wrapper named in the row's limitations.*
 4. **Which tool-filter rule wins?** VoltAgent's narrower one is recommended.
    Check saved agents for trailing-`*` patterns that only Strands matches
-   before deciding.
+   before deciding. *Dropped for slice 4: Strands keeps its rule until slice
+   5 decides whether it stays.*
 5. **Should the seam carry the AI SDK UI message stream protocol on the
    wire?** The consolidation record leaves this open. This design keeps the
    SSE output unchanged and types only the in-process union.

@@ -1201,7 +1201,7 @@ recorded per engine in the
 [engine capability matrix](../../packages/contracts/src/engine-capability-matrix.ts);
 the [ACP guide](acp.md) covers protocol details.
 
-The Agent `maxSteps` field limits model steps on Station’s VoltAgent runtime.
+The Agent `maxSteps` field limits model steps on Station’s VoltAgent and AI SDK runtimes.
 Strands and external engines use their own limits. The Agent editor presents
 this scope next to the step limit.
 

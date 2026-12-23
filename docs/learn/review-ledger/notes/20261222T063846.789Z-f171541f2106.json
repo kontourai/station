@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/reference/env-vars.md","note":"Checked this page for engine-selection, step-limit, message-count, history and span claims the change could affect: the chat route now runs the agent inside its station.chat span's context so engine spans nest under it; the span's name, attributes and lifetime are unchanged; runtime-initialize.ts now selects each runtime value by name at startup (voltagent, strands, ai-sdk, passing the prompt policy to the AI SDK engine as to VoltAgent); an unknown value boots VoltAgent with a warning; station-runtime.ts only widens its private framework field type to include AiSdkFramework; no behavior changed. No claim on this page needed a change.","inputs":["docs/reference/env-vars.md","src-server/routes/chat/chat-primary-stream.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

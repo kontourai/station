@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked this page for engine-selection, step-limit, message-count, history and span claims the change could affect: the settings registry reads the runtime values from STATION_RUNTIMES (now with ai-sdk); runtime stays userFacing false and no other setting changed. No claim on this page needed a change.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/settings-registry.ts"]}
+  ]
+}

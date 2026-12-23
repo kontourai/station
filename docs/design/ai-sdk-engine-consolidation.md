@@ -357,7 +357,10 @@ Each slice lands separately, and each can stop the plan.
    `@voltagent/*` type, and conformance tests reach engines only through the
    registry.
 3. **Hono 5.** See [§8](#8-hono-5).
-4. **AI SDK engine behind a Feature Preview.** Implement `IAgentFramework`
+4. **AI SDK engine as an opt-in runtime.** (Proposed behind a Feature
+   Preview; on 2026-12-21 that became the internal `runtime` setting's
+   `ai-sdk` value, with no preview. See the
+   [slice 4 record](ai-sdk-engine.md#0-implementation-record).) Implement `IAgentFramework`
    on `streamText` (the [slice 4 design](ai-sdk-engine.md) explains why not
    `ToolLoopAgent`), register it with the agent runtime's
    durable journal, add it to the `runtime` setting and the engine registry,

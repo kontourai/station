@@ -52,7 +52,8 @@ import type { UnsealedFleetRoutingEnvelope } from './conversation/fleet-routing-
  * recovery path and the `/chat` SSE writer read. It is Station's own union,
  * not a copy of any engine's: each adapter maps its native events into it
  * (`voltagent-adapter.ts` from the AI SDK's `TextStreamPart`,
- * `strands-stream-events.ts` from Strands' `AgentStreamEvent`), and a
+ * `strands-stream-events.ts` from Strands' `AgentStreamEvent`,
+ * `ai-sdk-adapter.ts`'s `mapAiSdkStreamPart` part by part), and a
  * compile-time check in the VoltAgent adapter fails when an AI SDK part no
  * longer fits the variant Station types it as.
  *
@@ -642,7 +643,7 @@ export interface ModelGenerationObservation {
   invocation: InvocationContext;
   modelId: string;
   modelIdentitySource: 'provider-response' | 'runtime-model';
-  source: 'voltagent-step' | 'strands-metadata';
+  source: 'voltagent-step' | 'strands-metadata' | 'ai-sdk-step';
   inputTokenAccounting: 'total' | 'provider-specific';
   inputTokens: number;
   outputTokens: number;

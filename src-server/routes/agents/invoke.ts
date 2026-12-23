@@ -1,4 +1,5 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import { stationRuntimeAppliesStepLimit } from '@kontourai/station-contracts/config';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { jsonSchema } from 'ai';
 import { Hono, type MiddlewareHandler } from 'hono';
@@ -189,15 +190,14 @@ export function createInvokeRoutes(
           return c.json({ success: false, error: 'Agent not found' }, 404);
 
         const authoredCap = ctx.agentSpecs.get(runtimeSlug)?.maxSteps;
-        const maxSteps =
-          appConfig.runtime === 'strands'
-            ? undefined
-            : requestedMaxSteps === undefined
-              ? resolveMaxSteps({
-                  specMaxSteps: authoredCap,
-                  defaultMaxTurns: appConfig.defaultMaxTurns,
-                })
-              : Math.min(requestedMaxSteps, authoredCap ?? requestedMaxSteps);
+        const maxSteps = !stationRuntimeAppliesStepLimit(appConfig.runtime)
+          ? undefined
+          : requestedMaxSteps === undefined
+            ? resolveMaxSteps({
+                specMaxSteps: authoredCap,
+                defaultMaxTurns: appConfig.defaultMaxTurns,
+              })
+            : Math.min(requestedMaxSteps, authoredCap ?? requestedMaxSteps);
         const options: Record<string, unknown> & {
           maxSteps?: number;
           maxOutputTokens: number;

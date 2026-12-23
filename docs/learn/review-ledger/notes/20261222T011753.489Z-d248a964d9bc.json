@@ -1,0 +1,7 @@
+{
+  "revision": "48a133657cb5b771fa684d5ae638ee60a3dd4f45",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Proposal record. Checked its Conduit 0.9 citations and its statement that it does not touch IAgentFramework, conduit-framework-adapter.ts or the AI SDK profile: this branch adds an ai-sdk kind to that adapter under #6820, which the record already scopes to the separate engine work in its section 1.1. No prose change.","inputs":["docs/design/harness-conduit-alignment.md","package.json","src-server/runtime/frameworks/conduit-framework-adapter.ts"]}
+  ]
+}

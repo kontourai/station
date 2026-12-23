@@ -19,6 +19,17 @@ const authored = new WeakMap<
 export function noteDurableModelInput(lease: AgentTurnLease, input: string) {
   authored.get(lease)?.modelInputs.add(input);
 }
+/**
+ * The id the turn's authored message was stored under, once
+ * `persistDurableAuthoredMessage` has written it. An engine that reads its
+ * own history inside the turn finds that message already stored, and uses
+ * this to keep it out of the history it sends ahead of the same input.
+ */
+export function durableAuthoredMessageId(
+  lease: AgentTurnLease,
+): string | undefined {
+  return authored.get(lease)?.id;
+}
 export async function persistDurableAuthoredMessage(
   lease: AgentTurnLease,
   storage: object,

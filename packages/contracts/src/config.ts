@@ -24,6 +24,32 @@ import type {
 
 /** #4389: where a chat with no Project runs (`AppConfig.noProjectChatFolder`). */
 export const NO_PROJECT_CHAT_FOLDERS = ['private', 'home'] as const;
+
+/**
+ * The frameworks Station's own engine can run on (`AppConfig.runtime`).
+ * Internal: chosen by a maintainer, never shown as a product choice. An
+ * absent value is VoltAgent.
+ */
+export const STATION_RUNTIMES = ['voltagent', 'strands', 'ai-sdk'] as const;
+export type StationRuntime = (typeof STATION_RUNTIMES)[number];
+
+/**
+ * Whether a runtime applies Station's step limit (an Agent's `maxSteps`,
+ * then `defaultMaxTurns`). The one answer every caller reads: the engine,
+ * the completion event, `/invoke` and the editors.
+ */
+export function stationRuntimeAppliesStepLimit(
+  runtime: StationRuntime | undefined,
+): boolean {
+  switch (runtime ?? 'voltagent') {
+    case 'voltagent':
+    case 'ai-sdk':
+      return true;
+    case 'strands':
+      // Strands' loop takes no step limit (#6828).
+      return false;
+  }
+}
 export type NoProjectChatFolder = (typeof NO_PROJECT_CHAT_FOLDERS)[number];
 
 export interface ApprovalGuardianConfig {
@@ -49,7 +75,7 @@ export interface AppConfig {
   defaultModel: string;
   invokeModel: string;
   structureModel: string;
-  runtime?: 'voltagent' | 'strands';
+  runtime?: StationRuntime;
   defaultMaxTurns?: number;
   defaultMaxOutputTokens?: number;
   systemPrompt?: string;

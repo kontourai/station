@@ -1,0 +1,7 @@
+{
+  "revision": "48a133657cb5b771fa684d5ae638ee60a3dd4f45",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed against the inbox-model-step memory type change (VoltAgent Memory narrowed to an addMessages-only InboxSteerMemory) and the new durable conformance steer case and ai-sdk registry entry. The map names neither symbol; module ownership of runtime/conversation and runtime/agents is unchanged. No prose change.","inputs":["docs/architecture/module-map.md","src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts","src-server/runtime/conversation/inbox-model-step.ts"]}
+  ]
+}

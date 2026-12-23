@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked this page for engine-selection, step-limit, message-count, history and span claims the change could affect: station-runtime.ts only widens its private framework field type to include AiSdkFramework; no behavior changed; the defaultMaxTurns row's inactive copy uses the same rule; app.schema.json adds ai-sdk to the runtime enum only. No claim on this page needed a change.","inputs":["docs/reference/usage-telemetry.md","schemas/app.schema.json","src-server/runtime/bootstrap/station-runtime.ts","src-ui/src/views/settings/StationConfigSection.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/reference/shared.md","note":"Edited: AppConfig.runtime lists ai-sdk, checked against packages/contracts/src/config.ts. Also affected: contracts config.ts adds ai-sdk to AppConfig.runtime and the stationRuntimeAppliesStepLimit rule.","inputs":["docs/reference/shared.md","packages/contracts/src/config.ts"]}
+  ]
+}

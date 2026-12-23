@@ -1035,7 +1035,7 @@ interface AppConfig {
   defaultModel: string;
   invokeModel: string;
   structureModel: string;
-  runtime?: 'voltagent' | 'strands';
+  runtime?: 'voltagent' | 'strands' | 'ai-sdk';
   defaultMaxTurns?: number;
   defaultMaxOutputTokens?: number;
   systemPrompt?: string;

@@ -26,7 +26,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `tools` | MCP server IDs, allow-list, auto-approve list |
 | `tools.stationInstructions` | Include Station-written guidance on supported engines with Station Control. Defaults to on. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions). |
 | `tools.stationDefaults` | Whether this Agent has the **Station tools** server, [Station's default tools](self-configuring-agent.md#station-tools-in-your-own-chats). Absent means Station's default, which is attached; `false` removes it; `true` adds it back. Its tool selection is `station-orchestration_<tool>` entries in `tools.available`. It never grants anything beyond that set. |
-| Step cap | Top-level `maxSteps` for VoltAgent, 1–100 |
+| Step cap | Top-level `maxSteps` for the VoltAgent and AI SDK runtimes, 1–100 |
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
 
@@ -450,7 +450,7 @@ Station guardrail declaration does not establish external enforcement:
 }
 ```
 
-- `maxSteps` — top-level model-step cap per VoltAgent turn. Set 1–100 or leave it unset to inherit the Station fallback. Strands and external engines use their own limits.
+- `maxSteps` — top-level model-step cap per turn on the VoltAgent and AI SDK runtimes. Set 1–100 or leave it unset to inherit the Station fallback. Strands and external engines use their own limits.
 - `maxTokens` — maximum output tokens per model call (overrides `defaultMaxOutputTokens` from app.json)
 - `temperature` / `topP` — standard inference parameters. On VoltAgent, `topP` is ignored when `temperature` is also set (see the [config reference](../reference/config.md)).
 - `stopSequences` — accepted and typed, but not currently applied by any engine. Do not rely on it to constrain model output.
@@ -502,7 +502,7 @@ load → MCP connect → ready → chat → reload
 5. **reload** — `reloadAgents()` prepares the replacement connection set, publishes the new agents, and retires superseded connections without a full restart
 
 The **Crash-durable Station Agent** Feature Preview is off by default. When on,
-Station's VoltAgent and Strands adapters record text turns in the private
+Station's VoltAgent, Strands and AI SDK adapters record text turns in the private
 `data/agent-runtime/steps.sqlite` journal through `@kontourai/agent-runtime`.
 Client disconnect transfers delivery and cleanup to the durable owner; explicit
 Stop records cancellation. Restart requires the original agent definition,

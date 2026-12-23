@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked this page for engine-selection, step-limit, message-count, history and span claims the change could affect: the tool-folding compaction mode names each runtime: voltagent and ai-sdk fold, strands does not. No claim on this page needed a change.","inputs":["docs/guides/agent-efficiency.md","src-server/runtime/context-efficiency-runtime.ts"]}
+  ]
+}

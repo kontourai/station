@@ -127,7 +127,7 @@
     },
     "runtime": {
       "type": "string",
-      "enum": ["voltagent", "strands"],
+      "enum": ["voltagent", "strands", "ai-sdk"],
       "description": "Agent framework runtime. Default: voltagent",
       "default": "voltagent"
     },

@@ -3,15 +3,17 @@
 > **Reading status: current Station-engine hook projection.** The
 > [Conduit adapter](../../src-server/runtime/frameworks/conduit-framework-adapter.ts),
 > [VoltAgent caller](../../src-server/runtime/frameworks/voltagent-adapter.ts),
-> and [Strands caller](../../src-server/runtime/frameworks/strands-adapter.ts)
+> [Strands caller](../../src-server/runtime/frameworks/strands-adapter.ts)
+> and [AI SDK caller](../../src-server/runtime/frameworks/ai-sdk-adapter.ts)
 > own this composition. This is separate from Codex, Claude Code, or other
 > external engine policy delivery; see the [tool-policy matrix](../conformance/tool-policy-delivery.md).
 
 Station projects its existing `IAgentHooks` lifecycle through Conduit's public
-agent-host contract for both Station engine implementations. Conduit does not
-register hooks with either framework. `VoltAgentFramework` continues to use its
-existing `createHooks` callbacks and `StrandsFramework` continues to use
-`wireStrandsAgentHooks`; both receive a thin Conduit-conformed view of the same
+agent-host contract for each of Station's three engine implementations.
+Conduit registers no hooks with any framework. `VoltAgentFramework` uses its
+existing `createHooks` callbacks, `StrandsFramework` uses
+`wireStrandsAgentHooks`, and `AiSdkFramework` calls the hooks from its own tool
+wrapper and loop; each receives a thin Conduit-conformed view of the same
 Station-owned hook object.
 
 The projection is behavior-preserving:
@@ -25,22 +27,25 @@ The projection is behavior-preserving:
 - When no `IAgentHooks` object is configured, the adapter receives `undefined`
   exactly as before; direct framework behavior is unchanged.
 
-Station's hook seam is narrower than either framework's entire public API. It
+Station's hook seam is narrower than any framework's entire public API. It
 does not expose session-start or before-model callbacks, framework asset
 installation, or dynamic context injection. Those capabilities are declared
 `unavailable`, even where a framework could support them through another API.
+Influence is declared per phase: only before-tool decides (Station's gate
+allows or denies the call), and after-tool and stop only observe.
 Tool blocking and before-tool observation are native. After-tool observation
-is now native for both frameworks: VoltAgent calls Station's `afterToolCall`
+is native on every engine: VoltAgent calls Station's `afterToolCall`
 from `onToolEnd` with the output and error; Strands forwards its after-tool
-event. Invocation completion is an approximated `stop` projection for both
-frameworks. These are capability classifications for this hook seam, not proof
+event; the AI SDK engine calls it from its tool wrapper as each call
+finishes. Invocation completion is an approximated `stop` projection on every
+engine. These are capability classifications for this hook seam, not proof
 of every provider's execution or cancellation behavior.
 
 Station builds this adapter with Conduit's `createInProcessHostAdapter`, which
 applies Station's narrower capabilities after the framework adapter's own
 projection. An unavailable phase projects to `observe`, and a `modelContext` is
 dropped on every phase. Building it with a Conduit factory, not by hand, is what
-lets Conduit 0.8's probe use its inert install path. That path records the
+lets Conduit's probe use its inert install path. That path records the
 install receipt without registering anything. A hand-built adapter is refused
 with `UnsafeConformanceProbeError` (`no-inert-install`).
 

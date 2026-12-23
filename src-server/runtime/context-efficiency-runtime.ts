@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { realpathSync, statSync } from 'node:fs';
+import type { StationRuntime } from '@kontourai/station-contracts/config';
 import type {
   ConversationCompactionView,
   ConversationContextCacheView,
@@ -1033,7 +1034,7 @@ export function composeContextEfficiencyRuntime(
         compaction: {
           mode:
             promptPolicy.foldTools() &&
-            context.getLiveAppConfig().runtime !== 'strands'
+            runtimeFoldsFinishedToolWork(context.getLiveAppConfig().runtime)
               ? 'tool-folding'
               : summaryEnabled
                 ? 'summary'
@@ -1269,4 +1270,21 @@ export function composeContextEfficiencyRuntime(
       unsubscribe();
     },
   };
+}
+
+/**
+ * Whether a runtime folds finished tool work out of the history it sends:
+ * the VoltAgent and AI SDK engines read the prompt policy's `foldTools()`;
+ * Strands keeps its own history.
+ */
+function runtimeFoldsFinishedToolWork(
+  runtime: StationRuntime | undefined,
+): boolean {
+  switch (runtime ?? 'voltagent') {
+    case 'voltagent':
+    case 'ai-sdk':
+      return true;
+    case 'strands':
+      return false;
+  }
 }

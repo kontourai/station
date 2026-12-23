@@ -93,6 +93,92 @@ export function isContentlessAssistantMessage(message: unknown): boolean {
   });
 }
 
+/** A stored message's id, or undefined when it has none to merge by. */
+function storedMessageId(message: unknown): string | undefined {
+  const id =
+    message && typeof message === 'object'
+      ? (message as { id?: unknown }).id
+      : undefined;
+  return typeof id === 'string' && id !== '' ? id : undefined;
+}
+
+function storedParts(message: unknown): unknown[] | undefined {
+  const parts =
+    message && typeof message === 'object'
+      ? (message as { parts?: unknown }).parts
+      : undefined;
+  return Array.isArray(parts) ? parts : undefined;
+}
+
+/**
+ * #6883: each stored message read once, as its latest version.
+ *
+ * Outside a durable turn an engine writes a turn's response at each step,
+ * under the turn's one message id, as the whole response so far; the file
+ * store appends every write. Read back as is, each step became its own
+ * message: the model saw every tool call once per later step, and a history
+ * limit counted records, so a 12-call turn filled the window and pushed the
+ * question out.
+ *
+ * A run of consecutive records with one id keeps only its last record. A
+ * mid-turn steer is stored between two step records of the response that
+ * answered it, splitting that response into two runs; there the later run
+ * keeps only the parts the earlier kept version does not already have. The
+ * model then reads the steer after the tool result it followed and before
+ * the response to it, as the turn itself did. A record with no id, or an
+ * empty one, is never merged.
+ */
+export function latestMessageVersions<T>(messages: T[]): T[] {
+  const kept: T[] = [];
+  const latestById = new Map<string, T>();
+  for (let index = 0; index < messages.length; index++) {
+    const message = messages[index]!;
+    const id = storedMessageId(message);
+    if (id === undefined) {
+      kept.push(message);
+      continue;
+    }
+    // Only the last record of a consecutive run is kept.
+    if (storedMessageId(messages[index + 1]) === id) continue;
+    const earlier = latestById.get(id);
+    latestById.set(id, message);
+    const earlierParts =
+      earlier === undefined ? undefined : storedParts(earlier);
+    const parts = storedParts(message);
+    if (!earlierParts || !parts) {
+      kept.push(message);
+      continue;
+    }
+    let shared = 0;
+    while (
+      shared < earlierParts.length &&
+      shared < parts.length &&
+      JSON.stringify(parts[shared]) === JSON.stringify(earlierParts[shared])
+    )
+      shared++;
+    if (shared === parts.length) continue;
+    kept.push(
+      shared === 0 ? message : { ...message, parts: parts.slice(shared) },
+    );
+  }
+  return kept;
+}
+
+/**
+ * How many messages are stored, counting step records of one message once
+ * (#6883), and each record with no id on its own.
+ */
+export function storedMessageCount(messages: readonly unknown[]): number {
+  const ids = new Set<string>();
+  let anonymous = 0;
+  for (const message of messages) {
+    const id = storedMessageId(message);
+    if (id === undefined) anonymous++;
+    else ids.add(id);
+  }
+  return ids.size + anonymous;
+}
+
 /** Filters `[CHAT_ERROR]` marker messages out of a message list. */
 export function excludeChatErrorMarkers<T>(messages: T[]): T[] {
   return messages.filter((message) => !isChatErrorMarkerMessage(message));
@@ -154,8 +240,22 @@ export function createPromptOnlyMemoryView(
             nativeMemory.currentSessionId === args[1]
           )
             return nativeMemory.read(target, ...args);
-          const messages = await target.getMessages(...args);
-          return excludeChatErrorMarkers(messages);
+          // #6883: the limit counts messages, so it applies after records
+          // of one message are merged.
+          const [userId, conversationId, options, context] = args;
+          const messages = latestMessageVersions(
+            excludeChatErrorMarkers(
+              await target.getMessages(
+                userId,
+                conversationId,
+                options ? { ...options, limit: undefined } : options,
+                context,
+              ),
+            ),
+          );
+          return options?.limit && messages.length > options.limit
+            ? messages.slice(-options.limit)
+            : messages;
         };
       }
       // Bind to `target` (the real adapter), never to the proxy, so

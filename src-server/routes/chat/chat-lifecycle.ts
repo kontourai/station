@@ -1,5 +1,7 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import { stationRuntimeAppliesStepLimit } from '@kontourai/station-contracts/config';
 import { STATION_ENGINE_PROVIDER } from '../../../src-shared/monitoring-keys.js';
+import { storedMessageCount } from '../../adapters/file/memory-adapter-prompt-view.js';
 import { CHAT_ERROR_MARKER_PREFIX } from '../../runtime/conversation/chat-error-marker.js';
 import { resolveManagedModelIdentity } from '../../runtime/plugins/runtime-provider-resolution.js';
 import type { RuntimeContext } from '../../runtime/types.js';
@@ -80,7 +82,8 @@ export async function ensureChatAgentStatsInitialized({
       conversation.userId,
       conversation.id,
     );
-    totalMessages += messages.length;
+    // #6883: messages, not step records of one message.
+    totalMessages += storedMessageCount(messages);
   }
 
   ctx.agentStats.set(slug, {
@@ -329,10 +332,9 @@ export async function finalizeChatRequest({
       traceId: operationContext.traceId,
       reason: completionReason,
       steps: 0,
-      maxSteps:
-        ctx.appConfig?.runtime === 'strands'
-          ? undefined
-          : (ctx.agentSpecs.get(slug)?.maxSteps ?? undefined),
+      maxSteps: stationRuntimeAppliesStepLimit(ctx.appConfig?.runtime)
+        ? (ctx.agentSpecs.get(slug)?.maxSteps ?? undefined)
+        : undefined,
       inputChars:
         typeof input === 'string'
           ? input.length

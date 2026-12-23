@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/architecture/modules/plugins.md","note":"Checked this page for engine-selection, step-limit, message-count, history and span claims the change could affect: station-runtime.ts only widens its private framework field type to include AiSdkFramework; no behavior changed. No claim on this page needed a change.","inputs":["docs/architecture/modules/plugins.md","src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

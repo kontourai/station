@@ -1,0 +1,7 @@
+{
+  "revision": "48a133657cb5b771fa684d5ae638ee60a3dd4f45",
+
+  "notes": [
+    {"path":"docs/design/inference-fleet.md","note":"Chronological record whose package table is explicitly dated; the conduit 0.2.1/0.6.0 rows describe earlier revisions and its reading status says later amendments supersede them. The 0.9.0 bump does not change any claim the record makes about the current fleet path. No prose change.","inputs":["docs/design/inference-fleet.md","package.json#/dependencies/@kontourai~1conduit"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Edited: the slice-4 entry names the opt-in runtime and links the implementation record; the rest of this dated decision record is unchanged. Also affected: Strands' direct history read applies latestMessageVersions (#6883); its writes and loop are unchanged; the Conduit adapter adds an ai-sdk kind and declares influence per phase (a native decision on before-tool only), moving the session-start, before-model, after-tool and stop decision cells to unavailable; runtime-initialize.ts now selects each runtime value by name at startup (voltagent, strands, ai-sdk, passing the prompt policy to the AI SDK engine as to VoltAgent); an unknown value boots VoltAgent with a warning; config.md now lists ai-sdk and scopes maxSteps, defaultMaxTurns, topP and tool filters to the VoltAgent and AI SDK runtimes.","inputs":["docs/design/ai-sdk-engine-consolidation.md","docs/reference/config.md","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/frameworks/conduit-framework-adapter.ts","src-server/runtime/frameworks/strands-adapter.ts"]}
+  ]
+}

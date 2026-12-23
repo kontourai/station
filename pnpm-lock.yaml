@@ -158,8 +158,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0(playwright@1.66.0)
       '@kontourai/conduit':
-        specifier: 0.8.0
-        version: 0.8.0
+        specifier: 0.9.0
+        version: 0.9.0
       '@kontourai/console-core':
         specifier: ^0.4.0
         version: 0.4.0
@@ -2353,6 +2353,10 @@ packages:
 
   '@kontourai/conduit@0.8.0':
     resolution: {integrity: sha512-cn9AJ+oBvbYUqTEI2blRqLws9po22d2EKuPUkaxFA23Q1CgxQYTwblx0+K/1WOfBv5cgNspQiF8YvkLxfwf3CQ==}
+    engines: {node: '>=22'}
+
+  '@kontourai/conduit@0.9.0':
+    resolution: {integrity: sha512-TegoFHLuQU5j+DPKJd540wfsRutpqNmELh4vGHK9TPNcQFauURB2rORPbAOqSdm1G5dQFGFDEGR83TxKbNelNQ==}
     engines: {node: '>=22'}
 
   '@kontourai/console-core@0.4.0':
@@ -9877,6 +9881,8 @@ snapshots:
       - playwright
 
   '@kontourai/conduit@0.8.0': {}
+
+  '@kontourai/conduit@0.9.0': {}
 
   '@kontourai/console-core@0.4.0': {}
 

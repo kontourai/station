@@ -273,6 +273,32 @@ test('one history limit applies after composition and filtering, not independent
   ).toEqual(['first-answer', 'second-answer']);
 });
 
+test('#6883: step records of one message are merged before the cross-session limit counts them', async () => {
+  const f = await fixture();
+  // Later step records of answers already stored, as an engine writes them.
+  await f.adapter.addMessage(
+    text('first-answer', 'assistant', 'First response, final step'),
+    'owner',
+    'a',
+  );
+  for (const step of ['step 2', 'step 3', 'final step'])
+    await f.adapter.addMessage(
+      text('second-answer', 'assistant', `Second response, ${step}`),
+      'owner',
+      'b',
+    );
+  const history = await f.companion();
+  const read = await history.read(f.adapter, 'owner', 'c', { limit: 3 });
+  expect(read.map((message) => message.id)).toEqual([
+    'first-answer',
+    'second-user',
+    'second-answer',
+  ]);
+  expect(JSON.stringify(read)).toContain('First response, final step');
+  expect(JSON.stringify(read)).toContain('Second response, final step');
+  expect(JSON.stringify(read)).not.toContain('step 2');
+});
+
 test('the same ALS turn cannot lend inherited history to another Agent view', async () => {
   const f = await fixture();
   const history = await f.companion();

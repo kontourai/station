@@ -1,0 +1,7 @@
+{
+  "revision": "cef81bd38bdf693c7a39f388b86adcd2743d36eb",
+
+  "notes": [
+    {"path":"docs/design/conduit-runtime-integration.md","note":"Edited: the inert-install sentence no longer names Conduit 0.8, since Station now runs 0.9.0 and the factory-only inert path is unchanged there (checked node_modules/@kontourai/conduit no-inert-install). Rechecked the regenerated JSON evidence, the adapter (new ai-sdk kind, not production-reachable) and the durable conformance suite path it cites; remaining prose is accurate.","inputs":["docs/design/conduit-runtime-integration.md","docs/conformance/station-runtime-conformance.json","package.json#/dependencies/@kontourai~1conduit","src-server/runtime/frameworks/__tests__/conduit-framework-adapter.test.ts","src-server/runtime/frameworks/conduit-framework-adapter.ts"]}
+  ]
+}

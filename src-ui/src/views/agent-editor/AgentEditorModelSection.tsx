@@ -1,5 +1,6 @@
 import { DEFAULT_GUARDRAILS } from '@kontourai/station-contracts/agent';
 import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
+import { stationRuntimeAppliesStepLimit } from '@kontourai/station-contracts/config';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { useModelConnectionsQuery } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
@@ -310,13 +311,17 @@ export function AgentEditorModelSection({
               name="maxSteps"
               value={form.maxSteps}
               placeholder={
-                appConfig?.runtime === 'strands'
+                !stationRuntimeAppliesStepLimit(appConfig?.runtime)
                   ? 'Unavailable on Strands'
                   : builtin
                     ? 'Set in Agent runs settings'
                     : 'Use fallback'
               }
-              disabled={disabled || builtin || appConfig?.runtime === 'strands'}
+              disabled={
+                disabled ||
+                builtin ||
+                !stationRuntimeAppliesStepLimit(appConfig?.runtime)
+              }
               onChange={(event) =>
                 setForm((current) => ({
                   ...current,

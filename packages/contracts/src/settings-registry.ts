@@ -1,5 +1,9 @@
 import { CLEAN_ID_PATTERN } from './agent-identity.js';
-import { type AppConfig, templateVariableFormatError } from './config.js';
+import {
+  type AppConfig,
+  STATION_RUNTIMES,
+  templateVariableFormatError,
+} from './config.js';
 import {
   DEFAULT_UPDATE_DOWNLOAD_POLICY,
   UPDATE_DOWNLOAD_POLICIES,
@@ -906,7 +910,7 @@ export const APP_SETTINGS_REGISTRY = [
   defineSetting({
     key: 'runtime',
     scope: 'station',
-    descriptor: { kind: 'enum', values: ['voltagent', 'strands'] },
+    descriptor: { kind: 'enum', values: STATION_RUNTIMES },
     // Persisted for development boot selection, but the framework underneath
     // Station's engine is not a product choice or capability. Keep maintainer
     // copy because internal config/provenance diagnostics may name the field;

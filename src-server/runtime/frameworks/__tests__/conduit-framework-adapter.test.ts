@@ -11,7 +11,7 @@ import {
 } from '../conduit-framework-adapter.js';
 
 describe('Station Conduit framework projection', () => {
-  it.each(['strands', 'voltagent'] as const)(
+  it.each(['ai-sdk', 'strands', 'voltagent'] as const)(
     'passes shared conformance for %s with Station-owned gaps',
     async (framework) => {
       const results = await probeHostConformance(
@@ -21,10 +21,10 @@ describe('Station Conduit framework projection', () => {
     },
   );
 
-  it.each(['strands', 'voltagent'] as const)(
+  it.each(['ai-sdk', 'strands', 'voltagent'] as const)(
     'reports %s with inert install evidence, never the caller install I/O',
     async (framework) => {
-      // Conduit 0.8 refuses to probe a hand-built adapter
+      // Conduit refuses to probe a hand-built adapter
       // (UnsafeConformanceProbeError, `no-inert-install`); only a
       // factory-built adapter takes the I/O-free path the published
       // docs/conformance report records as `installEvidence: "inert"`.
@@ -47,7 +47,7 @@ describe('Station Conduit framework projection', () => {
     },
   );
 
-  it.each(['strands', 'voltagent'] as const)(
+  it.each(['ai-sdk', 'strands', 'voltagent'] as const)(
     'declares the IAgentHooks lifecycle for %s, with stop approximated rather than native',
     (framework) => {
       // An honesty label, not an implementation detail: Conduit's
@@ -66,7 +66,31 @@ describe('Station Conduit framework projection', () => {
     },
   );
 
-  it.each(['strands', 'voltagent'] as const)(
+  it.each(['ai-sdk', 'strands', 'voltagent'] as const)(
+    'declares a decision only on before-tool for %s, and no context injection',
+    (framework) => {
+      const { influence } =
+        createStationFrameworkConduitAdapter(framework).capabilities();
+      expect(influence).toEqual({
+        'session-start': {
+          decision: 'unavailable',
+          contextInjection: 'unavailable',
+        },
+        'before-model': {
+          decision: 'unavailable',
+          contextInjection: 'unavailable',
+        },
+        'before-tool': { decision: 'native', contextInjection: 'unavailable' },
+        'after-tool': {
+          decision: 'unavailable',
+          contextInjection: 'unavailable',
+        },
+        stop: { decision: 'unavailable', contextInjection: 'unavailable' },
+      });
+    },
+  );
+
+  it.each(['ai-sdk', 'strands', 'voltagent'] as const)(
     'projects only the phases Station hooks deliver for %s',
     async (framework) => {
       const adapter = createStationFrameworkConduitAdapter(framework);
@@ -80,13 +104,18 @@ describe('Station Conduit framework projection', () => {
           reason: 'lifecycle phase unavailable',
         });
       }
-      for (const phase of ['before-tool', 'after-tool', 'stop'] as const) {
-        await expect(project(phase)).resolves.toEqual(deny);
+      // Only before-tool decides; after-tool and stop observe (#6820).
+      await expect(project('before-tool')).resolves.toEqual(deny);
+      for (const phase of ['after-tool', 'stop'] as const) {
+        await expect(project(phase)).resolves.toEqual({
+          decision: 'observe',
+          reason: 'policy',
+        });
       }
     },
   );
 
-  it.each(['strands', 'voltagent'] as const)(
+  it.each(['ai-sdk', 'strands', 'voltagent'] as const)(
     'strips model context on every delivered phase for %s',
     async (framework) => {
       // The framework host admits context injection, but Station's
@@ -104,7 +133,22 @@ describe('Station Conduit framework projection', () => {
     },
   );
 
-  it.each(['strands', 'voltagent'] as const)(
+  it.each(['ai-sdk', 'strands', 'voltagent'] as const)(
+    'allows a tool call Station allows for %s',
+    async (framework) => {
+      const hooks = conformAgentHooks(framework, {
+        beforeToolCall: vi.fn().mockResolvedValue(true),
+      });
+      await expect(
+        hooks?.beforeToolCall?.(
+          { toolName: 'read', toolCallId: 'call', toolArgs: {} },
+          { agentSlug: 'agent', conversationId: 'conversation' },
+        ),
+      ).resolves.toBe(true);
+    },
+  );
+
+  it.each(['ai-sdk', 'strands', 'voltagent'] as const)(
     'preserves Station hook ownership for %s',
     async (framework) => {
       const beforeToolCall = vi.fn().mockResolvedValue(false);

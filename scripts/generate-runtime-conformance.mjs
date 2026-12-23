@@ -43,6 +43,19 @@ const report = await createConformanceReport([
       'stop is projected from the existing onEnd hook',
     ],
   },
+  {
+    adapter: createStationFrameworkConduitAdapter('ai-sdk'),
+    evidenceScope: 'host-bound',
+    adapterVersion: conduitVersion,
+    hostId: 'station-ai-sdk',
+    hostVersion: installedVersion('ai'),
+    limitations: [
+      'IAgentHooks does not expose session-start or before-model',
+      "after-tool runs per tool call in Station's own tool wrapper, not from the SDK's per-step results",
+      'provider-executed tools cannot be blocked; the durable journal refuses them in a turn',
+      'stop is projected from the end of the Station-owned streamText loop',
+    ],
+  },
 ]);
 
 const matrix = renderConformanceMatrix(report).replace(

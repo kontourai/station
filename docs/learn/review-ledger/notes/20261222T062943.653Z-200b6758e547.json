@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/decisions/pull-request-guide-generation.md","note":"Checked this page for engine-selection, step-limit, message-count, history and span claims the change could affect: Strands' direct history read applies latestMessageVersions (#6883); its writes and loop are unchanged. No claim on this page needed a change.","inputs":["docs/decisions/pull-request-guide-generation.md","src-server/runtime/frameworks/strands-adapter.ts"]}
+  ]
+}

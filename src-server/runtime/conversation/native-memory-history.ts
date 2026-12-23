@@ -1,5 +1,8 @@
 import type { UIMessage } from 'ai';
-import { excludeChatErrorMarkers } from '../../adapters/file/memory-adapter-prompt-view.js';
+import {
+  excludeChatErrorMarkers,
+  latestMessageVersions,
+} from '../../adapters/file/memory-adapter-prompt-view.js';
 import type {
   ConversationMemoryStorage,
   GetMessagesOptions,
@@ -32,19 +35,22 @@ export interface NativeMemoryHistoryCompanion {
   ): Promise<UIMessage[]>;
 }
 
+/** Each segment's records are merged by id (#6883) before the limit counts them. */
 function selectMessages(messages: UIMessage[], options?: GetMessagesOptions) {
-  return excludeChatErrorMarkers(messages).filter((message) => {
-    if (options?.roles && !options.roles.includes(message.role)) return false;
-    if (!options?.before && !options?.after) return true;
-    const metadata = message.metadata as { timestamp?: unknown } | undefined;
-    const timestamp = metadata?.timestamp;
-    if (typeof timestamp !== 'number' || !Number.isFinite(timestamp))
-      return false;
-    return (
-      (!options.before || timestamp < options.before.getTime()) &&
-      (!options.after || timestamp > options.after.getTime())
-    );
-  });
+  return latestMessageVersions(excludeChatErrorMarkers(messages)).filter(
+    (message) => {
+      if (options?.roles && !options.roles.includes(message.role)) return false;
+      if (!options?.before && !options?.after) return true;
+      const metadata = message.metadata as { timestamp?: unknown } | undefined;
+      const timestamp = metadata?.timestamp;
+      if (typeof timestamp !== 'number' || !Number.isFinite(timestamp))
+        return false;
+      return (
+        (!options.before || timestamp < options.before.getTime()) &&
+        (!options.after || timestamp > options.after.getTime())
+      );
+    },
+  );
 }
 
 /** Reads existing records in lineage order; history options apply to the composed prompt. */

@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { STATION_RUNTIMES, stationRuntimeAppliesStepLimit } from '../config.js';
 import { DEVICE_SETTINGS_REGISTRY } from '../device-settings.js';
 import type {
   SettingDefinition,
@@ -67,6 +68,32 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         (definition) => definition.key === 'runtime',
       ),
     ).toBe(false);
+  });
+
+  test('the runtime values are one list, shared by the registry and the schema', () => {
+    const runtime = APP_SETTINGS_REGISTRY.find(
+      (definition) => definition.key === 'runtime',
+    );
+    expect(runtime?.descriptor).toEqual({
+      kind: 'enum',
+      values: STATION_RUNTIMES,
+    });
+    const schema = readAppSchema().properties.runtime as { enum?: unknown };
+    expect(schema.enum).toEqual([...STATION_RUNTIMES]);
+    expect(STATION_RUNTIMES).toContain('ai-sdk');
+  });
+
+  test('every runtime answers whether it applies the step limit', () => {
+    expect(
+      Object.fromEntries(
+        STATION_RUNTIMES.map((value) => [
+          value,
+          stationRuntimeAppliesStepLimit(value),
+        ]),
+      ),
+    ).toEqual({ voltagent: true, strands: false, 'ai-sdk': true });
+    // Absent is VoltAgent.
+    expect(stationRuntimeAppliesStepLimit(undefined)).toBe(true);
   });
 
   test('the conversation-history Knowledge setting is user-facing and off by default', () => {
