@@ -10,6 +10,7 @@ import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-
 import type {
   ConversationOpenExecution,
   ConversationOpenResolution,
+  TurnDeliveryInspection,
 } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
@@ -619,6 +620,26 @@ export async function seedDailyDriverShell(
           }),
         ),
       );
+    }
+    // After a reload the app asks what became of a send whose turn it never
+    // saw start. This shell has every request it accepted.
+    const deliveryMatch =
+      /^\/api\/orchestration\/conversations\/([^/]+)\/turn-deliveries\/([^/]+)$/.exec(
+        path,
+      );
+    if (deliveryMatch) {
+      const [conversationId, clientTurnId] = deliveryMatch
+        .slice(1)
+        .map((part) => decodeURIComponent(part)) as [string, string];
+      const received = executionRequests.some(
+        (request) => request.clientTurnId === clientTurnId,
+      );
+      const data: TurnDeliveryInspection = {
+        outcome: received ? 'received' : 'not-received',
+        conversationId,
+        clientTurnId,
+      };
+      return route.fulfill(json({ success: true, data }));
     }
     const conversationOpenMatch = /^\/api\/conversations\/([^/]+)\/open$/.exec(
       path,

@@ -21,6 +21,8 @@ export type SelectableModel = Pick<
     expectedDefinitionFingerprint?: string;
     available?: boolean;
     unavailableReason?: string;
+    /** Added by Station for the chat's last model; the list does not name it. */
+    unlisted?: true;
     description?: string;
     supportsVision?: boolean;
     toolSurface?: string[] | null;

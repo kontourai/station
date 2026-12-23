@@ -373,46 +373,46 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
     // The engine could not list its models: read successfully, and empty.
     { catalog: { source: 'none', models: [] }, partial: true },
     { catalog: { source: 'built-in', models: [] }, partial: true },
-  ])('knows when an engine list cannot show a model is gone: $catalog', ({
-    catalog,
-    partial,
-  }) => {
-    queryState.modelCatalogFetchedAfterMount = true;
-    queryState.agentConnections = [
-      {
-        id: 'runtime',
-        engineId: 'claude',
-        config: {},
-        capabilities: [],
-        runtimeCatalog: catalog,
-      },
-    ];
-    const { result } = renderHook(() =>
-      useChatDockViewModel({
-        activeSessionId: 's1',
-        availableModels,
-        agents: [
-          {
-            ...agents[0],
-            execution: { agentConnectionId: engineConnectionId('runtime') },
-          },
-        ],
-        sessions: [
-          {
-            ...sessions[0],
-            executionMode: 'external',
-            agentConnectionId: 'runtime',
-          } as any,
-        ],
-      }),
-    );
-    expect(result.current).toMatchObject({
-      modelsStale: false,
-      modelsPartial: partial,
-      modelsUnchecked: partial,
-    });
-    queryState.modelCatalogFetchedAfterMount = false;
-  });
+  ])(
+    'knows when an engine list cannot show a model is gone: $catalog',
+    ({ catalog, partial }) => {
+      queryState.modelCatalogFetchedAfterMount = true;
+      queryState.agentConnections = [
+        {
+          id: 'runtime',
+          engineId: 'claude',
+          config: {},
+          capabilities: [],
+          runtimeCatalog: catalog,
+        },
+      ];
+      const { result } = renderHook(() =>
+        useChatDockViewModel({
+          activeSessionId: 's1',
+          availableModels,
+          agents: [
+            {
+              ...agents[0],
+              execution: { agentConnectionId: engineConnectionId('runtime') },
+            },
+          ],
+          sessions: [
+            {
+              ...sessions[0],
+              executionMode: 'external',
+              agentConnectionId: 'runtime',
+            } as any,
+          ],
+        }),
+      );
+      expect(result.current).toMatchObject({
+        modelsStale: false,
+        modelsPartial: partial,
+        modelsUnchecked: partial,
+      });
+      queryState.modelCatalogFetchedAfterMount = false;
+    },
+  );
 
   test('selects model-picker loading for Station and external runtime catalogs, but global for the exact fallback', () => {
     queryState.modelCatalogLoading = true;

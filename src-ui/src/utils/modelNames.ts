@@ -30,6 +30,15 @@ function readModelName(
   };
 }
 
+/** Whether two names are surely one model: equal, or a short and a full name. */
+export function nameOneModel(one: string, other: string): boolean {
+  if (one === other) return true;
+  if (!readModelName(one) || !readModelName(other)) return false;
+  return (
+    !answeredByAnotherModel(one, other) || !answeredByAnotherModel(other, one)
+  );
+}
+
 /**
  * Whether `answered` is clearly another model than `asked`. A short name and
  * its full name are the same model, and so are two spellings of one name.

@@ -89,6 +89,7 @@ function ensureActiveModelOption(
       providerType,
       available: providerAvailable,
       unavailableReason,
+      unlisted: true,
     },
     ...models,
   ];
@@ -459,7 +460,8 @@ export function useChatDockViewModel({
   const modelsUnchecked =
     !modelsLoading &&
     !modelsChecking &&
-    (modelsPartial || (usesGlobalCatalog ? globalModelsFailed : Boolean(error)));
+    (modelsPartial ||
+      (usesGlobalCatalog ? globalModelsFailed : Boolean(error)));
   const modelProviders = useMemo<ModelProviderOption[]>(() => {
     if (activeSessionForHook?.executionMode !== EXECUTION_MODE.STATION) {
       return runtimeConnection

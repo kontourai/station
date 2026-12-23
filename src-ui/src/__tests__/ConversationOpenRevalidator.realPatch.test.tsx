@@ -350,6 +350,53 @@ describe('a held open answer under the real patch', () => {
       expect(chat()?.droppedModel).toBe('saved-model');
     });
 
+    // The dock adds the chat's last model to every list, offered or not.
+    test('a gone model the dock itself put in the list is still gone', async () => {
+      render(
+        view({
+          modelsStale: false,
+          availableModels: [
+            { id: 'saved-model', name: 'Saved', unlisted: true },
+            { id: 'other', name: 'Other' },
+          ] as never[],
+        }),
+      );
+      await settled();
+      expect(chat()?.requestedModel).toBeNull();
+      expect(chat()?.droppedModel).toBe('saved-model');
+    });
+
+    test.each([
+      ['claude-opus-5-6', { id: 'opus', resolvedModel: 'claude-opus-5-6' }],
+      ['claude-opus-5-6', { id: 'opus' }],
+      ['opus', { id: 'claude-opus-5-6' }],
+    ])('%s is not gone from a list that has it as %o', async (saved, entry) => {
+      activeChatsStore.updateChat(TAB, { requestedModel: saved });
+      render(
+        view({
+          modelsStale: false,
+          availableModels: [{ name: 'Opus', ...entry }] as never[],
+        }),
+      );
+      await settled();
+      expect(chat()?.requestedModel).toBe(saved);
+      expect(chat()?.droppedModel).toBeUndefined();
+    });
+
+    test('an old version is gone when its short name now means a newer one', async () => {
+      activeChatsStore.updateChat(TAB, { requestedModel: 'claude-opus-4-1' });
+      render(
+        view({
+          modelsStale: false,
+          availableModels: [
+            { id: 'opus', name: 'Opus', resolvedModel: 'claude-opus-5-6' },
+          ] as never[],
+        }),
+      );
+      await settled();
+      expect(chat()?.droppedModel).toBe('claude-opus-4-1');
+    });
+
     // An engine that cannot list its models is still read successfully: the
     // answer is an empty or shortened list, not proof that a model is gone.
     test('a list the engine could only give in part never drops the model', async () => {

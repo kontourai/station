@@ -1,6 +1,6 @@
+import { isReportableChildWorkModelId } from '@kontourai/station-contracts/child-work';
 import type { ConversationContextBoundaryPolicy } from '@kontourai/station-contracts/conversation-context-boundary';
 import type { ConversationHandoffProjection } from '@kontourai/station-contracts/orchestration';
-import { isReportableChildWorkModelId } from '@kontourai/station-contracts/child-work';
 import {
   isSupportedTurnProvenanceEnvelope,
   type TurnProvenanceEngine,

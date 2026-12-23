@@ -7,11 +7,11 @@ import type {
   TerminalReason,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-attachment';
+import { isReportableChildWorkModelId } from '@kontourai/station-contracts/child-work';
 import {
   CLAUDE_ARTIFACT_TOOL_NAME,
   parseClaudeArtifactPublish,
 } from '@kontourai/station-contracts/claude-artifact';
-import { isReportableChildWorkModelId } from '@kontourai/station-contracts/child-work';
 import { CLAUDE_PROXY_VERSION_FAILURE } from '@kontourai/station-contracts/connection';
 import { sanitizeUntrustedDisplayText } from '@kontourai/station-contracts/orchestration';
 import {
