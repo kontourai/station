@@ -86,6 +86,7 @@ import { Button } from '../components/Button';
 import { failedLazyBoundaries } from '../components/LazyBoundary';
 import { LazyNotificationContainer } from '../components/notifications/LazyNotificationContainer';
 import { PageCallout } from '../components/PageCallout';
+import { recoverLazyBoundaries } from '../components/recoverLazyBoundaries';
 import {
   claimApprovalThreads,
   OPEN_APPROVAL_QUEUE_EVENT,
@@ -158,6 +159,35 @@ describe('a failed load of the toast stack', () => {
       cleanup();
       notifications[0] = original;
       release();
+    }
+  });
+
+  test('an approval raised during an outage appears once Station is back, without a press', async () => {
+    const original = notifications[0];
+    notifications[0] = {
+      ...original,
+      type: 'tool-approval',
+      sessionId: 'thread-9',
+      approvalRequestId: 'req-9',
+      actions: [],
+    };
+    act(() => publishStationReachability(false));
+    try {
+      render(<LazyNotificationContainer />);
+      await waitFor(() => expect(failedLazyBoundaries.size).toBe(1));
+      const approval = { name: '1 pending approval' };
+      expect(screen.queryByRole('button', approval)).toBeNull();
+      chunk.fail = false;
+      await act(async () => {
+        publishStationReachability(true);
+        await recoverLazyBoundaries();
+      });
+      expect(await screen.findByRole('button', approval)).toBeTruthy();
+      expect(screen.queryByText("Couldn't load notifications.")).toBeNull();
+    } finally {
+      act(() => publishStationReachability(true));
+      cleanup();
+      notifications[0] = original;
     }
   });
 
