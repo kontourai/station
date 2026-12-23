@@ -605,6 +605,7 @@ import { createHomeAuthorityRoutes } from '../../routes/environments/home-author
 import { createPeerChatRoutes } from '../../routes/environments/peer-chat-routes.js';
 import { createPeerCredentialRoutes } from '../../routes/environments/peer-credential-routes.js';
 import { PeerEnrollmentReview } from '../../routes/environments/peer-enrollment-review.js';
+import { createPeerMachineLoadRoutes } from '../../routes/environments/peer-machine-load-routes.js';
 import { createPeerReadinessRoutes } from '../../routes/environments/peer-readiness-routes.js';
 import {
   createDiffCommentRoutes,
@@ -996,6 +997,7 @@ import { FleetInferenceService } from '../../services/inference/fleet-inference-
 import { FleetServeReceiptLog } from '../../services/inference/fleet-serve-receipt-log.js';
 import { LocalV1Gateway } from '../../services/inference/local-v1-gateway.js';
 import { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
+import { createMachineLoadProbe } from '../../services/infra/machine-load.js';
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
 import { createStationStorageProbe } from '../../services/infra/station-storage.js';
@@ -1108,10 +1110,12 @@ import { TaskReviewLeadReader } from '../../services/orchestration/task-review-l
 import { TaskReviewSend } from '../../services/orchestration/task-review-send.js';
 import { ThreadInboxDelivery } from '../../services/orchestration/thread-inbox.js';
 import { resolveWorkspaceIdentity } from '../../services/orchestration/workspace-identity.js';
+import { MachineLoadSharing } from '../../services/peers/machine-load-sharing.js';
 import { pairedStationImportCaller } from '../../services/peers/peer-conversation-handoff.js';
 import { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import { PeerEnrollmentService } from '../../services/peers/peer-enrollment-service.js';
 import { PeerMachineFactsService } from '../../services/peers/peer-machine-facts-service.js';
+import { PeerMachineLoadService } from '../../services/peers/peer-machine-load-service.js';
 import { PeerReadinessService } from '../../services/peers/peer-readiness-service.js';
 import { agentPluginServerId } from '../../services/plugins/agent-plugin-loader.js';
 import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
@@ -2504,6 +2508,9 @@ export function configureRuntimeRoutes(
   // One readiness cache serves the peer list (`GET /api/environments/peers`)
   // and the forwarder's refuse-before-dispatch check.
   const peerReadiness = new PeerReadinessService();
+  const machineLoadSharing = new MachineLoadSharing(
+    join(context.configLoader.getProjectHomeDir(), 'security'),
+  );
   const remoteStations = createRemoteStationForwarder({
     ssh: context.sshEnvironmentService,
     peers: peerCredentialStore,
@@ -3836,6 +3843,7 @@ export function configureRuntimeRoutes(
         // "the host" is the resolver's no-name answer, not a name.
         return name === 'the host' ? undefined : name;
       },
+      machineLoadSharing,
       originPolicy,
       localGrant: {
         secretPath: join(
@@ -4360,6 +4368,7 @@ export function configureRuntimeRoutes(
       audit: pairingApprovalAudit,
       auditDeviceAccess: (record) =>
         context.logger.warn('Device access changed', { ...record }),
+      machineLoadSharing,
       allowedAddresses: {
         store: allowedAddresses,
         fixed: () =>
@@ -4457,17 +4466,38 @@ export function configureRuntimeRoutes(
       context.eventBus.emit(SERVER_EVENTS.SERVER_UPDATE_CHANGED, state),
     logger: context.logger,
   });
+  const systemRouteDeps = createRuntimeSystemRouteDeps(context);
   context.app.route(
     '/api/system',
     createSystemRoutes(
       {
-        ...createRuntimeSystemRouteDeps(context),
+        ...systemRouteDeps,
         stationStorage: hostSettings
           ? createStationStorageProbe(
               context.configLoader.getProjectHomeDir(),
               context.featurePreviews.stationFleet,
             )
           : undefined,
+        // A hosted deployment's machine is not its tenants' to inspect.
+        machineLoad:
+          hostSettings && systemRouteDeps.resourcePosture
+            ? createMachineLoadProbe({
+                posture: systemRouteDeps.resourcePosture,
+                storage: createStationStorageProbe(
+                  context.configLoader.getProjectHomeDir(),
+                ),
+              })
+            : undefined,
+        connectedStation: (request) => {
+          const deviceId =
+            getRuntimeAuthenticatedRequestPrincipal(request)?.deviceId;
+          return deviceId &&
+            resolveInboundDeviceKindForRequest(request, (credential) =>
+              context.environmentSecurityService.identifyDevice(credential),
+            ) === 'delegation'
+            ? { sharesMachineLoad: machineLoadSharing.isShared(deviceId) }
+            : undefined;
+        },
         workload: {
           hostSettings,
           resolveCallerSession: (request) =>
@@ -14422,6 +14452,15 @@ export function configureRuntimeRoutes(
       preview: context.featurePreviews.stationFleet,
     }),
   );
+  context.app.route(
+    '/api/environments/peers',
+    createPeerMachineLoadRoutes({
+      store: peerCredentialStore,
+      load: new PeerMachineLoadService({ readiness: peerReadiness }),
+      current: isRequestPrincipalCurrent,
+      preview: context.featurePreviews.stationFleet,
+    }),
+  );
   // station#1123 slice 2: outbound peer-credential admin routes. Gated to
   // access:manage in pairing-route-scopes.ts (see that module and
   // peer-credential-routes.ts's own docblock for why) — a plain-JSON store
@@ -18456,6 +18495,8 @@ export function configureDevicePairingPublicRoutes(
     operatorCli?: () => string;
     /** The name this Station goes by, told to a device that has just connected. */
     stationName?: () => Promise<string | undefined>;
+    /** Turns an approver's choice into the new connection's setting. */
+    machineLoadSharing?: MachineLoadSharing;
     /** Shorthand for a configured-only origin policy; ignored with `originPolicy`. */
     allowedOrigins?: readonly string[];
     /** The runtime gate's own origin policy (`stationOriginPolicy`). */
@@ -19447,6 +19488,12 @@ export function configureDevicePairingPublicRoutes(
           ? { sessionScope: PAIRING_SCOPE_ORCHESTRATION_READ }
           : {}),
       });
+      try {
+        options.machineLoadSharing?.issued(body.requestId, result.device.id);
+      } catch {
+        // The grant is already issued. Sharing stays off, and the owner can
+        // turn it on under Devices with access.
+      }
       deviceSessionExchanges.add(1, {
         outcome: 'issued',
         replacement,
@@ -19683,7 +19730,13 @@ export interface AllowedAddressAuditRecord {
 
 export interface DeviceAccessAuditRecord {
   readonly event: 'station.device_access.changed';
-  readonly action: 'scope' | 'revoke' | 'remove' | 'rename';
+  readonly action:
+    | 'scope'
+    | 'revoke'
+    | 'remove'
+    | 'rename'
+    | 'share-load'
+    | 'stop-sharing-load';
   readonly actor: 'operator-credential' | 'operator-passkey' | 'device-access';
   readonly actorDeviceId?: string;
   readonly deviceId: string;
@@ -19769,6 +19822,7 @@ export function configureDevicePairingHostRoutes(
       clientOrigin: ClientOrigin;
     }) => Promise<FullAccessRevocationReport>;
     auditDeviceAccess?: (record: DeviceAccessAuditRecord) => void;
+    machineLoadSharing?: MachineLoadSharing;
     /** #2894 S1: every raw operator-credential use on a device-admin route. */
     observeOperatorCredentialUse?: (
       record: OperatorCredentialUseRecord,
@@ -20097,9 +20151,15 @@ export function configureDevicePairingHostRoutes(
       202,
     );
   };
+  const mayShareMachineLoad = (
+    request: Request,
+    approval: DeviceAccessApproval,
+  ) =>
+    approval.kind === 'operator-passkey' || isOperatorInPersonNotAgent(request);
   const deviceTarget = (input: {
-    op: 'scope' | 'revoke' | 'remove-record' | 'rename';
+    op: 'scope' | 'revoke' | 'remove-record' | 'rename' | 'share-load';
     deviceId: string;
+    shared?: boolean;
     expectedScope: string;
     nextScope?: readonly PairingScope[];
     resetFullAccess?: boolean;
@@ -20112,8 +20172,9 @@ export function configureDevicePairingHostRoutes(
   const applyDeviceChange = async (
     request: Request,
     input: {
-      op: 'scope' | 'revoke' | 'remove-record' | 'rename';
+      op: 'scope' | 'revoke' | 'remove-record' | 'rename' | 'share-load';
       deviceId: string;
+      shared?: boolean;
       expectedScope?: string;
       nextScope?: readonly PairingScope[];
       resetFullAccess?: boolean;
@@ -20140,6 +20201,25 @@ export function configureDevicePairingHostRoutes(
       const device = pairing.removeRevokedDevice(input.deviceId, actor);
       auditDeviceAccess(request, approval, 'remove', device);
       return { ...device };
+    }
+    if (input.op === 'share-load') {
+      const sharing = options.machineLoadSharing;
+      if (!sharing || before?.kind !== 'delegation')
+        throw new DevicePairingError('device_not_found');
+      if (before.revokedAt !== null)
+        throw new DevicePairingError('device_revoked');
+      // Whoever may see these readings here may share them.
+      if (!mayShareMachineLoad(request, approval))
+        throw new DevicePairingError('approval_requires_operator');
+      const shared = input.shared === true;
+      sharing.set(input.deviceId, shared);
+      auditDeviceAccess(
+        request,
+        approval,
+        shared ? 'share-load' : 'stop-sharing-load',
+        before,
+      );
+      return { ...before, sharesMachineLoad: shared };
     }
     if (input.op === 'rename') {
       // A label only: it must not end the device's connections or touch its
@@ -20182,8 +20262,9 @@ export function configureDevicePairingHostRoutes(
   const deviceStepUp = (
     c: Context,
     input: {
-      op: 'scope' | 'revoke' | 'remove-record' | 'rename';
+      op: 'scope' | 'revoke' | 'remove-record' | 'rename' | 'share-load';
       deviceId: string;
+      shared?: boolean;
       expectedScope?: string;
       nextScope?: readonly PairingScope[];
       resetFullAccess?: boolean;
@@ -20196,7 +20277,10 @@ export function configureDevicePairingHostRoutes(
     if (!device) throw new DevicePairingError('device_not_found');
     if (input.op === 'remove-record' && device.revokedAt === null)
       throw new DevicePairingError('device_active');
-    if (input.op === 'rename' && device.revokedAt !== null)
+    if (
+      (input.op === 'rename' || input.op === 'share-load') &&
+      device.revokedAt !== null
+    )
       throw new DevicePairingError('device_revoked');
     const action = {
       ...input,
@@ -20218,14 +20302,19 @@ export function configureDevicePairingHostRoutes(
         ? { resetFullAccess: action.resetFullAccess }
         : {}),
       ...(action.name !== undefined ? { name: action.name } : {}),
+      ...(action.shared !== undefined ? { shared: action.shared } : {}),
     };
+    const loadSharing = (shared: boolean | undefined) =>
+      shared ? 'Sees CPU, memory and disk space' : 'Not shared';
     const target = deviceTarget(canonical);
     return stepUp(
       c,
       target,
-      action.op === 'rename'
-        ? `Rename “${device.name}” (${device.id}) to “${action.name}”.`
-        : `${action.op === 'scope' ? 'Change access' : action.op === 'revoke' ? 'Revoke access' : 'Remove the revoked record'} for “${device.name}” (${device.id}).`,
+      action.op === 'share-load'
+        ? `${action.shared ? 'Share' : 'Stop sharing'} this machine’s load with “${device.name}” (${device.id}).`
+        : action.op === 'rename'
+          ? `Rename “${device.name}” (${device.id}) to “${action.name}”.`
+          : `${action.op === 'scope' ? 'Change access' : action.op === 'revoke' ? 'Revoke access' : 'Remove the revoked record'} for “${device.name}” (${device.id}).`,
       () => {
         const current = pairing
           .listDevices()
@@ -20241,37 +20330,47 @@ export function configureDevicePairingHostRoutes(
           sessionId,
         }),
       undefined,
-      action.op === 'rename'
+      action.op === 'share-load'
         ? [
-            { label: 'Before', detail: device.name },
-            { label: 'After', detail: action.name ?? '' },
-          ]
-        : [
             {
               label: 'Before',
-              detail: device.scope
-                .split(' ')
-                .map(
-                  (scope) =>
-                    PAIRING_SCOPE_DESCRIPTIONS[scope as PairingScope]?.label ??
-                    scope,
-                )
-                .join(', '),
+              detail: loadSharing(
+                options.machineLoadSharing?.isShared(device.id),
+              ),
             },
-            {
-              label: 'After',
-              detail:
-                action.op === 'scope'
-                  ? canonical
-                      .nextScope!.map(
-                        (scope) => PAIRING_SCOPE_DESCRIPTIONS[scope].label,
-                      )
-                      .join(', ')
-                  : action.op === 'revoke'
-                    ? 'No access to this Station'
-                    : 'Revoked record removed',
-            },
-          ],
+            { label: 'After', detail: loadSharing(action.shared) },
+          ]
+        : action.op === 'rename'
+          ? [
+              { label: 'Before', detail: device.name },
+              { label: 'After', detail: action.name ?? '' },
+            ]
+          : [
+              {
+                label: 'Before',
+                detail: device.scope
+                  .split(' ')
+                  .map(
+                    (scope) =>
+                      PAIRING_SCOPE_DESCRIPTIONS[scope as PairingScope]
+                        ?.label ?? scope,
+                  )
+                  .join(', '),
+              },
+              {
+                label: 'After',
+                detail:
+                  action.op === 'scope'
+                    ? canonical
+                        .nextScope!.map(
+                          (scope) => PAIRING_SCOPE_DESCRIPTIONS[scope].label,
+                        )
+                        .join(', ')
+                    : action.op === 'revoke'
+                      ? 'No access to this Station'
+                      : 'Revoked record removed',
+              },
+            ],
       canonical.op === 'scope' &&
         canonical.nextScope?.includes('approval:full-access') &&
         !pairingScopeIncludes(canonical.expectedScope, 'approval:full-access')
@@ -20586,7 +20685,11 @@ export function configureDevicePairingHostRoutes(
           requireAccountBinding: request.requireAccountBinding,
         });
         return decision?.numberEntry
-          ? { ...request, numberEntry: decision.numberEntry }
+          ? {
+              ...request,
+              numberEntry: decision.numberEntry,
+              ...(decision.mayShareLoad ? { offersLoadSharing: true } : {}),
+            }
           : request;
       }),
     });
@@ -20804,6 +20907,7 @@ export function configureDevicePairingHostRoutes(
       // surfaces' Limit access list); omitted keeps all of it.
       let grantedScope: string | undefined;
       let matchNumber: unknown;
+      let shareMachineLoad = false;
       if (c.req.raw.body !== null) {
         const body = await readPairingOfferJson(
           c.req.raw,
@@ -20816,6 +20920,7 @@ export function configureDevicePairingHostRoutes(
             'bindAccountIdentity,scope',
             'matchNumber',
             'matchNumber,scope',
+            'matchNumber,shareMachineLoad',
             'bindVerifiedIdentity,matchNumber',
             'bindVerifiedIdentity,matchNumber,scope',
             'bindAccountIdentity,matchNumber',
@@ -20829,8 +20934,11 @@ export function configureDevicePairingHostRoutes(
               key !== 'bindVerifiedIdentity' &&
               key !== 'bindAccountIdentity' &&
               key !== 'scope' &&
+              key !== 'shareMachineLoad' &&
               key !== 'matchNumber',
           ) ||
+          (body.shareMachineLoad !== undefined &&
+            typeof body.shareMachineLoad !== 'boolean') ||
           (body.scope !== undefined && typeof body.scope !== 'string') ||
           (body.bindVerifiedIdentity !== undefined &&
             typeof body.bindVerifiedIdentity !== 'boolean') ||
@@ -20847,6 +20955,18 @@ export function configureDevicePairingHostRoutes(
           return approvalRequiresOperator(c);
         }
         matchNumber = body.matchNumber;
+        if (body.shareMachineLoad === true) {
+          const pending = pairing
+            .listRequests()
+            .find((entry) => entry.requestId === requestId);
+          shareMachineLoad =
+            pending !== undefined &&
+            options.pairingDecisionFor?.(c.req.raw, {
+              kind: pending.kind ?? 'device',
+              scope: pending.scope,
+            }).mayShareLoad === true;
+          if (!shareMachineLoad) return approvalRequiresOperator(c);
+        }
         if (typeof body.scope === 'string') grantedScope = body.scope;
         if (body.bindVerifiedIdentity === true) {
           const actor = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
@@ -21011,6 +21131,9 @@ export function configureDevicePairingHostRoutes(
             options.mayDenyPairingRequest?.(c.req.raw, requestId) === true,
           onMismatch: recordMismatch(approval.kind),
         });
+      // Only an approval that says so shares anything, so a client that never
+      // showed the choice leaves it off.
+      if (shareMachineLoad) options.machineLoadSharing?.approve(requestId);
       devicePairingRequests.add(1, {
         source: request.source,
         outcome: 'approved',
@@ -21195,6 +21318,16 @@ export function configureDevicePairingHostRoutes(
         ...(device.kind === 'delegation'
           ? {
               viewerCanRevoke: device.revokedAt === null && mayRevokeDelegation,
+              ...(options.machineLoadSharing && device.revokedAt === null
+                ? {
+                    sharesMachineLoad: options.machineLoadSharing.isShared(
+                      device.id,
+                    ),
+                    viewerCanShareLoad:
+                      accessApproval !== null &&
+                      mayShareMachineLoad(c.req.raw, accessApproval),
+                  }
+                : {}),
             }
           : {}),
       })),
@@ -21817,6 +21950,38 @@ export function configureDevicePairingHostRoutes(
           approval,
         ),
       );
+    } catch (error) {
+      return c.json(
+        { error: pairingErrorCode(error) },
+        pairingErrorStatus(error),
+      );
+    }
+  });
+  // Whether one connected Station may see how busy this machine is (#6919).
+  app.post('/api/pairing/devices/:deviceId/machine-load', async (c) => {
+    try {
+      const request = c.req.raw;
+      if (!currentDeviceAccessApproval(c, request) && !operatorSession(request))
+        return c.json({ error: 'authentication_required' }, 401);
+      observeOperatorCredentialUse(
+        c,
+        'POST /api/pairing/devices/:deviceId/machine-load',
+      );
+      const body = (await request.json().catch(() => null)) as {
+        shared?: unknown;
+      } | null;
+      if (typeof body?.shared !== 'boolean')
+        return c.json({ error: 'invalid_request' }, 400);
+      const change = {
+        op: 'share-load' as const,
+        deviceId: c.req.param('deviceId'),
+        shared: body.shared,
+      };
+      if (operatorSession(request)) return deviceStepUp(c, change);
+      // Reading the body yielded, so the sign-in is checked again.
+      const approval = currentDeviceAccessApproval(c, request);
+      if (!approval) return c.json({ error: 'authentication_required' }, 401);
+      return c.json(await applyDeviceChange(request, change, approval));
     } catch (error) {
       return c.json(
         { error: pairingErrorCode(error) },

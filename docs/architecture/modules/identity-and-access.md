@@ -81,7 +81,11 @@ Explicit device administration is independent of operator identity.
 `EnvironmentSecurityService.authorizeCredential` admits `access:devices` only
 on existing-device list/scope/rename/revoke/remove leaves. `DevicePairingService` checks
 the current device credential and group ceiling before mutations; only the
-operator may grant or remove `access:devices`. CLI and Devices with access UI use the
+operator may grant or remove `access:devices`. The machine-load leaf sits in the
+same family, but only the Station owner may change what a connected Station
+sees. [MachineLoadSharing](../../../src-server/services/peers/machine-load-sharing.ts)
+keeps that choice in its own file. The device registry refuses unknown
+keys, so a field there would lock out every device after a rollback. CLI and Devices with access UI use the
 same authenticated principal. See the [CLI reference](../../reference/cli.md#environment)
 and [threat model](../../security/remote-access-threat-model.md).
 

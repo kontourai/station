@@ -46,8 +46,8 @@ describe('memory-only terminal history', () => {
       await journal.append(burst.slice(at, at + 65_536));
     const kept = lines(await journal.read());
     // A burst is recorded in chunks of many lines, which go together.
-    expect(kept.length).toBeGreaterThan(4_700);
-    expect(kept.length).toBeLessThanOrEqual(5_000);
+    expect(kept.length).toBeGreaterThanOrEqual(5_000);
+    expect(kept.length).toBeLessThanOrEqual(5_300);
     expect(kept.at(-1)).toBe('line 20000');
   });
 

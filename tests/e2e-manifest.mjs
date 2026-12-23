@@ -615,7 +615,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "UX audit E1 (reports/agents-lane/DESIGN.md §2/§5): the Agents rail as a readiness board against a live Station — the engines band above the authored band, a non-ready row printing the server's own unavailableReason verbatim with exactly one fixing verb mapped from unavailableFix.kind and never identifying the missing engine by its connection id (archive#3742), and a Ready row whose Chat action opens the shared New Chat picker onto a real composer. The non-ready row is seeded by binding an agent to an engine connection that does not exist, so the state is an observation rather than a mocked string. Desktop plus a 390x844 variant asserting the same one verb, a 44px repair target and no horizontal document scroll.",
+      'Check unavailable and ready Agents on a live Station. An authored Agent switches to a local ACP fixture and back without losing instructions. The generated Agent stays locked. Delayed engine reads then omit a real engine or return an error. Retry must open a draft with the chosen Agent. Phone coverage checks navigation, controls and overflow.',
     exceptions: [],
   },
   {
@@ -645,7 +645,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'UX audit E2 (DESIGN §4 "Run it on Station"): with no ready model connection the Create button is disabled and the inline "Add provider" repair is offered instead of shot 17\'s after-submit validation error; with a local model fixture provisioned as the only enabled LLM connection, the journey creates the agent and completes a genuine assistant turn through the composer. Live because the turn dispatches through POST /api/orchestration/chat into a real model server. Desktop plus a 390x844 variant running the same real turn.',
+      'On desktop, Enter without a ready provider reopens Runs on with Add provider, sends no create request and leaves no Agent. A local Ollama fixture saved before live updates connect appears automatically in the same draft. Only explicit submission creates the Agent. Desktop and 390x844 both open Chat without reloading, render the controlled reply and recover the same conversation with one saved turn after reload. With all offered previews enabled, a saved Agent loses and regains its local provider during an instruction edit. The draft stays intact and only explicit Save updates the Agent.',
     exceptions: [],
   },
   {
@@ -769,7 +769,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'UX audit E4 (DESIGN §4 "Copy an existing agent"): the clone is named "<original> copy" and carries the authored fields, and — the load-bearing half — carries NO execution.credentialProfileRef, proven by reading the persisted record through GET /api/agents/:slug after the create rather than by reading the form. The source is re-read afterwards so a copy that MOVED the binding cannot pass. Desktop plus a 390x844 variant.',
+      'The desktop and phone journeys read back the saved copy to verify that the source keeps its credential binding and the copy has none. At 390×844 the author cancels Delete, regains focus, then confirms removal of just the copy. The built-in Station Agent has no delete action.',
     exceptions: [],
   },
   {
@@ -779,7 +779,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Check the CLI engine surface, save and reload a description, and reach Save on a phone. A separate approval edit preserves an existing shared model policy on an unsupported engine. Keyboard and touch open the saved list in both themes. This spec runs no shared model turns.',
+      'Check the CLI engine surface, save and reload a description, and reach Save on a phone. A separate approval edit preserves an existing shared model policy on an unsupported engine. Keyboard and touch open the saved list in both themes. Check the rendered engine mark and Account hint contrast. This spec runs no shared model turns.',
     exceptions: [],
   },
   {
@@ -839,7 +839,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'station#4521 items 1/3/4, pixel claims a real browser is required for: the "Agent actions" popover (real ResponsiveDialogSurface + the real agent-actions-overlay/agent-actions-panel CSS) opens directly below its "More actions" trigger rather than centered mid-screen — the un-anchored fallback the popover regressed to before this fix, since it carried anchorRef with no overlay/panel classes to spend that measurement; and dropping the caution AgentReadinessCell chip from the header title row genuinely frees enough width for the agent name to render unclipped ("Stati…" was a real measured overflow, reproduced here against the pre-fix shape for contrast, not assumed from the CSS text). jsdom performs no layout, so neither claim is falsifiable there. Same real-source-bundled-with-esbuild technique as dialog-return-focus.spec.ts/banner-stack-bound.spec.ts, with the real editor-layout.css/DetailHeader.css/EngineChip.css/AgentReadinessCell.css and Console Kit StatusBadge styles attached as actual stylesheets; no live instance or server.',
+      'archive#4521 component geometry in a browser-local document. Measures a ResponsiveDialogSurface below a sticky trigger and compares DetailHeader title clipping with full and compact AgentReadinessCell labels. Uses bundled components, real styles and local fonts. The current AgentPage menu has separate coverage in agents-copy-existing.spec.ts.',
     exceptions: [],
   },
   {
@@ -1219,7 +1219,8 @@ export const e2eManifest = [
     surface: 'Agents',
     tierTarget: 'full',
     primary: true,
-    rationale: 'Promoted default agent workflow lane.',
+    rationale:
+      'The default Station Agent opens on the fixture provider and model. Check local commands, saved history, a refused follow-up with Retry and reopened failure cards. The provider failure is a simulated chat response.',
     exceptions: [],
   },
   {

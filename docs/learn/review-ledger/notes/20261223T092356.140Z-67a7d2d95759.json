@@ -1,0 +1,23 @@
+{
+  "revision": "b256121e00f88b15e11e5c572dc7e9075feaaf21",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Added the Hono 4.13.28 paragraph. Confirmed the six advisories on honojs/hono and that neither GitHub's database nor npm listed them on 2026-12-22. The lockfile changes only Hono, and its integrity matches the package reviewed that day. The audit reports no blocking finding.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"The scheduler route tests gained one HEAD request case. Scheduling behavior and the decision are unchanged.","inputs":["docs/decisions/automations-unify-schedules.md","src-server/routes/operations/__tests__/scheduler.routes.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"The scheduler route tests gained one HEAD request case. The user-facing automation steps are unchanged.","inputs":["docs/user/automations.md","src-server/routes/operations/__tests__/scheduler.routes.test.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"package.json changes only the Hono 4 patch version. The AI SDK versions and engine boundaries are unchanged.","inputs":["docs/design/ai-sdk-engine.md","package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"package.json changes only the Hono 4 patch version. Station stays on Hono 4 and the separate Hono 5 plan is unchanged.","inputs":["docs/design/ai-sdk-engine-consolidation.md","package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"package.json changes only the Hono 4 patch version. The harness packages compared here are unchanged.","inputs":["docs/design/harness-conduit-alignment.md","package.json"]},
+
+    {"path":"docs/privacy-policy.md","note":"The lockfile changes only the Hono patch version. No package, collector, provider or network recipient was added.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The lockfile changes only the Hono patch version. No data collection or recipient was added.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Only the pinned Hono version changed, from 4.13.26 to 4.13.28. The broker's routes and contract are unchanged.","inputs":["packages/telemetry-broker/README.md","packages/telemetry-broker/package.json"]}
+  ]
+}

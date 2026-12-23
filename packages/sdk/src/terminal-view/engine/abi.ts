@@ -27,6 +27,8 @@ export const TerminalOpt = {
   COLOR_CURSOR: 13,
   COLOR_PALETTE: 14,
   SELECTION: 21,
+  SCROLLBACK_MAX_BYTES: 27,
+  SCROLLBACK_MAX_LINES: 28,
   RESET: 43,
 } as const;
 

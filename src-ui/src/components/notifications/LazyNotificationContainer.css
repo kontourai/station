@@ -19,11 +19,13 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
-/* A persistent error needs its own row above visible page actions. A
-   maximized dock, or an open dock on a short phone, covers those actions. */
+/* A persistent error needs its own row above visible page actions, and above a
+   failed header menu, whose Retry it would cover. A maximized dock, or an open
+   dock on a short phone, covers those actions. */
 :root:has(
     .page-frame__header,
     .project-frame__bar,
+    .app-toolbar__load-failure,
     [data-callout-id="settings-save-error"]
   ):not(:has(.chat-dock.is-maximized))
   .lazy-boundary__error[data-lazy-surface="notifications"] {

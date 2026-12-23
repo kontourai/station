@@ -149,6 +149,17 @@ function hex64(view: DataView, ptr: number): string {
   );
 }
 
+/**
+ * Station keeps 5,000 lines of a terminal, so the view scrolls back at least
+ * that many rows. The engine frees whole pages, which hold more rows the
+ * narrower the terminal (about 2,600 at 20 columns), hence the margin. Its
+ * default is 10,000 bytes, which kept some 2,000 rows on a phone and 450 at
+ * 200 columns.
+ */
+const SCROLLBACK_MAX_LINES = 8_000;
+/** Bounds rows of unusual size, such as long links and combining marks. */
+const SCROLLBACK_MAX_BYTES = 64 * 1024 * 1024;
+
 export class TerminalEngine {
   private readonly term: number;
   private readonly renderState: number;
@@ -196,6 +207,8 @@ export class TerminalEngine {
     this.mouseEvent = vt.construct('ghostty_mouse_event_new', 0);
     this.gesture = vt.construct('ghostty_selection_gesture_new', 0);
 
+    this.setNumber(TerminalOpt.SCROLLBACK_MAX_BYTES, SCROLLBACK_MAX_BYTES);
+    this.setNumber(TerminalOpt.SCROLLBACK_MAX_LINES, SCROLLBACK_MAX_LINES);
     this.installEffects();
     this.resize(size);
   }
@@ -204,6 +217,12 @@ export class TerminalEngine {
 
   private setOpt(option: number, value: number): void {
     this.vt.check('ghostty_terminal_set', this.term, option, value);
+  }
+
+  /** Numeric options are read through a pointer. */
+  private setNumber(option: number, value: number): void {
+    this.vt.data().setUint32(this.scratch, value, true);
+    this.setOpt(option, this.scratch);
   }
 
   private installEffects(): void {

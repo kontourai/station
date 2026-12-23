@@ -202,7 +202,7 @@ exception or establish an exploitable Station defect.
 
 Eleven alerts opened on 2026-12-22. The workspace now selects Better Auth
 1.7.16, axios 1.21 or later, es-toolkit 1.53.1 or later, domutils 4.1 or later
-and Hono 4.13.26. No exception was added.
+and Hono 4.13.28. No exception was added.
 
 | Advisory | Station's use |
 | --- | --- |
@@ -218,6 +218,13 @@ A twelfth alert, for [sanitize-html](https://github.com/advisories/GHSA-8g6g-w2r
 opened later that day. The lockfile now selects 2.18.2. Corpus uses it to clean
 rendered Markdown and does not allow SVG or animation tags, so its settings
 removed the advisory's payload in 2.18.1 as well.
+
+Hono 4.13.28 fixes six advisories that Hono published on its own repository
+before GitHub's advisory database or npm listed them. The most serious is
+[streams left running after a HEAD request](https://github.com/honojs/hono/security/advisories/GHSA-mw99-gmf7-9h45).
+The [scheduler route tests](../../src-server/routes/operations/__tests__/scheduler.routes.test.ts)
+check that such a request releases its subscription. A clean audit therefore
+means that no listed advisory matches, not that none exists.
 
 Better Auth 1.7.16 also tightens session revocation, account linking and
 trusted-origin matching. Its [local patch](../../patches/better-auth-1.7.16.patch)
