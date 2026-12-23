@@ -15,7 +15,11 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { runServiceRecover } from '../../packages/cli/src/commands/service-recover.js';
+import {
+  describeKeptHomeData,
+  readServiceRecovery,
+  runServiceRecover,
+} from '../../packages/cli/src/commands/service-recover.js';
 import {
   claimHostOwner,
   readInstanceRegistry,
@@ -24,9 +28,11 @@ import {
 import { lookupProcessBirthFingerprint } from '../../packages/shared/src/process-identity.mjs';
 import { writeServiceUpdateRequest } from '../../packages/shared/src/service-launcher-protocol.js';
 import {
+  keptHomeDataRoot,
   listKeptHomeData,
   pruneSettledKeptHomeData,
   removeKeptHomeData,
+  writeKeptHomeDataRecord,
 } from '../../packages/shared/src/station-home-kept-data.js';
 import { readStationHomeUpdateHold } from '../../packages/shared/src/station-home-update-hold.js';
 import {
@@ -172,6 +178,11 @@ describe('settling a failed update', () => {
     expect(readStationHomeUpdateHold(install.home)).toBeNull();
     const [kept] = listKeptHomeData(install.home);
     expect(kept?.bytes).toBeGreaterThan(0);
+    // The only other copy, until a Station has run well on this one.
+    expect(() => removeKeptHomeData(install.home, kept?.id ?? '')).toThrow(
+      'has to run for 10 minutes',
+    );
+    await pruneSettledKeptHomeData(install.home);
     removeKeptHomeData(install.home, kept?.id ?? '');
     expect(listKeptHomeData(install.home)).toEqual([]);
   });
@@ -350,9 +361,42 @@ describe('station service recover', () => {
     expect(lines.join('\n')).toContain('--use=current');
     expect(existsSync(mine(install))).toBe(true);
 
+    // Status offers no removal while a decision is open, whatever was kept
+    // from an earlier update, and the command refuses one.
+    const older = join(
+      keptHomeDataRoot(install.home),
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+    );
+    writeKeptHomeDataRecord(older, {
+      schemaVersion: 'station.kept-home-data/v1',
+      phase: 'replaced',
+      fingerprint: '',
+      newerData: false,
+      replaced: 'replaced-1',
+      earlierDataFrom: '',
+      startedAt: '2026-12-01T00:00:00.000Z',
+      provenAt: '2026-12-01T00:10:00.000Z',
+    });
+    mkdirSync(join(older, 'replaced-1'));
+    const status = () =>
+      describeKeptHomeData(readServiceRecovery(install.home).kept).join('\n');
+    expect(status()).toContain('may be your only good copy');
+    expect(status()).not.toContain('--remove-kept');
+    await expect(
+      runServiceRecover(
+        ['--remove-kept=7c9e6679-7425-40de-944b-e07fc1f90ae7'],
+        install.home,
+        dependencies,
+      ),
+    ).rejects.toThrow('first choose which data Station uses');
+    expect(existsSync(older)).toBe(true);
+
     await runServiceRecover(['--use=current'], install.home, dependencies);
     expect(process.exitCode).toBe(0);
     expect(calls).toEqual([`stop ${INSTANCE}`, `start ${INSTANCE}`]);
     expect(readStationHomeUpdateHold(install.home)).toBeNull();
+    // Settled: the older, proven copy may go; the new one may not yet.
+    expect(status().match(/--remove-kept=/g)).toHaveLength(1);
+    expect(status()).toContain('has to run for 10 minutes');
   });
 });

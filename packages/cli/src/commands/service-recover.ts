@@ -4,6 +4,7 @@
  * the desktop app offers the same choice in a dialog.
  */
 import {
+  KEPT_DATA_HELD_REASONS,
   type KeptHomeData,
   listKeptHomeData,
   removeKeptHomeData,
@@ -52,8 +53,8 @@ function printChoices(choices: StationHomeUpdateChoices): void {
 export function describeKeptHomeData(kept: readonly KeptHomeData[]): string[] {
   return kept.flatMap((entry) => [
     `${describeBytes(entry.bytes)} from ${describeMoment(entry.since)}: ${entry.path}`,
-    entry.inUse
-      ? 'needed to finish a restore'
+    entry.heldBy
+      ? `kept for now: ${KEPT_DATA_HELD_REASONS[entry.heldBy]}`
       : `to delete it, run service recover with the same --base and --remove-kept=${entry.id}`,
   ]);
 }
@@ -66,7 +67,9 @@ export function readServiceRecovery(homeDir: string): {
   const hold = readStationHomeUpdateHold(homeDir);
   return {
     advice: hold && describeStationHomeUpdateRecovery(hold),
-    kept: listKeptHomeData(homeDir),
+    kept: listKeptHomeData(homeDir).map((kept) =>
+      hold && !kept.heldBy ? { ...kept, heldBy: 'undecided' } : kept,
+    ),
   };
 }
 
@@ -83,6 +86,12 @@ export async function runServiceRecover(
 ): Promise<void> {
   const remove = flag(args, 'remove-kept');
   if (remove !== undefined) {
+    // Also for a copy from an earlier update: until this one is settled, any
+    // copy may turn out to be the good one.
+    if (readStationHomeUpdateHold(homeDir))
+      throw new Error(
+        `nothing was removed: ${KEPT_DATA_HELD_REASONS.undecided}`,
+      );
     const removed = removeKeptHomeData(homeDir, remove);
     console.log(
       `✓ Removed ${describeBytes(removed.bytes)} from ${removed.path}`,

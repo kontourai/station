@@ -1437,6 +1437,7 @@ describe('a prebuilt release archive (#2675 D3)', () => {
       expect(line.textContent).toContain('Don’t restart it');
       expect(line.textContent).toContain(route);
       expect(line.textContent).not.toMatch(/service (stop|start)/);
+      expect(line.textContent).not.toContain('attempts');
       expect(screen.queryByText(/cannot be read/)).toBeNull();
       expect(
         screen.queryByRole('button', { name: /^Update server$/ }),

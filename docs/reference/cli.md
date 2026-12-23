@@ -3203,7 +3203,9 @@ and moves it back if the copy fails. It refuses, and changes nothing, when the
 backup would not fit or when the home was used after the update failed. The
 backup is kept there too. Once a Station has run for 10 minutes on the restored
 home, Station removes both copies. It never removes on its own the data a
-person chose to replace, or data from a home that was used in between.
+person chose to replace, or data from a home that was used in between. Until a
+choice was made and Station has run for those 10 minutes on it, `--remove-kept`
+refuses too: a kept copy may be the only good one.
 
 On Windows the launcher supervises itself, because Task Scheduler does
 neither of the things the other two managers do for it: it does not run a task

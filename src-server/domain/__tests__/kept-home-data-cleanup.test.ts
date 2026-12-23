@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import {
   type KeptHomeDataRecord,
   keptHomeDataRoot,
+  listKeptHomeData,
+  removeKeptHomeData,
   writeKeptHomeDataRecord,
 } from '@kontourai/station-shared/station-home-kept-data';
 import { expect, test, vi } from 'vitest';
@@ -36,6 +38,13 @@ test('a server that ran well removes only what nobody can need any more', async 
   const chosen = kept(home, 'b', { keepUntilRemoved: true });
   const usedSince = kept(home, 'c', { newerData: true });
   const unfinished = kept(home, 'd', { phase: 'copying' });
+  const undecided = kept(home, 'e', { phase: 'attempted' });
+  const current = kept(home, 'f', {
+    phase: 'attempted',
+    keepUntilRemoved: true,
+  });
+  for (const id of ['a', 'b', 'c', 'd', 'e', 'f'])
+    expect(() => removeKeptHomeData(home, id)).toThrow('nothing was removed');
   const logger = { info: vi.fn(), warn: vi.fn() };
   scheduleKeptHomeDataCleanup(home, logger, 0);
   await vi.waitFor(() => expect(logger.info).toHaveBeenCalledOnce());
@@ -45,10 +54,13 @@ test('a server that ran well removes only what nobody can need any more', async 
   ]);
   for (const holds of [chosen, usedSince])
     expect([holds('earlier'), holds('replaced-1')]).toEqual([false, true]);
-  expect([unfinished('earlier'), unfinished('replaced-1')]).toEqual([
-    true,
-    true,
-  ]);
+  for (const holds of [unfinished, undecided, current])
+    expect([holds('earlier'), holds('replaced-1')]).toEqual([true, true]);
+  // Proven: what a person's choice left may now be deleted, and nothing else.
+  for (const id of ['d', 'e'])
+    expect(() => removeKeptHomeData(home, id)).toThrow('nothing was removed');
+  for (const id of ['b', 'c', 'f']) removeKeptHomeData(home, id);
+  expect(listKeptHomeData(home).map(({ id }) => id)).toEqual(['d', 'e']);
 });
 
 test('a server that shuts down first removes nothing', async () => {

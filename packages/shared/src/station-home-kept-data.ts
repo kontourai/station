@@ -63,6 +63,11 @@ export interface KeptHomeDataRecord {
   startedAt: string;
   /** Someone chose; only they remove what was kept. */
   keepUntilRemoved?: boolean;
+  /**
+   * A Station has run well on the home since it was settled. Until then a
+   * kept copy may be the only good one, and nothing may delete it.
+   */
+  provenAt?: string;
 }
 
 /** The home changed since the update failed, so nothing was replaced. */
@@ -141,6 +146,7 @@ function keptHomeDataRecord(value: unknown): KeptHomeDataRecord | null {
       ? { restoredFingerprint: value.restoredFingerprint }
       : {}),
     ...(value.keepUntilRemoved === true ? { keepUntilRemoved: true } : {}),
+    ...(typeof value.provenAt === 'string' ? { provenAt: value.provenAt } : {}),
   };
 }
 
@@ -170,8 +176,8 @@ export interface KeptHomeData {
   bytes: number;
   /** When the update was settled or first failed; null without a record. */
   since: string | null;
-  /** A restore stopped partway: the copy is needed to undo it. */
-  inUse: boolean;
+  /** Why nothing may delete it yet; null once a person may. */
+  heldBy: 'unfinished-restore' | 'undecided' | 'unproven' | null;
 }
 
 function bytesBelow(path: string): number {
@@ -182,6 +188,29 @@ function bytesBelow(path: string): number {
     0,
   );
 }
+
+function keptDataHeldBy(
+  record: KeptHomeDataRecord | null,
+): KeptHomeData['heldBy'] {
+  if (record?.phase === 'moving' || record?.phase === 'copying')
+    return 'unfinished-restore';
+  // Settled: the earlier data is back, or a person chose the current data.
+  if (record?.phase !== 'replaced' && !record?.keepUntilRemoved)
+    return 'undecided';
+  return record.provenAt === undefined ? 'unproven' : null;
+}
+
+/** Said after "nothing was removed", and in place of how to remove it. */
+export const KEPT_DATA_HELD_REASONS: Record<
+  NonNullable<KeptHomeData['heldBy']>,
+  string
+> = {
+  'unfinished-restore': 'it is needed to finish a restore',
+  undecided:
+    'it may be your only good copy; first choose which data Station uses',
+  unproven:
+    'it may be your only good copy; Station has to run for 10 minutes on the data you chose first',
+};
 
 export function listKeptHomeData(homeDir: string): KeptHomeData[] {
   const root = keptHomeDataRoot(homeDir);
@@ -195,13 +224,13 @@ export function listKeptHomeData(homeDir: string): KeptHomeData[] {
         : [];
       if (copies.length === 0) return [];
       let record: KeptHomeDataRecord | null = null;
-      let inUse = false;
+      let heldBy: KeptHomeData['heldBy'];
       try {
         record = readKeptHomeDataRecord(path);
-        inUse = record?.phase === 'moving' || record?.phase === 'copying';
+        heldBy = keptDataHeldBy(record);
       } catch {
         // Unknown is needed: nothing says what the copy is for.
-        inUse = true;
+        heldBy = 'unfinished-restore';
       }
       return [
         {
@@ -212,7 +241,7 @@ export function listKeptHomeData(homeDir: string): KeptHomeData[] {
             0,
           ),
           since: record?.startedAt ?? null,
-          inUse,
+          heldBy,
         },
       ];
     });
@@ -222,9 +251,9 @@ export function listKeptHomeData(homeDir: string): KeptHomeData[] {
 export function removeKeptHomeData(homeDir: string, id: string): KeptHomeData {
   const kept = listKeptHomeData(homeDir).find((entry) => entry.id === id);
   if (!kept) throw new Error(`no kept data named ${id} beside ${homeDir}`);
-  if (kept.inUse)
+  if (kept.heldBy)
     throw new Error(
-      `the kept data ${kept.path} is still needed to finish a restore; nothing was removed`,
+      `nothing was removed from ${kept.path}: ${KEPT_DATA_HELD_REASONS[kept.heldBy]}`,
     );
   rmSync(kept.path, { recursive: true, force: true });
   return kept;
@@ -252,7 +281,15 @@ export async function pruneSettledKeptHomeData(
       // Nothing says what this copy is for, so it stays.
       continue;
     }
-    if (record?.phase !== 'replaced') continue;
+    if (record === null) continue;
+    const held = keptDataHeldBy(record);
+    if (held === 'unfinished-restore' || held === 'undecided') continue;
+    if (held === 'unproven')
+      writeKeptHomeDataRecord(path, {
+        ...record,
+        provenAt: new Date().toISOString(),
+      });
+    if (record.phase !== 'replaced') continue;
     const onlyFailedUpdate = !record.newerData && !record.keepUntilRemoved;
     const target = onlyFailedUpdate ? path : join(path, KEPT_EARLIER_COPY);
     if (!existsSync(target)) continue;

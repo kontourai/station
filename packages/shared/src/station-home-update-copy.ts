@@ -19,12 +19,15 @@ export function describeBytes(bytes: number): string {
   return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
 }
 
-export function describeMoment(iso: string | null): string {
+export function describeMoment(
+  iso: string | null,
+  timeStyle: 'short' | 'medium' = 'short',
+): string {
   return iso === null
     ? 'an unknown time'
     : new Date(iso).toLocaleString(undefined, {
         dateStyle: 'medium',
-        timeStyle: 'short',
+        timeStyle,
       });
 }
 
@@ -62,19 +65,25 @@ export function describeStationHomeUpdateChoices({
     return found ? describeUpdateChoiceProblem(found) : null;
   };
   const { files, bytes } = current.missing;
+  // The dates are what a person chooses by, so they may not read the same.
+  const timeStyle =
+    earlier &&
+    describeMoment(earlier.from) === describeMoment(current.changedAt)
+      ? 'medium'
+      : 'short';
   return {
     title: "Your data hasn't been restored",
     summary: `The update${target} didn't finish, and your earlier data wasn't put back. Station is staying closed until you choose, so nothing gets overwritten.`,
     choices: {
       earlier: {
-        heading: `Restore earlier data${earlier ? `: from ${describeMoment(earlier.from)}, before the update (${describeBytes(earlier.bytes)})` : ''}`,
+        heading: `Restore earlier data${earlier ? `: from ${describeMoment(earlier.from, timeStyle)}, before the update (${describeBytes(earlier.bytes)})` : ''}`,
         details: [
           "Anything added since then won't be in Station, but a copy is kept.",
         ],
         problem: problem('earlier'),
       },
       current: {
-        heading: `Use current data: last changed ${describeMoment(current.changedAt)} (${describeBytes(current.bytes)})`,
+        heading: `Use current data: last changed ${describeMoment(current.changedAt, timeStyle)} (${describeBytes(current.bytes)})`,
         details: [
           ...(files > 0
             ? [
