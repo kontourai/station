@@ -872,7 +872,9 @@ test('says at once that no review could be opened, without watching for an apply
 test.each([
   ['settled by Retry', 'Retry', false],
   ['settled by Cancel', 'Cancel', false],
-  ['kept while the change can still apply', 'Retry', true],
+  ['kept on Retry while the change can still apply', 'Retry', true],
+  ['kept on Cancel while the change can still apply', 'Cancel', true],
+  ['kept on a new review while it can still apply', 'Review change', true],
 ])(
   'an unconfirmed change has its warning %s',
   async (_label, button, armed) => {
@@ -915,6 +917,70 @@ test.each([
     );
   },
 );
+
+test.each(['Retry', 'Review change'])(
+  'an unconfirmed change keeps its warning when %s cannot read Station',
+  async (button) => {
+    vi.useFakeTimers();
+    review.mode.mockReturnValue('native');
+    review.show.mockRejectedValue(new Error('lost reply'));
+    let offline = false;
+    let writes = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (offline) throw new TypeError('Failed to fetch');
+        if (init?.method !== 'PUT') return reply(off);
+        writes++;
+        return confirmationReply();
+      }),
+    );
+    mount();
+    await beginNativeReview();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    offline = true;
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(screen.getByText(/The change was not confirmed/)).toBeTruthy();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(writes).toBe(1);
+  },
+);
+
+test('does not take an outcome another device left meanwhile for this change', async () => {
+  vi.useFakeTimers();
+  review.mode.mockReturnValue('native');
+  review.show.mockResolvedValue('approved');
+  const choice = { enabled: true as const, publicOrigin: OFFERED };
+  // Recorded after this page last read the setting, before this confirmation.
+  const meanwhile: AccountSharingSettingView = {
+    ...off,
+    lastApply: {
+      at: new Date().toISOString(),
+      choice,
+      outcome: 'withdrawn',
+      reason: 'The earlier attempt was withdrawn.',
+    },
+  };
+  let current = off;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return reply(current);
+      current = meanwhile;
+      return confirmationReply();
+    }),
+  );
+  mount();
+  await beginNativeReview();
+  await act(() => vi.advanceTimersByTimeAsync(4_500));
+  expect(screen.getByText(/Waiting for Station to finish/)).toBeTruthy();
+  current = on;
+  await act(() => vi.advanceTimersByTimeAsync(1_500));
+  expect(screen.getByText('On')).toBeTruthy();
+});
 
 test('a retry rechecks server state and does not resubmit a change applied after the watch cutoff', async () => {
   vi.useFakeTimers();

@@ -100,6 +100,14 @@ function isCommitting(view?: AccountSharingSettingView) {
   );
 }
 
+/**
+ * When Station's last reported outcome was recorded: null when it has none,
+ * undefined when this page could not read it.
+ */
+function lastOutcomeAt(view?: AccountSharingSettingView) {
+  return view && (view.lastApply?.at ?? null);
+}
+
 interface SharingError {
   title: string;
   description?: string;
@@ -175,8 +183,8 @@ function SharingControls({
   ];
   const [restarting, setRestarting] = useState<{
     choice: AccountSharingChoice;
-    /** The outcome Station already reported before this change, if any. */
-    previousApplyAt: string | undefined;
+    /** `lastOutcomeAt` before this change could be approved. */
+    previousApplyAt: string | null | undefined;
     until: number;
     replyLost?: boolean;
   }>();
@@ -185,7 +193,7 @@ function SharingControls({
     reviewUrl: string;
     expiresAt: number;
     opened?: boolean;
-    previousApplyAt?: string;
+    previousApplyAt: string | null | undefined;
     choice: AccountSharingChoice;
   }>();
   const [reviewing, setReviewing] = useState(false);
@@ -208,10 +216,21 @@ function SharingControls({
   });
   const mutation = useMutation({
     gcTime: 0,
-    mutationFn: (choice: AccountSharingChoice) =>
-      applyAccountSharingSetting(authority.apiBase, choice, {
-        requestScope: authority,
-      }),
+    mutationFn: async (choice: AccountSharingChoice) => {
+      const result = await applyAccountSharingSetting(
+        authority.apiBase,
+        choice,
+        { requestScope: authority },
+      );
+      if (!result.changed || !('confirmation' in result)) return { result };
+      // Station refuses an approval once its record has changed, so any
+      // outcome it reports after this read belongs to this confirmation.
+      const { isSuccess, data } = await query.refetch();
+      return {
+        result,
+        previousApplyAt: isSuccess ? lastOutcomeAt(data) : undefined,
+      };
+    },
   });
   const [draft, setDraft] = useState<AccountSharingChoice>();
   const [error, setError] = useState<SharingError>();
@@ -293,6 +312,7 @@ function SharingControls({
       if (
         !view.pending &&
         view.lastApply &&
+        restarting.previousApplyAt !== undefined &&
         view.lastApply.at !== restarting.previousApplyAt &&
         sameChoice(view.lastApply.choice, restarting.choice) &&
         view.lastApply.outcome !== 'applied'
@@ -319,24 +339,26 @@ function SharingControls({
 
   async function apply() {
     if (!draft) return;
-    setError(undefined);
-    let previousApplyAt = view?.lastApply?.at;
+    if (!needsRecheck) setError(undefined);
+    let previousApplyAt = lastOutcomeAt(view);
     try {
       if (needsRecheck) {
         const checked = await query.refetch();
         if (!checked.isSuccess) return;
-        previousApplyAt = checked.data.lastApply?.at;
-        if (sameChoice(activeChoice(checked.data), draft)) {
+        previousApplyAt = lastOutcomeAt(checked.data);
+        const applied = sameChoice(activeChoice(checked.data), draft);
+        if (!applied && checked.data.pending?.ready) return;
+        setNeedsRecheck(false);
+        setError(undefined);
+        if (applied) {
           setDraft(undefined);
-          setNeedsRecheck(false);
           return;
         }
-        if (checked.data.pending?.ready) return;
-        setNeedsRecheck(false);
       }
-      const result = await mutation.mutateAsync(draft);
+      const { result, ...created } = await mutation.mutateAsync(draft);
       if (result.changed && 'confirmation' in result) {
         setConfirmation({
+          previousApplyAt: created.previousApplyAt,
           id: result.confirmation.id,
           reviewUrl: result.confirmation.reviewUrl,
           expiresAt: result.confirmation.expiresAt,
@@ -403,10 +425,7 @@ function SharingControls({
     }
     setError(undefined);
     setReviewing(true);
-    const previousApplyAt = confirmation.opened
-      ? confirmation.previousApplyAt
-      : view?.lastApply?.at;
-    setConfirmation({ ...confirmation, opened: true, previousApplyAt });
+    setConfirmation({ ...confirmation, opened: true });
     try {
       const status = await surface.show(
         confirmation.id,
@@ -432,7 +451,7 @@ function SharingControls({
         if (status === 'approved') {
           setRestarting({
             choice: confirmation.choice,
-            previousApplyAt,
+            previousApplyAt: confirmation.previousApplyAt,
             until: Date.now() + RECONCILE_MAX_MS,
           });
         } else {
@@ -452,7 +471,7 @@ function SharingControls({
       setConfirmation(undefined);
       setRestarting({
         choice: confirmation.choice,
-        previousApplyAt,
+        previousApplyAt: confirmation.previousApplyAt,
         until: Date.now() + RECONCILE_MAX_MS,
         replyLost: true,
       });

@@ -20459,9 +20459,11 @@ mod tests {
             }
         }
         let own = r#"{"success":false,"error":"The consent page is not configured."}"#;
-        let error = consent_review_error(503, own, false);
-        assert_eq!(error.code, "consent_broker_refused");
-        assert_eq!(error.message, "The consent page is not configured.");
+        for requester_only in [true, false] {
+            let error = consent_review_error(503, own, requester_only);
+            assert_eq!(error.code, "consent_broker_refused");
+            assert_eq!(error.message, "The consent page is not configured.");
+        }
     }
 
     #[test]
