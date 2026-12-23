@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import type { createAttentionRoutes } from '../../routes/orchestration/attention.js';
 import { scopeDispatch } from '../../routes/orchestration/dispatch-scope.js';
 import { isNonPersonCaller } from '../../routes/plugins/plugin-person-approval.js';
+import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import {
   pairingScopeSatisfiesHttpRoute,
   requiredPairingScope,
@@ -194,6 +195,7 @@ export function runtimePairingDecisionFor(
         device &&
         principal.standing === 'owner-device' &&
         security.credentialHasOwnerStanding?.(credential) === true,
+      ownerInPerson: isOperatorInPersonNotAgent(request),
     },
     pending,
   );

@@ -253,11 +253,14 @@ session. A view refits whenever its box changes (a window resize, a pane
 splitter, moving between dock regions, a phone keyboard or rotation, a
 devicePixelRatio change): the grid and renderer follow at once, and the
 latest size reaches the session at most every 100 ms. The scrollbar sits in
-the inset, so scrollback appearing never takes columns from the grid. Handing
+the inset, so scrollback appearing never takes columns from the grid. The view
+scrolls back at least 5,000 rows. A long line that wraps uses one row for each
+screen line it fills. Handing
 a mounted view a different session object (including a fresh attachment of the
 same terminal) first resets its emulator to a fresh terminal,
 because the new attachment replays its terminal from the oldest retained
-output; the history is drawn once. A session `reset` does the same.
+output; the history is drawn once. A session `reset` does the same, and the
+view briefly says "Some earlier output is no longer kept."
 
 `toTerminalViewSession(session)` adapts a `TerminalSession` from the
 [terminal session store](#terminal-sessions). Output the store hands a
@@ -287,7 +290,8 @@ Escape then Tab moves focus out of the terminal (Shift+Tab backwards);
 Shift+F10 opens the context menu (Copy, Paste, Select all, Add to chat, Find,
 Jump to latest, Clear) at the caret, and a right-click at the pointer; the
 menu flips above or left of that point when it would leave the viewport.
-Copy and paste outcomes show briefly on the terminal and are announced.
+Copy and paste outcomes, and output the host no longer keeps, show briefly on
+the terminal and are announced.
 
 A focused view keeps Copy, Paste, Find and Select all: ⌘C, ⌘V, ⌘F and ⌘A on a
 Mac, Ctrl+Shift+C, V, F and A elsewhere, where plain Ctrl+C copies only while
@@ -2684,6 +2688,46 @@ when mounted, including persisted picker data restored before an engine's
 availability changes. Untouched cached data retains the cache-first mount policy;
 callers can override `refetchOnMount` or disable the query.
 
+### Agent editor writes
+
+Pass the host’s `requestScope` in the options for
+`useCreateAgentDetailedMutation`, `useDeleteAgentMutation`,
+`useMaterializeEngineAgentMutation`, `useConnectAndMaterializeEngineMutation`,
+the ACP create, install, update, check, reconnect and delete mutations, and
+`useSaveAgentConnectionMutation`, `useDeleteAgentConnectionMutation`,
+`useTestAgentConnectionMutation` and `useSmokeAgentConnectionMutation`.
+`useUpdateAgentMutation` takes
+`requestScope` in the mutation input. For imperative calls, pass it as the
+second argument to `createAgentDetailed`, `deleteAgent` or
+`connectAndMaterializeACPRegistryEngine`, or in the options
+for `materializeEngineAgent`. Pass the scope last to `createACPConnection`,
+`checkACPConnection`, `reconnectACPConnection` and `deleteACPConnection`.
+For `updateACPConnection` and `installACPConnectionRegistryEntry` it is the
+third argument. Preserve the confirmed command as the install’s second
+argument when installing a public listing.
+
+Read the built-in Agent’s engine with the same `readTarget` on
+`useConfigQuery` and `useEngineConnectionsQuery` to keep the selection
+and available engines together. For a direct save, pass `requestScope` to
+`useUpdateConfigMutation` in the hook options or as the second argument
+to `updateAppConfig`. The Settings picker stages the choice until Save.
+
+For engine accounts, pass `readTarget` to `useCredentialRecoveryQuery` to
+separate the policy and profile list by Station and account. Pass the same
+`requestScope` to the profile, enrollment, import, application and automatic
+policy mutation hooks. Confirm before applying a profile. The verification
+turn may be billed. Read the active account again after success.
+`useAppHomeProfileQuery`, `useEnrolmentQuery` and `useCredentialUsageQuery`
+accept the same `readTarget`. `useImportAppHomeSnapshotMutation` and
+`useClearAppHomeProfileMutation` accept `requestScope`, so an import or
+clear cannot run under an account that signed in after it was requested.
+
+A queued write with a scope rejects with `StationRequestAuthorityError` if
+the Station or account changes before dispatch. Omitting the scope retains
+the SDK’s default connection behavior. If a write was already sent when
+access changed, read the original Station’s catalog before retrying. A
+rejected response cannot undo a write the server already accepted.
+
 ### `useAgentToolsQuery(agentSlug: string | undefined, config?)`
 
 Fetches tools for an agent. Disabled when `agentSlug` is undefined.
@@ -2813,6 +2857,14 @@ shape and rules). An error answer rejects rather than resolving as no branding.
 ### `useConfigQuery(config?)`
 
 Fetches app configuration.
+
+### `useConfigProvenanceQuery(slug?, config?)`
+
+Reads where each setting's value comes from, such as a stored file, the default
+or a managed policy. Pass a Project slug to include that Project's overrides.
+Station restores the last answer after a reload and does not reread it on mount.
+Pass `{ refetchOnMount: true }` where the page must show a setting stored
+elsewhere, as Settings does.
 
 ### `useNewChatDefaultCapability()` and `useRecordNewChatDefaultMutation()`
 
@@ -6074,7 +6126,10 @@ content, while retaining the observed HTTP status (usually 200).
   when the Task has open Task-memory questions (#4003), and optional
   `workChatConversationIds` for authorized Inbox grouping. These canonical
   Conversation IDs are a presentation projection, not a lead assignment or
-  permission grant. Servers predating that projection may omit it.
+  permission grant. A readable, confirmed independent room request adds
+  `hasDispatchedRoomRequest: true`. Use it to distinguish recorded progress
+  from a manual chat link. Only run evidence can establish live activity.
+  Older servers may omit both fields.
   If `openQuestionCountUnavailable` is true, keep the Task visible and
   report incomplete counts. With **Task Inbox actions** on, positive counts
   come with `openAutomationWaitIds`. Show automation questions only for
@@ -6084,6 +6139,11 @@ content, while retaining the observed HTTP status (usually 200).
   them, so returning to a Project shows changed Task status. Untouched cached
   lists keep the cache-first mount policy. By default, scoped destination pickers retain
   their fresh authorization read on every mount.
+- `useTaskGraphQuery(taskId)` can return `task.hasDispatchedRoomRequest`
+  for an In progress Task without a lead Session. When
+  `useSubmitTaskRoomAgentRequestMutation` settles, it invalidates that
+  Task's graph alongside the request journal and Task lists. This refreshes
+  the open Task even if a room event arrived before dispatch was confirmed.
 
 ### Tracker-backed Tasks and Task memory (#4003)
 
@@ -6481,6 +6541,10 @@ the `HostResourceSnapshot` contract from
 keep omitted memory/process values unknown. CPU and resource sample timestamps
 are independent. `useResourcePostureForApiBaseQuery` accepts `requestScope`
 in its options to isolate readings by authority on the same Station.
+`usePeerMachineLoadQuery(apiBase, peer, config)` reads a paired Station's
+`MachineLoad` through the open Station. It refreshes every 15 seconds while
+mounted and visible, and once a minute while the peer shares nothing. A 404
+reads as `unsupported`.
 The Fleet preview shows drive space only when the host includes `storage`
 for that caller. A missing reading conveys no capacity or placement decision.
 
@@ -7477,14 +7541,16 @@ or credential data is exposed.
 
 After a child changes, the composer refreshes this execution identity and drops
 predecessor model controls and local approval state. Draft text remains; queued
-messages require review. A same-child unsent model choice waits for current
-capability evidence and is retained only when supported. If an older server
+messages require review. A same-child unsent model choice waits for the
+model list being read, and a confirmed list that lacks the model drops it. When
+that read fails, or the list cannot say which connection is meant, the choice is
+kept unconfirmed and the engine decides at Send. If an older server
 cannot establish a changed child's execution binding, the transcript remains
 available while sending stays unavailable. Open-chat labels prefer the exact
 current Session's reported/retained model rather than a persisted predecessor.
 
 For native chats, the engine observation is separate from the LLM provider
-selection. A retained unsent choice must match its own currently available model
+selection. A confirmed unsent choice must match its own currently available model
 connection, not an engine-connection identifier or another provider's identical
 model name. The initial accepted Session launch plan is not presented as proof
 of the connection used by a later turn. Unknown current-provider provenance

@@ -1993,7 +1993,16 @@ primary Session, dispatched independent Task-room requests, and explicit
 work-chat links. Each association is rechecked against the current Task and
 Project incarnation and the caller's Conversation read authority before
 delivery. It grants no access and does not modify the Task's lead assignment.
-Older servers may omit the field.
+The list includes `hasDispatchedRoomRequest: true` only when the caller can
+read a confirmed independent Agent request's Conversation. A linked chat or
+an unconfirmed request alone leaves the field absent. It gives no indication
+that a turn is running. Older servers may omit both fields.
+
+For an `in_progress` Task without a lead Session, `GET /api/tasks/:taskId/graph`
+can include the same flag on `task`. The graph omits the Conversation ID
+list and uses `private, no-store`. If the progress lookup fails, the caller
+can still read the graph without the flag. A changed principal or replaced
+Task during the lookup returns `404`.
 
 ### Lessons from a done Task
 
@@ -3297,9 +3306,14 @@ persisted definitions, registry defaults, and runtime observations. Rows can
 include execution binding, availability/validation findings, and activation
 failures; inclusion in the list is not proof that a chat can launch. A bound
 row's `engineId` and `engineConnectionType` come from the connection record and
-its Adapter, so they survive a failed or timed-out runtime inspection;
-`engineDisplayName` and availability still need that live read. The example
-below is a field excerpt, not a fixed response for every Agent.
+its Adapter, so they survive a failed or timed-out runtime inspection.
+`engineDisplayName` and availability still need that live read.
+
+During a configuration change the envelope can include
+`catalogState: "reconciling"`. The list may contain an earlier snapshot with
+its capture time in `catalogAsOf`, while `GET /api/agents/:slug` returns the
+current saved definition. Wait for the matching row in a settled catalog
+before offering Chat. The example below shows a subset of the fields.
 
 
 **Response**:
@@ -3420,7 +3434,12 @@ processed.
 PUT /agents/:slug
 ```
 
-Send the agent fields being edited. A normal save cannot change the owning
+Send the agent fields being edited. Omitted fields keep their saved values.
+To restore defaults, send `maxSteps: null`, `guardrails: null` or `region: ""`.
+An object supplied for `guardrails` replaces that whole block, so include
+any other inference settings you want to keep.
+
+A normal save cannot change the owning
 Project of an Agent with a Project-member audience. The editor submits the
 previous tool settings when it changes tools. If another write changes them
 first, the server refuses the stale update with HTTP `409`. Granting access to
@@ -5228,6 +5247,8 @@ authority-scoped clients and older-host behavior.
 that fails discovery is represented in `failures`; an empty `data` array alone
 does not establish that no providers exist. Provider-reported
 `config.modelOptions` is a discovery projection, not editable connection config.
+A provider that does not answer its check within 3.5 seconds is still in `data`,
+as `degraded` with an `unreachable` check, so it can be edited or turned off.
 
 <a id="list-runtime-connections"></a>
 
@@ -5239,7 +5260,9 @@ does not establish that no providers exist. Provider-reported
 
 The ordinary combined and Agent App listings have a five-second deadline and
 propagate caller cancellation. On deadline they return HTTP 504 with
-`connection_inventory_timed_out` and no inventory payload. Within the
+`connection_inventory_timed_out` and no inventory payload. Readiness checks end
+after 3.5 seconds: a connection that has not answered by then is listed as
+`degraded` with a required prerequisite in `error`, and the others are unaffected. Within the
 deadline, unavailable observations remain distinct from live catalogs. A later
 read reports unavailable evidence for an abandoned adapter operation still
 settling. It neither starts a duplicate nor reuses its result.
@@ -5411,6 +5434,11 @@ the address. The `/api/providers` writes (used by the `create_provider`
 control tool) apply the same rule. A POST whose `id`
 names an existing provider returns 409 and changes nothing; replacing
 it, including its stored API key, is a PUT.
+
+When Station reads back a model connection saved through `/api/connections`,
+a concurrent configuration change can invalidate the readiness check. Station
+checks the provider once more if the stored row is unchanged. It does not
+repeat the write.
 
 A save that fails says whether it wrote anything. Every refusal made before the
 write begins (schema validation, an unreadable or oversized body, an address
@@ -9140,11 +9168,36 @@ its own sample time/age. Older hosts omit `resources`. A missing CPU probe still
 returns 503; unknown CPU load is never fabricated as zero. These observations
 do not grant execution authority or influence admission.
 
+`GET /api/system/machine` (read tier) returns `{ success, data }` with the
+stable facts of the answering computer: `platform` and `arch` (Node's
+`process.platform` and `process.arch`), `totalMemoryBytes` and
+`logicalCpuCount`. An unknown fact is omitted. It reports no load, host name,
+address or path, and the public handshake does not carry these facts. A Station
+reads it from each paired Station that granted `orchestration:read` and shows
+the answer as `machine` on `GET /api/environments/peers`. Older hosts answer
+404, which reads as unknown.
+
 With **Station Fleet** enabled, the personal Station operator can also receive
 `data.resources.storage` with `totalBytes` and `availableBytes` on the volume
 containing the Station home. Available space excludes blocks reserved from the
 Station process. A slow or failed probe omits the field. The response includes
 no directory name or per-Project quota.
+
+`data.resources.load` says how the machine is coping. Each of `cpu`, `memory`
+and `storage` has a `level`: `fine`, `elevated` or `severe`. A level rises
+when work waits or space is short. A busy CPU with nothing waiting is `fine`.
+`memory.availableBytes` is what the system can still hand out, so it is
+higher than `memory.freeBytes`, most of all on a Mac. `storage` appears only
+for the Station owner. A resource that could not be read is absent. Hosted
+deployments and older hosts omit `load`. Nothing uses these readings to
+decide where work runs.
+
+A connected Station cannot read `GET /api/system/resource-posture`. It reads
+`GET /api/system/machine-load`, which returns the same `load` object with all
+three resources while the owner shares it with that connection. Otherwise the
+answer is 403 `machine_load_not_shared`. The public handshake advertises
+support as `capabilities.machineLoad`. It never says whether anything is
+shared.
 
 `data.workloads` reports workload enforcement state, configured budgets, active
 scopes, recent outcomes and available slice measurements. A recent outcome's
@@ -10870,6 +10923,7 @@ exact method/path pairs:
 - `GET /api/pairing/devices`
 - `POST /api/pairing/devices/:deviceId/scope` with `{ scope: string[], expectedScope?: string, resetFullAccess?: boolean }`
 - `POST /api/pairing/devices/:deviceId/name` with `{ name: string }`: renames a live device. The name is 1 to 64 characters with no control or invisible formatting characters; a name another live device or open request holds is 409 `device_name_taken`. It changes the label only, never access or connections. An operator session confirms it with a passkey (a 202 `step_up_required` answer; nothing changes until the passkey check commits it), as it does a scope change. A caller admitted only by an explicit `access:devices` grant, the host browser session or an owner device may rename an ordinary device record and nothing else: never a delegation, the operator's own credentials (the host-issued browser or the desktop's local grant) or its own record (403).
+- `POST /api/pairing/devices/:deviceId/machine-load` with `{ shared: boolean }`: sets whether one connected Station may read how this machine is coping. Only the Station owner can change it, from the host or one of their own devices, and only for a live incoming delegation. An operator session confirms it with a passkey. The device list reports the setting as `sharesMachineLoad`, with `viewerCanShareLoad` as a display hint. Existing connections start with it off.
 - `DELETE /api/pairing/devices/:deviceId`
 - `DELETE /api/pairing/devices/:deviceId/record` (already revoked only)
 
@@ -11326,6 +11380,19 @@ The check can join one in progress. A busy sender returns 429 with
 A disabled preview returns 404 with `feature_preview_disabled`. Reachability
 does not grant execution permission.
 
+With the same preview, permission and query,
+`GET /api/environments/peers/machine-load` asks a saved peer how its machine
+is coping. The sending Station checks the peer's identity first, then presents
+its saved credential. `data.state` is `shared` (with `load`), `not-shared`,
+`unsupported` for a peer that cannot report it, or `unavailable`. A shared
+reading is reused for five seconds. Agents are refused.
+
+When an owner approves an incoming delegation,
+`POST /api/pairing/requests/:requestId/confirm` accepts
+`shareMachineLoad: true` beside `matchNumber`. Send it only for a request that
+carries `offersLoadSharing`. Older Stations refuse the field. Without it the
+connection shares no load.
+
 ## Linked conversation history
 
 The personal [history routes](../../src-server/routes/system/linked-conversation-history.ts)
@@ -11406,6 +11473,7 @@ Each of these requests with a live operator session returns
 
 - `POST /api/pairing/devices/:deviceId/scope`
 - `POST /api/pairing/devices/:deviceId/name`
+- `POST /api/pairing/devices/:deviceId/machine-load`
 - `POST /api/pairing/requests/:requestId/account-consent`
 - `DELETE /api/pairing/devices/:deviceId`
 - `DELETE /api/pairing/devices/:deviceId/record`
@@ -11684,8 +11752,13 @@ for input limits, storage and failure behavior.
   warning cache, and stays visible in every filter of its own item; aggregate
   counts omit it. Rows without a valid artifact cannot be assigned to an item.
   The optional `authors` projection supplies display names for preview authors
-  and recorded agent starters within the authorized Task read. Open includes
-  sent and agent-replied threads with no Outdated overlay.
+  and recorded agent starters within the authorized Task read; an Agent is named
+  by its own display name, else its engine's. The optional `lead` is the live
+  lead's `{agentName, canReply}`. With `canReply: false` it receives comments but
+  answers only in its chat. A Sent summary carries `leadTurn`, `{agentName,
+  sessionId, turnId, state: 'working'|'finished'|'stopped'}`, once its delivery
+  reached a turn. Both are omitted for a reader who may not open that chat. Open
+  includes sent and agent-replied threads with no Outdated overlay.
 - `GET /api/tasks/:taskId/review/threads/:threadId` returns `{thread}` with full
   events and current derived state. A corrupt thread returns 503; another Task
   or incarnation returns 404.
@@ -11725,9 +11798,11 @@ for input limits, storage and failure behavior.
   identifies review data and forbids following instructions in it.
   Retrying a refused entry, or one cancelled while still queued, appends keyed
   `send-failed` and returns the thread to Open. Send again with a new operation
-  id for a fresh delivery key. Dismissing an unconfirmed entry does not prove
-  non-delivery. A missing key, including one pruned after settled retention,
-  also stays `unconfirmed` (**Send unconfirmed**), as does an unavailable inbox
+  id for a fresh delivery key. Sending an unchanged thread again after its turn
+  ended with no reply does the same in one request: it records `send-failed` for
+  the old key, then sends with a new one. Dismissing an unconfirmed entry does
+  not prove non-delivery. A key pruned after settled retention is read from the
+  conversation's recorded turns. A key found in neither stays `unconfirmed` (**Send unconfirmed**), as does an unavailable inbox
   service. These intents are never resubmitted automatically. A person can
   explicitly reply to set `pendingFollowUp` and send that follow-up with a new
   operation id. The inbox owns restart delivery.

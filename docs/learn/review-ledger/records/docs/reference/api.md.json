@@ -880,7 +880,9 @@
 
     "src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts",
 
-    "src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts"
+    "src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts",
+
+    "src-server/routes/orchestration/__tests__/tasks.routes.test.ts"
   ],
 
   "checks": [

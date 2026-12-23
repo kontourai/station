@@ -1451,7 +1451,7 @@ function edge(page: Page) {
       backTop: back.top - dock.top,
       backHeight: back.height,
       backTakesItsTopEdge: hit?.getAttribute('data-testid') === 'back',
-      // The strip takes a press on the band and just above the dock.
+      // Check the strip and the page immediately above it separately.
       stripTakesBand:
         document.elementFromPoint(centre, dock.top + band.height / 2) ===
         handle,
@@ -1505,9 +1505,10 @@ test.each(THEMES)(
         expect(measured.backHeight, `${name}: control height`).toBe(44);
         expect(measured.backTakesItsTopEdge, `${name}: control hit`).toBe(true);
         expect(measured.stripTakesBand, `${name}: strip hit`).toBe(true);
-        // Under the toolbar a full-screen dock has no page above it to reach.
-        if (name !== 'full')
-          expect(measured.stripTakesAbove, `${name}: reach above`).toBe(true);
+        // A resting bar must leave visible page controls tappable right to its edge.
+        expect(measured.stripTakesAbove, `${name}: reach above`).toBe(
+          name !== 'full' && name !== 'collapsed',
+        );
         // The band is a surface of its own, and the grip reads on it.
         expect(measured.bandFill, `${name}: band fill`).not.toBe(
           measured.rowFill,

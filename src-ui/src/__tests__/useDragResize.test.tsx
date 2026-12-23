@@ -146,9 +146,9 @@ describe('useDragResize (side-panel handle)', () => {
     fireEvent.pointerMove(window, { pointerId: 1, clientX: 800 });
     expect(setIsDragging).toHaveBeenLastCalledWith(true);
 
-    // Simulate the browser reclaiming capture without ever delivering a
-    // pointerup/pointercancel.
-    fireEvent(handle, new Event('lostpointercapture'));
+    fireEvent.lostPointerCapture(handle, { pointerId: 2 });
+    expect(setIsDragging).toHaveBeenLastCalledWith(true);
+    fireEvent.lostPointerCapture(handle, { pointerId: 1 });
 
     expect(setIsDragging).toHaveBeenLastCalledWith(false);
   });

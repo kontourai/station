@@ -1,15 +1,21 @@
+import {
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
+} from '@kontourai/station-contracts/workspace-coding-panels';
+import {
+  WORKSPACE_PLAN_PANE_DESCRIPTOR_ID,
+  WORKSPACE_READINESS_PANE_DESCRIPTOR_ID,
+} from '@kontourai/station-contracts/workspace-evidence-panels';
 import { expect, type Page } from '@playwright/test';
 import {
   codingViewItem,
   codingViewRail,
   openCodingView,
+  seedDeclaredDevStack,
   selectCodingPane,
 } from './helpers/coding-stack';
 import { contrastRatio } from './helpers/color-contrast';
-import {
-  seedDeveloperPreview,
-  seedReviewStack,
-} from './helpers/developer-previews';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import { test } from './helpers/fixture-audit';
 import {
   emitMockOrchestrationEvent,
@@ -24,6 +30,13 @@ import {
   installVisualViewportFixture,
   setVisualViewport,
 } from './helpers/visual-viewport';
+
+const REVIEW_DRILL_INS = [
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
+  WORKSPACE_PLAN_PANE_DESCRIPTOR_ID,
+  WORKSPACE_READINESS_PANE_DESCRIPTOR_ID,
+];
 
 const READINESS_SNAPSHOT = {
   configured: true,
@@ -133,7 +146,7 @@ async function seedCommonRoutes(page: Page, opts: { withChat?: boolean } = {}) {
   }
   await installMockOrchestrationSse(page);
   await seedOrchestrationRoutes(page);
-  await seedReviewStack(page);
+  await seedDeclaredDevStack(page, REVIEW_DRILL_INS);
   await seedDeveloperPreview(
     page,
     'experimentalFlowEnabled',
@@ -188,7 +201,7 @@ test('a declared stack cannot expose Plan or Readiness with the previews off', a
 }) => {
   await seedOrchestrationRoutes(page);
   await seedDeveloperPreview(page);
-  await seedReviewStack(page);
+  await seedDeclaredDevStack(page, REVIEW_DRILL_INS);
   await openReviewStack(page);
   await expect(codingViewItem(page, 'Files')).toBeVisible();
   await expect(codingViewItem(page, 'Plan')).toHaveCount(0);
@@ -234,14 +247,20 @@ test.describe('Review stack — a tool configured', () => {
   test('switches between inspector panes without duplicating either surface', async ({
     page,
   }) => {
-    // The layout lands on the conversation; no pane is drilled into yet,
-    // and the Coding occurrence is the Chat page rather than a tab.
+    // The Project's Coding tab lands on the conversation: no pane is open yet,
+    // and the page inside that tab does not offer Coding again.
+    const coding = page.getByRole('tabpanel', { name: 'Coding', exact: true });
     await expect(
-      page.getByRole('region', { name: 'Chat', exact: true }),
+      coding.getByRole('region', { name: 'Chat', exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('tab', { name: 'Coding', exact: true }),
+      coding.getByRole('tab', { name: 'Coding', exact: true }),
     ).toHaveCount(0);
+    for (const pane of ['Plan', 'Readiness'])
+      await expect(codingViewItem(page, pane)).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
     await selectCodingPane(page, 'Plan');
     await expect(page.locator('.workflow-plan-panel')).toBeVisible();
     await selectCodingPane(page, 'Readiness');

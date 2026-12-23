@@ -1,9 +1,11 @@
 /**
  * Toggle — CSS-only switch for on/off settings.
  */
+import type { ReactNode } from 'react';
 import './Toggle.css';
 
 interface ToggleProps {
+  children?: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
   id?: string;
@@ -30,6 +32,7 @@ interface ToggleProps {
 }
 
 export function Toggle({
+  children,
   checked,
   onChange,
   id,
@@ -40,6 +43,8 @@ export function Toggle({
   tabIndex,
   showStateLabel = false,
 }: ToggleProps) {
+  const track = `station-toggle station-toggle--${size}${checked ? ' station-toggle--on' : ''}`;
+  const thumb = <span className="station-toggle__thumb" />;
   const control = (
     <button
       type="button"
@@ -50,10 +55,11 @@ export function Toggle({
       aria-label={label}
       disabled={disabled}
       tabIndex={tabIndex}
-      className={`station-toggle station-toggle--${size}${checked ? ' station-toggle--on' : ''}`}
+      className={children ? 'station-toggle-row' : track}
       onClick={() => onChange(!checked)}
     >
-      <span className="station-toggle__thumb" />
+      {children}
+      {children ? <span className={track}>{thumb}</span> : thumb}
     </button>
   );
   if (!showStateLabel) return control;

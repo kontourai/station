@@ -1,0 +1,7 @@
+{
+  "revision": "077826e932d30fcda9af124e936a0b951f570067",
+
+  "notes": [
+    {"path":"examples/fieldwork-review/README.md","note":"Updated the pinned Fieldwork version to 0.15.1. The release keeps the 0.15 storage format and facade, so the boundary, routes and evidence notes stay accurate.","inputs":["examples/fieldwork-review/README.md","examples/fieldwork-review/package.json#/dependencies/@kontourai~1fieldwork","pnpm-lock.yaml#/importers/examples~1fieldwork-review/dependencies/@kontourai~1fieldwork"]}
+  ]
+}

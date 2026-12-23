@@ -817,7 +817,7 @@ removed, or kept for a stated reason
 | `linked-conversation-history` | Linked conversation history | On a paired phone, open the same Station through Tailscale. Choose **Linked history** in History or Station, review the device and account, then choose **Link history on this device**. | Reads personal chat text over either connection. **Unlink history** removes this view and keeps the originals. Turning the preview off pauses access. |
 | `station-fleet-dashboard` | Station Fleet | Choose **Manage fleet** from the Station menu or **Runs on**. Under **Add Station**, open another Station on this device or request task access. Choose **Graph** to trace each route. Select a Station to inspect its health, storage and activity where available. In History, choose another saved Station to open a chat there. Owners can [set up task folders](https://github.com/kontourai/station/blob/main/docs/design/portable-project-identity.md), compare destinations, [assign a Flow issue](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#assign-a-ready-flow-issue) and pause or limit incoming Project work. | Use **Connection details → Check connection** to verify a direct peer’s identity and reachability. Task and model permissions are separate. Only the owner sees local disk space. Selected peers receive Project and folder IDs. Limits stay in effect when the preview is off. See [task placement](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#choose-a-station-for-a-project-task). |
 | `navigation-history` | Back and Forward | Use the toolbar arrows on desktop. | History belongs to the current tab and Station. Opening a new destination or a dialog after Back can clear Forward. Use **⌘[** and **⌘]** on macOS or **Alt+←** and **Alt+→** on Windows and Linux. |
-| `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks starts hidden. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
+| `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks appears when the chat has linked changes, unless you’ve hidden it. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
 | `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
 | `cli-session-groups` | Session groups | Creates and supervises groups of local Tasks for explicitly bound external Engines. | Personal Stations. Running a group can spend provider credits. Turning the preview off stops new group operations. Tasks that already started keep their individual Session controls. |
 | `staged-agent-changes` | Stage chat Agent changes | Lets a supported composer stage the Agent and model for its next message after reviewing what context carries over. | Sending starts a fresh Session on the selected engine and may use provider credits. Already accepted turns continue if the preview is turned off. |
@@ -980,6 +980,13 @@ Choose its plan, Brief, output or answer, select text and comment. Expand a
 thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
 quoted text can no longer be relocated; a changed revision alone is separate.
+
+Most Agents get your comments but can't reply inside them. Review says so before
+you send, and the Agent answers in its chat, naming the comment by number. When
+its turn ends, the comment says it finished without replying there. Choose
+**Open chat** to go to that answer, then **Resolve** the comment yourself. An
+Agent that can reply in the comment also gets **Retry** if it finishes without
+doing so.
 
 With **Shared Task agents** also enabled, open a shared Task in a
 participating browser and choose **Ask agent**. Select a published answer
@@ -1253,6 +1260,11 @@ Turning a preview on affects everyone who uses this Station.
 says what a voice conversation needs. A saved service that is missing stays
 named as unavailable. Station does not redirect speech to another provider.
 
+Under **Dictation**, **Test microphone** checks that sound reaches this device
+and plays it back without sending it. **Test transcription** sends a short new
+recording to the service shown and displays the words it returns. Neither adds
+anything to a chat.
+
 To use **Local speech**, turn on the preview, press the composer microphone and
 choose the named Station in **Set up dictation**. The operator can download
 missing tools there, in **Settings → Voice**, or in **Customize → Providers →
@@ -1290,9 +1302,12 @@ separately for each Station.
 On a phone, open **Account and settings** in the header, expand **Panels**
 and choose the panel you want to bring back.
 
-In **Usage & insights**, choose a UTC period, then open **Customize and save views**
-to reorder or hide widgets, compare the previous period, or save a named view.
-Choose a different name for each view. If another tab has saved that name or
+In **Usage & insights**, choose a UTC period and a daily metric above the chart.
+Open **Customize and save views**. Under **Sections**, switch on **Comparison**
+to compare the previous period, or hide a section you don't need.
+Drag a grip or tap it and choose a position. With a keyboard, focus the grip
+and use the arrow keys. The previews reflect **Compact rows** and **Show bars**.
+Under **Saved views**, enter a unique name and choose **Save view**. If another tab has saved that name or
 replaced a view you tried to delete, Station shows the current list and keeps
 your draft. Check the list before saving or deleting again.
 **Export JSON** downloads the selected daily metric for recorded dates only.
