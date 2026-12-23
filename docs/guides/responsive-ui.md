@@ -260,6 +260,13 @@ workspace. A full phone dock leaves those rows visible. On a short touch
 screen, the open dock covers the toolbar and can use the rows' space while
 the keyboard is open. See [offline reading](../design/offline-outbound-queue.md).
 
+An open Project room gives up the height of any row that appears above it and
+takes it back when the row leaves, so its message box stays whole above the
+dock. Opening, dragging or closing the dock does not resize the room. A page
+that places itself by measuring its own position uses `watchSpaceAbove` in
+[`space-above.ts`](../../src-ui/src/lib/space-above.ts): it reports rows above
+the page and never the dock.
+
 The top edge of a phone dock is a grab band: a solid full-width strip
 (`--dock-grip-band`, 8px) with the grip centred in it, there at every size, at
 rest and during a drag, and tinted with the brand colour while dragged or
@@ -390,6 +397,12 @@ against, where it was. The chat dock follows the visible area through
 behind it stay on screen above the dock instead of scrolling off and leaving a
 blank band. The value is 0 wherever the visible area starts at the layout
 viewport's top.
+While the value is above 0 the document element also carries
+`data-viewport-moved`: `keyboard`, or `zoom` when the reader pinched in and
+panned. The toolbar is then solid, because page content passes under it. For
+`keyboard`, a page that is a chat moves down by the same distance, so its header
+stays under the toolbar and its transcript gives up the height. The single-pane
+page is the exception: its chat scrolls and is taller than the screen.
 [useSoftKeyboardTarget](../../src-ui/src/hooks/useSoftKeyboardTarget.ts) derives
 an open software keyboard from a focused text entry plus a keyboard-sized
 inset; the collapsed phone dock bar hides while it types into another surface.
