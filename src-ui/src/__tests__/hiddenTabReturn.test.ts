@@ -54,9 +54,9 @@ test('a tab that comes back is not current until the server says it caught up', 
 
     setSseRelease('none');
     await vi.waitFor(() => expect(connections).toHaveLength(2));
-    // It asks for what it missed, and still says it is behind.
+    // It asks for what it missed, and says it is catching up meanwhile.
     expect(connections[1]!.lastEventId).toBe('7');
-    expect(phase()).toBe('interrupted');
+    expect(phase()).toBe('receiving');
     connections[1]!.push(caughtUp(9));
     await vi.waitFor(() => expect(phase()).toBe('caught-up'));
   } finally {

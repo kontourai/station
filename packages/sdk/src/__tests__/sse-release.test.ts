@@ -39,6 +39,7 @@ const settle = () => new Promise((done) => setTimeout(done, 5));
 
 function subscribe(primary = false) {
   const onError = vi.fn();
+  const onRetry = vi.fn();
   const stream = fetchSSE('https://station.example.test/events', {
     primary,
     // A resume that waited out the ladder would time the test out.
@@ -46,8 +47,9 @@ function subscribe(primary = false) {
     maxRetryDelayMs: 60_000,
     onMessage: () => {},
     onError,
+    onRetry,
   });
-  return { stream, onError };
+  return { stream, onError, onRetry };
 }
 
 describe('releasing SSE streams (#6937)', () => {
@@ -66,10 +68,11 @@ describe('releasing SSE streams (#6937)', () => {
 
   it('closes the connection, says so, and resumes from the last event', async () => {
     const requests = openStreams();
-    const { onError } = open();
+    const { onError, onRetry } = open();
     await settle();
     setSseRelease('all');
     await settle();
+    expect(onRetry).not.toHaveBeenCalled();
     expect(requests.map(({ open }) => open)).toEqual([false]);
     expect(onError).toHaveBeenCalledExactlyOnceWith(
       expect.any(StationStreamReleasedError),
@@ -77,6 +80,7 @@ describe('releasing SSE streams (#6937)', () => {
 
     setSseRelease('none');
     await settle();
+    expect(onRetry).toHaveBeenCalledOnce();
     expect(requests).toEqual([
       { lastEventId: null, open: false },
       { lastEventId: '1', open: true },

@@ -1374,6 +1374,9 @@ function connectOrchestrationEventStream(
         )
           return;
         sharedOrchestrationStreamRetrying(apiBase);
+        // #6937: a tab shown again is behind until the server says otherwise.
+        if (getStreamConnectionState(apiBase).phase === 'interrupted')
+          setStreamConnectionState(apiBase, 'receiving');
         // A deferred retry still pending re-checks `parked` before it fires.
         owned.parked = false;
       },

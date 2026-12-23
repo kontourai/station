@@ -1811,6 +1811,8 @@ export interface FetchSseOptions extends ClientRequestOptions {
    * (`response.ok`), so an HTTP-status failure such as a 500 fires `onError`
    * but not `onOpen` either. This is that signal — "automatic retries are
    * active again", not a promise the next attempt will succeed.
+   *
+   * It also fires when a released stream resumes (see `setSseRelease`).
    */
   onRetry?: () => void;
 }
@@ -2304,6 +2306,7 @@ export function fetchSSE(
         resume = undefined;
         // Coming back is not a failure: connect now, from a fresh ladder.
         restartPending = true;
+        if (!controller.signal.aborted && !released()) opts.onRetry?.();
         continue;
       }
       if (restartPending) {
