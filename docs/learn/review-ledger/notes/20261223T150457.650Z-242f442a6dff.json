@@ -1,0 +1,7 @@
+{
+  "revision": "0bec4fc008827f5ad80fe9dbc539ba7c4413eefd",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked the layout host claims: no setting is read or written differently here; only a turned-off pane's heading changed.","inputs":["docs/design/settings-architecture.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]}
+  ]
+}
