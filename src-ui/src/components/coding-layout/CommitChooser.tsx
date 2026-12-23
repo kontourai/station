@@ -274,7 +274,9 @@ export function CommitChooser({
                     {file.staged && (
                       <span className="commit-chooser__tag">Staged</span>
                     )}
-                    {undrawn.has(file.path) && isChosen(file) && (
+                    {/* One tag for a risky file, so ticking it moves no row; the
+                        note under the patch names it too. */}
+                    {undrawn.has(file.path) && !file.concern && (
                       <span className="commit-chooser__tag">
                         Contents not shown below
                       </span>

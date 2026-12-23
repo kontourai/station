@@ -81,7 +81,7 @@ describe('CommitChooser', () => {
     expect(commitButton().textContent).toBe('Commit 3 files');
   });
 
-  test('a chosen file whose contents are not drawn says so', () => {
+  test('a file whose contents are not drawn says so, and ticking a risky one adds no line', () => {
     const view = show();
     mocks.changes = {
       ...mocks.changes,
@@ -94,10 +94,9 @@ describe('CommitChooser', () => {
     };
     view.again();
     expect(box(/reply\.md.*Contents not shown below/)).toBeTruthy();
-    // Left out already says more; ticking it adds the warning.
-    expect(screen.getAllByText('Contents not shown below')).toHaveLength(1);
     fireEvent.click(box(/\.env/));
-    expect(screen.getAllByText('Contents not shown below')).toHaveLength(2);
+    expect(box(/\.env.*Check first: environment file/).checked).toBe(true);
+    expect(screen.getAllByText('Contents not shown below')).toHaveLength(1);
   });
 
   test('sends the chosen files and the revision they were shown with', () => {
