@@ -177,7 +177,7 @@ Changes to a selection require a fresh thread. See the
 On a personal Station, [set up a shared Agent](#inspect-shared-task-models)
 and enable **Task review** alongside **Shared Task agents** in **Settings →
 Advanced → Feature previews**. Publish the Task and invite a **Contributor**.
-In **Devices → Change access**, allow **Participate in shared Projects** on
+In **Your devices → Change**, allow **Participate in shared Projects** on
 their approved browser. This choice applies across that browser's Projects.
 Viewers and Commenters cannot read shared answers or their comments.
 

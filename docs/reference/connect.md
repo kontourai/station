@@ -576,7 +576,7 @@ for all of it (full device access: Standard, `coding:exec` and
 account-bound access request asks for Read-only; the server caps older or
 overbroad account-bound access requests to Read-only as well.
 
-Every approval surface (the **Devices with access** inbox, **Needs attention**, and
+Every approval surface (the **Your devices** inbox, **Needs attention**, and
 `station environment access approve --scope=<scope,…>`) lists what the request
 asks for, and approves it without the elevated extras unless the approver ticks
 them under **Change** (or names them with `--scope`). In
@@ -731,11 +731,11 @@ an invitation, a pending request's final approved scope, or another Device's
 permissions. Ordinary Device-use grants, including running commands and full
 access, remain available; protected promotions keep their separate operator path.
 
-In the Station menu, choose **Connect a device** to open the **Connect a phone or
+In the Station menu, choose **Add your phone** to open the **Connect a phone or
 computer** step and invite a device to the selected Station server. A host that cannot pair other devices (its
 [managed policy](../guides/managed-policy.md#network-exposure) allows no
 remote clients) passes its explanation as `pairingRefusal`: the modal then
-disables **Connect a device** in the Station menu and the Devices list, and shows
+disables **Add your phone** in the Station menu and the Devices list, and shows
 the explanation in place of the pairing panel. The panel asks the Station for its reachable
 routes (`GET /api/system/routes`) and opens straight to a pairing code on
 the first HTTPS one (a code carries a secret, and the phone's decoder accepts
@@ -755,7 +755,7 @@ under **Use another address**, and **More options → Stop sharing on my
 tailnet** undoes a published origin. A change that may have left the address
 shared keeps it on screen with **Stop sharing** and the command that removes it
 by hand
-([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device)). The existing client and the phone both connect
+([Connections](../guides/connections.md#make-this-station-reachable-from-your-phone)). The existing client and the phone both connect
 to that server; the existing client does not become a server. Check the visible
 server address: the phone needs a reachable HTTPS address, not localhost.
 The panel warns when the address is a loopback one, and remembers the last
@@ -782,8 +782,8 @@ receiving Station and enter it on the phone. Station’s in-app scanner (**Scan 
 QR code** on the phone) reads that same QR (the app link of any channel), so
 **Scan with → Station app: Scan a QR code** under **More options**, which shows
 the raw payload instead, is optional.
-**Devices with access → Connect a device** also opens the invitation panel. The step
-ends with **Done**, and says new devices appear in **Devices with access** once
+**Your devices → Add your phone** also opens the invitation panel. The step
+ends with **Done**, and says new devices appear in **Your devices** once
 approved; on a phone it is a full-height sheet.
 The selected client channel controls both the app-opening QR and any published
 mobile download links. Public store and TestFlight invitation URLs are maintained in
@@ -819,7 +819,7 @@ App links and raw scanner payloads remain available for installed Station apps.
 
 On the other device, choose **Scan a QR code** or **Enter a pairing code**, and
 name the device. A CLI invitation that explicitly approves at creation can
-be exchanged once for a random device credential. **Connect a device**,
+be exchanged once for a random device credential. **Add your phone**,
 legacy offers, and offers created with
 `station environment offer --require-approval` require the host to review the
 displayed name and scope and enter the digits shown on the requesting device
@@ -930,7 +930,7 @@ not recall data already delivered or guarantee cancellation of effects already
 dispatched. Paired credentials without owner-device standing cannot create
 pairing offers. An explicitly promoted
 `access:devices` Device can list, change scopes, revoke and remove revoked
-records using the same authenticated principal in the Devices with access panel.
+records using the same authenticated principal in the Your devices panel.
 Only the operator can grant or remove `access:devices`; a person-bound holder
 also needs the Admin group ceiling, and account-bound guest route restrictions
 remain independent. Other scopes, including `approval:full-access`, do not

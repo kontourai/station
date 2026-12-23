@@ -243,7 +243,7 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
   ).toHaveCount(0);
   for (const name of [
     'Connect a Station',
-    'Connect a device',
+    'Add your phone',
     'Scan a QR code',
     'Enter a pairing code',
   ]) {
@@ -410,13 +410,9 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   if (await createPairingCode.isVisible()) {
     await hostConnections.getByRole('button', { name: 'Back' }).click();
   } else {
-    await hostConnections
-      .getByRole('button', { name: 'Devices with access' })
-      .click();
+    await hostConnections.getByRole('button', { name: 'Your devices' }).click();
   }
-  await hostConnections
-    .getByRole('button', { name: 'Connect a device' })
-    .click();
+  await hostConnections.getByRole('button', { name: 'Add your phone' }).click();
 
   await phone.goto(baseURL);
   const phoneSessionCookiesBeforeRequest = (
@@ -484,7 +480,7 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   await confirmButton.click();
   await expect(
     host
-      .getByRole('region', { name: 'Devices with access' })
+      .getByRole('region', { name: 'Your devices' })
       .getByText('Phone E2E')
       .last(),
   ).toBeVisible();
@@ -557,14 +553,14 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
 
   await expect(
     host
-      .getByRole('region', { name: 'Devices with access' })
+      .getByRole('region', { name: 'Your devices' })
       .getByText('Phone E2E')
       .last(),
   ).toBeVisible();
   // Removing takes a deliberate confirmation, and the device then moves out of
   // the with-access group rather than staying in it with a suffix.
   await host
-    .getByRole('region', { name: 'Devices with access' })
+    .getByRole('region', { name: 'Your devices' })
     .getByRole('button', { name: 'Remove Phone E2E' })
     .last()
     .click();

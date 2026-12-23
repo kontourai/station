@@ -269,7 +269,12 @@ export const SETTINGS_SECTIONS = [
     id: 'pairing',
     title: 'Pairing',
     group: 'you',
-    synonyms: ['connect device', 'qr code', 'devices with access'],
+    synonyms: [
+      'connect device',
+      'qr code',
+      'devices with access',
+      'add your phone',
+    ],
   },
   {
     id: 'station-routes',
@@ -1241,7 +1246,7 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['featureSettings'],
   },
   {
-    // Devices with access, people and other Stations moved to the Station page;
+    // Your devices, people and other Stations moved to the Station page;
     // this row is the way there, and what a search for any of them finds.
     id: 'station-page',
     title: 'Station',
@@ -1251,6 +1256,7 @@ const SETTINGS_CATALOG_SOURCE = [
       'pairing',
       'pair device',
       'devices',
+      'add your phone',
       'connect a device',
       'other stations',
     ],

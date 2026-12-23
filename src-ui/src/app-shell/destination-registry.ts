@@ -519,6 +519,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
       'station',
       'this station',
       'devices',
+      'add your phone',
       'connect a device',
       'people',
       'computers',

@@ -2444,14 +2444,14 @@ describe('CommandPalette regrouped (navigation-22)', () => {
   });
 
   // Change 4: the common actions lead, the rest appear as you type.
-  test('Actions lead with New chat, New project, Connect a device and Add a provider', async () => {
+  test('Actions lead with New chat, New project, Add your phone and Add a provider', async () => {
     await renderCommandPalette();
     await open();
 
     expect(rowsOf('Actions')).toEqual([
       'New chat',
       'New project',
-      'Connect a device',
+      'Add your phone',
       'Add a provider',
     ]);
     expect(rowsOf('Actions')).not.toContain('Troubleshoot an issue');
@@ -2466,7 +2466,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(lead).toEqual([
       'New chat',
       'New project',
-      'Connect a device',
+      'Add your phone',
       'Add a provider',
     ]);
 
@@ -2497,7 +2497,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(navigateMock).toHaveBeenCalledWith('/customize/providers/new');
   });
 
-  test('Connect a device asks the connections dialog to invite a device', async () => {
+  test('Add your phone asks the connections dialog to invite a device', async () => {
     const { OPEN_CONNECTIONS_MODAL_EVENT } = await import(
       '../lib/connectionModalEvents'
     );
@@ -2506,9 +2506,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     try {
       await renderCommandPalette();
       await open();
-      fireEvent.click(
-        screen.getByRole('option', { name: /^Connect a device/ }),
-      );
+      fireEvent.click(screen.getByRole('option', { name: /^Add your phone/ }));
       expect(listener).toHaveBeenCalledTimes(1);
       expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({
         mode: 'pair-host',
@@ -2956,7 +2954,7 @@ test('Mod+K opens global find with > for Actions and Commands for registered sho
   expect(lead).toEqual([
     'New chat',
     'New project',
-    'Connect a device',
+    'Add your phone',
     'Add a provider',
   ]);
   fireEvent.change(field, { target: { value: '>' } });

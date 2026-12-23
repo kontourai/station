@@ -250,9 +250,9 @@ describe('EphemeralMessage full-access refusal', () => {
             scope: 'approval:full-access',
             uiSteps: [
               "Open the Station desktop app on the Station's host.",
-              'Open Station › Devices with access.',
-              'Select the device by its name, then Change access.',
-              'Turn on Skip approval prompts, then Apply.',
+              'Open Station › Your devices.',
+              'Find the device by its name and choose Change.',
+              'Tick Skip approvals, then Save.',
             ],
             cli: 'station environment access scope e6f3f571 --add approval:full-access',
           },
@@ -294,9 +294,9 @@ describe('EphemeralMessage full-access refusal', () => {
       [...card.querySelectorAll('ol li')].map((item) => item.textContent),
     ).toEqual([
       "Open the Station desktop app on the Station's host.",
-      'Open Station › Devices with access.',
-      'Select the device by its name, then Change access.',
-      'Turn on Skip approval prompts, then Apply.',
+      'Open Station › Your devices.',
+      'Find the device by its name and choose Change.',
+      'Tick Skip approvals, then Save.',
     ]);
     // The server's prose is never rendered.
     expect(card.textContent).not.toContain('SERVER PROSE');

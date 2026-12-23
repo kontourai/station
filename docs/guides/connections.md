@@ -261,7 +261,7 @@ reason if the engine's sign-in was moved since the sheet opened. Muse keeps its 
 engine confirms it, never replaces an account that is already signed in, and
 stops the whole login process tree on Cancel before it accepts a retry. A paired
 device needs **Start
-engine sign-in** (`engine:login`), granted under **Change access**. That grant
+engine sign-in** (`engine:login`), granted under **Change**. That grant
 permits existing profile names and login status, not account creation, manual
 commands or account allowance reads. These require credential-management
 access. Refused starts retain their reason; after a transport failure, check
@@ -409,7 +409,7 @@ the Station’s name. A phone with no saved Station also offers **Enter Station 
 under **More ways to connect**. Enter its address, a pairing code,
 or scan a QR code. Scanning is offered only where the browser has a camera
 API, which a plain HTTP page lacks. The scanner and the pairing-code field take
-any code a Station shows: the QR shown by **Connect a device** (an app link for
+any code a Station shows: the QR shown by **Add your phone** (an app link for
 the Stable or Nightly app, read the same in either app), the raw pairing payload,
 or a copied browser pairing link. A code that has expired, is damaged or needs a
 newer Station app says so instead of being ignored. Return in the address field continues. Without a controlling
@@ -487,8 +487,8 @@ choose **Check approval** to save the task connection.
 
 To end a task connection, check both Stations.
 
-- On the **receiver**, open **Manage Station → Devices with access**. Find
-  the **Incoming Station** entry and choose **Change access → Revoke access**.
+- On the **receiver**, open **Manage Station → Your devices**. Find
+  the **Incoming Station** entry and choose **Revoke access**.
   This stops future use of that grant. If you see a message to ask the
   operator, have them revoke it on this Station. To keep the connection but
   hide how busy this computer is, turn off **Share machine load** there.
@@ -569,13 +569,13 @@ recently used first, each ending in one state word; focus starts on the
 previous one, so the shortcut and Enter flip back. With five or more saved
 Stations a filter (**Find a Station**) appears: type to filter, and Enter
 switches to the first match. Stations that do not match fold into one line,
-"n more don't match", with a link to the Station page. **Connect a device**
-opens the [Connect a device](#the-connect-a-device-screen) dialog. **Manage Station** opens the
+"n more don't match", with a link to the Station page. **Add your phone**
+opens the [Add your phone](#the-add-your-phone-screen) dialog. **Manage Station** opens the
 Station page. On a phone that is itself a paired device the header reads **This
 phone’s access: Standard** (its own level, as the Devices page words it) in
 place of how it is reached, or **Can't connect · This phone’s access:
-Standard** while it cannot connect, and there is no **Connect a device**. The
-menu offers **Connect a device** only once the Station has confirmed, since the
+Standard** while it cannot connect, and there is no **Add your phone**. The
+menu offers **Add your phone** only once the Station has confirmed, since the
 menu opened, that this browser may invite another device (the operator, or the
 browser signed in on the Station's own computer), never while that answer is
 still on its way, while the browser is offline and cannot ask, or when the
@@ -670,8 +670,8 @@ you choose **Check reachability**. Connections with valid saved access do
 not prompt for another access request. A rejected or missing credential
 shows **Needs access** on the current Station even if it responds. Choose
 **Request access** to restore access on this device. If the Station identity
-changed, check the address before choosing **Connect again**. Use **Connect
-a device** to invite a different device.
+changed, check the address before choosing **Connect again**. Use **Add your
+phone** to invite a different device.
 
 Use an HTTPS address when connecting another device. An HTTP address requires
 **Allow an unencrypted connection** before requesting access, including a
@@ -3175,7 +3175,7 @@ and stream permitted state, but cannot mutate resources. Terminals
 additionally require `terminal:operate` (or `terminal:observe` to watch) and a
 device that belongs to the operator; **Standard** includes `terminal:operate`
 along with read and operate. The operator changes an existing Device's
-scope in place with **Devices with access** → the Device → **Change access**, or on
+scope in place with **Your devices** → the Device → **Change**, or on
 the Station host with `station environment access scope`; `access:manage` is
 never granted this way. A phone or browser that uses Station's **Request
 access** screen asks for full device access: Standard plus **Run commands**
@@ -3193,7 +3193,7 @@ screen says the same level, and a grant approved as asked is listed as
 **Full device access**.
 
 A Device may already hold `access:manage` from the historical default grant.
-In **Change access**, **Read-only**, **Delegation** and **Standard** preserve
+In **Change**, **Read-only**, **Delegation** and **Standard** preserve
 extra permissions, including that grant. **Participate in shared Projects**
 replaces the grant with read and operate only. Station warns before saving
 if this removes other permissions. The CLI drops `access:manage` on a scope
@@ -3201,7 +3201,7 @@ change and shows the before and after values. Once removed, it cannot be
 added back through either editor.
 
 An operator can separately grant **Manage device access** (`access:devices`)
-to an already-paired Device. Its CLI and Devices with access panel can then list,
+to an already-paired Device. Its CLI and Your devices panel can then list,
 change scopes, revoke and remove revoked records remotely, using that Device's
 own credential. Only the operator may grant or remove `access:devices`; it
 never comes from pairing defaults, legacy `access:manage` or permission to use
@@ -3214,7 +3214,7 @@ devices** panel, the CLI and every approval. A new browser is named from its
 system and browser, for example `Windows · Chrome`. A browser an earlier
 release paired through a sign-in link may still be stored as `Station local UI`
 or `Station local UI (2)`; it keeps that name, and the CLI selects it by that
-name, until someone renames it from **Devices with access**. Starting the Station
+name, until someone renames it from **Your devices**. Starting the Station
 never changes a stored name.
 
 An operator can separately grant **Approve pairing requests** (`access:approve`).
@@ -3314,7 +3314,7 @@ implicit service picker is not used while a foreground scan is owned; its
 Activity would pause Station and correctly cancel that scan. See Android's
 [local-network permission contract](https://developer.android.com/reference/android/net/nsd/NsdManager).
 
-On the host, open the Station page and, under **Devices with access**, turn on
+On the host, open the Station page and, under **Your devices**, turn on
 **Let nearby devices find this Station** (Settings → Pairing links there).
 This saved Station setting (`lanDiscoveryEnabled`) defaults to off. Only the
 Station's local operator may change it. Enabling it exposes the Station service
@@ -3330,10 +3330,10 @@ and public-only listeners report unavailable.
 
 <a id="loopback-only-hosts"></a>
 A Station whose API listens only on loopback (`127.x` or `::1`), as the desktop
-app does, cannot be reached from another device at a LAN address. Its Devices
-with access section says so whether the switch is on or off ("This computer only
+app does, cannot be reached from another device at a LAN address. Its Your
+devices section says so whether the switch is on or off ("This computer only
 accepts local connections, so nearby devices can't reach it directly") and offers
-**Connect a device**. With the switch on, such a Station advertises only when the
+**Add your phone**. With the switch on, such a Station advertises only when the
 `dynamic-route-publications` preview finds exactly one HTTPS app address this
 Station owns: a Tailscale Serve mapping on this node's MagicDNS name whose every
 handler proxies to this Station's API or UI port, with Funnel off. It then
@@ -3357,8 +3357,8 @@ local network; devices that are not on the tailnet see it but cannot connect.
 
 A loopback-only host can instead be reached on plain Wi-Fi, without Tailscale,
 behind the default-off **Wi-Fi connections** Feature Preview (`lan-listener`)
-in **Settings → Advanced → Feature previews**. With the preview on, Devices
-with access on such a host shows **Accept connections from this Wi-Fi** above
+in **Settings → Advanced → Feature previews**. With the preview on, Your
+devices on such a host shows **Accept connections from this Wi-Fi** above
 **Let nearby devices find this Station**. It is a separate saved Station
 setting (`lanListenerEnabled`, default off). Only the operator in person on
 this computer (a home-possession credential, such as the desktop app's local
@@ -3477,7 +3477,7 @@ or DNS record overrides are used. Interface changes are checked every five
 seconds; publication is rebuilt using the current eligible addresses.
 
 <a id="suggested-tailscale-endpoints"></a>
-Connect a device offers an existing HTTPS Tailscale Serve mapping as a route
+Add your phone offers an existing HTTPS Tailscale Serve mapping as a route
 only when this Station owns it: every handler on that listener proxies to this
 Station's API or UI-proxy port, Funnel is off, and no raw TCP forward or
 foreground session can replace it. A listener shared with another app (for
@@ -3487,7 +3487,7 @@ address would then be turned away. The same rule decides what
 `GET /api/system/routes` reports as `tailscale-https`, what
 `GET /api/pairing/endpoint-suggestions` returns, and which addresses the
 **Allowed addresses** list shows as Station's own. A shared origin can still be
-allowed explicitly under **Station › Devices with access › Allowed
+allowed explicitly under **Station › Your devices › Allowed
 addresses**. `GET /api/pairing/endpoint-suggestions` requires the existing
 pairing-management authority, revalidates the principal after lookup, and
 returns at most eight canonical endpoints, or an empty list if the daemon
@@ -3520,30 +3520,38 @@ as before. The route has the authority of creating the code and refuses agents
 ([route](../../src-server/runtime/routes/pairing-endpoint-check-route.ts)).
 
 <a id="the-connect-a-device-screen"></a>
-## The Connect a device screen
+## The Add your phone screen
 
-Choose **Connect a device** in the Station menu, Overview, Computers chooser
-or command palette. On **Devices with access**, choose **Connect** beside the
-page title. Station reads its reachable addresses from `GET /api/system/routes`
-and opens straight to a code on the best one
-([routes](../../packages/connect/src/core/pairingRoutes.ts)). The screen shows,
-top to bottom:
+Choose **Add your phone** in the Station menu, Overview, Computers chooser
+or command palette, or **Add** beside the title of **Your devices**. It works
+for a tablet or another browser too. Station reads its reachable addresses from
+`GET /api/system/routes` and opens straight to a code on the best one
+([routes](../../packages/connect/src/core/pairingRoutes.ts)). One step shows at
+a time, and each follows the last by itself:
 
-- **Reach this Station through**, only when there are several HTTPS addresses,
-  each with a short hint. With one, its address is shown under the code.
-- The QR code. Under it, **Scan it with your phone’s Camera app. Opens
-  Station** (or **Station Nightly**), with **Change**, which opens **More
-  options** at the app choice. The QR code is a link for that app; a phone with
-  only the other one installed opens nothing. The desktop app starts on its own
-  channel. A browser page asks the Station it is connected to
-  (`build.channel` in `GET /api/system/status`) and starts on Station Nightly
-  for a Nightly Station, on Station otherwise
-  ([`pairingAppChannel`](../../src-ui/src/components/OnboardingGate.tsx)).
-- The pairing code, how long it lasts, **Copy link** and **Copy code**.
-- **More options**: the access the code grants, **Scan with** (**Phone’s
-  Camera app**, or **Station app: Scan a QR code**, which shows the raw payload
-  for Station's own scanner) and **Station app on your phone** (Station or
-  Station Nightly, with that channel's download links).
+1. **The code.** The QR code with the app it opens (Station or Station
+   Nightly) and **Change**; the address and code to type instead; how long the
+   code lasts; and one sentence that says what the phone may do. **Change**
+   beside it offers **Only look** or **Work with you**, with **Run commands
+   directly** and **Skip approvals** off until ticked. A code carries its
+   access, so a change makes a new code and ends the old one. **Reach this
+   Station through** appears only when there are several HTTPS addresses.
+   **More options** holds **Copy link**, **Copy code**, **Scan with** and the
+   channel's download links. The QR code is a link for one app, and a phone
+   with only the other one installed opens nothing: the desktop app starts on
+   its own channel, and a browser page on the channel of the Station it is
+   connected to (`build.channel` in `GET /api/system/status`,
+   [`pairingAppChannel`](../../src-ui/src/components/OnboardingGate.tsx)).
+2. **Is this your phone?** replaces the code once a device asks with it. Type
+   the six digits the phone shows and choose **Connect**. **Not mine** turns
+   the request down and ends the code at once.
+3. **Your phone is connected.** Name it, and see the same sentence the phone
+   shows about itself.
+
+The sentence names device management because the owner's own devices may add or
+remove devices on a personal Station. A request that asks for more than the
+choice allows says so: "It also asks to skip approvals, which stays off unless
+you allow it."
 
 On the phone, the Camera app opens the Station app, which shows the offer and
 asks to confirm. A phone already in Station chooses **Scan a QR code**; one
@@ -3555,7 +3563,7 @@ Stations** and the sample workspace
 come from `PAIRING_LABELS` in
 [`pairing-copy.ts`](../../packages/contracts/src/pairing-copy.ts).
 
-## Make this Station reachable from Connect a device
+## Make this Station reachable from your phone
 
 A pairing code needs an address a phone can reach. Because the code carries a
 secret, the panel offers only HTTPS addresses on a host other than this
@@ -3563,7 +3571,7 @@ computer, best first; loopback is never offered. The desktop app's local
 Station listens on `127.0.0.1` only, so until something such as Tailscale Serve
 points at it there is no such address.
 
-When there is none and **Reachable from Connect a device**
+When there is none and **Reachable from your phone**
 (`host-reachability`) is on in **Settings → Advanced → Feature previews**, the
 panel reads
 `GET /api/pairing/reachability` and shows why, with the one action that fixes
@@ -3571,14 +3579,16 @@ it, instead of a blank address field:
 
 | Diagnosis | What the panel says and offers |
 | --- | --- |
-| `no-tailscale` | Tailscale is missing (**Install Tailscale**), signed out or stopped (**Check again**). |
+| `no-tailscale` | Tailscale is missing (**Install Tailscale**), signed out or stopped (open it and sign in). |
 | `magicdns-off` | MagicDNS or HTTPS certificates are off for the tailnet (**Open Tailscale DNS settings**). |
 | `serve-elsewhere` | Tailscale is sharing other apps on this computer, but not Station (**Make reachable on my tailnet**). |
 | `not-published` | Tailscale is ready and nothing serves this Station (**Make reachable on my tailnet**). |
 | `lan-http-only` | Only plain HTTP local-network addresses exist; a code needs HTTPS. |
 
 When the Station listens only on this computer, the panel also says so, since
-that is why no local-network address appears. **Use another address** keeps the
+that is why no local-network address appears. The panel shows one missing step at a time and
+asks again by itself every few seconds, so there is no button to press after a
+step is done. **Use another address** keeps the
 manual address field, and [checks a typed address](#check-a-typed-address)
 before making the code.
 When several HTTPS addresses exist, **Reach this Station through** lists each

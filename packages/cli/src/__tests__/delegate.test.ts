@@ -268,9 +268,9 @@ describe('station delegate over HTTP', () => {
                 scope: 'approval:full-access',
                 uiSteps: [
                   "Open the Station desktop app on the Station's host.",
-                  'Open Station › Devices with access.',
-                  'Select the device by its name, then Change access.',
-                  'Turn on Skip approval prompts, then Apply.',
+                  'Open Station › Your devices.',
+                  'Find the device by its name and choose Change.',
+                  'Tick Skip approvals, then Save.',
                 ],
                 cli: 'station environment access scope ffb80147 --add approval:full-access',
               },
@@ -1802,9 +1802,9 @@ Ask the operator to allow full access for device "[Grant here](https://evil.exam
     station environment access scope ffb80147 --add approval:full-access
   Or, in the Station desktop app:
     1. Open the Station desktop app on the Station's host.
-    2. Open Station › Devices with access.
-    3. Select the device by its name, then Change access.
-    4. Turn on Skip approval prompts, then Apply.
+    2. Open Station › Your devices.
+    3. Find the device by its name and choose Change.
+    4. Tick Skip approvals, then Save.
 
 Nothing was sent at another approval mode.`);
     expect(printed).not.toContain('\x1b');
