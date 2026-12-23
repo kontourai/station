@@ -30,6 +30,7 @@ import {
   shortModelLabel,
 } from '../../utils/modelCapabilities';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import { isEngineProvenanceAgent } from '../agent-provenance';
 import { Button } from '../Button';
 import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
@@ -542,7 +543,7 @@ export function StartComposer({
   // Where the control does not show the whole name, the location line does:
   // a phone shows no tooltip.
   const [modelCut, setModelCut] = useState(false);
-  const modelNameKey = `${agent.status}|${Boolean(startBlockedReason)}|${agentModel}`;
+  const modelNameKey = `${agent.status}|${Boolean(startBlockedReason)}|${agentName}|${agentModel}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key names when the control's model name is replaced.
   useLayoutEffect(() => {
     const name = rootRef.current?.querySelector('.composer-run-control__model');
@@ -557,7 +558,12 @@ export function StartComposer({
       if (frame !== undefined) return;
       frame = requestAnimationFrame(() => {
         frame = undefined;
-        setModelCut(name.scrollWidth > name.clientWidth);
+        // Beside a long Agent name it wraps onto the line the label clips.
+        const line = name.parentElement?.offsetTop ?? name.offsetTop;
+        setModelCut(
+          name.scrollWidth > name.clientWidth ||
+            name.offsetTop >= line + name.offsetHeight,
+        );
       });
     });
     observer.observe(name);
@@ -892,6 +898,11 @@ export function StartComposer({
                     }
                     label={agentIdentity.label}
                     agentLabel={agentName}
+                    agentFirst={Boolean(
+                      readyAgent?.agent &&
+                        readyAgent.agent.slug !== 'station' &&
+                        !isEngineProvenanceAgent(readyAgent.agent),
+                    )}
                     modelLabel={agentModel}
                     offeredModels={offeredModelLabels}
                     effort={readyAgent?.effortLabel}

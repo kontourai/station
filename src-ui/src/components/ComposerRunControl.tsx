@@ -37,6 +37,7 @@ import './ComposerRunControl.css';
 export function ComposerRunControl({
   label,
   agentLabel,
+  agentFirst = false,
   modelLabel,
   offeredModels,
   effort,
@@ -53,6 +54,11 @@ export function ComposerRunControl({
 }: {
   label: string;
   agentLabel?: string;
+  /**
+   * An agent a person made: its name leads, with its own initials and colour,
+   * and the model gives way to it. An engine's own agent is named by its mark.
+   */
+  agentFirst?: boolean;
   modelLabel?: string;
   /**
    * Every model label the current list offers, so a `route/model` label keeps
@@ -94,12 +100,13 @@ export function ComposerRunControl({
   const engineBrand = engineId && resolveBrandKey(engineId);
   const mark =
     agent && isValidElement<React.ComponentProps<typeof AgentIcon>>(icon)
-      ? cloneElement(icon, { fallbackGlyph: true })
+      ? cloneElement(icon, { fallbackGlyph: !agentFirst })
       : icon || <AgentGlyph />;
   const separator = label.lastIndexOf(' · ');
   const displayedModel =
     modelLabel ?? (separator < 0 ? undefined : label.slice(separator + 3));
   const displayedAgent = modelLabel ? agentLabel : label.slice(0, separator);
+  const namesAgent = agentFirst && Boolean(displayedAgent);
   // The trigger reads a `route/model` label as its model; the accessible
   // name, the tooltip and the panel keep the route.
   const shownModel =
@@ -187,16 +194,21 @@ export function ComposerRunControl({
             !displayedModel ? (
               label
             ) : (
-              <span className="composer-run-control__label">
-                {/* The Agent's own mark names it; the scarce text goes to the
-                    Model. The accessible name keeps the full label. */}
-                {!icon && displayedAgent && (
+              <span
+                className={`composer-run-control__label${namesAgent ? ' composer-run-control__label--agent-first' : ''}`}
+              >
+                {/* An engine's mark names its Agent, so the scarce text goes to
+                    the Model. Initials do not: an Agent someone made leads
+                    with its name. The accessible name keeps the full label. */}
+                {(namesAgent || !icon) && displayedAgent && (
                   <span className="composer-run-control__agent">
                     {displayedAgent}
-                    {' · '}
+                    {!namesAgent && ' · '}
                   </span>
                 )}
                 <span className="composer-run-control__model">
+                  {/* Leaves with the model, so no name ends in a dot. */}
+                  {namesAgent && ' · '}
                   {shownModel}
                 </span>
                 {shownEffort && (
@@ -255,7 +267,10 @@ export function ComposerRunControl({
           // whole of a shorter one (ComposerRunControl.css).
           style={
             {
-              '--composer-run-name': Math.min(7, shownModel?.length ?? 7),
+              '--composer-run-name': Math.min(
+                7,
+                (namesAgent ? displayedAgent : shownModel)?.length ?? 7,
+              ),
             } as CSSProperties
           }
           title={description ? `${summary}. ${description}` : summary}
