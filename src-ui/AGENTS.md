@@ -57,7 +57,7 @@ In framed shell routes, `PageFrame` owns gutters, `PageSection` owns titled sect
 - [Messages that appear](../docs/patterns/frontend.md#styling-and-responsive-behavior) attach to their control, look like notices, move nothing.
 - Walk from real entry to saved result. Compare a shipped sibling. Keep one primary action and a way back.
 - In a temporary home, test defaults then [combined previews](../docs/guides/testing.md#combined-preview-journey). Reload, verify switches, record paths.
-- Check long values at Compact 125% and editable phone fields at 90% (16px floor). Open folded controls. Review [Gallery measurements](../docs/guides/testing.md#gallery-product-assertions).
+- Check long values at Compact 125% and editable phone fields at 90% (16px floor). Open folded controls. See [Gallery measurements](../docs/guides/testing.md#gallery-product-assertions).
 - Use [test-audit](../.agents/skills/test-audit/SKILL.md) for behavior regressions. Record before, after and gaps. Run [deslop](../.agents/skills/deslop/SKILL.md) on the staged diff.
 
 Panes use published `@kontourai/station-sdk` exports and subpaths, `@kontourai/ui/react` and `@kontourai/station-contracts`. Never import `src-ui`.
@@ -73,7 +73,7 @@ Panes use published `@kontourai/station-sdk` exports and subpaths, `@kontourai/u
 | Disclosure | `DisclosureToggle` for a folded list section | No published primitive; a native `button` with `aria-expanded` |
 | Key/value, table | No primitive; semantic `dl`/`table` with `--k-*` tokens | Same |
 
-`ui-css-slop:ratchet` caps literal spacing, uppercase, tracking, reduced type sizes and chip roots. `lint:component-style` caps alert roles outside state owners, including in Connect. Use `ReadFailure` or `ErrorState`.
+`ui-css-slop:ratchet` caps literal or uneven spacing, uppercase, tracking, reduced type sizes and chip roots. `lint:component-style` caps alert roles outside state owners, including in Connect. Use `ReadFailure` or `ErrorState`.
 
 Layout, touch targets and dialogs: [responsive UI](../docs/guides/responsive-ui.md). Data ownership, tones and styling: [frontend patterns](../docs/patterns/frontend.md).
 

@@ -2551,6 +2551,49 @@ a screen: add it to `SCREENS` and the screen map, capture it, run
 `node scripts/gallery-ui-findings.mjs adopt --screens=<name>`, and review the
 listed findings in the PR.
 
+#### Padding and alignment
+
+`scripts/spacing-measure.mjs` measures the Gallery's screens: the edges of
+headings, cards and rows, opposite padding, icons beside their text, text that
+touches or crosses an edge, and text cut off beside unused width. Run it before
+a release, or before and after a change to a shared component. It is a tool for
+a person, not a gate: some findings are wrong, so look at the picture beside
+each one before you act on it.
+
+1. Build and start a disposable Station from this checkout, with an
+   environment that hides your own engines and sign-ins (`env -i`, another
+   `USER` and `LOGNAME`, empty `HOME`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME`,
+   and `STATION_DISABLE_LOGIN_PATH_RESOLVE=1`), plus
+   `STATION_E2E_SYSTEM_STATUS_READY=1`,
+   `STATION_E2E_SUPPRESS_NATIVE_ENGINE_ADOPTION=1` and
+   `STATION_TELEMETRY_TIER=off`:
+
+   ```sh
+   ./station build --instance=e2e-spacing
+   ./station start --instance=e2e-spacing --temp-home --port=26100 --ui-port=26110
+   ```
+
+2. Measure, then sum up. `--screens=home,agents` picks screens by their Gallery
+   names, and `--resume` goes on where a stopped run ended:
+
+   ```sh
+   node scripts/spacing-measure.mjs --instance=e2e-spacing --out=<dir>
+   node scripts/spacing-report.mjs <dir>
+   ```
+
+3. Stop the Station.
+
+All 342 screens take about 20 minutes with four pages, because the Gallery
+creates real projects and rooms for each one. A sample of 40 takes about two. Screens
+that need an empty Station (first-use Home) fail when an earlier one left a
+project behind: delete the projects and repeat them with `--resume --pages=1`.
+Pictures can show the operator's initials and the host's name, so cover both
+before you share one.
+
+The part that can be checked without false alarms runs in every push:
+`ui-css-slop:ratchet` counts padding that nearly matches, 1 to 6 px apart
+between two sides of one rule or between a component's header and body.
+
 #### Named lazy-surface readiness
 
 The [lazy boundary](../../src-ui/src/components/LazyBoundary.tsx) keeps a

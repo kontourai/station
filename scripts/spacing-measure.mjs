@@ -1,7 +1,7 @@
 /**
  * Measures padding and alignment on the Gallery's screens.
  *
- *   node scripts/spacing-measure.mjs --session=<file> --out=<dir>
+ *   node scripts/spacing-measure.mjs --instance=<name> --out=<dir>
  *     [--sizes=desktop,phone] [--screens=a,b] [--pages=4] [--resume]
  *
  * It runs tests/screenshots.spec.ts, so each screen has the Gallery's own data
@@ -10,9 +10,9 @@
  * once and is measured at 1440, 834 and 2200 px; a phone screen at 390 px. One
  * theme per screen: colours don't move boxes.
  *
- * `--session` names a JSON file with the running test Station's `server` and
- * `ui` ports, `home`, `cred` (operator credential) and `session` (browser
- * session). It never starts, stops or finds a Station itself.
+ * `--instance` names a disposable test Station that is already running from
+ * this checkout; docs/guides/testing.md#padding-and-alignment has the command.
+ * This never starts or stops one.
  *
  * The Gallery's own setup takes most of the time (it creates projects and
  * rooms); `--resume` skips the screens already in --out.
@@ -25,6 +25,15 @@ import { mkdirSync, openSync, readdirSync, readFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { execFileSyncBounded } from './lib/bounded-capture.mjs';
+import { invokedDirectly } from './lib/module-entry.mjs';
+import {
+  extractE2EUiBootstrapToken,
+  issueE2EBrowserSession,
+  seedE2EEngineChoice,
+  seedE2EFirstRunDecision,
+  seedE2EUsageTelemetryDisclosure,
+} from './run-e2e-suite.mjs';
 
 const MAX_PAGES = 4;
 const MAX_LOAD = 100;
@@ -64,10 +73,37 @@ const measuredScreens = (out) =>
       .map((file) => file.split('@')[0]),
   );
 
+/** The running test Station's ports, home and credentials, with setup settled. */
+async function signIn(instance) {
+  if (!/^e2e-[a-z0-9-]+$/.test(instance))
+    throw new Error('Name a disposable test Station: e2e-<name>.');
+  const registry = JSON.parse(
+    readFileSync(`.station/instances/${instance}.json`, 'utf8'),
+  );
+  const { baseDir: home, serverPort: server, uiPort: ui } = registry;
+  const { credential } = JSON.parse(
+    readFileSync(join(home, 'security/environment.json'), 'utf8'),
+  );
+  const link = execFileSyncBounded(
+    './station',
+    ['open', '--print', `--home=${home}`, `--instance=${instance}`],
+    { encoding: 'utf8' },
+  );
+  const session = await issueE2EBrowserSession({
+    uiPort: ui,
+    token: extractE2EUiBootstrapToken(link),
+  });
+  const api = `http://localhost:${server}`;
+  await seedE2EEngineChoice(api, credential);
+  await seedE2EFirstRunDecision(api, credential);
+  await seedE2EUsageTelemetryDisclosure(api, credential);
+  return { server, ui, home, cred: credential, session };
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
-      session: { type: 'string' },
+      instance: { type: 'string' },
       out: { type: 'string' },
       sizes: { type: 'string', default: 'desktop,phone' },
       screens: { type: 'string' },
@@ -75,14 +111,14 @@ async function main() {
       resume: { type: 'boolean', default: false },
     },
   });
-  if (!values.session || !values.out)
-    throw new Error('--session and --out are required.');
+  if (!values.instance || !values.out)
+    throw new Error('--instance and --out are required.');
   const [load] = loadavg();
   if (load > MAX_LOAD)
     throw new Error(
       `The load average is ${load.toFixed(0)}, above ${MAX_LOAD}. Try later.`,
     );
-  const station = JSON.parse(readFileSync(values.session, 'utf8'));
+  const station = await signIn(values.instance);
   const pages = Math.min(MAX_PAGES, Number(values.pages) || MAX_PAGES);
   const map = JSON.parse(
     readFileSync(
@@ -139,7 +175,8 @@ async function main() {
               STATION_E2E_GALLERY_DIR: join(work, 'gallery'),
               STATION_E2E_OUTPUT_DIR: join(work, 'results'),
               STATION_E2E_SPACING_DIR: out,
-              STATION_E2E_SPACING_WIDTHS: size === 'desktop' ? '834,1440,2200' : '',
+              STATION_E2E_SPACING_WIDTHS:
+                size === 'desktop' ? '834,1440,2200' : '',
             },
           },
         );
@@ -160,4 +197,4 @@ async function main() {
   if (failed) process.exitCode = 1;
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) await main();
+if (invokedDirectly(import.meta.url)) await main();
