@@ -228,3 +228,27 @@ test('the saved directory stays put while the connections are read again', async
   expect(directory().value).toBe('/data/next');
   expect(screen.getByText('Healthy')).toBeTruthy();
 });
+
+test('typing right after Save is pressed again keeps that save visible to its end', async () => {
+  edit('/data/first');
+  press('Save');
+  await (await sent(1)).answer(500, { success: false, error: 'disk refused' });
+  await screen.findByRole('alert');
+
+  // The edit lands before the page has shown that the second save started.
+  press('Save');
+  edit('/data/second');
+  const save = await sent(2);
+  const button = screen.getByRole<HTMLButtonElement>('button', {
+    name: 'Save',
+  });
+  await waitFor(() => expect(button.getAttribute('aria-busy')).toBe('true'));
+  expect(button.disabled).toBe(true);
+
+  await save.answer(500, { success: false, error: 'disk refused' });
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    "Couldn't save the data directory",
+  );
+  expect(directory().value).toBe('/data/second');
+  expect(writes).toHaveLength(2);
+});

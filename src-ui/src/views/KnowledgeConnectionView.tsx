@@ -112,7 +112,11 @@ export function KnowledgeConnectionView() {
   const [testError, setTestError] = useState<string | null>(null);
   const testIsCurrent = !dirty && testedDataDir === savedDataDir;
 
+  // Kept apart from the mutation: resetting that to clear an old error would
+  // also drop a save that has just started.
+  const [saveError, setSaveError] = useState<Error | null>(null);
   const saveMutation = useSaveModelConnectionMutation({
+    onError: setSaveError,
     onSuccess: (_saved, { connection }) => {
       const saved = connection.config.dataDir as string;
       setJustSaved({
@@ -386,7 +390,7 @@ export function KnowledgeConnectionView() {
                         value={editingDataDir}
                         onChange={(e) => {
                           setDataDir(e.target.value);
-                          if (saveMutation.isError) saveMutation.reset();
+                          setSaveError(null);
                         }}
                       />
                     </div>
@@ -394,6 +398,7 @@ export function KnowledgeConnectionView() {
                       <Button
                         onClick={() => {
                           setTestedDataDir(null);
+                          setSaveError(null);
                           saveMutation.mutate({
                             connection: {
                               ...vectorDb,
@@ -449,12 +454,12 @@ export function KnowledgeConnectionView() {
                         ) : null}
                       </span>
                     </div>
-                    {saveMutation.isError && (
+                    {saveError && (
                       <ErrorState
                         variant="compact"
                         title="Couldn't save the data directory"
                         description={describeWriteFailure(
-                          saveMutation.error,
+                          saveError,
                           'save the data directory',
                         )}
                       />
