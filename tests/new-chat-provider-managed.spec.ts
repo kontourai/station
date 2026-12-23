@@ -778,6 +778,7 @@ test('Escape or Back folds a dock that New chat opened and leaves an open one op
   page,
 }) => {
   await seedRoutes(page);
+  await enableChatWorkspacePreview(page);
   await page.goto('/?dock=open');
   const dockToggle = page.getByRole('button', {
     name: 'Bottom region',
@@ -786,7 +787,8 @@ test('Escape or Back folds a dock that New chat opened and leaves an open one op
   const text = startComposer(page).getByRole('textbox', {
     name: 'What would you like done?',
   });
-  // The dock's own draft folds it. New chat is then a request of its own.
+  // Escape folds the dock from its own draft. With Chat workspace on, New chat
+  // is then a request of its own; off, it only opens the dock on that draft.
   await text.press('Escape');
   await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
 
