@@ -104,7 +104,10 @@
   position: relative;
 }
 
-.commit-chooser__notice {
+/* Tall enough to cover the patch's own tools whole, not to cut them in half. */
+.commit-chooser__save > .commit-chooser__notice,
+.commit-result > .commit-chooser__notice {
+  --attached-notice-line: var(--st-touch);
   z-index: var(--layer-sticky);
   margin-block-start: var(--k-space-1);
 }
