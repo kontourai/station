@@ -199,7 +199,8 @@ test('the phone returns from Delete to this Project’s actions on Cancel and Es
       name: 'Delete “Docs Site”?',
     });
     const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
-    await within(dialog).findByText(/2 Tasks/);
+    const stays = await within(dialog).findByRole('region', { name: 'Stays' });
+    expect(stays.textContent).toContain('2 Tasks');
     expect(document.activeElement).toBe(cancel);
     if (method === 'Escape') fireEvent.keyDown(cancel, { key: 'Escape' });
     else fireEvent.click(cancel);
