@@ -19,7 +19,6 @@ import {
   INTERNAL_SESSION_READ_SCOPE,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
-import { MODEL_NOT_ADVERTISED_CODE } from '@kontourai/station-contracts/provider';
 import { Hono } from 'hono';
 import { afterEach, expect, vi } from 'vitest';
 import { trackTempDirs } from '../../../../__test-utils__/temp-dirs.js';
