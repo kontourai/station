@@ -232,15 +232,19 @@ export const ActionControl = forwardRef<HTMLButtonElement, ActionControlProps>(
         onBlur={(event) => {
           // During a blur nothing has focus yet. A dialog that sees its content
           // change right then takes the focus as lost and pulls it to itself,
-          // so wait until focus has arrived. Switching windows also blurs, but
-          // leaves this the active element.
+          // so wait until it has arrived somewhere, or nowhere. Switching
+          // windows also blurs, but leaves this the active element.
           const control = event.currentTarget;
           const root = control.getRootNode() as Document;
-          setTimeout(() => {
+          const arrived = () => {
+            root.removeEventListener('focusin', arrived);
+            clearTimeout(nowhere);
             if (root.activeElement === control) return;
             setHasFocus(false);
             announce.left();
-          });
+          };
+          const nowhere = setTimeout(arrived);
+          root.addEventListener('focusin', arrived);
           key.current = 'up';
           onBlur?.(event);
         }}
