@@ -1413,8 +1413,11 @@ for (const [where, preview] of [
     await expect(
       details.getByRole('region', { name: 'Now running' }),
     ).toBeVisible();
-    for (const row of ['Background tasks', 'Chat inventory'])
-      await expect(details.getByText(row, { exact: true })).toBeVisible();
+    // Background tasks is a line only while tasks run (owner, 2026-12-23),
+    // which the dock's unit tests pin; Chat inventory is always one.
+    await expect(
+      details.getByText('Chat inventory', { exact: true }),
+    ).toBeVisible();
     const blocks = {
       Setup: [details.getByRole('button', { name: 'Change model' })],
       Usage: [details.getByRole('region', { name: 'Context' })],

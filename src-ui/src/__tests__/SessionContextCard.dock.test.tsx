@@ -878,13 +878,13 @@ describe('Details opens from the dock', () => {
     );
   });
 
-  // Main's Workspace row; in Details the folder is a row of Setup.
+  // Main's Workspace row; in Details it is the top block's one folder line.
   const folderRow = async () => {
-    await renderDetailsDock(undefined, ['Setup']);
-    const setup = await within(card()!).findByRole('region', { name: 'Setup' });
-    return (await within(setup).findByText('Folder')).closest(
-      '.page-row',
-    ) as HTMLElement;
+    await renderDetailsDock();
+    await waitFor(() =>
+      expect(card()!.querySelector('.chat-inspector__folder')).not.toBeNull(),
+    );
+    return card()!.querySelector<HTMLElement>('.chat-inspector__folder')!;
   };
 
   test('the folder row says "Chat workspace" and keeps the hash path out of the text', async () => {
@@ -2093,9 +2093,9 @@ describe('Chat workspace owns only what it adds', () => {
       expect(Boolean(fixture.chatInputOptions?.chatDetailsCommands)).toBe(
         workspace,
       );
-      // One Setup either way: its rows name the folder the chat runs in.
+      // One Setup either way: its rows name the model the chat runs on.
       const setup = within(details).getByRole('region', { name: 'Setup' });
-      expect(await within(setup).findByText('Folder')).toBeTruthy();
+      expect(await within(setup).findByText('Model')).toBeTruthy();
     },
   );
 

@@ -17,21 +17,19 @@ import {
 } from '@kontourai/station-sdk/engine-accounts';
 import type { StationConnection } from '../../connections/station-connection';
 import type { ChatSession } from '../../types';
-import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
-import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
+import {
+  MANAGED_WORKSPACE_LABEL,
+  type SessionContextCardProps,
+} from '../chat-dock/SessionContextCard';
 import type { ConversationConnection } from '../conversation/ConversationConnectionContext';
 import { BrandIcon } from '../icons/BrandIcon';
 import {
-  AgentGlyph,
   ArrowRightGlyph,
   BranchGlyph,
   ChartGlyph,
   EngineGlyph,
   FolderGlyph,
-  MonitorGlyph,
-  ShieldGlyph,
-  TimeGlyph,
 } from '../icons/Glyph';
 import { ErrorState, SkeletonBlock } from '../state';
 import { ChatInspectorChecks } from './ChatInspectorChecks';
@@ -214,7 +212,6 @@ function Running({
   onOpenChanges: () => void;
   onOpenFiles: () => void;
 }) {
-  const since = data.since && formatDateTime(data.since);
   const git = details.gitStatus;
   const base = useApiQuery(
     [
@@ -258,33 +255,9 @@ function Running({
     data.engine && (engineDisplayLabel(data.engine) ?? data.engine);
   const title = data.model || engine;
   const subtitle = data.model && engine;
-  const facts = [
-    {
-      label: 'Effort',
-      value: title ? undefined : data.effort,
-      icon: EngineGlyph,
-    },
-    // The Agent and where it runs share a line (Details opens short).
-    {
-      label: 'Agent and Station',
-      value:
-        [data.agent === engine ? undefined : data.agent, data.where]
-          .filter(Boolean)
-          .join(' · ') || undefined,
-      icon: data.agent && data.agent !== engine ? AgentGlyph : MonitorGlyph,
-    },
-    { label: 'Since', value: since, icon: TimeGlyph },
-    {
-      label: 'Approvals',
-      // Unrecorded approvals say nothing beside a shield; the row is left
-      // out, and a recorded mode is named.
-      value:
-        details.details?.approvals &&
-        `Approvals: ${details.details.approvals.charAt(0).toLowerCase()}${details.details.approvals.slice(1)}`,
-      icon: ShieldGlyph,
-    },
-  ].filter(({ value }) => Boolean(value));
   const project = details.workspace?.projectName;
+  const directory = details.workspace?.directory ?? undefined;
+  const managed = details.workspace?.managed === true;
   const branch = git?.isRepo && git.branch;
   return (
     <>
@@ -310,25 +283,42 @@ function Running({
           </div>
         </div>
       )}
-      {(facts.length > 0 || project || checkout || branch) && (
+      {/* The glance names the engine above; what can be changed (agent,
+          effort, approvals) stands in Setup (owner, 2026-12-23). */}
+      {(project || checkout || directory || branch) && (
         <dl className="chat-inspector__checkout">
-          {facts.map(({ label, value, icon: Icon }) => (
-            <div key={label}>
-              <dt>
-                <Icon />
-                <span className="sr-only">{label}</span>
-              </dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-          {(project || checkout) && (
+          {(project || checkout || directory) && (
             <div>
               <dt>
                 <FolderGlyph />
                 <span className="sr-only">Workspace</span>
               </dt>
               <dd className="chat-inspector__folder">
-                <span>{project || checkout?.projectSlug}</span>
+                {/* One folder line: its name, then where it is, as main's
+                    Workspace row said it. A folder Station made is named,
+                    its hashed path kept as the tooltip; any other prints
+                    its path. Copy folder path is the chat menu's. */}
+                <span className="chat-inspector__folder-name">
+                  <span>
+                    {project ||
+                      checkout?.projectSlug ||
+                      (managed ? MANAGED_WORKSPACE_LABEL : directory)}
+                  </span>
+                  {directory &&
+                    (project || checkout) &&
+                    (managed ? (
+                      <span
+                        className="chat-inspector__folder-path"
+                        title={directory}
+                      >
+                        {MANAGED_WORKSPACE_LABEL}
+                      </span>
+                    ) : (
+                      <span className="chat-inspector__folder-path">
+                        <bdi dir="ltr">{directory}</bdi>
+                      </span>
+                    ))}
+                </span>
                 {details.workspace?.action && (
                   <Button
                     size="sm"

@@ -57,7 +57,7 @@ export function ChatInspectorUsage({
       )}
       {total && (
         <div className="chat-inspector__usage">
-          <p>This chat and delegated work</p>
+          <p>With delegated work</p>
           {total.tokens.totalTokens === undefined && !cost ? (
             // Two "Not reported" rows say less than one line.
             <p>Tokens and cost not reported</p>

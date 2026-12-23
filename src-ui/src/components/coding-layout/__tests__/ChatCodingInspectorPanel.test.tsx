@@ -521,15 +521,13 @@ test('Details reads the compared base from the inspector checkout on its Station
 test('Details shows the active execution, lineage, child-inclusive usage, provider limit and checks', async () => {
   mount('conv', 'codex', true);
   const running = within(screen.getByRole('region', { name: 'Now running' }));
-  // The Agent and its Station share a line; approvals are named.
-  for (const fact of [
-    'Coder agent · Anderson',
-    'Codex',
-    'GPT-5',
-    'High',
-    'Approvals: ask first',
-  ]) {
+  // The glance names the engine, model and effort; the agent, its Station
+  // and approvals are Setup's, where they can be changed (owner, 2026-12-23).
+  for (const fact of ['Codex', 'GPT-5', 'High']) {
     expect(running.getByText(fact)).toBeTruthy();
+  }
+  for (const fact of ['Coder agent · Anderson', 'Approvals: ask first']) {
+    expect(running.queryByText(fact)).toBeNull();
   }
   expect(
     running.getByRole('button', { name: '2 changed files · +2 −1' }),
@@ -719,7 +717,7 @@ test('Details omits the weekly row for five-hour and Opus-only limits', () => {
   ];
   mount();
   const usage = usageBlock();
-  expect(usage.getByText('This chat and delegated work')).toBeTruthy();
+  expect(usage.getByText('With delegated work')).toBeTruthy();
   expect(usage.queryByText('Weekly limit')).toBeNull();
   expect(usage.queryByRole('meter', { name: /Weekly limit/ })).toBeNull();
 });

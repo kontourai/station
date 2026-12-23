@@ -72,6 +72,10 @@ export function ChatDetailsSetup({
   onOpenModel?: () => void;
   onSwitch?: () => void;
   stationName?: string;
+  /**
+   * Only a delegated chat's Details, which has no top block, names its folder
+   * here; a chat's own Details names it once, in the top block's folder line.
+   */
   workingDir?: string | null;
   folderName?: string | null;
   /**
@@ -98,7 +102,13 @@ export function ChatDetailsSetup({
       <PageRow
         className="page-row--control-inline"
         label="Agent"
-        description={[agent, engine !== agent ? engine : undefined]
+        // The Station is named only when the chat runs on another one: a
+        // single developer's own Station needs no name (one person first).
+        description={[
+          agent,
+          engine !== agent ? engine : undefined,
+          stationName ? `on ${stationName}` : undefined,
+        ]
           .filter(Boolean)
           .join(' · ')}
         control={

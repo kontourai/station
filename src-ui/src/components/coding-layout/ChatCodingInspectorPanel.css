@@ -183,6 +183,23 @@
   gap: var(--k-space-2);
 }
 
+/* The folder's name, then where it is: a path wraps anywhere rather than
+   widening Details. */
+.chat-inspector__folder-name {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.chat-inspector__folder-path {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.chat-inspector__folder-path bdi {
+  font-family: var(--font-mono);
+}
+
 .chat-inspector__checkout > div:has(.chat-inspector__folder) {
   align-items: center;
 }

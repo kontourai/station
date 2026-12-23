@@ -1326,8 +1326,10 @@ The menu drawer lists places and Projects.
 The chat bar’s **Chats** button returns to the work list. Search opens from the magnifier. Your search, list position and
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
 Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **Details**:
-the chat's workspace, status, background tasks, inventory, setup, usage and
-work, in one scroll. With the **Station tools in chats** preview on, Setup
+the chat's engine and folder, its running background tasks, inventory,
+setup, usage and work, in one scroll. The chat's state and pending messages
+stay in the chat list and the message box, and its copy actions in the
+three-dot menu. With the **Station tools in chats** preview on, Setup
 also says which Station tools the chat has, or why it has none, with a link to
 the Agent's tools. In the coding inspector,
 use the section picker beside the close button to switch between **Details**
@@ -1336,7 +1338,7 @@ shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
 
-In **Details**, **This chat and delegated work** combines recorded tokens and
+In **Details**, **With delegated work** combines recorded tokens and
 costs for the conversation and its children. The weekly limit belongs to the
 engine account shown above the bar. It covers that account across chats.
 If the provider supplies a reset time, it appears below the bar. Switching
