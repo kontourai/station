@@ -361,7 +361,7 @@ describe('station#514: authenticated mutation budget', () => {
           createKnowledgeIndexRoutes({
             store: { listRoots: searched } as never,
             indexProvider: {} as never,
-            dataDir: makeTempDir('incomplete-request-'),
+            dataDir: makeUploadHome('incomplete-request-'),
             getEmbedder: embedder,
           }),
         );
