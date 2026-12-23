@@ -2214,9 +2214,9 @@ before and after it samples. Its answer has no process, path, Project or
 Session details. Delegation credentials are refused on
 `GET /api/system/resource-posture`, which their read scope used to admit.
 The choice starts on when the owner approves a new connection with the box
-ticked, and off for every other connection. Only the operator, the desktop
-app's local grant, or an owner device can set it. `access:approve` and
-`access:devices` cannot, and an agent request is refused. A missing or
+ticked, and off for every other connection. Only the owner in person can set
+it, at the host or on one of their own devices. `access:approve` and
+`access:devices` alone cannot, and an agent request is refused. A missing or
 unreadable store shares nothing. The [sending
 relay](../../src-server/services/peers/peer-machine-load-service.ts) presents
 its credential only after the saved address identifies itself as the same

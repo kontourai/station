@@ -29,6 +29,8 @@ interface PairingDecisionCaller {
   localGrant: boolean;
   /** The owner's own device, by live standing. */
   ownerDevice: boolean;
+  /** The owner acting, never an agent: who may see this machine's load here. */
+  ownerInPerson: boolean;
 }
 
 interface PairingDecisionRequest {
@@ -97,9 +99,7 @@ export function pairingDecisionAuthority(
     approve,
     deny,
     ...(approve ? { numberEntry: 'here' } : {}),
-    ...(approve &&
-    request.kind === 'delegation' &&
-    (caller.operatorCredential || caller.localGrant)
+    ...(approve && request.kind === 'delegation' && caller.ownerInPerson
       ? { mayShareLoad: true }
       : {}),
   };

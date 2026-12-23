@@ -1652,6 +1652,10 @@ describe('the attention read agrees with the approve and deny routes', () => {
 
       const shown = await offered(h, caller, approveId);
       expect(shown.approve).toBe(approve);
+      // Sharing this machine's load is the owner's choice, not every approver's.
+      expect(shown.item?.offersLoadSharing).toBe(
+        who === 'operator' && shape === 'delegation' ? true : undefined,
+      );
       expect((await offered(h, caller, denyId)).deny).toBe(deny);
       // Whose and what it asks for goes to a viewer who can act on it, and
       // to nobody else.
