@@ -50,7 +50,8 @@ watch asks you to choose an available Project first.
 If the Project list cannot load, choose **Retry Projects**. Retrying keeps your
 Board draft and its selected Project filters.
 
-In the sidebar, a failed **Apps** read shows one row with **Retry**. The row
+In the sidebar, a failed **Apps** read shows one row with **Retry**. The
+collapsed rail shows a warning mark instead; select it to retry. The row
 offers no Retry when the failure is a refusal that trying again cannot change
 (missing access, for example). While the device has no connection and no Apps
 are listed, whether they never loaded or the last answer was an empty list, the

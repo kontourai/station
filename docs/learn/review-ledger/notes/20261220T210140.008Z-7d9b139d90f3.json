@@ -1,0 +1,23 @@
+{
+  "revision": "ecb96d445c6196dcc368cc096f85e7fba6daa1ca",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Traced the Files menu through confirmation, the scoped SDK mutation, Library invalidation and the upload route. The guide now explains how to remove a Library copy. The isolated checkout survived removal. Cancel keeps the upload and a rejected removal can be retried without discarding the separate upload refusal.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectLibrarySection.tsx","src-ui/src/views/project-page/__tests__/ProjectLibrarySection.test.tsx","packages/sdk/src/project-library.ts","src-server/routes/projects/project-library-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed Project Board and List controls and their keyboard order with and without issue previews. New task keeps its current accessible name and launch path. No change to the starter form, dispatch, lane counts or progression.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx","src-ui/src/views/project-page/ProjectTasksSection.css","src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the create and reopen instructions against Project Tasks and the General settings browser journey. Grouping issue actions preserves entry points and tab order. The new cancellation checks cover the same local settings route and add no new step or permission.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the resize and cancellation assertions on the existing General panel. They exercise only the Delete control with local fixtures. Account conflict, invitations, membership, shared Task acceptance and deployment authentication retain their original controls and claims. This does not establish cross-account or hosted proof.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Reviewed the resize and cancellation assertions on the existing General panel. They exercise only the Delete control with local fixtures. Account conflict, invitations, membership, shared Task acceptance and deployment authentication retain their original controls and claims. This does not establish cross-account or hosted proof.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Reviewed the resize and cancellation assertions on the existing General panel. They exercise only the Delete control with local fixtures. Account conflict, invitations, membership, shared Task acceptance and deployment authentication retain their original controls and claims. This does not establish cross-account or hosted proof.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Reviewed the resize and cancellation assertions on the existing General panel. They exercise only the Delete control with local fixtures. Account conflict, invitations, membership, shared Task acceptance and deployment authentication retain their original controls and claims. This does not establish cross-account or hosted proof.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Reviewed the resize and cancellation assertions on the existing General panel. They exercise only the Delete control with local fixtures. Account conflict, invitations, membership, shared Task acceptance and deployment authentication retain their original controls and claims. This does not establish cross-account or hosted proof.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the resize and cancellation assertions on the existing General panel. They exercise only the Delete control with local fixtures. Account conflict, invitations, membership, shared Task acceptance and deployment authentication retain their original controls and claims. This does not establish cross-account or hosted proof.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}

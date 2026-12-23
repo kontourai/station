@@ -1,0 +1,7 @@
+{
+  "revision": "7d81f72a6d4b25f4900311239dbbfda1a32892e4",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the jumping and return-to-latest behavior against the row measurement change. The virtualizer still uses revealRowId and scrollToIndex to reveal a requested turn. Only the processing of resize entries moves to animation frames so WebKit can complete delivery before the visible rows change.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/TranscriptVirtualizer.tsx"]}
+  ]
+}

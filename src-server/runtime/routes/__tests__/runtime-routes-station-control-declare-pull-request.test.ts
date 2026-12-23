@@ -39,6 +39,7 @@ import {
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const support = vi.hoisted(() => ({
   notificationService: undefined as unknown,
@@ -196,7 +197,7 @@ describe('configureRuntimeRoutes: declare_pull_request', () => {
       projectMembership: deepStub({
         admissionsForResolvedPrincipal: () => [],
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: {
         listProjects: () => [],
         getProject: (slug: string) => ({ slug }),

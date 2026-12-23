@@ -2,6 +2,6 @@
   "owner": "@briananderson1222",
   "introducedAt": "2026-12-17",
   "reviewBy": "2027-02-14",
-  "promotionCriteria": "Rehearse Station’s Blueprint and an independent example on personal Stations. Verify preview-off behavior, denied capabilities, changed definitions, restart, cancellation and human answers. Check that every stage states that no model ran.",
+  "promotionCriteria": "Rehearse and execute a committed Blueprint on personal Stations. Verify local model and Task identity, denied capabilities, interrupted turns, human gates and opt-in Task dispatch and resume policy across preview changes.",
   "extensions": []
 }

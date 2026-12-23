@@ -1,0 +1,9 @@
+{
+  "revision": "8f71a46207e2b8ce4a3ed2a531a7ec89b19cfcfb",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Compared the two changed Empty labels against the guide. An empty window says usage was not reported and missing source metadata leaves coverage unknown. The totals, paging and cost explanation still match the caller.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Compared the captured data-bearing state at 8d99e85056 with the two changed labels. The fixture has partial coverage and populated rows. Neither the empty window nor the open empty source dialog appears in this image. The separate empty receipt page message and all visible content are unchanged.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "690035809c501e06013e6a568288d9eb3d36a6b5",
+
+  "notes": [
+    {"path":"docs/reference/backlog-disposition-policy.md","note":"Checked the changed citation: the policy test now reads the workflow through the reviewed runner switch. The policy rules, labels and schedule this page describes are unchanged.","inputs":["docs/reference/backlog-disposition-policy.md","scripts/__tests__/backlog-priority-policy.test.ts"]}
+  ]
+}
