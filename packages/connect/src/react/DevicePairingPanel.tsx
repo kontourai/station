@@ -2118,6 +2118,14 @@ const SCOPE_PRESET_COPY: Record<
   },
 };
 
+/** "4:09 left", short enough to stay on one line on a phone. */
+function timeLeft(expiresAt: number, now: number): string {
+  // `now` ticks once a second, so a code just made could read as over its time.
+  const at = Math.max(now, Date.now());
+  const seconds = Math.max(0, Math.ceil((expiresAt - at) / 1_000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} left`;
+}
+
 export function requestExpiryLabel(expiresAt: number, now: number): string {
   if (!Number.isFinite(expiresAt)) return 'Short-lived request';
   const remainingSeconds = Math.max(0, Math.ceil((expiresAt - now) / 1_000));
@@ -2235,7 +2243,22 @@ export function HostDevicePairingPanel({
           : undefined));
   const visibleRequests = focusRequestId
     ? requests.filter((request) => request.requestId === focusRequestId)
-    : requests.filter((request) => request !== addingRequest);
+    : requests.filter(
+        (request) =>
+          request !== addingRequest &&
+          (!quickPair || request.offerId === offer?.offerId),
+      );
+  // One phone at a time here. Whoever else asks is named in one line, and is
+  // reviewed in the Inbox or at the top of Your devices.
+  const elsewhereRequests =
+    quickPair && !focusRequestId
+      ? requests.filter(
+          (request) =>
+            request !== addingRequest &&
+            request.status === 'pending' &&
+            !visibleRequests.includes(request),
+        )
+      : [];
   const [personBindingSelection, setPersonBindingSelection] = useState<{
     apiBase: string;
     requests: ReadonlySet<string>;
@@ -2599,13 +2622,21 @@ export function HostDevicePairingPanel({
   // Until when a request that has gone may still turn into a device: the two
   // lists are read separately, so the device can show up one read later.
   const expectDeviceUntil = useRef(0);
+  const addingName = useRef('');
+  if (addingRequest) addingName.current = addingRequest.deviceName;
   useEffect(() => {
     if (!devicesLoaded) return;
     const before = devicesBefore.current;
     if (before && (adding || Date.now() < expectDeviceUntil.current)) {
-      const added = devices.find(
+      const arrived = devices.filter(
         (device) => device.revokedAt === null && !before.has(device.id),
       );
+      // Another phone may arrive in the same moment, so the name decides (the
+      // Station may add a number to it). Any other new device counts only once
+      // this request is gone.
+      const added =
+        arrived.find((device) => device.name.startsWith(addingName.current)) ??
+        (adding || arrived.length > 1 ? undefined : arrived[0]);
       if (added) {
         expectDeviceUntil.current = 0;
         setAddedDeviceId(added.id);
@@ -3333,6 +3364,22 @@ export function HostDevicePairingPanel({
 
   // The access choice and address field: the whole form outside the quick
   // flow, and "Use another address" under a reachability diagnosis.
+  const showsSetupSteps =
+    noHttpsRoute &&
+    reachability !== null &&
+    (reachability.code !== 'reachable' || stranded !== null);
+  // The best address is taken by itself; another one is a choice for the few
+  // who need it, so it waits in More options once there is a code.
+  const routeChoice = routes !== null && routes.length > 1 && (
+    <div className="pairing-quick__routes">
+      <PairingRouteChooser
+        routes={routes}
+        selected={offer?.endpoint ?? (creating ? endpoint : undefined)}
+        disabled={creating || reconnecting}
+        onSelect={(route) => void selectRoute(route)}
+      />
+    </div>
+  );
   const manualPairingForm = (
     <>
       {!quickPair && (
@@ -3449,7 +3496,8 @@ export function HostDevicePairingPanel({
         type="button"
         onClick={() => void createOffer(endpoint, { check: true })}
         disabled={creating || reconnecting}
-        style={primaryBtnStyle}
+        // Beside the setup steps, theirs is the main action.
+        style={showsSetupSteps ? secondaryBtnStyle : primaryBtnStyle}
       >
         {checkingEndpoint ? 'Checking the address…' : 'Create pairing code'}
       </button>
@@ -3598,6 +3646,9 @@ export function HostDevicePairingPanel({
                   disabled={
                     requestActionIds.has(request.requestId) ||
                     accountBindingRequests.has(request.requestId)
+                  }
+                  managesDevices={
+                    ownerDeviceStanding && !request.accountCandidate
                   }
                   allowLimit={
                     !request.requireAccountBinding &&
@@ -4122,32 +4173,31 @@ export function HostDevicePairingPanel({
         <div className="pairing-quick">
           {/* A choice only when there is one to make; a single route is
               shown as its address under the code instead. */}
-          {routes !== null && routes.length > 1 && (
-            <div className="pairing-quick__routes">
-              <PairingRouteChooser
-                routes={routes}
-                selected={offer?.endpoint ?? (creating ? endpoint : undefined)}
-                disabled={creating || reconnecting}
-                onSelect={(route) => void selectRoute(route)}
-              />
-            </div>
-          )}
-          <div className="pairing-quick__code">
+          {!offer && routeChoice}
+          <div
+            className={
+              offer
+                ? 'pairing-quick__code pairing-quick__code--open'
+                : 'pairing-quick__code'
+            }
+          >
             {offer && offer.expiresAt > now ? (
               <AddPhoneCode
                 scan={
                   qrTarget === 'app' ? (
                     <p data-testid="pairing-qr-opens">
-                      Scan this with your phone’s camera. It opens{' '}
-                      <strong>{phoneAppName}</strong>.{' '}
-                      <button
-                        type="button"
-                        className="pairing-link-btn"
-                        onClick={changePhoneApp}
-                        aria-label="Change which app the QR code opens"
-                      >
-                        Change
-                      </button>
+                      Scan this with your phone’s camera.{' '}
+                      <span className="add-phone__opens">
+                        Opens {phoneAppName} ·{' '}
+                        <button
+                          type="button"
+                          className="pairing-link-btn"
+                          onClick={changePhoneApp}
+                          aria-label="Change which app the QR code opens"
+                        >
+                          Change
+                        </button>
+                      </span>
                     </p>
                   ) : (
                     <p>
@@ -4166,7 +4216,7 @@ export function HostDevicePairingPanel({
                 }
                 address={offer.endpoint}
                 code={offer.manualCode}
-                waiting={`Waiting for your phone · ${requestExpiryLabel(offer.expiresAt, now)}`}
+                waiting={`Waiting for your phone · ${timeLeft(offer.expiresAt, now)}`}
                 powers={
                   <DevicePowers
                     sentence={powersOf(offer.scope, ownerDeviceStanding)}
@@ -4208,6 +4258,7 @@ export function HostDevicePairingPanel({
             <details className="pairing-quick__more" ref={moreOptionsRef}>
               <summary>More options</summary>
               <div className="pairing-quick__more-body">
+                {routeChoice}
                 <div className="pairing-quick__actions">
                   {pairingLink && offer.expiresAt > now && (
                     <CopyCommandButton
@@ -4339,9 +4390,7 @@ export function HostDevicePairingPanel({
           )}
         </div>
       ) : !offer ? (
-        noHttpsRoute &&
-        reachability &&
-        (reachability.code !== 'reachable' || stranded) ? (
+        showsSetupSteps && reachability ? (
           <>
             <StationReachabilityFix
               reachability={reachability}
@@ -4619,6 +4668,14 @@ export function HostDevicePairingPanel({
         </small>
       )}
       {/* The last two steps have their own way out. */}
+      {elsewhereRequests.length > 0 && (
+        <p className="add-phone__quiet" style={{ margin: 0 }}>
+          {elsewhereRequests.length === 1
+            ? `${elsewhereRequests[0]!.deviceName} is asking too.`
+            : `${elsewhereRequests.length} more devices are asking too.`}{' '}
+          Answer at the top of Your devices.
+        </p>
+      )}
       {!(quickPair && (addedDevice || addingRequest)) && (
         <button
           type="button"
@@ -4632,7 +4689,7 @@ export function HostDevicePairingPanel({
           }}
           style={secondaryBtnStyle}
         >
-          Done
+          {quickPair && !focusRequestId && !decisionMessage ? 'Cancel' : 'Done'}
         </button>
       )}
     </div>

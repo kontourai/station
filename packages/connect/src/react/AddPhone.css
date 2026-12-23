@@ -55,8 +55,8 @@
 .add-phone__powers {
   justify-self: stretch;
   padding: var(--k-space-3, 12px) var(--k-space-4, 16px);
-  border-radius: var(--k-radius-control, 8px);
-  background: var(--st-sunken, rgba(128, 128, 128, 0.12));
+  border: 1px solid var(--k-line, #333);
+  border-radius: var(--k-radius-md, 10px);
   text-align: start;
 }
 .add-phone__pair {
@@ -65,9 +65,21 @@
   grid-auto-flow: column;
   gap: var(--k-space-2, 8px);
 }
-.add-phone p.add-phone__error {
-  min-height: 1.5em;
+.add-phone p.add-phone__help {
+  margin-top: calc(var(--k-space-2, 8px) * -1);
+  color: var(--k-text-muted, #999);
+}
+.add-phone .add-phone__error {
   color: var(--status-error, #e66);
+}
+.add-phone__opens {
+  display: block;
+  color: var(--k-text-muted, #999);
+}
+.add-phone__connected {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3, 12px);
 }
 .add-phone__name {
   display: grid;
@@ -76,12 +88,12 @@
 .add-phone__tick {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--k-radius-control, 8px);
-  background: var(--st-sunken, rgba(128, 128, 128, 0.12));
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--k-line, #333);
+  border-radius: 50%;
   color: var(--k-positive, #1fb35c);
-  font-size: var(--k-text-xl, 1.25rem);
   font-weight: 700;
 }
 .add-phone__steps ol,
@@ -136,6 +148,18 @@
 .device-access-choice label {
   align-items: flex-start;
   cursor: pointer;
+}
+/* On a wide page the choice keeps a readable width. */
+.device-access-choice {
+  width: 100%;
+  max-width: 34rem;
+}
+.device-access-choice input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--accent-primary, #3b82f6);
 }
 .device-access-choice label > span {
   display: grid;

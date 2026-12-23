@@ -148,6 +148,11 @@
   vertical-align: middle;
 }
 
+/* As tall with its buttons as without: opening Change moves no row. */
+.station-devices__table td {
+  height: 69px;
+}
+
 .station-devices__table th {
   white-space: nowrap;
   color: var(--k-text-muted);
@@ -167,6 +172,11 @@
   border-bottom: 0;
 }
 
+.station-devices__editor-row td,
+.station-devices__problem-row td {
+  height: auto;
+}
+
 .station-devices__editor-row td {
   background: var(--k-panel-raised);
 }
@@ -177,12 +187,29 @@
 
 .station-device-actions {
   display: flex;
+  align-items: center;
   gap: var(--k-space-2);
   justify-content: flex-end;
 }
 
-.station-device-card .station-device-actions {
-  flex-wrap: wrap;
+/* The menu's own width, where a row has none. */
+.station-device-actions__none {
+  flex: none;
+  width: 32px;
+}
+
+.station-device-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+  /* The menu's height, kept while it is away. */
+  min-height: 44px;
+}
+
+.station-device-card__head > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .station-device-actions .button {
@@ -220,20 +247,18 @@
 }
 
 .station-device-card__facts div {
-  display: flex;
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
   align-items: baseline;
-  justify-content: space-between;
   gap: var(--k-space-3);
 }
 
 .station-device-card__facts dt {
-  flex: none;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
 
 .station-device-card__facts dd {
-  text-align: end;
   overflow-wrap: anywhere;
   margin: 0;
 }

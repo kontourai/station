@@ -389,6 +389,7 @@ function DeviceEntry({
   now,
   mobile,
   columns,
+  menuColumn,
   thisDevice,
   editing,
   nameDraft,
@@ -411,6 +412,8 @@ function DeviceEntry({
   now: number;
   mobile: boolean;
   columns: number;
+  /** Some row here has a menu, so Change and Remove line up in every row. */
+  menuColumn: boolean;
   thisDevice: boolean;
   editing: AccessDraft | null;
   nameDraft: string | null;
@@ -552,6 +555,9 @@ function DeviceEntry({
           </Button>
         </>
       )}
+      {!mobile && !mayRename && menuColumn && (
+        <span className="station-device-actions__none" />
+      )}
       {(mobile || mayRename) && (
         <ActionOverflowMenu
           triggerRef={menuTrigger}
@@ -635,7 +641,10 @@ function DeviceEntry({
   if (mobile)
     return (
       <li className="station-device-card">
-        {nameCell}
+        <div className="station-device-card__head">
+          {nameCell}
+          {actions}
+        </div>
         <dl className="station-device-card__facts">
           {showPerson && person ? (
             <div>
@@ -662,7 +671,6 @@ function DeviceEntry({
           <p className="station-devices__note">{capNote}</p>
         ) : null}
         {problemNote}
-        {actions}
         {editor}
       </li>
     );
@@ -949,6 +957,7 @@ function DeviceInventory({
         now={now}
         mobile={cards}
         columns={columns}
+        menuColumn={devices.some((other) => other.viewerCanRename === true)}
         thisDevice={device.id === thisDeviceId}
         editing={editing?.id === device.id ? editing : null}
         onChoose={setEditing}

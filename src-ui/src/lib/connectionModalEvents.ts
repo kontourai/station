@@ -8,6 +8,13 @@ export const CONNECTION_SETUP_RETURN_EVENT = 'station:connection-setup-return';
 
 export const OPEN_CONNECTIONS_MODAL_EVENT = 'station:open-connections-modal';
 
+/**
+ * The dialog closed. It reads through its own client, so a page that lists
+ * what may have changed in it reads again now instead of at its next interval.
+ */
+export const CONNECTIONS_MODAL_CLOSED_EVENT =
+  'station:connections-modal-closed';
+
 export type OpenConnectionsModalDetail = {
   /**
    * - `list` — the connection list (the default).

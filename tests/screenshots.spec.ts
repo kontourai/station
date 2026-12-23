@@ -9966,9 +9966,10 @@ function pairingManagerScreens(): Screen[] {
               'dialog',
               account ? { name: 'Review access request' } : {},
             );
-            const requests = dialog.getByRole('region', {
-              name: 'Device access requests',
-            });
+            // A device being added takes the code's place in the dialog.
+            const requests = account
+              ? dialog.getByRole('region', { name: 'Device access requests' })
+              : dialog;
             await expect(
               requests.getByText(name, { exact: true }),
             ).toBeVisible();
@@ -9990,12 +9991,12 @@ function pairingManagerScreens(): Screen[] {
               return;
             }
             const field = requests.getByRole('textbox', {
-              name: 'Number shown on the device',
+              name: `Type the number ${name} shows.`,
             });
             await expect(field).toBeVisible();
             if (state === 'inline') return;
             await field.fill('482914');
-            await requests.getByRole('button', { name: 'Approve' }).click();
+            await requests.getByRole('button', { name: 'Connect' }).click();
             const alert = dialog.getByRole('alert').filter({
               hasText:
                 state === 'mismatch'

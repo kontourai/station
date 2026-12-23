@@ -4868,8 +4868,16 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       const field = screen.getByRole('textbox', {
         name: 'Type the number iPhone 15 shows.',
       });
+      expect(document.activeElement).toBe(field);
+      expect(
+        screen.getByText('Six digits, on the phone’s own screen.'),
+      ).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
       expect(rig.decided).toEqual([]);
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Type all six digits.',
+      );
+      expect(screen.queryByText(/on the phone’s own screen/)).toBeNull();
       fireEvent.change(field, { target: { value: MATCH_NUMBER } });
       fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
       await act(async () => vi.advanceTimersByTimeAsync(0));
@@ -4907,6 +4915,39 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       expect(
         screen.getByRole('heading', { name: 'Your phone is connected' }),
       ).toBeTruthy();
+    });
+
+    test('stays with its own phone while another one asks and connects', async () => {
+      const rig = quickPairRequest();
+      rig.host.devices = [device()];
+      await open(rig);
+      rig.host.requests = [
+        asking(),
+        asking({
+          requestId: 'request-2',
+          offerId: 'offer-elsewhere',
+          deviceName: 'Pixel 9',
+        }),
+      ];
+      await nextLook();
+      // One number to type, so the other phone's can't be typed here.
+      expect(screen.getAllByRole('textbox')).toHaveLength(1);
+      expect(screen.getByText(/^Pixel 9 is asking too\./)).toBeTruthy();
+      rig.host.devices = [device(), device({ id: 'other', name: 'Pixel 9' })];
+      await nextLook();
+      expect(
+        screen.getByRole('heading', { name: 'Is this your phone?' }),
+      ).toBeTruthy();
+      rig.host.requests = [];
+      rig.host.devices = [
+        ...rig.host.devices,
+        device({ id: 'phone', name: 'iPhone 15 (2)' }),
+      ];
+      await nextLook();
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveProperty(
+        'value',
+        'iPhone 15 (2)',
+      );
     });
 
     test('a device that was already here is never announced as the new phone', async () => {
@@ -5008,7 +5049,7 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       expect(qr.getAttribute('data-payload')).toMatch(link);
       const opens = screen.getByTestId('pairing-qr-opens');
       expect(opens.textContent).toBe(
-        `Scan this with your phone’s camera. It opens ${appName}. Change`,
+        `Scan this with your phone’s camera. Opens ${appName} · Change`,
       );
       const more = screen.getByText('More options').closest('details')!;
       expect(more.open).toBe(false);
@@ -5027,9 +5068,7 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
         target: { value: channel === 'stable' ? 'nightly' : 'stable' },
       });
       expect(screen.getByTestId('pairing-qr-opens').textContent).toContain(
-        channel === 'stable'
-          ? 'It opens Station Nightly.'
-          : 'It opens Station.',
+        channel === 'stable' ? 'Opens Station Nightly ·' : 'Opens Station ·',
       );
     },
   );
@@ -5052,6 +5091,8 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       { endpoint: 'https://kontour.example.ts.net', approval: 'on-request' },
     ]);
     expect(screen.getByText('CODE1')).toBeTruthy();
+    // The code has the space; the other addresses wait in More options.
+    fireEvent.click(screen.getByText('More options'));
     expect(
       (
         screen.getByRole('radio', {
@@ -5134,6 +5175,7 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       />,
     );
     await screen.findByText('CODE1');
+    fireEvent.click(screen.getByText('More options'));
     fireEvent.click(screen.getByRole('radio', { name: /:8443/ }));
     expect(await screen.findByText('CODE2')).toBeTruthy();
     expect(created).toEqual([

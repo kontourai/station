@@ -3534,9 +3534,9 @@ a time, and each follows the last by itself:
    code lasts; and one sentence that says what the phone may do. **Change**
    beside it offers **Only look** or **Work with you**, with **Run commands
    directly** and **Skip approvals** off until ticked. A code carries its
-   access, so a change makes a new code and ends the old one. **Reach this
-   Station through** appears only when there are several HTTPS addresses.
-   **More options** holds **Copy link**, **Copy code**, **Scan with** and the
+   access, so a change makes a new code and ends the old one.
+   **More options** holds **Reach this Station through** when there are
+   several HTTPS addresses, **Copy link**, **Copy code**, **Scan with** and the
    channel's download links. The QR code is a link for one app, and a phone
    with only the other one installed opens nothing: the desktop app starts on
    its own channel, and a browser page on the channel of the Station it is

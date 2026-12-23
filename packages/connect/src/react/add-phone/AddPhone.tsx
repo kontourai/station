@@ -1,5 +1,5 @@
 import type { DevicePairingRequest } from '@kontourai/station-contracts/environment-security';
-import { type ReactNode, type Ref, useId, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useId, useState } from 'react';
 import {
   primaryBtnStyle,
   secondaryBtnStyle,
@@ -120,6 +120,10 @@ export function AddPhoneConfirm({
 }) {
   const id = useId();
   const approved = request.status !== 'pending';
+  // The step came by itself, so the number can be typed at once.
+  useEffect(() => {
+    document.getElementById(id)?.focus();
+  }, [id]);
   return (
     <form
       className="add-phone"
@@ -154,7 +158,7 @@ export function AddPhoneConfirm({
               pattern: '[0-9]*',
               autoComplete: 'off',
               enterKeyHint: 'done',
-              'aria-describedby': error ? `${id}-error` : undefined,
+              'aria-describedby': `${id}-help`,
               'aria-invalid': error ? true : undefined,
               onChange: (event) => onChange(event.currentTarget.value),
               onPaste: (event) => {
@@ -163,9 +167,15 @@ export function AddPhoneConfirm({
               },
             }}
           />
-          {/* Its line is always there, so the message moves nothing. */}
-          <p id={`${id}-error`} role="alert" className="add-phone__error">
-            {error}
+          {/* One line for both, so the message moves nothing. */}
+          <p id={`${id}-help`} className="add-phone__help">
+            {error ? (
+              <span role="alert" className="add-phone__error">
+                {error}
+              </span>
+            ) : (
+              'Six digits, on the phone’s own screen.'
+            )}
           </p>
           {powers}
         </>
@@ -226,10 +236,12 @@ export function AddPhoneConnected({
         void finish();
       }}
     >
-      <span className="add-phone__tick" aria-hidden="true">
-        ✓
-      </span>
-      <h3 role="status">Your phone is connected</h3>
+      <div role="status" className="add-phone__connected">
+        <span className="add-phone__tick" aria-hidden="true">
+          ✓
+        </span>
+        <h3>Your phone is connected</h3>
+      </div>
       {onRename ? (
         <div className="add-phone__name">
           <label htmlFor={id}>Name</label>
