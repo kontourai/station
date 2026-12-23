@@ -2802,27 +2802,27 @@ describe('thread inbox (#3568)', () => {
       { listed: false, expected: { state: 'queued', heldModel: 'opus' } },
       { listed: true, expected: { state: 'refused' } },
       { listed: undefined, expected: { state: 'refused' } },
-    ])('an engine refusal holds it only when the list says so too ($listed)', async ({
-      listed,
-      expected,
-    }) => {
-      let refused = false;
-      leaving = [];
-      const world = boot(
-        path(),
-        ports({
-          modelOffered: async () => (refused ? listed : true),
-          start: async () => {
-            refused = true;
-            throw Object.assign(new Error('not offered'), {
-              code: 'model_not_advertised',
-            });
-          },
-        }),
-      );
-      await held(world, ['a', typed('First.')]);
-      expect(world.inbox.list(THREAD)).toMatchObject([expected]);
-    });
+    ])(
+      'an engine refusal holds it only when the list says so too ($listed)',
+      async ({ listed, expected }) => {
+        let refused = false;
+        leaving = [];
+        const world = boot(
+          path(),
+          ports({
+            modelOffered: async () => (refused ? listed : true),
+            start: async () => {
+              refused = true;
+              throw Object.assign(new Error('not offered'), {
+                code: 'model_not_advertised',
+              });
+            },
+          }),
+        );
+        await held(world, ['a', typed('First.')]);
+        expect(world.inbox.list(THREAD)).toMatchObject([expected]);
+      },
+    );
 
     test('a check that fails sends the message', async () => {
       let reads = 0;

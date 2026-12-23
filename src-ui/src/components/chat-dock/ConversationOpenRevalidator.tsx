@@ -255,9 +255,7 @@ export function ConversationOpenRevalidator({
     // under its other name ("opus" for "claude-opus-5-6").
     const chosen = previous?.requestedModel;
     const offeredByAnotherName =
-      !selected &&
-      Boolean(chosen) &&
-      listNamesModel(models, chosen as string);
+      !selected && Boolean(chosen) && listNamesModel(models, chosen as string);
     const unconfirmedChoice =
       savedChoice &&
       !awaitingCatalog &&

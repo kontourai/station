@@ -13,7 +13,10 @@ describe('createOfferedModels', () => {
     const readCatalogs = vi.fn(async () => new Map([['claude', catalog]]));
     return {
       readCatalogs,
-      offered: createOfferedModels({ readCatalogs: readCatalogs as never, now }),
+      offered: createOfferedModels({
+        readCatalogs: readCatalogs as never,
+        now,
+      }),
     };
   };
 
@@ -31,7 +34,10 @@ describe('createOfferedModels', () => {
     ['no such connection', undefined],
     ['an unread list', { source: 'none', models: [] }],
     ['an older copy', { source: 'cached', models: [model('sonnet')] }],
-    ['a shortened list', { source: 'live', truncated: true, models: [model('sonnet')] }],
+    [
+      'a shortened list',
+      { source: 'live', truncated: true, models: [model('sonnet')] },
+    ],
     ['an empty list', { source: 'live', models: [] }],
   ])('says nothing about %s', async (_name, catalog) => {
     await expect(reader(catalog).offered('claude', 'opus')).resolves.toBe(

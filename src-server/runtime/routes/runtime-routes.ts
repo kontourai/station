@@ -1070,6 +1070,7 @@ import {
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import { memoryContinuationForInbox } from '../../services/orchestration/memory-exhaustion-continuation.js';
+import { createOfferedModels } from '../../services/orchestration/offered-models.js';
 import { readOrbitReceipt } from '../../services/orchestration/orbit-receipt.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
@@ -1106,7 +1107,6 @@ import {
 } from '../../services/orchestration/task-question-wake.js';
 import { TaskReviewLeadReader } from '../../services/orchestration/task-review-lead.js';
 import { TaskReviewSend } from '../../services/orchestration/task-review-send.js';
-import { createOfferedModels } from '../../services/orchestration/offered-models.js';
 import { ThreadInboxDelivery } from '../../services/orchestration/thread-inbox.js';
 import { resolveWorkspaceIdentity } from '../../services/orchestration/workspace-identity.js';
 import { pairedStationImportCaller } from '../../services/peers/peer-conversation-handoff.js';

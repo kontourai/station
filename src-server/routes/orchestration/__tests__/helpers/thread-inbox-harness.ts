@@ -699,9 +699,7 @@ export function createInboxHarness() {
         ...(options.placementRefusal
           ? { placementRefusal: options.placementRefusal }
           : {}),
-        ...(options.modelOffered
-          ? { modelOffered: options.modelOffered }
-          : {}),
+        ...(options.modelOffered ? { modelOffered: options.modelOffered } : {}),
         retryDelaysMs: [20, 50, 100],
         ...(options.placementDeadlineMs
           ? { placementDeadlineMs: options.placementDeadlineMs }

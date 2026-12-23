@@ -26,9 +26,7 @@ export function createOfferedModels({
   ): Promise<ReadonlyMap<string, EngineCatalog | undefined>>;
   now?: () => number;
 }) {
-  let latest:
-    | { at: number; read: ReturnType<typeof readCatalogs> }
-    | undefined;
+  let latest: { at: number; read: ReturnType<typeof readCatalogs> } | undefined;
   return async (
     connectionId: string,
     model: string,

@@ -1512,9 +1512,7 @@ describe('POST /chat whenBusy queue (#3568)', () => {
     };
     world.adapter.holdTurns = false;
     world.adapter.complete();
-    await eventually(() =>
-      expect(inbox.heldModel(CONVERSATION)).toBe('opus'),
-    );
+    await eventually(() => expect(inbox.heldModel(CONVERSATION)).toBe('opus'));
     // The refused Session's end reaches the store just after the refusal.
     const refusedSession = world.adapter.starts.at(-1)!.threadId;
     await eventually(() =>
@@ -1525,7 +1523,12 @@ describe('POST /chat whenBusy queue (#3568)', () => {
     expect(world.prompts()).toEqual(['read the file']);
     expect(
       world.inbox.chooseQueuedModel(
-        { conversationId: CONVERSATION, key: 'gone', held: 'opus', model: 'haiku' },
+        {
+          conversationId: CONVERSATION,
+          key: 'gone',
+          held: 'opus',
+          model: 'haiku',
+        },
         OWNER,
       ),
     ).toBe(true);

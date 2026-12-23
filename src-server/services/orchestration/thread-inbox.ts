@@ -1018,7 +1018,9 @@ export function createSqliteThreadInboxStore(
         if (seen.has(entry.inboxId) || reservedInbox(entry.inboxId)) continue;
         seen.add(entry.inboxId);
         const model = heldModelOf(
-          inboxHead(run({ type: 'inbox.list', inboxId: entry.inboxId }).entries),
+          inboxHead(
+            run({ type: 'inbox.list', inboxId: entry.inboxId }).entries,
+          ),
         );
         if (model) held.set(entry.inboxId, model);
       }
@@ -2616,8 +2618,9 @@ export class ThreadInboxDelivery {
    * changed meanwhile is left alone.
    */
   private async noteOfferedModel(inbox: string, key: string): Promise<void> {
-    const model = decodePayload(this.ports.store.read(inbox, key)?.payload ?? '')
-      ?.model?.override;
+    const model = decodePayload(
+      this.ports.store.read(inbox, key)?.payload ?? '',
+    )?.model?.override;
     if (!model || !(await this.modelOffered(inbox, model)) || this.stopped)
       return;
     const entry = this.ports.store.read(inbox, key);
@@ -2628,7 +2631,11 @@ export class ThreadInboxDelivery {
       payload?.authoredBy === 'person' &&
       payload.model?.override === model
     )
-      this.ports.store.edit(entry, { ...payload, offeredModel: model }, this.now());
+      this.ports.store.edit(
+        entry,
+        { ...payload, offeredModel: model },
+        this.now(),
+      );
   }
 
   /** Hold a queued entry on the model it names; false when it changed. */

@@ -17929,9 +17929,7 @@ export class OrchestrationService {
   ): AcpApprovalControl | undefined {
     if (provider !== 'acp') return undefined;
     const started = connectionId ?? this.sessionEngineConnectionId(threadId);
-    return started
-      ? this.options.acpApprovalControl?.(started)
-      : undefined;
+    return started ? this.options.acpApprovalControl?.(started) : undefined;
   }
 
   private threadProviderForPosture(threadId: string): EngineId | undefined {
