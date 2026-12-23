@@ -82,6 +82,21 @@ for (const width of [390, 1440])
           ),
         ).toBe(0);
 
+      // The pointer does not repaint the buttons on the tint.
+      for (const name of ['Try again', 'Dismiss']) {
+        const button = page.getByRole('button', { name });
+        const paint = () =>
+          button.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return [style.color, style.backgroundColor, style.borderTopColor];
+          });
+        await page.mouse.move(0, 0);
+        const resting = await paint();
+        await button.hover();
+        await page.waitForTimeout(300);
+        expect(await paint(), name).toEqual(resting);
+      }
+
       // The same failure again is seen and read out, without moving either.
       await page.getByRole('button', { name: 'Try again' }).click();
       await expect
