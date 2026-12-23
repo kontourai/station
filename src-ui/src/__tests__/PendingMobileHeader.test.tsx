@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
+import { dockChromeActions } from '../components/chat-dock/dockChromeActions';
 import { PendingMobileHeader } from '../components/chat-dock/PendingMobileHeader';
 
 const agent = { name: 'Claude Code', slug: 'claude' };
@@ -50,11 +51,32 @@ test('keeps room for the controls the bar will bring', () => {
     unmount();
     return width;
   };
-  const extentToggle = { maximized: false, onToggle: vi.fn() };
-  const three = 'calc(3 * var(--touch-target-min))';
-  const two = 'calc(2 * var(--touch-target-min))';
-  expect(room({ dockToggle: open, extentToggle })).toBe(three);
-  expect(room({ dockToggle: open })).toBe(two);
-  // The New chat composer is already open, so the bar does not offer it.
-  expect(room({ dockToggle: open, extentToggle, draftOpen: true })).toBe(two);
+  for (const collapsed of [false, true])
+    for (const extentToggle of [
+      null,
+      { maximized: false, onToggle: vi.fn() },
+      { maximized: true, onToggle: vi.fn() },
+    ])
+      for (const showing of ['inbox', 'start', 'chat', 'none'] as const) {
+        // A collapsed bar without a chat draws nothing but its own label.
+        if (collapsed && (showing === 'inbox' || showing === 'none')) continue;
+        const { order } = dockChromeActions({
+          dock: collapsed ? 'collapsed' : 'open',
+          showing,
+          maximized: Boolean(extentToggle?.maximized),
+          canMaximize: Boolean(extentToggle),
+          phone: true,
+          menuHasRows: true,
+        });
+        expect(
+          room({
+            dockToggle: { ...open, state: collapsed ? 'collapsed' : 'open' },
+            extentToggle,
+            inboxActive: showing === 'inbox',
+            draftOpen: showing === 'start',
+            hasConversation: showing !== 'none',
+          }),
+          JSON.stringify({ collapsed, showing, extentToggle }),
+        ).toBe(`calc(${order.length} * var(--touch-target-min))`);
+      }
 });
