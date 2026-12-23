@@ -1558,7 +1558,10 @@ export function activeChatHasWork(chat: {
   conversationId?: string;
   unsentMessages?: unknown[];
   messages?: unknown[];
+  replay?: unknown;
 }): boolean {
+  // A replay plays back a chat that is listed itself; nobody put anything in.
+  if (chat.replay) return false;
   return isDurableActiveChat(chat) || Boolean(chat.messages?.length);
 }
 

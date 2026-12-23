@@ -120,6 +120,23 @@ describe('what counts as an open chat', () => {
     expect(survivesReloadCount()).toBe(1);
   });
 
+  test('a replay of a chat is open in the dock, and never work on Home', () => {
+    activeChatsStore.initChat('replay:1', {
+      agentSlug: 'claude',
+      agentName: 'Claude Code',
+      title: 'Event replay · Trim the bundle',
+      orchestrationSessionStarted: true,
+      replay: { sourceThreadId: 'thread-1', tapeEventCount: 12 },
+    });
+    activeChatsStore.updateChat('replay:1', {
+      messages: [{ role: 'user', content: 'Trim the bundle' }],
+    });
+
+    expect(workChatCount()).toBe(0);
+    expect(survivesReloadCount()).toBe(0);
+    expect(openChatCount()).toBe(1);
+  });
+
   // #1582 review (L2): work is a SUPERSET of durability, not the same set, and
   // the difference is a real state rather than slack. A first turn appends the
   // user's message optimistically (`useActiveChatSessions.helpers.ts`) before
