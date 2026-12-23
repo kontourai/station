@@ -47,6 +47,7 @@ import {
   useRecordInboxDecision,
 } from '../../hooks/useRecordInboxDecision';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { keepFocusAfterRemoval } from '../../lib/focusAfterRemoval';
 import {
   afterInitialStartup,
   initialStartupIsActive,

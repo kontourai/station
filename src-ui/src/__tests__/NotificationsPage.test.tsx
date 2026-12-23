@@ -2466,6 +2466,25 @@ test('work a restart cut off is named, and offers Continue and Mark done', async
   ).toBeNull();
 });
 
+test('a request answered from the keyboard hands focus to the next one', async () => {
+  attention.items = [approval('one'), approval('two')];
+  const view = mount();
+  const row = (name: string) =>
+    screen
+      .getByText(name)
+      .closest<HTMLElement>('[data-testid="attention-item"]')!;
+  const control = (name: string) =>
+    row(name).querySelector<HTMLElement>('button:not(:disabled), a[href]')!;
+  control('Build approval one').focus();
+  expect(row('Build approval one').contains(document.activeElement)).toBe(true);
+  attention = { items: [approval('two')], pendingCount: 1 };
+  view.refresh();
+  expect(screen.queryByText('Build approval one')).toBeNull();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(control('Build approval two')),
+  );
+});
+
 test('Mark done by keyboard moves on to the next row, and is not echoed as a message', async () => {
   notifications = [
     stored({ id: 'first', title: 'First report' }),
