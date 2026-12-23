@@ -1000,15 +1000,15 @@ export const MUTATIONS = [
     id: 'telemetry-decline-pending-full',
     test: 'src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx',
     failure:
-      'declining pending Full through the real dialog and routes persists Off before acknowledgement and never sends',
+      'declining initial full saves Off without a Full acknowledgement and survives Settings restart',
     files: [
       {
-        path: 'src-ui/src/components/UsageTelemetryDisclosure.tsx',
+        path: 'src-ui/src/components/UsageSharingPrompt.tsx',
         change: (source) =>
           exactReplace(
             source,
-            '    updateProtected.mutate(\n',
-            '    if (!next) { acknowledgeProtected.mutate(data.inventoryRevision); return; }\n    updateProtected.mutate(\n',
+            "\n      await write('/config/app?telemetryConfirmation=onboarding', 'PUT', {",
+            "\n      if (next === 'off') return { ...target, dnt, noticeSaved: true };\n      await write('/config/app?telemetryConfirmation=onboarding', 'PUT', {",
           ),
       },
     ],

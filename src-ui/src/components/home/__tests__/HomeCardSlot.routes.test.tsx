@@ -621,6 +621,9 @@ test.each([
     try {
       const card = await screen.findByTestId('usage-sharing-card');
       expect(lede(card)).toBe(expected);
+      expect(
+        within(card).getByText('Additional destination: receiver.test'),
+      ).toBeTruthy();
       // Under Do Not Track the lede says it, so there is no second callout.
       if (options && 'doNotTrack' in options)
         expect(

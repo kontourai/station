@@ -1331,7 +1331,12 @@ describe('isolated local Blueprint execution', () => {
   const local = { agentId: 'reviewer', modelId: 'local:small' };
   function engine(onSend?: () => Promise<void>) {
     const turns: string[] = [];
-    const state = { digest: 'a'.repeat(64), current: true, fail: false };
+    const state = {
+      digest: 'a'.repeat(64),
+      current: true,
+      fail: false,
+      held: false,
+    };
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
       expect(init.redirect).toBe('error');
       expect(init.credentials).toBe('omit');
@@ -1382,6 +1387,9 @@ describe('isolated local Blueprint execution', () => {
           execution: { modelConnectionId: 'local' },
         }),
         isPluginOwnedAgent: () => false,
+        assertMayWork: () => {
+          if (state.held) throw new Error('This agent is suspended.');
+        },
       },
       providers: {
         listProviderConnections: () => [
@@ -1408,6 +1416,18 @@ describe('isolated local Blueprint execution', () => {
     });
     return { turns, state, resolveAgent };
   }
+  test('#6397: a suspended Agent is not offered, and suspending it ends an answer already under way', async () => {
+    const { state, resolveAgent } = engine();
+    const choose = () => resolveAgent('widget', local);
+    const running = await choose();
+    expect(running?.current()).toBe(true);
+    state.held = true;
+    // The local model call asks this before and while it answers.
+    expect(running?.current()).toBe(false);
+    expect(await choose()).toBeUndefined();
+    state.held = false;
+    expect((await choose())?.current()).toBe(true);
+  });
   test('runs the checked-in Blueprint with a saved Project agent and connection and stops at the human decision', async () => {
     const { repo, base, head } = stationExample();
     const { turns } = engine();
