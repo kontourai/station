@@ -1,0 +1,7 @@
+{
+  "revision": "28d22986848190f7a30600861c2093528c116373",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Scoped review, not a full reread. RoomConversation.tsx now also keeps the newest message in view when the message list gets shorter. This page only says the room on the computer shows a message sent from the phone, which is still true.","inputs":["docs/user/getting-started.md","src-ui/src/components/room/RoomConversation.tsx"]}
+  ]
+}

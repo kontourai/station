@@ -1,0 +1,53 @@
+import { useRegistryLayoutActionMutation } from '@kontourai/station-sdk';
+import { useState } from 'react';
+import { Button } from '../components/Button';
+import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
+import { AttachedNotice } from '../components/state/AttachedNotice';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../utils/stationFailure';
+import './TurnOnLayout.css';
+
+/**
+ * Turns a layout on again from a pane it switched off: Browse layouts' Enable.
+ * The pane comes back by itself when Station announces the change.
+ */
+export function TurnOnLayout({
+  layout,
+}: {
+  layout: { id: string; name: string };
+}) {
+  const action = useRegistryLayoutActionMutation();
+  const [tries, setTries] = useState(0);
+  return (
+    <div className="turn-on-layout">
+      <ResponsiveSurfaceActions>
+        <Button
+          pending={action.isPending}
+          onClick={() => {
+            setTries((count) => (action.error ? count + 1 : 1));
+            action.mutate({ id: layout.id, action: 'enable' });
+          }}
+        >
+          Turn on {layout.name}
+        </Button>
+      </ResponsiveSurfaceActions>
+      <AttachedNotice
+        place="over"
+        notice={
+          action.error
+            ? {
+                tone: 'warning',
+                text: describeFailedAction(
+                  `${layout.name} wasn’t turned on.`,
+                  describeStationFailure(action.error),
+                ),
+                attempt: tries,
+              }
+            : null
+        }
+      />
+    </div>
+  );
+}

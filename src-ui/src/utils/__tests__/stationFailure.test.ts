@@ -187,6 +187,18 @@ describe('Station authority failure translation', () => {
     });
   });
 
+  it('says the disk is full, and what to do about it', () => {
+    expect(
+      describeStationFailure(
+        new StationHttpError(507, 'raw diagnostic', { code: 'storage_full' }),
+      ),
+    ).toMatchObject({
+      title: 'Not saved',
+      body: "Station couldn't save: the disk is full. Free some space, then try again.",
+      retryable: true,
+    });
+  });
+
   it.each(['host', 'direct'] as const)(
     'translates %s authentication and authorization without provider repair guesses',
     (route) => {
