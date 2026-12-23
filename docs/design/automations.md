@@ -38,6 +38,8 @@ Status: **proposal.** It extends the existing
 event sources feed rules, rules start actions, and episodes and grants bound
 what an action may do.
 
+<a id="observe-only-github-preview"></a>
+
 ## Observing GitHub
 
 A personal Station observes each enabled source; hosted mode does not offer

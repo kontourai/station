@@ -1215,8 +1215,8 @@ runs. Only these rules accept an `episode`. With a `github-poll` source and
 [new item triggers](../design/automations.md#new-issues-and-pull-requests),
 you can also propose `github.issue.opened` or `github.pull_request.opened`.
 Include `issue.author_association` or `pull_request.author_association`,
-respectively, in `match.where`. Station checks the preview again when the
-person confirms. The card names the event separately from your conditions.
+respectively, in `match.where`. An older Station checks its new item preview
+again when the person confirms. The card names the event separately from your conditions.
 
 Station answers with the proposal's id and the description the person will
 see. The person confirms or declines it on a card in this chat; nothing is
