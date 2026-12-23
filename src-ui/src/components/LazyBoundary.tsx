@@ -11,10 +11,11 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { useOwnFailure } from '../hooks/useOwnFailure';
 import { ActionOverflowMenu } from './ActionOverflowMenu';
 import { Button } from './Button';
 import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
-import { WarningGlyph } from './icons/Glyph';
+import { CloseGlyph, WarningGlyph } from './icons/Glyph';
 import { ErrorState } from './state/ErrorState';
 import './LazyBoundary.css';
 
@@ -181,12 +182,19 @@ function reloadStation() {
 
 export function LazyBoundaryError({
   onRetry,
+  onClose,
   surface,
 }: {
   onRetry: () => void;
+  /** For a message that floats over the page. */
+  onClose?: () => void;
   surface?: LazySurface;
 }) {
   const placement = useContext(LazyBoundaryPlacementContext);
+  // The sidebar's parts load by themselves, so nobody is waiting on one.
+  const quiet = placement !== 'page';
+  const own = useOwnFailure(quiet);
+  if (quiet && !own) return null;
   const thing = surface?.label ?? 'this part of Station';
   if (placement === 'rail') {
     return (
@@ -249,8 +257,18 @@ export function LazyBoundaryError({
         Retry
       </button>
       <button type="button" onClick={reloadStation}>
-        Reload
+        Reload Station
       </button>
+      {onClose && (
+        <button
+          type="button"
+          className="lazy-boundary__close"
+          aria-label="Close"
+          onClick={onClose}
+        >
+          <CloseGlyph />
+        </button>
+      )}
     </div>
   );
 }

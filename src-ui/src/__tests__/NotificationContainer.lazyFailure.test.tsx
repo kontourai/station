@@ -3,8 +3,9 @@
  */
 
 import { resolve } from 'node:path';
-import { chromium } from '@playwright/test';
+import { chromium, type Locator } from '@playwright/test';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -82,13 +83,14 @@ vi.mock('../contexts/NavigationContext', () => {
 });
 
 import { Button } from '../components/Button';
+import { failedLazyBoundaries } from '../components/LazyBoundary';
 import { LazyNotificationContainer } from '../components/notifications/LazyNotificationContainer';
 import { PageCallout } from '../components/PageCallout';
-
 import {
   claimApprovalThreads,
   OPEN_APPROVAL_QUEUE_EVENT,
 } from '../components/status/approvalReveal';
+import { publishStationReachability } from '../hooks/useOwnFailure';
 
 afterEach(() => {
   cleanup();
@@ -156,6 +158,26 @@ describe('a failed load of the toast stack', () => {
       cleanup();
       notifications[0] = original;
       release();
+    }
+  });
+
+  test('stays quiet through an outage, and Close puts the message away until the queue is asked for', async () => {
+    act(() => publishStationReachability(false));
+    const view = render(<LazyNotificationContainer />);
+    try {
+      await waitFor(() => expect(failedLazyBoundaries.size).toBe(1));
+      expect(screen.queryByRole('alert')).toBeNull();
+      act(() => publishStationReachability(true));
+      await screen.findByRole('alert');
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      act(() => {
+        window.dispatchEvent(new Event(OPEN_APPROVAL_QUEUE_EVENT));
+      });
+      expect(await screen.findByRole('alert')).toBeTruthy();
+    } finally {
+      act(() => publishStationReachability(true));
+      view.unmount();
     }
   });
 
@@ -237,7 +259,8 @@ describe.skipIf(!chromiumAvailable)(
           const top = await save.evaluate(
             (el) => el.getBoundingClientRect().top,
           );
-          expect(top).toBeGreaterThanOrEqual(bottom);
+          // It stands over the page and does not move it.
+          expect(top).toBeLessThan(bottom);
           if (width === 390) {
             const workspace = page.locator('main');
             await workspace.evaluate((el) => el.setAttribute('inert', ''));
@@ -246,6 +269,10 @@ describe.skipIf(!chromiumAvailable)(
             ).toBe(false);
             await workspace.evaluate((el) => el.removeAttribute('inert'));
           }
+          const press = async (control: Locator) => {
+            if (width === 390) await control.tap({ timeout: 3000 });
+            else await control.click({ timeout: 3000 });
+          };
           for (const control of [
             save.getByRole('button', { name: 'Retry' }),
             page.getByRole('searchbox'),
@@ -255,9 +282,12 @@ describe.skipIf(!chromiumAvailable)(
             expect(
               await control.evaluate((el) => el.matches(':focus-visible')),
             ).toBe(true);
-            if (width === 390) await control.tap({ timeout: 3000 });
-            else await control.click({ timeout: 3000 });
           }
+          await press(notices.getByRole('button', { name: 'Retry' }));
+          await press(notices.getByRole('button', { name: 'Close' }));
+          // The markup is static here, so take away what Close takes away.
+          await notices.evaluate((el) => el.remove());
+          await press(save.getByRole('button', { name: 'Retry' }));
         } finally {
           await page.close();
         }
@@ -313,6 +343,8 @@ describe.skipIf(!chromiumAvailable)(
           };
           await activate('More');
           await activate('Retry');
+          await activate('Close');
+          await alert.evaluate((el) => el.remove());
           await page.locator('.chat-dock').evaluate((el) => el.remove());
           await activate('Settings');
         } finally {
@@ -321,7 +353,7 @@ describe.skipIf(!chromiumAvailable)(
       },
     );
 
-    test('leaves an unframed workspace at full height and clears a page header when one opens', async () => {
+    test('stands over a page, framed or not, without moving it', async () => {
       const view = render(<LazyNotificationContainer />);
       await screen.findByRole('alert');
       const row = view.container.innerHTML;
@@ -370,12 +402,15 @@ describe.skipIf(!chromiumAvailable)(
             '<div class="page-frame__header"><h1>Automation</h1><button>Pause</button></div>';
         });
         const header = page.getByRole('heading', { name: 'Automation' });
-        const bottom = await page
-          .getByRole('alert')
-          .evaluate((el) => el.getBoundingClientRect().bottom);
+        const alert = page.getByRole('alert');
+        const top = () =>
+          header.evaluate((el) => el.getBoundingClientRect().top);
+        const withNotice = await top();
         expect(
-          await header.evaluate((el) => el.getBoundingClientRect().top),
-        ).toBeGreaterThanOrEqual(bottom);
+          await alert.evaluate((el) => getComputedStyle(el).position),
+        ).toBe('fixed');
+        await alert.evaluate((el) => el.remove());
+        expect(await top()).toBe(withNotice);
         await page
           .getByRole('button', { name: 'Pause' })
           .click({ timeout: 3000 });

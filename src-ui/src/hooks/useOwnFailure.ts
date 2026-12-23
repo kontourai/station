@@ -1,0 +1,53 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+
+/**
+ * Whether the Station can be reached, as the app shell last saw it. Published
+ * by `useQueryCacheReconnectSync`, so a small part can ask without a poller or
+ * a provider of its own.
+ */
+let current: { reachable: boolean; recheck?: () => void } = { reachable: true };
+const listeners = new Set<() => void>();
+
+export function publishStationReachability(
+  reachable: boolean,
+  recheck?: () => void,
+) {
+  if (current.reachable === reachable && current.recheck === recheck) return;
+  current = { reachable, recheck };
+  for (const listener of listeners) listener();
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+const read = () => current.reachable;
+
+/** Time for a check to answer, and for a returning Station to serve the part. */
+const SETTLE_MS = 3_000;
+
+/**
+ * Whether a background part should say that it failed. While the Station cannot
+ * be reached, the connection state and the page say so for everything; a part
+ * recovers by itself when it returns. It speaks only once it has stayed failed
+ * with the Station in reach.
+ */
+export function useOwnFailure(failed: boolean): boolean {
+  const reachable = useSyncExternalStore(subscribe, read, read);
+  const [own, setOwn] = useState(false);
+  useEffect(() => {
+    if (!failed || !reachable) {
+      setOwn(false);
+      return;
+    }
+    if (!current.recheck) {
+      setOwn(true);
+      return;
+    }
+    // The failure may be the first sign of an outage.
+    current.recheck();
+    const timer = window.setTimeout(() => setOwn(true), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [failed, reachable]);
+  return own && failed && reachable;
+}

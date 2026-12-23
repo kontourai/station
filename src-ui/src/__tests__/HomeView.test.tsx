@@ -190,6 +190,8 @@ const fixtures = vi.hoisted(() => ({
   tasksRefetch: vi.fn(),
   inventoryRefetch: vi.fn(),
   remoteSessionsError: null as Error | null,
+  /** Other computers set up on this Station. */
+  sshEnvironments: [] as unknown[] | undefined,
   remoteSessionsRefetch: vi.fn(),
   remoteSessionsResult: undefined as
     | {
@@ -273,7 +275,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   // The composer's "Runs on" control reads where this caller may run work;
   // no other Station is listed here, so it stays plain text.
   useSshEnvironmentsQuery: () => ({
-    data: [],
+    data: fixtures.sshEnvironments,
     isSuccess: true,
     isError: false,
   }),
@@ -2197,6 +2199,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     fixtures.chats = {};
     fixtures.continueDecoy = false;
     fixtures.remoteSessionsError = null;
+    fixtures.sshEnvironments = [];
     fixtures.remoteSessionsRefetch.mockClear();
     fixtures.remoteSessionsResult = undefined;
   });
@@ -2352,6 +2355,14 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     async (hasLocalWork) => {
       fixtures.projects = [];
       fixtures.continueDecoy = hasLocalWork;
+      fixtures.sshEnvironments = [
+        {
+          id: 'build-box',
+          name: 'Build box',
+          host: 'build-box',
+          status: 'disconnected',
+        },
+      ];
       if (hasLocalWork) fixtures.sessions = [REMOTE_SESSION];
       fixtures.remoteSessionsError = new StationHttpError(403, undefined, {
         code: 'insufficient_scope',
@@ -2362,7 +2373,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
         screen.getByRole('region', { name: 'Recent work' }),
       );
       expect(recent.getByRole('alert').textContent).toContain(
-        'Ask the Station operator for access to remote work.',
+        "This sign-in can't show work on other computers.",
       );
       expect(recent.queryByText('Nothing here yet')).toBeNull();
       expect(
@@ -2378,6 +2389,21 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
       ).toHaveLength(hasLocalWork ? 0 : 1);
     },
   );
+
+  test.each([
+    ['none is set up', []],
+    ['it is not known yet', undefined],
+  ])('says nothing about other computers when %s', async (_name, computers) => {
+    fixtures.projects = [];
+    fixtures.sshEnvironments = computers;
+    fixtures.remoteSessionsError = new StationHttpError(403);
+    try {
+      await renderHomeView({ continuation: null, onNavigate: vi.fn() });
+      expect(screen.queryByText('Remote work unavailable')).toBeNull();
+    } finally {
+      fixtures.sshEnvironments = [];
+    }
+  });
 
   test('a temporary remote-inventory failure can be hidden until it changes; a refusal cannot', async () => {
     fixtures.projects = [];
@@ -2412,13 +2438,21 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
       ).toBeNull();
       unmount();
 
+      fixtures.sshEnvironments = [
+        {
+          id: 'build-box',
+          name: 'Build box',
+          host: 'build-box',
+          status: 'disconnected',
+        },
+      ];
       fixtures.remoteSessionsError = new StationHttpError(403, undefined, {
         code: 'insufficient_scope',
       });
       render(ui());
       await settleRecentWork();
       expect(screen.getByRole('alert').textContent).toContain(
-        'Ask the Station operator for access to remote work.',
+        "This sign-in can't show work on other computers.",
       );
       expect(screen.queryByRole('button', hide)).toBeNull();
     } finally {

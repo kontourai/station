@@ -7,6 +7,7 @@ import {
   useConversationInventoryQuery,
   useOrchestrationSessionsQuery,
   useRemoteSessionsQuery,
+  useSshEnvironmentsQuery,
   useTasksQuery,
 } from '@kontourai/station-sdk';
 import {
@@ -45,6 +46,7 @@ import {
   dockFoldsToOneRegion,
   useDockSlotDevice,
 } from '../../hooks/useIsMobile';
+import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { pagePresses } from '../../lib/page-presses';
 import {
   isRemoteInventoryUnavailable,
@@ -141,14 +143,26 @@ function useHomeWorkData(): HomeWorkData {
   const remoteSessionsResult = remoteAccessRefused
     ? undefined
     : remoteSessions.data;
+  // A refusal matters only if another computer is set up to be shown.
+  const environments = useSshEnvironmentsQuery({
+    enabled: remoteAccessRefused,
+  });
+  const refusalMatters =
+    environments.isError || Boolean(environments.data?.length);
+  const ownRemoteFailure = useOwnFailure(
+    remoteSessions.isError && !remoteAccessRefused,
+  );
   const remoteReadError =
     remoteSessions.isError &&
+    (remoteAccessRefused ? refusalMatters : ownRemoteFailure) &&
     !(remoteError instanceof StationHttpError && remoteError.status === 404)
       ? {
           description: remoteAccessRefused
             ? remoteError.status === 401
               ? 'Sign in to this Station to see remote work.'
-              : 'Ask the Station operator for access to remote work.'
+              : // The Station's own operator credential is refused too, so this
+                // cannot send the reader to an operator who may be them.
+                "This sign-in can't show work on other computers."
             : undefined,
           retry: remoteAccessRefused
             ? undefined

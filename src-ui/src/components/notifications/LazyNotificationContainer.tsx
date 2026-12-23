@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNotificationHistory } from '../../contexts/ToastContext';
+import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { OPEN_APPROVAL_QUEUE_EVENT } from '../status/approvalReveal';
 import './LazyNotificationContainer.css';
 
@@ -43,6 +44,22 @@ export function LazyNotificationContainer() {
       load={loadNotificationContainer}
       pending={null}
       componentProps={{ openRequest }}
+      unavailable={(onRetry) => (
+        <NotificationsUnavailable key={openRequest} onRetry={onRetry} />
+      )}
+    />
+  );
+}
+
+/** Closed until the next ask for the queue, which brings a new `key`. */
+function NotificationsUnavailable({ onRetry }: { onRetry: () => void }) {
+  const [closed, setClosed] = useState(false);
+  const own = useOwnFailure(true);
+  if (closed || !own) return null;
+  return (
+    <LazyBoundaryError
+      onRetry={onRetry}
+      onClose={() => setClosed(true)}
       surface={{ id: 'notifications', label: 'notifications' }}
     />
   );

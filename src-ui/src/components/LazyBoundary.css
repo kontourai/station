@@ -40,11 +40,13 @@
 }
 
 .app-toolbar__load-failure > .lazy-boundary__error {
+  position: relative;
   margin: 0;
 }
 
-/* The message has the first line, beside Close; both actions stand under it. */
-.app-toolbar__load-failure > .lazy-boundary__error > span {
+/* A message that floats can be closed. Its words have the first line, beside
+   Close; both actions stand under it. */
+.lazy-boundary__error:has(> .lazy-boundary__close) > span {
   flex-basis: 100%;
   display: flex;
   align-items: center;
@@ -52,12 +54,15 @@
   padding-right: calc(var(--k-space-6) + var(--k-space-3));
 }
 
-.app-toolbar__load-failure-close {
+.lazy-boundary__error > .lazy-boundary__close {
   position: absolute;
   top: var(--k-space-3);
   right: var(--k-space-3);
-  width: 44px;
-  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--k-text-muted);
 }
 
 /* The panel stands over notices, which would cover its Retry. The bar holds it,

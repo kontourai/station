@@ -333,8 +333,8 @@ test.describe('compatibility-aware reconnect', () => {
       const inboxFailure = page.getByText("Couldn't load the inbox.");
       const noticesFailure = page.getByText("Couldn't load notifications.");
       await expect(inboxFailure).toBeVisible();
-      await expect(noticesFailure).toBeVisible();
-      // Both messages stand together, and neither covers the other's Retry.
+      // The notices also failed, and leave the outage to the connection state.
+      await expect(noticesFailure).toHaveCount(0);
       const retry = (failure: Locator) =>
         page
           .getByRole('alert')
@@ -342,12 +342,10 @@ test.describe('compatibility-aware reconnect', () => {
           .getByRole('button', { name: 'Retry', exact: true });
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        for (const failure of [inboxFailure, noticesFailure]) {
-          await expect(failure).toBeVisible();
-          await retry(failure).click({ trial: true });
-        }
+        await expect(inboxFailure).toBeVisible();
+        await retry(inboxFailure).click({ trial: true });
         await page.screenshot({
-          path: testInfo.outputPath(`both-failed-${width}.png`),
+          path: testInfo.outputPath(`inbox-failed-${width}.png`),
         });
       }
 
@@ -421,7 +419,7 @@ test.describe('compatibility-aware reconnect', () => {
           await expect(failure).toBeVisible();
           if (way === 'button') {
             const boxes = await Promise.all(
-              ['Retry', 'Reload'].map((name) =>
+              ['Retry', 'Reload Station'].map((name) =>
                 failure
                   .getByRole('button', { name, exact: true })
                   .boundingBox(),
@@ -442,6 +440,83 @@ test.describe('compatibility-aware reconnect', () => {
       }
       // Closing is not a retry.
       expect(requests).toBeLessThanOrEqual(2);
+    });
+
+    test('one outage has one message, and the page stays where it was', async ({
+      page,
+    }, testInfo) => {
+      await seedConnection(page);
+      const state = {
+        healthy: true,
+        bootId: 'boot-1',
+        inFlight: 0,
+        maxInFlight: 0,
+      };
+      await installTransport(page, state);
+      let noticesMissing = false;
+      await page.route('**/assets/**', (route) =>
+        !state.healthy ||
+        (noticesMissing &&
+          /\/NotificationContainer-/.test(route.request().url()))
+          ? route.abort('connectionrefused')
+          : route.continue(),
+      );
+      // The sidebar's own reads end with the Station too.
+      await page.route('**/api/me/layouts**', (route) =>
+        state.healthy ? route.fallback() : route.abort('connectionrefused'),
+      );
+      const check = () =>
+        page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await page.goto('/automations');
+      const heading = page.getByRole('heading', {
+        name: 'Automations',
+        level: 1,
+      });
+      await expect(heading).toBeVisible();
+      const place = () => heading.boundingBox();
+      const before = await place();
+      const notices = page.getByText("Couldn't load notifications.");
+
+      state.healthy = false;
+      noticesMissing = true;
+      await check();
+      await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
+        'aria-label',
+        /Can't connect/,
+      );
+      // Longer than a part waits before it speaks for itself.
+      await expect
+        .poll(() => page.evaluate(() => performance.now()), { timeout: 15_000 })
+        .toBeGreaterThan(
+          (await page.evaluate(() => performance.now())) + 5_000,
+        );
+      await expect(notices).toHaveCount(0);
+      await expect(page.getByText("Couldn't load apps")).toHaveCount(0);
+      await expect(page.getByText("Couldn't load projects")).toHaveCount(0);
+      expect(await place()).toEqual(before);
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.screenshot({
+          path: testInfo.outputPath(`one-message-${width}.png`),
+        });
+      }
+
+      // Back, with only the notices still missing: now they speak, over the
+      // page, and Close uncovers it.
+      state.healthy = true;
+      await check();
+      await expect(notices).toBeVisible({ timeout: 15_000 });
+      await page.setViewportSize({ width: 1280, height: 720 });
+      expect(await place()).toEqual(before);
+      await page.screenshot({
+        path: testInfo.outputPath('notices-failed-alone.png'),
+      });
+      const alert = page.getByRole('alert').filter({ has: notices });
+      await expect(
+        alert.getByRole('button', { name: 'Reload Station' }),
+      ).toBeVisible();
+      await alert.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(notices).toHaveCount(0);
     });
 
     test('opens a page that could not load once the Station is back', async ({
