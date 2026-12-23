@@ -8,12 +8,16 @@
  */
 
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
-import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
+import {
+  projectRuntimeEventsToMessages,
+  TURN_CANCELED_LABEL,
+} from '@kontourai/station-shared/runtime-event-projection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { conversationPartToContentParts } from '../hooks/orchestration/conversationTranscriptParts';
 import type { ChatMessage } from '../types';
+import { WORK_STATUS_WORDS } from '../utils/work-status-words';
 
 vi.mock('react-markdown', () => ({
   default: ({ children }: { children?: string }) => <div>{children}</div>,
@@ -218,6 +222,8 @@ describe('settled assistant rows with no answer text', () => {
       ),
     ).not.toBeNull();
     expect(stopped.container.querySelector('.turn-footer')).toBeNull();
+    // The same word the transcript uses when the stopped turn has text.
+    expect(WORK_STATUS_WORDS.canceled).toBe(TURN_CANCELED_LABEL);
     // The person's own Stop needs no second line.
     expect(
       stopped.container.querySelector('.message__turn-outcome-detail'),

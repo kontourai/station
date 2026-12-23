@@ -201,6 +201,44 @@ export const FORCED_STOP_REASON =
 export const STALL_FORCED_STOP_REASON =
   'Stopped after the turn-stall window elapsed with no observed progress, then the cooperative cancel budget expired.';
 
+/** What a stopped turn says when there is nothing more to tell. */
+export const TURN_CANCELED_LABEL = 'Canceled';
+
+/** A stop with no reason worth showing: the person's own Stop. */
+const PLAIN_STOP_REASONS = new Set([
+  'interrupted',
+  'stopped',
+  'cancelled',
+  'canceled',
+]);
+
+/** Short lines for the stop reasons engines and Station write as tokens. */
+const STOP_REASON_LINES: ReadonlyMap<string, string> = new Map([
+  ['engine-restarted', 'The agent restarted'],
+  ['engine-ended-before-start', 'The agent exited before starting'],
+  ['superseded', 'Replaced by a newer message'],
+  [TURN_INTERRUPTED_MESSAGE, 'Station restarted mid-turn'],
+]);
+
+/**
+ * Why a turn stopped, for a person to read, or undefined for the person's own
+ * Stop. Station's record of who stopped it wins (`by`), then, for a forced Stop
+ * from before that record existed, the reason it wrote. Otherwise the engine's
+ * reason: a known token as a short line, anything else as written.
+ */
+export function stoppedTurnReason(
+  recorded: string | undefined,
+  by: 'person' | 'stall' | 'restart' | undefined,
+): string | undefined {
+  const reason = abortReasonForDisplay(recorded?.trim());
+  if (by === 'person' || (!by && reason === FORCED_STOP_REASON)) return;
+  if (by === 'stall' || (!by && reason === STALL_FORCED_STOP_REASON))
+    return 'No progress for too long';
+  if (by === 'restart') return 'Station restarted mid-turn';
+  if (!reason || PLAIN_STOP_REASONS.has(reason)) return;
+  return STOP_REASON_LINES.get(reason) ?? reason;
+}
+
 /**
  * Canonical observed assistant identity for an event-backed turn. The same
  * factory is consumed by the general conversation projection and Basis; a
@@ -1106,12 +1144,10 @@ function createRuntimeMessageProjection(
    * session and turn.
    */
   const stopInitiators = new Map<string, 'user' | 'stall'>();
-  if (options.markEndedTurns) {
-    for (const ev of events) {
-      if (ev.method !== 'session.stop-settled' || !ev.initiatedBy) continue;
-      const key = turnKey(ev.threadId, ev.turnId);
-      if (key) stopInitiators.set(key, ev.initiatedBy);
-    }
+  for (const ev of events) {
+    if (ev.method !== 'session.stop-settled' || !ev.initiatedBy) continue;
+    const key = turnKey(ev.threadId, ev.turnId);
+    if (key) stopInitiators.set(key, ev.initiatedBy);
   }
 
   const recordStandingCompletion = (
@@ -1988,6 +2024,14 @@ function createRuntimeMessageProjection(
         turnAnswerEligible = false;
         stamp(ev.createdAt);
         flushText();
+        const initiator = stopInitiators.get(
+          turnKey(ev.threadId, ev.turnId) ?? '',
+        );
+        const by = ev.recoveryTerminal
+          ? 'restart'
+          : initiator === 'user'
+            ? 'person'
+            : initiator;
         if (
           ev.reason &&
           !ev.recoveryTerminal &&
@@ -1995,19 +2039,9 @@ function createRuntimeMessageProjection(
         )
           parts.push({
             type: 'text',
-            text: `_${abortReasonForDisplay(ev.reason)}_`,
+            text: `_${stoppedTurnReason(ev.reason, by) ?? TURN_CANCELED_LABEL}_`,
           });
-        const initiator = stopInitiators.get(
-          turnKey(ev.threadId, ev.turnId) ?? '',
-        );
-        emitAssistantTurn(true, 'aborted', {
-          reason: ev.reason,
-          by: ev.recoveryTerminal
-            ? 'restart'
-            : initiator === 'user'
-              ? 'person'
-              : initiator,
-        });
+        emitAssistantTurn(true, 'aborted', { reason: ev.reason, by });
         break;
       }
       case 'turn.completed': {
