@@ -152,6 +152,15 @@ export function describeStationFailure(
       delivery: refused ? 'refused' : 'uncertain',
       recovery: 'retry',
     };
+  if (code === 'storage_full')
+    return {
+      title: 'Not saved',
+      body: "Station couldn't save: the disk is full. Free some space, then try again.",
+      retryable: true,
+      authority,
+      delivery: 'uncertain',
+      recovery: 'retry',
+    };
   if (code === 'approval_delivery_unconfirmed')
     return {
       title: 'Decision not confirmed',

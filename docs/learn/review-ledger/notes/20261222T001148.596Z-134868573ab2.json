@@ -1,0 +1,11 @@
+{
+  "revision": "d84897204c6577e09495697e812f7bab0f60f4f7",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Checked Source coverage in both themes with incomplete Station and offline provider data. The UTC period is shared by the Station and its providers, while the last observation uses local time. Missing counts have no bar and a reported zero stays numeric. The guide still describes the same source coverage, receipt paging and billing boundaries.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the media entry changed by the new Usage capture. The Starter work links to Projects and Tasks still have their original media and destinations. Only the separate Usage capture revision changed.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Reproduced the synthetic example on aa974f8e557e with packaged fonts in Chromium. The light desktop PNG matches the existing bytes exactly. With the coverage dialog closed, the same two engine totals, reported cost and empty receipt page remain visible. Verified both themes at 390 and 1440.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]}
+  ]
+}

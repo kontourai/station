@@ -66,23 +66,43 @@ test('operator breakdown preserves measured zero, unknown attribution, and hides
   const view = render(<StationUsagePanel explorer />);
   fireEvent.click(screen.getByRole('button', { name: 'View station usage' }));
   fireEvent.click(screen.getByText('Tokens & costs'));
-  const provider = screen.getByRole('row', { name: /^codex/ });
+  expect(screen.getByText(/Check your provider account/)).toBeTruthy();
+  expect(screen.getByText(/No engine reported cost/)).toBeTruthy();
+  expect(
+    screen.queryByRole('columnheader', { name: 'Cache write' }),
+  ).toBeNull();
+  const provider = screen.getByRole('row', { name: /^Codex/ });
   expect(
     within(provider)
       .getAllByRole('cell')
       .map((cell) => cell.textContent),
-  ).toEqual(['1', '10', '0', '25', '—', '—', '—']);
+  ).toEqual(['1', '10', '0', '25']);
   expect(
     screen.getByRole('row', { name: /^Unknown \/ unallocated/ }).textContent,
-  ).toContain('——');
+  ).toContain('No tokens or costs reported');
+  expect(screen.queryByText('Reported cost')).toBeNull();
+  expect(screen.queryByText('Estimate')).toBeNull();
+  const codex = screen.getByRole('button', { name: 'Codex 1' });
+  expect(codex.querySelector('[data-series="codex"]')).toBeTruthy();
+  fireEvent.click(codex);
+  expect(screen.getByRole('tooltip').textContent).toContain(
+    'Input 10 · Output 0',
+  );
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Filter rows' }), {
+    target: { value: 'not in this list' },
+  });
+  expect(screen.getByText('No matching rows')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Tokens & costs' })).toBeNull();
   fireEvent.change(screen.getByRole('searchbox', { name: 'Filter rows' }), {
     target: { value: 'CodEX' },
   });
   expect(screen.queryByRole('row', { name: /^Unknown/ })).toBeNull();
-  expect(screen.getByRole('row', { name: /^codex/ })).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Breakdown' }), {
-    target: { value: 'principal' },
-  });
+  fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
+  expect(screen.getByRole('row', { name: /^Codex/ })).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Breakdown, Provider / engine' }),
+  );
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Person' }));
   expect(
     within(
       screen.getByRole('list', { name: 'Recorded activity breakdown' }),

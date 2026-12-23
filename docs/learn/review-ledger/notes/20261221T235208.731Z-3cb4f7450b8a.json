@@ -1,0 +1,11 @@
+{
+  "revision": "a5b7d288c69d7d9db0f5c9b6145b634f2a7c52fa",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Checked the provider chart, Tokens & costs and the empty receipt page with recorded Task totals. The local creation time does not change the period or the meaning of a reported cost. Paging still operates on receipts independently of totals.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the media manifest with the Starter work link to the Projects and Tasks walkthrough. Only the agent efficiency Usage example changed. The linked Project and Task examples and their evidence are unchanged.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Inspected the refreshed panel captured from f3c9283600 with bundled fonts and synthetic responses. Both provider bars match their token counts. The date appears below the Task name, Codex has no price, and the 0.3700 USD Task total remains visible on an empty receipt page. Verified the stacked phone table and desktop table in light and dark mode.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.css","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]}
+  ]
+}

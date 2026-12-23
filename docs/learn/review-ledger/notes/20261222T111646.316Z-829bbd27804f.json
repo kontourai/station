@@ -1,0 +1,17 @@
+{
+  "revision": "abed969d7337286cd08ff6d0ee64a37f4145feec",
+
+  "notes": [
+    {"path":"docs/user/personal-boards.md","note":"The page says Project watch needs a Project chosen first. The template is still disabled until then and is now also dimmed. Names, order and steps are unchanged.","inputs":["docs/user/personal-boards.md","src-ui/src/views/personal-board/PersonalBoard.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The New chat sentence matches main again: the phone Chats list ends above the button. MobileInboxPanel.css and its browser test are identical to main. The page's other changes on this branch are unchanged since their last review.","inputs":["docs/guides/responsive-ui.md"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed a one-line selector change: the failed Project list scene now matches only the Project watch template, not the Project picker that shares its words. None of the citing pages describes that scene or its selector. Capture commands, screen names and assertions they mention are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed a one-line selector change: the failed Project list scene now matches only the Project watch template, not the Project picker that shares its words. None of the citing pages describes that scene or its selector. Capture commands, screen names and assertions they mention are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed a one-line selector change: the failed Project list scene now matches only the Project watch template, not the Project picker that shares its words. None of the citing pages describes that scene or its selector. Capture commands, screen names and assertions they mention are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed a one-line selector change: the failed Project list scene now matches only the Project watch template, not the Project picker that shares its words. None of the citing pages describes that scene or its selector. Capture commands, screen names and assertions they mention are unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

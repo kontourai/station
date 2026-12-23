@@ -84,6 +84,7 @@ import {
   createDocumentTracker,
   observeGalleryRequests,
 } from './helpers/gallery-document-tracker';
+import { leaveForEmptyPage } from './helpers/gallery-leave-page';
 import { createAuthenticatedE2ERequest } from './helpers/gallery-request';
 import {
   captureScreens,
@@ -10493,7 +10494,7 @@ const SCREENS: Screen[] = [
           board.getByRole('button', { name: 'Retry Projects' }),
         ).toBeVisible();
         await expect(
-          board.getByRole('button', { name: /Project watch/ }),
+          board.getByRole('button', { name: /^Project watch/ }),
         ).toBeDisabled();
       },
       cleanup: async () => {
@@ -13390,6 +13391,7 @@ test('build gallery — capture key screens', async ({ page }) => {
               animations: 'disabled',
             });
           },
+          leavePage: () => leaveForEmptyPage(page, origin),
           cleanup: async () => {
             faultAttempt?.release();
             faultAttempt = null;

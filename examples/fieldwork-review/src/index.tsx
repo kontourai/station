@@ -173,7 +173,11 @@ function ProjectReview({
 }) {
   const model = useProjectReviewModel(apiBase, projectSlug);
   return (
-    <main className="fieldwork-review" data-testid="fieldwork-review">
+    <main
+      className="fieldwork-review"
+      data-testid="fieldwork-review"
+      data-reviewing={model.reviewUrl ? '' : undefined}
+    >
       <ProjectHeader projectSlug={projectSlug} />
       <LaunchCard
         pending={model.launch.isPending}

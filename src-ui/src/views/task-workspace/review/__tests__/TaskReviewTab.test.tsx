@@ -107,7 +107,7 @@ function clip(id: string, title: string): Walkthrough {
 }
 
 function setup(
-  replied = false,
+  history: boolean | Parameters<typeof thread>[2] = false,
   sessionUrls = ['https://example.test/preview'],
   clips?: Record<string, Walkthrough[]>,
   strict = false,
@@ -139,7 +139,11 @@ function setup(
     thread(
       'one',
       1,
-      replied ? ['comment', 'sent', 'agent-reply'] : ['comment'],
+      typeof history === 'object'
+        ? history
+        : history
+          ? ['comment', 'sent', 'agent-reply']
+          : ['comment'],
     ),
   ];
   const writes: Array<{ path: string; body: Record<string, unknown> }> = [];
@@ -537,6 +541,26 @@ test('renders summary identities and delivery previews, expands history on deman
     'disabled',
     true,
   );
+});
+
+test('opens a resolved thread in one press, and still folds it on Collapse', async () => {
+  setup(['comment', 'sent', 'agent-reply', 'resolved']);
+  fireEvent.click(await screen.findByRole('button', { name: 'Resolved 1' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Expand thread 1' }),
+  );
+  await screen.findByRole('button', { name: 'Write reply to thread 1' });
+  expect(
+    screen.getByText(
+      'Keeps every exact tie, drops float error. Added a property test.',
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Thread 1 actions' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Collapse' }));
+  await screen.findByRole('button', { name: 'Expand resolved thread 1' });
+  expect(
+    screen.queryByRole('button', { name: 'Write reply to thread 1' }),
+  ).toBeNull();
 });
 
 test('keeps a saved reply behind expansion until full thread detail is loaded', async () => {
