@@ -1,0 +1,129 @@
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { ProjectDeletionCleanup } from '../project-deletion-cleanup.js';
+
+const temp = trackTempDirs();
+const pier = { id: 'id-pier', slug: 'pier' };
+
+function setup(run: () => unknown = () => true) {
+  const home = temp('project-deletion-');
+  const step = vi.fn(run);
+  const reported = vi.fn();
+  const start = () =>
+    new ProjectDeletionCleanup(
+      home,
+      [{ name: 'channels', run: step }],
+      reported,
+    );
+  const put = (slug: string, id: string) => {
+    mkdirSync(join(home, 'projects', slug), { recursive: true });
+    writeFileSync(
+      join(home, 'projects', slug, 'project.json'),
+      JSON.stringify({ id, slug }),
+    );
+  };
+  put('pier', pier.id);
+  const file = join(home, 'config', 'project-deletions.json');
+  return {
+    home,
+    step,
+    reported,
+    start,
+    put,
+    remove: () => rmSync(join(home, 'projects', 'pier'), { recursive: true }),
+    notes: () =>
+      existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [],
+  };
+}
+
+test('what Delete began is finished at the next start, once', async () => {
+  const f = setup();
+  await f.start().begin(pier);
+  f.remove();
+  // Station stopped here.
+  await f.start().finish();
+  expect(f.step).toHaveBeenCalledExactlyOnceWith(pier);
+  expect(f.notes()).toEqual([]);
+  await f.start().finish();
+  expect(f.step).toHaveBeenCalledOnce();
+});
+
+test.each([
+  ['answers that something is left', () => false],
+  [
+    'fails',
+    () => {
+      throw new Error('File is busy');
+    },
+  ],
+])('a step that %s runs again later', async (_name, first) => {
+  const f = setup(first);
+  await f.start().begin(pier);
+  f.remove();
+  await f.start().finish();
+  expect(f.notes()).toEqual([pier]);
+  f.step.mockImplementation(() => true);
+  await f.start().finish();
+  expect(f.step).toHaveBeenCalledTimes(2);
+  expect(f.notes()).toEqual([]);
+});
+
+test('a Project that is still there keeps everything', async () => {
+  const f = setup();
+  await f.start().begin(pier);
+  await f.start().finish();
+  expect(f.step).not.toHaveBeenCalled();
+  expect(f.notes()).toEqual([]);
+});
+
+test('a new Project with the same name does not stop the clean-up of the old one', async () => {
+  const f = setup();
+  await f.start().begin(pier);
+  f.remove();
+  f.put('pier', 'id-new');
+  await f.start().finish();
+  expect(f.step).toHaveBeenCalledExactlyOnceWith(pier);
+});
+
+test('nothing goes when it cannot be told whether the Project is gone', async () => {
+  const f = setup();
+  await f.start().begin(pier);
+  const record = join(f.home, 'projects', 'pier', 'project.json');
+  writeFileSync(record, '{broken');
+  await f.start().finish();
+  // The whole folder of Projects is missing, for example an unmounted disk.
+  rmSync(join(f.home, 'projects'), { recursive: true });
+  await f.start().finish();
+  expect(f.step).not.toHaveBeenCalled();
+  expect(f.reported).toHaveBeenCalledTimes(2);
+  expect(f.notes()).toEqual([pier]);
+});
+
+test('without a note, a missing Project is nobody’s business', async () => {
+  const f = setup();
+  f.remove();
+  await f.start().finish();
+  expect(f.step).not.toHaveBeenCalled();
+});
+
+test('a deletion under way is left to itself', async () => {
+  const f = setup();
+  const cleanup = f.start();
+  await cleanup.begin(pier);
+  // Another Project's deletion, or the one at start, ends meanwhile.
+  await cleanup.finish('id-other');
+  await cleanup.finish();
+  expect(f.notes()).toEqual([pier]);
+  f.remove();
+  await cleanup.finish(pier.id);
+  expect(f.step).toHaveBeenCalledExactlyOnceWith(pier);
+  expect(f.notes()).toEqual([]);
+});

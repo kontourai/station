@@ -126,6 +126,7 @@ import {
   ProjectCreationConflict,
   ProjectCreationService,
 } from '../../services/projects/project-creation-service.js';
+import type { ProjectDeletionCleanup } from '../../services/projects/project-deletion-cleanup.js';
 import { readProjectDeletion } from '../../services/projects/project-deletion-preview.js';
 import {
   discoverProjectIconCandidates,
@@ -384,8 +385,8 @@ interface ProjectRouteDeps {
     KnowledgeService,
     'countDocumentsInProject' | 'prepareIndexRemoval'
   >;
-  /** Takes a deleted Project's mentions out of everyone's notifications. */
-  forgetProjectNotifications?: (projectId: string) => Promise<unknown>;
+  /** Removes what a Project left outside its folder, now or at the next start. */
+  deletionCleanup?: Pick<ProjectDeletionCleanup, 'begin' | 'finish'>;
   /** #5069: what Delete keeps, for its confirmation. */
   countProjectTasks?: (project: Pick<ProjectConfig, 'id' | 'slug'>) => number;
   countProjectSessions?: (slug: string) => number;
@@ -1809,6 +1810,13 @@ export function createProjectRoutes(
     }
   });
 
+  const finishDeletion = (projectId: string) =>
+    deps.deletionCleanup?.finish(projectId).catch((error: unknown) =>
+      logger.error('Finishing a Project deletion failed', {
+        error: errorMessage(error),
+      }),
+    );
+
   // Stop work before removal. A failed revision check must leave schedules intact.
   app.delete('/:slug', async (c) => {
     try {
@@ -1834,12 +1842,18 @@ export function createProjectRoutes(
         );
       const schedules = await deps.projectSchedules?.list(projectId);
       const removeIndex = deps.knowledge?.prepareIndexRemoval(slug);
-      // The Library folder moves aside and returns if the bound delete fails.
-      if (deps.libraryUploads)
-        await deps.libraryUploads.removeProject(projectId, () =>
-          projectService.deleteProject(revision),
-        );
-      else await projectService.deleteProject(revision);
+      await deps.deletionCleanup?.begin({ id: projectId, slug });
+      try {
+        // The Library folder moves aside and returns if the bound delete fails.
+        if (deps.libraryUploads)
+          await deps.libraryUploads.removeProject(projectId, () =>
+            projectService.deleteProject(revision),
+          );
+        else await projectService.deleteProject(revision);
+      } catch (error) {
+        await finishDeletion(projectId);
+        throw error;
+      }
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
       await removeIndex?.().catch((error: unknown) =>
@@ -1847,13 +1861,7 @@ export function createProjectRoutes(
           error: errorMessage(error),
         }),
       );
-      await deps
-        .forgetProjectNotifications?.(projectId)
-        .catch((error: unknown) =>
-          logger.error("Removing a deleted Project's notifications failed", {
-            error: errorMessage(error),
-          }),
-        );
+      await finishDeletion(projectId);
       // Missing Projects hold their jobs. A cleanup failure cannot undo Delete.
       for (const job of schedules ?? []) {
         try {

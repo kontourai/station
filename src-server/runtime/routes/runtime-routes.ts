@@ -288,6 +288,7 @@ import {
   readProjectChatWorktreeBase,
 } from '../../services/projects/project-chat-defaults.js';
 import { createProjectCheckoutFreshnessReader } from '../../services/projects/project-checkout-freshness.js';
+import { ProjectDeletionCleanup } from '../../services/projects/project-deletion-cleanup.js';
 import type {
   ProjectMembershipAuthority,
   ProjectMembershipService,
@@ -12757,6 +12758,20 @@ export function configureRuntimeRoutes(
   });
   // Bound once the notification service is composed below (#4799).
   let roomMentionNotifications: NotificationService | undefined;
+  const projectDeletions = new ProjectDeletionCleanup(
+    roomHome,
+    [
+      {
+        name: 'notifications',
+        run: ({ id }) => {
+          if (!roomMentionNotifications)
+            throw new Error('Notifications are not ready yet');
+          return roomMentionNotifications.forgetForProject(id);
+        },
+      },
+    ],
+    (message, meta) => context.logger.warn(message, meta),
+  );
   const projectRoomService = new ProjectRoomService(
     roomStore.store,
     roomAccess,
@@ -13746,8 +13761,7 @@ export function configureRuntimeRoutes(
           remove: (job) => projectScheduler!.removeJob(job.name, job),
         },
         knowledge: context.knowledgeService,
-        forgetProjectNotifications: async (projectId) =>
-          roomMentionNotifications?.forgetForProject(projectId),
+        deletionCleanup: projectDeletions,
         countProjectTasks: ({ id, slug }) => {
           // A different Project's exact ID takes precedence over this slug.
           const refs =
@@ -17041,6 +17055,12 @@ export function configureRuntimeRoutes(
       ),
   });
   roomMentionNotifications = notificationService;
+  // A deletion that Station didn't finish before it stopped.
+  void projectDeletions.finish().catch((error: unknown) =>
+    context.logger.warn('Finishing earlier Project deletions failed', {
+      error,
+    }),
+  );
   agentOfferNotifications = notificationService;
   projectScheduler = schedulerService;
   projectAutomations = automationStore;
