@@ -15,7 +15,10 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { conversationPartToContentParts } from '../hooks/orchestration/conversationTranscriptParts';
+import {
+  conversationMessageToChatMessage,
+  conversationPartToContentParts,
+} from '../hooks/orchestration/conversationTranscriptParts';
 import type { ChatMessage } from '../types';
 import { WORK_STATUS_WORDS } from '../utils/work-status-words';
 
@@ -74,7 +77,11 @@ function projectedReasoningOnlyRow(): ChatMessage {
   };
 }
 
-function renderSettledRow(msg: ChatMessage, showReasoning: boolean) {
+function renderSettledRow(
+  msg: ChatMessage,
+  showReasoning: boolean,
+  onCopy: (text: string) => void = () => {},
+) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MessageBubble
@@ -85,12 +92,53 @@ function renderSettledRow(msg: ChatMessage, showReasoning: boolean) {
         agents={[]}
         chatFontSize={14}
         showReasoning={showReasoning}
-        onCopy={() => {}}
+        onCopy={onCopy}
         anchorKey="row-1"
       />
     </QueryClientProvider>,
   );
 }
+
+test('copying a stopped reply keeps its paragraphs apart', () => {
+  const event = (extra: Record<string, unknown>, index: number) =>
+    ({
+      eventId: `copy-${index}`,
+      provider: 'claude',
+      threadId: 'thread-1',
+      turnId: 'turn-copy',
+      createdAt: `2026-12-23T10:00:0${index}.000Z`,
+      ...extra,
+    }) as CanonicalRuntimeEvent;
+  const [, reply] = projectRuntimeEventsToMessages(
+    [
+      { method: 'turn.started', prompt: 'List the high waters.' },
+      { method: 'content.text-delta', itemId: 'a', delta: 'Monday first.' },
+      {
+        method: 'tool.started',
+        itemId: 'b',
+        toolCallId: 'b',
+        toolName: 'Read',
+        arguments: {},
+      },
+      {
+        method: 'tool.completed',
+        itemId: 'b',
+        toolCallId: 'b',
+        toolName: 'Read',
+        status: 'success',
+      },
+      { method: 'content.text-delta', itemId: 'c', delta: 'Now Tuesday.' },
+      { method: 'turn.aborted', reason: 'interrupted' },
+    ].map(event),
+    { markEndedTurns: true },
+  );
+  const onCopy = vi.fn();
+  renderSettledRow(conversationMessageToChatMessage(reply!), true, onCopy);
+  fireEvent.click(screen.getByRole('button', { name: 'Copy answer' }));
+  expect(onCopy).toHaveBeenCalledWith(
+    'Monday first.\n\nNow Tuesday.\n\n_Canceled_',
+  );
+});
 
 describe('settled assistant rows with no answer text', () => {
   test('a reasoning-only row keeps a collapsed Reasoning disclosure instead of an empty card', () => {
