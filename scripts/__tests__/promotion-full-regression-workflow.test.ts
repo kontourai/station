@@ -189,7 +189,9 @@ describe('promotion full-regression workflow', () => {
         ...FULL_REGRESSION_PHASES.map((phase) => phase.id).filter(
           (id) => id !== 'browser-prerequisite',
         ),
-        // Three process-heavy slices: two more invocations of the one phase.
+        // Five process-heavy slices: four more invocations of the one phase.
+        'test-full-process-heavy',
+        'test-full-process-heavy',
         'test-full-process-heavy',
         'test-full-process-heavy',
       ].sort(),
