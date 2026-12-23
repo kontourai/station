@@ -6,6 +6,10 @@ import {
   type ConversationInboxEntry,
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
 } from '@kontourai/station-contracts/orchestration';
+import {
+  ENGINE_SIGN_IN_REQUIRED_CODE,
+  MODEL_NOT_ADVERTISED_CODE,
+} from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   INTERNAL_SESSION_READ_SCOPE,
@@ -2331,12 +2335,13 @@ describe('a chat whose engine refused the model it was moved to', () => {
     await idle(world);
     return world;
   };
-  const refuse = async (world: World) => {
+  const refuse = async (
+    world: World,
+    code: string = MODEL_NOT_ADVERTISED_CODE,
+  ) => {
     world.adapter.refusedModel = 'opus';
     const refused = await world.send('refused', 'summarize', on('opus'));
-    expect(await refused.json()).toMatchObject({
-      code: 'model_not_advertised',
-    });
+    expect(await refused.json()).toMatchObject({ code });
     const session = world.adapter.starts.at(-1)!.threadId;
     await eventually(() =>
       expect(world.store.readSessionByThread(session)?.status).toBe('closed'),
@@ -2356,6 +2361,14 @@ describe('a chat whose engine refused the model it was moved to', () => {
     const world = await open();
     await refuse(world);
     await expectWorks(world, 'retry', 'haiku');
+  });
+
+  test('takes the same model once a signed-out engine is signed in', async () => {
+    const world = await open();
+    world.adapter.refusalCode = ENGINE_SIGN_IN_REQUIRED_CODE;
+    await refuse(world, ENGINE_SIGN_IN_REQUIRED_CODE);
+    world.adapter.refusedModel = undefined;
+    await expectWorks(world, 'retry', 'opus');
   });
 
   test('recovers after a restart, as a chat left that way by an older Station does', async () => {

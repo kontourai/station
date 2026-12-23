@@ -93,10 +93,10 @@ A handoff that is not a native return, or a plain continuation with no
 deliberate context boundary, is not stranded by a failed or stopped seed-bearing
 turn: the next ordinary follow-up starts a successor Session with a freshly
 pinned bounded seed of the whole conversation, never the failed Session's native
-cursor. That holds again if the redelivery's own turn is stopped. A plain
-continuation is not stranded either when the engine refuses to start its new
-Session (a model it does not offer, say): no turn carried the seed, so the next
-follow-up starts another successor with it. A seed turn that is still open or
+cursor. That holds again if the redelivery's own turn is stopped. Neither is
+stranded when the engine refuses to start the new Session (a model it does not
+offer, a missing sign-in): no turn carried the seed, so the next follow-up starts
+another successor with it. A seed turn that is still open or
 uncertain is refused, as is a failed native return, context-boundary seed or
 fork seed. These refusals carry the code `conversation-context-unavailable`.
 When the engine refused the start after a context boundary that carries history

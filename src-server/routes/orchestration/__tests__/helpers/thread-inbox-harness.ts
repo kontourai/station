@@ -13,6 +13,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { type TurnDeliveryInspection } from '@kontourai/station-contracts/orchestration';
 import { MODEL_NOT_ADVERTISED_CODE } from '@kontourai/station-contracts/provider';
+import type { ProviderFailureCode } from '@kontourai/station-contracts/provider-failure';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   INTERNAL_SESSION_READ_SCOPE,
@@ -112,6 +113,8 @@ class ScriptedAdapter implements ProviderAdapterShape {
 
   /** Refuse to start on this model, as an engine whose list lacks it does. */
   refusedModel?: string;
+  /** Why: a model it lacks, or its own sign-in. */
+  refusalCode: ProviderFailureCode = MODEL_NOT_ADVERTISED_CODE;
 
   async startSession(input: ProviderSessionStartInput) {
     this.starts.push(input);
@@ -119,8 +122,8 @@ class ScriptedAdapter implements ProviderAdapterShape {
       // As the ACP adapter does: the Session was announced before the engine
       // answered, so a refusal says why and ends it.
       const refused = new SessionStartRefusedError(
-        `The engine does not offer '${input.modelId}'.`,
-        MODEL_NOT_ADVERTISED_CODE,
+        `The engine refused to start on '${input.modelId}'.`,
+        this.refusalCode,
       );
       const event = {
         provider: this.provider,
