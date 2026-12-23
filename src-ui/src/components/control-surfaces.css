@@ -2282,7 +2282,8 @@
     flex: 0 1 auto;
     max-width: 100%;
   }
-  .app-toolbar__conn-state--danger {
+  .app-toolbar__conn .app-toolbar__conn-state--danger {
+    display: block;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

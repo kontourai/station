@@ -5954,10 +5954,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     flex-wrap: nowrap;
   }
 
-  /* Phone connection chrome is a touchable status dot and chevron, with words
-     only while the Station cannot be reached. Its full accessible name and
-     long-press hint are owned by HeaderActions; control-surfaces.css sizes it. */
-  .app-toolbar__conn-state:not(.app-toolbar__conn-state--danger) {
+  /* Phone connection chrome is a touchable status dot and chevron. Its full
+     accessible name and long-press hint are owned by HeaderActions;
+     control-surfaces.css sizes it. */
+  .app-toolbar__conn-state {
     display: none;
   }
 
