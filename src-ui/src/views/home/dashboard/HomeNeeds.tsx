@@ -126,7 +126,11 @@ function WorkNotice({ model }: Pick<HomeBoardProps, 'model'>) {
       />
     );
   if (model.remoteReadError)
-    return <CardNotice text="Work elsewhere didn’t load" />;
+    return model.remoteReadError.retry ? (
+      <CardNotice text="Work elsewhere didn’t load" />
+    ) : (
+      <CardNotice text="No access to work elsewhere" trying={false} />
+    );
   const refused = model.remoteAuthenticationRequired;
   const away = model.remoteUnavailable;
   const names = refused.length ? refused : away;

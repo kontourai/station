@@ -106,10 +106,10 @@ export function HomeProjects({
             tasks.data ? (
               <HeldReadNote since={tasks.dataUpdatedAt} failed />
             ) : (
-              <CardNotice text="Couldn't load Tasks" />
+              <CardNotice text="Couldn't load Tasks" inRows />
             )
           ) : turns.isError ? (
-            <CardNotice text="Activity didn’t load" />
+            <CardNotice text="Couldn't load activity" inRows />
           ) : (
             <p>Pick up where you left off</p>
           )
@@ -167,11 +167,22 @@ export function HomeProjects({
                 )}
               </div>
               {row.slug ? (
-                <Turns byDay={turns.data?.get(row.slug)} now={now} />
+                turns.isError && !turns.data ? (
+                  <span className="home-projects__days">
+                    Activity not loaded
+                  </span>
+                ) : (
+                  <Turns byDay={turns.data?.get(row.slug)} now={now} />
+                )
               ) : (
                 <span className="home-projects__days" />
               )}
-              <OpenTasks row={row} most={mostOpen} read={Boolean(tasks.data)} />
+              <OpenTasks
+                row={row}
+                most={mostOpen}
+                read={Boolean(tasks.data)}
+                failed={Boolean(tasksFailure)}
+              />
               {row.last ? (
                 <WorkEntry
                   item={row.last}
@@ -240,10 +251,12 @@ function OpenTasks({
   row,
   most,
   read,
+  failed,
 }: {
   row: HomeProject;
   most: number;
   read: boolean;
+  failed: boolean;
 }) {
   if (!row.slug) return <span className="home-projects__tasks" />;
   const open = row.tasks?.open ?? 0;
@@ -251,14 +264,22 @@ function OpenTasks({
   const width = (value: number) => ({ inlineSize: `${(value / most) * 100}%` });
   return (
     <div className="home-projects__tasks">
-      <span className="home-projects__bar" aria-hidden="true">
-        <span data-state="needs_you" style={width(waiting)} />
-        <span style={width(open - waiting)} />
-      </span>
+      {(read || !failed) && (
+        <span className="home-projects__bar" aria-hidden="true">
+          <span data-state="needs_you" style={width(waiting)} />
+          <span style={width(open - waiting)} />
+        </span>
+      )}
       <InlineLink
         to={`/projects/${encodeURIComponent(row.slug)}/layouts/tasks`}
       >
-        {!read ? 'Tasks' : open ? `${open.toLocaleString()} open` : 'None open'}
+        {!read
+          ? failed
+            ? 'Tasks not loaded'
+            : 'Tasks'
+          : open
+            ? `${open.toLocaleString()} open`
+            : 'None open'}
         {waiting > 0 && (
           <span className="sr-only">
             , {waiting} {TASK_LANE_LABELS.needs_you}

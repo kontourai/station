@@ -1501,8 +1501,8 @@ button:hover:where(:not(:disabled)) {
    while `resolveHomeSurface` is pending, instead of a blank flash or a
    spinner. Its box is `.home-view`'s (views/HomeView.css, which loads with
    Home): the same centered column and gutters, then the message box at rest,
-   one line (`.start-line`, StartComposer.css) and two rows on a phone, so the
-   box and the work under it land where the placeholder stood. */
+   one line (`.start-line`, StartComposer.css) and two rows where it is narrow,
+   so the box and the work under it land where the placeholder stood. */
 .home-route-skeleton {
   display: flex;
   flex-direction: column;
@@ -1517,11 +1517,25 @@ button:hover:where(:not(:disabled)) {
 }
 
 .home-route-skeleton__start {
+  display: grid;
+  container: start-line / inline-size;
+}
+
+.home-route-skeleton__start::before {
+  grid-area: 1 / 1;
   block-size: 62px;
+  content: "";
 }
 
 .home-route-skeleton__composer {
+  grid-area: 1 / 1;
   height: 100%;
+}
+
+@container start-line (inline-size < 44rem) {
+  .home-route-skeleton__start::before {
+    block-size: 110px;
+  }
 }
 
 .home-route-skeleton > .skeleton-list {
@@ -5464,14 +5478,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     --transcript-marker-margin: var(--k-space-2) 0;
   }
 
-  /* Home's restore placeholder follows `.home-view`'s phone gutters and the
-     message box's two phone rows (see `.home-route-skeleton`). */
+  /* Home's restore placeholder follows `.home-view`'s phone gutters. */
   .home-route-skeleton {
     padding: var(--k-space-2) var(--k-space-4) var(--k-space-6);
-  }
-
-  .home-route-skeleton__start {
-    block-size: 110px;
   }
 
   /* Where a header stacks, an action's outcome chip takes its own line under

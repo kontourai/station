@@ -13,8 +13,8 @@ import { json, mockTaskFirstHome } from './helpers/task-first-home';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
- * Home with work on it: four figures, the charts and their tables, what needs
- * the person, and the rest of the work. The usage, automation, Task and
+ * Home with work on it: what needs the person and what runs, what finished,
+ * the Projects, then the charts and their tables. The usage, automation, Task and
  * session answers are fixtures; the page, its layout and its links are real.
  */
 const DAY = 86_400_000;
@@ -87,6 +87,7 @@ const job = (
     provider: 'built-in',
     prompt: 'Report what changed.',
     enabled: true,
+    consecutiveFailures: outcomes.at(-1) === 'failed' ? 1 : 0,
     recentOutcomes: { outcomes, more: false },
   }) as SchedulerJob;
 const JOBS = [
@@ -165,6 +166,7 @@ async function openHome(
     sessions?: readonly unknown[];
     projects?: readonly unknown[];
     tasks?: readonly unknown[];
+    jobs?: readonly SchedulerJob[];
     usageFails?: () => boolean;
     /** Holds the usage answer back until it settles. */
     usageWaits?: Promise<void>;
@@ -193,7 +195,9 @@ async function openHome(
       route.fulfill(json([])),
     );
   }
-  await page.route('**/scheduler/jobs', (route) => route.fulfill(json(JOBS)));
+  await page.route('**/scheduler/jobs', (route) =>
+    route.fulfill(json(options.jobs ?? JOBS)),
+  );
   // The rows prefetch their transcripts; none of these chats has any events.
   await page.route(
     /\/api\/orchestration\/(sessions|conversations)\/[^/]+\/event-window/,
@@ -247,90 +251,116 @@ const box = async (locator: Locator) => {
   if (!bounds) throw new Error('Nothing is drawn there');
   return bounds;
 };
-const chart = (page: Page, name: string) =>
-  page.getByRole('region', { name, exact: true });
+const part = (page: Page, name: string | RegExp) =>
+  page.getByRole('region', { name });
 /** The charts have their figures, so the device knows each one's size. */
 const chartsDrawn = (page: Page) =>
   expect(
-    chart(page, 'Tokens by engine')
+    part(page, 'Tokens')
       .getByRole('list', { name: 'Engines' })
       .getByRole('listitem'),
   ).toHaveCount(2);
+/** Every part of the board: its name, place and size. */
+const places = (page: Page) =>
+  page
+    .locator('.home-board')
+    .locator('> section, .home-stats__pane')
+    .evaluateAll((parts) =>
+      parts.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        const name =
+          element.getAttribute('data-chart') ??
+          element.querySelector('h2')?.firstChild?.textContent;
+        return [
+          name,
+          ...[x, y + window.scrollY, width, height].map(Math.round),
+        ].join(' ');
+      }),
+    );
+const calmWork = {
+  sessions: SESSIONS.filter((one) => one.lifecycleState !== 'needs_input'),
+  tasks: TASKS.filter(({ status }) => status !== 'blocked'),
+  jobs: [JOBS[1]],
+};
 
-for (const width of [390, 768, 1440]) {
+for (const width of [390, 834, 1440, 2200]) {
   test.describe(`${width}px`, () => {
     // A phone's targets answer to a finger, not to a narrow window.
     test.use({ hasTouch: width < 768, isMobile: width < 768 });
     for (const theme of ['light', 'dark'] as const) {
-      test(`Home leads with its figures and charts at ${width}px in ${theme}`, async ({
+      test(`Home says what waits, where to pick up and how it is going at ${width}px in ${theme}`, async ({
         page,
       }, testInfo) => {
         await openHome(page, { width, theme });
-        const glance = page.getByRole('region', { name: /^At a glance/ });
-        await expect(
-          glance.getByRole('link', {
-            name: /^Tokens 4\.9M Last 14 days (?:· )?From 9 of 12 turns$/,
-          }),
-        ).toBeVisible();
-        await expect(
-          glance.getByRole('link', {
-            name: /^Reported cost \$4\.50 Last 14 days (?:· )?\$9\.25 est\.$/,
-          }),
-        ).toBeVisible();
-        const tokens = chart(page, 'Tokens by engine');
-        const tasks = chart(page, 'Open Tasks by Project');
-        const automations = chart(page, 'Automation runs');
-        await expect(
-          tokens.getByRole('list', { name: 'Engines' }),
-        ).toBeVisible();
-        await expect(tasks).toBeVisible();
-        await expect(automations).toBeVisible();
-
-        // The composer is first, then the figures, then the first chart.
+        await chartsDrawn(page);
+        const names = ['Start work'];
         const start = await box(page.getByRole('form', { name: 'Start work' }));
-        const figure = await box(glance.getByRole('link').first());
-        const first = await box(tokens);
-        expect(figure.y).toBeGreaterThanOrEqual(start.y + start.height);
-        expect(first.y).toBeGreaterThan(figure.y);
-        const needs = await box(
-          page.getByRole('region', { name: /^Needs you · \d+$/ }),
-        );
-        if (width === 1440) {
-          // Two charts whole on the first screen, with Needs you beside them.
-          const dock = await box(page.locator('.chat-dock').first());
-          for (const card of [tokens, tasks]) {
-            const bounds = await box(card);
-            expect(bounds.y + bounds.height).toBeLessThanOrEqual(dock.y);
-          }
-          expect(needs.x).toBeGreaterThan(first.x + first.width);
-          expect(needs.y).toBeLessThan(first.y + first.height);
-        } else if (width === 390) {
-          expect(needs.y + needs.height).toBeLessThanOrEqual(first.y);
+        const order = [start];
+        for (const name of [
+          /^Needs you 6$/,
+          /^Working now 1$/,
+          /^Finished 1$/,
+          /^Your projects$/,
+          /^The last 14 days$/,
+        ]) {
+          await expect(part(page, name)).toBeVisible();
+          names.push(String(name));
+          order.push(await box(part(page, name)));
+        }
+        const [, needs, working, finished, projects, stats] = order;
+        expect(needs.y).toBeGreaterThanOrEqual(start.y + start.height);
+        if (width < 1440) {
+          for (const [index, next] of order.slice(1).entries())
+            expect(next.y, names[index + 1]).toBeGreaterThanOrEqual(
+              order[index].y + order[index].height,
+            );
+        } else {
+          expect(working.y).toBeCloseTo(needs.y, 0);
+          expect(working.x).toBeGreaterThan(needs.x + needs.width);
+          expect(projects.x).toBeCloseTo(needs.x, 0);
+        }
+        if (width === 2200) {
+          expect(finished.y).toBeCloseTo(needs.y, 0);
+          expect(stats.y).toBeCloseTo(projects.y, 0);
+          expect(finished.x + finished.width).toBeCloseTo(
+            stats.x + stats.width,
+            0,
+          );
         }
 
-        // Nothing runs off the page, a name is whole, and touch has its targets.
+        // Each thing once, and a request is only ever opened from here.
+        for (const title of ['Pick the tax regions', 'Check links in the docs'])
+          await expect(page.getByText(title, { exact: true })).toHaveCount(1);
+        await expect(page.getByRole('button', { name: /Allow/ })).toHaveCount(
+          0,
+        );
+
+        // Nothing runs off the page or over another, and touch has its targets.
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth - innerWidth,
           ),
         ).toBeLessThanOrEqual(0);
-        const name = automations.getByText(JOBS[0].displayName!, {
-          exact: true,
-        });
-        expect(
-          await name.evaluate((node) => ({
-            wide: node.scrollWidth <= node.clientWidth + 1,
-            tall: node.scrollHeight <= node.clientHeight + 1,
-          })),
-        ).toEqual({ wide: true, tall: true });
+        for (const heading of await page.locator('.home-board__heading').all())
+          expect(
+            await heading.evaluate((node) =>
+              [...node.children]
+                .map((child) => child.getBoundingClientRect())
+                .filter(({ width: wide }) => wide > 1)
+                .every(
+                  (rect, at, all) => at === 0 || rect.left >= all[at - 1].right,
+                ),
+            ),
+            await heading.textContent(),
+          ).toBe(true);
         if (width === 390)
           for (const target of await page
-            .locator('.home-view__board')
-            .locator('a, button, [role="slider"]')
+            .locator('.home-board')
+            .locator('button, [role="slider"], .home-board__link')
             .all())
             expect(
               (await box(target)).height,
-              await target.innerText(),
+              await target.textContent(),
             ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         await page.screenshot({
           path: testInfo.outputPath(`home-${width}-${theme}.png`),
@@ -359,12 +389,7 @@ test('the charts work from the keyboard and each has a table', async ({
   await expect(plot).toHaveAttribute('aria-valuetext', /: no usage recorded$/);
 
   await page.getByRole('button', { name: 'Show tables' }).click();
-  for (const name of [
-    'Tokens by engine',
-    'Open Tasks by Project',
-    'Automation runs',
-    'Where the work has been',
-  ])
+  for (const name of ['Tokens by engine', 'Automation runs'])
     await expect(page.getByRole('table', { name })).toBeVisible();
   await expect(
     page
@@ -375,140 +400,58 @@ test('the charts work from the keyboard and each has a table', async ({
   await expect(plot).toBeVisible();
 });
 
-test('Needs you lists three, opens the rest in place, and its figure leads there', async ({
-  page,
-}) => {
+test('Needs you lists five and opens the rest in place', async ({ page }) => {
   await openHome(page, { width: 1440 });
-  const lane = page.getByRole('region', { name: 'Needs you · 5' });
-  await expect(lane).toBeVisible();
-  await expect(lane.getByTestId('inbox-row')).toHaveCount(3);
-  await page.getByRole('button', { name: /^Needs you 5 Now/ }).click();
+  const needs = part(page, 'Needs you 6');
+  await expect(needs.getByRole('listitem')).toHaveCount(5);
+  const all = needs.getByRole('button', { name: 'Show all 6' });
+  await all.click();
+  await expect(needs.getByRole('listitem')).toHaveCount(6);
+  await expect(needs.getByRole('button', { name: 'Show fewer' })).toBeFocused();
+});
+
+test('the message box opens over the page: nothing under it moves', async ({
+  page,
+}) => {
+  for (const width of [1440, 390]) {
+    await openHome(page, { width });
+    await chartsDrawn(page);
+    const before = await places(page);
+    const field = page.getByRole('textbox', {
+      name: 'What would you like done?',
+    });
+    await field.click();
+    await field.fill('Tidy the release notes\nand send them\nto the team');
+    await expect(page.locator('.start-composer[data-open]')).toBeVisible();
+    expect(await places(page)).toEqual(before);
+    await field.fill('');
+    await page.keyboard.press('Escape');
+    await field.blur();
+    await expect(page.locator('.start-composer[data-open]')).toHaveCount(0);
+    expect(await places(page)).toEqual(before);
+  }
+});
+
+test('Finished leaves when its chat has been opened', async ({ page }) => {
+  await openHome(page, { width: 1440 });
   await expect(
-    lane.getByRole('heading', { name: 'Needs you · 5' }),
-  ).toBeFocused();
-  await lane.getByRole('button', { name: 'Show all 5' }).click();
-  await expect(lane.getByTestId('inbox-row')).toHaveCount(5);
-  await expect(
-    lane.getByTestId('inbox-row').nth(3).locator('button').first(),
-  ).toBeFocused();
-});
-
-test('with nothing waiting, Continue follows the figures on a phone', async ({
-  page,
-}) => {
-  await openHome(page, {
-    width: 390,
-    sessions: SESSIONS.filter((one) => one.lifecycleState !== 'needs_input'),
-    tasks: TASKS.filter(({ status }) => status !== 'blocked'),
-  });
-  const tokens = await box(chart(page, 'Tokens by engine'));
-  await expect(page.getByRole('region', { name: /^Needs you/ })).toHaveCount(0);
-  const figures = await box(
-    page
-      .getByRole('region', { name: /^At a glance/ })
-      .getByRole('list')
-      .first(),
-  );
-  const next = await box(page.getByRole('region', { name: /^Continue/ }));
-  expect(next.y).toBeGreaterThanOrEqual(figures.y + figures.height);
-  expect(tokens.y).toBeGreaterThanOrEqual(next.y + next.height);
-});
-
-test('a blocked Task that comes late moves nothing on a phone, and its figure leads to it', async ({
-  page,
-}) => {
-  await openHome(page, {
-    width: 390,
-    sessions: SESSIONS.filter((one) => one.lifecycleState !== 'needs_input'),
-  });
-  await chartsDrawn(page);
-  let answer = () => {};
-  const late = new Promise<void>((resolve) => {
-    answer = resolve;
-  });
-  await page.route('**/api/tasks', async (route) => {
-    await late;
-    await route.fallback();
-  });
-  await page.reload();
-  const next = page.getByRole('region', { name: /^Continue/ });
-  const tokens = chart(page, 'Tokens by engine');
-  await chartsDrawn(page);
-  const before = [await box(next), await box(tokens)];
-  answer();
-  const needs = page.getByRole('region', { name: 'Needs you · 1' });
-  await expect(needs).toBeVisible();
-  expect([await box(next), await box(tokens)]).toEqual(before);
-  await page.getByRole('button', { name: /^Needs you 1/ }).click();
-  await expect(needs).toBeInViewport();
-});
-
-test('an empty chart is one row, and charts that turn out full leave what is focused where it is', async ({
-  page,
-}) => {
-  await openHome(page, { width: 390, tasks: [] });
-  await chartsDrawn(page);
-  const tasks = chart(page, 'Open Tasks by Project');
-  await expect(tasks.getByText('No open Tasks')).toBeVisible();
-  await expect(tasks.getByRole('button', { name: 'New task' })).toBeVisible();
-  expect((await box(tasks)).height).toBeLessThan(100);
-
-  // A device that has not seen this Station, and a read that comes late.
-  let answer = () => {};
-  const late = new Promise<void>((resolve) => {
-    answer = resolve;
-  });
-  await page.route('**/scheduler/jobs', async (route) => {
-    await late;
-    await route.fallback();
-  });
-  await page.evaluate(() => {
-    for (const key of Object.keys(localStorage))
-      if (key.startsWith('station.home-card-sizes'))
-        localStorage.removeItem(key);
-  });
-  await page.reload();
-  const tokens = chart(page, 'Tokens by engine');
-  await expect(tokens.getByText(/^4\.9M tokens in the last/)).toBeVisible();
-  const row = page
-    .getByRole('region', { name: 'Recent work' })
-    .getByTestId('inbox-row')
-    .first()
-    .getByRole('button')
-    .first();
-  await row.focus();
-  const before = await box(row);
-  const short = await box(tokens);
-  answer();
-  await chartsDrawn(page);
-  expect((await box(tokens)).height).toBeGreaterThan(short.height * 3);
-  expect((await box(row)).y).toBeCloseTo(before.y, 0);
-});
-
-test('a failed usage read says so and recovers, and the other charts stay', async ({
-  page,
-}) => {
-  let fails = true;
-  await openHome(page, { width: 1440, usageFails: () => fails });
-  const tokens = chart(page, 'Tokens by engine');
-  await expect(tokens.getByText("Couldn't load usage")).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: /^Tokens Unavailable Last 14 days$/ }),
+    part(page, 'Finished 1').getByText('Check links in the docs'),
   ).toBeVisible();
-  await expect(chart(page, 'Open Tasks by Project')).toBeVisible();
-  fails = false;
-  await tokens.getByRole('button', { name: 'Retry' }).click();
-  await expect(tokens.getByRole('list', { name: 'Engines' })).toBeVisible();
-  await page.getByRole('link', { name: /^Tokens 4\.9M/ }).click();
-  await expect.poll(() => new URL(page.url()).pathname).toBe('/usage');
+  // Opened on another device: the Station now says it was read.
+  await page.route('**/api/conversations?**', (route) =>
+    route.fulfill(json({ hasMore: false, items: [] })),
+  );
+  await page.reload();
+  await expect(part(page, 'Your projects')).toBeVisible();
+  await expect(part(page, /^Finished/)).toHaveCount(0);
 });
 
 for (const width of [390, 1440]) {
   test.describe(`${width}px in place`, () => {
     test.use({ hasTouch: width < 768, isMobile: width < 768 });
-    test(`usage that comes late, fails and recovers moves nothing at ${width}px`, async ({
+    test(`usage that comes late, fails and comes back by itself moves nothing at ${width}px`, async ({
       page,
-    }, testInfo) => {
+    }) => {
       let fails = false;
       let answer = () => {};
       const usageWaits = new Promise<void>((resolve) => {
@@ -523,63 +466,37 @@ for (const width of [390, 1440]) {
       await chartsDrawn(page);
       options.usageWaits = usageWaits;
       await page.reload();
-      const tokens = chart(page, 'Tokens by engine');
-      const engines = tokens.getByRole('list', { name: 'Engines' });
+      const tokens = part(page, 'Tokens');
       const notice = tokens.getByRole('status').filter({ hasText: /^From / });
-      /** Where every figure, card and list on the board is. */
-      const places = () =>
-        page
-          .locator('.home-view__board')
-          .locator('section, .home-dash__figure')
-          .evaluateAll((parts) =>
-            parts.map((part) => {
-              const { x, y, width: w, height } = part.getBoundingClientRect();
-              const name = part.querySelector(
-                'h2, h3, .home-dash__figure-label',
-              );
-              return [
-                name?.firstChild?.textContent,
-                ...[x, y + window.scrollY, w, height].map(Math.round),
-              ].join(' ');
-            }),
-          );
-      const picture = (name: string) =>
-        page.screenshot({
-          path: testInfo.outputPath(`home-${width}-${name}.png`),
-          fullPage: true,
-        });
-      await expect(
-        chart(page, 'Automation runs').getByText(/^Latest/),
-      ).toBeVisible();
       await expect(tokens).toHaveAttribute('aria-busy', 'true');
-      const loading = await places();
+      await expect(
+        part(page, 'Automation runs').getByText(/latest automation runs/),
+      ).toBeVisible();
+      const loading = await places(page);
       expect(loading.length).toBeGreaterThan(6);
-      await picture('loading');
 
       answer();
-      await expect(engines.getByRole('listitem')).toHaveCount(2);
-      expect(await places()).toEqual(loading);
-      await picture('read');
+      await chartsDrawn(page);
+      expect(await places(page)).toEqual(loading);
 
       // The next refresh fails: the figures stay, marked, where they were.
       fails = true;
       await page.clock.fastForward(301_000);
       await expect(notice).toBeVisible();
-      await expect(
-        page.getByRole('link', { name: /^Tokens\s?, As of .+ 4\.9M/ }),
-      ).toBeVisible();
-      expect(await places()).toEqual(loading);
-      await picture('failed-refresh');
+      expect(await places(page)).toEqual(loading);
 
+      // Nobody presses anything.
+      await expect(
+        tokens.getByRole('button', { name: /Retry|Refresh/ }),
+      ).toHaveCount(0);
       fails = false;
-      await notice.getByRole('button', { name: 'Refresh' }).click();
-      // One press clears it: no second notice about the engines follows.
-      await expect(tokens.locator('.held-read-note')).toHaveCount(0);
-      expect(await places()).toEqual(loading);
+      await page.clock.fastForward(61_000);
+      await expect(notice).toHaveCount(0);
+      expect(await places(page)).toEqual(loading);
     });
   });
 
-  test.describe(`${width}px before the figures`, () => {
+  test.describe(`${width}px before its code`, () => {
     // Its offline copy would answer before the hold below.
     test.use({
       hasTouch: width < 768,
@@ -587,7 +504,7 @@ for (const width of [390, 1440]) {
       serviceWorkers: 'block',
     });
     for (const calm of [false, true])
-      test(`Continue keeps its place when the figures arrive at ${width}px, ${calm ? 'nothing' : 'work'} waiting`, async ({
+      test(`Home has its shape before its code at ${width}px, ${calm ? 'nothing' : 'work'} waiting`, async ({
         page,
       }) => {
         let arrive = () => {};
@@ -596,94 +513,46 @@ for (const width of [390, 1440]) {
         });
         let holding = false;
         let held = 0;
-        await page.route(/\/assets\/HomeDashboard[^/]*\.js$/, async (route) => {
+        await page.route(/\/assets\/HomeBoard[^/]*\.js$/, async (route) => {
           if (holding) {
             held += 1;
             await code;
           }
           await route.continue();
         });
-        await openHome(page, {
-          width,
-          ...(calm && {
-            sessions: SESSIONS.filter(
-              (one) => one.lifecycleState !== 'needs_input',
-            ),
-            tasks: TASKS.filter(({ status }) => status !== 'blocked'),
-          }),
-        });
+        await openHome(page, { width, ...(calm && calmWork) });
         await chartsDrawn(page);
         holding = true;
         await page.reload();
-        const next = page.getByRole('region', { name: /^Continue/ });
-        const place = async () => {
-          const { x, y, width: w } = await box(next);
-          return [x, y, w].map(Math.round);
-        };
         await expect.poll(() => held).toBeGreaterThan(0);
-        await expect(chart(page, 'Tokens by engine')).toHaveCount(0);
-        const before = await place();
-        /** Every figure's and card's name, place and size. */
-        const named = (selector: string) =>
-          page.locator('.home-view__board').evaluate(
-            (board, parts) =>
-              [...board.querySelectorAll(parts)].map((part) => {
-                const { x, y, width: w, height } = part.getBoundingClientRect();
-                const name =
-                  part.querySelector('h3, .home-dash__figure-label') ?? part;
-                return [
-                  name.textContent?.replace(/ · \d+$/, ''),
-                  ...[x, y + window.scrollY, w, height].map(Math.round),
-                ].join(' ');
-              }),
-            selector,
-          );
-        // The board has its shape before its code: every part, named.
-        const frames = await named('.home-dash__needs, .home-frame__card');
-        expect(frames).toHaveLength(calm ? 8 : 9);
+        await expect(page.locator('.home-frame')).toBeVisible();
+        await expect(part(page, 'Tokens')).toHaveCount(0);
+        const frames = await places(page);
+        expect(frames).toHaveLength(7);
         arrive();
         await chartsDrawn(page);
-        expect(await place()).toEqual(before);
-        expect(
-          await named(
-            '.home-dash__figure, .home-dash__needs, .home-dash__card',
-          ),
-        ).toEqual(frames);
+        expect(await places(page)).toEqual(frames);
       });
   });
 
-  for (const [state, projects] of [
-    ['first-run', []],
-    ['empty', undefined],
-  ] as const) {
-    test(`the ${state} Home has no figures and no charts at ${width}px`, async ({
-      page,
-    }) => {
-      const reads: string[] = [];
-      page.on('request', (request) => {
-        const { pathname } = new URL(request.url());
-        if (/^\/(api\/analytics\/usage-rollup|scheduler\/jobs)$/.test(pathname))
-          reads.push(pathname);
-      });
-      await openHome(page, { width, sessions: [], tasks: [], projects });
-      await expect(
-        page.getByRole('form', { name: 'Start work' }),
-      ).toBeVisible();
-      // Past the idle period the figures would have loaded in.
-      await expect(
-        state === 'empty'
-          ? page.getByText('Nothing here yet')
-          : page.getByRole('heading', {
-              name: 'Start your first conversation',
-            }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('region', { name: /^At a glance/ }),
-      ).toHaveCount(0);
-      await expect(page.locator('.home-view__board')).toHaveCount(0);
-      expect(reads).toEqual([]);
+  test(`the first-run Home has no board and reads no figures at ${width}px`, async ({
+    page,
+  }) => {
+    const reads: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (/^\/(api\/analytics\/usage-rollup|scheduler\/jobs)$/.test(pathname))
+        reads.push(pathname);
     });
-  }
+    await openHome(page, { width, sessions: [], tasks: [], projects: [] });
+    await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
+    // Past the idle period the board would have loaded in.
+    await expect(
+      page.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeVisible();
+    await expect(page.locator('.home-board')).toHaveCount(0);
+    expect(reads).toEqual([]);
+  });
 }
 
 test.describe('chats stay one step from the sidebar', () => {
@@ -755,8 +624,11 @@ test.describe('chats stay one step from the sidebar', () => {
       await expect(palette.getByText('Open in dock')).toBeVisible();
       await page.keyboard.press('Escape');
 
-      // Marked done there, a chat leaves Home's lists; Home can reopen it.
+      // Marked done there, a chat leaves Home; the list can reopen it.
       const title = 'Check links in the docs';
+      await nav.getByRole('button', { name: 'Home', exact: true }).click();
+      await expect(part(page, 'Finished 1').getByText(title)).toBeVisible();
+      await nav.getByRole('button', { name: 'Chats', exact: true }).click();
       await row(title).hover();
       await row(title)
         .getByRole('button', { name: `Actions for ${title}` })
@@ -765,17 +637,8 @@ test.describe('chats stay one step from the sidebar', () => {
         .getByRole('menuitem', { name: 'Mark done', exact: true })
         .click();
       await nav.getByRole('button', { name: 'Home', exact: true }).click();
-      const recent = page.getByRole('region', { name: 'Recent work' });
-      const done = recent.getByRole('button', { name: 'Marked done · 1' });
-      await expect(done).toBeVisible();
-      await expect(recent.getByText(title)).toHaveCount(0);
-      await done.click();
-      const kept = recent.getByTestId('inbox-row').filter({ hasText: title });
-      await kept.hover();
-      await kept.getByRole('button', { name: `Actions for ${title}` }).click();
-      await page.getByRole('menuitem', { name: 'Reopen', exact: true }).click();
-      await expect(done).toHaveCount(0);
-      await expect(recent.getByText(title)).toBeVisible();
+      await expect(part(page, /^Needs you/)).toBeVisible();
+      await expect(part(page, /^Finished/)).toHaveCount(0);
     });
   }
 

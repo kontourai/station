@@ -479,19 +479,26 @@ function Pane({
 export function CardNotice({
   text,
   trying = true,
+  inRows = false,
 }: {
   text: string;
   /** False for what trying again cannot change, such as a refusal. */
   trying?: boolean;
+  /** The rows say it too, so a narrow heading keeps its room. */
+  inRows?: boolean;
 }) {
   return (
-    <div className="held-read-note" role="status">
+    <div
+      className="held-read-note"
+      role="status"
+      data-in-rows={inRows || undefined}
+    >
       <span className="held-read-note__glyph" aria-hidden="true">
         <WarningGlyph />
       </span>
       <span>
         {text}
-        {trying && ' · Trying again'}
+        {trying && <span className="home-board__trying"> · Trying again</span>}
       </span>
     </div>
   );

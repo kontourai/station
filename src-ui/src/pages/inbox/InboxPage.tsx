@@ -177,15 +177,16 @@ function Inbox({
 
   const work = useHomeViewModel(onNavigate);
   const unreadChats = new Map(
-    work.workItems.flatMap((item) =>
-      item.unread === undefined
-        ? []
-        : [
-            item.id,
-            item.orchestrationThreadId,
-            ...(item.orchestrationThreadIds ?? []),
-          ].flatMap((id) => (id ? [[id, item.unread === true] as const] : [])),
-    ),
+    work.workItems.flatMap((item) => {
+      if (item.unread === undefined) return [];
+      // Home's rule as well: nobody waits for each run of an automation.
+      const isNew = item.unread && !item.startedByAutomation;
+      return [
+        item.id,
+        item.orchestrationThreadId,
+        ...(item.orchestrationThreadIds ?? []),
+      ].flatMap((id) => (id ? [[id, isNew] as const] : []));
+    }),
   );
   const { turns } = useOutboundQueueSnapshot();
   const station =

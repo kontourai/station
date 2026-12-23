@@ -1,5 +1,10 @@
 import type { CSSProperties } from 'react';
-import { HOME_CHARTS, HOME_LIST_ROWS, type HomeChart } from './home-card-sizes';
+import {
+  HOME_CHARTS,
+  HOME_FINISHED_ROWS,
+  HOME_LIST_ROWS,
+  type HomeChart,
+} from './home-card-sizes';
 
 /**
  * Home's parts before the code that fills them has loaded: their names, in
@@ -10,6 +15,7 @@ import { HOME_CHARTS, HOME_LIST_ROWS, type HomeChart } from './home-card-sizes';
 export function HomeBoardFrame({
   needs,
   working,
+  finished,
   projects,
   loose,
   charts,
@@ -17,6 +23,7 @@ export function HomeBoardFrame({
   /** How many rows each list will have. */
   needs: number;
   working: number;
+  finished: number;
   projects: number;
   /** Whether chats of no Project have a row after them. */
   loose: boolean;
@@ -24,9 +31,20 @@ export function HomeBoardFrame({
   charts: readonly HomeChart[];
 }) {
   return (
-    <div className="home-board home-frame" aria-hidden="true">
+    <div
+      className="home-board home-frame"
+      data-finished={finished > 0 || undefined}
+      aria-hidden="true"
+    >
       <Part name="needs" title="Needs you" rows={needs} />
       <Part name="working" title="Working now" rows={working} />
+      {finished > 0 && (
+        <Part
+          name="finished"
+          title="Finished"
+          rows={Math.min(finished, HOME_FINISHED_ROWS)}
+        />
+      )}
       <Part
         name="projects"
         title="Your projects"
@@ -59,7 +77,7 @@ function Part({
   rows,
   none,
 }: {
-  name: 'needs' | 'working' | 'projects';
+  name: 'needs' | 'working' | 'finished' | 'projects';
   title: string;
   rows: number;
   none?: boolean;

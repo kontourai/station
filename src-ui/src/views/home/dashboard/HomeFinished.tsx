@@ -1,0 +1,96 @@
+import { useNotificationsQuery } from '@kontourai/station-sdk';
+import { InlineLink } from '../../../components/InlineLink';
+import { CheckGlyph } from '../../../components/icons/Glyph';
+import { FinishedLine } from '../../../components/needs/FinishedRow';
+import {
+  finishedAt,
+  finishedResult,
+  finishedThread,
+} from '../../../components/needs/finished-result';
+import { workPlace } from '../../../components/needs/needs-model';
+import { WorkEntry } from '../../../components/needs/WorkEntry';
+import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
+import { HOME_FINISHED_ROWS } from '../home-card-sizes';
+import { finishedAtOf, type HomeLaneItem } from '../home-lane-model';
+import type { HomeBoardProps } from './HomeBoard';
+import { HomeHeading } from './HomeListCard';
+
+/** What finished and has not been opened yet, with what came of it. */
+export function HomeFinished({
+  chats,
+  lanes,
+  model,
+}: Pick<HomeBoardProps, 'lanes' | 'model'> & {
+  chats: readonly HomeLaneItem[];
+}) {
+  const scope = useHostRequestAuthorityScope();
+  // Only the few words of the result come from here, so a read that fails
+  // costs those words and nothing else.
+  const { data: notices = [] } = useNotificationsQuery(
+    { inbox: true },
+    { enabled: Boolean(scope?.isCurrent()) },
+    scope ?? undefined,
+  );
+  const resultOf = (item: HomeLaneItem) => {
+    const ids = [item.orchestrationThreadId, item.conversationId, item.id];
+    const [latest] = notices
+      .filter((notice) => {
+        const thread = finishedThread(notice);
+        return (
+          thread !== undefined &&
+          ids.includes(thread) &&
+          (notice.category === 'turn-completed' ||
+            notice.category === 'turn-stopped')
+        );
+      })
+      .sort((a, b) => Date.parse(finishedAt(b)) - Date.parse(finishedAt(a)));
+    return latest && finishedResult(latest);
+  };
+  return (
+    <section
+      className="home-board__finished"
+      aria-labelledby="home-finished-heading"
+    >
+      <HomeHeading
+        id="home-finished-heading"
+        title="Finished"
+        count={chats.length}
+      >
+        {chats.length > HOME_FINISHED_ROWS && (
+          <InlineLink to="/inbox" className="home-board__link">
+            Show all
+          </InlineLink>
+        )}
+      </HomeHeading>
+      <div className="home-board__card" data-list="finished">
+        <ul>
+          {chats.slice(0, HOME_FINISHED_ROWS).map((item) => (
+            <li key={item.stableId} className="finished-row">
+              <WorkEntry
+                item={item}
+                facts={model.workFacts?.get(item.id)}
+                now={lanes.now}
+                className="finished-row__open"
+                onOpen={() => model.continueWork(item)}
+              >
+                <FinishedLine
+                  mark={
+                    <span className="need-row__mark" data-kind="calm">
+                      <CheckGlyph />
+                    </span>
+                  }
+                  title={item.title}
+                  detail={[workPlace(item), resultOf(item)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  at={new Date(finishedAtOf(item)).toISOString()}
+                  unread
+                />
+              </WorkEntry>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

@@ -324,6 +324,10 @@ function useHomeWorkData(): HomeWorkData {
     /** Reads still out, for a page that keeps its rows' room until then. */
     projectsPending: !projectsQuery.data && !projectsQuery.isError,
     sessionsPending: !sessions.data && !sessions.isError,
+    /** The inventory knows which chats the person has opened. */
+    unreadPending:
+      (!sessions.data && !sessions.isError) ||
+      (!inventory.data && !inventory.isError),
     tasksPending: (!tasks.data && !tasks.isError) || taskStatus.pending,
     workDegraded: workQueryState === 'degraded',
     workError,

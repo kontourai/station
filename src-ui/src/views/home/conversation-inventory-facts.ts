@@ -57,6 +57,9 @@ export function withConversationInventory<T extends HomeWorkItem>(
           ? { readStateUnavailable: true as const }
           : { unread: readState.unread, readVersion: readState.version }),
       ...(terminalAt !== undefined ? { terminalAt } : {}),
+      ...(conversation.automation
+        ? { startedByAutomation: true as const }
+        : {}),
       ...(executionProviders.length > 0 ? { executionProviders } : {}),
     };
   });
