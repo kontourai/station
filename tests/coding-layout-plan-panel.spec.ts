@@ -247,14 +247,20 @@ test.describe('Review stack — a tool configured', () => {
   test('switches between inspector panes without duplicating either surface', async ({
     page,
   }) => {
-    // The layout lands on the conversation; no pane is drilled into yet,
-    // and the Coding occurrence is the Chat page rather than a tab.
+    // The Project's Coding tab lands on the conversation: no pane is open yet,
+    // and the page inside that tab does not offer Coding again.
+    const coding = page.getByRole('tabpanel', { name: 'Coding', exact: true });
     await expect(
-      page.getByRole('region', { name: 'Chat', exact: true }),
+      coding.getByRole('region', { name: 'Chat', exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('tab', { name: 'Coding', exact: true }),
+      coding.getByRole('tab', { name: 'Coding', exact: true }),
     ).toHaveCount(0);
+    for (const pane of ['Plan', 'Readiness'])
+      await expect(codingViewItem(page, pane)).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
     await selectCodingPane(page, 'Plan');
     await expect(page.locator('.workflow-plan-panel')).toBeVisible();
     await selectCodingPane(page, 'Readiness');
