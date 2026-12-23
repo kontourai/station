@@ -19,8 +19,8 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 When Station can't load its settings, for example when you open the app
 offline, the settings saved on this device stay usable: Appearance, Chat,
 Keyboard shortcuts and Developer tools keep working. Where a page holds
-settings saved on the Station, it says they couldn't load and offers
-**Retry**.
+settings saved on the Station, it says they couldn't load, says why when the
+Station can't be reached, and offers **Retry**.
 
 Search for **quiet hours** to set a delivery window, or **text size** to
 adjust it in place. In Chat and Appearance, search shows only matching
@@ -966,7 +966,7 @@ brings the warnings back. To bring one back sooner, use
 **Settings → Notifications → Hidden warnings → Show again**.
 
 **Task review** (`task-review`): turn this on in **Settings → Advanced →
-Feature previews**, then open a Task and choose **Review**, after Conversation.
+Feature previews**, then open a Task and choose the **Review** tab.
 Choose its plan, Brief, output or answer, select text and comment. Expand a
 thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
@@ -1087,8 +1087,10 @@ worktree before starting the next arm. The chat receives the task prompt only,
 never the success criteria, Project brief or memory, and runs without an Agent.
 Engines can still read their own settings on this computer. Station runs no
 suite commands and no grader, and shows cost, tokens and the model only when the
-engine reported them. The comparison lists each arm's status, time, reported
-cost and tokens, its worktree changes and a link to its chat. Record your own
+engine reported them. **Cost** marks estimates **est.** and follows **Show
+estimated costs**. Token counts show input, output and any total the engine
+supplied. **Not reported** means the engine omitted that value. Each arm also
+shows its status, time, worktree changes and a link to its chat. Record your own
 **Meets** or **Doesn’t meet** verdict on each; Station never treats it as a
 model score. Runs are marked when the Task reopened or its starting commit
 changed since, and a run cut off by a Station restart reads interrupted. Each

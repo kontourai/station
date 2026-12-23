@@ -3,13 +3,11 @@ import { REPOSITORY_SIGN_IN_COMMANDS } from '@kontourai/station-contracts/termin
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import { copyToClipboard } from '../lib/clipboard';
 import { useDockProject } from '../workspace-panes/useDockProject';
-import { ActionRow } from './ActionRow';
 import { Button } from './Button';
 import { TerminalPanel } from './coding-layout/TerminalPanel';
-import { CopyGlyph, PlayGlyph, TerminalGlyph } from './icons/Glyph';
-import './TerminalCommandAction.css';
+import { PlayGlyph, TerminalGlyph } from './icons/Glyph';
+import { TerminalCommandCard } from './TerminalCommandCard';
 
 export function TerminalCommandAction({
   provider,
@@ -22,7 +20,6 @@ export function TerminalCommandAction({
 }) {
   const host = useHostRequestAuthorityScope();
   const { projectId, projectSlug } = useDockProject();
-  const [copyStatus, setCopyStatus] = useState<'copied' | 'failed'>();
   const [runTarget, setRunTarget] = useState<{
     projectId: string;
     projectSlug: string;
@@ -35,55 +32,29 @@ export function TerminalCommandAction({
       host.isCurrent(),
   );
   return (
-    <section className="terminal-command" aria-label="Terminal command">
-      <div className="terminal-command__header">
-        <span>
+    <TerminalCommandCard
+      label={
+        <>
           <TerminalGlyph /> {stationName}
-        </span>
-        <ActionRow
-          overflowLabel="More command actions"
-          secondary={
-            <Button
-              variant="ghost"
-              aria-label="Copy command"
-              title="Copy command"
-              onClick={async () =>
-                setCopyStatus(
-                  (await copyToClipboard(command)) ? 'copied' : 'failed',
-                )
-              }
-            >
-              <CopyGlyph />
-            </Button>
-          }
-          primary={
-            targetMatches && projectSlug && projectId ? (
-              <Button
-                variant="ghost"
-                aria-label="Run in terminal"
-                title="Run in terminal"
-                disabled={Boolean(runTarget)}
-                onClick={() => {
-                  if (host?.isCurrent())
-                    setRunTarget({ projectId, projectSlug });
-                }}
-              >
-                <PlayGlyph />
-              </Button>
-            ) : undefined
-          }
-        />
-      </div>
-      <pre>
-        <code>{command}</code>
-      </pre>
-      {copyStatus && (
-        <p role="status">
-          {copyStatus === 'copied'
-            ? 'Copied.'
-            : 'Select and copy the command above.'}
-        </p>
-      )}
+        </>
+      }
+      command={command}
+      action={
+        targetMatches && projectSlug && projectId ? (
+          <Button
+            variant="ghost"
+            aria-label="Run in terminal"
+            title="Run in terminal"
+            disabled={Boolean(runTarget)}
+            onClick={() => {
+              if (host?.isCurrent()) setRunTarget({ projectId, projectSlug });
+            }}
+          >
+            <PlayGlyph />
+          </Button>
+        ) : undefined
+      }
+    >
       {runTarget && targetMatches && (
         <div className="terminal-command__session">
           <TerminalPanel
@@ -102,6 +73,6 @@ export function TerminalCommandAction({
           />
         </div>
       )}
-    </section>
+    </TerminalCommandCard>
   );
 }

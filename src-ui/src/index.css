@@ -8529,6 +8529,15 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-block: 0;
   }
 
+  /* Both Half and Full cover the toolbar and the page behind Chat. Keep
+     notices, including a failed download, just below the visible bar. */
+  :root:has(
+    .app__main .chat-dock--bottom:not(.is-collapsed):not(.is-dragging)
+  ) {
+    --notice-chat-edge: calc(var(--safe-top) + var(--chat-dock-header-height));
+    --notice-chat-position: fixed;
+  }
+
   .app__main .chat-dock--bottom:not(.is-collapsed):not(.is-dragging) {
     top: calc(var(--chat-visual-viewport-top, 0px) + var(--safe-top));
     bottom: auto;
