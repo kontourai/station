@@ -56,6 +56,7 @@ const ready = {
 };
 vi.mock('../contexts/VoiceProviderContext', () => ({
   useVoiceProviderContext: () => speech.value,
+  useOptionalVoiceProviderContext: () => speech.value,
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 

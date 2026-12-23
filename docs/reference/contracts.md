@@ -2264,9 +2264,10 @@ On a serve session:
 - **Mid-turn steering** (#1952). `steerTurn` sends `turn/steer` with the
   running turn as `expectedTurnId` and publishes a steer `turn.started`. Muse's
   `commandRejected` reads as no active turn. The matrix declares native
-  steering, so the composer's Send mode defaults to Steer. A session on the
-  exec fallback answers `canSteerTurn` false, so its Session summary reports
-  `steerPlacement` `none` (the composer defaults to Queue), and orchestration
+  steering. The composer starts in Queue unless the person selects Steer for
+  this Session or saves it as their default. A session on the exec fallback
+  answers `canSteerTurn` false, so its Session summary reports
+  `steerPlacement` `none` (the composer uses Queue), and orchestration
   refuses its steer as `unsupported-engine` before the adapter is called. A
   steer Muse accepts after it already ended the turn, or whose reply does not
   name the steered turn, publishes no steer `turn.started` and is
@@ -2961,6 +2962,10 @@ adds it optionally; its observation timestamp is independent of the cached CPU
 sample. The optional `storage` field reports total and available bytes on
 the Station home volume for the personal operator in Station Fleet. Absence
 means unknown. These readings are display-only and carry no execution authority.
+
+`StationMachineFacts` (also `system-status`) is the `GET /api/system/machine`
+answer: platform, architecture, total memory and logical CPU count. Read another
+host's answer through `parseStationMachineFacts`, which keeps only known values.
 
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory

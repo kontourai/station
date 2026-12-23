@@ -6179,6 +6179,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // data, no mutation — no more sensitive than the surrounding `/api/system`
     // reads it inherits the family tier from.
     { method: 'GET', path: '/api/system/resource-posture' },
+    // Stable OS, architecture, total memory and CPU count of this Station's
+    // own computer: less than the resource-posture read above reports.
+    { method: 'GET', path: '/api/system/machine' },
     { method: 'GET', path: '/api/system/runtime' },
     { method: 'GET', path: '/api/system/skills' },
     { method: 'GET', path: '/api/system/status' },

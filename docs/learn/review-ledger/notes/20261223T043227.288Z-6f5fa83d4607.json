@@ -1,0 +1,11 @@
+{
+  "revision": "2f76fd88698a4cd8e7cb509703cd257b4d836b9e",
+
+  "notes": [
+    {"path":"docs/design/shell-skeletons.md","note":"Checked every citing document. The guide's save and test descriptions hold: Save is unavailable from the press until the save ends, and a refused save keeps text typed meanwhile.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked every citing document. The guide's save and test descriptions hold: Save is unavailable from the press until the save ends, and a refused save keeps text typed meanwhile.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the guide. Create library and the connect form keep their conditions; only a repeated press is now ignored.","inputs":["src-ui/src/views/project-settings/ProjectKnowledgeSources.tsx"]}
+  ]
+}
