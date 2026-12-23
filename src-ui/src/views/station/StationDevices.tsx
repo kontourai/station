@@ -1043,7 +1043,7 @@ function DeviceInventory({
   const removingThisDevice =
     confirmRemove !== null && confirmRemove.id === thisDeviceId;
   return (
-    <div ref={section} className="station-section">
+    <div ref={section} className="station-section station-devices">
       <PageCreateAction
         label={PAIRING_LABELS.connectDevice}
         headerLabel="Add"
@@ -1051,21 +1051,29 @@ function DeviceInventory({
         phone="header"
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
-      <PendingAccessRequests focusRequest={request} />
-      {body}
-      {!loading && !query.isError && devices && devices.length > 0 ? (
-        <p className="station-devices__footnote">
-          If prompted, confirm the access change with your passkey.
-        </p>
-      ) : null}
-      <AllowedAddresses stationName={stationName} admin={admin} />
-      {nearbyDiscoveryOffered ? (
-        <NearbyDiscovery stationName={stationName} />
-      ) : null}
-      {/* Loads late, so it stays last: nothing below it can move. */}
-      {!managedRemoteClientsLimit && devices && !query.isError ? (
-        <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
-      ) : null}
+      <div className="station-devices__layout">
+        <div className="station-devices__main">
+          <PendingAccessRequests focusRequest={request} />
+          {body}
+          {!loading && !query.isError && devices && devices.length > 0 ? (
+            <p className="station-devices__footnote">
+              If prompted, confirm the access change with your passkey.
+            </p>
+          ) : null}
+        </div>
+        <div className="station-devices__side">
+          <AllowedAddresses stationName={stationName} admin={admin} />
+          {nearbyDiscoveryOffered ? (
+            <NearbyDiscovery stationName={stationName} />
+          ) : null}
+          {/* Loads late, so it stays last: nothing below it can move. */}
+          {!managedRemoteClientsLimit && devices && !query.isError ? (
+            <ConversationMcpPreview
+              local={hasLocalStationForProfile(platform)}
+            />
+          ) : null}
+        </div>
+      </div>
       <ConfirmModal
         isOpen={confirmRemove !== null}
         title={

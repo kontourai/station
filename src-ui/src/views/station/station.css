@@ -125,6 +125,31 @@
   overflow-wrap: anywhere;
 }
 
+/* One column until the devices keep the 900px their rows need; then what few
+   people change stands beside them. The page's own width decides, so a sidebar
+   or a dock counts. */
+.station-devices {
+  container-type: inline-size;
+}
+
+.station-devices__layout,
+.station-devices__main,
+.station-devices__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-5);
+  min-width: 0;
+}
+
+@container (min-width: 1530px) {
+  .station-devices__layout:not(:has(> .station-devices__side:empty)) {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--k-space-5);
+  }
+}
+
 .station-devices__group {
   margin: var(--k-space-3) 0 calc(var(--k-space-2) * -1);
   font-size: var(--k-text-lg);
@@ -281,7 +306,7 @@
 /* A note that is a direct child of the page's flex column already has that
    column's gap above it; take it down to the same distance a note inside a
    group sits from its card. */
-.station-section > .station-devices__footnote {
+.station-devices__main > .station-devices__footnote {
   margin-top: calc(var(--k-space-3) - var(--k-space-5));
 }
 
