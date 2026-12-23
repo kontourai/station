@@ -15,7 +15,6 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { _getApiBase } from '../api';
-import { StationHttpError } from '../client/api-error-message';
 import type { ApiRequestScope } from '../client/http';
 import {
   appendProjectTaskRoomHumanMessage,
@@ -165,6 +164,22 @@ export function adoptCommittedProjectTaskRoomDocument(
   return adoption;
 }
 
+/**
+ * Station answered that it can't read this just now (503), or handed it over as
+ * unavailable. Both pass by themselves, so read again until one succeeds. Any
+ * other failure, such as lost access, waits for the person.
+ */
+function rereadWhileUnavailable({
+  state: { data, error },
+}: {
+  state: { data?: { kind: string }; error: unknown };
+}): number | false {
+  const refused = error as { status?: number } | null | undefined;
+  return refused?.status === 503 || data?.kind === 'unavailable'
+    ? 10_000
+    : false;
+}
+
 export function useProjectTaskRoomDiscoveryQuery(
   taskId: string,
   config?: {
@@ -210,6 +225,7 @@ export function useProjectTaskRoomDiscoveryQuery(
       return value;
     },
     staleTime: 10_000,
+    refetchInterval: rereadWhileUnavailable,
   });
 }
 /**
@@ -240,7 +256,6 @@ export function useProjectTaskRoomHistoryQuery(
     staleTime: 0,
   });
 }
-const DOCUMENT_RECOVERY_READ_MS = 10_000;
 export function useProjectTaskRoomDocumentQuery(taskId: string) {
   return useQuery({
     queryKey: projectTaskRoomQueries.document(taskId).queryKey,
@@ -250,12 +265,7 @@ export function useProjectTaskRoomDocumentQuery(taskId: string) {
         signal,
       }),
     staleTime: 0,
-    // Station couldn't read the plan just now, and can again by itself.
-    refetchInterval: ({ state: { data, error } }) =>
-      data?.kind === 'unavailable' ||
-      (error instanceof StationHttpError && error.status === 503)
-        ? DOCUMENT_RECOVERY_READ_MS
-        : false,
+    refetchInterval: rereadWhileUnavailable,
   });
 }
 export function useAppendProjectTaskRoomHumanMessageMutation(
