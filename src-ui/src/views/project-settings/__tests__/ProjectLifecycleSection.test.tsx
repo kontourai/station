@@ -209,6 +209,41 @@ describe('copy helpers', () => {
     keeps: { tasks: 0, sessions: 0 },
   };
 
+  it('says why it can’t be deleted now, and offers nothing to press', async () => {
+    mocks.preview = {
+      ...empty,
+      channels: {
+        messages: 3,
+        byOtherPeople: 0,
+        agentChats: 0,
+        copies: [{ station: 'Home', goesOn: true }],
+        blocked: 'standby',
+        losingAccess: 0,
+      },
+    };
+    render(
+      <ProjectLifecycleSection
+        slug="atlas"
+        name="Atlas"
+        lifecycle={undefined}
+        onDeleted={vi.fn()}
+      />,
+    );
+    const why = 'This is the safety copy for the Project on Home.';
+    // The page doesn't list what goes while nothing can go.
+    expect(screen.getByText(why, { exact: false })).toBeTruthy();
+    expect(screen.queryByText('Gone for good')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: '“Atlas” can’t be deleted now',
+    });
+    expect(dialog.textContent).toContain(why);
+    expect(dialog.querySelector('input')).toBeNull();
+    expect(
+      [...dialog.querySelectorAll('.button')].map((b) => b.textContent),
+    ).toEqual(['Close']);
+  });
+
   it('asks for the second step only when more than settings goes', async () => {
     const ask = async () => {
       const view = render(

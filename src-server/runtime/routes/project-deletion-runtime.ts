@@ -43,6 +43,7 @@ export function composeProjectDeletion(deps: {
   membership: ProjectMembershipService | undefined;
   storage: IStorageAdapter;
   stationName: (stationId: string) => string | null | undefined;
+  deviceName: (deviceId: string) => string | undefined;
   report: (message: string, meta: object) => void;
 }) {
   const here = (localProjectId: string) => ({
@@ -86,12 +87,32 @@ export function composeProjectDeletion(deps: {
     }
   }
 
-  /** A copy made by hand is named only in its private settings file. */
-  function copyByHand(localProjectId: string) {
+  function mirrorSettings() {
     const path = deps.mirrorPath ?? mirrorSetupPath(deps.home);
     if (!existsSync(path)) return undefined;
     const config = readMirrorDeployment(deps.home, path);
-    if (!('manualMove' in config) || !config.manualMove) return undefined;
+    // The Station that only confirms who is alive holds no channels.
+    return 'slug' in config ? config : undefined;
+  }
+
+  /** The original knows the other Station as a peer, the copy as a device. */
+  function stationName(stationId: string): string | null {
+    const known = deps.stationName(stationId);
+    if (known) return known;
+    try {
+      const config = mirrorSettings();
+      return config?.transfer.sourceStationId === stationId
+        ? (deps.deviceName(config.deviceId) ?? null)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** A copy made by hand is named only in its private settings file. */
+  function copyByHand(localProjectId: string) {
+    const config = mirrorSettings();
+    if (!config?.manualMove) return undefined;
     const { transfer } = config;
     if (transfer.sourceLocalProjectId === localProjectId)
       return transfer.targetStationId;
@@ -186,7 +207,7 @@ export function composeProjectDeletion(deps: {
         copies: copies.map((copy) => {
           const stationId = copy.stationId ?? byHand;
           return {
-            station: (stationId && deps.stationName(stationId)) || null,
+            station: stationId ? stationName(stationId) : null,
             goesOn:
               copy.takesOver ||
               copy.here === 'copy' ||

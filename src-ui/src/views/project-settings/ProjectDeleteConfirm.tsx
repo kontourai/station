@@ -97,6 +97,13 @@ function ProjectDeletionSummary({
 }) {
   const facts = preview.data && describeProjectDeletion(preview.data);
   const previewMissing = isNotFound(preview.error);
+  const refusal = projectDeletionRefusal(preview.data?.channels);
+  if (refusal)
+    return (
+      <p className="station-dialog__message" role="status">
+        {refusal}
+      </p>
+    );
   return facts ? (
     <div className="project-deletion">
       <DeletionList title="Gone for good" lines={facts.gone} />
@@ -169,19 +176,13 @@ export function ProjectDeleteConfirm({
     <ConfirmModal
       isOpen={open}
       returnFocusTarget={returnFocusTarget}
-      title={`Delete “${name}”?`}
+      title={refusal ? `“${name}” can’t be deleted now` : `Delete “${name}”?`}
       size="lg"
       overlayClassName="responsive-sheet"
-      message={refusal ? 'It can’t be deleted now.' : 'This can’t be undone.'}
+      message={refusal ? '' : 'This can’t be undone.'}
       details={
         <>
-          {refusal ? (
-            <p className="station-dialog__message" role="status">
-              {refusal}
-            </p>
-          ) : (
-            <ProjectDeletionSummary preview={preview} />
-          )}
+          <ProjectDeletionSummary preview={preview} />
           {needsTick && (
             <div className="project-lifecycle__accept">
               <Checkbox
@@ -196,13 +197,12 @@ export function ProjectDeleteConfirm({
         </>
       }
       confirmLabel="Delete Project"
-      confirmDisabled={
-        counting || Boolean(refusal) || (needsTick && accepted !== shown)
-      }
+      confirmDisabled={counting || (needsTick && accepted !== shown)}
       variant="danger"
       pending={deleteMutation.isPending}
       error={deleteError}
-      onConfirm={() => void deleteProject()}
+      cancelLabel={refusal ? 'Close' : 'Cancel'}
+      onConfirm={refusal ? undefined : () => void deleteProject()}
       onCancel={() => {
         setDeleteError(null);
         setAccepted(null);

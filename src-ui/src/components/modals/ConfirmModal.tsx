@@ -27,7 +27,8 @@ export interface ConfirmModalProps {
    */
   confirmDisabled?: boolean;
   cancelLabel?: string;
-  onConfirm: () => void;
+  /** Absent when there is nothing to confirm, only something to read. */
+  onConfirm?: () => void;
   onCancel: () => void;
   returnFocusTarget?: HTMLElement | null;
   variant?: 'danger' | 'warning' | 'default';
@@ -170,31 +171,33 @@ export function ConfirmModal({
             >
               {cancelLabel}
             </Button>
-            <Button
-              ref={confirmRef}
-              variant={variant === 'danger' ? 'danger' : 'primary'}
-              disabled={confirmDisabled}
-              onFocus={() => {
-                confirmHeldFocus.current = true;
-              }}
-              onBlur={() => {
-                confirmHeldFocus.current = false;
-              }}
-              className={pending ? 'is-pending' : undefined}
-              aria-busy={pending || undefined}
-              aria-disabled={pending || undefined}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (pending) return;
-                triggerHaptic(variant === 'danger' ? 'error' : 'medium');
-                onConfirm();
-              }}
-            >
-              {pending && (
-                <span className="button__spinner" aria-hidden="true" />
-              )}
-              {pending ? `${confirmLabel}…` : confirmLabel}
-            </Button>
+            {onConfirm && (
+              <Button
+                ref={confirmRef}
+                variant={variant === 'danger' ? 'danger' : 'primary'}
+                disabled={confirmDisabled}
+                onFocus={() => {
+                  confirmHeldFocus.current = true;
+                }}
+                onBlur={() => {
+                  confirmHeldFocus.current = false;
+                }}
+                className={pending ? 'is-pending' : undefined}
+                aria-busy={pending || undefined}
+                aria-disabled={pending || undefined}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (pending) return;
+                  triggerHaptic(variant === 'danger' ? 'error' : 'medium');
+                  onConfirm();
+                }}
+              >
+                {pending && (
+                  <span className="button__spinner" aria-hidden="true" />
+                )}
+                {pending ? `${confirmLabel}…` : confirmLabel}
+              </Button>
+            )}
           </>
         }
       >

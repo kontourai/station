@@ -12853,6 +12853,10 @@ export function configureRuntimeRoutes(
     membership: context.projectMembership,
     storage: context.storageAdapter,
     stationName: (stationId) => peerCredentialStore.get(stationId)?.label,
+    deviceName: (deviceId) =>
+      context.environmentSecurityService.devicePairing
+        .listDevices()
+        .find((device) => device.id === deviceId)?.name,
     report: (message, meta) => context.logger.warn(message, meta),
   });
   let roomPublication:

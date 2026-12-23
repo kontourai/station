@@ -1097,7 +1097,9 @@ folder of any Project whose folder no longer exists, and logs the names. It
 keeps an index it can't be sure about. It never touches a library, a repository
 or an index folder outside the Station home.
 
-Some places keep traces of a deleted Project. Station's log files contain its
+A Station that received a copy of the channels from another Station can hold
+their text in unused space of its file until it starts again. Some other places
+keep traces of a deleted Project. Station's log files contain its
 name until they are removed by age. Backups and exports made earlier still hold
 everything. Alerts already sent to a phone can't be called back.
 
