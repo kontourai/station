@@ -754,6 +754,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2961: six real claimants race the one host-owner claim, and a real
   // SIGKILLed process proves stale-sidecar reclamation.
   'packages/shared/src/__tests__/instance-registry.test.ts',
+  // Runs one `sh` to prove the command a refusal names is safe to paste.
+  'packages/shared/src/__tests__/station-home-update-hold.test.ts',
   'packages/shared/src/__tests__/lifecycle-events.test.ts',
   // #2012: a real child runtime races the home maintenance ownership fence.
   'packages/shared/src/__tests__/station-home-lifecycle.test.ts',

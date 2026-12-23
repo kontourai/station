@@ -1028,11 +1028,12 @@ describe('station service dispatch', () => {
       });
       const text = log.mock.calls.flat().join('\n');
       expect(text).toContain(
-        'update         NEEDS OPERATOR: the update to 1.1.0 could not be rolled back; restoring the home failed 3 times (candidate-exited:3).',
+        "update         NEEDS A DECISION: the update to 1.1.0 didn't finish, and the earlier data wasn't put back (candidate-exited:3, 3 attempts).",
       );
-      expect(text).toContain(
-        'station service stop --instance=service-test && station service start --instance=service-test',
-      );
+      // An installed launcher restores on every start, so never that.
+      expect(text).toContain("don't restart the service");
+      expect(text).toContain('station service recover');
+      expect(text).not.toMatch(/service (stop|start)/);
       log.mockClear();
       await runServiceCommand(['status', '--json'], lifecycle(baseDir), {
         fs: serviceFs,

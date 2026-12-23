@@ -270,14 +270,11 @@ mod tests {
             assert_eq!(chosen(&result, &available), None);
         }
         // The plugin answers a closed dialog with the last button's label.
-        assert_eq!(
+        assert!(matches!(
             buttons(&available),
-            MessageDialogButtons::YesNoCancelCustom(
-                RESTORE_EARLIER.into(),
-                USE_CURRENT.into(),
-                QUIT.into()
-            )
-        );
+            MessageDialogButtons::YesNoCancelCustom(first, second, last)
+                if first == RESTORE_EARLIER && second == USE_CURRENT && last == QUIT
+        ));
     }
 
     #[test]
@@ -292,11 +289,11 @@ mod tests {
         assert!(offer
             .message(None)
             .contains("Not available: this version of Station cannot read it."));
-        assert_eq!(
+        // With nothing to offer there is only Quit.
+        assert!(matches!(
             buttons(&[]),
-            MessageDialogButtons::OkCustom(QUIT.into()),
-            "with nothing to offer there is only Quit"
-        );
+            MessageDialogButtons::OkCustom(only) if only == QUIT
+        ));
     }
 
     #[test]

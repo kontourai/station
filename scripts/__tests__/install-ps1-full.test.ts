@@ -922,27 +922,35 @@ describe('install.ps1 installer core: a launcher service in the update path (#26
     );
   });
 
-  it.each([
-    ['pending', 'a supervised Station update is unfinished'],
-    ['needs-operator', 'a supervised Station update could not be rolled back'],
-  ])('refuses while the launcher records a %s update', (status, message) => {
-    const f = serviceInstalled();
-    writeFileSync(
-      join(f.installRoot, 'runtime', 'service-state.json'),
-      JSON.stringify({
-        protocol: 1,
-        activeVersion: '0.7.0-nightly.12',
-        update: { status },
-      }),
-    );
-    const result = install(f, buildWindowsArchive(f.dir, '0.7.0-nightly.13'), {
-      STATION_TEST_SERVICE_UNIT: unit(true),
-    });
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(message);
-    expect(versionDirs(f)).toEqual(['0.7.0-nightly.12']);
-    expect(takeCliRuns(f)).toEqual([]);
-  });
+  it.each(['pending', 'needs-operator'])(
+    'switches nothing under a %s update, and names a command that can settle it',
+    (status) => {
+      const f = serviceInstalled();
+      writeFileSync(
+        join(f.installRoot, 'runtime', 'service-state.json'),
+        JSON.stringify({
+          protocol: 1,
+          activeVersion: '0.7.0-nightly.12',
+          update: { status },
+        }),
+      );
+      const result = install(
+        f,
+        buildWindowsArchive(f.dir, '0.7.0-nightly.13'),
+        { STATION_TEST_SERVICE_UNIT: unit(true) },
+      );
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('did not finish');
+      // The installed version may be too old to offer the choice.
+      expect(result.stderr).toMatch(
+        /0\.7\.0-nightly\.13.bin.station\.cmd" service recover --base=/,
+      );
+      expect(result.stderr).not.toMatch(/service (stop|start) /);
+      expect(currentVersion(f)).toBe('0.7.0-nightly.12');
+      expect(versionDirs(f)).toEqual(['0.7.0-nightly.12', '0.7.0-nightly.13']);
+      expect(takeCliRuns(f)).toEqual([]);
+    },
+  );
 
   it('migrates a pre-W3 service in the order the refusal names: uninstall, install with no start, then the new version installs the service', () => {
     const f = serviceInstalled();

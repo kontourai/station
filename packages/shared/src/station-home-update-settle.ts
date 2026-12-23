@@ -152,6 +152,15 @@ function lockIsHeld(path: string): boolean {
   return birth == null || birth === holder.birth;
 }
 
+/** Whether a launcher of this install is running, or a choice being applied. */
+export function updateLauncherIsRunning(installRoot: string): boolean {
+  const lock = join(
+    serviceUpdatePaths(installRoot).runtime,
+    'service-state.lock',
+  );
+  return existsSync(lock) && lockIsHeld(lock);
+}
+
 /**
  * The launcher's own lock (`acquireStateLock` in station-launcher.mjs), in its
  * format, so launchers already installed respect it.

@@ -866,15 +866,13 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
       restoreAttempts: 3,
       finishedAt: stuck.finishedAt,
     });
-    // The recovery is logged right after the state is written.
+    // The recovery is logged right after the state is written. It names the
+    // home, and never a restart: that restores without asking.
     await waitFor('the recovery instruction', () =>
-      current.output().includes('station service stop --instance='),
+      current.output().includes('station service recover'),
     );
-    // The commands name the home, where a service installed with --base
-    // keeps its manifest (#3851 review round 3).
-    expect(current.output()).toContain(
-      `station service stop --instance=svc --base="${install.home}" && station service start --instance=svc --base="${install.home}"`,
-    );
+    expect(current.output()).toContain(install.home);
+    expect(current.output()).not.toMatch(/service (stop|start) /);
     // It waits, serving nothing, instead of exiting into a restart loop.
     await new Promise((resolve) => setTimeout(resolve, 1_500));
     expect(current.process.exitCode).toBeNull();

@@ -2249,6 +2249,15 @@ hand_off_to_launcher() {
   exit "$handoff_status"
 }
 
+# One word a person can paste into a POSIX shell.
+shell_word() {
+  case "$1" in
+    ''|*[!A-Za-z0-9_./:@%+,-]*)
+      printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
 # After this install switched `current` for a launcher-run service that is
 # not running, its launcher state must name the same version, or the next
 # start would move `current` back (#2675 slice D). Written by the service's
@@ -2299,10 +2308,13 @@ fi
 # runs, and the launcher trials a new version and rolls it back on failure.
 # So this install only stages the version, queues an update request for the
 # running service, and waits for the launcher's verdict. An update the
-# launcher left unfinished (it was killed mid-update and the service is down)
-# is finished by starting the service, never overwritten from here.
+# launcher left unfinished is settled by the person, never overwritten from
+# here, and never by restarting the service: that puts the earlier data back
+# over whatever is in the home. The version already installed may be too old to
+# offer the choice, so this one is unpacked, without switching to it, and named.
 launcher_state="$install_root/runtime/service-state.json"
 launcher_handoff=false
+unsettled_update=false
 if [ "$stage_only" = false ] && [ "$release_kind" = archive ] && [ -f "$launcher_state" ]; then
   node -e '
     const fs = require("node:fs");
@@ -2312,13 +2324,12 @@ if [ "$stage_only" = false ] && [ "$release_kind" = archive ] && [ -f "$launcher
     if (state?.update?.status === "needs-operator") process.exit(3);
   ' "$launcher_state" || {
     launcher_state_status=$?
-    [ "$launcher_state_status" = 2 ] && \
-      fail "a supervised Station update is unfinished in $install_root; start the Station service to let its launcher finish or roll it back, then retry. Nothing was changed"
-    [ "$launcher_state_status" = 3 ] && \
-      fail "a supervised Station update could not be rolled back in $install_root: the Station service could not restore its home and is stopped (see its log). Fix the cause, then retry the restore with: station service stop --instance=<name> && station service start --instance=<name>; retry this install once the service runs. Nothing was changed"
-    fail "the Station service launcher state is unreadable: $launcher_state; nothing was changed"
+    case "$launcher_state_status" in
+      2|3) unsettled_update=true ;;
+      *) fail "the Station service launcher state is unreadable: $launcher_state; nothing was changed" ;;
+    esac
   }
-  if [ -n "$active_services" ]; then
+  if [ -n "$active_services" ] && [ "$unsettled_update" = false ]; then
     launcher_handoff=true
   fi
 fi
@@ -2458,7 +2469,7 @@ else
   printf 'Station release already installed; reusing verified files.\n'
 fi
 
-if [ "$stage_only" = true ] || [ "$launcher_handoff" = true ]; then
+if [ "$stage_only" = true ] || [ "$launcher_handoff" = true ] || [ "$unsettled_update" = true ]; then
   # The running version stays where it is: the launcher moves off it only
   # after a trial of the staged one.
   [ "$replace_active_version" = false ] || \
@@ -2467,6 +2478,9 @@ fi
 if [ "$stage_only" = true ]; then
   printf 'STATION_STAGED_VERSION=%s\n' "$release_version"
   exit 0
+fi
+if [ "$unsettled_update" = true ]; then
+  fail "the last update of the Station service in $install_root did not finish. Station $release_tag was unpacked, but nothing was switched. Do not restart the service: that can overwrite data. To see which copies of your data there are and choose one, run: $(shell_word "$release_dir/bin/station") service recover --base=$(shell_word "$station_home") ; then run this installer again"
 fi
 if [ "$launcher_handoff" = true ]; then
   hand_off_to_launcher

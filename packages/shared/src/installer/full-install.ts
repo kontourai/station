@@ -450,12 +450,13 @@ function serviceUnitState(
 
 /**
  * The launcher's record (`runtime\service-state.json`), checked as install.sh
- * checks it: an update the launcher left unfinished is finished by starting
- * the service, never overwritten from here.
+ * checks it: an update the launcher left unfinished is settled by the person,
+ * never overwritten from here, and never by restarting the service, which
+ * puts the earlier data back over whatever is in the home.
  */
-function assertLauncherStateSettled(paths: Paths): boolean {
+function readLauncherState(paths: Paths): 'absent' | 'settled' | 'unsettled' {
   const file = join(paths.installRoot, 'runtime', 'service-state.json');
-  if (!existsSync(file)) return false;
+  if (!existsSync(file)) return 'absent';
   let state: { update?: { status?: unknown } };
   try {
     state = JSON.parse(readFileSync(file, 'utf8'));
@@ -464,15 +465,10 @@ function assertLauncherStateSettled(paths: Paths): boolean {
       `the Station service launcher state is unreadable: ${file}; nothing was changed`,
     );
   }
-  if (state?.update?.status === 'pending')
-    fail(
-      `a supervised Station update is unfinished in ${paths.installRoot}; start the Station service to let its launcher finish or roll it back, then retry. Nothing was changed`,
-    );
-  if (state?.update?.status === 'needs-operator')
-    fail(
-      `a supervised Station update could not be rolled back in ${paths.installRoot}: the Station service could not restore its home and is stopped (see its log). Fix the cause, then retry the restore with: station service stop --instance=<name> && station service start --instance=<name>; retry this install once the service runs. Nothing was changed`,
-    );
-  return true;
+  return state?.update?.status === 'pending' ||
+    state?.update?.status === 'needs-operator'
+    ? 'unsettled'
+    : 'settled';
 }
 
 /**
@@ -786,7 +782,9 @@ export async function installArchive(context: Context): Promise<number> {
       // CLI must do it, once the install has switched with no service.
       `Station service(s) ${legacy.map((service) => service.id).join(' ')} run this install's version directly, not through the service launcher that updates it, and that version cannot install one. Migrate each in this order: 1) ${paths.launcher} service uninstall --instance=<name>; 2) rerun this installer with STATION_INSTALL_NO_START=1; 3) ${paths.launcher} service install --instance=<name> (now the new version's). Nothing was changed`,
     );
-  const launcherState = assertLauncherStateSettled(paths);
+  const launcherState = readLauncherState(paths);
+  if (launcherState === 'unsettled')
+    return refuseUnsettledUpdate(context, request, paths);
   const active: string[] = [];
   const registered: string[] = [];
   const running = activeInstalledVersion(paths);
@@ -855,9 +853,31 @@ export async function installArchive(context: Context): Promise<number> {
   if (release.outcome === 'nothing-to-do') return 0;
   switchToRelease(context, paths, ports, release, {
     registered,
-    launcherState,
+    launcherState: launcherState !== 'absent',
   });
   return 0;
+}
+
+/**
+ * The version already installed may be too old to offer the choice, so the
+ * new one is unpacked, without switching to it, and named.
+ */
+async function refuseUnsettledUpdate(
+  context: Context,
+  request: Request,
+  paths: Paths,
+): Promise<never> {
+  const release = await prepareRelease(context, request, paths, 'stage', () => {
+    prepareOwnedInstallRoot(paths.installRoot, context.env);
+    prepareSafeDirectory(paths.versions);
+  });
+  const command =
+    release.outcome === 'nothing-to-do'
+      ? paths.launcher
+      : join(paths.versions, release.payload.version, 'bin', 'station.cmd');
+  return fail(
+    `the last update of the Station service in ${paths.installRoot} did not finish. Nothing was switched. Do not restart the service: that can overwrite data. To see which copies of your data there are and choose one, run: "${command}" service recover --base="${paths.stationHome}" ; then run this installer again`,
+  );
 }
 
 /**

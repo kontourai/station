@@ -18,6 +18,7 @@ import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.j
 import {
   createServiceLauncherLink,
   readServiceLauncherContext,
+  refreshServiceLauncher,
   SERVICE_LAUNCHER_ENV,
   type ServiceLauncherContext,
   serviceUpdatePaths,
@@ -1020,5 +1021,69 @@ describe('staging under the managed update limit (#4522)', () => {
       "This machine's managed policy makes the nightly channel unavailable.",
     );
     expect(existsSync(dump)).toBe(false);
+  });
+});
+
+describe('refreshServiceLauncher', () => {
+  const context = (installRoot: string, version = '1.1.0') => ({
+    protocol: 1 as const,
+    installRoot,
+    version,
+    role: 'active' as const,
+  });
+  function updated(update: object | undefined, activeVersion = '1.1.0') {
+    const installRoot = makeTempDir('station-launcher-refresh-');
+    mkdirSync(join(installRoot, 'runtime'));
+    for (const version of ['1.0.0', '1.1.0']) {
+      mkdirSync(join(installRoot, 'versions', version, 'bin'), {
+        recursive: true,
+      });
+      writeFileSync(
+        join(installRoot, 'versions', version, 'bin/station-launcher.mjs'),
+        `launcher of ${version}`,
+      );
+    }
+    writeFileSync(
+      join(installRoot, 'runtime', 'station-launcher.mjs'),
+      'launcher from service install',
+    );
+    writeFileSync(
+      join(installRoot, 'runtime', 'service-state.json'),
+      JSON.stringify({ protocol: 1, activeVersion, update }),
+    );
+    const launcher = () =>
+      readFileSync(
+        join(installRoot, 'runtime', 'station-launcher.mjs'),
+        'utf8',
+      );
+    return { installRoot, launcher };
+  }
+
+  test('gives an install the launcher of the version it updated to, once', () => {
+    const { installRoot, launcher } = updated({
+      status: 'committed',
+      targetVersion: '1.1.0',
+    });
+    expect(refreshServiceLauncher(context(installRoot))).toBe(true);
+    expect(launcher()).toBe('launcher of 1.1.0');
+    expect(refreshServiceLauncher(context(installRoot))).toBe(false);
+  });
+
+  test.each([
+    [
+      'a version the service went back to',
+      { status: 'rolled-back', targetVersion: '1.1.0' },
+      '1.0.0',
+    ],
+    [
+      'an update that is not settled',
+      { status: 'pending', targetVersion: '1.1.0' },
+      '1.1.0',
+    ],
+    ['a service that never updated', undefined, '1.1.0'],
+  ])('leaves the launcher alone for %s', (_case, update, version) => {
+    const { installRoot, launcher } = updated(update, version);
+    expect(refreshServiceLauncher(context(installRoot, version))).toBe(false);
+    expect(launcher()).toBe('launcher from service install');
   });
 });

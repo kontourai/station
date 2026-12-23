@@ -22,6 +22,7 @@ import {
   readStationHomeUpdateChoices,
   type StationHomeUpdateChoices,
   settleStationHomeUpdateWhenReleased,
+  updateLauncherIsRunning,
 } from '@kontourai/station-shared/station-home-update-settle';
 
 export interface ServiceRecoverDependencies {
@@ -99,6 +100,13 @@ export async function runServiceRecover(
     console.log(`No update of ${homeDir} is waiting for a decision.`);
     for (const line of describeKeptHomeData(listKeptHomeData(homeDir)))
       console.log(line);
+    return;
+  }
+  if (hold.state === 'pending' && updateLauncherIsRunning(hold.installRoot)) {
+    console.log(
+      `The update${hold.targetVersion ? ` to Station ${hold.targetVersion}` : ''} is still running. Close Station if it is open on this computer, wait, then run this again.`,
+    );
+    process.exitCode = 1;
     return;
   }
   const choices = readStationHomeUpdateChoices(hold, 'service');

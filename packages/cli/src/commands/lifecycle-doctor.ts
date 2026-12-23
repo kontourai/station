@@ -15,6 +15,10 @@ import {
 } from '@kontourai/station-shared/node-runtime';
 import { redactDeep } from '@kontourai/station-shared/redaction';
 import {
+  readStationHomeUpdateHold,
+  stationHomeUpdateRecoverCommand,
+} from '@kontourai/station-shared/station-home-update-hold';
+import {
   describeTerminalPtyLoadFailure,
   type TerminalCapability,
   terminalPtyUnavailableReason,
@@ -218,6 +222,9 @@ function doctorStatusSymbol(status: DoctorCheckStatus): string {
 async function inspectSupervisorWedges(
   projectHome: string,
 ): Promise<ReadonlyArray<string>> {
+  // Its remedy starts the service, which would put the earlier data back over
+  // whatever is in this home. The check for that says what to do instead.
+  if (readStationHomeUpdateHold(projectHome)) return [];
   const instances = readInstanceRegistry(projectHome).instances;
   const wedges: string[] = [];
   for (const instanceId of Object.keys(instances)) {
@@ -529,6 +536,7 @@ export async function collectDoctorReport(
   const dependencyState: KontourDependencyState = archive
     ? { exactPins: [], mismatches: [] }
     : runtimeDeps.inspectKontourDependencies(runtimeDeps.repoRoot);
+  const unfinishedUpdate = readStationHomeUpdateHold(runtimeDeps.projectHome);
   const supervisorWedges = await runtimeDeps.inspectSupervisorWedges(
     runtimeDeps.projectHome,
   );
@@ -678,6 +686,15 @@ export async function collectDoctorReport(
         ? appConfigPath
         : 'No app config yet; it will be created on first start.',
     },
+    ...(unfinishedUpdate
+      ? [
+          {
+            label: 'Unfinished update',
+            status: 'fail' as const,
+            detail: `An update${unfinishedUpdate.targetVersion ? ` to Station ${unfinishedUpdate.targetVersion}` : ''} didn't finish, and the earlier data wasn't put back. Don't restart the service; choose which data to use with: ${stationHomeUpdateRecoverCommand(unfinishedUpdate) ?? 'station service recover, naming this service and its folder'}`,
+          },
+        ]
+      : []),
     {
       label: 'Supervisor probe wedge',
       status: supervisorWedges.length === 0 ? 'pass' : 'fail',
