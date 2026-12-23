@@ -83,6 +83,7 @@ import {
   pluginInstallationGeneration,
 } from '../../../services/plugins/plugin-runtime-artifact.js';
 import { PluginVisibilityService } from '../../../services/plugins/plugin-visibility-service.js';
+import { PROJECT_ACCESS_RECHECK } from '../../../services/projects/project-access-recheck.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
@@ -161,7 +162,14 @@ function writeProviderModule(homeDirectory: string): string {
   writeFileSync(
     modulePath,
     `
+import { readFileSync } from 'node:fs';
 const revoked = new Set();
+/** Whether this account's sign-in service gives no answer at all just now. */
+function silent(subject) {
+  try {
+    return readFileSync(new URL('./provider-silent', import.meta.url), 'utf8') === subject;
+  } catch { return false; }
+}
 function subjectOf(request) {
   const cookie = request.headers.get('cookie') ?? '';
   const match = cookie.match(/fixture_account=(owner|guest|peer)/);
@@ -181,6 +189,7 @@ export async function createStationAuthenticationProvider(host) {
       const cookie = request.headers.get('cookie') ?? '';
       if (cookie.includes('fixture_account=outage')) throw new Error('PRIVATE_PROVIDER_FAILURE');
       const subject = subjectOf(request);
+      if (silent(subject)) throw new Error('PRIVATE_PROVIDER_FAILURE');
       if (!subject || revoked.has(subject)) return {kind:'invalid',reason:'revoked'};
       return {kind:'authenticated',session:{
         subject,displayName:subject,sessionId:'session-' + subject,
@@ -320,6 +329,18 @@ describe('project guest administration over the production composition', () => {
     for (const directory of directories.splice(0))
       rmSync(directory, { recursive: true, force: true });
   });
+
+  /** Makes a stream give up asking quickly; the schedule has its own tests. */
+  function giveUpSoon() {
+    const schedule = PROJECT_ACCESS_RECHECK as unknown as {
+      delaysMs: number[];
+    };
+    const { delaysMs } = schedule;
+    schedule.delaysMs = [20, 20];
+    fixtureClosers.push(() => {
+      schedule.delaysMs = delaysMs;
+    });
+  }
 
   async function setup(
     withAgent = false,
@@ -1799,6 +1820,137 @@ describe('project guest administration over the production composition', () => {
       ).status,
     ).toBe(403);
   });
+
+  describe.each(['/rooms/live', '/room/events'] as const)(
+    'Project Room stream %s, for somebody signed in with an account',
+    (kind) => {
+      const OWNER_SUBJECT = 'owner-person';
+      /** One person watching the room, and another who can post in it. */
+      async function watch(who: 'member' | 'owner') {
+        const h = await setup();
+        const { project, guest } = await h.shareWithGuestAdmin(
+          'watched-project',
+          'Watched Project',
+        );
+        const base = '/api/projects/watched-project';
+        const json = (value: unknown) => ({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(value),
+        });
+        const opened = await h.request(
+          `${base}/room/init`,
+          guest(json({ expectedProjectId: project.id })),
+        );
+        expect(opened.status, await opened.clone().text()).toBe(200);
+        const [watcher, poster] =
+          who === 'member' ? [guest, h.ownerHeaders] : [h.ownerHeaders, guest];
+        const poses = await h.request(`${base}/room`, poster());
+        expect(poses.status, await poses.clone().text()).toBe(200);
+        const view = (
+          await readJson<{ data: { roomId: string; actor: { id: string } } }>(
+            poses,
+          )
+        ).data;
+        const connect = () =>
+          h.request(
+            kind === '/rooms/live'
+              ? `${base}/rooms/live?channel=${view.roomId}&client=${crypto.randomUUID()}`
+              : `${base}/room/events`,
+            watcher(),
+          );
+        const response = await connect();
+        expect(response.status).toBe(200);
+        const reader = response.body!.getReader();
+        const seen = { text: '', ended: false };
+        const reading = (async () => {
+          try {
+            for (;;) {
+              const next = await reader.read();
+              if (next.done) break;
+              seen.text += new TextDecoder().decode(next.value);
+            }
+          } catch {
+            // A cut connection ends it too.
+          }
+          seen.ended = true;
+        })();
+        // The last of the frames a stream opens with, so none is on its way.
+        await vi.waitFor(() =>
+          expect(seen.text).toContain(
+            kind === '/rooms/live' ? 'event: agents' : 'event: presence',
+          ),
+        );
+        const flag = join(h.homeDir, 'provider-silent');
+        return {
+          h,
+          seen,
+          reading,
+          connect,
+          stop: () => reader.cancel().catch(() => {}),
+          post: async (text: string) => {
+            const posted = await h.request(
+              `${base}/room/messages`,
+              poster(
+                json({
+                  expectedRoomId: view.roomId,
+                  expectedProjectId: project.id,
+                  expectedActorId: view.actor.id,
+                  intentId: crypto.randomUUID(),
+                  text,
+                }),
+              ),
+            );
+            expect(posted.status, await posted.clone().text()).toBe(200);
+          },
+          /** The watcher's sign-in service stops, or starts, answering. */
+          silence: (on: boolean) =>
+            on
+              ? writeFileSync(
+                  flag,
+                  who === 'member' ? GUEST_SUBJECT : OWNER_SUBJECT,
+                )
+              : rmSync(flag, { force: true }),
+        };
+      }
+      const news = kind === '/rooms/live' ? 'event: append' : '"lastSeq":1';
+      const PEOPLE = ['member', 'owner'] as const;
+
+      test.each(PEOPLE)(
+        'goes on when the sign-in service of the %s answers again in time',
+        async (who) => {
+          const w = await watch(who);
+          w.silence(true);
+          await w.post('written meanwhile');
+          // real-time: a negative assertion inside the first pauses.
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          expect(w.seen.ended).toBe(false);
+          expect(w.seen.text).not.toContain(news);
+          w.silence(false);
+          await vi.waitFor(() => expect(w.seen.text).toContain(news), {
+            timeout: 5_000,
+          });
+          expect(w.seen.text).not.toContain('revoked');
+          expect(w.seen.ended).toBe(false);
+          await w.stop();
+        },
+      );
+
+      test.each(PEOPLE)(
+        'closes without a word when the sign-in service of the %s stays silent, and reconnecting is an outage',
+        async (who) => {
+          giveUpSoon();
+          const w = await watch(who);
+          w.silence(true);
+          await w.post('written meanwhile');
+          await w.reading;
+          expect(w.seen.text).not.toContain('revoked');
+          expect(w.seen.text).not.toContain(news);
+          expect((await w.connect()).status).toBe(503);
+        },
+      );
+    },
+  );
 
   test('Project Room message actions: an account-bound member reacts, edits, deletes and shares a file through the production mount (#4796, #4797, #4812)', async () => {
     const h = await setup();
