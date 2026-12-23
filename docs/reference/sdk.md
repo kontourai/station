@@ -816,6 +816,15 @@ contracts may differ. These are configured cadences, not delivery guarantees.
 including comments. Hidden pages defer the check until visible, focus or online
 signals; this is transport recovery, not physical-device qualification.
 
+A host can free the browser's connections while its page is not in use:
+`setSseRelease('all')` closes every open `fetchSSE` stream,
+`setSseRelease('secondary')` keeps the ones opened with `primary: true`, and
+`setSseRelease('none')` reconnects each at once from its last accepted event.
+A released stream reports a `StationStreamReleasedError` to `onError`, then
+calls `onRetry` when it resumes. All of these come from
+`@kontourai/station-sdk/client`. Station's web app uses them for
+[hidden tabs](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md).
+
 `applyACPStatusEvent(queryClient, payload, scope)` compares an ACP snapshot with
 the last applied status for `scope.apiBase` and `scope.authorityKey`. An unchanged
 reconnect does not refresh readiness queries. A changed snapshot invalidates
