@@ -76,9 +76,12 @@
 }
 
 /* Room for the notice in the place of the line under the button. */
+.knowledge-store-section__empty > .empty__action {
+  inline-size: 100%;
+}
 .knowledge-store-section__create {
-  inline-size: 22rem;
-  max-inline-size: 100%;
+  max-inline-size: 22rem;
+  margin-inline: auto;
   justify-items: center;
 }
 .knowledge-store-section__create > .attached-notice {

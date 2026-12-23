@@ -260,8 +260,12 @@
 .page-row--notice > .page-row__content {
   flex: 1 1 auto;
 }
-.page-row--notice .attached-notice {
+.page-row--notice > .page-row__content > .attached-notice {
   align-items: start;
+  margin-top: var(--k-space-1);
+}
+.page-row--notice .attached-notice .page-row__description {
+  margin-top: 0;
 }
 
 .page-row__heading:has(> .page-row__status) {
