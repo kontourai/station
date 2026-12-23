@@ -171,7 +171,10 @@ describe.runIf(process.platform === 'win32')('on Windows', () => {
 
   it('refuses when PowerShell cannot be started', () => {
     const missing = () =>
-      spawnSync(join(temporary(), 'powershell.exe'), [], { encoding: 'utf8' });
+      spawnSync(join(temporary(), 'powershell.exe'), [], {
+        encoding: 'utf8',
+        windowsHide: true,
+      });
     expect(() =>
       ensureWindowsDirectoriesTrusted(missing, [temporary()]),
     ).toThrow(/ACL setup failed/);
