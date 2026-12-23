@@ -2384,7 +2384,8 @@ aggregate `turn.completed.outputText` where appropriate.
 An engine can report an earlier turn's end while the next turn streams. The
 open turn stays one answer with its own `turnId` and eligibility. A late abort
 still withdraws the earlier answer's eligibility and provenance. A late error
-leaves both answers unchanged and appears as a `system` row after the open turn.
+leaves both answers unchanged and appears at once as a `system` row after the
+open turn, naming its message.
 A terminal that names no turn ends the open one.
 
 ### Engine MCP servers (`/sessions/:threadId/mcp-servers`)
