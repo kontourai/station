@@ -45,7 +45,7 @@ export function HeldModelNotice({
       <p className="queued-messages__failure-text" role="status">
         {`${modelIdentityLabel(entry.heldModel)} is no longer offered. ${
           waiting === 1 ? '1 message is' : `${waiting} messages are`
-        } waiting. New ones will wait too.`}
+        } waiting, and new ones will wait too.`}
       </p>
       {answer && model && (
         <div className="queued-messages__hold-answer">

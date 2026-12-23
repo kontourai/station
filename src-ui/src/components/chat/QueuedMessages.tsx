@@ -37,6 +37,17 @@ import { MessageDeliveryNote } from './message-bubble/MessageDeliveryNote';
 import { heldSendsInOrder, pendingMessageCount } from './pendingMessages';
 import './QueuedMessages.css';
 
+/** The queue's own parts that the chat shows elsewhere: not an overlay. */
+function InSlot({
+  at,
+  children,
+}: {
+  at: HTMLElement | null | undefined;
+  children: ReactNode;
+}) {
+  return at ? createPortal(children, at) : null;
+}
+
 interface QueuedMessagesProps {
   sessionId: string;
   messages: string[];
@@ -1259,15 +1270,14 @@ export function QueuedMessages({
     return (
       <>
         {composerEditControls}
-        {heldModelNotice &&
-          noticeTarget &&
-          createPortal(heldModelNotice, noticeTarget)}
-        {steerBubbles.length > 0 &&
-          pendingSteerTarget &&
-          createPortal(
-            <div className="chat-steer-bubbles">{steerBubbles}</div>,
-            pendingSteerTarget,
-          )}
+        {heldModelNotice && (
+          <InSlot at={noticeTarget}>{heldModelNotice}</InSlot>
+        )}
+        {steerBubbles.length > 0 && (
+          <InSlot at={pendingSteerTarget}>
+            <div className="chat-steer-bubbles">{steerBubbles}</div>
+          </InSlot>
+        )}
         {reviewHeld?.clientTurnId &&
           heldEntries.some(
             (entry) =>
