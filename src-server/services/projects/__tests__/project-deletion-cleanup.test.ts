@@ -84,13 +84,23 @@ test('a Project that is still there keeps everything', async () => {
   expect(f.notes()).toEqual([]);
 });
 
-test('a new Project with the same name does not stop the clean-up of the old one', async () => {
+test('a new Project with the same name is not touched by the old order', async () => {
   const f = setup();
   await f.start().begin(pier);
   f.remove();
+  // Created again with the same name before Station finished the deletion.
   f.put('pier', 'id-new');
   await f.start().finish();
+  // Only the old Project's ID reaches what removes things.
   expect(f.step).toHaveBeenCalledExactlyOnceWith(pier);
+  expect(
+    JSON.parse(
+      readFileSync(join(f.home, 'projects', 'pier', 'project.json'), 'utf8'),
+    ).id,
+  ).toBe('id-new');
+  expect(f.notes()).toEqual([]);
+  await f.start().finish();
+  expect(f.step).toHaveBeenCalledOnce();
 });
 
 test('nothing goes when it cannot be told whether the Project is gone', async () => {
