@@ -60,7 +60,7 @@ acp
         sessionUpdate: 'agent_message_chunk',
         content: {
           type: 'text',
-          text: numbers.length ? numbers.map(answer).join('\n\n') : 'Ready.',
+          text: numbers.map(answer).join('\n\n'),
         },
       },
     });

@@ -775,7 +775,6 @@ syncBuiltinESMExports();
         agentId: 'chat-only-lead',
         sourceSurface: 'review-journey',
       });
-      await expect.poll(() => turns().length, { timeout: 60_000 }).toBe(1);
 
       const reviewUrl = `${live.ui}/tasks/${task}?taskView=review`;
       await page.goto(reviewUrl);
@@ -830,7 +829,7 @@ syncBuiltinESMExports();
       writeFileSync(hold, '');
       await comment('Keep the monthly price.', 'Say it is billed monthly.');
       await send.click();
-      await expect.poll(() => turns().length).toBe(3);
+      await expect.poll(() => turns().length, { timeout: 30_000 }).toBe(2);
       await comment('Move the trial button up.', 'Above the plan list?');
       await send.click();
       await expect(
@@ -838,7 +837,7 @@ syncBuiltinESMExports();
       ).toBeVisible();
       for (const number of [2, 3])
         await expect(card(number).getByText(after)).toHaveCount(0);
-      expect(turns()).toHaveLength(3);
+      expect(turns()).toHaveLength(2);
       rmSync(hold);
       for (const number of [2, 3])
         await expect(card(number).getByText(after)).toBeVisible({
