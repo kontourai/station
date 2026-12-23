@@ -1,0 +1,39 @@
+{
+  "revision": "55a4c18bcfe41ebaef26688d4b0df9c01375ae93",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Traced New agent to the selected SDK inventory and shared stream. The draft refreshes once on first open for current authority. Later reconnects already invalidate connections. This grants no authority or permission to send.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced New agent to the selected SDK inventory and shared stream. The draft refreshes once on first open for current authority. Later reconnects already invalidate connections. This grants no authority or permission to send.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked keyboard refusal, Runs on, automatic refresh and both manual button labels against NewAgentDialog and the view model. Saving a provider elsewhere does not submit the draft.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Inspected the delayed, unmodified SSE request, real provider POST and GET, absence of an early create or turn, and manual retry on the same draft. The deterministic local model supplies the reply. This adds no external account, native app or physical device evidence.","inputs":["tests/agents-new-model-turn.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Matched the model-turn rationale to the first connection gap, explicit submission and saved history assertions. The smoke-live bucket, shared Tasks and other journeys are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Matched the model-turn rationale to the first connection gap, explicit submission and saved history assertions. The smoke-live bucket, shared Tasks and other journeys are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Matched the model-turn rationale to the first connection gap, explicit submission and saved history assertions. The smoke-live bucket, shared Tasks and other journeys are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Matched the model-turn rationale to the first connection gap, explicit submission and saved history assertions. The smoke-live bucket, shared Tasks and other journeys are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Matched the model-turn rationale to the first connection gap, explicit submission and saved history assertions. The smoke-live bucket, shared Tasks and other journeys are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Compared the Agents row with the tests. Only desktop delays live updates until the provider is saved. Both widths open Chat and send once before reloading.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed model save through the connection route, provider file, inventory generation, quota invalidation and activation. One obsolete read may repeat for an unchanged provider. Other failures keep the unknown outcome. Engine sign-in, policy, billing, smoke evidence, shared Task grants, terminal transport and integration boundaries remain unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed model save through the connection route, provider file, inventory generation, quota invalidation and activation. One obsolete read may repeat for an unchanged provider. Other failures keep the unknown outcome. Engine sign-in, policy, billing, smoke evidence, shared Task grants, terminal transport and integration boundaries remain unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed model save through the connection route, provider file, inventory generation, quota invalidation and activation. One obsolete read may repeat for an unchanged provider. Other failures keep the unknown outcome. Engine sign-in, policy, billing, smoke evidence, shared Task grants, terminal transport and integration boundaries remain unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed model save through the connection route, provider file, inventory generation, quota invalidation and activation. One obsolete read may repeat for an unchanged provider. Other failures keep the unknown outcome. Engine sign-in, policy, billing, smoke evidence, shared Task grants, terminal transport and integration boundaries remain unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Compared model POST and PUT, provider persistence and error mapping. A superseded read of the same saved row can repeat once. The write never repeats. Pre-write refusals, changed rows and uncertain outcomes retain the documented contract.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Compared model POST and PUT, provider persistence and error mapping. A superseded read of the same saved row can repeat once. The write never repeats. Pre-write refusals, changed rows and uncertain outcomes retain the documented contract.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared model POST and PUT, provider persistence and error mapping. A superseded read of the same saved row can repeat once. The write never repeats. Pre-write refusals, changed rows and uncertain outcomes retain the documented contract.","inputs":["docs/reference/api.md"]}
+  ]
+}

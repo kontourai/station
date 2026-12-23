@@ -3365,9 +3365,14 @@ persisted definitions, registry defaults, and runtime observations. Rows can
 include execution binding, availability/validation findings, and activation
 failures; inclusion in the list is not proof that a chat can launch. A bound
 row's `engineId` and `engineConnectionType` come from the connection record and
-its Adapter, so they survive a failed or timed-out runtime inspection;
-`engineDisplayName` and availability still need that live read. The example
-below is a field excerpt, not a fixed response for every Agent.
+its Adapter, so they survive a failed or timed-out runtime inspection.
+`engineDisplayName` and availability still need that live read.
+
+During a configuration change the envelope can include
+`catalogState: "reconciling"`. The list may contain an earlier snapshot with
+its capture time in `catalogAsOf`, while `GET /api/agents/:slug` returns the
+current saved definition. Wait for the matching row in a settled catalog
+before offering Chat. The example below shows a subset of the fields.
 
 
 **Response**:
@@ -3488,7 +3493,12 @@ processed.
 PUT /agents/:slug
 ```
 
-Send the agent fields being edited. A normal save cannot change the owning
+Send the agent fields being edited. Omitted fields keep their saved values.
+To restore defaults, send `maxSteps: null`, `guardrails: null` or `region: ""`.
+An object supplied for `guardrails` replaces that whole block, so include
+any other inference settings you want to keep.
+
+A normal save cannot change the owning
 Project of an Agent with a Project-member audience. The editor submits the
 previous tool settings when it changes tools. If another write changes them
 first, the server refuses the stale update with HTTP `409`. Granting access to
@@ -5489,6 +5499,11 @@ the address. The `/api/providers` writes (used by the `create_provider`
 control tool) apply the same rule. A POST whose `id`
 names an existing provider returns 409 and changes nothing; replacing
 it, including its stored API key, is a PUT.
+
+When Station reads back a model connection saved through `/api/connections`,
+a concurrent configuration change can invalidate the readiness check. Station
+checks the provider once more if the stored row is unchanged. It does not
+repeat the write.
 
 A save that fails says whether it wrote anything. Every refusal made before the
 write begins (schema validation, an unreadable or oversized body, an address

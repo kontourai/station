@@ -2696,6 +2696,46 @@ when mounted, including persisted picker data restored before an engine's
 availability changes. Untouched cached data retains the cache-first mount policy;
 callers can override `refetchOnMount` or disable the query.
 
+### Agent editor writes
+
+Pass the host’s `requestScope` in the options for
+`useCreateAgentDetailedMutation`, `useDeleteAgentMutation`,
+`useMaterializeEngineAgentMutation`, `useConnectAndMaterializeEngineMutation`,
+the ACP create, install, update, check, reconnect and delete mutations, and
+`useSaveAgentConnectionMutation`, `useDeleteAgentConnectionMutation`,
+`useTestAgentConnectionMutation` and `useSmokeAgentConnectionMutation`.
+`useUpdateAgentMutation` takes
+`requestScope` in the mutation input. For imperative calls, pass it as the
+second argument to `createAgentDetailed`, `deleteAgent` or
+`connectAndMaterializeACPRegistryEngine`, or in the options
+for `materializeEngineAgent`. Pass the scope last to `createACPConnection`,
+`checkACPConnection`, `reconnectACPConnection` and `deleteACPConnection`.
+For `updateACPConnection` and `installACPConnectionRegistryEntry` it is the
+third argument. Preserve the confirmed command as the install’s second
+argument when installing a public listing.
+
+Read the built-in Agent’s engine with the same `readTarget` on
+`useConfigQuery` and `useEngineConnectionsQuery` to keep the selection
+and available engines together. For a direct save, pass `requestScope` to
+`useUpdateConfigMutation` in the hook options or as the second argument
+to `updateAppConfig`. The Settings picker stages the choice until Save.
+
+For engine accounts, pass `readTarget` to `useCredentialRecoveryQuery` to
+separate the policy and profile list by Station and account. Pass the same
+`requestScope` to the profile, enrollment, import, application and automatic
+policy mutation hooks. Confirm before applying a profile. The verification
+turn may be billed. Read the active account again after success.
+`useAppHomeProfileQuery`, `useEnrolmentQuery` and `useCredentialUsageQuery`
+accept the same `readTarget`. `useImportAppHomeSnapshotMutation` and
+`useClearAppHomeProfileMutation` accept `requestScope`, so an import or
+clear cannot run under an account that signed in after it was requested.
+
+A queued write with a scope rejects with `StationRequestAuthorityError` if
+the Station or account changes before dispatch. Omitting the scope retains
+the SDK’s default connection behavior. If a write was already sent when
+access changed, read the original Station’s catalog before retrying. A
+rejected response cannot undo a write the server already accepted.
+
 ### `useAgentToolsQuery(agentSlug: string | undefined, config?)`
 
 Fetches tools for an agent. Disabled when `agentSlug` is undefined.
