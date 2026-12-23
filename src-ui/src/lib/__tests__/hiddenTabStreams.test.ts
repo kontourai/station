@@ -11,6 +11,7 @@ import {
   HIDDEN_TAB_RELEASE_MS,
   holdTabStreamsWhile,
   installHiddenTabStreamRelease,
+  REFRESH_EVERY_MS,
   ROLL_CALL_MS,
 } from '../hiddenTabStreams';
 
@@ -244,12 +245,13 @@ describe('hidden tab streams (#6937)', () => {
       });
 
       test.each([
-        { visible: 2, unused: 'none' },
-        { visible: 3, unused: 'secondary' },
-        { visible: 5, unused: 'all' },
+        { visible: 2, seen: ['none'] },
+        { visible: 3, seen: ['none', 'secondary'] },
+        { visible: 5, seen: ['all', 'none'] },
+        { visible: 8, seen: ['all', 'none'] },
       ])(
-        'of $visible visible windows, one not in use runs: $unused',
-        async ({ visible, unused }) => {
+        'of $visible visible windows, one not in use runs $seen in turn',
+        async ({ visible, seen }) => {
           const tab = browser();
           install();
           for (let at = 1; at < visible; at += 1) tab(`w${at}`).show();
@@ -257,7 +259,17 @@ describe('hidden tab streams (#6937)', () => {
           expect(getSseRelease()).toBe('none');
           focused = false;
           window.dispatchEvent(new Event('blur'));
-          expect(getSseRelease()).toBe(unused);
+          const round = Math.max(REFRESH_EVERY_MS, visible * 2_000);
+          let connected = 0;
+          const states = new Set<string>();
+          for (let at = 0; at < round; at += 250) {
+            states.add(getSseRelease());
+            if (getSseRelease() === 'none') connected += 500;
+            await wait(500);
+          }
+          expect([...states].sort()).toEqual(seen);
+          // Its own turn only, so the windows never crowd out the one in use.
+          if (visible > 2) expect(connected).toBe(2_000);
           focused = true;
           window.dispatchEvent(new Event('focus'));
           expect(getSseRelease()).toBe('none');

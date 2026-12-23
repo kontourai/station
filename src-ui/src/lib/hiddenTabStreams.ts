@@ -11,8 +11,9 @@ import {
  * Station, and a tab holds up to two. So, for the tabs of one browser:
  *
  * - The tab in use is always connected, and so is every other visible one. With
- *   more than two visible, only the one in use keeps its second stream. With
- *   more than four, the others catch up when they are used.
+ *   more than two visible, only the one in use keeps its second stream; with
+ *   more than four, only that one stays connected. The others take turns to
+ *   connect for a moment and catch up, so nobody reads old content in them.
  * - The tab just left stays connected for `HIDDEN_TAB_RELEASE_MS`, so a short
  *   look away changes nothing. It lets go at once when another tab is left
  *   after it, or when two others are visible.
@@ -29,6 +30,11 @@ export const HIDDEN_TAB_RELEASE_MS = 30_000;
 /** How often tabs without Web Locks check that the connected one is there. */
 export const ROLL_CALL_MS = 5_000;
 const ROLL_CALL_ANSWER_MS = 1_000;
+/** A visible window that is not connected catches up at least this often. */
+export const REFRESH_EVERY_MS = 10_000;
+/** One window at a time has a turn, and lets go before the next one starts. */
+const REFRESH_TURN_MS = 2_000;
+const REFRESH_CONNECTED_MS = 1_250;
 const CHANNEL = 'station-tabs';
 /** Held, shared, by every visible tab. */
 const VISIBLE_LOCK = 'station-visible-tab';
@@ -69,6 +75,7 @@ export function installHiddenTabStreamRelease(): () => void {
   /** Aborted when this tab is shown, left or closed. */
   let turn = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let refresh: ReturnType<typeof setInterval> | undefined;
   /** Set while this tab still has its look-away time. */
   let letGo: (() => void) | undefined;
   /** Called when another tab is shown. */
@@ -81,9 +88,23 @@ export function installHiddenTabStreamRelease(): () => void {
   const visibleOthers = () => [...others.values()].filter(Boolean).length;
 
   const connectVisible = () => {
+    clearInterval(refresh);
     const visible = visibleOthers() + 1;
-    if (document.hasFocus() || visible <= 2) setSseRelease('none');
-    else setSseRelease(visible <= 4 ? 'secondary' : 'all');
+    if (document.hasFocus() || visible <= 2) {
+      setSseRelease('none');
+      return;
+    }
+    const resting = visible <= 4 ? 'secondary' : 'all';
+    // Every window counts the same turns off the same clock.
+    const rank = [...others].filter(([other, up]) => up && other < id).length;
+    const round = Math.max(REFRESH_EVERY_MS, visible * REFRESH_TURN_MS);
+    const take = () => {
+      const into = (Date.now() % round) - rank * REFRESH_TURN_MS;
+      const mine = into >= 0 && into < REFRESH_CONNECTED_MS;
+      setSseRelease(mine ? 'none' : resting);
+    };
+    take();
+    refresh = setInterval(take, REFRESH_TURN_MS / 8);
   };
 
   /** Hold the keeper's place, and connect only while no tab is visible. */
@@ -158,6 +179,7 @@ export function installHiddenTabStreamRelease(): () => void {
 
   const update = () => {
     clearTimeout(timer);
+    clearInterval(refresh);
     turn.abort();
     turn = new AbortController();
     otherShown = undefined;
@@ -231,6 +253,7 @@ export function installHiddenTabStreamRelease(): () => void {
     say('closed');
     channel?.close();
     clearTimeout(timer);
+    clearInterval(refresh);
     turn.abort();
     setSseRelease('none');
   };
