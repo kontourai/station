@@ -3280,7 +3280,8 @@ workspace checks when an Agent starts. See [repository acquisition](api.md#repos
 Operator callers may additionally supply `creationRequestId` and
 `starterLayoutId` (or `null`) to retain one exact create/setup intent. Query
 `GET /api/projects/creation-requests` for caller availability, then inspect the
-UUID at `/api/projects/creation-requests/:id` after an uncertain response.
+UUID at `/api/projects/creation-requests/:id` after an uncertain response. A 404
+there means that nothing was made, and the same UUID can be sent again.
 `applyProjectLayout(apiBase, slug, layoutId, opts?)` accepts
 `opts.creationRequestId` and optional `opts.retryUncertain` alongside the
 captured request scope. These fields are sent as apply input; the server still
