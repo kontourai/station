@@ -179,6 +179,11 @@ left a request from any of them with no answer.
   runs the real stream client and policy in Chromium against a plain HTTP/1.1
   server. It reproduces the request with no answer, and covers six Home tabs,
   four Task tabs, return and handover.
+- **Measured.** An isolated Station on `http://localhost`, before and after, in
+  Chromium and WebKit on macOS. With six Home tabs or four Task tabs, a request
+  from the first tab and from the tab in use got no answer in 6 seconds before.
+  After, each was answered within 40 ms, and six Home tabs held two connections.
+  Not measured: Firefox, the native apps and HTTPS.
 - **Still open.** Web Locks need HTTPS or `localhost`. On another plain HTTP
   address each hidden tab keeps its main stream and releases the rest. Six
   Station windows all visible at once can still fill the pool. A Task's own
