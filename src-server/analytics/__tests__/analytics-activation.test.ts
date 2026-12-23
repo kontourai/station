@@ -6,13 +6,15 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { createStationHomeBackup,
+import {
+  createStationHomeBackup,
   createStationHomeUpdateBackup,
   readStationHomeRecovery,
   restoreStationHomeBackup,
-  STATION_HOME_RECOVERY_RECORD } from '@kontourai/station-shared/station-home-archive';
-import { restoreStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-update-restore';
+  STATION_HOME_RECOVERY_RECORD,
+} from '@kontourai/station-shared/station-home-archive';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import { restoreStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-update-restore';
 import { afterEach, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../../services/orchestration/event-store.js';

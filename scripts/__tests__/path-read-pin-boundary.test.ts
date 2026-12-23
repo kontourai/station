@@ -668,6 +668,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists the saved Station store directory under its temporary STATION_HOME',
   'packages/cli/src/__tests__/service-launcher-link.test.ts':
     'lists the versions directory of the temporary install root its harness creates',
+  'scripts/__tests__/service-update-recovery.test.ts':
+    'lists the kept copies in the temporary home its launcher harness creates',
   'scripts/__tests__/service-launcher-e2e.test.ts':
     'lists the archive directory of the temporary install it builds, to read the signed archive size',
   'src-server/routes/projects/project-room-routes.test.ts':
