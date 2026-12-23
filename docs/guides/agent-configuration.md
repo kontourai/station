@@ -764,7 +764,8 @@ For a task on a paired Station, the Inbox can forward a permitted
 decision or answer a question bound to the paired
 Station's request and event. When the required access or request details
 are missing, the card directs you to the paired Station. The header
-badge is the same deduplicated active-attention count shown in the Inbox.
+badge is the number of entries under **Needs you**, which also counts chats
+and automations that failed.
 Concrete approval requests suppress a duplicate lifecycle item for the same
 session. Gate exceptions also suppress that session's lifecycle duplicate;
 gate route-back and blocked items remain separate and offer re-evaluation.

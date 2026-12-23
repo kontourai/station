@@ -53,9 +53,8 @@ phone; the rest wait behind one overflow row (**{n} more · View all**, with
 On touch, a sideways swipe dismisses a transient toast, and an approval card
 in the approval queue while no decision on it is in flight: the alert goes,
 and the request stays open in its chat. Pairing cards keep their explicit
-dismiss. When the phone Inbox is open, it reserves
-space for the displayed notification stack so the scope and search controls
-stay reachable. Taller stacks and the Inbox list scroll independently.
+dismiss. When the phone Inbox is open, the stack moves to the bottom so the
+page's heading and Project filter stay reachable. Taller stacks and the Inbox list scroll independently.
 
 The [notification stack](../../src-ui/src/components/notifications/LazyNotificationContainer.tsx)
 loads on the first live notice. If the download fails, **Retry** keeps the
@@ -89,10 +88,39 @@ before the event stream connects refreshes once after the first connection
 catches up. This brings in updates saved during startup without replaying
 their alerts or sounds.
 
-The bell shows up to three **Needs you** rows and five **Updates**.
-**Open inbox** opens the full list, where the person can filter by Project or
-search. The bell and the Inbox use the same viewer-scoped count and context
-line. Each row can include the Agent, Project and chat that Station recorded.
+The bell and the [Inbox page](../../src-ui/src/pages/inbox/InboxPage.tsx) build
+their rows from [one set of lists](../../src-ui/src/components/notifications/inbox-lists.ts).
+**Needs you** holds requests first, then messages this device could not send,
+then what failed or stopped, including automations. **Finished** holds the
+rest with its result. The bell shows up to three requests, three failures and
+five finished entries; **Open inbox** opens the full list, which can be
+filtered by Project. The top bar's search finds the entries of both.
+
+One rule in the contract, `isNeedsYouAttentionItem`, decides what every
+**Needs you** number counts: the page, the bell, a Project's badge and the app
+icon. It counts requests and also chats that failed or were cut off, one each.
+An entry leaves when it is answered, opened, continued, marked done or snoozed;
+the Station keeps that per person, so it holds on every device. A failed chat
+counts as opened when the person has viewed it after it failed. The Station
+records when it began to count failures (`attention-counting.json`). Older ones
+are listed apart and never enter the number. The Station adds automations that
+need the person in `automationsNeedingYou`, from the automations that reader may
+see. A message a device could not send is counted by the bell on that device
+only, because nothing else knows of it.
+
+A Station sends kinds of entries that older apps cannot show only to a client
+that names them in `GET /api/attention?kinds=`, and a client skips a kind it
+does not know.
+
+A [turn's notice](../../src-server/services/orchestration/turn-completion-notifications.ts)
+carries how many files the turn changed when its engine reports file changes.
+**Finished** says "answered" only when the engine reports them and there were
+none. The dot on a finished row is the chat's own read state, because a
+finished turn's notice can no longer be marked read after it expires.
+
+An entry that arrives while the person is on a list does not move its rows: the
+heading offers **Show 1 new**. It comes in by itself once they leave the list.
+
 A failed chat offers its known recovery step or **Open chat**. **Mark done**
 and bulk completion are held behind **Undo** and only save eligible
 updates at the displayed revision. The row menu includes the available

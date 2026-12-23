@@ -1620,10 +1620,44 @@ The app's download policy is in the panel; server policies remain in Settings.
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
 the reading time, as does leaving the app. A desktop shows two at a time and a phone
 one; the rest wait behind one row, **{n} more · View all**, with **Dismiss all**.
-**Inbox** includes recent app messages below the Station’s work updates. Only messages explicitly approved for safe
+**Inbox** keeps recent app messages on one line at its end. Only messages explicitly approved for safe
 recall survive a reload, on this device and for the selected Station. Actions and
 raw error details are never saved in that recall. Approvals keep their existing
 durable request flow.
+
+### See what needs you
+
+Open **Inbox** with the bell and **Open inbox**, or search for it. It has three
+parts:
+
+- **Needs you:** approvals and questions first, then what failed or stopped.
+  You answer a request right there. A failed chat, an automation that keeps
+  failing or a message that was not sent is one row with one button. Several
+  chats stopped by one restart are one row, and **Show** lists them.
+- **Working now:** what is running, with **Stop**. On a phone it is one line
+  that you can open.
+- **Finished:** what is done and what came of it, such as "6 files changed". A
+  dot marks a chat you have not opened yet, on any of your devices.
+
+The number on the bell is the number of things under **Needs you**. A failed
+chat leaves it when you open it, continue it or mark it done. Chats that failed
+before you updated to this version are listed apart and are not counted.
+
+Right-click a row, or hold it on a touch screen, for **Mark done** and the
+snooze choices. Choose a Project beside the heading to see only its entries;
+Station remembers the choice on this device. The search in the top bar finds
+entries by title, text and Project.
+
+If something new arrives while you are on a list, its rows stay where they are
+and the heading offers **Show 1 new**. On a large screen the entry you choose
+opens between the two lists.
+
+**Notification settings** are behind the gear, on a phone in the **⋯** menu.
+
+If a message could not be sent, its text is kept here. **Send now** sends the
+same message again, so it cannot arrive twice. **Discard message** is in the
+row's menu. While Station is still finding out whether a message arrived, you
+do not have to do anything.
 
 ### Finish setup and return
 

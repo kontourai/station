@@ -562,7 +562,7 @@ release delivery.
 | The smallest addressable unit of workspace UI | **Pane** (developer contract: **Workspace Pane**) |
 | Visual grouping inside a page or pane | **Panel** |
 | The Chat dock's summary of the open chat's workspace, branch, activity and pull requests | **This chat** (the **session context card**) |
-| Approvals, questions, device requests and finished or failed work | **Inbox** (`/inbox`). The bell counts the current viewer's **Needs you** items using `needsYouCount`. |
+| Approvals, questions, device requests and finished or failed work | **Inbox** (`/inbox`). The bell counts what **Needs you** holds for the current viewer: requests, chats that failed or were cut off, and automations that need them (`needsYouCount` and `automationsNeedingYou`). |
 | The Settings section that decides what may interrupt you | **Notifications** |
 | Durable work identity | **Task** |
 | A named tab in a Project, such as Tasks or an installed app view | **View**. Order and hide views under Project settings → Views. Overview and Files are built-in pages. |

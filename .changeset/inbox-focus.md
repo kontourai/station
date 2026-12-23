@@ -1,0 +1,17 @@
+---
+'@kontourai/station-contracts': minor
+'@kontourai/station-sdk': minor
+---
+
+The Inbox is one page: what needs you, what is running, and what finished with
+its result. Every "Needs you" number now also counts chats and automations that
+failed, until you open, continue or finish them on any device. Failures from
+before the update do not count. A follow-up that is due appears there while the
+Work map preview is on.
+
+Adds `isAttentionRequest`, `isKnownAttentionKind`, `OPT_IN_ATTENTION_KINDS`,
+`AttentionItemBase.earlier`, `FollowUpDueAttentionItem`,
+`AttentionProjection.automationsNeedingYou`, `automationNeedsPerson`,
+`isFollowUpDue` and `turnFilesChanged` to the contracts, and
+`@kontourai/station-sdk/session-digest`. `isNeedsYouAttentionItem` now decides
+what counts; use `isAttentionRequest` for entries that wait for an answer.
