@@ -62,11 +62,20 @@ For an ordinary component read, prefer the public hook:
 
 ```tsx
 import { useAgentQuery } from '@kontourai/station-sdk';
+import { ErrorState } from '@kontourai/station-sdk/error-state';
 
 export function AgentName({ agentSlug }: { agentSlug: string }) {
   const query = useAgentQuery(agentSlug);
   if (query.isPending) return <p>Loading agent…</p>;
-  if (query.isError) return <p role="alert">The agent could not be loaded.</p>;
+  if (query.isError)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Couldn't load the agent."
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
   return <p>{query.data?.name}</p>;
 }
 ```
@@ -235,6 +244,16 @@ with its feature. A new rule should have real consumers and one style owner.
   or secondary control before making a target smaller. Put occasional choices
   behind a disclosure. Keep equal gutters and more space between groups than
   within them. Check keyboard focus, touch, empty states and recovery separately.
+- **A message that appears must look like one.** Anything that comes, changes
+  or goes because of an action or an event (failed, saved, refused, offline,
+  a limit, a check) belongs to the control or panel it is about. It moves
+  nothing: use space already reserved, a strip attached to the control, the
+  panel's own header or footer, or a toast. Give it the notice color and icon,
+  a short fade that respects reduced motion, one announcement and the next step
+  beside it. Show a visible reaction when the same action fails again. Never
+  put it between blocks as body text. Compare positions before and after: a
+  screen that shifts when a message arrives is not done. Permanent help, hints
+  and empty states are not messages.
 - **Show what changes.** Use previews for spacing, proportions and appearance.
   For a short list, show the value and an icon on a choice trigger. Use a
   labelled switch for an immediate setting. Reserve the shared `Checkbox`
