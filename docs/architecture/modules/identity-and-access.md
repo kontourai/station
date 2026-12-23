@@ -317,7 +317,7 @@ local account provider composes pinned Better Auth verification and server-contr
 invitation state with the private session/administration owners. The descriptor, SDK and
 account entry view expose configured browser choices alongside passwords.
 
-The [Better Auth patch](../../../patches/better-auth-1.7.15.patch) runs startup
+The [Better Auth patch](../../../patches/better-auth-1.7.16.patch) runs startup
 discovery in parallel with a five-second abort signal per issuer. Station
 records availability once at startup. A timeout, failed lookup or issuer
 mismatch disables that choice until restart. Keep the patch until upstream

@@ -3,8 +3,10 @@ import { AuthStatusBadge } from '@kontourai/station-sdk';
 import { useOwnToolAccess } from '@kontourai/station-sdk/tool-library';
 import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
-import { useAccountIdentity } from '../components/header/AccountIdentity';
-import { ACCOUNT_TITLES } from '../components/header/utils';
+import {
+  ACCOUNT_TITLES,
+  useAccountIdentity,
+} from '../components/header/AccountIdentity';
 import {
   BellGlyph,
   FolderGlyph,

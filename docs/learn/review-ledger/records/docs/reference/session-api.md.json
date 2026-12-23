@@ -174,7 +174,11 @@
 
     "src-server/providers/__tests__/codex-bound-catalog.test.ts",
 
-    "src-server/providers/adapters/codex-adapter-notifications.ts"
+    "src-server/providers/adapters/codex-adapter-notifications.ts",
+
+    "src-server/services/orchestration/prompt-suggestions.ts",
+
+    "src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts"
   ],
 
   "checks": [

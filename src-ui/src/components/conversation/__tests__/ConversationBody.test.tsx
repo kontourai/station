@@ -329,11 +329,12 @@ function Harness({
     commandQuery: null,
     slashCommands: [],
     handleInputChange: setInput,
-    handleSend: async () => {
+    handleSend: async (overrideText) => {
+      const sent = overrideText ?? input;
       await transport.send(
         {
           target: { environment: { kind: 'current' }, agent: agent.slug },
-          message: input,
+          message: sent,
           clientTurnId: 'shared-turn',
         },
         async () => {
@@ -344,7 +345,7 @@ function Harness({
         {
           id: 'sent',
           role: 'user',
-          content: input,
+          content: sent,
           timestamp: 0,
           clientId: 'shared-turn',
           turnId: 'turn',
@@ -628,6 +629,131 @@ test('the real composer applies a narrowed connection ceiling and retains its dr
   expect(
     request.mock.calls.filter(([, options]) => options?.method === 'POST'),
   ).toEqual([]);
+});
+
+test('a suggested follow-up waits for a writable empty composer, inserts for editing or sends once', async () => {
+  const connection = conversationConnection('host');
+  setClientCredentialResolver(() => ({
+    origin: connection.requestScope.apiBase,
+    credential: 'fixture-token',
+    requestAuthority: { ...connection.requestScope, isCurrent: () => true },
+  }));
+  const sent: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/chat') && init?.method === 'POST') {
+        sent.push(JSON.parse(String(init.body)).message);
+        return Response.json({
+          success: true,
+          data: {
+            conversationId: 'one',
+            sessionId: 'tab-host',
+            providerTurnId: 'next',
+          },
+        });
+      }
+      return Response.json({
+        success: true,
+        data: url.endsWith('/agents') ? [agent] : [],
+      });
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  clients.push(client);
+  client.setQueryData(['config'], { promptSuggestions: false });
+  const tree = (turnId: string, denyContinue = false) => (
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <Harness
+          route="host"
+          denyContinue={denyContinue}
+          sessionFacts={{
+            messages: [
+              {
+                id: turnId,
+                role: 'assistant',
+                content:
+                  turnId === 'native'
+                    ? 'Ready.'
+                    : turnId === 'second'
+                      ? 'Would you like me to run the tests?'
+                      : turnId === 'assistant-voice'
+                        ? 'Fixed.\n\nNext step: I can add a test for slow searches.'
+                        : 'Fixed.\n\nNext step: Run the tests.',
+                sessionId: 'tab-host',
+                turnId,
+                answerEligible: true,
+                timestamp: 1,
+              },
+            ],
+          }}
+        />
+      </PreviewProvider>
+    </QueryClientProvider>
+  );
+  const user = userEvent.setup();
+  const view = render(tree('first'));
+  const field = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Message',
+  });
+  const suggestion = () =>
+    screen.queryByRole('button', { name: 'Send suggestion' });
+  expect(suggestion()).toBeNull();
+  act(() => {
+    client.setQueryData(['config'], { promptSuggestions: true });
+  });
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Insert suggestion: Run the tests.',
+    }),
+  );
+  expect(field.value).toBe('Run the tests.');
+  expect(document.activeElement).toBe(field);
+  await user.clear(field);
+  expect(suggestion()).toBeNull();
+  view.rerender(tree('second'));
+  await user.keyboard('{Tab}');
+  expect(field.value).toBe('Run the tests.');
+  await user.clear(field);
+  view.rerender(tree('third'));
+  await user.keyboard('{Escape}');
+  expect(suggestion()).toBeNull();
+  expect(sent).toEqual([]);
+  const key = (turnId: string) => [
+    'prompt-suggestion',
+    connection.targetApiBase,
+    connection.requestScope.authorityKey,
+    'tab-host',
+    turnId,
+  ];
+  // Sending the assistant's own words would put them in the person's mouth.
+  view.rerender(tree('assistant-voice'));
+  expect(suggestion()).toBeNull();
+  act(() => {
+    client.setQueryData(key('assistant-voice'), 'Add that test.');
+  });
+  await screen.findByRole('button', {
+    name: 'Insert suggestion: Add that test.',
+  });
+  view.rerender(tree('native', true));
+  act(() => {
+    client.setQueryData(key('native'), 'Review the patch.');
+  });
+  expect(suggestion()).toBeNull();
+  view.rerender(tree('native'));
+  await user.type(field, 'My draft');
+  expect(suggestion()).toBeNull();
+  expect(field.value).toBe('My draft');
+  await user.clear(field);
+  await user.click(
+    await screen.findByRole('button', { name: 'Send suggestion' }),
+  );
+  await waitFor(() => expect(sent).toEqual(['Review the patch.']));
+  expect(suggestion()).toBeNull();
 });
 
 test('a trusted visual reply choice appends to this conversation’s draft and waits for Send', async () => {
@@ -1174,13 +1300,14 @@ describe('a conversation this person settled', () => {
       defaultOptions: { queries: { retry: false } },
     });
     clients.push(client);
-    return render(
+    const tree = (tab?: string) => (
       <QueryClientProvider client={client}>
         <PreviewProvider>
           <ConversationCompanionContext.Provider value={companion}>
             <Harness
               route={route}
               sessionFacts={{
+                ...(tab ? { id: tab } : {}),
                 conversationId: 'conversation-1',
                 messages: [
                   { id: 'ask', role: 'user', content: 'Ship it', timestamp: 0 },
@@ -1195,8 +1322,11 @@ describe('a conversation this person settled', () => {
             />
           </ConversationCompanionContext.Provider>
         </PreviewProvider>
-      </QueryClientProvider>,
+      </QueryClientProvider>
     );
+    const view = render(tree());
+    // The same body, showing another of this device's chats.
+    return { ...view, openTab: (tab: string) => view.rerender(tree(tab)) };
   }
 
   test('the dock shares only the host transcript and draft with its dashboard, even for matching conversation IDs', async () => {
@@ -1312,6 +1442,37 @@ describe('a conversation this person settled', () => {
     await speakOver('');
     await waitFor(() => expect(posted()).toBe(true));
     expect(voice.spoken).not.toHaveBeenCalled();
+  });
+
+  test('a recording ends with its chat and never lands in the next one', async () => {
+    voice.on = true;
+    onTestFinished(() => {
+      voice.on = false;
+      voice.input.cancelListening();
+    });
+    const view = renderSettled('host', false);
+    const field = await screen.findByRole<HTMLTextAreaElement>('textbox');
+    const dictate = async (words: string) => {
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Dictate message' }),
+      );
+      expect(voice.input.state).toBe('listening');
+      return () =>
+        act(() => {
+          voice.input.transcript = words;
+          voice.input.stopListening();
+        });
+    };
+    (await dictate('Kept words'))();
+    await waitFor(() => expect(field.value).toBe('Kept words'));
+
+    const finishLate = await dictate('Meant for the other chat');
+    view.openTab('tab-other');
+    expect(voice.input.state).toBe('idle');
+    finishLate();
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe(
+      'Kept words',
+    );
   });
 
   test('ends the transcript with when it was settled and a Reopen', async () => {

@@ -58,7 +58,7 @@ vi.mock('../platform/native/notify', () => ({
   primeNativeNotifications: vi.fn(),
 }));
 vi.mock('../components/GuidedConnect', () => ({
-  GuidedConnect: () => <h1>Connect to a Station</h1>,
+  default: () => <h1>Connect to a Station</h1>,
 }));
 
 import { LocalUiSessionGate } from '../components/LocalUiSessionGate';

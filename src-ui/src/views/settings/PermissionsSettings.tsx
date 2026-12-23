@@ -24,6 +24,7 @@ import { stationSectionPath } from '../station/station-sections';
 import { useDevicesWithAccess } from '../station/useStationData';
 import { AgentPermissionRules } from './AgentPermissionRules';
 import {
+  AUTOPILOT_DESCRIPTION,
   AutopilotGrantSettings,
   useAutopilotStatus,
 } from './AutopilotGrantSettings';
@@ -175,11 +176,13 @@ export function PermissionsSettings({
   return (
     <PageSection
       id="section-permissions"
+      bodyClassName="content-stack"
       title="Permissions and safety"
       description={`What agents can do without asking across all projects on ${stationName}.`}
     >
       <PageSection
         className="permissions-settings__summary"
+        bodyClassName="content-stack"
         headingAs="h3"
         title="How it is set up now"
         description="Select a summary item to open its setting."
@@ -230,9 +233,7 @@ export function PermissionsSettings({
           <div>
             <dt>
               Autopilot{' '}
-              <InfoTip label="Autopilot">
-                Grants full access for a set time, within managed limits.
-              </InfoTip>
+              <InfoTip label="Autopilot">{AUTOPILOT_DESCRIPTION}</InfoTip>
             </dt>
             <dd>{autopilot}</dd>
           </div>
@@ -285,6 +286,7 @@ export function PermissionsSettings({
       </PageSection>
 
       <PageSection
+        bodyClassName="content-stack"
         headingAs="h3"
         title="Change settings"
         description={
@@ -360,6 +362,7 @@ export function PermissionsSettings({
         </PageSection>
         <PageSection
           id="permissions-safety"
+          bodyClassName="content-stack"
           headingAs="h4"
           title="Guard rails and safety"
         >

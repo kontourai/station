@@ -146,7 +146,8 @@ without adding a model API key:
    **Cancel clone** stops the clone and cleans up the partial checkout. If setup
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.
-   Then add documents or connected tools in **Files**. See
+   The new Project opens with its message box ready to type in. Add documents
+   or connected tools in **Files**. See
    [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
    and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
    From a chat draft, open its Project picker and choose **Create project**.
@@ -170,10 +171,11 @@ To browse a Project folder in Chats, open the Project’s **Files** tab and
 choose **Browse files**. To open the Files pane from the Project instead,
 choose **Add a pane**, then **Files**. If the row says **In rail**, select it
 to show the existing pane. If the folder is missing, choose **Select
-workspace** and set **Working Directory** in Project settings. Select a file
-to preview it. If the preview replaces the tree, choose **Up to Files** to
-return to the selected file. On a phone, **Back** leaves the docked file
-browser. If the tree stays visible, you can hide the preview alongside it.
+workspace**, set **Workspace → Folder** in Project settings, then choose
+**Save**. Select a file to preview it. If the preview replaces the tree,
+choose **Up to Files** to return to the selected file. On a phone, **Back**
+leaves the docked file browser. If the tree stays visible, you can hide the
+preview alongside it.
 
 Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
 either from **Files → Add a pane** requires an existing Coding layout.
@@ -907,31 +909,34 @@ its engine does not offer: a default that an engine advertising its own model
 list left out is skipped, and a kept choice that list no longer contains is
 refused at **Start** with the message kept, so you can choose another.
 
-Project settings keeps workspace details and chat defaults together. Use
-**Save** to apply workspace, identity, model, new-chat, execution, Agent, and
-tool changes. Layouts, Sources, People and access, and Project knowledge
-have their own actions, which apply immediately. With the
+Project settings keeps one draft across **General**, **Workspace**, **Chat
+defaults**, **Tools**, **Views** and **Pull requests**. Choose **Save** to apply
+it. **People**, the **Memory** preview, adding or removing a view, and deleting
+the Project have their own actions, which do not wait for **Save**. With the
 [Shared Task agents preview](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models),
 **Create agent** saves a separate Project Agent immediately and leaves your
 default Agent unchanged. Background refreshes preserve unsaved edits.
-Clearing the working directory removes the configured folder. A Project
-that requires worktree isolation still needs a valid Git directory.
+Clearing **Workspace → Folder** and saving disconnects the folder from the
+Project. Its files stay on disk. A Project that requires worktree isolation
+still needs a valid Git directory.
 If the current branch has no commit, make a first commit and Start comes
 back on its own so you can start the chat in a separate folder.
 
-A Project can choose how its new chats start, in Project settings → **New
-chats**. **Use the AI model above** starts each new chat on the Project's AI
-model wherever its Agent offers that model, ahead of your last pick on this
-device. **Last model used in this project** starts on the model your last chat
-there started with for the same Agent; if that model is no longer offered, the
-Project's model or the usual default applies and the Model chip's tooltip says
-why. The approval mode can be set for the Project (Ask first, Auto or full
-access) or follow your last chat there. It applies below the Agent's own mode
-and replaces your personal default for that engine, and full access is only
-reused when you can grant it. The composer's permissions button shows the
-requested mode. Open it to see where the mode came from or choose this chat's
-mode before you start. **Default** uses the engine's saved permissions;
-the active mode is confirmed after startup.
+Set how a Project's new chats start in Project settings → **Chat defaults**.
+**Model** applies wherever the chat's Agent offers it, ahead of your last pick
+on this device. **Use the last model I picked instead** starts on the model your
+last chat there started with for the same Agent. If there is none, or that model
+is no longer offered, the Project's model or the usual default applies and the
+Model chip's tooltip says why.
+
+**Approvals** can be **Station default**, **Ask first**, **Auto** or **Full
+access**. **Use the last mode I picked instead** follows your last chat there.
+Full access is only reused when you can grant it. Otherwise the **Approvals**
+choice applies. A Project mode applies below the Agent's own mode and replaces
+your personal default for that engine. The composer's permissions button shows
+the requested mode. Open it to see where the mode came from or choose this
+chat's mode before you start. **Default** uses the engine's saved permissions.
+The active mode is confirmed after startup.
 
 Until Station has loaded your projects, the chips show placeholders and
 **Start** waits, so a start never runs in a project Station has guessed. If
@@ -1042,7 +1047,7 @@ sections on this device. **Project remote base** shows how many commits the
 checkout is ahead of and behind the repository's locally recorded `origin`
 default branch. The comparison is unavailable when Station cannot resolve that
 branch in the Project repository. **Setup** shows the chat's agent, model and account,
-its folder and tool servers, and links to **Chat and voice settings**. The inspector also
+its folder and tool servers, and links to **Chat settings**. The inspector also
 holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.
 
@@ -1205,8 +1210,9 @@ Where a Station's own engine already runs chats, Home keeps its usual
 arrangement instead.
 
 With engines installed but none signed in, **Start** reads **Sign in and start**.
-It opens that engine's sign-in, keeps your message in the field while you sign
-in, and sends it on that engine once it can run. That engine also becomes the
+You can cancel while the sign-in window loads. Switching Stations during that
+step closes the window and keeps your draft. If you finish signing in, Station
+sends your message on the selected engine once it can run. That engine also becomes the
 default for new chats, as the line under the message says, unless Station
 already has one. The message is sent only to what you asked for: if, once you are
 signed in, that engine is on a different connection or Station, the page is now
@@ -1284,7 +1290,9 @@ The chat bar’s **Chats** button returns to the work list. Search opens from th
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
 Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **This chat**:
 the chat's workspace, branch and changed files, status, background tasks and
-linked pull requests, each opening its own view. On a computer, a wide dock
+linked pull requests, each opening its own view. In the coding inspector,
+use the picker under **This chat** to switch between **Details**, **Usage** and
+the available workspace views. On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
@@ -1314,13 +1322,17 @@ the column divider to resize it. On phones, **Back to chats** opens the grouped
 list with the saved status filter.
 
 In **Chats**, look for the monitor icon and Station name to see where remote
-work runs. A lock by the Station name marks a read-only task record.
-A checkmark means the task finished. **Task output** shows the replies returned
-to the sending Station. With **Paired Station chats** enabled and permission
-to read the conversation, **Task conversation** shows the transcript and
-**Details**. To reply, open the original chat with a sign-in that can continue
-it. The task keeps its original outcome. If a task needs a decision, its
-approval or question has separate permissions.
+work runs. **Task** marks delegated work. Open it to see the result.
+
+- **Task output** shows the replies returned to the sending Station.
+- With **Paired Station chats** on, you can open the receiving Station’s
+  conversation if you have access. Reply in the same chat. A lock means
+  this connection can only read the conversation. To see the original task
+  status and session ID, open **Details** or **This chat** and look under
+  **Task**.
+
+The task keeps its original outcome. Approvals and questions have separate
+permissions.
 
 With **Station Fleet** enabled, open **Monitoring → Usage → Delegated runs**.
 Choose **Runs on** to filter by Station or **Group by** to compare Stations,
@@ -1833,11 +1845,14 @@ the message (**Mention a file or chat**, which types `@`, and **Commands**), wor
 the chat into the project's coding layout; **Delegate…**), and change the
 conversation (**Continue with another agent…**, **Reset agent context…**). An
 unavailable row says why. **Changed files** and **Task context** are in the
-chat header's **⋯** menu.
+chat header's **⋯** menu. Choose a changed file to open it beside the chat, or
+over the chat on a phone, where **Back** returns to the conversation.
 
 A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
-that chat, or its × to remove it. You can also drag a conversation's row from
-the inbox into the composer. The Chats list covers the 100 most recent chats
+that chat, or its × to remove it. With a mouse, you can also drag a
+conversation's row from the inbox into the composer. By touch, type `@` or
+choose **Mention a file or chat** from the **+** menu instead: holding a row
+selects it or opens its Details. The Chats list covers the 100 most recent chats
 returned for your access. A message can
 contain at most eight conversation references. Station
 sends a link to the selected conversation, plus one line naming its id and
@@ -2434,6 +2449,11 @@ Open approval requests in **Inbox** and independent-review receipts
 in the Project's **Review** layout. Inspecting a request does not approve or deny
 it. Home no longer offers starter inspection cards.
 
+**Approve all** and **Reject all** in **Review** decide only the proposed changes
+counted in the confirmation. If the list changes or cannot refresh while it is
+open, cancel and review the list again. A decision Station cannot confirm is
+reported there, with whether the change is still pending.
+
 Reading a receipt does not satisfy a gate. See
 [how the inspection keeps the exact target](https://github.com/kontourai/station/blob/main/docs/guides/starter-work.md#inspect-approval-and-review-evidence).
 
@@ -2602,10 +2622,13 @@ that owns the store; remote pairing or an operator API credential alone is not
 enough. Hosted Stations and tenant-scoped requests are not supported by this
 personal-store inspection.
 
-The inspector shows the source text, provenance, and observation time. **Refresh
-source** reads it again. If the store was replaced, access changed, or the source
-cannot be verified, the old content is withheld. Inspection does not repair or
-change the source.
+Open **Exact source and provenance** to see when the record was created,
+updated and read, in your local time. Expand **Exact timestamps and digest**
+to select and copy the original timestamps or the content digest.
+
+**Refresh source** reads the record again. If the store was replaced, access
+changed, or the source cannot be verified, Station withholds the old content.
+Inspection leaves the source unchanged.
 
 A record marked active is not evidence that a learning was activated. This view
 shows source records only; candidate decisions, active learning revisions, and

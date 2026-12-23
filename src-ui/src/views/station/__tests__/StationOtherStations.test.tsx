@@ -162,6 +162,14 @@ test('an inventory reader never gets operator controls even with a cached revisi
   state.operator = false;
   show();
   await screen.findByText('Studio');
+  const setup = within(screen.getByRole('region', { name: 'Add Station' }));
+  await setup.findByText(
+    /check Local task connections and the approval address/,
+  );
+  expect(setup.queryByRole('button', { name: 'Connect for tasks' })).toBeNull();
+  expect(
+    setup.getByRole('link', { name: 'Open another Station' }),
+  ).toBeTruthy();
   expect(
     screen.queryByRole('button', { name: /Remove task connection/ }),
   ).toBeNull();
