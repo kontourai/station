@@ -1,0 +1,23 @@
+{
+  "revision": "30b6af2a3cb402c2a0432fda7ae14f1e79c9fd5b",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Read the follow-up diff: the setting is read even when the browser reports no network, and again when the network returns. An unreadable stored setting now counts as an unknown outcome. The pages' review, checking and retry claims still match, and none describes offline reads of this setting.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Read the follow-up diff: the setting is read even when the browser reports no network, and again when the network returns. An unreadable stored setting now counts as an unknown outcome. The pages' review, checking and retry claims still match, and none describes offline reads of this setting.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Read the follow-up diff: the setting is read even when the browser reports no network, and again when the network returns. An unreadable stored setting now counts as an unknown outcome. The pages' review, checking and retry claims still match, and none describes offline reads of this setting.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Read the follow-up diff: the setting is read even when the browser reports no network, and again when the network returns. An unreadable stored setting now counts as an unknown outcome. The pages' review, checking and retry claims still match, and none describes offline reads of this setting.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Read the follow-up diff: the setting is read even when the browser reports no network, and again when the network returns. An unreadable stored setting now counts as an unknown outcome. The pages' review, checking and retry claims still match, and none describes offline reads of this setting.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Read the added tests: no network during a review, recovery when the network returns, and an outcome this page or Station could not read. The cited claims are unchanged, and no page treats these tests as device evidence.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Read the added tests: no network during a review, recovery when the network returns, and an outcome this page or Station could not read. The cited claims are unchanged, and no page treats these tests as device evidence.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Read the added tests: no network during a review, recovery when the network returns, and an outcome this page or Station could not read. The cited claims are unchanged, and no page treats these tests as device evidence.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Read the added tests: no network during a review, recovery when the network returns, and an outcome this page or Station could not read. The cited claims are unchanged, and no page treats these tests as device evidence.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}
