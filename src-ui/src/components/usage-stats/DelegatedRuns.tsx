@@ -5,11 +5,11 @@ import {
   useFeaturePreviewsQuery,
   useOrchestrationSessionsQuery,
 } from '@kontourai/station-sdk';
-import { Field, Select } from '@kontourai/ui/react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
+import { ChoiceMenu } from '../ChoiceMenu';
 import { pairedStationName } from '../StationRunLabel';
 import {
   Empty,
@@ -18,8 +18,9 @@ import {
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../state';
+import { UsagePeriod } from './UsagePeriod';
 import { UsageViewChart } from './UsageViewChart';
-import { usagePeriods } from './usage-view-model';
+import type { usagePeriods } from './usage-view-model';
 
 type Days = (typeof usagePeriods)[number];
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
@@ -187,7 +188,6 @@ export function DelegatedRuns({ days }: { days?: Days }) {
 }
 
 function RunChart({ scope, days }: { scope: Scope; days?: Days }) {
-  const id = useId();
   const [period, setPeriod] = useState<Days>(14);
   const [group, setGroup] = useState('Station');
   const [station, setStation] = useState('');
@@ -227,52 +227,33 @@ function RunChart({ scope, days }: { scope: Scope; days?: Days }) {
       className="usage-views__panel delegated-runs"
       aria-label="Delegated runs"
     >
-      <div className="usage-views__controls delegated-runs__controls">
+      <div className="usage-views__filters">
         {days === undefined && (
-          <Field label="Period" htmlFor={`${id}-period`}>
-            <Select
-              id={`${id}-period`}
-              value={period}
-              onChange={(event) =>
-                setPeriod(Number(event.target.value) as Days)
-              }
-            >
-              {usagePeriods.map((value) => (
-                <option key={value} value={value}>
-                  {value} days
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <UsagePeriod value={period} onChange={setPeriod} />
         )}
-        <Field label="Group by" htmlFor={`${id}-group`}>
-          <Select
-            id={`${id}-group`}
-            value={group}
-            onChange={(event) => setGroup(event.target.value)}
-          >
-            <option>Station</option>
-            <option>Outcome</option>
-            <option>Day</option>
-          </Select>
-        </Field>
-        <Field label="Runs on" htmlFor={`${id}-station`}>
-          <Select
-            id={`${id}-station`}
-            value={station}
-            onChange={(event) => setStation(event.target.value)}
-          >
-            <option value="">Everywhere</option>
-            {station && !labels.has(station) && (
-              <option value={station}>Unavailable Station</option>
-            )}
-            {[...labels].map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <ChoiceMenu
+          showLabel
+          label="Group by"
+          value={group}
+          onChange={setGroup}
+          options={['Station', 'Outcome', 'Day'].map((id) => ({
+            id,
+            label: id,
+          }))}
+        />
+        <ChoiceMenu
+          showLabel
+          label="Runs on"
+          value={station}
+          onChange={setStation}
+          options={[
+            { id: '', label: 'Everywhere' },
+            ...(station && !labels.has(station)
+              ? [{ id: station, label: 'Unavailable Station' }]
+              : []),
+            ...[...labels].map(([id, label]) => ({ id, label })),
+          ]}
+        />
       </div>
       {count ? (
         <>

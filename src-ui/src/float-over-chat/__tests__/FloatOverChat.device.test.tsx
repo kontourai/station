@@ -369,8 +369,11 @@ test('a requested device floats, read from ITS host with the chat’s Project, a
   expect(calls.find((call) => call.startsWith(`GET ${FRAMES}`))).toContain(
     'projectSlug=alpha',
   );
-  screen.getByRole('region', { name: 'Floating device: iPhone 17 Pro' });
-
+  expect(
+    screen
+      .getByRole('region', { name: 'Floating device: iPhone 17 Pro' })
+      .hasAttribute('data-auto-device'),
+  ).toBe(true);
   // Who is driving is DERIVED from the lease the live view reads: another
   // person holds it here.
   await push({ kind: 'human', ...SOMEONE });
