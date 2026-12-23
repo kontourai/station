@@ -81,6 +81,16 @@ function announcer(control: HTMLElement): HTMLElement {
   return region;
 }
 
+/** Takes an empty region out of the page, unless a person is on a control. */
+function release(region: HTMLElement | null) {
+  if (
+    region &&
+    !region.textContent &&
+    !region.ownerDocument.activeElement?.matches('[data-slot="button"]')
+  )
+    region.remove();
+}
+
 /**
  * Tells the person who pressed a control that it is busy, then how it ended.
  * A control nobody pressed stays quiet.
@@ -94,6 +104,9 @@ function usePressAnnouncements(
     name: string;
     busy: boolean;
   } | null>(null);
+  // Present from focus on: a screen reader misses text in a region that
+  // arrives together with it.
+  const ready = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const last = press.current;
     if (!last || last.busy === pending) return;
@@ -106,17 +119,25 @@ function usePressAnnouncements(
     last.region.textContent = ended;
     press.current = null;
     setTimeout(() => {
-      if (last.region.textContent === ended) last.region.textContent = '';
+      if (last.region.textContent !== ended) return;
+      last.region.textContent = '';
+      release(last.region);
     }, ENDED_MESSAGE_MS);
   }, [pending, outcome]);
   // A control that goes away while busy takes its message with it.
   useEffect(
     () => () => {
       if (press.current?.busy) press.current.region.textContent = '';
+      release(press.current?.region ?? null);
+      release(ready.current);
+      ready.current = null;
     },
     [],
   );
   return {
+    focused(control: HTMLElement) {
+      ready.current = announcer(control);
+    },
     pressed(control: HTMLElement) {
       // Named now: the label may change once the action is pending.
       const name =
@@ -128,6 +149,8 @@ function usePressAnnouncements(
     /** A press that started nothing is not the cause of later work. */
     left() {
       if (!press.current?.busy) press.current = null;
+      release(ready.current);
+      ready.current = null;
     },
   };
 }
@@ -203,7 +226,7 @@ export const ActionControl = forwardRef<HTMLButtonElement, ActionControlProps>(
         aria-busy={props['aria-busy'] ?? (pending || undefined)}
         onFocus={(event) => {
           setHasFocus(true);
-          announcer(event.currentTarget);
+          announce.focused(event.currentTarget);
           onFocus?.(event);
         }}
         onBlur={(event) => {

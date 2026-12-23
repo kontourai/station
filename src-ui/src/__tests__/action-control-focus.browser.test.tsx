@@ -216,6 +216,28 @@ test('a message does not outlive the action it was about', async () => {
   await expect.poll(announced, { timeout: 8_000 }).toEqual([]);
 }, 20_000);
 
+test('nothing is left in the page once nobody needs to be told anything', async () => {
+  const regions = () => page.locator('[data-action-announcer]').count();
+  await show('worked');
+  await action().focus();
+  expect(await regions()).toBe(1);
+  await page.keyboard.press('Tab');
+  expect(await regions()).toBe(0);
+
+  // Gone while a person is on it, as when its screen closes.
+  await action().focus();
+  await show('worked');
+  expect(await regions()).toBe(0);
+
+  // Moved on while busy: the ending is still told, then cleared away.
+  await action().focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await finish();
+  await expect.poll(announced).toEqual(['Save, done']);
+  await expect.poll(regions, { timeout: 8_000 }).toBe(0);
+}, 20_000);
+
 test('work a person did not start is not announced', async () => {
   const begin = () =>
     page.evaluate(() => (window as unknown as Fixture).begin());
