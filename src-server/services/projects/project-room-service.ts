@@ -1008,6 +1008,8 @@ export class ProjectRoomService {
         admission.actorId,
         'view',
       );
+      // Stopping while it asked turns the answer into a no it did not mean.
+      if (!current && this.closed) throw new ProjectAccessUnansweredError();
       if (!current) this.removePresence(admission);
       return current;
     } catch (error) {

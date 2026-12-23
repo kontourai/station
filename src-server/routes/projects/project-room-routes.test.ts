@@ -26,7 +26,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { FileStorageUnavailableError } from '../../domain/project-file-transactions.js';
-import { PROJECT_ACCESS_RECHECK } from '../../services/projects/project-access-recheck.js';
+import {
+  PROJECT_ACCESS_RECHECK,
+  ProjectAccessUnansweredError,
+} from '../../services/projects/project-access-recheck.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
 import {
   type ProjectMembershipAuthority,
@@ -135,6 +138,9 @@ async function harness(
   };
   let beforeCommit: (() => void) | undefined;
   let storageDown = false;
+  let holdAccess:
+    | { asked(): void; released: Promise<void>; closed(): boolean }
+    | undefined;
   const port: ProjectRoomAccessPort = {
     async withAction(request, slug, action, expected, operation) {
       const { auth, live } = resolve(request);
@@ -187,6 +193,13 @@ async function harness(
     async current(request, scope, actorId, action) {
       if (storageDown)
         throw new FileStorageUnavailableError('Storage is unavailable');
+      const held = holdAccess;
+      if (held) {
+        held.asked();
+        await held.released;
+        // As in the runtime: no request is current once the rooms closed.
+        if (held.closed()) return false;
+      }
       const { auth, live } = resolve(request);
       return membership.currentActionAdmission(
         scope,
@@ -251,6 +264,23 @@ async function harness(
     scope: enabled.scope,
     armCommit: (fn: () => void) => {
       beforeCommit = fn;
+    },
+    /** Holds the next access checks until `release`. */
+    holdAccess: () => {
+      let asked = () => {};
+      let release = () => {};
+      let closed = false;
+      const waiting = new Promise<void>((resolve) => {
+        asked = resolve;
+      });
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      service.onClose(() => {
+        closed = true;
+      });
+      holdAccess = { asked, released, closed: () => closed };
+      return { waiting, release };
     },
     /** While down, whether anybody still has access cannot be read. */
     accessUnreadable: (down: boolean) => {
@@ -4027,7 +4057,7 @@ test('live: while access cannot be checked nothing is sent, and the stream goes 
 });
 
 test.each(['/rooms/live', '/events'] as const)(
-  '%s: with no answer the stream closes without saying access was removed, and leaks nothing',
+  '%s: with no answer the stream closes without saying access was removed, and delivers nothing',
   async (kind) => {
     giveUpSoon();
     const h = await harness();
@@ -4093,6 +4123,54 @@ test.each(['/rooms/live', '/events'] as const)(
     expect(rest).not.toContain('revoked');
   },
 );
+
+test.each(['/rooms/live', '/events'] as const)(
+  '%s: a check still running when the Station stops does not say access was removed',
+  async (kind) => {
+    const h = await harness();
+    const b = await h.discover('bob');
+    const response =
+      kind === '/events'
+        ? await h.request('bob', '/events')
+        : await live(h, 'bob', [b.roomId]);
+    const reader = response.body!.getReader();
+    await reader.read();
+    const held = h.holdAccess();
+    const rest = (async () => {
+      let text = '';
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) return text;
+        text += new TextDecoder().decode(next.value);
+      }
+    })();
+    await held.waiting;
+    h.service.close();
+    held.release();
+    expect(await rest).not.toContain('revoked');
+  },
+);
+
+test('an access check that ends after the Station stopped is no answer', async () => {
+  const h = await harness();
+  const { admission } = await h.service.discover(
+    new Request('http://station.test', {
+      headers: { authorization: 'Bearer bob-session' },
+    }),
+    'example',
+  );
+  const held = h.holdAccess();
+  const asked = h.service.current(
+    new Request('http://station.test', {
+      headers: { authorization: 'Bearer bob-session' },
+    }),
+    admission,
+  );
+  await held.waiting;
+  h.service.close();
+  held.release();
+  await expect(asked).rejects.toBeInstanceOf(ProjectAccessUnansweredError);
+});
 
 test('a read or a message is refused as unavailable while access cannot be checked', async () => {
   const h = await harness();
