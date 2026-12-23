@@ -8,7 +8,11 @@ import { unavailableSourcesNotice } from '../../components/attention/AttentionSe
 import { Button } from '../../components/Button';
 import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { IconButton } from '../../components/IconButton';
-import { CheckGlyph, SettingsGlyph } from '../../components/icons/Glyph';
+import {
+  BellGlyph,
+  CheckGlyph,
+  SettingsGlyph,
+} from '../../components/icons/Glyph';
 import { FinishedRow } from '../../components/needs/FinishedRow';
 import { isUnreadUpdate } from '../../components/needs/finished-result';
 import { InboxDeliveryFlag } from '../../components/notifications/InboxDeliveryFlag';
@@ -35,7 +39,12 @@ import {
 } from '../../hooks/useAttentionInbox';
 import { isPendingPairingRequest } from '../../utils/attention';
 import { type HeldRow, useHeldRows, useOnList } from './held-rows';
-import { AppMessages, Mentions, SnoozedEntries } from './InboxExtras';
+import {
+  AppMessages,
+  EarlierFailures,
+  Mentions,
+  SnoozedEntries,
+} from './InboxExtras';
 import {
   entryProject,
   finishedProject,
@@ -115,15 +124,22 @@ function Inbox({
   };
 
   const lists = inboxLists(inbox.items, inbox.notifications, snooze.enabled);
+  const onNeeds = useOnList(columns === 1 ? ref : needsColumn);
+  const onFinished = useOnList(columns === 1 ? ref : finishedColumn);
+  const nothingShown = useRef(true);
   const needs = useHeldRows(
     lists.needsYou,
     inbox.attentionComplete,
-    useOnList(columns === 1 ? ref : needsColumn),
+    // An empty column of its own has nothing below it that could move.
+    () => !(columns > 1 && nothingShown.current) && onNeeds(),
   );
+  useEffect(() => {
+    nothingShown.current = needs.rows.length === 0;
+  });
   const done = useHeldRows(
     lists.finished,
     inbox.notificationsComplete,
-    useOnList(columns === 1 ? ref : finishedColumn),
+    onFinished,
   );
 
   const slugs = new Set([
@@ -203,6 +219,15 @@ function Inbox({
           {link.missing}
         </p>
       )}
+      {lists.standing.length > 0 && (
+        <div className="inbox-page__card inbox-page__standing">
+          <InboxUpdateRows
+            rows={lists.standing}
+            inbox={inbox}
+            completion={completion}
+          />
+        </div>
+      )}
       {needsRows.length > 0 ? (
         <div className="inbox-page__card inbox-page__card--needs">
           {needsRows.map(({ key, item: entry }) => {
@@ -257,6 +282,11 @@ function Inbox({
         }
         receiptFor={inbox.receiptFor}
         snooze={snooze}
+      />
+      <EarlierFailures
+        rows={lists.earlier.filter((row) => !completion.phase(row))}
+        inbox={inbox}
+        completion={completion}
       />
     </Section>
   );
@@ -403,8 +433,13 @@ function Section({
         {/* In the heading's own line, so its arrival moves no row. */}
         <span className="inbox-page__waiting" role="status">
           {waiting > 0 && (
-            <Button variant="secondary" size="sm" onClick={onShowNew}>
-              Show {waiting} new
+            <Button
+              className="inbox-page__show-new"
+              variant="secondary"
+              size="sm"
+              onClick={onShowNew}
+            >
+              <BellGlyph /> Show {waiting} new
             </Button>
           )}
         </span>
@@ -424,9 +459,12 @@ function NothingNeedsYou({
   onShow: () => void;
 }) {
   return (
-    <div className="inbox-page__card inbox-page__calm">
+    <div
+      className="inbox-page__card inbox-page__calm"
+      data-waiting={waiting > 0 || undefined}
+    >
       <span className="need-row__mark" aria-hidden="true">
-        {waiting === 0 && <CheckGlyph />}
+        {waiting === 0 ? <CheckGlyph /> : <BellGlyph />}
       </span>
       <span className="need-row__text">
         <span className="need-row__title">

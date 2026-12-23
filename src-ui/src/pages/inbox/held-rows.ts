@@ -128,13 +128,15 @@ export function useHeldRows<T>(
     shown.current = settled ? { rows: held.rows, release } : null;
   });
   const waiting = held.waiting > 0;
+  const latestOnList = useRef(onList);
+  latestOnList.current = onList;
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setInterval(() => {
-      if (!onList()) recheck((count) => count + 1);
+      if (!latestOnList.current()) recheck((count) => count + 1);
     }, RECHECK_MS);
     return () => window.clearInterval(timer);
-  }, [waiting, onList]);
+  }, [waiting]);
   useEffect(() => {
     const onChange = () => {
       if (pageHidden()) showNew();

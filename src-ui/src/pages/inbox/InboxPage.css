@@ -79,12 +79,12 @@
   border-color: color-mix(in srgb, var(--k-caution) 40%, var(--k-line));
 }
 
-.inbox-page__card--needs > * {
+:is(.inbox-page__card--needs, .inbox-page__card--updates) > * {
   border: none;
   border-radius: 0;
 }
 
-.inbox-page__card--needs > * + * {
+:is(.inbox-page__card--needs, .inbox-page__card--updates) > * + * {
   border-top: 1px solid var(--k-line);
 }
 
@@ -99,6 +99,19 @@
 
 .inbox-page__calm > .need-row__mark {
   color: var(--k-positive);
+}
+
+/* Something waits: a notice, in the space that was already there. */
+.inbox-page__calm[data-waiting],
+.button.inbox-page__show-new {
+  border-color: var(--k-caution);
+  background: var(--k-caution-soft);
+  color: var(--k-text);
+}
+
+.inbox-page__calm[data-waiting] > .need-row__mark,
+.inbox-page__show-new > svg {
+  color: var(--k-caution);
 }
 
 .inbox-page__empty,
@@ -123,4 +136,8 @@
 
 .inbox-page__extra + .inbox-page__extra {
   border-top: 1px solid var(--k-line);
+}
+
+.inbox-page__standing {
+  margin-block-end: var(--k-space-3);
 }

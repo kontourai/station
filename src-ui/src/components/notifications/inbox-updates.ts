@@ -1,6 +1,6 @@
 import {
   type AttentionItem,
-  isAcknowledgeableAttentionKind,
+  canMarkAttentionItemDone,
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
@@ -53,9 +53,7 @@ function completion(
   row: InboxUpdate,
 ): Parameters<typeof completeInboxUpdate>[0] | undefined {
   if (row.kind === 'attention') {
-    return isPendingAttentionItem(row.item) &&
-      !isNeedsYouAttentionItem(row.item) &&
-      isAcknowledgeableAttentionKind(row.item.kind)
+    return canMarkAttentionItemDone(row.item)
       ? { kind: 'attention', id: row.id, version: row.item.updatedAt }
       : undefined;
   }

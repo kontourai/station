@@ -1,33 +1,78 @@
 import { expect, test } from 'vitest';
-import { type AttentionItem, isNeedsYouAttentionItem } from '../attention';
+import {
+  type AttentionItem,
+  attentionProjectCounts,
+  canMarkAttentionItemDone,
+  isAttentionRequest,
+  isNeedsYouAttentionItem,
+} from '../attention';
 
-const needsYou = {
-  approval: true,
-  'device-pairing': true,
-  'gate-blocked': false,
-  'gate-exception': true,
-  'gate-review': true,
-  'gate-route-back': false,
-  needs_input: true,
-  'plugin-lifecycle-proposal': true,
-  'proposed-change': true,
-  'pull-request-feedback': false,
-  review_pending: true,
-  'session-failed': false,
-  'setup-incomplete': false,
-  'tool-request': true,
-} satisfies Record<AttentionItem['kind'], boolean>;
+/** Whether each kind counts, and whether it asks for an answer. */
+const rules = {
+  approval: { counts: true, asks: true },
+  'device-pairing': { counts: true, asks: true },
+  'gate-blocked': { counts: true, asks: false },
+  'gate-exception': { counts: true, asks: true },
+  'gate-review': { counts: true, asks: true },
+  'gate-route-back': { counts: true, asks: false },
+  needs_input: { counts: true, asks: true },
+  'plugin-lifecycle-proposal': { counts: true, asks: true },
+  'proposed-change': { counts: true, asks: true },
+  'pull-request-feedback': { counts: true, asks: false },
+  review_pending: { counts: true, asks: true },
+  'session-failed': { counts: true, asks: false },
+  // Still true after any press here, so it would never leave the number.
+  'setup-incomplete': { counts: false, asks: false },
+  'tool-request': { counts: true, asks: true },
+} satisfies Record<AttentionItem['kind'], { counts: boolean; asks: boolean }>;
 
-test('every attention kind is classified once as Needs you or an update', () => {
-  for (const kind of Object.keys(needsYou) as AttentionItem['kind'][]) {
-    expect(isNeedsYouAttentionItem({ kind }), kind).toBe(needsYou[kind]);
-    expect(
-      isNeedsYouAttentionItem({ kind, acknowledgedAt: '2026-12-08T00:00:00Z' }),
-      kind,
-    ).toBe(false);
-    expect(
-      isNeedsYouAttentionItem({ kind, snoozedUntil: '2026-12-09T00:00:00Z' }),
-      kind,
-    ).toBe(false);
+const kinds = Object.keys(rules) as AttentionItem['kind'][];
+const item = (
+  kind: AttentionItem['kind'],
+  extra: Record<string, unknown> = {},
+) => ({ kind, ...extra }) as AttentionItem;
+
+test.each(kinds)('%s counts and asks as listed', (kind) => {
+  expect(isNeedsYouAttentionItem(item(kind))).toBe(rules[kind].counts);
+  expect(isAttentionRequest(item(kind))).toBe(rules[kind].asks);
+});
+
+test.each([
+  { acknowledgedAt: '2026-12-08T00:00:00Z' },
+  { snoozedUntil: '2026-12-09T00:00:00Z' },
+])('nothing counts or asks once it is dealt with: %j', (state) => {
+  for (const kind of kinds) {
+    expect(isNeedsYouAttentionItem(item(kind, state)), kind).toBe(false);
+    expect(isAttentionRequest(item(kind, state)), kind).toBe(false);
   }
+});
+
+test('a failure from before the counting began is listed but not counted', () => {
+  const earlier = item('session-failed', { earlier: true });
+  expect(isNeedsYouAttentionItem(earlier)).toBe(false);
+  expect(canMarkAttentionItemDone(earlier)).toBe(true);
+});
+
+test('what failed or was cut off can be marked done; a request cannot', () => {
+  const cutOff = item('needs_input', { interrupted: { conversationId: 'c' } });
+  expect(isNeedsYouAttentionItem(cutOff)).toBe(true);
+  expect(isAttentionRequest(cutOff)).toBe(false);
+  expect(canMarkAttentionItemDone(cutOff)).toBe(true);
+  expect(canMarkAttentionItemDone(item('session-failed'))).toBe(true);
+  for (const kind of kinds.filter((kind) => rules[kind].asks))
+    expect(canMarkAttentionItemDone(item(kind)), kind).toBe(false);
+});
+
+test('a Project counts its failures with its requests, one per thing', () => {
+  const counts = attentionProjectCounts([
+    item('approval', { projectSlug: 'web' }),
+    item('session-failed', { projectSlug: 'web' }),
+    item('session-failed', { projectSlug: 'web' }),
+    item('session-failed', { projectSlug: 'web', earlier: true }),
+    item('session-failed', { projectSlug: 'docs' }),
+  ]);
+  expect([...counts]).toEqual([
+    ['web', 3],
+    ['docs', 1],
+  ]);
 });

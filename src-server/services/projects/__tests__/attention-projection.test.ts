@@ -106,6 +106,7 @@ function makeService(opts: {
   sessionEvents?: Record<string, unknown[]>;
   /** threadIds the read-time projection reports as unanswerable (archive#1745). */
   unanswerable?: string[];
+  failuresSince?: () => string;
   /** archive#1914: the acknowledgement store, and the identity that scopes it. */
   acknowledgementStore?: {
     isOwnerDevice?: (deviceId: string) => boolean;
@@ -231,6 +232,7 @@ function makeService(opts: {
     pluginProposals,
     opts.toolLibrary,
     opts.snoozing,
+    { failuresSince: opts.failuresSince },
   );
 }
 
@@ -1318,6 +1320,82 @@ describe('AttentionProjectionService', () => {
             void views.set(input.conversationId, input.updatedAt),
         };
       };
+
+      describe('a failed chat in the number', () => {
+        const failed = (overrides: Record<string, unknown> = {}) =>
+          cutOff({
+            status: 'idle',
+            lifecycleState: 'failed',
+            transitionReason: undefined,
+            transitionSource: undefined,
+            conversationId: 'chat-1',
+            // The chat can change after it failed, a rename for one.
+            updatedAt: '2026-12-23T15:00:00.000Z',
+            ...overrides,
+          });
+
+        test('leaves once the person opens the chat after it failed', async () => {
+          const acknowledgementStore = store();
+          const service = makeService({
+            sessions: [failed()],
+            acknowledgementStore,
+          });
+          acknowledgementStore.views.set('chat-1', '2026-12-23T11:59:59.000Z');
+          expect((await service.list()).needsYouCount).toBe(1);
+          acknowledgementStore.views.set('chat-1', cutOffAt);
+          expect((await service.list()).needsYouCount).toBe(0);
+        });
+
+        test('counts again when the same chat fails after that', async () => {
+          const acknowledgementStore = store();
+          acknowledgementStore.views.set('chat-1', cutOffAt);
+          const { needsYouCount } = await makeService({
+            sessions: [
+              failed({ lifecycleChangedAt: '2026-12-23T16:00:00.000Z' }),
+            ],
+            acknowledgementStore,
+          }).list();
+          expect(needsYouCount).toBe(1);
+        });
+
+        test('from before the counting began is listed and not counted', async () => {
+          const old = Array.from({ length: 40 }, (_, index) =>
+            failed({
+              threadId: `old-${index}`,
+              conversationId: `old-chat-${index}`,
+            }),
+          );
+          const { items, needsYouCount, needsYouCountByProject } =
+            await makeService({
+              sessions: [
+                ...old,
+                cutOff({ threadId: 'old-cut-off' }),
+                failed({
+                  threadId: 'new',
+                  conversationId: 'new-chat',
+                  lifecycleChangedAt: '2026-12-23T14:00:00.000Z',
+                }),
+              ],
+              failuresSince: () => '2026-12-23T13:00:00.000Z',
+            }).list();
+          expect(needsYouCount).toBe(1);
+          expect(needsYouCountByProject).toEqual({});
+          expect(items.filter((item) => item.earlier)).toHaveLength(41);
+          expect(items.find((item) => !item.earlier)?.id).toBe(
+            'session-failed:new',
+          );
+        });
+
+        test('an unreadable counting record does not take the list down', async () => {
+          const { needsYouCount } = await makeService({
+            sessions: [failed()],
+            failuresSince: () => {
+              throw new Error('unreadable');
+            },
+          }).list();
+          expect(needsYouCount).toBe(1);
+        });
+      });
 
       test('is listed by name as interrupted, though the connection is closed', async () => {
         const { items, needsYouCount } = await makeService({

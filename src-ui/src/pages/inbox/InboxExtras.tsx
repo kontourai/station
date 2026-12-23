@@ -6,6 +6,11 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionDecisionReceipt } from '../../components/attention/AttentionCard';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { InboxUpdateRows } from '../../components/notifications/InboxUpdateRows';
+import type {
+  InboxUpdate,
+  useInboxUpdateCompletion,
+} from '../../components/notifications/inbox-updates';
 import { usePersonMentions } from '../../components/notifications/PersonMentionsSection';
 import {
   formatSnoozeUntil,
@@ -17,6 +22,7 @@ import {
   toastStore,
   useNotificationHistory,
 } from '../../contexts/ToastContext';
+import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import {
   afterInitialStartup,
   initialStartupIsActive,
@@ -141,6 +147,34 @@ export function SnoozedEntries({
           </li>
         ))}
       </ul>
+    </Folded>
+  );
+}
+
+/** What failed before failures counted: one line, and one press to clear it. */
+export function EarlierFailures({
+  rows,
+  inbox,
+  completion,
+}: {
+  rows: readonly InboxUpdate[];
+  inbox: AttentionInboxController;
+  completion: ReturnType<typeof useInboxUpdateCompletion>;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <Folded label={`${rows.length} earlier, not counted`}>
+      <div className="inbox-page__card inbox-page__card--updates">
+        <InboxUpdateRows rows={rows} inbox={inbox} completion={completion} />
+      </div>
+      <Button
+        variant="ghost"
+        tone="link"
+        size="sm"
+        onClick={() => completion.offer(rows, true)}
+      >
+        Mark all done
+      </Button>
     </Folded>
   );
 }

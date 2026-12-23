@@ -347,8 +347,19 @@ export class AttentionProjectionService {
       pullRequestFeedback?: {
         attentionSources(): readonly PullRequestFeedbackAttentionSource[];
       };
+      /** When this Station began to count failures; absent counts them all. */
+      failuresSince?: () => string;
     } = {},
   ) {}
+
+  /** An unreadable record must not take the whole list down with it. */
+  private failuresSince(): string | undefined {
+    try {
+      return this.sources.failuresSince?.();
+    } catch {
+      return undefined;
+    }
+  }
 
   /**
    * Compatibility only for internal/non-HTTP consumers. Public routes pass
@@ -577,38 +588,44 @@ export class AttentionProjectionService {
           undecorated.map((item) => item.id),
         )
       : undefined;
-    // Work that was cut off is dealt with once the person opens the chat: the
-    // view the chat records is read here, and Mark done writes the same one.
-    const interruptedSessions = new Map(
+    // Work that failed or was cut off is dealt with once the person opens the
+    // chat: the view the chat records is read here, on whichever device it
+    // was, and Mark done on cut-off work writes the same one.
+    const viewedSessions = new Map(
       undecorated.flatMap((item) => {
         const session =
-          item.kind === 'needs_input' && item.interrupted
+          item.kind === 'session-failed' ||
+          (item.kind === 'needs_input' && item.interrupted)
             ? sessionsById.get(item.source.threadId)
             : undefined;
         return session ? [[item.id, session] as const] : [];
       }),
     );
+    const failuresSince = this.failuresSince();
     const views =
-      acknowledgementKey && interruptedSessions.size > 0
+      acknowledgementKey && viewedSessions.size > 0
         ? this.acknowledgementStore?.getMany(
             acknowledgementKey,
-            [...interruptedSessions.values()].map(sessionConversationId),
+            [...viewedSessions.values()].map(sessionConversationId),
           )
         : undefined;
     const decorated = undecorated.map((item) => {
-      const interruptedSession = interruptedSessions.get(item.id);
-      const view = interruptedSession
-        ? views?.get(sessionConversationId(interruptedSession))
-        : undefined;
+      const session = viewedSessions.get(item.id);
+      const view = session && views?.get(sessionConversationId(session));
+      // When it failed or was cut off, not when the chat last changed.
+      const since = session?.lifecycleChangedAt ?? item.updatedAt;
       const version =
-        view &&
-        Date.parse(view) >=
-          Date.parse(interruptedSession?.lifecycleChangedAt ?? item.updatedAt)
+        view && Date.parse(view) >= Date.parse(since)
           ? item.updatedAt
           : acknowledgements?.get(item.id);
       const snooze = snoozes?.get(item.id);
       return {
         ...item,
+        ...(failuresSince &&
+        canMarkAttentionItemDone(item) &&
+        Date.parse(since) < Date.parse(failuresSince)
+          ? { earlier: true as const }
+          : {}),
         ...(version && version >= item.updatedAt
           ? { acknowledgedAt: version }
           : {}),

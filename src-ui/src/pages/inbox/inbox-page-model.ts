@@ -1,6 +1,9 @@
 import {
   type AttentionItem,
+  isAttentionRequest,
   isNeedsYouAttentionItem,
+  isPendingAttentionItem,
+  isStandingAttentionKind,
 } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
@@ -26,6 +29,10 @@ export type NeedsYouEntry =
 export interface InboxLists {
   needsYou: IncomingRow<NeedsYouEntry>[];
   finished: IncomingRow<Notification>[];
+  /** Failures from before the Station counted them: listed apart, uncounted. */
+  earlier: InboxUpdate[];
+  /** True until something is set up; not a thing anyone can finish here. */
+  standing: InboxUpdate[];
   snoozedItems: AttentionItem[];
   snoozedNotifications: Notification[];
 }
@@ -52,18 +59,36 @@ export function inboxLists(
     paired,
   );
   const failed = (row: InboxUpdate) =>
-    row.kind === 'attention' || FAILED_CATEGORIES.has(row.item.category);
+    row.kind === 'notification' && FAILED_CATEGORIES.has(row.item.category);
+  const asUpdate = (item: AttentionItem): InboxUpdate => ({
+    kind: 'attention',
+    id: item.id,
+    item,
+  });
+  const counted = items.filter(isNeedsYouAttentionItem);
   return {
     needsYou: [
-      ...items.filter(isNeedsYouAttentionItem).map((item) => ({
+      ...counted.filter(isAttentionRequest).map((item) => ({
         key: `request:${requestInstanceKey(item)}`,
         item: { kind: 'request' as const, item },
       })),
-      ...updates.filter(failed).map((update) => ({
+      ...[
+        ...counted.filter((item) => !isAttentionRequest(item)).map(asUpdate),
+        ...updates.filter(failed),
+      ].map((update) => ({
         key: `${update.kind}:${update.id}`,
         item: { kind: 'update' as const, update },
       })),
     ],
+    earlier: items
+      .filter((item) => item.earlier && isPendingAttentionItem(item))
+      .map(asUpdate),
+    standing: items
+      .filter(
+        (item) =>
+          isStandingAttentionKind(item.kind) && isPendingAttentionItem(item),
+      )
+      .map(asUpdate),
     finished: updates.flatMap((row) =>
       row.kind === 'notification' && !failed(row)
         ? [{ key: `notification:${row.id}`, item: row.item }]

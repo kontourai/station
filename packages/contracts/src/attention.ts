@@ -141,6 +141,11 @@ export interface AttentionItemBase {
    */
   snoozedUntil?: string;
   /**
+   * It failed before this Station counted failures under "Needs you". It
+   * stays listed, apart, and is in no count.
+   */
+  earlier?: true;
+  /**
    * #2064 (D4): the project this item belongs to, when the projection could
    * derive one from the item's own source — a session's `projectSlug`, a
    * gate's run binding, a proposed change's `projectId`, a review session's
@@ -854,7 +859,8 @@ export function isPendingAttentionItem(item: AttentionPendingFields): boolean {
   return !item.acknowledgedAt && !item.snoozedUntil;
 }
 
-const NEEDS_YOU_BY_KIND = {
+/** Kinds that ask a person for a decision or an answer. */
+const ASKS_BY_KIND = {
   approval: true,
   'tool-request': true,
   needs_input: true,
@@ -871,26 +877,52 @@ const NEEDS_YOU_BY_KIND = {
   'pull-request-feedback': false,
 } satisfies Record<AttentionItem['kind'], boolean>;
 
-export function isNeedsYouAttentionItem(
-  item: AttentionPendingFields & Pick<AttentionItem, 'kind'>,
+/**
+ * Whether the item is a request: something waits for this person's answer, so
+ * it can't be marked done without one. Work that was cut off asks nothing.
+ */
+export function isAttentionRequest(
+  item: AttentionPendingFields &
+    Pick<AttentionItem, 'kind'> &
+    Pick<NeedsInputAttentionItem, 'interrupted'>,
 ): boolean {
-  return NEEDS_YOU_BY_KIND[item.kind] && isPendingAttentionItem(item);
+  return (
+    ASKS_BY_KIND[item.kind] && !item.interrupted && isPendingAttentionItem(item)
+  );
 }
 
 /**
- * Whether a person may mark a pending item done without deciding anything: an
- * update, or work that was cut off. A request leaves only once answered.
+ * THE rule behind every "Needs you" number: the Inbox heading, the bell, a
+ * Project's badge and the app icon's. It counts requests and also what failed
+ * or stopped, one per thing.
+ *
+ * An entry leaves once it is answered, opened, continued, marked done or
+ * snoozed. Two kinds never count: a standing notice, which nobody can finish
+ * from here, and a failure from before this Station counted them (`earlier`).
+ */
+export function isNeedsYouAttentionItem(
+  item: AttentionPendingFields & Pick<AttentionItem, 'kind' | 'earlier'>,
+): boolean {
+  return (
+    isPendingAttentionItem(item) &&
+    !item.earlier &&
+    !isStandingAttentionKind(item.kind)
+  );
+}
+
+/**
+ * Whether a person may mark a pending item done without deciding anything:
+ * something that failed, an update, or work that was cut off.
  */
 export function canMarkAttentionItemDone(item: AttentionItem): boolean {
   return (
     isPendingAttentionItem(item) &&
     isAcknowledgeableAttentionKind(item.kind) &&
-    (!isNeedsYouAttentionItem(item) ||
-      (item.kind === 'needs_input' && item.interrupted !== undefined))
+    !isAttentionRequest(item as Parameters<typeof isAttentionRequest>[0])
   );
 }
 
-/** #2064 (D4): the viewer's pending decisions for one project. */
+/** #2064 (D4): what needs the viewer in one project. */
 export function attentionCountForProject(
   items: readonly AttentionItem[],
   projectSlug: string,

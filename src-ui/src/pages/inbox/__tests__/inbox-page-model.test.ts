@@ -77,6 +77,27 @@ test('a failed chat is listed once, not again for its stored update', () => {
   expect(lists.finished).toEqual([]);
 });
 
+test('a failure from before the counting stands apart, and setup is a notice', () => {
+  const lists = inboxLists(
+    [
+      { ...failedChat, earlier: true } as AttentionItem,
+      {
+        ...failedChat,
+        id: 'setup-incomplete:station',
+        kind: 'setup-incomplete',
+        source: { agentSlug: 'station' },
+      } as unknown as AttentionItem,
+    ],
+    [],
+    false,
+  );
+  expect(lists.needsYou).toEqual([]);
+  expect(lists.earlier.map(({ id }) => id)).toEqual(['session-failed:t1']);
+  expect(lists.standing.map(({ id }) => id)).toEqual([
+    'setup-incomplete:station',
+  ]);
+});
+
 test('snoozed entries leave both lists and stay findable', () => {
   const later = '2099-01-01T00:00:00.000Z';
   const lists = inboxLists(

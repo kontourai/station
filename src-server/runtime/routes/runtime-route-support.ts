@@ -78,6 +78,7 @@ import {
 import { PluginLifecycleProposalService } from '../../services/plugins/plugin-lifecycle-proposals.js';
 import { ToolLibraryService } from '../../services/plugins/tool-library-service.js';
 import { sharedUntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
+import { FileAttentionCountingStore } from '../../services/projects/attention-counting-store.js';
 import {
   AttentionProjectionService,
   type PausedGateReviewAggregate,
@@ -1288,6 +1289,9 @@ export function configureRuntimeSupportServices(
   // changes the card without a lifecycle event of its own.
   finishedAlertEpisodes.subscribe(() => agentActivityPublisher.requestFlush());
 
+  const attentionCounting = new FileAttentionCountingStore(
+    context.configLoader.getProjectHomeDir(),
+  );
   const attentionProjection = new AttentionProjectionService(
     notificationService,
     context.orchestrationService,
@@ -1340,7 +1344,10 @@ export function configureRuntimeSupportServices(
           'Temporarily hide attention items until a chosen time. New source activity resurfaces immediately.',
       }),
     },
-    { pullRequestFeedback: options.pullRequestFeedback },
+    {
+      pullRequestFeedback: options.pullRequestFeedback,
+      failuresSince: () => attentionCounting.failuresSince(),
+    },
   );
   return {
     schedulerService,
