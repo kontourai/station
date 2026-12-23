@@ -20,6 +20,7 @@ import {
 } from '@kontourai/station-shared/runtime-path-resolver';
 import { readServiceUpdateProgress } from '@kontourai/station-shared/service-launcher-protocol';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import { parseAllowedOriginFlag } from './cli-runtime-state.js';
 import {
   describeStationHomeUpdateRecovery,
   describeStationHomeUpdateState,
@@ -263,24 +264,7 @@ export interface ServiceInspection {
  * `--allowed-origin` flags at parse time and to manifest-sourced values at
  * install time, so a hand-edited manifest cannot inject into a unit either.
  */
-export function parseAllowedOriginFlag(value: string): string {
-  const trimmed = value.trim();
-  let url: URL;
-  try {
-    url = new URL(trimmed);
-  } catch {
-    throw new Error(`Invalid --allowed-origin (not a URL): ${value}`);
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(`Invalid --allowed-origin (must be http/https): ${value}`);
-  }
-  if (url.origin !== trimmed) {
-    throw new Error(
-      `Invalid --allowed-origin (must be a bare origin like ${url.origin}): ${value}`,
-    );
-  }
-  return url.origin;
-}
+export { parseAllowedOriginFlag };
 
 export function defaultRun(
   command: string,

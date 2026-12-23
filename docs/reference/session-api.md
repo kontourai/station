@@ -93,10 +93,14 @@ A handoff that is not a native return, or a plain continuation with no
 deliberate context boundary, is not stranded by a failed or stopped seed-bearing
 turn: the next ordinary follow-up starts a successor Session with a freshly
 pinned bounded seed of the whole conversation, never the failed Session's native
-cursor. That holds again if the redelivery's own turn is stopped. A seed turn
-that is still open or uncertain is refused, as is a failed native return,
-context-boundary seed or fork seed. These refusals carry the code
-`conversation-context-unavailable`.
+cursor. That holds again if the redelivery's own turn is stopped. Neither is
+stranded when the engine refuses to start the new Session (a model it does not
+offer, a missing sign-in): no turn carried the seed, so the next follow-up starts
+another successor with it. A seed turn that is still open or
+uncertain is refused, as is a failed native return, context-boundary seed or
+fork seed. These refusals carry the code `conversation-context-unavailable`.
+When the engine refused the start after a context boundary that carries history
+or a summary, the message asks the person to choose again how to continue.
 
 New native-return reservations pin the exact catch-up text and its SHA-256 digest
 alongside ordered source Session cutoffs and omission facts in the existing event
@@ -2380,6 +2384,13 @@ tool/text boundaries. Match assistant messages by `metadata.turnId` to the
 handle's `providerTurnId` when proving one turn, so an earlier answer cannot
 satisfy a later check. The shared projection assembles streamed text and handles
 aggregate `turn.completed.outputText` where appropriate.
+
+An engine can report an earlier turn's end while the next turn streams. The
+open turn stays one answer with its own `turnId` and eligibility. A late abort
+still withdraws the earlier answer's eligibility and provenance. A late error
+leaves both answers unchanged and appears at once as a `system` row after the
+open turn, naming its message.
+A terminal that names no turn ends the open one.
 
 ### Engine MCP servers (`/sessions/:threadId/mcp-servers`)
 

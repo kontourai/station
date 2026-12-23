@@ -8,9 +8,21 @@ import { describe, expect, test, vi } from 'vitest';
 let authState: 'authenticated' | 'unauthenticated' | 'unknown' =
   'unauthenticated';
 const refetch = vi.fn();
+const enrolmentRead = vi.hoisted(() => vi.fn());
+const scope = {
+  apiBase: 'https://operator.example.test',
+  authorityKey: 'enrolment-operator',
+  isCurrent: () => true,
+};
+let currentScope: typeof scope | null = scope;
+
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => currentScope,
+}));
 
 vi.mock('@kontourai/station-sdk', () => ({
-  useEnrolmentQuery: () => ({
+  useEnrolmentQuery: (...args: unknown[]) => ({
+    ...enrolmentRead(...args),
     data: {
       authState,
       detail:
@@ -50,6 +62,29 @@ describe('CredentialProfileEnrolment', () => {
     expect(screen.getByText(label)).toBeTruthy();
     if (state === 'unknown') {
       expect(screen.queryByText('Signed out')).toBeNull();
+    }
+  });
+
+  test('checks sign-in only for the account that opened the page', () => {
+    const view = (
+      <CredentialProfileEnrolment connectionId="codex" profileRef="work" />
+    );
+    const { rerender } = render(view);
+    expect(enrolmentRead).toHaveBeenLastCalledWith('codex', 'work', {
+      readTarget: { targetApiBase: scope.apiBase, requestScope: scope },
+      enabled: true,
+    });
+    currentScope = null;
+    try {
+      rerender(
+        <CredentialProfileEnrolment connectionId="codex" profileRef="work" />,
+      );
+      expect(enrolmentRead).toHaveBeenLastCalledWith('codex', 'work', {
+        readTarget: undefined,
+        enabled: false,
+      });
+    } finally {
+      currentScope = scope;
     }
   });
 

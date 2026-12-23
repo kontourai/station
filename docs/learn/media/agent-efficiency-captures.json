@@ -134,8 +134,8 @@
     ]
   },
   "usageCapture": {
-    "capturedRevision": "8d99e850567d7ffe909c61cefa3658c0068ed39a",
-    "harness": "Temporary Playwright harness in Chromium with an isolated Station and the production UI. Open Usage across Stations in Profile, group by provider for 14 days and turn off estimates. Supply a partial Station with one of two turns reporting usage, 120 input tokens, 38 output tokens, one completed Task, 0.37 USD reported cost and an empty receipt page. Capture the section in the light desktop view. Both themes were inspected at both widths. Phone tables scroll within the panel.",
+    "capturedRevision": "aa974f8e557e4ec94cca84470c993bfa99cb821a",
+    "harness": "Chromium and the shared choice controls browser fixture mounted UsageRollupPanel with the app styles and bundled fonts in UTC. The synthetic response covers two of three turns. Claude Code reports 120 input and 38 output tokens and 0.37 USD. Codex reports 53 input and 24 output tokens with no cost. A completed Task remains visible on an empty receipt page. Expand Tokens & costs and turn off estimates. Capture the light desktop panel. Both themes fit both widths without horizontal scrolling.",
     "viewports": [
       "390x844 touch",
       "1440x900"
@@ -143,15 +143,15 @@
     "sourceFiles": [
       {
         "path": "src-ui/src/components/usage-stats/UsageRollupPanel.tsx",
-        "sha256": "1eb670e9bc4dcc94d84f40cc22fd6ae9c155b118e1356f9fef9523c9b393b6bf"
+        "sha256": "b3ad61173278e0290835189870af7c4de2425cd9eb1e374f78f562da9dd0db55"
       },
       {
         "path": "src-ui/src/components/usage-stats/UsageRollupPanel.css",
-        "sha256": "9b14b5d96821c78573b29ef08e0e8072eaf3855a0d230e45c04da5e5af16988f"
+        "sha256": "4e72e8e557e1d3b5f33f351c890770a54460d5dccb13e3358ab191e4895980bc"
       },
       {
         "path": "src-ui/src/index.css",
-        "sha256": "fa87393296b25757e179145208ee6d60028c88ed918a9c2977a61e6b79a2bd72"
+        "sha256": "19fc4e5a7890f0a1203f0b75814e2532c28ac750406b93d635c0f4b8a1c31677"
       }
     ]
   },
@@ -186,7 +186,7 @@
     },
     {
       "path": "agent-efficiency-usage.png",
-      "sha256": "4b7a13c70abcbe54d88b2faff06465906a0274869f5c468774a433bced0fc32b"
+      "sha256": "a8d6309a27da75cbb78a7f864e42ca387eb63eddafbcc431a094a285836ec617"
     }
   ]
 }

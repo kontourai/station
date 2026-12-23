@@ -13,6 +13,7 @@ import { chatBelongsToStation } from '../../connections/station-state';
 import type { ChatUIState } from '../../contexts/active-chats-state';
 import type { workObservation } from '../../contexts/work-observation';
 import { newerConversationActivity } from '../../utils/conversation-activity';
+import { currentOptionNames } from '../../utils/modelCapabilities';
 
 export type ConversationOpenRecovery = {
   conversation: Pick<ConversationListItem, 'id' | 'title'>;
@@ -110,7 +111,10 @@ export function conversationOpenPatch(
   resolution: ConversationOpenResolution,
   previous?: Partial<ChatUIState>,
   choice?: {
+    /** The confirmed list's match; absent while the list is unknown. */
     validModelIds?: readonly string[];
+    /** The list is unknown and nothing is checking it: keep, do not wait. */
+    unconfirmed?: true;
     provider?: string;
     engineConnectionId?: string;
     providerOptions?: Record<string, unknown>;
@@ -138,12 +142,13 @@ export function conversationOpenPatch(
   const changedChild = conversationExecutionChanged(resolution, previous);
   const native = execution?.provider === 'station-agent';
   const unknownReplacement = changedChild && !execution;
-  const pendingChoice = Boolean(
+  const unknownChoice = Boolean(
     execution &&
       !changedChild &&
       previous?.requestedModel &&
       choice?.validModelIds === undefined,
   );
+  const pendingChoice = unknownChoice && !choice?.unconfirmed;
   const catalogMatchesExecution = Boolean(
     execution &&
       choice?.provider === execution.provider &&
@@ -155,7 +160,7 @@ export function conversationOpenPatch(
     !changedChild &&
     Boolean(
       previous?.requestedModel &&
-        (pendingChoice ||
+        (unknownChoice ||
           (catalogMatchesExecution &&
             (!native ||
               (choice?.modelProvider &&
@@ -166,17 +171,17 @@ export function conversationOpenPatch(
                   previous.providerId === choice.modelProvider.id))) &&
             choice?.validModelIds?.includes(previous.requestedModel))),
     );
-  const nativeProvider = pendingChoice
+  const nativeProvider = unknownChoice
     ? previous?.provider
     : keepRequested
       ? choice?.modelProvider?.type
       : undefined;
-  const nativeProviderId = pendingChoice
+  const nativeProviderId = unknownChoice
     ? previous?.providerId
     : keepRequested
       ? choice?.modelProvider?.id
       : undefined;
-  const nativeDefaultProviderId = pendingChoice
+  const nativeDefaultProviderId = unknownChoice
     ? previous?.defaultProviderId
     : keepRequested &&
         previous?.defaultProviderId &&
@@ -220,8 +225,8 @@ export function conversationOpenPatch(
         requestedModelSource: keepRequested
           ? previous!.requestedModelSource
           : 'runtime',
-        requestedProviderOptions: pendingChoice
-          ? (previous?.requestedProviderOptions ?? {})
+        requestedProviderOptions: unknownChoice
+          ? currentOptionNames(previous?.requestedProviderOptions ?? {})
           : keepRequested
             ? (choice?.providerOptions ?? {})
             : {},
@@ -281,8 +286,8 @@ export function conversationOpenPatch(
           : {}),
         ...(!changedChild && previous?.requestedModel && !keepRequested
           ? {
-              error:
-                "The saved model isn't available for this chat. Using the engine's current model.",
+              // Said beside the composer until the next turn or pick.
+              droppedModel: previous.requestedModel,
             }
           : {}),
       }

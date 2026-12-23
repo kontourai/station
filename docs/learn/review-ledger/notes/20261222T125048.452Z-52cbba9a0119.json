@@ -1,0 +1,41 @@
+{
+  "revision": "7d1c7895908f41129a62c4363d183760061bf00f",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Searched every citing document for snapshot, caught-up, session list and SSE owner claims and read the nearby passages. A caught-up marker directly behind a snapshot no longer repeats the session list read the snapshot already restarted; a resume, a reconnect and any frame in between still read. Frames, cursors, epochs, connection count and snapshot recovery are unchanged, so the documented claims hold.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched every citing document for snapshot, caught-up, session list and SSE owner claims and read the nearby passages. A caught-up marker directly behind a snapshot no longer repeats the session list read the snapshot already restarted; a resume, a reconnect and any frame in between still read. Frames, cursors, epochs, connection count and snapshot recovery are unchanged, so the documented claims hold.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Searched every citing document for snapshot, caught-up, session list and SSE owner claims and read the nearby passages. A caught-up marker directly behind a snapshot no longer repeats the session list read the snapshot already restarted; a resume, a reconnect and any frame in between still read. Frames, cursors, epochs, connection count and snapshot recovery are unchanged, so the documented claims hold.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Searched every citing document for snapshot, caught-up, session list and SSE owner claims and read the nearby passages. A caught-up marker directly behind a snapshot no longer repeats the session list read the snapshot already restarted; a resume, a reconnect and any frame in between still read. Frames, cursors, epochs, connection count and snapshot recovery are unchanged, so the documented claims hold.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched every citing document for snapshot, caught-up, session list and SSE owner claims and read the nearby passages. A caught-up marker directly behind a snapshot no longer repeats the session list read the snapshot already restarted; a resume, a reconnect and any frame in between still read. Frames, cursors, epochs, connection count and snapshot recovery are unchanged, so the documented claims hold.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Searched every citing document for snapshot, caught-up, session list and SSE owner claims and read the nearby passages. A caught-up marker directly behind a snapshot no longer repeats the session list read the snapshot already restarted; a resume, a reconnect and any frame in between still read. Frames, cursors, epochs, connection count and snapshot recovery are unchanged, so the documented claims hold.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Searched every citing document for derived session, plan artifact and plan pane claims. Only a caller that asks with withPlan now carries and follows the plan artifact; no citing document describes that field or its update cadence. Chat contracts, session API and composer behavior are unchanged.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched every citing document for derived session, plan artifact and plan pane claims. Only a caller that asks with withPlan now carries and follows the plan artifact; no citing document describes that field or its update cadence. Chat contracts, session API and composer behavior are unchanged.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Searched every citing document for derived session, plan artifact and plan pane claims. Only a caller that asks with withPlan now carries and follows the plan artifact; no citing document describes that field or its update cadence. Chat contracts, session API and composer behavior are unchanged.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Searched every citing document for built-in registry and Plan pane claims and read the nearby passages. The Plan pane passes withPlan so it keeps following a live plan; registered panes, descriptors, bindings, error boundary and Home eligibility are unchanged.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Searched every citing document for built-in registry and Plan pane claims and read the nearby passages. The Plan pane passes withPlan so it keeps following a live plan; registered panes, descriptors, bindings, error boundary and Home eligibility are unchanged.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Searched every citing document for built-in registry and Plan pane claims and read the nearby passages. The Plan pane passes withPlan so it keeps following a live plan; registered panes, descriptors, bindings, error boundary and Home eligibility are unchanged.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Searched every citing document for built-in registry and Plan pane claims and read the nearby passages. The Plan pane passes withPlan so it keeps following a live plan; registered panes, descriptors, bindings, error boundary and Home eligibility are unchanged.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Searched every citing document for built-in registry and Plan pane claims and read the nearby passages. The Plan pane passes withPlan so it keeps following a live plan; registered panes, descriptors, bindings, error boundary and Home eligibility are unchanged.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Searched every citing document for built-in registry and Plan pane claims and read the nearby passages. The Plan pane passes withPlan so it keeps following a live plan; registered panes, descriptors, bindings, error boundary and Home eligibility are unchanged.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Searched every citing document for built-in registry and Plan pane claims and read the nearby passages. The Plan pane passes withPlan so it keeps following a live plan; registered panes, descriptors, bindings, error boundary and Home eligibility are unchanged.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Searched every citing document for built-in registry and Plan pane claims and read the nearby passages. The Plan pane passes withPlan so it keeps following a live plan; registered panes, descriptors, bindings, error boundary and Home eligibility are unchanged.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Searched every citing document for built-in registry and Plan pane claims and read the nearby passages. The Plan pane passes withPlan so it keeps following a live plan; registered panes, descriptors, bindings, error boundary and Home eligibility are unchanged.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]}
+  ]
+}

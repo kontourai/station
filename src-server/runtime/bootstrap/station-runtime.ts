@@ -109,6 +109,7 @@ import {
   composeLearningReviewRuntime,
   type LearningReviewRuntime,
 } from '../learning-review-runtime.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 import { createCanonicalTaskSourceReader } from '../task-source-read-authority.js';
 import {
   type AutomationChatHoldForBrief,
@@ -401,6 +402,10 @@ export { loadStablePreToolPolicySpec } from '../agents/pre-tool-policy-generatio
 const EXTERNAL_CONNECTION_REVOKED = Symbol('external-connection-revoked');
 
 import { recordAdoptedBuiltinEngine } from './builtin-engine-adoption.js';
+import {
+  BuiltinEngineRecheck,
+  builtinEngineAwaitsCheck,
+} from './builtin-engine-recheck.js';
 import { primeEnginePrerequisites } from './engine-prerequisite-priming.js';
 import { adoptDetectedNativeEngines } from './native-engine-adoption.js';
 import {
@@ -418,6 +423,14 @@ class RuntimeConfigurationChangedError extends Error {
 
 /** Reloads one plugin activation may use when settings change under it. */
 const PLUGIN_ACTIVATION_RELOAD_PASSES = 3;
+
+/** More than the engines a Station has, so a silent one never makes another wait. */
+const ENGINE_BINDING_CHECK_CONCURRENCY = 32;
+/**
+ * A reload has `AGENT_CONFIGURATION_ACTIVATION_DEADLINE_MS` for everything, and
+ * one that overruns it never activates. Half of that leaves room for the rest.
+ */
+const RELOAD_ENGINE_CHECK_TIMEOUT_MS = 5_000;
 
 const CONFIGURATION_RECONCILIATION_DELAYS_MS = [250, 1_000, 5_000] as const;
 /**
@@ -535,6 +548,8 @@ interface AgentConfigurationGeneration {
   activationEpoch?: number;
 }
 
+import { isDeepStrictEqual } from 'node:util';
+import { BUILTIN_STATION_AGENT_MCP_SERVER_IDS } from '@kontourai/station-contracts/agent';
 import {
   generateConversationTitle,
   resolveTitleModel,
@@ -578,6 +593,7 @@ import {
   continueExecutionTargetMessage,
   resolveTaskDispatchAgentStart,
 } from '../../tools/station-control-delegation.js';
+import { hasNoStationEngineInstanceToBuild } from '../agents/agent-engine-classification.js';
 import { buildRuntimeContext as createRuntimeContext } from '../agents/runtime-context-builder.js';
 import { bootstrapRuntimeDefaultAgent } from '../agents/runtime-default-agent.js';
 import { replaceRuntimeTemplateVariables } from '../agents/runtime-template-variables.js';
@@ -585,7 +601,13 @@ import { bootstrapRuntimeVoiceAgent } from '../agents/runtime-voice-agent.js';
 import { currentAuthorizedTurnCorrelation } from '../conversation/authorized-turn-correlation.js';
 import { RuntimeEventLog } from '../conversation/runtime-event-log.js';
 import type { StrandsFramework } from '../frameworks/strands-adapter.js';
+import { strandsToolServerOpener } from '../frameworks/strands-tool-loader.js';
 import { VoltAgentFramework } from '../frameworks/voltagent-adapter.js';
+import {
+  extendGeneration,
+  isSameGeneration,
+  LateToolServers,
+} from '../mcp/late-tool-servers.js';
 import {
   createStationControlCallerRecordResolver,
   stationControlCallerRecordSources,
@@ -730,6 +752,10 @@ export interface StationRuntimeOptions {
 /** How long session recovery may take before update readiness warns. */
 const SESSION_RECOVERY_WARNING_MS = 5 * 60_000;
 
+type EngineConnections = Awaited<
+  ReturnType<StationRuntime['listEngineConnections']>
+>;
+
 /**
  * Main runtime for Station system
  * Manages VoltAgent instances with dynamic agent loading
@@ -803,10 +829,27 @@ export class StationRuntime {
   private httpServer?: StationHttpServer;
   private mcpConfigs: Map<string, MCPConnection> = new Map();
   private readonly mcpCustody = new MCPLocalConnectionCustody();
-  private mcpConnectionStatus: Map<
-    string,
-    { connected: boolean; error?: string }
-  > = new Map();
+  private mcpConnectionStatus: Map<string, ToolServerConnectionStatus> =
+    new Map();
+  /** Set once the first Agents are published, and taken away by shutdown. */
+  private lateToolServersReady = false;
+  private readonly lateToolServers = new LateToolServers({
+    custody: this.mcpCustody,
+    agentServers: () => this.runningAgentToolServers(),
+    agentTools: (slug) => this.agentTools.get(slug) ?? [],
+    statuses: () => this.mcpConnectionStatus,
+    // Strands keeps its own clients and never replaces one.
+    isPublished: (connection) =>
+      this.appConfig?.runtime === 'strands' ||
+      [...this.mcpConfigs.values()].includes(connection as MCPConnection),
+    ready: () =>
+      this.lateToolServersReady &&
+      this.getStableAgentConfigurationRevision() !== null,
+    serialize: (operation) => this.serializeAgentConfigurationAccess(operation),
+    rebuild: (slug) => this.rebuildAgentWithLateTools(slug),
+    changed: () => this.emitAgentsChanged(),
+    logger: () => this.logger,
+  });
   private retiredMcpConfigs = new Set<{ disconnect(): Promise<void> }>();
   private integrationMetadata: Map<
     string,
@@ -868,6 +911,22 @@ export class StationRuntime {
   private agentConfigurationShutdownDrainGraceMs =
     AGENT_CONFIGURATION_SHUTDOWN_DRAIN_GRACE_MS;
   private agentConfigurationMutationsClosed = false;
+  /** The external engine the built-in Agent last bound to, if any. */
+  private boundBuiltinEngine: BuiltinAgentEngineBinding | null = null;
+  private readonly builtinEngineRecheck = new BuiltinEngineRecheck({
+    awaitsCheck: async () =>
+      this.builtinEngineAwaitsCheck(
+        await this.configLoader.loadAppConfig(),
+        await this.listEngineConnections(),
+      ),
+    reload: () => this.reloadDefaultAgent(),
+    stopped: () => this.agentConfigurationMutationsClosed,
+    onError: (error) =>
+      this.logger.warn('Built-in agent engine could not be rechecked', {
+        error: errorMessage(error),
+      }),
+    timers: () => this.timers,
+  });
   private loadedProviderLaunchabilityRevision: number | null = null;
   private loadedAppConfigLaunchabilityRevision: number | null = null;
   private loadedSelectedPackageFingerprint: string | null = null;
@@ -888,20 +947,13 @@ export class StationRuntime {
    */
   private agentActivationsInFlight = new Map<string, Promise<void>>();
   /**
-   * Slugs whose durable write has landed but whose activation is still owed
-   * to a reconciliation pass, with the number of passes that have gone by
-   * WITHOUT covering them. Distinct from `agentActivationsInFlight`, which
-   * means "a narrow activation is executing right now": on the deferred path
-   * there is no narrow activation at all, and the gap between the create
-   * returning and reconciliation starting is exactly the window a caller
-   * would otherwise be told the Agent "is not active".
-   *
-   * Lazily created for the same reason as the map above — several runtime
-   * suites build partial instances with `Object.create(prototype)`.
+   * The latest durable write for each slug and how many reloads missed it.
+   * Only a pending save means "activating" to the tools route. A deletion
+   * still needs a reload to retire any previously active instance.
    */
   private agentsAwaitingReconciliation = new Map<
     string,
-    { attempts: number }
+    { attempts: number; expected: 'present' | 'absent' }
   >();
   /**
    * Slugs whose activation was tried and kept failing. Recorded so a read
@@ -2987,7 +3039,7 @@ export class StationRuntime {
   }
 
   /** Plain-data engine connections used to resolve the built-in binding. */
-  private async listEngineConnections(): Promise<
+  private async listEngineConnections(checkTimeoutMs?: number): Promise<
     Array<{
       id: EngineConnectionId;
       type: string;
@@ -2997,14 +3049,21 @@ export class StationRuntime {
       engineId?: EngineId;
       capabilities: string[];
       controlPlaneObservation?: ControlPlaneObservation;
+      unverified: boolean;
     }>
   > {
     // Readiness comes from prerequisites, so the binding asks for neither
     // model discovery nor commands: both can start an engine at every boot.
+    // Nor does it ask the model connections: they decide only Station's own
+    // engine, which the binding reads from saved settings. Startup waits for
+    // this read, so every engine is asked at once, under its one limit.
     return (
       await this.connectionService.listRuntimeConnections({
         includeModelCatalog: false,
         includeCommands: false,
+        includeModelConnections: false,
+        concurrency: ENGINE_BINDING_CHECK_CONCURRENCY,
+        checkTimeoutMs,
       })
     ).map((connection) => ({
       id: engineConnectionId(connection.id),
@@ -3018,6 +3077,7 @@ export class StationRuntime {
       // reads — so the bootstrap binding and the picker derive the same
       // capability from the same evidence.
       controlPlaneObservation: connection.controlPlaneObservation,
+      unverified: connection.config.inspectionPartial === true,
     }));
   }
 
@@ -3030,11 +3090,12 @@ export class StationRuntime {
    */
   private async resolveBuiltinEngineBinding(
     appConfig: AppConfig,
+    connections?: EngineConnections,
   ): Promise<BuiltinAgentEngineBinding | null> {
     const explicitConnectionId = appConfig.builtinAgentEngineConnectionId;
-    const binding = await this.computeBuiltinEngineBinding(
+    const binding = await this.bindBuiltinEngine(
       appConfig,
-      await this.listEngineConnections(),
+      connections ?? (await this.listEngineConnections()),
     );
     // Record an adoption so the choice stops being a per-boot guess. Reading
     // readiness again must never take back an engine that is already the
@@ -3055,10 +3116,35 @@ export class StationRuntime {
    * itself. An engine that becomes ready after this runs is used by the reload
    * and recorded by the next one.
    */
-  private async settleBuiltinEngineAdoption(): Promise<void> {
+  private async settleBuiltinEngineAdoption(): Promise<
+    EngineConnections | undefined
+  > {
     const appConfig = await this.configLoader.loadAppConfig();
-    if (appConfig.builtinAgentEngineConnectionId === undefined)
-      await this.resolveBuiltinEngineBinding(appConfig);
+    if (appConfig.builtinAgentEngineConnectionId !== undefined) return;
+    const connections = await this.listEngineConnections(
+      RELOAD_ENGINE_CHECK_TIMEOUT_MS,
+    );
+    await this.resolveBuiltinEngineBinding(appConfig, connections);
+    // An engine just waited for in vain is not waited for again in this reload.
+    return connections.some(({ unverified }) => unverified)
+      ? connections
+      : undefined;
+  }
+
+  /** Resolves the binding for use, and asks again later if it must wait. */
+  private async bindBuiltinEngine(
+    appConfig: AppConfig,
+    connections: EngineConnections,
+  ): Promise<BuiltinAgentEngineBinding | null> {
+    const binding = await this.computeBuiltinEngineBinding(
+      appConfig,
+      connections,
+    );
+    this.boundBuiltinEngine = binding;
+    this.builtinEngineRecheck?.update(
+      this.builtinEngineAwaitsCheck(appConfig, connections),
+    );
+    return binding;
   }
 
   /**
@@ -3094,7 +3180,7 @@ export class StationRuntime {
 
   private async computeBuiltinEngineBinding(
     appConfig: AppConfig,
-    connections: Awaited<ReturnType<StationRuntime['listEngineConnections']>>,
+    connections: EngineConnections,
   ): Promise<BuiltinAgentEngineBinding | null> {
     const readyExternalEngines = connections
       .filter(
@@ -3113,17 +3199,42 @@ export class StationRuntime {
       }))
       .filter((engine) => engine.matrix.engineId !== 'station');
 
-    const stationChatReady =
-      resolveDefaultManagedModelHint(
-        appConfig,
-        this.providerService.listProviderConnections(),
-      ) !== null;
+    // An unchosen default is decided only once every engine it could be has
+    // answered; until then Station's own engine runs, and nothing is recorded.
+    // A chosen engine already in use stays in use: a check that did not answer
+    // is no reason to move the person to another one.
+    if (this.builtinEngineAwaitsCheck(appConfig, connections))
+      return appConfig.builtinAgentEngineConnectionId !== undefined &&
+        this.boundBuiltinEngine?.connectionId ===
+          appConfig.builtinAgentEngineConnectionId
+        ? this.boundBuiltinEngine
+        : null;
 
     return resolveBuiltinAgentEngineBinding({
       explicitConnectionId: appConfig.builtinAgentEngineConnectionId,
-      stationChatReady,
+      stationChatReady: this.stationChatReady(appConfig),
       readyExternalEngines,
     });
+  }
+
+  private stationChatReady(appConfig: AppConfig): boolean {
+    return (
+      resolveDefaultManagedModelHint(
+        appConfig,
+        this.providerService.listProviderConnections(),
+      ) !== null
+    );
+  }
+
+  private builtinEngineAwaitsCheck(
+    appConfig: AppConfig,
+    connections: EngineConnections,
+  ): boolean {
+    return builtinEngineAwaitsCheck(
+      appConfig.builtinAgentEngineConnectionId,
+      this.stationChatReady(appConfig),
+      connections,
+    );
   }
 
   /**
@@ -3177,12 +3288,10 @@ export class StationRuntime {
             activation.reason =
               'Configuration was saved, but runtime activation is pending reconciliation.';
             activation.recovery = 'none';
-            // The durable write has landed and the runtime has NOT caught up
-            // yet. Record that for this slug so a read route can say
-            // "activating" instead of "exists but is not active" — the whole
-            // reason create no longer has to hold its response open.
+            // Record the expected catalog state after the durable write.
             this.markAgentAwaitingReconciliation(
               options?.resolveAgentSlug?.(result),
+              options.expectedAgentPresence,
             );
             this.configurationReconciliationAttempt = 0;
             this.scheduleAgentConfigurationReconciliation();
@@ -3517,26 +3626,20 @@ export class StationRuntime {
   }
 
   /**
-   * Records an activation as in flight for its slug, for exactly as long as it
-   * is running.
-   *
-   * This is what "activation pending" is derived from. It replaced
-   * `configurationReconciliationScheduled`, which was a GLOBAL timer flag: it
-   * named no slug (so an unrelated inactive agent was told 503 "activating"),
-   * and it flips false the moment reconciliation begins (so the one agent
-   * actually mid-activation could be told 409 "not active" while its
-   * activation was still running). A per-slug entry that exists precisely
-   * while the work exists cannot say either of those things.
+   * The global timer covers unrelated agents and clears when a pass starts.
+   * Keep the per-slug expectation until a pass observes the requested state.
    */
-  private markAgentAwaitingReconciliation(slug: string | undefined): void {
+  private markAgentAwaitingReconciliation(
+    slug: string | undefined,
+    expected: 'present' | 'absent' = 'present',
+  ): void {
     if (!slug) return;
     this.agentsAwaitingReconciliation ??= new Map();
     this.agentsAwaitingReconciliation.set(slug, {
       attempts: 0,
+      expected,
     });
-    // A fresh write is a fresh attempt: whatever failed last time was about
-    // the previous bytes, and reporting it against these would be a stale
-    // accusation.
+    // Any previous failure belongs to the superseded definition.
     this.agentActivationFailures?.delete(slug);
   }
 
@@ -3553,9 +3656,10 @@ export class StationRuntime {
    * and no-op, leaving the Agent at 409 forever.
    *
    * So a slug is retired only on EVIDENCE that this pass covered it: the
-   * runtime's metadata map is cleared and repopulated from disk by every full
-   * reload, so the slug being in it afterwards is exactly "the pass read this
-   * agent". Anything else stays pending and the next pass tries again —
+   * runtime's metadata map is rebuilt from disk on every full reload. A
+   * save needs the slug present, a delete needs it absent. A later write
+   * replaces that expectation even when the previous pass is still running.
+   * A mismatch stays pending and the next pass tries again —
    * bounded by `MAX_ACTIVATION_ATTEMPTS`, because an activation that will
    * never succeed has to stop calling itself "in progress".
    */
@@ -3564,13 +3668,22 @@ export class StationRuntime {
     if (!pending || pending.size === 0) return;
     const covered = this.agentMetadataMap ?? new Map();
     for (const [slug, state] of [...pending]) {
-      if (passError === undefined && covered.has(slug)) {
+      const present = state.expected === 'present';
+      if (passError === undefined && covered.has(slug) === present) {
         pending.delete(slug);
         continue;
       }
       state.attempts += 1;
       if (state.attempts < MAX_ACTIVATION_ATTEMPTS) continue;
       pending.delete(slug);
+      if (!present) {
+        this.logger?.error?.('Agent removal did not reconcile', {
+          agent: slug,
+          attempts: state.attempts,
+          error: passError,
+        });
+        continue;
+      }
       const reason =
         passError instanceof Error
           ? passError.message
@@ -3875,7 +3988,12 @@ export class StationRuntime {
   private async reloadAgentsFromDisk(
     composition?: PluginActivationComposition,
   ): Promise<void> {
-    await this.settleBuiltinEngineAdoption();
+    // Begun first, so the engine checks below use up the servers' wait too.
+    const toolServers = await this.beginToolServers(
+      this.appConfig,
+      composition,
+    );
+    const settledConnections = await this.settleBuiltinEngineAdoption();
     const configurationBefore =
       this.captureAgentConfigurationRevisions(composition);
     const registryPolicyApplication =
@@ -3978,22 +4096,9 @@ export class StationRuntime {
           this.toolNameReverseMapping.set(key, value);
         }
       },
-      cleanupPreparedResources: async () => {
-        const failures: unknown[] = [];
-        for (const config of preparationState.mcpConfigs.values()) {
-          try {
-            await config.disconnect();
-          } catch (error) {
-            failures.push(error);
-          }
-        }
-        if (failures.length > 0) {
-          throw new AggregateError(
-            failures,
-            'Prepared agent resource cleanup failed.',
-          );
-        }
-      },
+      // The connections belong to `lateToolServers`, and the running Agents or
+      // the pass that follows this one may be using them.
+      cleanupPreparedResources: async () => undefined,
       assertConfigurationCurrent: () =>
         this.assertAgentConfigurationRevisions(
           configurationBefore,
@@ -4011,7 +4116,11 @@ export class StationRuntime {
         return stagedAppConfig;
       },
     });
-    await this.reloadDefaultAgentFromConfig(appConfig, composition);
+    await this.reloadDefaultAgentFromConfig(
+      appConfig,
+      composition,
+      settledConnections,
+    );
     this.rebuildGlobalToolRegistry();
     this.assertAgentConfigurationRevisions(configurationBefore, composition);
     this.appConfig = appConfig;
@@ -4022,6 +4131,104 @@ export class StationRuntime {
         appConfig.registryTrust,
       );
     this.recordLoadedConfigurationRevisions(configurationBefore);
+    if (toolServers) this.lateToolServers.connections.retain(toolServers);
+    void this.lateToolServers?.publish();
+  }
+
+  /**
+   * Start connecting every tool server Station's own engine will load, so that
+   * building the Agents waits once for all of them. Returns their ids.
+   */
+  private async beginToolServers(
+    appConfig: AppConfig,
+    composition?: PluginActivationComposition,
+  ): Promise<ReadonlySet<string> | undefined> {
+    if (!this.lateToolServers) return undefined;
+    const configLoader = composition
+      ? this.configLoader.forPluginActivationComposition(composition)
+      : this.configLoader;
+    const agents: Array<{ slug: string; tools: AgentSpec['tools'] }> = [];
+    for (const metadata of await configLoader.listAgents()) {
+      if (hasNoStationEngineInstanceToBuild(metadata)) continue;
+      // An unreadable Agent is reported by the build that needs it.
+      const spec = await configLoader
+        .loadAgent(metadata.slug)
+        .catch(() => undefined);
+      if (spec) agents.push({ slug: metadata.slug, tools: spec.tools });
+    }
+    if (!this.boundBuiltinEngine && this.stationChatReady(appConfig))
+      agents.push({
+        slug: 'station',
+        tools: { mcpServers: [...BUILTIN_STATION_AGENT_MCP_SERVER_IDS] },
+      });
+    await MCPManager.beginToolServerConnections(
+      agents,
+      {
+        configLoader,
+        serverPort: this.port,
+        integrationSecretResolver: this.secretBindingAdministration,
+        custody: this.mcpCustody,
+        logger: this.logger,
+      },
+      appConfig.runtime === 'strands' ? strandsToolServerOpener : undefined,
+    );
+    return new Set(agents.flatMap(({ tools }) => tools?.mcpServers ?? []));
+  }
+
+  private *runningAgentToolServers(): Iterable<readonly [string, string[]]> {
+    if (this.activeAgents.has('default'))
+      yield ['default', [...BUILTIN_STATION_AGENT_MCP_SERVER_IDS]];
+    for (const [slug, spec] of this.agentSpecs)
+      if (slug !== 'default' && this.activeAgents.has(slug))
+        yield [slug, spec.tools?.mcpServers ?? []];
+  }
+
+  /** `LateToolServers` calls this in turn with every configuration change. */
+  private async rebuildAgentWithLateTools(slug: string): Promise<void> {
+    const before = {
+      agent: this.activeAgents.get(slug),
+      tools: this.agentTools.get(slug),
+      hooks: this.agentHooksMap.get(slug),
+    };
+    if (slug === 'default') {
+      await this.rebuildDefaultAgent(this.appConfig, null);
+      this.rebuildGlobalToolRegistry();
+    } else {
+      const configurationBefore = this.captureAgentConfigurationRevisions();
+      const transaction = this.beginPersistedAgentActivationTransaction(slug);
+      const staged = transaction.preparationState;
+      const prepared = await this.preparePersistedAgentInstance(slug, staged);
+      // Its record changed on disk: the reload that follows builds it anew.
+      if (!isDeepStrictEqual(prepared.spec, this.agentSpecs.get(slug))) return;
+      this.publishStagedPersistedAgent(
+        slug,
+        this.agentMetadataMap.get(slug),
+        activatePreparedRuntimeAgentInstance(prepared, {
+          ...this.runtimeAgentBuilderContext(slug, this.appConfig),
+          ...staged,
+        }),
+        transaction,
+        configurationBefore,
+      );
+      for (const [from, target] of [
+        [staged.mcpConfigs, this.mcpConfigs],
+        [staged.mcpConnectionStatus, this.mcpConnectionStatus],
+        [staged.integrationMetadata, this.integrationMetadata],
+        [staged.toolNameMapping, this.toolNameMapping],
+        [staged.toolNameReverseMapping, this.toolNameReverseMapping],
+      ] as Array<[Map<string, any>, Map<string, any>]>)
+        for (const [key, value] of from) target.set(key, value);
+    }
+    extendGeneration(before.agent, this.activeAgents.get(slug));
+    extendGeneration(before.tools, this.agentTools.get(slug));
+    extendGeneration(before.hooks, this.agentHooksMap.get(slug));
+    // Copies made for a chosen model were given the tools of that moment.
+    for (const key of [...this.activeAgents.keys()])
+      if (key.startsWith(`${slug}:`)) this.activeAgents.delete(key);
+  }
+
+  private isRuntimeAgentCurrent(slug: string, agent: unknown): boolean {
+    return isSameGeneration(this.activeAgents.get(slug), agent);
   }
 
   /**
@@ -4609,13 +4816,17 @@ export class StationRuntime {
    */
   async reloadDefaultAgent(): Promise<void> {
     await this.mutateAgentConfiguration(async () => {
-      await this.settleBuiltinEngineAdoption();
+      const settledConnections = await this.settleBuiltinEngineAdoption();
       const appConfig = await this.configLoader.loadAppConfig();
       this.applyPersistedNetworkConfiguration(appConfig);
       const configurationBefore = this.captureAgentConfigurationRevisions();
       this.loadedProviderLaunchabilityRevision = null;
       this.loadedAppConfigLaunchabilityRevision = null;
-      await this.reloadDefaultAgentFromConfig(appConfig);
+      await this.reloadDefaultAgentFromConfig(
+        appConfig,
+        undefined,
+        settledConnections,
+      );
       this.rebuildGlobalToolRegistry();
       this.assertAgentConfigurationRevisions(configurationBefore);
       this.appConfig = appConfig;
@@ -4741,11 +4952,25 @@ export class StationRuntime {
   private async reloadDefaultAgentFromConfig(
     appConfig: AppConfig,
     composition?: PluginActivationComposition,
+    settledConnections?: EngineConnections,
   ): Promise<void> {
-    const builtinEngineBinding = await this.computeBuiltinEngineBinding(
+    const builtinEngineBinding = await this.bindBuiltinEngine(
       appConfig,
-      await this.listEngineConnections(),
+      settledConnections ??
+        (await this.listEngineConnections(RELOAD_ENGINE_CHECK_TIMEOUT_MS)),
     );
+    await this.rebuildDefaultAgent(
+      appConfig,
+      builtinEngineBinding,
+      composition,
+    );
+  }
+
+  private async rebuildDefaultAgent(
+    appConfig: AppConfig,
+    builtinEngineBinding: BuiltinAgentEngineBinding | null,
+    composition?: PluginActivationComposition,
+  ): Promise<void> {
     await bootstrapRuntimeDefaultAgent({
       observeModelContext: (
         observation: import('../types.js').ModelGenerationObservation,
@@ -4840,7 +5065,7 @@ export class StationRuntime {
       tools,
       () =>
         this.getStableAgentConfigurationRevision() !== null &&
-        this.agentTools.get(slug) === guarded,
+        isSameGeneration(this.agentTools.get(slug), guarded),
       (operation) => this.runToolWithCurrentConfiguration(operation),
     );
     return guarded;
@@ -5504,6 +5729,7 @@ export class StationRuntime {
             this.configureRoutes(app, externalSessionHistory);
             this.virtualApplication?.bind(app);
           },
+          beginToolServers: (appConfig) => this.beginToolServers(appConfig),
           captureAgentConfigurationRevisions: () =>
             this.captureAgentConfigurationRevisions(),
           registryTrustPolicyAuthority: this.registryTrustPolicyAuthority,
@@ -5892,6 +6118,8 @@ export class StationRuntime {
     this.voltAgent = initialized.voltAgent;
     this.voiceWsAttached = initialized.voiceWsAttached;
     this.rebuildGlobalToolRegistry();
+    this.lateToolServersReady = true;
+    void this.lateToolServers.publish();
 
     const pluginEventSubscriptions =
       await this.pluginOperationalEventSubscriptions.start();
@@ -6714,9 +6942,12 @@ export class StationRuntime {
         MCPManager.getOriginalToolName(name, this.toolNameMapping),
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
+      waitForAgentTools: (slug: string) => this.lateToolServers.waitFor(slug),
+      isRuntimeAgentCurrent: (slug: string, agent: unknown) =>
+        this.isRuntimeAgentCurrent(slug, agent),
       isAgentConfigurationActivationPending: (slug: string) =>
         this.agentActivationsInFlight?.has(slug) === true ||
-        this.agentsAwaitingReconciliation?.has(slug) === true,
+        this.agentsAwaitingReconciliation?.get(slug)?.expected === 'present',
       getAgentActivationFailure: (slug: string) =>
         this.agentActivationFailures?.get(slug),
       commitAgentConfigurationRead: (expectedRevision, operation) =>
@@ -6859,7 +7090,7 @@ export class StationRuntime {
         hooks: ReturnType<typeof createAgentHooks>,
       ) =>
         this.getStableAgentConfigurationRevision() !== null &&
-        this.agentHooksMap.get(slug) === hooks,
+        isSameGeneration(this.agentHooksMap.get(slug), hooks),
       resolveUnattendedGrant: this.resolveUnattendedGrant,
       workItemCapture: new WorkItemCapture(
         this.orchestrationEventStore,
@@ -7347,6 +7578,9 @@ export class StationRuntime {
     // prototype-built doubles: the boot-time prerequisite priming must settle
     // rather than outlive the runtime.
     this.enginePrerequisitePrimingAbort?.abort();
+    // Nothing connects again; custody closes what is still connecting.
+    this.lateToolServersReady = false;
+    this.lateToolServers?.connections.stop();
     // Stop an in-flight store probe before waiting for initialization because
     // the probe owns a child process and graceful shutdown ends in process.exit.
     this.stopStoreIntegrityVerification?.();

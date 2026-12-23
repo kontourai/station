@@ -33,6 +33,13 @@
   --inbox-row-unread-gutter: var(--k-space-3);
   --inbox-row-unread-dot: 6px;
   --inbox-row-unread-gap: var(--k-space-1);
+  /* Past the selection box, then the unread dot's own gutter, so the two never
+     touch. */
+  --inbox-row-selection-inset: calc(
+    var(--k-space-6) +
+    var(--k-space-4) +
+    var(--inbox-row-unread-gutter)
+  );
   position: relative;
   min-width: 0;
   border-radius: var(--radius-md);
@@ -1121,7 +1128,7 @@
 
 .inbox-row .inbox-row__open[aria-pressed]:has(.inbox-row__selection-mark) {
   position: relative;
-  padding-inline-start: calc(var(--k-space-6) + var(--k-space-4));
+  padding-inline-start: var(--inbox-row-selection-inset);
 }
 .inbox-row__selection-mark {
   position: absolute;
@@ -1131,13 +1138,15 @@
   place-items: center;
   width: var(--k-space-5);
   height: var(--k-space-5);
-  border: var(--k-border-thin) solid var(--k-line);
+  /* A control's edge: 3:1 on the row in every theme, which no line token is. */
+  border: var(--k-border-thin) solid var(--k-text-muted);
   border-radius: var(--k-radius-sm);
 }
 .inbox-row__open[aria-pressed="true"] {
   background: color-mix(in srgb, var(--st-accent) 11%, var(--k-panel));
 }
 .inbox-row__open[aria-pressed="true"] .inbox-row__selection-mark {
+  border-color: var(--st-accent);
   color: var(--k-panel);
   background: var(--st-accent);
 }

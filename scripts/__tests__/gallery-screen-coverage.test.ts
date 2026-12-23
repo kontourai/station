@@ -144,10 +144,24 @@ describe('gallery screen sources', () => {
   it('defers a selection too large for the PR job', () => {
     const path = 'src-ui/src/Shared.tsx';
     const loadedBy = (count: number) => {
-      const entries = Object.values(GALLERY_SCREEN_ENTRIES).slice(0, count);
+      // Screens can share an entry list, and a closure depends only on what
+      // the list names, so whole groups are loaded until `count` is reached.
+      const sizes = new Map<string, number>();
+      for (const entries of Object.values(GALLERY_SCREEN_ENTRIES)) {
+        const key = entries.join('\0');
+        sizes.set(key, (sizes.get(key) ?? 0) + 1);
+      }
+      const loaded = new Set<string>();
+      let left = count;
+      for (const [key, size] of [...sizes].sort(([, x], [, y]) => y - x)) {
+        if (size > left) continue;
+        loaded.add(key);
+        left -= size;
+      }
+      expect(left).toBe(0);
       return {
-        closure: (from: string[]) =>
-          new Set(entries.includes(from) ? [path] : []),
+        closure: (from: readonly string[]) =>
+          new Set(loaded.has(from.join('\0')) ? [path] : []),
       };
     };
     const select = (count: number) =>
@@ -263,6 +277,44 @@ describe('gallery screen sources', () => {
     expect(
       galleryCoverage({ changedPaths: ['docs/guides/testing.md'] }),
     ).toBeNull();
+  });
+
+  it('skips screen closures for shell-only changes and deduplicates shared screen entry lists', () => {
+    const base = createUiModuleGraph(process.cwd());
+    const closureCalls: Array<{
+      entries: readonly string[];
+      followDynamic: boolean;
+    }> = [];
+    const countingGraph = {
+      edges: base.edges,
+      closure(entries: readonly string[], options: { followDynamic: boolean }) {
+        closureCalls.push({ entries, followDynamic: options.followDynamic });
+        return base.closure(entries, options);
+      },
+    };
+    const shellOnly = galleryCoverage({
+      changedPaths: ['src-ui/src/App.tsx'],
+      moduleGraph: countingGraph,
+    });
+    expect(shellOnly?.screens).toBe('all');
+    expect(closureCalls).toHaveLength(1);
+    expect(closureCalls[0].followDynamic).toBe(false);
+
+    closureCalls.length = 0;
+    const screenOnly = galleryCoverage({
+      changedPaths: ['src-ui/src/views/ScheduleView.tsx'],
+      moduleGraph: countingGraph,
+    });
+    expect(screenOnly?.screens).toContain('schedule');
+    const uniqueEntryTuples = new Set(
+      Object.values(GALLERY_SCREEN_ENTRIES).map((entries) =>
+        entries.join('\0'),
+      ),
+    );
+    expect(closureCalls).toHaveLength(1 + uniqueEntryTuples.size);
+    expect(uniqueEntryTuples.size).toBeLessThan(
+      Object.keys(GALLERY_SCREEN_ENTRIES).length,
+    );
   });
 });
 

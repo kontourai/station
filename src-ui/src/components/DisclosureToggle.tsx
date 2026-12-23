@@ -14,6 +14,7 @@ import './DisclosureToggle.css';
  * heading id it carries stay with the host.
  */
 export function DisclosureToggle({
+  'aria-label': ariaLabel,
   expanded,
   onToggle,
   children,
@@ -22,6 +23,7 @@ export function DisclosureToggle({
   controls,
   role,
 }: {
+  'aria-label'?: string;
   expanded: boolean;
   onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
   /** The label: the section's name, with its count where the host shows one. */
@@ -41,6 +43,7 @@ export function DisclosureToggle({
       className={
         className ? `disclosure-toggle ${className}` : 'disclosure-toggle'
       }
+      aria-label={ariaLabel}
       aria-expanded={expanded}
       aria-controls={controls}
       onClick={onToggle}

@@ -86,6 +86,7 @@ function mount(member = false) {
               onPointerDown: () => {},
               onPointerMove: () => {},
               onPointerUp: () => {},
+              onLostPointerCapture: () => {},
               onPointerCancel: () => {},
               onKeyDown: () => {},
             },

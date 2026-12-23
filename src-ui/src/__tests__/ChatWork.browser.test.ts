@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { webkit } from '@playwright/test';
 import { expect, test } from 'vitest';
@@ -96,7 +96,24 @@ test.for([
       ]);
       await button('Mark reviewed').click();
       await button('Undo review').waitFor();
-      if (evidence)
+      for (const label of ['Hide patch', 'Undo review']) {
+        expect(
+          await button(label).evaluate((node) =>
+            Math.abs(
+              node.getBoundingClientRect().right -
+                node.parentElement!.getBoundingClientRect().right,
+            ),
+          ),
+        ).toBeLessThanOrEqual(1);
+      }
+      const diff = await panel
+        .getByText('src/Search.tsx', { exact: true })
+        .first()
+        .boundingBox();
+      const undo = await button('Undo review').boundingBox();
+      expect(diff && undo && undo.y >= diff.y + diff.height).toBe(true);
+      if (evidence) {
+        await mkdir(evidence, { recursive: true });
         await writeFile(
           resolve(evidence, `journey-${width}-${theme}.json`),
           JSON.stringify({
@@ -106,11 +123,11 @@ test.for([
             reviewMs: Math.round(performance.now() - started),
           }),
         );
-      if (evidence)
         await page.screenshot({
           path: resolve(evidence, `review-${width}-${theme}.png`),
           animations: 'disabled',
         });
+      }
       await file.click();
       await panel.evaluate((node) => (node.scrollTop = 0));
       if (evidence)

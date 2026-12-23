@@ -1,6 +1,6 @@
-import { useCredentialRecoveryQuery } from '@kontourai/station-sdk';
 import { InlineLink } from '../../components/InlineLink';
 import { PageSection } from '../../components/PageSection';
+import { useEngineRecovery } from '../../hooks/useEngineRecovery';
 import './EngineAccountsRunOut.css';
 
 /**
@@ -14,7 +14,7 @@ export function EngineAccountsRunOut({
 }: {
   connectionId: string;
 }) {
-  const recovery = useCredentialRecoveryQuery(connectionId);
+  const { recovery } = useEngineRecovery(connectionId);
   if (
     recovery.isError ||
     recovery.data?.application?.capability !== 'restart_resume'
