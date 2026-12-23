@@ -33,6 +33,21 @@
 .project-access__member-row .person-row__static {
   padding-left: 0;
 }
+/* Where they don't fit beside the name, the role takes its own line and the
+   buttons share the next, all from the name's left edge. */
+.project-access__member-row {
+  container-type: inline-size;
+}
+@container (max-width: 34rem) {
+  .project-access__member-row .project-access__actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    margin-inline-start: 0;
+  }
+  .project-access__member-row .project-access__actions label {
+    flex: 1 1 100%;
+  }
+}
 
 .project-access__member {
   display: flex;
