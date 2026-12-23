@@ -422,6 +422,7 @@ describe('every screen of a run', () => {
       firstFails?: boolean;
       cleanupFails?: string;
       pageStuck?: string;
+      hangs?: { screen: string; at: 'capture' | 'leavePage' | 'cleanup' };
     } = {},
   ) {
     const events: string[] = [];
@@ -429,8 +430,13 @@ describe('every screen of a run', () => {
       string,
       Awaited<ReturnType<typeof captureScreen>>
     >();
+    const hang = async (screen: string, at: string) => {
+      if (options.hangs?.screen === screen && options.hangs.at === at)
+        await new Promise(() => {});
+    };
     const run = captureScreens('the-page', screens, {
       failedRequests: { reset: () => {} },
+      ...(options.hangs ? { attemptLimitMs: 50 } : {}),
       ports: (screen, attempt) => {
         const fail = options.firstFails && attempt === 1;
         const { ports } = fakePorts({
@@ -442,15 +448,18 @@ describe('every screen of a run', () => {
           ...rest,
           capture: async (photo) => {
             events.push(`${screen.name} attempt ${attempt}`);
+            await hang(screen.name, 'capture');
             await photo();
           },
           leavePage: async () => {
             if (options.pageStuck === screen.name)
               throw new Error('page crashed');
+            await hang(screen.name, 'leavePage');
           },
           cleanup: async () => {
             if (options.cleanupFails === screen.name)
               throw new Error('room still there');
+            await hang(screen.name, 'cleanup');
           },
         };
       },
@@ -562,6 +571,25 @@ describe('every screen of a run', () => {
       requireEveryScreen([{ screen: { name: 'a' }, ok: true }], 2, () => {}),
     ).toThrow('1 of 2 did; failed: none recorded');
   });
+
+  it.each([
+    ['capture', 'being captured'],
+    ['leavePage', 'leaving its page'],
+    ['cleanup', 'running its cleanup'],
+  ] as const)(
+    'stops a screen that hangs in its %s, and names it',
+    async (at, doing) => {
+      const { run, events, results } = await runScreens(
+        [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+        { hangs: { screen: 'b', at } },
+      );
+      await expect(run).rejects.toThrow(
+        `Gallery screen "b" was still ${doing} after 0.05 s`,
+      );
+      expect([...results.keys()]).toEqual(['a']);
+      expect(events.at(-1)).toBe('finish b');
+    },
+  );
 
   it('finishes a screen whose page cannot be left, and stops there', async () => {
     const { run, events } = await runScreens(

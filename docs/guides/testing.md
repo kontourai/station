@@ -2678,7 +2678,8 @@ A click, key press or wait there fails at once and names the screen
 ([`gallery-leave-page.ts`](../../tests/helpers/gallery-leave-page.ts)). A cleanup
 that fails, fails its own screen without a second capture. Its other steps still
 run (`runCleanups`), the browser's stored values go back to what they were before
-that screen, and the other screens keep their results.
+that screen, and the other screens keep their results. A screen still busy after
+three minutes stops the capture with an error that names it and what it was doing.
 
 Not verified: none of the four hosted runs this was built from (43751068714,
 43739274329, 43704347024, 43769487439) has been shown to have had a failed

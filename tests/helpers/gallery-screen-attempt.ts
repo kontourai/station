@@ -469,6 +469,57 @@ export function requireEveryScreen(
     );
 }
 
+/**
+ * How long one attempt at a screen may take, its page left and its cleanup
+ * run. A full capture averages under 6 s a screen. Leaving a page and
+ * `page.evaluate` have no limit of their own, and a full capture's test limit
+ * is longer than the CI job's, which ends a stuck capture without a log.
+ */
+export const SCREEN_ATTEMPT_LIMIT_MS = 180_000;
+
+/**
+ * `attemptScreen` within a limit. Past it, this throws and so stops the run:
+ * nothing can be captured in a page that no longer answers. The error names the
+ * screen and what it was doing.
+ */
+async function attemptWithinLimit<Audit>(
+  screen: string,
+  ports: ScreenAttemptPorts<Audit>,
+  limitMs: number,
+): Promise<AttemptOutcome<Audit>> {
+  let doing = 'being captured';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new Error(
+            `Gallery screen "${screen}" was still ${doing} after ${limitMs / 1000} s, so the capture stopped there.`,
+          ),
+        ),
+      limitMs,
+    );
+  });
+  try {
+    return await Promise.race([
+      attemptScreen({
+        ...ports,
+        leavePage: () => {
+          doing = 'leaving its page';
+          return ports.leavePage();
+        },
+        cleanup: () => {
+          doing = 'running its cleanup';
+          return ports.cleanup();
+        },
+      }),
+      limit,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** What `captureScreens` needs of a screen. */
 export interface CapturedScreen<P> {
   name: string;
@@ -500,6 +551,8 @@ export async function captureScreens<P, S extends CapturedScreen<P>, Audit>(
       screen: S,
       attempt: 1 | 2,
     ): Omit<ScreenAttemptPorts<Audit>, 'afterAudit'>;
+    /** `SCREEN_ATTEMPT_LIMIT_MS` unless a test shortens it. */
+    attemptLimitMs?: number;
     keepFirstImage(screen: S): string | null;
     log(line: string): void;
     screenStarted(screen: S): void;
@@ -520,12 +573,16 @@ export async function captureScreens<P, S extends CapturedScreen<P>, Audit>(
         screen.name,
         (attempt) => {
           options.failedRequests.reset();
-          return attemptScreen({
-            ...options.ports(screen, attempt),
-            afterAudit: async () => {
-              await screen.afterAudit?.(page);
+          return attemptWithinLimit(
+            screen.name,
+            {
+              ...options.ports(screen, attempt),
+              afterAudit: async () => {
+                await screen.afterAudit?.(page);
+              },
             },
-          });
+            options.attemptLimitMs ?? SCREEN_ATTEMPT_LIMIT_MS,
+          );
         },
         budget,
         {
