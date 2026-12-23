@@ -37,7 +37,7 @@ New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
 `isolatedGitHubRepairs`, `pullRequestAgentFeedback`, `taskTrackerFollowUps`,
 `pinnedLocalHost`, `conversationRetention`, `desktopNearbyDiscovery`,
 `stationDefaultTools`, `codexBoundTools`, `durableStationAgent`,
-`peerDelegationRecovery`, `fleetConsumerProbes`, `dynamicRoutePublications`,
+`peerDelegationRecovery`, `dynamicRoutePublications`,
 `localV1Gateway`, `memberPasskeys`, `pluginToolGateway`
 (all off by default) and `privateMemoryBrief` (on by default). See
 [the settings reference](../reference/config.md) and
@@ -79,7 +79,7 @@ preview" outcomes are superseded.
 | `durable-station-agent` | Crash-durable Station Agent | Engines | Setting `durableStationAgent`, off by default. A saved "on" carries over. |
 | `dynamic-route-publications` | Dynamic HTTPS routes | Engines | Setting `dynamicRoutePublications`, off by default. A saved "on" carries over. |
 | `engine-launch-settings` | Engine program and environment | Engines | Graduated. |
-| `fleet-consumer-probes` | Fleet consumer probes | Engines | Setting `fleetConsumerProbes`, off by default. A saved "on" carries over. |
+| `fleet-consumer-probes` | Fleet consumer probes | Engines | Removed with its setting: each check spent a completion on another Station. Routing keeps the peer's capped claim, as with probes off. |
 | `github-automation-actions` | GitHub automation Tasks | Projects | Setting `githubAutomationTasks`, off by default. A saved "on" carries over. |
 | `github-automation-new-items` | GitHub new issue and pull request triggers | Projects | Graduated with observations; follows each source. |
 | `github-automation-observations` | GitHub automation observations | Projects | Graduated: turning a source on is the choice. Unless the preview was saved on, startup pauses each enabled source once, before any poll; Turn on in Settings → GitHub automations. |
@@ -179,7 +179,7 @@ Two of the original 14 reviews remain due **January 8, 2027**.
 | Preview | Evidence through [#6601](https://github.com/kontourai/station/pull/6601) | Remaining decision |
 | --- | --- | --- |
 | `chat-workspace` | Handoffs, partial history and review are still under development. | Keep the switch independent. Compare first unread, handoffs and patch review on desktop and phone. |
-| `fleet-consumer-probes` | A [loopback peer](../../src-server/runtime/bootstrap/__tests__/station-runtime-fleet-consumer-probes.test.ts) saw no completion while off, one while on and no more after switching off. | Verify with a contributing Station and keep separate consent for spending a completion. |
+| `fleet-consumer-probes` | Removed 2026-12-23. A [loopback peer](../../src-server/runtime/bootstrap/__tests__/station-runtime-fleet-routing-no-probes.test.ts) sees no completion, even for a home that saved the old setting on. | None. |
 
 Workload budget settings graduated in #6579. Ten other reviews moved to
 **January 22**. Content trust and plugin recovery moved in #6579. Attention

@@ -436,11 +436,6 @@
       "default": false,
       "description": "Track portable requests sent to a paired Station and recover the accepted result after a restart. Default off. Replaced the peer-delegation-recovery Feature Preview."
     },
-    "fleetConsumerProbes": {
-      "type": "boolean",
-      "default": false,
-      "description": "Send a test request to a peer-contributed model before routing work to it. Default off. Replaced the fleet-consumer-probes Feature Preview."
-    },
     "dynamicRoutePublications": {
       "type": "boolean",
       "default": false,

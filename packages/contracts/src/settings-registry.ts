@@ -621,17 +621,6 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
-    key: 'fleetConsumerProbes',
-    scope: 'station',
-    descriptor: { kind: 'boolean' },
-    label: 'Check fleet models before use',
-    help: 'Station sends a test request to a model another Station contributes before routing work to it.',
-    // Read before each fleet routing decision (station-runtime.ts `fleetProbes`).
-    description:
-      'Send a test request to a model another Station contributes before routing work to it. Off by default: each check can spend a completion on that Station.',
-    defaultValue: false,
-  }),
-  defineSetting({
     key: 'dynamicRoutePublications',
     scope: 'station',
     descriptor: { kind: 'boolean' },

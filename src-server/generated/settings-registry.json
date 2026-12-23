@@ -890,15 +890,6 @@
       "configKey": "peerDelegationRecovery"
     },
     {
-      "id": "fleet-consumer-probes",
-      "label": "Check fleet models before use",
-      "help": "Station sends a test request to a model another Station contributes before routing work to it.",
-      "scope": "station",
-      "section": "agent-runs",
-      "route": "/settings?view=agent-runs&highlight=fleet-consumer-probes",
-      "configKey": "fleetConsumerProbes"
-    },
-    {
       "id": "plugin-tool-gateway",
       "label": "Plugin tools for external engines",
       "help": "Codex, OpenCode, Claude and other compatible engines can call an installed Agent’s approved plugin tools.",

@@ -1090,13 +1090,6 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['peerDelegationRecovery'],
   },
   {
-    id: 'fleet-consumer-probes',
-    title: 'Check fleet models before use',
-    section: 'agent-runs',
-    keywords: ['fleet', 'probe', 'peer model', 'contributed model'],
-    configKeys: ['fleetConsumerProbes'],
-  },
-  {
     id: 'plugin-tool-gateway',
     title: 'Plugin tools for external engines',
     section: 'agent-runs',

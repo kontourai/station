@@ -137,11 +137,6 @@ serialized definition, so property order also matters. Reuse the one selector
 instead of duplicating definitions. Do not rename an ID to change its label:
 the ID owns the persisted operator choice.
 
-[`fleetProbes`](../../src-server/runtime/bootstrap/station-runtime.ts) shows
-the consuming shape: fleet probes were a composition-bound preview until
-2026-12-21, when they became the `fleetConsumerProbes` setting. Its off branch
-skips optional probe work and continues ordinary routing.
-
 A preview with no server branch, whose only consumer is the UI, is offered
 by the
 [registry's](../../src-server/services/feature-previews/feature-preview-registry.ts)

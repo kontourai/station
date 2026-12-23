@@ -6,18 +6,13 @@
  */
 
 import type { FleetContributionManifest } from '@kontourai/station-contracts/fleet-contribution';
-import type { ConsumerProbeObservation } from '@kontourai/station-contracts/fleet-routing-receipt';
-import {
-  FLEET_PEER_ATTESTED_EVIDENCE_LABEL,
-  FLEET_PROBE_VERIFIED_EVIDENCE_LABEL,
-} from '@kontourai/station-contracts/fleet-routing-receipt';
+import { FLEET_PEER_ATTESTED_EVIDENCE_LABEL } from '@kontourai/station-contracts/fleet-routing-receipt';
 import { describe, expect, it } from 'vitest';
 import {
   FleetCandidateService,
   type FleetPeerCredential,
   peerAttestedLevelFromManifestModel,
 } from '../fleet-candidate-service.js';
-import type { FleetProbeService } from '../fleet-probe-service.js';
 
 const PEER: FleetPeerCredential = {
   environmentId: 'env-workstation',
@@ -80,166 +75,27 @@ const HANDSHAKE_OK = () =>
 function service(
   peers: FleetPeerCredential[],
   handlers: Record<string, () => Response>,
-  probes?: FleetProbeService,
 ) {
   return new FleetCandidateService({
     peers: { listFleetPeers: () => peers },
     fetchImpl: respondingFetch(handlers),
     now: () => new Date('2026-08-01T12:00:00.000Z'),
-    ...(probes ? { probes } : {}),
   });
 }
 
-/**
- * A probe service stubbed at its two READ methods. Deliberately not a real
- * `FleetProbeService` with a fake fetch: this suite is about what the
- * candidate service does WITH an observation, and the probe service's own
- * suite already covers how one is produced.
- */
-function stubProbes(
-  observation: ConsumerProbeObservation | null,
-): FleetProbeService {
-  const real = new (class {
-    observe() {
-      return observation;
-    }
-    exclusionFor(
-      target: { environmentId: string; modelId: string; displayName: string },
-      obs: ConsumerProbeObservation | null,
-    ) {
-      if (obs?.status !== 'failed') return null;
-      return {
-        candidateId: null,
-        environmentId: target.environmentId,
-        environmentLabel: null,
-        modelId: target.modelId,
-        code: 'probe-failed' as const,
-        message: `probe failed (${obs.failureCode})`,
-        source: 'station' as const,
-      };
-    }
-  })();
-  return real as unknown as FleetProbeService;
-}
-
-/**
- * `FleetCandidateService` folds the observation through
- * `fleetEvidenceLevelWithProbe`, which now enforces expiry against the real
- * clock by default (slice 5.5 review, finding 1). So a FRESH fixture has to
- * be genuinely fresh relative to now — a hardcoded `expiresAt` would assert
- * the pass path only until that timestamp went by, then red on pristine main
- * for no code reason.
- */
-function probeObservation(
-  status: ConsumerProbeObservation['status'],
-  failureCode: string | null = null,
-): ConsumerProbeObservation {
-  const now = Date.now();
-  return {
-    status,
-    observedAt: new Date(now - 60_000).toISOString(),
-    expiresAt: new Date(now + 15 * 60_000).toISOString(),
-    elapsedMs: status === 'failed' ? null : 21,
-    servedProviderModel: status === 'failed' ? null : 'qwen3:32b',
-    failureCode,
-  };
-}
-
-describe('station#1398 slice 5 — a consumer probe changes the grade, never the claim', () => {
+describe('routing without consumer probes (removed 2026-12-23)', () => {
   const handlers = {
     '/.well-known/station/v1': HANDSHAKE_OK,
     '/api/inference/manifest': () =>
       new Response(JSON.stringify({ manifest: manifest() }), { status: 200 }),
   };
 
-  it('with NO probe service wired the behavior is exactly pre-slice-5 — capped, peer-attested', async () => {
-    // The absence of probing must not silently change anything. A consuming
-    // Station that has not opted in is not downgraded, and `probe-failed`
-    // simply stays unreachable for it.
+  it('a peer’s model routes on its capped, peer-attested claim and is never probed', async () => {
     const resolution = await service([PEER], handlers).resolve();
     expect(resolution.candidates).toHaveLength(1);
     expect(resolution.candidates[0]!.evidence.level).toBe('declared');
     expect(resolution.candidates[0]!.evidence.provenance).toBe('peer-attested');
     expect(resolution.candidates[0]!.evidence.probe).toBeNull();
-  });
-
-  it('a FRESH PASS raises the candidate to confirmed / probe-verified and KEEPS the peer claim beside it', async () => {
-    const resolution = await service(
-      [PEER],
-      handlers,
-      stubProbes(probeObservation('passed')),
-    ).resolve();
-
-    const evidence = resolution.candidates[0]!.evidence;
-    expect(evidence.level).toBe('confirmed');
-    expect(evidence.provenance).toBe('probe-verified');
-    expect(evidence.label).toBe(FLEET_PROBE_VERIFIED_EVIDENCE_LABEL);
-    expect(evidence.probe?.status).toBe('passed');
-    // The peer's raw claim survives. Losing it would make "we verified a
-    // machine that says nothing" indistinguishable from "we verified a
-    // machine that says the same thing".
-    expect(evidence.peerAttested?.availability).toBe('available');
-    expect(evidence.peerAttested?.freshness).toBe('live');
-  });
-
-  it('a FRESH FAILURE excludes the candidate by name — probe-failed, reachable at last', async () => {
-    const resolution = await service(
-      [PEER],
-      handlers,
-      stubProbes(probeObservation('failed', 'model-unavailable')),
-    ).resolve();
-
-    // Withheld from the router AND named. §4.5's first banned behavior is
-    // dropping it silently; the peer still says the model is fine, so
-    // without the exclusion this would look like the peer stopped offering
-    // it.
-    expect(resolution.candidates).toHaveLength(0);
-    expect(resolution.exclusions.map((e) => e.code)).toContain('probe-failed');
-  });
-
-  it('a STALE observation degrades to exactly the pre-probe grade, with the observation still attached', async () => {
-    const resolution = await service(
-      [PEER],
-      handlers,
-      stubProbes(probeObservation('stale')),
-    ).resolve();
-
-    const evidence = resolution.candidates[0]!.evidence;
-    // Back to the capped peer claim — an expired probe stops asserting a
-    // verification (§4.3) ...
-    expect(evidence.level).toBe('declared');
-    expect(evidence.provenance).toBe('peer-attested');
-    expect(evidence.label).toBe(FLEET_PEER_ATTESTED_EVIDENCE_LABEL);
-    // ... but it is NOT excluded, and the record of it is not dropped: a
-    // never-probed candidate and a probed-then-expired one must stay
-    // distinguishable on both surfaces.
-    expect(evidence.probe?.status).toBe('stale');
-    expect(evidence.probe?.observedAt).toBeTruthy();
-  });
-
-  it('a probe never rescues a model the PEER itself says is unroutable', async () => {
-    // Ordering, asserted: the peer's own claim is evaluated first, so a model
-    // the peer reports as stale is excluded before a completion is ever spent
-    // on it — and a passing probe cannot resurrect it.
-    const staleManifest = manifest({
-      models: [{ ...manifest().models[0]!, availability: 'stale' }] as never,
-    });
-    const resolution = await service(
-      [PEER],
-      {
-        '/.well-known/station/v1': HANDSHAKE_OK,
-        '/api/inference/manifest': () =>
-          new Response(JSON.stringify({ manifest: staleManifest }), {
-            status: 200,
-          }),
-      },
-      stubProbes(probeObservation('passed')),
-    ).resolve();
-
-    expect(resolution.candidates).toHaveLength(0);
-    expect(resolution.exclusions.map((e) => e.code)).toContain(
-      'evidence-stale',
-    );
   });
 });
 

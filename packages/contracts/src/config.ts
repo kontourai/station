@@ -240,8 +240,6 @@ export interface AppConfig {
   durableStationAgent?: boolean;
   /** `peer-delegation-recovery`: track portable requests to a paired Station and recover accepted results after restart. */
   peerDelegationRecovery?: boolean;
-  /** `fleet-consumer-probes`: send a test request to a peer-contributed model before routing work to it. */
-  fleetConsumerProbes?: boolean;
   /** `dynamic-route-publications`: discover this Station's Tailscale app and approval origins live and name the app origin in Nearby. */
   dynamicRoutePublications?: boolean;
   /** `local-v1-gateway`: serve configured models to inference-scoped loopback clients in OpenAI or Anthropic format. */

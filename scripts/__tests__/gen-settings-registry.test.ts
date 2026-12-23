@@ -290,7 +290,6 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'codex-bound-browser-device-tools': 'station',
   'durable-station-agent': 'station',
   'peer-delegation-recovery': 'station',
-  'fleet-consumer-probes': 'station',
   'plugin-tool-gateway': 'station',
   'private-memory-brief': 'station',
   'default-skill-registries': 'station',

@@ -755,10 +755,6 @@ other setting off until you turn it on.
   Turning it off hides the Task view and stops new tracking; existing
   attempts can still recover. See
   [Delegation attempt claims](https://github.com/kontourai/station/blob/main/docs/guides/delegation-attempt-claims.md#recover-a-paired-delegation-after-restart).
-- **Check fleet models before use** (**Settings → General → Agent runs**):
-  before routing work to a model another Station contributes, Station sends
-  it a test request. Each check can spend a completion on that Station. It
-  replaced the **Fleet consumer probes** preview.
 - **Dynamic HTTPS routes** (**Settings → Advanced → Host options**):
   discovers this Station's existing Tailscale Serve app and separate approval
   origins live, lets you save **Approval HTTPS origin** in Routes settings

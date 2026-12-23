@@ -188,7 +188,6 @@ const STATION_SAFETY_KEYS = [
   'codexBoundTools',
   'durableStationAgent',
   'peerDelegationRecovery',
-  'fleetConsumerProbes',
   'dynamicRoutePublications',
   'localV1Gateway',
   'memberPasskeys',

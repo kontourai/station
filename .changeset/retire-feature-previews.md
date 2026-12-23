@@ -11,7 +11,7 @@ and the settings registry, off by default: `continueUnattendedAfterRestart`,
 `githubAutomationTasks`, `isolatedGitHubRepairs`, `pullRequestAgentFeedback`,
 `taskTrackerFollowUps`, `pinnedLocalHost`, `conversationRetention`,
 `desktopNearbyDiscovery`, `stationDefaultTools`, `codexBoundTools`,
-`durableStationAgent`, `peerDelegationRecovery`, `fleetConsumerProbes`,
+`durableStationAgent`, `peerDelegationRecovery`,
 `dynamicRoutePublications`, `localV1Gateway`, `memberPasskeys`,
 and `pluginToolGateway`. A home whose saved preview
 choice was on starts with its setting on, once. `privateMemoryBrief` is new
@@ -26,7 +26,9 @@ automation observations, with new issue and pull request triggers, likewise
 need no setting: a home whose `github-automation-observations` preview was not
 saved on pauses each enabled source once before any poll, and Settings →
 GitHub automations offers Turn on. The SDK adds `useEnableAutomationSource()`. The storage report's daily size
-sample is always on (it lists database files and sizes; no setting).
+sample is always on (it lists database files and sizes; no setting). Fleet
+consumer probes are removed: routing uses the peer's claim and sends no test
+request.
 
 The other previews are now always available. Clients released before then
 still find each one listed as a read-only `graduated` catalog entry where its

@@ -1,13 +1,15 @@
 /**
- * The `fleetConsumerProbes` setting (was the `fleet-consumer-probes` Feature
- * Preview), driven through its one real
- * consumer: `StationRuntime.fleetRouting().resolveCandidates()`, the
- * resolution Dispatch runs for an agent that opted into fleet routing.
+ * Fleet consumer probes were removed on 2026-12-23 (they were the
+ * `fleetConsumerProbes` setting, before that the `fleet-consumer-probes`
+ * Feature Preview). Driven through the one real consumer,
+ * `StationRuntime.fleetRouting().resolveCandidates()`, the resolution
+ * Dispatch runs for an agent that opted into fleet routing: a peer's model
+ * routes on the peer's own claim and nothing billable reaches the peer, even
+ * for a home that saved the old setting on.
  *
  * The peer is a scripted local HTTP server on an ephemeral loopback port
- * (port 0), so concurrent suites never collide. It counts every request, so "no probe while off" is an
- * observed count of billable completion calls reaching the peer, not a
- * selector return value.
+ * (port 0), so concurrent suites never collide. It counts every request, so
+ * "no probe" is an observed count of completion calls reaching the peer.
  */
 import { mkdirSync } from 'node:fs';
 import {
@@ -19,10 +21,7 @@ import {
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { FleetContributionManifest } from '@kontourai/station-contracts/fleet-contribution';
-import {
-  FLEET_PEER_ATTESTED_EVIDENCE_LABEL,
-  FLEET_PROBE_VERIFIED_EVIDENCE_LABEL,
-} from '@kontourai/station-contracts/fleet-routing-receipt';
+import { FLEET_PEER_ATTESTED_EVIDENCE_LABEL } from '@kontourai/station-contracts/fleet-routing-receipt';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ConfigLoader } from '../../../domain/config-loader.js';
@@ -215,11 +214,10 @@ interface FleetRuntimeSeam {
   stationEnvironmentId: string | null;
   configLoader: Pick<ConfigLoader, 'getProjectHomeDir' | 'readAppConfigSync'>;
   actionOperations: ActionOperationService;
-  composeFleetConsumerProbesSetting(): void;
   fleetRouting(): DispatchFleetRouting | undefined;
 }
 
-/** The saved `fleetConsumerProbes` setting, shared across a restart. */
+/** Saved app config, which may still carry the removed setting's key. */
 type SavedSettings = { fleetConsumerProbes?: boolean };
 
 function runtimeFor(home: string, settings: SavedSettings) {
@@ -239,7 +237,6 @@ function runtimeFor(home: string, settings: SavedSettings) {
   runtime.actionOperations = new ActionOperationService(
     new FileActionOperationStore(join(home, 'operations')),
   );
-  runtime.composeFleetConsumerProbesSetting();
   return runtime;
 }
 
@@ -249,116 +246,28 @@ function resolve(runtime: FleetRuntimeSeam): Promise<FleetCandidateResolution> {
   return routing.resolveCandidates();
 }
 
-describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
-  test('off sends no completion, on probes once, off again stops using and sending probes', async () => {
-    const peer = await startFakePeer('accept');
-    const home = await stationHome(peer);
-    const settings: SavedSettings = {};
-    const runtime = runtimeFor(home, settings);
-
-    // OFF (default): ordinary peer resolution still routes the candidate on
-    // the peer's own claim, and nothing billable reaches the peer.
-    const off = await resolve(runtime);
-    expect(off.candidates).toHaveLength(1);
-    expect(off.candidates[0]!.evidence.label).toBe(
-      FLEET_PEER_ATTESTED_EVIDENCE_LABEL,
-    );
-    expect(off.candidates[0]!.evidence.probe).toBeNull();
-    expect(peer.requests).toEqual([
-      'GET /.well-known/station/v1',
-      'GET /api/inference/manifest',
-    ]);
-
-    // ON: the explicit choice persists, the first resolution does not wait
-    // for the probe, and exactly one bounded completion upgrades the
-    // candidate on a later resolution.
-    settings.fleetConsumerProbes = true;
-    const firstOn = await resolve(runtime);
-    expect(firstOn.candidates[0]!.evidence.probe).toBeNull();
-    await vi.waitFor(async () => {
-      const verified = await resolve(runtime);
-      expect(verified.candidates[0]!.evidence.label).toBe(
-        FLEET_PROBE_VERIFIED_EVIDENCE_LABEL,
+describe('fleet routing without consumer probes', () => {
+  test.each([
+    ['no saved choice', {}],
+    ['the removed setting saved on', { fleetConsumerProbes: true }],
+  ] as const)(
+    '%s: routes on the peer’s claim and sends no completion',
+    async (_label, settings) => {
+      const peer = await startFakePeer('accept');
+      const home = await stationHome(peer);
+      const runtime = runtimeFor(home, settings);
+      for (let look = 0; look < 3; look += 1) {
+        const resolution = await resolve(runtime);
+        expect(resolution.candidates).toHaveLength(1);
+        expect(resolution.candidates[0]!.evidence.label).toBe(
+          FLEET_PEER_ATTESTED_EVIDENCE_LABEL,
+        );
+        expect(resolution.candidates[0]!.evidence.probe).toBeNull();
+      }
+      expect(peer.completions()).toBe(0);
+      expect(peer.requests.every((request) => request.startsWith('GET '))).toBe(
+        true,
       );
-    });
-    expect(peer.completions()).toBe(1);
-
-    // OFF again: the cached pass is no longer applied, routing continues on
-    // the peer's claim, and no further completion is sent.
-    settings.fleetConsumerProbes = false;
-    const offAgain = await resolve(runtime);
-    expect(offAgain.candidates).toHaveLength(1);
-    expect(offAgain.candidates[0]!.evidence.probe).toBeNull();
-    expect(offAgain.candidates[0]!.evidence.label).toBe(
-      FLEET_PEER_ATTESTED_EVIDENCE_LABEL,
-    );
-    expect(peer.completions()).toBe(1);
-
-    // The saved off choice holds for a restarted runtime.
-    const restarted = runtimeFor(home, settings);
-    const afterRestart = await resolve(restarted);
-    expect(afterRestart.candidates[0]!.evidence.probe).toBeNull();
-    expect(peer.completions()).toBe(1);
-  });
-
-  test('a peer refusal withholds the candidate only while the setting is on', async () => {
-    const peer = await startFakePeer('refuse');
-    const home = await stationHome(peer);
-    const settings: SavedSettings = {};
-    const runtime = runtimeFor(home, settings);
-    settings.fleetConsumerProbes = true;
-
-    expect((await resolve(runtime)).candidates).toHaveLength(1);
-    await vi.waitFor(async () => {
-      const refused = await resolve(runtime);
-      expect(refused.candidates).toHaveLength(0);
-      expect(refused.exclusions).toEqual([
-        expect.objectContaining({
-          code: 'probe-failed',
-          environmentId: PEER_ENV,
-          modelId: MODEL_ID,
-          message: expect.stringContaining('model-not-contributed'),
-        }),
-      ]);
-    });
-    expect(peer.completions()).toBe(1);
-
-    // Turning it off removes the probe's verdict from routing; it does not
-    // leave a stale exclusion behind or send another completion.
-    settings.fleetConsumerProbes = false;
-    const off = await resolve(runtime);
-    expect(off.exclusions).toEqual([]);
-    expect(off.candidates).toHaveLength(1);
-    expect(peer.completions()).toBe(1);
-
-    // The saved on choice holds for a restarted runtime. The probe cache is
-    // process memory, so the restarted runtime probes once more; that proves
-    // the saved setting, not a remembered verdict, selected the probe.
-    settings.fleetConsumerProbes = true;
-    const restarted = runtimeFor(home, settings);
-    await resolve(restarted);
-    await vi.waitFor(() => expect(peer.completions()).toBe(2));
-  });
-
-  test('a hanging probe never delays routing, and disabling starts no second probe', async () => {
-    const peer = await startFakePeer('hang');
-    const home = await stationHome(peer);
-    const settings: SavedSettings = {};
-    const runtime = runtimeFor(home, settings);
-    settings.fleetConsumerProbes = true;
-
-    const first = await resolve(runtime);
-    expect(first.candidates).toHaveLength(1);
-    await vi.waitFor(() => expect(peer.completions()).toBe(1));
-
-    // The probe is still outstanding; routing answers on the peer's claim.
-    const whileHung = await resolve(runtime);
-    expect(whileHung.candidates).toHaveLength(1);
-    expect(whileHung.candidates[0]!.evidence.probe).toBeNull();
-
-    settings.fleetConsumerProbes = false;
-    const off = await resolve(runtime);
-    expect(off.candidates).toHaveLength(1);
-    expect(peer.completions()).toBe(1);
-  });
+    },
+  );
 });

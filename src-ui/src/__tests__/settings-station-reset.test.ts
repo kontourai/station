@@ -219,7 +219,6 @@ describe('buildStationResetPlan', () => {
       'codexBoundTools',
       'durableStationAgent',
       'peerDelegationRecovery',
-      'fleetConsumerProbes',
       'pluginToolGateway',
       // Chat
       'defaultChatFontSize',

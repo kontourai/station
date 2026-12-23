@@ -115,7 +115,6 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'codexBoundTools',
   'durableStationAgent',
   'peerDelegationRecovery',
-  'fleetConsumerProbes',
   'dynamicRoutePublications',
   'localV1Gateway',
   'memberPasskeys',

@@ -341,7 +341,6 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         'codexBoundTools',
         'durableStationAgent',
         'dynamicRoutePublications',
-        'fleetConsumerProbes',
         'localV1Gateway',
         'memberPasskeys',
         'peerDelegationRecovery',

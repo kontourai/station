@@ -98,7 +98,6 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
     previewId: 'peer-delegation-recovery',
     settingKey: 'peerDelegationRecovery',
   },
-  { previewId: 'fleet-consumer-probes', settingKey: 'fleetConsumerProbes' },
   {
     previewId: 'dynamic-route-publications',
     settingKey: 'dynamicRoutePublications',
