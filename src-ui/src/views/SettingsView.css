@@ -1313,6 +1313,19 @@
 .settings > .section-nav-rail {
   gap: var(--k-space-6);
 }
+/* The rail scrolls, so it cuts off a focus ring at its edge. It gets that room
+   outside the page's left edge; everything in it starts on that edge. */
+.settings > .section-nav-rail > .section-navigation {
+  flex-basis: calc(200px + var(--k-space-1));
+  margin-inline-start: calc(-1 * var(--k-space-1));
+  padding-inline-start: var(--k-space-1);
+}
+.settings
+  > .section-nav-rail
+  > .section-navigation
+  > .section-navigation__tools {
+  padding-inline-start: 0;
+}
 .settings__help-details {
   margin-top: var(--k-space-1);
 }
