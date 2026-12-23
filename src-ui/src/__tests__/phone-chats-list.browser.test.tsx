@@ -334,6 +334,19 @@ describe.each([
       await expect
         .poll(async () => (await chosen(page)).sort())
         .toEqual([held.name, other.name].sort());
+      // The held row was touched first, and looks like the other chosen one.
+      const looks = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll('.inbox-row__open[aria-pressed="true"]'),
+        ].map((open) =>
+          [open.closest('.inbox-row')!, open].map((part) => {
+            const { backgroundColor, borderTopColor } = getComputedStyle(part);
+            return { backgroundColor, borderTopColor };
+          }),
+        ),
+      );
+      expect(looks[0]).toEqual(looks[1]);
+      expect(looks[0]![1]!.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
 
       await exit.click();
       await exit.waitFor({ state: 'detached' });

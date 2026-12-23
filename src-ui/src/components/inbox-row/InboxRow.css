@@ -1162,7 +1162,15 @@
   border: var(--k-border-thin) solid var(--k-text-muted);
   border-radius: var(--k-radius-sm);
 }
-.inbox-row__open[aria-pressed="true"] {
+/* While choosing, the tint and the tick alone say which rows are chosen, so
+   every chosen row looks the same. A phone keeps `:hover` on the row last
+   touched, and the open chat's row has a mark of its own; neither stands in
+   for the tint. The keyboard's ring is an outline and stays. */
+.inbox-row--touch:has(> .inbox-row__open[aria-pressed]) {
+  border-color: transparent;
+  background: transparent;
+}
+.inbox-row.inbox-row .inbox-row__open[aria-pressed="true"] {
   background: color-mix(in srgb, var(--st-accent) 11%, var(--k-panel));
 }
 .inbox-row__open[aria-pressed="true"] .inbox-row__selection-mark {
