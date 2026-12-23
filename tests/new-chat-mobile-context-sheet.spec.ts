@@ -175,12 +175,17 @@ async function seedUnavailableAgents(page: Page, count = 1) {
   );
 }
 
-async function openNewChat(page: Page) {
+async function openNewChat(page: Page, wide = false) {
   await page.goto('/?dock=open');
-  await page
-    .getByRole('region', { name: 'Chats', exact: true })
-    .getByRole('button', { name: 'New chat', exact: true })
-    .click();
+  const chats = page.getByRole('region', { name: 'Chats', exact: true });
+  if (wide) {
+    // A wide dock has no Chats screen to start from: use the shortcut.
+    await expect(
+      page.getByRole('button', { name: /^New chat/ }).first(),
+    ).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+t');
+  } else
+    await chats.getByRole('button', { name: 'New chat', exact: true }).click();
   const modal = page.getByRole('region', { name: 'New chat', exact: true });
   await expect(modal).toBeVisible();
   return modal;
@@ -255,6 +260,64 @@ test.describe('New Chat mobile project picker (390x844)', () => {
     const filter = sheet.getByPlaceholder('Filter…');
     await expect(filter).not.toBeFocused();
   });
+
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 800],
+  ] as const)
+    test(`keeps Create project off the menu's edges and returns focus to the Project chip at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const modal = await openNewChat(page, width > 1000);
+      await projectChip(modal).click();
+      const sheet = page.getByRole('dialog', { name: 'Choose project' });
+      await expect(sheet).toBeVisible();
+      await settleSheetEntrance(sheet);
+
+      const create = sheet.getByRole('button', { name: 'Create project' });
+      const panel = (await sheet.boundingBox())!;
+      const action = (await create.boundingBox())!;
+      const mark = (await sheet
+        .locator('.new-chat-modal__dropdown-item')
+        .first()
+        .locator('svg, img, .start-menu__mark')
+        .first()
+        .boundingBox())!;
+      expect(action.x - panel.x).toBeGreaterThanOrEqual(8);
+      expect(panel.x + panel.width - (action.x + action.width)).toBeCloseTo(
+        action.x - panel.x,
+        0,
+      );
+      expect(
+        panel.y + panel.height - (action.y + action.height),
+      ).toBeGreaterThanOrEqual(8);
+      expect(action.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(mark.x).toBeGreaterThanOrEqual(action.x - 1);
+
+      // The filter's text starts on the action's edge.
+      const filter = sheet.getByPlaceholder('Filter…');
+      const filterStart = await filter.evaluate(
+        (element) =>
+          element.getBoundingClientRect().left +
+          Number.parseFloat(getComputedStyle(element).paddingLeft),
+      );
+      expect(Math.abs(filterStart - action.x)).toBeLessThanOrEqual(1);
+
+      // By keyboard: into the new project form, then back out to the chip.
+      await filter.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Shift+Tab');
+      await expect(create).toBeFocused();
+      await expect(create).toHaveCSS('outline-style', 'solid');
+      await page.keyboard.press('Enter');
+      await expect(sheet).toBeHidden();
+      const form = page.getByRole('dialog', { name: /project/i });
+      await expect(form).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(form).toBeHidden();
+      await expect(projectChip(modal)).toBeFocused();
+    });
 
   test('scrolls its own contained list, filters, and picks a project', async ({
     page,
