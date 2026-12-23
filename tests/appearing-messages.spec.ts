@@ -61,27 +61,33 @@ type Case = (page: Page) => Promise<{
 }>;
 
 const row = (inside: Locator) =>
-  inside.locator('xpath=ancestor::*[contains(@class, "page-row")][1]');
+  inside.locator(
+    'xpath=ancestor::*[contains(concat(" ", @class, " "), " page-row ")][1]',
+  );
 
 const SETTINGS: Record<string, Case> = {
   'a choice under Your account': async (page) => {
     await page.goto('/settings');
     const mode = page.getByRole('combobox', { name: 'Default send mode' });
     await expect(mode).toBeVisible();
+    // Loads after the rows above it.
+    await expect(page.getByRole('radio').first()).toBeAttached();
     return {
       control: row(mode),
       action: () => mode.selectOption({ index: 1 }),
       message: page.getByText('This choice may not be saved.'),
     };
   },
-  'a choice in a row without a description': async (page) => {
+  'a new-chat default that was never set': async (page) => {
     await page.goto('/settings');
     const mode = page.getByRole('combobox', { name: /^New Codex chats/ });
     await expect(mode).toBeVisible();
+    // Loads after the rows above it.
+    await expect(page.getByRole('radio').first()).toBeAttached();
     return {
       control: row(mode),
       action: () => mode.selectOption('ask'),
-      message: page.getByText('May not be saved', { exact: true }),
+      message: page.getByText('This choice may not be saved.'),
     };
   },
   'an answer in About you': async (page) => {
@@ -90,7 +96,7 @@ const SETTINGS: Record<string, Case> = {
     await answer.scrollIntoViewIfNeeded();
     return {
       control: row(answer),
-      action: () => page.getByText('Researcher', { exact: true }).click(),
+      action: () => answer.click(),
       message: page.getByText(/^That answer wasn’t saved/),
     };
   },

@@ -34,6 +34,10 @@ import {
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import './KnowledgeStoreSection.css';
 import { KnowledgeSnapshot } from './KnowledgeSnapshot';
 import { MemoryErasurePreview } from './MemoryErasurePreview';
@@ -411,7 +415,7 @@ export function KnowledgeStoreSection({
                   }
                   description="Notes your agents can look up in any Project."
                   action={
-                    <div className="content-stack">
+                    <div className="content-stack knowledge-store-section__create">
                       <Button
                         variant="primary"
                         disabled={createRoot.isPending}
@@ -435,9 +439,9 @@ export function KnowledgeStoreSection({
                           createRoot.isError
                             ? {
                                 tone: 'warning',
-                                text: 'Your knowledge store wasn’t created.',
-                                detail: userFacingErrorMessage(
-                                  createRoot.error,
+                                text: describeFailedAction(
+                                  'Your knowledge store wasn’t created.',
+                                  describeStationFailure(createRoot.error),
                                 ),
                                 attempt: tries,
                               }

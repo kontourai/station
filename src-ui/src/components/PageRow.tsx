@@ -25,7 +25,7 @@ interface PageRowProps {
   /**
    * What happened to this row's own action. It takes over the description's
    * line, so pass `null` while there is nothing to say. A row without a
-   * description shows an `outcome` instead.
+   * description has no line to give: use `outcome`.
    */
   notice?: AttachedNoticeMessage | null;
   children?: ReactNode;
@@ -78,6 +78,7 @@ export function PageRow({
   const classes = [
     'page-row',
     linked && 'page-row--linked',
+    notice !== undefined && 'page-row--notice',
     onSelect && control && 'page-row--separate-action',
     className,
   ]

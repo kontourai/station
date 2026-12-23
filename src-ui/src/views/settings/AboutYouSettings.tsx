@@ -64,7 +64,11 @@ export function AboutYouSettings() {
     );
   const row = settingsRow('about-you');
   const { role, comfort } = shown;
-  const preview = buildUserProfileContextBlock({ role, comfort });
+  // What the Station holds, so a refused answer never shows and then goes.
+  const preview = buildUserProfileContextBlock({
+    role: stored.role,
+    comfort: stored.comfort,
+  });
   const loaded = owner !== null && known;
 
   // Other screens read the shared config; tell them when an answer was accepted.
@@ -99,11 +103,9 @@ export function AboutYouSettings() {
         error
           ? {
               tone: 'warning',
-              text: `${error} ${
-                isEmptyProfile(stored)
-                  ? 'Nothing was saved.'
-                  : 'Your saved answers are unchanged.'
-              }`,
+              text: isEmptyProfile(stored)
+                ? error
+                : `${error} Your saved answers are unchanged.`,
               attempt: tries,
             }
           : null
@@ -173,7 +175,7 @@ export function AboutYouSettings() {
             </p>
           )}
           <p className="about-you__note">{USER_PROFILE_ENGINE_REACH_NOTE}</p>
-          {role || comfort ? (
+          {!isEmptyProfile(stored) ? (
             <div className="about-you__clear">
               <Button variant="ghost" tone="link" onClick={() => choose({})}>
                 Clear answers

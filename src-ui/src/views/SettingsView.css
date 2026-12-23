@@ -833,8 +833,8 @@
   font-size: var(--k-text-md);
   font-weight: 600;
   font-family: var(--font-sans);
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
   border: none;
   border-radius: 1rem;
   cursor: pointer;
@@ -844,7 +844,9 @@
   opacity: 0.4;
   cursor: default;
 }
+/* The global button hover would turn it white under its white label. */
 .settings__save-pill-btn:hover:not(:disabled) {
+  background: var(--st-accent);
   opacity: 0.85;
 }
 

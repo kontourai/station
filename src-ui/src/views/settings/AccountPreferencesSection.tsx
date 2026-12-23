@@ -15,7 +15,6 @@ import {
   type AttachedNoticeMessage,
   ErrorState,
 } from '../../components/state';
-import { OutcomeChip } from '../../components/WriteOutcome';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { DEFAULT_CHAT_SEND_MODE } from '../../lib/account-preference-values';
@@ -34,6 +33,7 @@ import { settingsRow } from './settings-catalog';
 
 type ApprovalRow = 'all' | InteractiveApprovalEngine;
 
+const WAITING = 'Waiting for connection. Changes aren’t saved yet.';
 /** For a save made elsewhere, such as Appearance, that failed before this opened. */
 const OTHER_FAILURE = 'Your last preference change may not be saved.';
 
@@ -91,6 +91,20 @@ export function AccountPreferencesSection() {
   };
   const defaults = account.data?.values.interactiveApprovalModes ?? {};
   const allEnginesDefault = account.data?.values.interactiveApprovalDefault;
+  // What the rows explain: the modes as last confirmed, not one on its way.
+  const [savedModes, setSavedModes] = useState({
+    ...defaults,
+    all: allEnginesDefault,
+  });
+  const { interactiveApprovalModes, interactiveApprovalDefault } =
+    account.data?.values ?? {};
+  useEffect(() => {
+    if (!account.saving)
+      setSavedModes({
+        ...interactiveApprovalModes,
+        all: interactiveApprovalDefault,
+      });
+  }, [account.saving, interactiveApprovalModes, interactiveApprovalDefault]);
   const { data: engineConnections = [] } = useEngineConnectionsQuery();
   const connectedEngines = new Set(engineConnections.map(connectionEngineId));
   const rows: ApprovalRow[] = [
@@ -103,11 +117,13 @@ export function AccountPreferencesSection() {
         defaults[engine] !== undefined,
     ),
   ];
+  const [savingRow, setSavingRow] = useState<string>();
   const save = (
     row: string,
     patch: AccountPreferencesPatch,
     onlyMissing = false,
-  ) =>
+  ) => {
+    setSavingRow(row);
     account.save(patch, onlyMissing, (saved) => {
       if (!mounted.current) return undefined;
       setFailed((last) =>
@@ -117,6 +133,7 @@ export function AccountPreferencesSection() {
       );
       return 'shown';
     });
+  };
   const reload = () => {
     const active = document.activeElement;
     retryTrigger.current = active instanceof HTMLButtonElement ? active : null;
@@ -131,15 +148,18 @@ export function AccountPreferencesSection() {
   const failureText = account.conflict
     ? 'Changed on another device, so this wasn’t saved.'
     : 'This choice may not be saved.';
+  const waiting = account.saving && account.waitingForConnection;
   const rowNotice = (row: string): AttachedNoticeMessage | null =>
-    failedRow === row
-      ? {
-          tone: 'warning',
-          text: failureText,
-          action: reloadAction,
-          attempt: failed?.attempt,
-        }
-      : null;
+    waiting && savingRow === row
+      ? { tone: 'info', text: WAITING }
+      : failedRow === row
+        ? {
+            tone: 'warning',
+            text: failureText,
+            action: reloadAction,
+            attempt: failed?.attempt,
+          }
+        : null;
   const saveMode = (row: ApprovalRow, mode: string) => {
     if (
       mode !== 'connection-default' &&
@@ -252,6 +272,7 @@ export function AccountPreferencesSection() {
       />
       {rows.map((row) => {
         const selected = row === 'all' ? allEnginesDefault : defaults[row];
+        const saved = savedModes[row];
         const fallback =
           row !== 'all' && allEnginesDefault
             ? `All engines (${approvalModeLabel(allEnginesDefault)})`
@@ -260,25 +281,19 @@ export function AccountPreferencesSection() {
           <PageRow
             key={row}
             {...approvalRows[row]}
+            // Always there, and about the saved mode, so a refused choice
+            // moves nothing.
             description={
-              selected
+              saved
                 ? approvalModeDescription(
-                    selected,
+                    saved,
                     row === 'all' ? undefined : row,
                   )
-                : undefined
+                : row !== 'all' && savedModes.all
+                  ? 'Follows your choice for all engines.'
+                  : 'Not set. Your agent, project or engine decides.'
             }
             notice={rowNotice(row)}
-            outcome={
-              !selected && failedRow === row ? (
-                <OutcomeChip
-                  tone="caution"
-                  chip="May not be saved"
-                  hover={failureText}
-                  action={reloadAction}
-                />
-              ) : undefined
-            }
             control={
               <select
                 className="editor-select"
@@ -336,6 +351,9 @@ export function AccountPreferencesSection() {
         aria-label="Account preference recovery"
         tabIndex={-1}
       >
+        <span className="sr-only" role="status">
+          {account.saving && !waiting ? 'Saving account preferences…' : ''}
+        </span>
         {account.status === 'error' ? (
           <ErrorState
             variant="compact"
@@ -353,30 +371,28 @@ export function AccountPreferencesSection() {
         ) : (
           <AttachedNotice
             notice={
-              account.error && !failedRow
-                ? {
-                    tone: 'warning',
-                    text: account.conflict
-                      ? 'Changed on another device. Reload before trying again.'
-                      : OTHER_FAILURE,
-                    action: {
-                      ...reloadAction,
-                      label: 'Reload saved preferences',
-                    },
-                  }
-                : null
+              waiting && !savingRow
+                ? { tone: 'info', text: WAITING }
+                : account.error && !failedRow
+                  ? {
+                      tone: 'warning',
+                      text: account.conflict
+                        ? 'Changed on another device. Reload before trying again.'
+                        : OTHER_FAILURE,
+                      action: {
+                        ...reloadAction,
+                        label: 'Reload saved preferences',
+                      },
+                    }
+                  : null
             }
           >
             <p role="status">
-              {account.saving
-                ? account.waitingForConnection
-                  ? 'Waiting for connection. Changes aren’t saved yet.'
-                  : 'Saving account preferences…'
-                : account.status === 'account'
-                  ? 'Your devices share these preferences on this Station.'
-                  : account.status === 'loading'
-                    ? 'Loading preferences…'
-                    : 'Saved on this device. Sign in to sync.'}
+              {account.status === 'account'
+                ? 'Your devices share these preferences on this Station.'
+                : account.status === 'loading'
+                  ? 'Loading preferences…'
+                  : 'Saved on this device. Sign in to sync.'}
             </p>
           </AttachedNotice>
         )}

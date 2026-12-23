@@ -255,6 +255,14 @@
 .page-row__content {
   min-width: 0;
 }
+/* A notice may use the row's free width, and the description keeps its place
+   under the label where the line is taller than its text. */
+.page-row--notice > .page-row__content {
+  flex: 1 1 auto;
+}
+.page-row--notice .attached-notice {
+  align-items: start;
+}
 
 .page-row__heading:has(> .page-row__status) {
   display: flex;

@@ -2149,16 +2149,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               ? {
                   tone: 'danger',
                   text: error,
-                  ...(hasChanges || overrideDirty
-                    ? {
-                        action: {
-                          label: 'Retry',
-                          onClick: saveConfig,
-                          pending: isSaving || isSplitSaving,
-                        },
-                        attempt: saveTries,
-                      }
-                    : {}),
+                  // The next step is Save, right below.
+                  attempt: hasChanges || overrideDirty ? saveTries : undefined,
                   onDismiss: () => setError(null),
                 }
               : null

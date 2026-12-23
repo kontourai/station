@@ -364,9 +364,8 @@ describe('KnowledgeStoreSection', () => {
     render(<KnowledgeStoreSection />);
 
     expect(
-      screen.getByText("Couldn't create your knowledge store"),
+      screen.getByText(/^Your knowledge store wasn’t created\./),
     ).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(
       screen.queryByText('Unknown adapterId: kit-missing-store'),
     ).toBeNull();

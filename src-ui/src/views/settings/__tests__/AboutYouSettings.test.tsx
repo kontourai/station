@@ -111,11 +111,7 @@ describe('Settings › About you', () => {
     await ready();
     S.refuse = true;
     fireEvent.click(radio('Engineer'));
-    expect(
-      await screen.findByText(
-        /^That answer wasn’t saved\..* Nothing was saved\.$/,
-      ),
-    ).toBeTruthy();
+    expect(await screen.findByText('That answer wasn’t saved.')).toBeTruthy();
     expect(screen.queryByText('Saved')).toBeNull();
   });
 
