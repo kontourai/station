@@ -18,6 +18,7 @@
  */
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import { FOCUS_PRESENCE_REPORT_PATH } from '@kontourai/station-contracts/presence';
 import { expect } from '@playwright/test';
 import { checkDictationRetry, installSpeechInput } from './helpers/dictation';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -271,7 +272,13 @@ test.describe('Voice Providers — Settings UI', () => {
       await expect(microphone).toBeEnabled();
       const writes: string[] = [];
       page.on('request', (request) => {
-        if (request.method() !== 'GET') writes.push(request.url());
+        // The app reports window focus on its own schedule, for notifications.
+        const { pathname } = new URL(request.url());
+        if (
+          request.method() !== 'GET' &&
+          pathname !== FOCUS_PRESENCE_REPORT_PATH
+        )
+          writes.push(pathname);
       });
 
       await microphone.focus();

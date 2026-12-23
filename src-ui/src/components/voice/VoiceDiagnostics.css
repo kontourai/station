@@ -1,7 +1,7 @@
 /* Each test and its result read as one row, so the divider follows both. */
 .voice-check {
   padding-block: var(--k-space-4);
-  border-bottom: 1px solid var(--border-primary);
+  border-bottom: 1px solid var(--k-line);
 }
 .voice-check:last-child {
   padding-block-end: 0;
