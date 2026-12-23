@@ -1,0 +1,7 @@
+{
+  "revision": "077826e932d30fcda9af124e936a0b951f570067",
+
+  "notes": [
+    {"path":"examples/survey-review-workbench/README.md","note":"Compared the published review-workbench code of Survey 9.0.0 and 9.2.1. Only colours and a highlight's accessible name changed, so the session shapes and adapter calls described here are the same.","inputs":["examples/survey-review-workbench/README.md","examples/survey-review-workbench/package.json","package.json#/dependencies/@kontourai~1survey"]}
+  ]
+}
