@@ -109,8 +109,11 @@ composer could send, and otherwise says why in a toast
 
 Message action rows reserve their layout space. Hover and keyboard focus may
 reveal controls, but must not change bubble size or the position of later messages.
-**Details** (the header's Details control or ⌘I, in every layout) holds Setup,
-Usage and Work. Work shows recorded outputs and observed file changes for a chat
+**Details** (the header's Details control or ⌘I, in every layout, with or
+without Chat workspace) opens short: what runs the chat, one line each for
+background tasks, origin and Chat inventory, then Setup, Usage and Work folded,
+each with its main figure on its line. A folded figure reads only once Details
+is open and reuses its section's own query. Work shows recorded outputs and observed file changes for a chat
 on this Station; a chat on another Station keeps its work there. The separate
 Chat inventory command and the compact inventory beside the transcript are
 retired. Select **View details** on an item to read its authored

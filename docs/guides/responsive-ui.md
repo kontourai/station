@@ -412,8 +412,9 @@ queue while the chat is covered.
 
 With **Chat workspace** on, editable chats on this Station in Chats offer **Jump
 to a turn…** in **More**, and **Details** holds the chat's Work. Details uses the
-inline inspector on wide screens and a full-height sheet on phones. A jump
-closes the sheet.
+inline inspector on wide screens and, on phones, a sheet that opens at its
+content's height (it opens short, sections folded) and drags to full height.
+A jump closes the sheet.
 
 The classic chat header's **⋯** menu holds **Browse turns** on desktop and
 phones, and its Details control (⌘I) opens one **Details** sheet with Setup,

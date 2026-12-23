@@ -1038,13 +1038,21 @@ messages arrive.
 On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
 
-Open **Details** for the chat's **Setup**, **Usage** and **Work**. Fold a
-section to keep it closed on this device. **Setup** shows the chat's agent,
-model and account, its folder and tool servers, and links to **Chat and voice
-settings**. **Usage** splits tokens by agent, delegated work included, and
-**Work** lists what the chat is running and what it produced, including linked
-pull requests. The inspector
-also holds **Files**, **Changes** and **Terminal**. From an answer with a
+Open **Details** for the chat. It opens short: what runs the chat (engine,
+model, Agent and Station, approvals when recorded, the folder with **Open in
+Coding**), then one line each for **Background tasks**, where the chat came
+from and **Chat inventory**, then **Setup**, **Usage** and **Work** folded.
+Each folded section shows its main figure on its line: the bound account,
+the account's week left (or this chat's tokens), and failing checks or the
+chat's pull requests. Unfold a section to keep it open on this device.
+**Setup** shows the chat's agent and model, its folder and tool servers, and
+links to **Chat and voice settings**. **Usage** shows the context, the
+account's limits, tokens by agent with delegated work included, and engine
+history. **Work** lists checks on linked pull requests, delegated work, what
+the chat produced and the files its answers changed. Without **Chat
+workspace**, the card's **Copy chat ID** and **Copy session ID** close
+Details. In Chats the inspector also holds **Files**, **Changes** and
+**Terminal**. From an answer with a
 recorded patch, choose **Open turn patch** to review it under Changes.
 
 To change engines, open **Run settings**, choose **Agent**, and select an Agent
@@ -1284,11 +1292,11 @@ screen, about three quarters, or full screen, and a quick flick down closes it.
 The menu drawer lists places and Projects.
 The chat bar’s **Chats** button returns to the work list. Search opens from the magnifier. Your search, list position and
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
-Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **This chat**:
-the chat's workspace, branch and changed files, status, background tasks and
-linked pull requests, each opening its own view. In the coding inspector,
-use the section picker beside the close button to switch between **Details**, **Usage** and
-the available workspace views. On a computer, a wide dock
+Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **Details**:
+the chat's workspace, status, background tasks, inventory, setup, usage and
+work, in one scroll. In the coding inspector,
+use the section picker beside the close button to switch between **Details**
+and the available workspace views (**Files**, **Changes**, **Terminal**). On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
