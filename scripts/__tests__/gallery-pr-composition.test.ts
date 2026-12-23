@@ -476,6 +476,21 @@ describe('PR Gallery verdict', () => {
     expect(result.out).not.toContain('title=Gallery verdict');
   });
 
+  it('does not blame the pull request when main could not be compared', () => {
+    const result = verdict({
+      COMPOSE: 'success',
+      CAPTURE: 'failure',
+      DIFF: 'skipped',
+      ASSERTIONS: 'skipped',
+      ATTRIBUTION: 'unattributed',
+    });
+    expect(result.status, result.out).toBe(1);
+    expect(result.out).toContain(
+      `could not compare it with main at ${sha}, so nothing says whether this pull request caused it`,
+    );
+    expect(result.out).not.toContain('attribution: pr');
+  });
+
   it('says when it excuses a failure, and which main', () => {
     const result = verdict({
       COMPOSE: 'success',
@@ -793,13 +808,13 @@ describe('PR Gallery attributes a failure main already has', () => {
     expect(result.calls).toBe('');
   });
 
-  it('answers pr when the base capture is missing or not the requested subset', () => {
+  it('says it could not attribute the failure when the base capture is missing or not the requested subset', () => {
     const missing = attributionFixture({
       composed: [failedCapture('child-chat-dark-390')],
       baseCapture: null,
     }).run();
     expect(missing.status, missing.out).toBe(0);
-    expect(missing.output).toBe('verdict=pr\n');
+    expect(missing.output).toBe('verdict=unattributed\n');
     expect(missing.out).toContain('attribution comparison failed');
     const full = attributionFixture({
       composed: [failedCapture('child-chat-dark-390')],
@@ -808,7 +823,7 @@ describe('PR Gallery attributes a failure main already has', () => {
         screen('home'),
       ]),
     }).run();
-    expect(full.output).toBe('verdict=pr\n');
+    expect(full.output).toBe('verdict=unattributed\n');
     expect(full.out).toContain("the base capture's selection null");
   });
 
@@ -1425,7 +1440,7 @@ describe('the base checkout is exactly main, and node is the one resolved first'
     }).run();
     expect(result.out).not.toContain('FORGED');
     expect(result.out).toContain('Cannot check out a clean copy of main');
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
   });
 
   it('refuses a base checkout with an untracked file', () => {
@@ -1433,7 +1448,7 @@ describe('the base checkout is exactly main, and node is the one resolved first'
       gitTamper: `printf 'planted\\n' > scripts/planted.mjs`,
     }).run();
     expect(result.out).toContain('Cannot check out a clean copy of main');
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
   });
 
   it('refuses a base checkout moved to another commit', () => {
@@ -1444,7 +1459,7 @@ describe('the base checkout is exactly main, and node is the one resolved first'
     const result = fixture.run();
     expect(result.out).not.toContain('FORGED');
     expect(result.out).toContain('Cannot check out a clean copy of main');
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
   });
 
   it.each([
@@ -1479,7 +1494,7 @@ describe('the base checkout is exactly main, and node is the one resolved first'
       ),
       nodeBin: 'node',
     }).run();
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
     expect(result.calls).toBe('');
   });
 });

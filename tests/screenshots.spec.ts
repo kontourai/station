@@ -46,7 +46,7 @@ import { DIALOG_HISTORY_KEY } from '../src-ui/src/components/dialog-history';
 import { OPEN_CONNECTIONS_MODAL_EVENT } from '../src-ui/src/lib/connectionModalEvents';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { assertGalleryScreenSourcesCover } from './gallery-screen-sources.mjs';
-import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
+import { createAuthenticatedE2ERequest } from './helpers/gallery-request';
 import {
   openDesktopChatInventory,
   phoneChatInventoryControls,
