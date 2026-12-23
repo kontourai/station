@@ -390,7 +390,15 @@
 
     "src-ui/src/views/settings/SystemSection.tsx",
 
-    "config/feature-previews/work-follow-up.json"
+    "config/feature-previews/work-follow-up.json",
+
+    "config/feature-previews/open-factory-inspection.json",
+
+    "config/feature-previews/open-factory-runs.json",
+
+    "config/feature-previews/open-factory-benchmarks.json",
+
+    "config/feature-previews/open-factory-benchmark-runs.json"
   ],
 
   "checks": [
