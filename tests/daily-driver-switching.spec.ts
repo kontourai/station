@@ -335,6 +335,121 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     );
   });
 
+  test.describe('the phone bar while its file loads', () => {
+    test.use({
+      serviceWorkers: 'block',
+      viewport: { width: 390, height: 844 },
+    });
+
+    test('names the chat and goes back at once, and nothing moves when it arrives', async ({
+      page,
+    }, testInfo) => {
+      const barFile = /\/ChatDockMobileHeader(?:-[\w-]+\.js|\.tsx)(?:\?.*)?$/;
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(barFile, async (route) => {
+        await released;
+        await route.continue();
+      });
+      await seedDailyDriverShell(page, {
+        agents: SHELL_AGENTS,
+        conversations: SHELL_CONVERSATIONS,
+      });
+      await seedDailyDriverChats(page, [
+        {
+          conversationId: SWITCH_CONVERSATION,
+          agentSlug: 'claude',
+          connectionId: 'claude',
+          title: 'Model switch chat',
+          model: MODEL_ALPHA,
+        },
+      ]);
+      const bar = page.locator('.chat-dock__mobile-header');
+      const title = bar.locator('.chat-dock__mobile-title-text');
+      const under = bar.locator('.chat-dock__mobile-eyebrow');
+      const back = bar.getByRole('button', { name: 'Chats', exact: true });
+      const menu = bar.getByRole('button', { name: 'Chat actions' });
+      const picture = async (name: string) => {
+        const directory = process.env.STATION_UI_EVIDENCE_DIR;
+        if (!directory) return;
+        mkdirSync(directory, { recursive: true });
+        for (const theme of ['dark', 'light'] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          const file = `bar-${name}-${theme}.png`;
+          const image = await page.screenshot({
+            path: testInfo.outputPath(file),
+            animations: 'disabled',
+          });
+          writeFileSync(join(directory, file), image);
+        }
+      };
+      try {
+        await openChat(page, SWITCH_CONVERSATION);
+        await expect(title).toHaveText('Model switch chat');
+        await expect(menu).toHaveCount(0);
+        const text = await under.textContent();
+        const box = (target: typeof title) =>
+          target.evaluate((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            return [x, y, width, height].map(Math.round);
+          });
+        const places = () =>
+          Promise.all([box(bar), box(title), box(under), box(back)]);
+        const waiting = await places();
+        const target = (await back.boundingBox())!;
+        expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(
+          44,
+        );
+        await picture('waiting');
+        release();
+        await expect(menu).toBeVisible();
+        expect(await under.textContent()).toBe(text);
+        expect(await places()).toEqual(waiting);
+        await picture('loaded');
+      } finally {
+        release();
+      }
+    });
+
+    test('Back works before the bar has loaded', async ({ page }) => {
+      const barFile = /\/ChatDockMobileHeader(?:-[\w-]+\.js|\.tsx)(?:\?.*)?$/;
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(barFile, async (route) => {
+        await released;
+        await route.continue();
+      });
+      await seedDailyDriverShell(page, {
+        agents: SHELL_AGENTS,
+        conversations: SHELL_CONVERSATIONS,
+      });
+      await seedDailyDriverChats(page, [
+        {
+          conversationId: SWITCH_CONVERSATION,
+          agentSlug: 'claude',
+          connectionId: 'claude',
+          title: 'Model switch chat',
+          model: MODEL_ALPHA,
+        },
+      ]);
+      try {
+        await openChat(page, SWITCH_CONVERSATION);
+        const bar = page.locator('.chat-dock__mobile-header');
+        await bar.getByRole('button', { name: 'Chats', exact: true }).click();
+        await expect(bar.locator('.chat-dock__mobile-title-text')).toHaveText(
+          'Chats',
+        );
+        await expect(page.getByText('Agent handoff chat')).toBeVisible();
+      } finally {
+        release();
+      }
+    });
+  });
+
   test.describe('the model a person chose', () => {
     const OPUS = 'claude-opus-5-6';
     const SONNET = 'claude-sonnet-5-6';
