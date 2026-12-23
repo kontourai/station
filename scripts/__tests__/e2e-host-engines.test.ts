@@ -2,14 +2,12 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { BUILTIN_ACP_ENGINES } from '../../src-server/providers/llm/builtin-acp-engines.js';
 import { NATIVE_ENGINE_CANDIDATES } from '../../src-server/runtime/bootstrap/native-engine-adoption.js';
 import {
@@ -19,16 +17,8 @@ import {
 } from '../lib/e2e-host-engines.mjs';
 import { suiteUsesHostEngines } from '../run-e2e-suite.mjs';
 
-const folders: string[] = [];
-const folder = () => {
-  const path = mkdtempSync(join(tmpdir(), 'e2e-host-engines-'));
-  folders.push(path);
-  return path;
-};
-afterEach(() => {
-  for (const path of folders.splice(0))
-    rmSync(path, { recursive: true, force: true });
-});
+const makeTempDir = trackTempDirs();
+const folder = () => makeTempDir('e2e-host-engines-');
 
 describe('a browser suite cannot reach the engines on this computer', () => {
   test('every engine Station can run is hidden by name', () => {
