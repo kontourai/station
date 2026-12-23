@@ -3169,7 +3169,11 @@ the scoped channel and Task room queries. See `fetchProjectConversations` below.
 
 ### `useRenameConversationMutation()`
 
-Renames a conversation and invalidates that agent's conversation list on success.
+Renames a conversation and invalidates that agent's conversation list and the
+conversation inventory on success. It resolves with the updated conversation,
+whose `title` is the one now shown: an empty name clears the name a person gave
+a chat an engine runs, and the answer carries its automatic title. Offer it only
+where the item's [`canRename`](contracts.md#conversation-titles) is true.
 
 ### `useDeleteConversationMutation()`
 

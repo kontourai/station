@@ -4570,10 +4570,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ? activeOwningAutomation
       : undefined;
   // A reopened tab can still say “New chat” while the inventory already
-  // knows its title. Use the same identity in all three header layouts.
+  // knows its title, and a name a person gave wins over the tab's own. Use the
+  // same identity in all three header layouts.
   const restoredTitle =
-    activeSession?.title === 'New chat' &&
-    activeOrchestrationSession?.displayTitle;
+    activeSession?.title === 'New chat' ||
+    activeOrchestrationSession?.titleSource
+      ? activeOrchestrationSession?.displayTitle
+      : undefined;
   const headerTitle = showNewChatModal
     ? newChatDraftTitle
     : importedSessionId
@@ -5620,7 +5623,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }
   if (
     hostConversation &&
-    conversationCanMutate &&
+    // An engine's chat answers for itself; a file-store chat has no Session.
+    (activeOrchestrationSession?.canRename ??
+      (conversationCanMutate && !activeSession?.orchestrationSessionStarted)) &&
     activeSession?.conversationId &&
     !showNewChatModal &&
     !showOpeningIdentity &&
@@ -8186,7 +8191,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   componentProps={{
                     conversationId: activeSession.conversationId,
                     agentSlug: activeSession.agentSlug,
-                    title: activeSession.title,
+                    title: restoredTitle || activeSession.title,
+                    named: activeOrchestrationSession?.titleSource === 'user',
                     returnFocusTarget: renameTrigger,
                     onRename: (title) =>
                       handleTitleUpdate(activeSession.id, title),
