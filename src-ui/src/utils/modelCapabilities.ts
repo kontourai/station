@@ -359,11 +359,6 @@ export function requestedEffortLabel(
 }
 
 /**
- * Keep approval and other non-model state, but remove model controls the newly
- * selected descriptor does not report. This prevents an effort from a prior
- * model silently leaking into the next turn.
- */
-/**
  * Saved options under the names every engine reads. Older chats kept the
  * effort as `reasoningEffort`, which only some engines still accept.
  */
@@ -376,6 +371,11 @@ export function currentOptionNames(
     : rest;
 }
 
+/**
+ * Keep approval and other non-model state, but remove model controls the newly
+ * selected descriptor does not report. This prevents an effort from a prior
+ * model silently leaking into the next turn.
+ */
 export function sanitizeRuntimeOptionsForModel(
   model: SelectableModel | undefined,
   current: Record<string, unknown>,
