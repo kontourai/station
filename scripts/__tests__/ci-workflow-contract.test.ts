@@ -4317,7 +4317,7 @@ describe('hosted qualification workflow covers the full regression', () => {
     const { jobs } = document();
     const profiles = [
       ['ordinary', 4, 'ordinary'],
-      ['process-heavy', 3, 'heavy'],
+      ['process-heavy', 5, 'heavy'],
     ] as const;
     for (const [name, legs, output] of profiles) {
       const job = jobs[name];

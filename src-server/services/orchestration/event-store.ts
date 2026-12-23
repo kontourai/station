@@ -10290,6 +10290,22 @@ export class EventStore extends SessionListingReader {
     return latest;
   }
 
+  /** The turn a keyed send started in this Session, from the log itself. */
+  turnStartedByClientTurn(
+    threadId: string,
+    clientTurnId: string,
+  ): string | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT turn_id FROM orchestration_events
+          WHERE thread_id = ? AND method = 'turn.started' AND json_valid(payload)
+            AND json_extract(payload, '$.clientTurnId') = ?
+          ORDER BY sequence ASC LIMIT 1`,
+      )
+      .get(threadId, clientTurnId) as { turn_id: string | null } | undefined;
+    return row?.turn_id ?? undefined;
+  }
+
   /** Read only the opening of a person's first prompt, even when the text
    * spilled. Never hydrate the transcript, attachments or later replies. */
   firstPersonPromptPrefix(threadId: string): string | undefined {

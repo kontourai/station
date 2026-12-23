@@ -3,6 +3,7 @@ import type {
   TaskReviewArtifactRef,
   TaskReviewAuthor,
   TaskReviewEvidence,
+  TaskReviewLead,
   TaskReviewThreadSummary,
   TaskReviewThreadView,
 } from '@kontourai/station-contracts/task-review';
@@ -20,7 +21,8 @@ export interface ReviewDeliveryActions {
   ) => void | Promise<void>;
   onCopyForAgent?: (threadIds: readonly string[]) => void | Promise<void>;
   sending?: boolean;
-  delivery?: { agentName: string; working: boolean };
+  /** The live lead; absent when there is none or an older Station can't say. */
+  lead?: TaskReviewLead;
 }
 export interface ReviewThreadActions extends ReviewDeliveryActions {
   draftScope: string;

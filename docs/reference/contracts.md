@@ -1028,6 +1028,11 @@ labels, including a recorded agent starter's name. They are presentation facts,
 not authority. Unavailable summaries may carry a separately validated `artifact`
 reference so consumers can place the refusal on the right item.
 
+`TaskReviewView.lead` (`TaskReviewLead`) and a Sent thread's `leadTurn`
+(`TaskReviewLeadTurn`) are optional facts about the lead Agent. An older Station
+omits them, as does a Task with no live lead or a reader who may not open the
+lead's chat. A consumer must not read their absence as "can't reply".
+
 The review list's `TaskReviewView.threads` now contains
 `TaskReviewThreadSummary`: available entries omit `events` and include
 `eventCount`, `openingEvent`, optional `lastDeliveryEvent` and `lastEvent`.
