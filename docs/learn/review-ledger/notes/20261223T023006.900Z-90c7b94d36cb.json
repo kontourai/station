@@ -1,0 +1,15 @@
+{
+  "revision": "8051b1c22968c791d031cd9a9d7507d2d9681d22",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the last change to the browser test manifest and its test: a comment on the Rename journey, and its entry in the expected list of specs that run by themselves. The manifest's data is unchanged. The matrix already lists the Rename journey, and it does not say which specs run by themselves.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/__tests__/e2e-manifest.test.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Reviewed the last change to the browser test manifest and its test: a comment on the Rename journey, and its entry in the expected list of specs that run by themselves. The manifest's data is unchanged. The page names its own specs, none of which changed.","inputs":["docs/plans/multiplayer-validation.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the last change to the browser test manifest and its test: a comment on the Rename journey, and its entry in the expected list of specs that run by themselves. The manifest's data is unchanged. The page points to the manifest as the live list, which still holds.","inputs":["docs/plans/whole-app-ux-campaign.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed the last change to the browser test manifest and its test: a comment on the Rename journey, and its entry in the expected list of specs that run by themselves. The manifest's data is unchanged. The page describes the pull request smoke selection, which this does not touch.","inputs":["docs/testing/browser-smoke.md","scripts/__tests__/e2e-manifest.test.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Reviewed the last change to the browser test manifest and its test: a comment on the Rename journey, and its entry in the expected list of specs that run by themselves. The manifest's data is unchanged. The page describes the layout fixture, which this does not touch.","inputs":["tests/fixtures/layout-stack-parity/README.md","tests/e2e-manifest.mjs"]}
+  ]
+}
