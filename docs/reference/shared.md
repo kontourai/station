@@ -924,6 +924,8 @@ interface SchedulerJob {
   schedule?: SchedulerSchedule;
   agent?: string;
   target?: SchedulerAutomationTarget; // runs in a conversation, any engine
+  projectId?: string;                  // alternative to a conversation target
+  projectHold?: 'unavailable' | 'paused-or-archived' | 'preview-off'; // read-only
   createdBy?: { userId: string };      // read-only
   consecutiveFailures?: number;        // read-only, derived from runs
   lastSuccessAt?: string;              // read-only

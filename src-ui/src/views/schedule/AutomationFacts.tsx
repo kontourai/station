@@ -16,7 +16,11 @@ import { agentRunsOn } from '../../lib/agentRunsOn';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 import { runInstant } from '../../utils/runTime';
 import type { EngineCondition } from './automationEngine';
-import { automationAgentSlug } from './automationRow';
+import {
+  automationAgentSlug,
+  automationDestination,
+  projectHoldText,
+} from './automationRow';
 import { automationLimits, pausedReasonLine } from './automationRuns';
 import { ScheduleReadBack } from './ScheduleReadBack';
 
@@ -85,6 +89,7 @@ export function AutomationWhen({
     <PageSection title="When" className="automation-page__card">
       <ScheduleReadBack
         schedule={scheduleForJob(job)}
+        holdReason={job.projectHold && projectHoldText[job.projectHold]}
         paused={paused}
         finished={finished}
         nextRun={job.nextRun}
@@ -106,16 +111,10 @@ export function WhoRunsIt({
   onOpenChat: (conversationId: string) => void;
 }) {
   const { projects } = useProjects();
-  const projectName = job.projectId
-    ? projects.find((project) => project.id === job.projectId)?.name
-    : undefined;
-  const results = job.projectId
-    ? `A new task in ${projectName ?? 'a project'}`
-    : job.target?.kind === 'dedicated'
-      ? 'Its own chat'
-      : job.target
-        ? 'A chat'
-        : 'An output file';
+  const results = automationDestination(
+    job,
+    (id) => projects.find((project) => project.id === id)?.name,
+  );
   const resultsChat =
     job.target?.conversationId && !job.projectId
       ? job.target.conversationId
