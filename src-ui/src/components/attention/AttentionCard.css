@@ -139,12 +139,6 @@
   margin-top: 12px;
 }
 
-.attention-answer textarea {
-  width: 100%;
-  min-height: 72px;
-  box-sizing: border-box;
-}
-
 .attention-open-link {
   display: inline-flex;
   align-items: center;
@@ -296,9 +290,8 @@
   flex-basis: 100%;
 }
 
-/* Inside an inbox card a reply (scoped or legacy) is a compact inline
-   composer: a quiet label, a token-styled field, a send button sized to its
-   label. */
+/* Style the paired Station's direct field. The nested Chat composer owns
+   its own focus ring, type scale and phone text-size floor. */
 .attention-item .attention-answer {
   justify-items: start;
 }
@@ -307,7 +300,9 @@
   font-size: var(--k-text-sm);
   font-weight: 600;
 }
-.attention-item .attention-answer textarea {
+.attention-item .attention-answer > textarea {
+  width: 100%;
+  box-sizing: border-box;
   min-height: 64px;
   padding: var(--k-space-2) var(--k-space-3);
   border: 1px solid var(--k-line);
@@ -318,7 +313,7 @@
   font-size: var(--k-text-sm);
   resize: vertical;
 }
-.attention-item .attention-answer textarea:focus {
+.attention-item .attention-answer > textarea:focus {
   border-color: var(--k-focus);
 }
 .attention-item .attention-answer > [role="alert"],

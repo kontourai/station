@@ -1,4 +1,5 @@
 import type { PullRequestClientContext } from '@kontourai/station-contracts/pull-request-provider';
+import '@kontourai/station-sdk/choice-tile.css';
 import { EnvironmentPicker } from '../../components/EnvironmentPicker';
 import { PageSection } from '../../components/PageSection';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
@@ -107,9 +108,16 @@ export default function WorkspaceSection({
         />
       </PageSection>
       <PageSection title="How chats use the folder">
-        <div role="radiogroup" aria-label="How chats use the folder">
+        <div
+          role="radiogroup"
+          aria-label="How chats use the folder"
+          className="project-settings__workspace-options"
+        >
           {options.map(([mode, label, hint]) => (
-            <label key={mode} className="project-settings__workspace-option">
+            <label
+              key={mode}
+              className="project-settings__workspace-option choice-tile"
+            >
               <input
                 aria-labelledby={`project-workspace-${mode}-label`}
                 aria-describedby={

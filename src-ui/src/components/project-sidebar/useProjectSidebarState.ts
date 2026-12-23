@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { captureReturnFocus } from '@kontourai/station-shared/return-focus';
+import { useEffect, useState } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import {
   useDeviceSettings,
@@ -12,52 +13,43 @@ export { useIsMobile };
 
 export function useProjectSidebarState() {
   const isMobile = useIsMobile();
-  const { foldSidebar } = useChatWorkspacePreview();
+  const { enabled: chatWorkspace, foldSidebar } = useChatWorkspacePreview();
   // Persisted via the device-settings store (archive#settings-revamp slice
   // 2 — previously its own raw `station-sidebar-collapsed` localStorage
   // key). Defaults to expanded so the labels are visible on first run — an
   // unlabeled icon-only rail is hard to navigate.
-  const { projectSidebarCollapsed: collapsed } = useDeviceSettings();
+  const { projectSidebarCollapsed: collapsed, sidebarSections } =
+    useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const mobileTriggerRef = useRef<HTMLElement | null>(null);
+  // A null chain means closed. Even an opener with no surviving ancestors
+  // can open the drawer and use the shared landmark fallback on close.
+  const [mobileOpener, setMobileOpener] = useState<HTMLElement[] | null>(null);
 
   useEffect(() => {
     const handler = (event: Event) => {
-      const eventTrigger =
-        event instanceof CustomEvent &&
-        event.detail?.trigger instanceof HTMLElement
-          ? event.detail.trigger
-          : null;
-      const activeTrigger =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
       if (!isMobile) {
         if (!foldSidebar)
           setDeviceSetting('projectSidebarCollapsed', !collapsed);
         return;
       }
-      mobileTriggerRef.current = eventTrigger ?? activeTrigger;
-      setMobileOpen((prev) => !prev);
+      // Capture during the event, before the opening render can replace
+      // the toolbar and detach the trigger from its ancestors.
+      const trigger = event instanceof CustomEvent && event.detail?.trigger;
+      const chain = captureReturnFocus(
+        trigger instanceof HTMLElement ? trigger : undefined,
+      );
+      setMobileOpener((current) => (current ? null : chain));
     };
     window.addEventListener('toggle-sidebar', handler);
     return () => window.removeEventListener('toggle-sidebar', handler);
   }, [isMobile, collapsed, foldSidebar, setDeviceSetting]);
 
-  const effectiveCollapsed = isMobile ? !mobileOpen : collapsed;
-
-  const toggleCollapse = () => {
-    setDeviceSetting('projectSidebarCollapsed', !collapsed);
-  };
-
   return {
-    collapsed,
-    effectiveCollapsed,
+    effectiveCollapsed: foldSidebar || (isMobile ? !mobileOpener : collapsed),
+    chatWorkspace,
+    sidebarSections,
     isMobile,
-    mobileOpen,
-    mobileTriggerRef,
-    setMobileOpen,
-    toggleCollapse,
+    mobileOpener,
+    closeMobile: () => setMobileOpener(null),
   };
 }

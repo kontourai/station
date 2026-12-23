@@ -39,6 +39,7 @@ class Recorder {
 const binding = vi.hoisted(() => ({ provider: null as unknown }));
 vi.mock('../../../contexts/VoiceProviderContext', () => ({
   useVoiceProviderContext: () => ({ activeSTT: binding.provider }),
+  useOptionalVoiceProviderContext: () => null,
 }));
 let provider: LocalSpeechSTTProvider;
 let fetcher: ReturnType<typeof vi.fn>;
@@ -55,11 +56,17 @@ beforeEach(() => {
   vi.stubGlobal('isSecureContext', true);
   fetcher = vi.fn();
   vi.stubGlobal('fetch', fetcher);
+  const scope = {
+    apiBase: 'http://station',
+    authorityKey: 'station:1',
+    isCurrent: () => true,
+  };
   setClientCredentialResolver(() => ({
     credential: 'test',
     origin: 'http://station',
+    requestAuthority: scope,
   }));
-  provider = new LocalSpeechSTTProvider('http://station');
+  provider = new LocalSpeechSTTProvider('http://station', scope);
   binding.provider = provider;
 });
 afterEach(() => {
@@ -127,7 +134,7 @@ test('records while active and emits only the final batch transcript through the
   ]);
 });
 
-test('needs-consent points to explicit operator status and download commands without downloading', async () => {
+test('needs-consent leads to setup from the microphone without downloading', async () => {
   result({
     status: 'unavailable',
     reason: 'needs-consent',
@@ -135,10 +142,9 @@ test('needs-consent points to explicit operator status and download commands wit
   });
   await record();
   await vi.waitFor(() => expect(provider.state).toBe('error'));
-  expect(provider.errorMessage).toContain('operator');
-  expect(provider.errorMessage).toContain('station media-tools status');
-  expect(provider.errorMessage).toContain('station media-tools download --yes');
-  expect(provider.errorMessage).toContain('explicit download');
+  expect(provider.errorMessage).toContain('missing speech tools');
+  expect(provider.errorMessage).toContain('Select the microphone');
+  expect(provider.needsSetup).toBe(true);
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(fetcher.mock.calls[0]![0]).toBe('http://station/api/transcription');
 });
@@ -150,7 +156,7 @@ test.each([
       reason: 'unsupported-platform',
       platform: 'win32-arm64',
     },
-    'supported Station host',
+    'choose another service',
   ],
   [
     { status: 'failed', reason: 'too-long', message: 'too long' },
@@ -171,7 +177,7 @@ test.each([
   ],
   [
     { status: 'failed', reason: 'engine-error', message: 'bad output' },
-    'station media-tools status',
+    'Check the speech tools in Voice settings',
   ],
   [
     {
@@ -201,7 +207,7 @@ test.each([
       settingsPath:
         '/settings?view=feature-previews&highlight=feature-previews',
     },
-    'Settings → Advanced → Feature previews',
+    'Local speech is off on this Station',
   ],
   [
     503,
@@ -297,7 +303,7 @@ test('an unknown unavailable reason settles in an actionable error', async () =>
   result({ status: 'unavailable', reason: 'future-reason' });
   await record();
   await vi.waitFor(() => expect(provider.state).toBe('error'));
-  expect(provider.errorMessage).toContain('media tools');
+  expect(provider.errorMessage).toContain('Check the speech tools');
   expect(provider.transcript).toBe('');
 });
 function Orb() {

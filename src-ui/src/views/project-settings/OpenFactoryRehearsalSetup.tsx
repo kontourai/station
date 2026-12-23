@@ -1,4 +1,5 @@
 import {
+  OPEN_FACTORY_LOCAL_ENGINE,
   OPEN_FACTORY_READ_ONLY_REVIEW_ENGINE,
   type OpenFactoryGateBinding,
   type OpenFactoryPlanView,
@@ -90,7 +91,7 @@ function gatesOf(plan: OpenFactoryPlanView) {
 }
 
 /**
- * Project settings → Factory runs → New rehearsal. Four explicit steps:
+ * Project settings → Factory runs → New run. Four explicit steps:
  * check the Blueprint, choose how it runs, review, then grant and launch.
  * Nothing is prefilled: the foreman's host and every gate's answers are the
  * operator's choices, and any edit after a review needs a new review.
@@ -107,6 +108,10 @@ export function OpenFactoryRehearsalSetup({
   onClose: () => void;
 }) {
   const id = useId();
+  const [agentId, setAgentId] = useState('');
+  const [modelId, setModelId] = useState('');
+  const [taskId, setTaskId] = useState('');
+  const [requiredAnswer, setRequiredAnswer] = useState('');
   const [revision, setRevision] = useState('HEAD');
   const [compare, setCompare] = useState(false);
   const [changeBase, setChangeBase] = useState('');
@@ -150,7 +155,12 @@ export function OpenFactoryRehearsalSetup({
       ? parseAnswers(draft.answers).problem
       : 'List at least one answer.';
   });
+  const local = plan && workers[plan.rootWorker] === OPEN_FACTORY_LOCAL_ENGINE;
   const choicesComplete =
+    (!local ||
+      (!!agentId.trim() &&
+        !!modelId.trim() &&
+        (!taskId.trim() || !!requiredAnswer.trim()))) &&
     !!plan?.workers.every((worker) => workers[worker.name]) &&
     gateProblems.every((problem) => problem === null);
 
@@ -159,6 +169,22 @@ export function OpenFactoryRehearsalSetup({
         projectId,
         revision: source.revision,
         change: source.change,
+        ...(local
+          ? {
+              local: {
+                agentId: agentId.trim(),
+                modelId: modelId.trim(),
+                ...(taskId.trim()
+                  ? {
+                      subject: {
+                        taskId: taskId.trim(),
+                        requiredAnswer: requiredAnswer.trim(),
+                      },
+                    }
+                  : {}),
+              },
+            }
+          : {}),
         mapping: {
           workers: Object.fromEntries(
             plan.workers.map((worker) => [
@@ -441,12 +467,74 @@ export function OpenFactoryRehearsalSetup({
                   <option value={OPEN_FACTORY_READ_ONLY_REVIEW_ENGINE}>
                     {`${READ_ONLY_HOST_LABEL} (no model)`}
                   </option>
-                  <option value="agents-and-providers" disabled>
-                    Agents and providers (not supported yet)
+                  <option value={OPEN_FACTORY_LOCAL_ENGINE}>
+                    Project agent on local Ollama
                   </option>
                 </Select>
               </Field>
             ))}
+            {local && (
+              <fieldset className="open-factory-run__gate" disabled={locked}>
+                <legend>Local model</legend>
+                <p>
+                  Review checks local Ollama. The agent has no tools or file
+                  access.
+                </p>
+                <p>
+                  Launch sends Ollama the agent instructions, worker and stage
+                  text, previous results, your answers and selected change
+                  facts.
+                </p>
+                <Field
+                  label="Project agent ID"
+                  htmlFor={`${id}-agent`}
+                  hint="Use an agent connected to local Ollama."
+                >
+                  <Input
+                    id={`${id}-agent`}
+                    value={agentId}
+                    onChange={(e) => setAgentId(e.target.value)}
+                  />
+                </Field>
+                <Field
+                  label="Installed model tag"
+                  htmlFor={`${id}-model`}
+                  hint="Include the tag shown by Ollama."
+                >
+                  <Input
+                    id={`${id}-model`}
+                    value={modelId}
+                    onChange={(e) => setModelId(e.target.value)}
+                  />
+                </Field>
+                {gateList.length > 0 && (
+                  <Field
+                    label="Task ID to review (optional)"
+                    htmlFor={`${id}-task`}
+                    hint="Sends this Task’s title and description. After approval you can require reviews for Task dispatch and resume across this Project."
+                  >
+                    <Input
+                      id={`${id}-task`}
+                      value={taskId}
+                      onChange={(e) => setTaskId(e.target.value)}
+                    />
+                  </Field>
+                )}
+                {taskId.trim() && (
+                  <Field
+                    label="Required answer at every gate"
+                    htmlFor={`${id}-accept`}
+                    hint="Use an exact answer from each list below."
+                  >
+                    <Input
+                      id={`${id}-accept`}
+                      value={requiredAnswer}
+                      onChange={(e) => setRequiredAnswer(e.target.value)}
+                    />
+                  </Field>
+                )}
+              </fieldset>
+            )}
             {gateList.length === 0 && (
               <p className="open-factory-run__muted">
                 This blueprint has no human gates.
@@ -721,7 +809,11 @@ export function OpenFactoryRehearsalSetup({
                   disabled={revoke.isPending}
                   onClick={() => launch.mutate(grant)}
                 >
-                  {unknownLaunch ? 'Retry launch' : 'Launch rehearsal'}
+                  {unknownLaunch
+                    ? 'Retry launch'
+                    : local
+                      ? 'Run on local model'
+                      : 'Launch rehearsal'}
                 </Button>
               }
               secondary={

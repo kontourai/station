@@ -155,8 +155,21 @@ if (matchField) matchField.addEventListener('input', () => {
   }
   cells.forEach((cell, index) => {
     cell.textContent = matchField.value[index] || '';
-    cell.toggleAttribute('data-current', index === matchField.value.length);
+    cell.toggleAttribute('data-current', index === Math.min(matchField.value.length, cells.length - 1));
   });
+});
+function validNumber() {
+  if (/^[0-9]{6}$/.test(matchField.value)) return true;
+  matchField.setAttribute('aria-invalid', 'true');
+  if (!matchError.textContent) matchError.textContent = ${JSON.stringify(pairingApprovalCopy.incomplete)};
+  matchField.focus();
+  return false;
+}
+// Enter in the field would otherwise submit the first button, Cancel.
+matchField?.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  if (validNumber()) form.querySelector('.approve').focus();
 });
 const status = document.createElement('div'); status.setAttribute('role','status'); form.after(status);
 const decode = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
@@ -165,12 +178,7 @@ form.addEventListener('submit', async event => {
   event.preventDefault();
   const decision = event.submitter?.value === 'deny' ? 'deny' : 'approve';
   const matchNumber = decision === 'approve' && matchField ? matchField.value : undefined;
-  if (matchNumber !== undefined && !/^[0-9]{6}$/.test(matchNumber)) {
-    matchField.setAttribute('aria-invalid', 'true');
-    if (!matchError.textContent) matchError.textContent = ${JSON.stringify(pairingApprovalCopy.incomplete)};
-    matchField.focus();
-    return;
-  }
+  if (matchNumber !== undefined && !validNumber()) return;
   for (const item of form.querySelectorAll('button')) item.disabled = true;
   try {
     let response;
