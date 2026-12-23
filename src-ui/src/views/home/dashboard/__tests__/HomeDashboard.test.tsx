@@ -3,8 +3,9 @@ import type {
   UsageRollup,
   UsageRollupRow,
 } from '@kontourai/station-contracts/usage-rollup';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -193,11 +194,12 @@ function mount(
       </>
     );
   };
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <Board />
     </QueryClientProvider>,
   );
+  return { ...view, client };
 }
 
 beforeEach(() => {
@@ -294,6 +296,35 @@ describe('Home’s figures', () => {
     expect(
       await screen.findByRole('link', { name: /^Tokens 5\.2k/ }),
     ).toBeTruthy();
+  });
+
+  test('usage held over a failed refresh says how old it is', async () => {
+    const { client } = mount();
+    await screen.findByRole('link', { name: /^Tokens 5\.2k Last 14 days$/ });
+    reads.usage.mockRejectedValue(new StationHttpError(503));
+    await act(() => client.refetchQueries({ queryKey: ['usage'] }));
+    expect(
+      await screen.findByRole('link', {
+        name: /^Tokens 5\.2k As of .+, last 14 days$/,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', {
+        name: /^Reported cost \$4\.50 · €2\.00 As of .+, last 14 days · \$9\.25 est\.$/,
+      }),
+    ).toBeTruthy();
+  });
+
+  test('usage this device may no longer read is taken away', async () => {
+    const { client } = mount();
+    await screen.findByRole('link', { name: /^Tokens 5\.2k/ });
+    reads.usage.mockRejectedValue(new StationHttpError(403));
+    await act(() => client.refetchQueries({ queryKey: ['usage'] }));
+    expect(
+      await screen.findByRole('link', { name: /^Tokens Unavailable/ }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(screen.queryByText(/4\.50/)).toBeNull();
   });
 
   test('offline with nothing held says Offline, not loading', async () => {

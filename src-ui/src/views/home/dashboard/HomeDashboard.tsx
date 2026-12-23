@@ -216,11 +216,16 @@ function HomeDashboardLead({
   const usageFailure = useRetainedReadFailure(usage, { held: true });
   const online = useOnline();
   const showEstimates = useShowEstimatedCosts();
-  const totals = useMemo(
-    () => usageTotals(usage.data?.rows ?? []),
-    [usage.data],
-  );
-  const note = usage.data ? coverageNote(usage.data.coverage) : null;
+  // A failed refresh keeps the last answer, with its age. One this device may
+  // no longer read does not.
+  const usageData =
+    usageFailure && !usageFailure.retryable ? undefined : usage.data;
+  const totals = useMemo(() => usageTotals(usageData?.rows ?? []), [usageData]);
+  const note = usageData ? coverageNote(usageData.coverage) : null;
+  const usageDetail =
+    usageData && (usageFailure || !online)
+      ? `As of ${messageTime(usage.dataUpdatedAt, Date.now())}, ${PERIOD.toLowerCase()}`
+      : PERIOD;
   const needsYou = workAttentionCount(
     lanes.needsYou,
     lanes.now,
@@ -251,8 +256,8 @@ function HomeDashboardLead({
     target?.focus({ preventScroll: true });
   };
   const usageValue = (value: string | undefined) =>
-    usage.data
-      ? (value ?? (usage.data.rows.length ? 'Not reported' : 'None recorded'))
+    usageData
+      ? (value ?? (usageData.rows.length ? 'Not reported' : 'None recorded'))
       : usageFailure || !online
         ? 'Unavailable'
         : null;
@@ -265,7 +270,7 @@ function HomeDashboardLead({
   const estimated = showEstimates
     ? formatCostBuckets(undefined, totals.estimated, true, 'signature')
     : undefined;
-  const usagePending = !usage.data && !usageFailure && online;
+  const usagePending = !usageData && !usageFailure && online;
 
   return (
     <section className="home-dash" aria-labelledby="home-dash-heading">
@@ -315,14 +320,14 @@ function HomeDashboardLead({
                 ? undefined
                 : formatTokenCount(totals.tokens),
             )}
-            detail={PERIOD}
+            detail={usageDetail}
             note={note}
             to="/usage"
           />
           <Figure
             label="Reported cost"
             value={usageValue(reported)}
-            detail={PERIOD}
+            detail={usageDetail}
             note={estimated}
             to="/usage"
           />
@@ -348,18 +353,18 @@ function HomeDashboardLead({
         linkLabel="Usage"
         busy={usagePending}
         lead
-        tall={usagePending || (Boolean(usage.data) && !tables)}
+        tall={usagePending || (Boolean(usageData) && !tables)}
       >
         {!online && <HeldReadNote since={usage.dataUpdatedAt} />}
-        {usageFailure && !usage.data && online ? (
+        {usageFailure && !usageData && online ? (
           <ReadFailure
             thing="usage"
             failure={usageFailure}
             onRetry={() => void usage.refetch()}
           />
-        ) : usage.data ? (
+        ) : usageData ? (
           <TokensChart
-            usage={usage.data}
+            usage={usageData}
             split={split.data}
             splitFailed={split.isError}
             stale={online && usageFailure !== null}

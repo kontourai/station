@@ -557,6 +557,24 @@ describe('HomeSurface composition', () => {
     ).toBe(`#${region.id}`);
   });
 
+  test('Continue does not wait for the Agents and Projects to load', async () => {
+    const newest = item('a', 'Tidy the release notes', 'Station', 2);
+    await renderHome({
+      workItems: [
+        newest,
+        item('b', 'Audit the ref translation', 'Station', 30),
+      ],
+      primaryWorkItem: newest,
+      actionsLoading: true,
+    });
+    expect(
+      within(screen.getByRole('region', { name: 'Continue' })).getByText(
+        'Tidy the release notes',
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByText('Tidy the release notes')).toHaveLength(1);
+  });
+
   test('Continue is never a Task that is over', () => {
     const over = item('t', 'Checkout keeps the card', 'Station', 1);
     expect(canContinue(over)).toBe(true);

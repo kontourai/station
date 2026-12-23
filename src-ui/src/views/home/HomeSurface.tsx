@@ -205,9 +205,8 @@ export function HomeSurface({
   const setAside = ({ id }: { id: string }) =>
     lanes.snoozedUntil.has(id) || lanes.done?.some((item) => item.id === id);
   // Work the person put away does not lead the page; the next newest does.
-  const continueItem = model.actionsLoading
-    ? undefined
-    : model.primaryWorkItem && setAside(model.primaryWorkItem)
+  const continueItem =
+    model.primaryWorkItem && setAside(model.primaryWorkItem)
       ? model.workItems.find(
           (item) =>
             !setAside(item) && canContinue(item, model.workFacts?.get(item.id)),
