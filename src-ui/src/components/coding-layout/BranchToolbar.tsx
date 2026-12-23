@@ -649,6 +649,7 @@ export function BranchToolbar({
           onStart={() => {
             if (checkout.error) checkout.reset();
           }}
+          onChooseBranch={openMenu}
           onCommitted={() => {
             focusChipWhenRowLeaves.current = true;
           }}

@@ -2,11 +2,12 @@
 
 import type { CodingChangedFile } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
+  toast: vi.fn(),
   commit: {} as Record<string, unknown>,
   changes: {} as Record<string, unknown>,
 }));
@@ -19,6 +20,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     error: null,
     ...mocks.commit,
   }),
+}));
+
+vi.mock('../../../contexts/ToastContext', () => ({
+  toastStore: { show: mocks.toast },
 }));
 
 import { CommitChooser } from '../CommitChooser';
@@ -41,6 +46,7 @@ function show(files = FILES, revision: string | null = REVISION) {
     location: { projectSlug: 'acme', workingDir: '/repo' },
     disabled: false,
     onStart: vi.fn(),
+    onChooseBranch: vi.fn(),
     onCommitted: vi.fn(),
   };
   const view = render(<CommitChooser {...props} />);
@@ -62,6 +68,7 @@ const commitButton = () =>
 describe('CommitChooser', () => {
   beforeEach(() => {
     mocks.mutate.mockReset();
+    mocks.toast.mockReset();
     mocks.commit = {};
   });
 
@@ -91,20 +98,33 @@ describe('CommitChooser', () => {
     );
   });
 
-  test('the message and at least one file are asked for in words, and Enter cannot skip them', () => {
+  test('a press that cannot commit says why in a notice with the next step, again on every press', () => {
     show();
-    fireEvent.keyDown(screen.getByLabelText('Commit message'), {
-      key: 'Enter',
-    });
-    expect(commitButton().disabled).toBe(true);
+    fireEvent.click(commitButton());
+    const first = screen.getByRole('alert');
+    expect(first.textContent).toContain('Write a message first');
+    expect(document.activeElement).toBe(
+      screen.getByLabelText('Commit message'),
+    );
+    fireEvent.click(commitButton());
+    // A new answer, so it appears and is read out again.
+    expect(screen.getByRole('alert')).not.toBe(first);
+    fireEvent.click(
+      within(screen.getByRole('alert')).getByRole('button', { name: 'Close' }),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+
     write('Something');
     fireEvent.click(screen.getByRole('button', { name: 'Choose all' }));
     fireEvent.click(screen.getByRole('button', { name: 'Choose none' }));
-    expect(screen.getByText('Choose at least one file.')).toBeTruthy();
-    expect(commitButton().textContent).toBe('Commit');
     fireEvent.keyDown(screen.getByLabelText('Commit message'), {
       key: 'Enter',
     });
+    const notice = screen.getByRole('alert');
+    expect(notice.textContent).toContain('Choose at least one file');
+    fireEvent.click(within(notice).getByRole('button', { name: 'Choose all' }));
+    expect(screen.getByText('4 of 4 files chosen')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(mocks.mutate).not.toHaveBeenCalled();
   });
 
@@ -126,7 +146,7 @@ describe('CommitChooser', () => {
     fireEvent.change(screen.getByLabelText('Filter files to commit'), {
       target: { value: 'nothing here' },
     });
-    expect(screen.getByText('No file matches this filter.')).toBeTruthy();
+    expect(screen.getByText('No file matches this filter')).toBeTruthy();
   });
 
   test('a refusal keeps the message and the choices, and shows the new list', () => {
@@ -134,10 +154,8 @@ describe('CommitChooser', () => {
     fireEvent.click(box(/bookings/));
     write('Keep me');
     fireEvent.click(commitButton());
-    const sentence =
-      'Nothing was committed: the files changed after this list was read. Look at the new list, then commit again';
     mocks.commit = {
-      error: new StationHttpError(409, sentence, { code: 'changes-moved' }),
+      error: new StationHttpError(409, 'moved', { code: 'changes-moved' }),
     };
     mocks.changes = {
       ...mocks.changes,
@@ -148,7 +166,9 @@ describe('CommitChooser', () => {
       },
     };
     again();
-    expect(screen.getByRole('alert').textContent).toBe(sentence);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Nothing was committed: the files changed',
+    );
     expect(screen.getByDisplayValue('Keep me')).toBeTruthy();
     expect(box(/bookings/).checked).toBe(false);
     expect(box(/late\.ts/).checked).toBe(true);
@@ -167,25 +187,68 @@ describe('CommitChooser', () => {
       },
     };
     again();
-    expect(
-      screen.getByText('Not included: vendor/map, a repository of its own.'),
-    ).toBeTruthy();
+    expect(screen.getByText('vendor/map').closest('li')?.textContent).toContain(
+      'A repository of its own',
+    );
     write('x');
-    expect(commitButton().disabled).toBe(false);
+    fireEvent.click(commitButton());
+    expect(mocks.mutate).toHaveBeenCalledOnce();
   });
 
-  test('says when a hook changed files, and when the Station cannot commit chosen files', () => {
-    mocks.commit = {
-      data: { sha: 'd', changedByHook: ['src/api/bookings.ts'] },
-    };
-    const { unmount } = show();
-    expect(screen.getByRole('status').textContent).toContain(
-      'src/api/bookings.ts',
-    );
-    unmount();
-    mocks.commit = {};
-    show([], null);
+  test.each([
+    [
+      'partial-merge',
+      'Choose all files',
+      () => screen.getByText('4 of 4 files chosen'),
+    ],
+    ['detached-head', 'Choose a branch', null],
+    ['no-author', 'Copy the commands', null],
+  ])('a %s refusal offers %s', (code, action, after) => {
+    const { again, props } = show();
     write('x');
+    fireEvent.click(commitButton());
+    mocks.commit = { error: new StationHttpError(409, 'raw', { code }) };
+    again();
+    fireEvent.click(
+      within(screen.getByRole('alert')).getByRole('button', { name: action }),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    after?.();
+    expect(props.onChooseBranch).toHaveBeenCalledTimes(
+      code === 'detached-head' ? 1 : 0,
+    );
+  });
+
+  test('a secret can be left out from the refusal itself', () => {
+    const { again } = show();
+    fireEvent.click(box(/\.env/));
+    write('x');
+    fireEvent.click(commitButton());
+    mocks.commit = {
+      error: new StationHttpError(409, 'Not committed: .env', {
+        code: 'secrets',
+        details: { files: [{ path: '.env', reason: 'environment file' }] },
+      }),
+    };
+    again();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave them out' }));
+    expect(box(/\.env/).checked).toBe(false);
+  });
+
+  test('success is a toast that names what a hook changed, and an old Station says it cannot', () => {
+    const { props, unmount } = show();
+    write('x');
+    fireEvent.click(commitButton());
+    const { onSuccess } = mocks.mutate.mock.calls[0]![1] as {
+      onSuccess: (result: { sha: string; changedByHook?: string[] }) => void;
+    };
+    act(() => onSuccess({ sha: 'd', changedByHook: ['src/api/bookings.ts'] }));
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'Committed 3 files. A Git hook also changed src/api/bookings.ts.',
+    );
+    expect(props.onCommitted).toHaveBeenCalledOnce();
+    unmount();
+    show([], null);
     expect(screen.getByText(/too old to commit chosen files/)).toBeTruthy();
     expect(commitButton().disabled).toBe(true);
   });

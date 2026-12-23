@@ -5,11 +5,14 @@ import {
   useGitCommitMutation,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { toastStore } from '../../contexts/ToastContext';
+import { copyToClipboard } from '../../lib/clipboard';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
+import { PageCallout } from '../PageCallout';
 import './CommitChooser.css';
 
 const CHANGE_WORDS: Record<CodingChangedFile['change'], string> = {
@@ -23,11 +26,22 @@ const FILTER_FROM = 9;
 
 const files = (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`;
 
-/** The server's own sentence for a refusal it words for a person. */
-function refusal(error: Error): string {
-  if (error instanceof StationHttpError && error.code && error.message)
-    return error.message;
-  return describeStationFailure(error).body;
+/** What the commit box has to say, and the one thing to press about it. */
+interface CommitNotice {
+  title: string;
+  body?: string;
+  action?: { label: string; run: () => void };
+}
+
+const AUTHOR_COMMANDS =
+  'git config --global user.name "Your name"\ngit config --global user.email "you@example.com"';
+
+/** The new files the server would not commit, when that is why it refused. */
+function secretPaths(error: StationHttpError): string[] {
+  const files = (error.details as { files?: Array<{ path?: unknown }> })?.files;
+  return (Array.isArray(files) ? files : [])
+    .map(({ path }) => path)
+    .filter((path): path is string => typeof path === 'string');
 }
 
 /**
@@ -39,11 +53,14 @@ export function CommitChooser({
   location,
   disabled,
   onStart,
+  onChooseBranch,
   onCommitted,
 }: {
   location: GitReadLocation;
   disabled: boolean;
   onStart: () => void;
+  /** Open the branch menu, for a repository that is not on a branch. */
+  onChooseBranch: () => void;
   onCommitted: () => void;
 }) {
   const changes = useCodingChangesQuery(location);
@@ -72,16 +89,96 @@ export function CommitChooser({
   const allShownChosen = shown.length > 0 && shown.every(isChosen);
 
   const locked = disabled || commit.isPending;
-  const missing = !revision
-    ? null
-    : chosen.length === 0
-      ? 'Choose at least one file.'
-      : !message.trim()
-        ? 'Write a message to commit.'
-        : null;
-  const ready = !locked && revision !== null && missing === null;
+  const messageRef = useRef<HTMLInputElement>(null);
+  /** Said before anything is sent; a refusal comes from the commit itself. */
+  const [asked, setAsked] = useState<CommitNotice | null>(null);
+  /** Each press is its own answer: a repeated one appears and is read again. */
+  const [attempt, setAttempt] = useState(0);
+  const [dismissed, setDismissed] = useState(-1);
+
+  function refusal(error: Error): CommitNotice {
+    const code = error instanceof StationHttpError ? error.code : undefined;
+    const title = 'Nothing was committed';
+    switch (code) {
+      case 'changes-moved':
+        return {
+          title: `${title}: the files changed`,
+          body: 'The list above is the new one. Check it, then commit again.',
+        };
+      case 'partial-merge':
+        return {
+          title,
+          body: 'A merge, cherry-pick or revert is unfinished, and Git records it as a whole.',
+          action: { label: 'Choose all files', run: () => choose(all, true) },
+        };
+      case 'detached-head':
+        return {
+          title,
+          body: 'This repository is not on a branch.',
+          action: { label: 'Choose a branch', run: onChooseBranch },
+        };
+      case 'no-author':
+        return {
+          title,
+          body: 'Git on this computer does not know your name and email yet.',
+          action: {
+            label: 'Copy the commands',
+            run: () => {
+              void copyToClipboard(AUTHOR_COMMANDS);
+              toastStore.show(
+                'Copied. Put in your name and email, then run them in Terminal.',
+              );
+            },
+          },
+        };
+      case 'secrets': {
+        const secrets = secretPaths(error as StationHttpError);
+        return {
+          title,
+          body: error.message,
+          ...(secrets.length > 0 && {
+            action: {
+              label: 'Leave them out',
+              run: () =>
+                choose(
+                  all.filter(({ path }) => secrets.includes(path)),
+                  false,
+                ),
+            },
+          }),
+        };
+      }
+      default:
+        return {
+          title,
+          body:
+            code && error.message
+              ? error.message
+              : describeStationFailure(error).body,
+        };
+    }
+  }
+  const notice =
+    dismissed === attempt || commit.isPending
+      ? null
+      : (asked ?? (commit.error ? refusal(commit.error) : null));
+
   const save = () => {
-    if (!ready || !revision) return;
+    if (locked || !revision) return;
+    setAttempt((count) => count + 1);
+    if (chosen.length === 0) {
+      setAsked({
+        title: 'Choose at least one file',
+        action: { label: 'Choose all', run: () => choose(all, true) },
+      });
+      return;
+    }
+    if (!message.trim()) {
+      setAsked({ title: 'Write a message first' });
+      messageRef.current?.focus();
+      return;
+    }
+    setAsked(null);
     onStart();
     commit.mutate(
       {
@@ -90,7 +187,12 @@ export function CommitChooser({
         paths: chosen.map(({ path }) => path),
       },
       {
-        onSuccess: () => {
+        onSuccess: ({ changedByHook = [] }) => {
+          toastStore.show(
+            changedByHook.length > 0
+              ? `Committed ${files(chosen.length)}. A Git hook also changed ${changedByHook.join(', ')}.`
+              : `Committed ${files(chosen.length)}.`,
+          );
           setMessage('');
           setChoices({});
           setFilter('');
@@ -99,7 +201,6 @@ export function CommitChooser({
       },
     );
   };
-  const hooked = commit.data?.changedByHook ?? [];
 
   return (
     <section className="commit-chooser" aria-labelledby={headingId}>
@@ -130,7 +231,7 @@ export function CommitChooser({
           onChange={(event) => setFilter(event.target.value)}
         />
       )}
-      {all.length > 0 && (
+      {all.length + nested.length > 0 && (
         <ul className="commit-chooser__files" aria-labelledby={headingId}>
           {shown.map((file) => (
             <li key={file.path}>
@@ -161,18 +262,26 @@ export function CommitChooser({
               </Checkbox>
             </li>
           ))}
+          {needle && shown.length === 0 && (
+            <li className="commit-chooser__row">No file matches this filter</li>
+          )}
+          {!needle &&
+            nested.map((path) => (
+              <li key={path} className="commit-chooser__row">
+                <span className="commit-chooser__change">Left out</span>
+                <span className="commit-chooser__path" title={path}>
+                  <bdi>{path}</bdi>
+                </span>
+                <span className="commit-chooser__tag">
+                  A repository of its own
+                </span>
+              </li>
+            ))}
         </ul>
       )}
-      {nested.length > 0 && (
-        <p className="commit-chooser__note">
-          {`Not included: ${nested.join(', ')}, ${nested.length === 1 ? 'a repository of its own' : 'repositories of their own'}.`}
-        </p>
-      )}
-      {needle && shown.length === 0 && (
-        <p className="commit-chooser__note">No file matches this filter.</p>
-      )}
-      <div className="branch-toolbar__commit">
+      <div className="branch-toolbar__commit commit-chooser__save">
         <input
+          ref={messageRef}
           type="text"
           className="branch-toolbar__commit-input"
           aria-label="Commit message"
@@ -193,40 +302,54 @@ export function CommitChooser({
           variant="primary"
           size="sm"
           className="branch-toolbar__commit-btn"
-          disabled={!ready}
+          disabled={locked || !revision}
           pending={commit.isPending}
           pendingLabel="Committing…"
           onClick={save}
         >
           {chosen.length > 0 ? `Commit ${files(chosen.length)}` : 'Commit'}
         </Button>
+        {notice && (
+          <PageCallout
+            key={attempt}
+            calloutId="commit-notice"
+            className="commit-chooser__notice"
+            tone="warning"
+            role="alert"
+            ariaLabel="Commit"
+            title={notice.title}
+            action={
+              <>
+                {notice.action && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setDismissed(attempt);
+                      notice.action?.run();
+                    }}
+                  >
+                    {notice.action.label}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setDismissed(attempt)}
+                >
+                  Close
+                </Button>
+              </>
+            }
+          >
+            {notice.body}
+          </PageCallout>
+        )}
       </div>
       {changes.data && revision === null && (
-        <p className="commit-chooser__note">
+        <PageCallout calloutId="commit-station-old" ariaLabel="Commit">
           This Station is too old to commit chosen files. Update it, or commit
           from a terminal.
-        </p>
-      )}
-      {changes.isError && (
-        <p className="branch-toolbar__error" role="alert">
-          {describeStationFailure(changes.error).body}
-        </p>
-      )}
-      {commit.error ? (
-        <p className="branch-toolbar__error" role="alert">
-          {refusal(commit.error)}
-        </p>
-      ) : (
-        missing &&
-        !commit.isPending &&
-        (message.trim() || chosen.length === 0) && (
-          <p className="commit-chooser__note">{missing}</p>
-        )
-      )}
-      {hooked.length > 0 && (
-        <p className="commit-chooser__note" role="status">
-          {`Committed. A Git hook also changed ${hooked.join(', ')}.`}
-        </p>
+        </PageCallout>
       )}
     </section>
   );

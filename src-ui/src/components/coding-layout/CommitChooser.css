@@ -72,10 +72,41 @@
   color: var(--warning-text);
 }
 
-.commit-chooser__note {
-  margin: 0;
+.commit-chooser__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-height: 30px;
   color: var(--text-secondary);
-  font-size: var(--k-text-sm);
+}
+
+/* What the commit box answers belongs to it and moves nothing: it lies over
+   the top of the patch until it is closed or the next press answers. */
+.commit-chooser__save {
+  position: relative;
+}
+
+.commit-chooser__notice {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  top: calc(100% + var(--space-2));
+  background:
+    linear-gradient(var(--tone-fill), var(--tone-fill)), var(--bg-primary);
+  box-shadow: var(--shadow-menu);
+  animation: commit-notice-in var(--motion-fast) var(--ease-standard);
+}
+
+@keyframes commit-notice-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .commit-chooser__notice {
+    animation: none;
+  }
 }
 
 .commit-chooser__filter {

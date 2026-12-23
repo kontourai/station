@@ -468,7 +468,10 @@ function refusalResponse(c: Context, refusal: CodingGitRefusal): Response {
       error: refusalMessage(refusal),
       code,
       ...('keys' in refusal ? { keys: refusal.keys } : {}),
-      ...('files' in refusal ? { files: refusal.files } : {}),
+      // `details` is what the client library hands a caller.
+      ...('files' in refusal
+        ? { files: refusal.files, details: { files: refusal.files } }
+        : {}),
     },
     status,
   );

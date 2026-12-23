@@ -276,7 +276,7 @@ describe('BranchToolbar', () => {
       },
     );
     view.rerender(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
-    expect(screen.getByRole('alert').textContent).toBe(
+    expect(screen.getByRole('alert').textContent).toContain(
       'Resolve and stage the conflicting files in Git, then commit again',
     );
     expect(screen.getByDisplayValue('merge')).toBe(input);
@@ -335,8 +335,10 @@ describe('BranchToolbar', () => {
 
   test('a commit that empties the tree hands focus to the branch chip, not <body>', () => {
     commitMutate.mockImplementation(
-      (_input: unknown, opts?: { onSuccess?: () => void }) =>
-        opts?.onSuccess?.(),
+      (
+        _input: unknown,
+        opts?: { onSuccess?: (result: { sha: string }) => void },
+      ) => opts?.onSuccess?.({ sha: 'committed' }),
     );
     const view = render(
       <BranchToolbar projectSlug="acme" workingDir="/repo" />,
