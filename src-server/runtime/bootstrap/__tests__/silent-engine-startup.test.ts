@@ -426,7 +426,15 @@ describe('what a silent engine may decide', () => {
   });
 
   test('a reload waits for a silent engine once, inside its own deadline', async () => {
-    const check = vi.fn(() => new Promise<Prerequisite[]>(() => undefined));
+    // It stops when told to, so only the reload itself can avoid asking again.
+    const check = vi.fn(
+      (options?: { signal?: AbortSignal }) =>
+        new Promise<Prerequisite[]>((_resolve, reject) =>
+          options?.signal?.addEventListener('abort', () =>
+            reject(options.signal?.reason),
+          ),
+        ),
+    );
     const { reload } = createRuntime({ adapters: [engine('claude', check)] });
 
     await within(reload());
