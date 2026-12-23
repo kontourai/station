@@ -50,7 +50,7 @@ export interface HomeWorkLanes {
  * Derives the Home lanes (needs you / running / idle / finished / snoozed /
  * settled) plus a position-stable order for the live lanes.
  *
- * `identityAliasRef`, `orderRef`, and `wokeAtRef` are
+ * `identityAliasRef`, `orderRef`, `seenRef` and `wokeAtRef` are
  * mutated during render rather than via `setState`. That is safe here
  * specifically because each update is a pure, idempotent function of this
  * render's `items`/`now`: with the same inputs it always converges to the
@@ -87,6 +87,8 @@ export function useHomeWorkLanes(
   }, [items, workFacts, now, namespace]);
   const identityAliasRef = useRef(new Map<string, string>());
   const orderRef = useRef<string[]>([]);
+  /** Every row this page has held, so one that returns is not a late load. */
+  const seenRef = useRef(new Set<string>());
   const wokeAtRef = useRef(new Map<string, number>());
   const prevSnoozedIdsRef = useRef(new Set<string>());
   /** Ids an explicit `wake` call is about to remove from the snoozed lane.
@@ -151,11 +153,12 @@ export function useHomeWorkLanes(
   // One order over the union of the live lanes, then filtered per lane: a
   // row keeps its place among its lane peers across status churn, and a
   // Running -> Idle transition does not re-enter it as "new" at the top.
-  orderRef.current = computeStableActiveOrder(orderRef.current, [
-    ...partition.needsYou,
-    ...partition.running,
-    ...open.idle,
-  ]);
+  orderRef.current = computeStableActiveOrder(
+    orderRef.current,
+    [...partition.needsYou, ...partition.running, ...open.idle],
+    seenRef.current,
+  );
+  for (const { stableId } of laneItems) seenRef.current.add(stableId);
   const needsYou = orderItemsByKeys(partition.needsYou, orderRef.current);
   const running = orderItemsByKeys(partition.running, orderRef.current);
   const idle = orderItemsByKeys(open.idle, orderRef.current);

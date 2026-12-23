@@ -213,7 +213,7 @@ describe('computeStableActiveOrder (AC1 ordering invariant)', () => {
     expect(order).toEqual(['a', 'c']);
 
     // If b later returns (e.g. woke from snooze) it re-enters as new, at top.
-    order = computeStableActiveOrder(order, [a, c, b]);
+    order = computeStableActiveOrder(order, [a, c, b], new Set(['b']));
     expect(order).toEqual(['b', 'a', 'c']);
   });
 });

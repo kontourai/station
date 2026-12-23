@@ -108,6 +108,52 @@ describe('useHomeWorkLanes', () => {
     expect(result.current.done).toBeUndefined();
   });
 
+  it('older work that loads last goes under a chat that is waiting, whichever read answers first', () => {
+    const approval = item({
+      id: 'approval',
+      lifecycleLabel: 'Needs attention',
+      updatedAt: NOW - 9 * 60_000,
+    });
+    const oldTask = item({
+      id: 'old-task',
+      kind: 'task',
+      lifecycleLabel: 'Needs attention',
+      updatedAt: NOW - 8 * 3_600_000,
+    });
+    for (const [first, second] of [
+      [approval, oldTask],
+      [oldTask, approval],
+    ]) {
+      const { result, rerender, unmount } = renderHook(
+        ({ items }: { items: HomeWorkItem[] }) => useHomeWorkLanes(items),
+        { initialProps: { items: [first] } },
+      );
+      rerender({ items: [first, second] });
+      expect(result.current.needsYou.map(({ id }) => id)).toEqual([
+        'approval',
+        'old-task',
+      ]);
+      unmount();
+    }
+  });
+
+  it('a chat that comes back goes to the top, however old it is', () => {
+    const newer = item({
+      id: 'newer',
+      lifecycleLabel: 'Ready',
+      updatedAt: NOW,
+    });
+    const older = item({
+      id: 'older',
+      lifecycleLabel: 'Ready',
+      updatedAt: NOW - 3_600_000,
+    });
+    const { result } = renderHook(() => useHomeWorkLanes([newer, older]));
+    act(() => dismissInboxItem(older));
+    act(() => restoreInboxItems([older]));
+    expect(result.current.idle.map(({ id }) => id)).toEqual(['older', 'newer']);
+  });
+
   it('AC1: status churn inside a live lane never reorders it', () => {
     // All three idle (Ready/Recent/Current are one lane); churning labels
     // and recency within it must not move a row.

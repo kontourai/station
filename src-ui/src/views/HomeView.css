@@ -178,6 +178,16 @@
 }
 /* Home's rows are the shared inbox row (components/inbox-row/InboxRow.css),
    set at the page's reading size rather than the dock's rail size. */
+/* Beside a chart and a figure that mark waiting work in amber, a row marks it
+   the same. Its glyph and words still tell it from a run that may be stuck,
+   which the shared row keeps amber for. */
+.home-view
+  :is(
+    .inbox-row__status[data-tone="attention"] .inbox-row__status-glyph,
+    .inbox-row__slim-status[data-tone="attention"]
+  ) {
+  color: var(--k-caution);
+}
 .home-view__task-list .inbox-row {
   --inbox-row-title-size: var(--st-prose);
   --inbox-row-text-size: var(--st-body);
@@ -374,6 +384,11 @@
   }
   .home-view__start .start-composer__destination {
     padding-block: var(--k-space-2);
+  }
+  /* The picker above names the model; repeated here it pushes the folder's
+     help off the line. */
+  .home-view__start .start-composer__model {
+    display: none;
   }
   /* First-run Home: the bar stacks into full-width, 44px rows: the project
      picker, the engine picker, then Start. */
