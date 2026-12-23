@@ -23,7 +23,12 @@ import {
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 type Account = { ref: string | null; label: string; authState: string };
-type Window = { id: string; label: string; usedPercent: number };
+type Window = {
+  scope?: 'account';
+  id: string;
+  label: string;
+  usedPercent: number;
+};
 
 const state: {
   models: unknown[] | undefined;
@@ -174,6 +179,7 @@ const ok = (windows: Window[]) => ({
 
 const week = (usedPercent: number): Window => ({
   id: 'weekly',
+  scope: 'account',
   label: 'Weekly limit',
   usedPercent,
 });
@@ -320,7 +326,13 @@ describe('Providers: subscriptions', () => {
     signedInClaude();
     state.usage['claude:personal'] = ok([
       week(20),
-      { id: 'five-hour', label: '5-hour limit', usedPercent: 90 },
+      {
+        id: 'five-hour',
+        scope: 'account',
+        label: '5-hour limit',
+        usedPercent: 90,
+      },
+      { id: 'seven_day_sonnet', label: 'Sonnet only', usedPercent: 100 },
     ]);
     state.usage['claude:work'] = ok([week(9)]);
     await renderPage();

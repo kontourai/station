@@ -22,8 +22,6 @@ type RunsOnFieldsProps = Pick<
   | 'setForm'
   | 'locked'
   | 'engineKind'
-  | 'onEngineKindChange'
-  | 'stationConnectionId'
   | 'appConfig'
   | 'isPlugin'
   | 'isLocked'
@@ -45,7 +43,7 @@ export function AgentRunsOnFields(props: RunsOnFieldsProps) {
   const modelSelectable = matrix.modelSelection.state !== 'unsupported';
   const displayName =
     connection?.name ?? engineDisplayLabel(matrix.engineId) ?? 'This engine';
-  const station = props.engineKind === 'model' && matrix.engineId === 'station';
+  const station = props.engineKind === 'model';
 
   return (
     <div className="content-stack">

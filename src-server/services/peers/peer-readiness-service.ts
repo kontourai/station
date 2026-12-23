@@ -255,12 +255,17 @@ export class PeerReadinessService {
     const version = handshake?.compatibility.serverVersion;
     if (!version || !/^\d+\.\d+\.\d+[a-zA-Z0-9.+-]{0,96}$/.test(version))
       return { ...answer, checkedAt };
-    const { portableExecutionOffers, delegationAttemptClaims } =
+    const { portableExecutionOffers, delegationAttemptClaims, machineLoad } =
       handshake?.capabilities ?? {};
     return {
       ...answer,
       checkedAt,
-      software: { version, portableExecutionOffers, delegationAttemptClaims },
+      software: {
+        version,
+        portableExecutionOffers,
+        delegationAttemptClaims,
+        machineLoad,
+      },
     };
   }
 }

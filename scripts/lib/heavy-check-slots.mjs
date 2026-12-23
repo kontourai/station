@@ -34,6 +34,20 @@
  * and joined another owner's lane, would wait on an owner waiting for its own
  * slot until one bounded wait failed.
  *
+ * ## A push keeps its place
+ *
+ * One pre-push hook runs several slotted checks. Each used to join the back of
+ * the queue, so on a busy host a push waited its full turn three times. The
+ * hook exports `STATION_HEAVY_CHECK_QUEUED_AT`, and every check of that push
+ * queues with that one arrival. The hook sets it `PUSH_HEAD_START_MS` before it
+ * started, so a push also goes ahead of checks that arrived in the last few
+ * minutes. A check that has waited longer than that stays ahead of every new
+ * push, so pushes cannot starve it.
+ *
+ * No slot is held between a push's checks, and a killed push leaves only a
+ * ticket whose dead pid the next reader removes. Worktrees on an older
+ * version sort the same ticket names, so both versions agree on the order.
+ *
  * Hosted CI (`GITHUB_ACTIONS=true`) takes no slot: each runner is a single
  * tenant, and a pool there would only serialize one job's own steps. `CI`
  * alone does not exempt a run, because local tools set it too.
@@ -53,6 +67,10 @@ export const HEAVY_CHECK_HELD_ENV = 'STATION_HEAVY_CHECK_SLOT_HELD';
 const COUNT_ENV = 'STATION_HEAVY_CHECK_SLOTS';
 const WAIT_ENV = 'STATION_HEAVY_CHECK_SLOT_WAIT_MS';
 const DIR_ENV = 'STATION_HEAVY_CHECK_SLOT_DIR';
+export const QUEUED_AT_ENV = 'STATION_HEAVY_CHECK_QUEUED_AT';
+export const PUSH_HEAD_START_MS = 10 * 60_000;
+/** An older arrival is a leaked variable, not a push still running. */
+const MAX_QUEUED_MS = 3 * 60 * 60_000;
 
 const HEAVY_CHECK_POOL = Object.freeze({
   tag: 'heavy-check-slots',
@@ -133,6 +151,21 @@ function resolveWaitMs(env) {
       `${WAIT_ENV}=${JSON.stringify(raw)} is not a non-negative integer (milliseconds)`,
     );
   return parsed;
+}
+
+/**
+ * The arrival a push's checks share, or undefined to queue from now. Anything
+ * but a recent past time is ignored: a bad value may cost a place, never a check.
+ *
+ * @param {NodeJS.ProcessEnv} env
+ */
+export function resolveArrival(env, now = Date.now()) {
+  const arrival = Number(env[QUEUED_AT_ENV] || Number.NaN);
+  return Number.isSafeInteger(arrival) &&
+    arrival <= now &&
+    arrival >= now - MAX_QUEUED_MS
+    ? arrival
+    : undefined;
 }
 
 /**
@@ -366,6 +399,7 @@ export async function acquireHeavyCheckSlot({
     waitMs: resolveWaitMs(env),
     pool: HEAVY_CHECK_POOL,
     fifo: true,
+    arrival: resolveArrival(env),
     log,
     ...liveness,
     ...seams,

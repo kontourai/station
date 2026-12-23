@@ -1,4 +1,5 @@
 import type { PeerStationReadiness } from '@kontourai/station-contracts/environment-security';
+import type { StationMachineFacts } from '@kontourai/station-contracts/system-status';
 import { useQuery } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import {
@@ -30,6 +31,8 @@ export interface PeerCredentialSummary {
    * never as not ready.
    */
   readiness?: PeerStationReadiness;
+  /** What the peer reported about its computer. Absent means unknown. */
+  machine?: StationMachineFacts;
 }
 
 /**

@@ -971,6 +971,8 @@ export interface AgentConfigurationMutationOptions<T> {
    * continue through the full runtime reload path.
    */
   resolveAgentSlug?: (result: T) => string;
+  /** A deferred delete is complete when the reloaded catalog omits the slug. */
+  expectedAgentPresence?: 'present' | 'absent';
   /**
    * Return after the durable write and reconcile the live runtime separately.
    * Agent CRUD uses this so a slow model/runtime rebuild cannot hold the save

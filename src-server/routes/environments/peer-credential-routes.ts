@@ -8,6 +8,7 @@ import {
   type PeerCredentialStore,
 } from '../../services/peers/peer-credential-store.js';
 import type { PeerEnrollmentService } from '../../services/peers/peer-enrollment-service.js';
+import type { PeerMachineFactsService } from '../../services/peers/peer-machine-facts-service.js';
 import type { PeerReadinessService } from '../../services/peers/peer-readiness-service.js';
 import {
   errorMessage,
@@ -73,6 +74,12 @@ export function createPeerCredentialRoutes(
    */
   readiness?: Pick<PeerReadinessService, 'snapshot'>,
   review?: PeerEnrollmentReview,
+  /**
+   * When provided, each listed peer carries `machine`: the stable facts that
+   * peer last reported about its computer. Absent until it has answered, and
+   * always for a peer too old to report them.
+   */
+  machineFacts?: Pick<PeerMachineFactsService, 'snapshot'>,
 ) {
   const app = new Hono();
 
@@ -220,13 +227,18 @@ export function createPeerCredentialRoutes(
       currentOperator(c.req.raw) && previewEnabled()
         ? store.list(true)
         : store.list();
-    if (!readiness) return c.json({ success: true, data: peers });
-    const observed = readiness.snapshot(peers);
+    const observed = readiness?.snapshot(peers);
+    const machines = machineFacts?.snapshot(peers);
     return c.json({
       success: true,
       data: peers.map((peer, index) => {
-        const known = observed[index];
-        return known ? { ...peer, readiness: known } : peer;
+        const known = observed?.[index];
+        const machine = machines?.[index];
+        return {
+          ...peer,
+          ...(known ? { readiness: known } : {}),
+          ...(machine ? { machine } : {}),
+        };
       }),
     });
   });

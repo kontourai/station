@@ -981,6 +981,13 @@ thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
 quoted text can no longer be relocated; a changed revision alone is separate.
 
+Most Agents get your comments but can't reply inside them. Review says so before
+you send, and the Agent answers in its chat, naming the comment by number. When
+its turn ends, the comment says it finished without replying there. Choose
+**Open chat** to go to that answer, then **Resolve** the comment yourself. An
+Agent that can reply in the comment also gets **Retry** if it finishes without
+doing so.
+
 With **Shared Task agents** also enabled, open a shared Task in a
 participating browser and choose **Ask agent**. Select a published answer
 and expand **Answer details** to check the requester, model and revision.
@@ -1252,6 +1259,11 @@ Turning a preview on affects everyone who uses this Station.
 **Read aloud** chooses who speaks replies. Each has its own **Off**. **Talk**
 says what a voice conversation needs. A saved service that is missing stays
 named as unavailable. Station does not redirect speech to another provider.
+
+Under **Dictation**, **Test microphone** checks that sound reaches this device
+and plays it back without sending it. **Test transcription** sends a short new
+recording to the service shown and displays the words it returns. Neither adds
+anything to a chat.
 
 To use **Local speech**, turn on the preview, press the composer microphone and
 choose the named Station in **Set up dictation**. The operator can download

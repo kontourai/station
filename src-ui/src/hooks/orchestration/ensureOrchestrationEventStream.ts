@@ -887,6 +887,11 @@ function connectOrchestrationEventStream(
   // the catch-up a reconnect fallback triggers.
   let hasReceivedSnapshot = basesWithSnapshot.has(apiBase);
   let receiving = false;
+  // The last frame was a snapshot that restarted this authority's session
+  // list read. That read began after the snapshot, so a caught-up marker right
+  // behind it has nothing newer to fetch: without this it saw the read in
+  // flight, owed another, and every fresh connect read the whole list twice.
+  let snapshotRestartedListRead = false;
   // Set by a failure; the next open owes general-event listeners a notice.
   let generalEventsMissed = false;
   // HTTP requests can stay healthy while the event endpoint sends only
@@ -943,6 +948,8 @@ function connectOrchestrationEventStream(
           (station && !station.isCurrent())
         )
           return;
+        // A snapshot from before the break says nothing about what was missed.
+        snapshotRestartedListRead = false;
         if (getStreamConnectionState(apiBase).disruptedSince !== undefined)
           watchRecovery();
         if (
@@ -970,6 +977,8 @@ function connectOrchestrationEventStream(
         if (raw.event !== 'station:general' || streamModes.get(apiBase))
           sharedOrchestrationStreamMessage(apiBase, raw);
         if (raw.event === 'station:general') return;
+        const listReadCurrent = snapshotRestartedListRead;
+        snapshotRestartedListRead = false;
         if (!receiving) {
           recordReplayConnection(apiBase, 'receiving');
           setStreamConnectionState(apiBase, 'receiving');
@@ -1065,7 +1074,7 @@ function connectOrchestrationEventStream(
             cursor.adopt(raw.id);
             appliedCursors.set(apiBase, raw.id!);
           }
-          requestSessionReadModelRefresh(apiBase);
+          if (!listReadCurrent) requestSessionReadModelRefresh(apiBase);
           cancelRecovery();
           setStreamConnectionState(apiBase, 'caught-up');
           recordReplayConnection(apiBase, 'caught-up');
@@ -1139,6 +1148,7 @@ function connectOrchestrationEventStream(
             void client.invalidateQueries({
               queryKey: ['orchestration-sessions', ...scope],
             });
+            snapshotRestartedListRead = currentAuthority !== undefined;
             void client.invalidateQueries({
               queryKey: ['conversation-inbox', ...scope],
             });

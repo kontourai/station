@@ -1,7 +1,6 @@
 import type { AgentEngineValidationFinding } from '@kontourai/station-contracts/agent-validation';
 import { InfoTip } from '../../components/InfoTip';
 import type { AgentEditorFormProps } from './types';
-import { buildSystemPromptPrompt } from './utils';
 
 const DELIVERY_TRAILER =
   "This content is saved with the agent and stays portable, but this engine won't deliver it. You can edit or remove it, or choose another engine.";
@@ -11,7 +10,7 @@ export function AgentEditorPromptTab({
   setForm,
   locked,
   validationErrors,
-  enrich,
+  draftInstructions,
   isEnriching,
   promptIsRequired,
   finding,
@@ -22,7 +21,7 @@ export function AgentEditorPromptTab({
   | 'setForm'
   | 'locked'
   | 'validationErrors'
-  | 'enrich'
+  | 'draftInstructions'
   | 'isEnriching'
   | 'promptIsRequired'
 > & {
@@ -54,12 +53,7 @@ export function AgentEditorPromptTab({
             className="editor-enrich-btn"
             disabled={isEnriching || !form.name || locked}
             aria-label="Draft it for me"
-            onClick={async () => {
-              const text = await enrich(buildSystemPromptPrompt(form));
-              if (text) {
-                setForm((current) => ({ ...current, prompt: text.trim() }));
-              }
-            }}
+            onClick={draftInstructions}
           >
             {isEnriching ? 'Generating…' : 'Draft it for me'}
           </button>

@@ -35,6 +35,7 @@ vi.mock('../platform/openExternalLink', () => ({
 }));
 
 import { setShowEstimatedCosts } from '../lib/cost-formatting';
+import { formatDateTime } from '../utils/relativeTime';
 import {
   EngineAccountCard,
   EngineActivity,
@@ -80,6 +81,10 @@ test.each([
     const accountKey = 'a'.repeat(64);
     const allowanceProvider = engine === 'claude' ? 'Anthropic' : 'OpenAI';
     const allowanceNotice = `Station reads this from an undocumented ${allowanceProvider} endpoint using this account's saved sign-in. It identifies as Station. The provider may change or block it.`;
+    const observedAt = new Date(Date.now() - 3600000).toISOString();
+    const reset = new Date(Date.now() + 3600000).toISOString();
+    const sourceThrough = '2026-10-01T00:05:00Z';
+    const providerThrough = '2026-09-30T21:45:00Z';
     let mixedCurrencies = false;
     let limitsReported = true;
     // The account Station's chats use: the card shows this one, and there is no
@@ -212,12 +217,13 @@ test.each([
                     ],
                   },
                   {
-                    fetchedAt: new Date(Date.now() - 3600000).toISOString(),
+                    fetchedAt: observedAt,
                     status: 'ok',
                     windows: [
                       {
                         id: 'five-hour',
                         label: '5 hour',
+                        resetsAt: engine === 'claude' ? reset : 'invalid',
                         usedPercent: u.searchParams.has('profileRef') ? 70 : 10,
                       },
                     ],
@@ -349,6 +355,17 @@ test.each([
                 {
                   stationId: 'test',
                   state: 'partial',
+                  observedThrough:
+                    engine === 'claude' ? sourceThrough : undefined,
+                  providers: [
+                    {
+                      provider: engine,
+                      state: 'partial',
+                      observedThrough:
+                        engine === 'claude' ? providerThrough : 'invalid',
+                      window: { from: '2026-09-25', to: '2026-10-01' },
+                    },
+                  ],
                   window: { from: '2026-09-25', to: '2026-10-01' },
                 },
               ],
@@ -461,6 +478,13 @@ test.each([
       expect((await screen.findByRole('table')).textContent).toContain('90%');
       expect(screen.getByRole('table').textContent).toContain('Not reported');
       expect(screen.getByRole('table').textContent).not.toContain('50%');
+      const row = within(screen.getByRole('table'))
+        .getByText('90%')
+        .closest('tr');
+      expect(row?.cells[0].textContent).toBe(formatDateTime(observedAt));
+      expect(row?.cells[2].textContent).toBe(
+        engine === 'claude' ? formatDateTime(reset) : 'Not reported',
+      );
       const limit = screen.getByRole('combobox', { name: 'Limit' });
       fireEvent.change(limit, {
         target: {
@@ -491,6 +515,18 @@ test.each([
       expect(screen.getByRole('table').textContent).not.toContain('90%');
       fireEvent.click(screen.getByText('Token breakdown & capture coverage'));
       expect(screen.getByText('40')).toBeTruthy();
+      for (const [name, timestamp] of [
+        ['Source observed through', sourceThrough],
+        ['Observed through', providerThrough],
+      ] as const) {
+        expect(screen.getByText(name).nextElementSibling?.textContent).toBe(
+          engine === 'claude' ? formatDateTime(timestamp) : 'Not reported',
+        );
+      }
+      expect(
+        screen.getByRole('img', { name: /from 2026-09-25 to 2026-10-01 UTC$/ }),
+      ).toBeTruthy();
+      expect(screen.getByText('UTC')).toBeTruthy();
       expect(screen.getAllByText('Not reported').length).toBeGreaterThan(0);
     } else
       await screen.findByText(

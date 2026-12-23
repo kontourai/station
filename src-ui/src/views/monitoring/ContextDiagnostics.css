@@ -1,0 +1,17 @@
+.context-diagnostics__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--k-space-4);
+}
+.context-diagnostics__facts dt {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.context-diagnostics__facts dd {
+  margin-block-start: var(--k-space-1);
+  overflow-wrap: anywhere;
+}
+.context-diagnostics__facts .context-diagnostics__figure {
+  font-size: var(--k-text-xl);
+  font-weight: 600;
+}

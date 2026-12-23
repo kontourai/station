@@ -523,29 +523,48 @@ function observeHolders(dir, slots, liveness) {
  * the fastest poller wins, so under sustained load one waiter can lose every
  * round until its bounded wait fails. With it, each waiter publishes a ticket
  * named for its arrival and only the earliest N live tickets may claim a slot.
- * A ticket whose waiter died is removed by whoever reads it.
+ * A ticket whose waiter died is removed by whoever reads it. A caller may name
+ * an earlier `arrival`; it moves the ticket only, never the bounded wait.
  */
-function enqueue(dir, record, startedAt) {
+function enqueue(dir, record, arrival) {
   const queueDir = join(dir, 'queue');
   mkdirSync(queueDir, { recursive: true, mode: 0o700 });
-  const name = `${String(startedAt).padStart(15, '0')}-${record.nonce}.json`;
+  const name = `${String(arrival).padStart(15, '0')}-${record.nonce}.json`;
   const path = join(queueDir, name);
   writePrivateFile(path, JSON.stringify(record));
   return { queueDir, name, path };
 }
 
-function waitersAhead(ticket, liveness) {
+function waitersAhead(
+  ticket,
+  liveness,
+  { ticketCache, limit = Infinity } = {},
+) {
+  const entries = readdirSync(ticket.queueDir).sort();
+  if (ticketCache && ticketCache.size > 0) {
+    const present = new Set(entries);
+    for (const cachedName of ticketCache.keys()) {
+      if (!present.has(cachedName)) ticketCache.delete(cachedName);
+    }
+  }
   let ahead = 0;
-  for (const name of readdirSync(ticket.queueDir).sort()) {
+  for (const name of entries) {
     if (name >= ticket.name) break;
     const path = join(ticket.queueDir, name);
-    const observed = readSlotRecord(path);
-    if (observed.missing) continue;
+    let observed = ticketCache?.get(name);
+    if (!observed) {
+      observed = readSlotRecord(path);
+      if (observed.missing) continue;
+      if (ticketCache && observed.record && !observed.busy && !observed.corrupt)
+        ticketCache.set(name, observed);
+    }
     if (!observed.busy && recordIsStale(observed, liveness)) {
+      ticketCache?.delete(name);
       unlinkQuietly(path);
       continue;
     }
     ahead += 1;
+    if (ahead >= limit) break;
   }
   return ahead;
 }
@@ -569,6 +588,7 @@ function waitersAhead(ticket, liveness) {
  *   log?: (message: string) => void,
  *   pool?: SlotPool,
  *   fifo?: boolean,
+ *   arrival?: number,
  * }} [options]
  * @returns {Promise<{ index: number, dir: string, slots: number, nonce?: string, reentrant: boolean, release: () => void }>}
  */
@@ -588,6 +608,7 @@ export async function acquireTypecheckSlot({
   log = (message) => process.stderr.write(`${message}\n`),
   pool = TYPECHECK_POOL,
   fifo = false,
+  arrival,
 } = {}) {
   if (env[pool.heldEnv]) {
     return { index: -1, dir, slots, reentrant: true, release: () => {} };
@@ -602,28 +623,44 @@ export async function acquireTypecheckSlot({
     cwd: process.cwd(),
   };
   const birthCache = new Map();
+  const ticketCache = new Map();
   const startedAt = now();
-  const ticket = fifo ? enqueue(dir, record, startedAt) : null;
+  const ticket = fifo ? enqueue(dir, record, arrival ?? startedAt) : null;
   let lastLogAt = null;
   try {
     for (;;) {
+      const tickNow = now();
       const liveness = {
-        now: now(),
+        now: tickNow,
         pidAlive,
         lookupBirth,
         birthCache,
         warn: log,
       };
       record.acquiredAt = liveness.now;
-      const ahead = ticket ? waitersAhead(ticket, liveness) : 0;
+      const needFullStatus =
+        lastLogAt === null ||
+        tickNow - lastLogAt >= PROGRESS_LOG_MS ||
+        tickNow - startedAt >= waitMs;
+      const ahead = ticket
+        ? waitersAhead(ticket, liveness, {
+            ticketCache,
+            limit: needFullStatus ? Infinity : slots,
+          })
+        : 0;
       // In arrival order, a waiter may claim only while fewer waiters are
       // ahead of it than there are free slots: otherwise a later, faster
-      // poller could take a slot an earlier waiter is owed.
-      const observed = ticket ? observeHolders(dir, slots, liveness) : null;
+      // poller could take a slot an earlier waiter is owed. When at least
+      // `slots` earlier live waiters are ahead on a non-status tick, this
+      // waiter cannot claim any slot yet, so skip reading slot lockfiles.
+      const observed =
+        ticket && (ahead < slots || needFullStatus)
+          ? observeHolders(dir, slots, liveness)
+          : null;
       const { index, holders } =
-        !observed || ahead < slots - observed.length
+        !ticket || (observed && ahead < slots - observed.length)
           ? scanSlots(dir, slots, record, liveness)
-          : { index: -1, holders: observed };
+          : { index: -1, holders: observed ?? [] };
       const seconds = Math.round((now() - startedAt) / 1000);
       const queued = ahead > 0 ? `; ${ahead} earlier waiter(s) queued` : '';
       if (index >= 0) {
@@ -642,19 +679,37 @@ export async function acquireTypecheckSlot({
         };
       }
       if (now() - startedAt >= waitMs) {
+        const finalHolders =
+          holders.length > 0 || !ticket
+            ? holders
+            : observeHolders(dir, slots, liveness);
+        const finalAhead =
+          !needFullStatus && ticket
+            ? waitersAhead(ticket, liveness, { ticketCache })
+            : ahead;
+        const finalQueued =
+          finalAhead > 0 ? `; ${finalAhead} earlier waiter(s) queued` : '';
         throw new Error(
-          `FAIL: waited ${seconds}s for a ${pool.noun}${forLabel(label)}; ${ahead > 0 ? `${holders.length}/${slots}` : `all ${slots} are`} held: ${describeHolders(holders)}${queued}. ` +
+          `FAIL: waited ${seconds}s for a ${pool.noun}${forLabel(label)}; ${finalAhead > 0 ? `${finalHolders.length}/${slots}` : `all ${slots} are`} held: ${describeHolders(finalHolders)}${finalQueued}. ` +
             `Slots live in ${dir} (${pool.dirEnv}); raise ${pool.waitEnv} to wait longer, or ${pool.countEnv} if the host has capacity to spare.`,
         );
       }
-      if (lastLogAt === null || now() - lastLogAt >= PROGRESS_LOG_MS) {
+      // Only a full-status tick counted every holder and waiter.
+      if (needFullStatus) {
         lastLogAt = now();
         log(
           `[${pool.tag}] waiting for a ${pool.noun}${forLabel(label)}: ${holders.length}/${slots} held by ${describeHolders(holders)}${queued}. ` +
             `Bounded by ${pool.countEnv}=${slots} across every worktree on this host.`,
         );
       }
-      await sleep(pollMs / 2 + Math.random() * pollMs);
+      const backoff =
+        ahead >= slots ? Math.min(4, 1 + Math.floor(ahead / slots)) : 1;
+      // A backed-off wait never runs far past the wait limit.
+      const effectivePollMs = Math.min(
+        pollMs * backoff,
+        Math.max(pollMs, waitMs - (now() - startedAt)),
+      );
+      await sleep(effectivePollMs / 2 + Math.random() * effectivePollMs);
     }
   } finally {
     if (ticket) unlinkQuietly(ticket.path);
