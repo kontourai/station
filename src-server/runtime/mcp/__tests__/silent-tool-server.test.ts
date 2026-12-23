@@ -388,6 +388,22 @@ describe('a tool server that has answered', () => {
     await expect(call.execute({})).resolves.toBeDefined();
   });
 
+  test('is connected again when asked to, and used until then', async () => {
+    const server = await toolServer();
+    const subject = station([at('server', server.endpoint)], { a: ['server'] });
+    await subject.load();
+    const connection = subject.published.get('server');
+
+    subject.connections.renew('server');
+    await expect(subject.tools.get('a')![0].execute({})).resolves.toBeDefined();
+    await subject.load();
+
+    expect(server.starts()).toBe(2);
+    expect(subject.published.get('server')).not.toBe(connection);
+    expect(connection!.isUsable!()).toBe(false);
+    expect(subject.toolsOf('a')).toEqual(['server_echo']);
+  });
+
   test('is connected again once it stops answering', async () => {
     const server = await toolServer();
     const subject = station([at('server', server.endpoint)], { a: ['server'] });

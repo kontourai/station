@@ -72,7 +72,10 @@ import type { EnvironmentSecurityService } from '../../services/ssh/environment-
 import { SshEnvironmentService } from '../../services/ssh/ssh-environment-service.js';
 import { NovaSonicProvider } from '../../voice/providers/nova-sonic.js';
 import { VoiceSessionService } from '../../voice/voice-session.js';
-import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
+import {
+  type ToolServerConnectionStatus,
+  toolServerConnectionsFor,
+} from '../mcp/tool-server-connections.js';
 import type { IAgentHooks } from '../types.js';
 import { createPersonalRuntimeRequestGuard } from './runtime-tenant-context.js';
 
@@ -256,7 +259,13 @@ export function createRuntimeServiceBundle(
 
   const secretBindingAdministration = new FileSecretBindingAdministration(
     context.projectHomeDir,
-    { logger: context.logger },
+    {
+      logger: context.logger,
+      onIntegrationValuesChanged: (integrationIds) => {
+        const connections = toolServerConnectionsFor(context.mcpCustody);
+        for (const id of integrationIds) connections.renew(id);
+      },
+    },
   );
   const secretBindingIntegrationAdministration =
     new SecretBindingIntegrationService(

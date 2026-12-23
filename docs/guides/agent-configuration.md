@@ -181,8 +181,10 @@ started with. After about a minute with no answer the
 keeps trying in the background, at most every five minutes. A server that
 refuses is reported at once and tried again when you save a setting or choose
 **Reconnect**. A connected server keeps its connection when settings are
-saved, unless it no longer answers or its own settings changed. A chat does
-not yet say which tools are missing.
+saved, unless it no longer answers, or its own settings or a secret bound to
+it changed. After updating the server's program, or a credential kept outside
+Station, choose **Reconnect**. A chat does not yet say which tools are
+missing.
 
 Station Control is provided by Station, never attached: in full to Station
 Assistant and explicitly designated coordinator sessions, and, with the

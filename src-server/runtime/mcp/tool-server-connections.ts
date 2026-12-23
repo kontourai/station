@@ -218,6 +218,18 @@ export class ToolServerConnections {
     await this.attempts.get(toolId)?.settled.catch(() => undefined);
   }
 
+  /**
+   * Connect again the next time the Agents are built: somebody asked to, or
+   * what the server was given at its start has changed. Agents in use keep the
+   * connection they have until then.
+   */
+  renew(toolId: string): void {
+    const attempt = this.attempts.get(toolId);
+    if (!attempt) return;
+    this.attempts.delete(toolId);
+    this.discard(attempt);
+  }
+
   /** Give up servers no Agent uses any more. */
   retain(toolIds: ReadonlySet<string>): void {
     for (const [toolId, attempt] of this.attempts) {
