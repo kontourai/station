@@ -358,7 +358,7 @@ describe('a device asking for access, at the top of the page', () => {
     ).toBeTruthy();
     expect(screen.queryByText(/Asks for Delegation/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-    expect(screen.queryByText('Limit access')).toBeNull();
+    expect(screen.queryByText('Change')).toBeNull();
   });
 
   it('offers only Deny where the viewer may refuse a request but not grant what it asks for', () => {

@@ -685,7 +685,11 @@ describe('a request that asks for an elevated grant', () => {
       '203.0.113.51',
     );
     expect(items).toEqual([
-      expect.objectContaining({ requestedScope: WITH_FULL_ACCESS }),
+      expect.objectContaining({
+        requestedScope: WITH_FULL_ACCESS,
+        unchosenScope:
+          'orchestration:read orchestration:operate terminal:operate',
+      }),
     ]);
 
     // Keeping full access is the operator's call, not the promoted device's.
@@ -778,7 +782,7 @@ describe('a request that asks for an elevated grant', () => {
     expect(kept.status).toBe(403);
   });
 
-  test('the operator keeps it, or unticks part of it, and never adds to it', async () => {
+  test('the operator keeps it only by naming it, may keep less, and never adds to it', async () => {
     const harness = await createHarness();
     const confirm = (requestId: string, body: unknown) =>
       harness.request(
@@ -787,8 +791,18 @@ describe('a request that asks for an elevated grant', () => {
       );
 
     const asked = await harness.deviceAccessRequest('Phone', WITH_FULL_ACCESS);
-    const keptAll = await confirm(asked.requestId, {
+    const unchosen = await confirm(asked.requestId, {
       matchNumber: asked.matchNumber,
+    });
+    expect(unchosen.status).toBe(200);
+    expect(await unchosen.json()).toMatchObject({
+      scope: 'orchestration:read orchestration:operate terminal:operate',
+    });
+
+    const named = await harness.deviceAccessRequest('Laptop', WITH_FULL_ACCESS);
+    const keptAll = await confirm(named.requestId, {
+      matchNumber: named.matchNumber,
+      scope: WITH_FULL_ACCESS,
     });
     expect(keptAll.status).toBe(200);
     expect(await keptAll.json()).toMatchObject({ scope: WITH_FULL_ACCESS });

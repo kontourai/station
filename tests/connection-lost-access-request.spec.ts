@@ -516,7 +516,7 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         await expect(
           approvingPage.getByRole('dialog', { name: 'Starting Station' }),
         ).toBeHidden();
-        await review.getByText('Limit access', { exact: true }).click();
+        await review.getByText('Change', { exact: true }).click();
         const terminal = review.getByRole('checkbox', { name: /^Terminal\b/ });
         await expect(terminal).toBeChecked();
         await terminal.uncheck();

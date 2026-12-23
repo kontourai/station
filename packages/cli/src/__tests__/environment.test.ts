@@ -402,7 +402,8 @@ describe('environment CLI commands', () => {
       }),
     );
 
-    // Without --scope, the device gets what it asked for: the number is the only approval field.
+    // Without --scope the elevated grant is left out, said, and sent in full,
+    // because an older Station grants a bodyless approval everything.
     const plain = makeAccessApi([pending], { ...pending, status: 'confirmed' });
     await runEnvironmentCommand(
       ['access', 'approve', 'request-scoped', '--number=731904', '--force'],
@@ -413,7 +414,13 @@ describe('environment CLI commands', () => {
     )!;
     expect(plainConfirm[2]).toHaveProperty(
       'body',
-      JSON.stringify({ matchNumber: '731904' }),
+      JSON.stringify({
+        scope: 'orchestration:read orchestration:operate terminal:operate',
+        matchNumber: '731904',
+      }),
+    );
+    expect(stdout).toHaveBeenCalledWith(
+      'Left out unless you name them with --scope: Skip approval prompts.',
     );
 
     // It only narrows: a scope the device did not ask for is refused before

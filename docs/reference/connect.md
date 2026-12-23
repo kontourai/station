@@ -578,8 +578,8 @@ overbroad account-bound access requests to Read-only as well.
 
 Every approval surface (the **Devices with access** inbox, **Needs attention**, and
 `station environment access approve --scope=<scope,…>`) lists what the request
-asks for, summarized ("asks for full device access"), and approves it as asked
-unless the approver narrows it under **Limit access** (or with `--scope`). In
+asks for, and approves it without the elevated extras unless the approver ticks
+them under **Change** (or names them with `--scope`). In
 **Needs attention** the request is a one-line card whose **Review** opens a
 dialog with that summary, Deny, and an approval action. Direct approvers type
 the six digits shown on the requesting device. An operator-session action
@@ -587,7 +587,8 @@ continues to entry and fresh confirmation on the passkey consent page. An
 account-binding-required request instead opens pairing management. Its attention
 item does not disclose the account identity. The confirm
 route takes the kept scope as `scope`, which must be a non-empty subset of the
-request; omitted, the device gets what it asked for. Requested extras are the
+request; omitted, the device gets what it asked for without the elevated
+extras, except those an operator put in the pairing code. Requested extras are the
 operator's to grant: an approval that keeps one needs the operator credential or
 the desktop's own local grant, never an `access:approve` device or the
 unauthenticated at-the-machine approval, which may still approve the rest with

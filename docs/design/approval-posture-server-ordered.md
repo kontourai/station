@@ -501,8 +501,8 @@ A session spawned before this change has nothing recorded.
   - The operator grants it once per device: when approving a pairing
     request that asked for it (the Station app asks for it; only the operator
     credential, the desktop's local grant, the host browser session or one of
-    the owner's own devices with owner-device standing may keep it, and **Limit access**
-    leaves it out), in the device access editor (**Paired devices** → the
+    the owner's own devices with owner-device standing may keep it, and it stays
+    off unless they tick it under **Change**), in the device access editor (**Paired devices** → the
     device → **Change access** → "Skip approval prompts"), or on the Station
     host with `station environment access scope <device> --add
     approval:full-access` (#1796).

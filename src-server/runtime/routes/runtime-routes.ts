@@ -458,6 +458,7 @@ import {
   pairingScopeIncludes,
   parsePairingScope,
   STATION_PROOF_PROTOCOL_VERSION,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import type { ConfinementPreflight } from '@kontourai/station-contracts/execution-confinement';
 import {
@@ -20833,7 +20834,8 @@ export function configureDevicePairingHostRoutes(
         pairing.isRelayEnrollmentRequest(requestId)
       )
         return c.json({ error: 'request_not_found' }, 404);
-      const scope = (body.scope as string | undefined) ?? pending.scope;
+      const scope =
+        (body.scope as string | undefined) ?? unchosenApprovalScope(pending);
       const requested = parsePairingScope(pending.scope);
       const kept = parsePairingScope(scope);
       if (
@@ -21091,6 +21093,8 @@ export function configureDevicePairingHostRoutes(
         if (requested?.kind === 'delegation' && isHostBrowser(c.req.raw)) {
           throw new DevicePairingError('approval_requires_operator');
         }
+        // Judged by what was asked for: leaving the extras out by default
+        // must not admit an approver this refused before.
         const kept = grantedScope ?? requested?.scope ?? '';
         if (
           isHostBrowser(c.req.raw) &&

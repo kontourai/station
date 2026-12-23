@@ -53,6 +53,7 @@ import {
   PAIRING_SCOPE_ORCHESTRATION_READ,
   PAIRING_SCOPE_TERMINAL_OPERATE,
   pairingScopeIncludes,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import { MANAGED_POLICY_REMOTE_CLIENTS_CODE } from '@kontourai/station-contracts/managed-policy';
 import type { NativePushRegistrationRequest } from '@kontourai/station-contracts/native-push';
@@ -1821,7 +1822,7 @@ export class DevicePairingService {
   /**
    * @param grant.scope What the approver keeps of the requested scope: a
    *   non-empty subset of it, for a device request only. Omitted, the device
-   *   gets what it asked for. Whatever is kept, a requested extra
+   *   gets {@link unchosenApprovalScope}. Whatever is kept, a requested extra
    *   ({@link DEVICE_REQUESTABLE_EXTRA_SCOPES}: full access, running
    *   commands) needs a credentialed approval; the route further limits that
    *   to the operator.
@@ -1894,7 +1895,13 @@ export class DevicePairingService {
     ) {
       throw new DevicePairingError('invalid_request');
     }
-    const finalScope = grantedScope ?? offer.scope;
+    const finalScope =
+      grantedScope ??
+      unchosenApprovalScope({
+        kind: offer.kind,
+        scope: offer.scope,
+        source: offer.request.source,
+      });
     if (
       offer.accountBrowserReadOnly &&
       (offer.scope !== PAIRING_SCOPE_ORCHESTRATION_READ ||
@@ -1903,9 +1910,11 @@ export class DevicePairingService {
     )
       throw new DevicePairingError('invalid_request');
     // Full access or running commands, asked for at pairing, is kept only by
-    // a credentialed approval, never by the unauthenticated floor.
+    // a credentialed approval, never by the unauthenticated floor. An approval
+    // that names no scope is judged by what was asked for, so leaving the
+    // extras out by default admits no approver it refused before.
     if (
-      deviceRequestedExtraScopes(finalScope).length > 0 &&
+      deviceRequestedExtraScopes(grantedScope ?? offer.scope).length > 0 &&
       approval.kind !== 'presented-credential' &&
       approval.kind !== 'operator-passkey'
     ) {

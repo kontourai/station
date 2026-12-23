@@ -5,6 +5,7 @@ import {
   PAIRING_SCOPES,
   type PairingScope,
   parsePairingScope,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import {
   formatMatchNumber,
@@ -26,14 +27,24 @@ export function requestedScopeTokens(scope: string): PairingScope[] {
   return PAIRING_SCOPES.filter((token) => tokens.has(token));
 }
 
-/** What an approval keeps before the approver limits it: all of the request. */
-export function defaultKeptScope(scope: string): Set<PairingScope> {
-  return new Set(requestedScopeTokens(scope));
+/**
+ * What an approval keeps before the approver changes it: the request without
+ * its elevated extras, unless the operator put them in the pairing code.
+ */
+export function defaultKeptScope(
+  scope: string,
+  source?: Parameters<typeof unchosenApprovalScope>[0]['source'],
+): Set<PairingScope> {
+  return new Set(
+    requestedScopeTokens(unchosenApprovalScope({ scope, source })),
+  );
 }
 
 /**
- * The scope to send with an approval: `undefined` when everything requested
- * is kept (the route's bodyless approval), otherwise the kept tokens.
+ * The scope to send with an approval. `undefined` (the route's bodyless
+ * approval) only when a request without extras is kept whole. Anything with an
+ * extra is said in full, kept or not: an older Station grants a bodyless
+ * approval everything that was asked for.
  */
 export function keptScopeForApproval(
   requestedScope: string,
@@ -41,7 +52,8 @@ export function keptScopeForApproval(
 ): string | undefined {
   const requested = requestedScopeTokens(requestedScope);
   const keptTokens = requested.filter((token) => kept.has(token));
-  return keptTokens.length === requested.length
+  return keptTokens.length === requested.length &&
+    !requested.some((token) => REQUESTABLE_EXTRAS.includes(token))
     ? undefined
     : keptTokens.join(' ');
 }
@@ -108,8 +120,8 @@ export function ShareMachineLoadChoice({
 
 /**
  * What a pending request asks for, said in one line, with the permissions in
- * a collapsed "Limit access" list. Approving keeps all of it unless the
- * approver unticks something there; at least one permission must stay.
+ * a collapsed list to change. The elevated ones start unticked; at least one
+ * permission must stay.
  */
 export function RequestedScopeChecklist({
   deviceName,
@@ -128,9 +140,8 @@ export function RequestedScopeChecklist({
 }) {
   const tokens = requestedScopeTokens(requestedScope);
   const limited = kept.size < tokens.length;
-  // Opened by the person, or already limited when shown; never closed under
-  // them because a tick changed whether it is limited.
-  const [open, setOpen] = useState(limited);
+  // Opened by the person; never closed under them by a tick.
+  const [open, setOpen] = useState(false);
   if (tokens.length === 0) return null;
   return (
     <div className="requested-access">
@@ -149,7 +160,7 @@ export function RequestedScopeChecklist({
           open={open}
           onToggle={(event) => setOpen(event.currentTarget.open)}
         >
-          <summary>Limit access</summary>
+          <summary>Change</summary>
           <fieldset
             className="requested-access__list"
             disabled={disabled}

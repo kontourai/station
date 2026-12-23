@@ -3179,9 +3179,9 @@ scope in place with **Devices with access** → the Device → **Change access**
 the Station host with `station environment access scope`; `access:manage` is
 never granted this way. A phone or browser that uses Station's **Request
 access** screen asks for full device access: Standard plus **Run commands**
-and **Skip approval prompts**. Whoever approves sees "asks for full device
-access" and enters the six digits from the device. **Limit access** lets them
-untick permissions before approving; only the operator (including one of the owner's own devices
+and **Skip approval prompts**. Whoever approves enters the six digits from the
+device. The two elevated permissions stay off unless somebody ticks them under
+**Change**, where any other permission can be unticked too; only the operator (including one of the owner's own devices
 with [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02))
 can approve the two elevated ones. In
 **Needs attention** the request is one line with **Review**, which opens the

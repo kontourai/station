@@ -682,6 +682,27 @@ export function deviceRequestedExtraScopes(scope: string): PairingScope[] {
 }
 
 /**
+ * What approving a request grants when the approver chose nothing: what it asks
+ * for without the elevated extras, which stay off until somebody ticks them.
+ * An operator who put one in a pairing code already did, so a coded request
+ * keeps its scope, and a delegation is always granted as asked. It decides
+ * only the grant, never who may approve the request.
+ */
+export function unchosenApprovalScope(request: {
+  kind?: 'device' | 'delegation';
+  scope: string;
+  source?: 'same-origin' | 'pairing-code' | 'tailnet';
+}): string {
+  if (request.kind === 'delegation' || request.source === 'pairing-code')
+    return request.scope;
+  const extras: readonly PairingScope[] = DEVICE_REQUESTABLE_EXTRA_SCOPES;
+  const kept = (parsePairingScope(request.scope) ?? []).filter(
+    (token) => !extras.includes(token),
+  );
+  return kept.length > 0 ? kept.join(' ') : request.scope;
+}
+
+/**
  * Parses an OAuth-style space-delimited scope string into its known,
  * deduplicated tokens. `null` for anything empty, oversized, containing an
  * unknown token, or containing a duplicate — every caller treats `null` as

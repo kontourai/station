@@ -2020,7 +2020,7 @@ describe('device pairing panels', () => {
     ]);
   });
 
-  test('says what a request asks for; Limit access narrows it, and Approve sends only what is kept', async () => {
+  test('says what a request asks for, leaves the elevated grant unticked, and Approve sends what is kept', async () => {
     const request = {
       requestId: 'request-trim',
       offerId: 'offer-trim',
@@ -2058,13 +2058,12 @@ describe('device pairing panels', () => {
     expect(
       screen.getByText('Read, Operate, Terminal, Skip approval prompts'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByText('Limit access'));
+    fireEvent.click(screen.getByText('Change'));
     const skipPrompts = screen.getByRole('checkbox', {
       name: /Skip approval prompts/,
     }) as HTMLInputElement;
-    // Approving keeps what was asked unless it is limited.
-    expect(skipPrompts.checked).toBe(true);
-    fireEvent.click(skipPrompts);
+    // Off until somebody ticks it.
+    expect(skipPrompts.checked).toBe(false);
     expect(screen.getByText('Read, Operate, Terminal')).toBeTruthy();
     enterMatchNumber();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
@@ -2115,11 +2114,15 @@ describe('device pairing panels', () => {
       />,
     );
     expect(await screen.findByText(/Casey phone asks for/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Change'));
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
+    );
     enterMatchNumber();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(
       await screen.findByText(
-        "Only this Station's operator can grant Skip approval prompts. Use Limit access to leave it out of “Casey phone”'s access, or run this on the Station: npx @kontourai/station-cli@nightly environment access approve request-kept. It asks for the number the device shows.",
+        "Only this Station's operator can grant Skip approval prompts. Untick it under Change, or run this on the Station: npx @kontourai/station-cli@nightly environment access approve request-kept --scope=orchestration:read,orchestration:operate,terminal:operate,approval:full-access. It asks for the number the device shows.",
       ),
     ).toBeTruthy();
   });
@@ -4604,7 +4607,7 @@ describe('explicit verified-person pairing consent', () => {
     fireEvent.click(
       await screen.findByRole('radio', { name: /Use Member’s Project access/ }),
     );
-    expect(screen.queryByText('Limit access')).toBeNull();
+    expect(screen.queryByText('Change')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText(/needs an owner passkey/)).toBeTruthy();
     expect(

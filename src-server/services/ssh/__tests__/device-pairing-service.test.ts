@@ -3448,6 +3448,30 @@ describe('confirmRequest approval guard (station#1490)', () => {
     ).toBe('orchestration:read orchestration:operate terminal:operate');
   });
 
+  test('an approval that names no scope leaves the elevated grants out, and one that names them keeps them', () => {
+    const { service } = harness();
+    const standard =
+      'orchestration:read orchestration:operate terminal:operate';
+    const asked = `${standard} coding:exec approval:full-access`;
+    const granted = (scope?: string) => {
+      const access = accessRequest(service, 'off-box', 'Casey phone', asked);
+      confirmMatching(
+        service,
+        access,
+        { kind: 'presented-credential' },
+        undefined,
+        scope ? { scope } : undefined,
+      );
+      return service.exchange({
+        offerId: access.offerId,
+        proof: access.proof,
+        requestId: access.requestId,
+      }).device.scope;
+    };
+    expect(granted()).toBe(standard);
+    expect(granted(asked)).toBe(asked);
+  });
+
   test('an approval keeps a non-empty part of the request, never more, and never trims a delegation', () => {
     const { service } = harness();
     const access = accessRequest(

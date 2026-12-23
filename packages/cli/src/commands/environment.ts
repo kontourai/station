@@ -27,13 +27,16 @@ import type {
 import {
   buildStationProofMessage,
   DEFAULT_PAIRING_SCOPE_PRESET,
+  deviceRequestedExtraScopes,
   MATCH_NUMBER_PATTERN,
+  PAIRING_SCOPE_DESCRIPTIONS,
   PAIRING_SCOPES,
   type PairingScope,
   PUBLIC_STATION_PROOF_PATH,
   pairingScopePresetString,
   parsePairingScope,
   STATION_PROOF_PROTOCOL_VERSION,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import {
   formatMatchNumber,
@@ -2511,24 +2514,43 @@ async function runLocalAccessCommand(
       '--personal-device is required only when a request presents an account-binding choice.',
     );
   }
-  // `--scope` keeps only part of what the device asked for, as the approval
-  // surfaces' Limit access list does. It can only narrow the request;
-  // without it the device gets what it asked for.
+  // `--scope` names what to keep of what the device asked for, as Change does
+  // on the approval screens. Without it the elevated extras are left out, and
+  // that is sent in full: an older Station would otherwise grant them.
+  const unchosen =
+    action === 'approve' && selected.scope && !bindAccount
+      ? unchosenApprovalScope({
+          scope: selected.scope,
+          source: selected.source,
+        })
+      : undefined;
   const keptScope =
     action === 'approve' && parsed.flags.scope !== undefined
       ? approvalKeptScope(selected, parsed.flags.scope, bindAccount)
-      : undefined;
+      : unchosen === selected.scope
+        ? undefined
+        : unchosen;
+  const leftOut =
+    parsed.flags.scope === undefined && keptScope !== undefined
+      ? deviceRequestedExtraScopes(selected.scope ?? '')
+      : [];
   const asksFor = keptScope ?? selected.scope;
   const deviceLabel = `“${terminalSafeText(selected.deviceName)}”`;
   const force = parsed.flags.force === true;
   const write = dependencies.stdout ?? console.log;
+  if (leftOut.length > 0)
+    write(
+      `Left out unless you name them with --scope: ${leftOut
+        .map((token) => PAIRING_SCOPE_DESCRIPTIONS[token].label)
+        .join(', ')}.`,
+    );
   if (action === 'approve' && !matchNumber) {
     if (!dependencies.isInteractive)
       throw new Error(
         `Approving needs the number shown on ${accessRequestLabel(selected)}. Run this in a terminal to be asked for it, or pass --number=<six digits> with --force in a script. Nothing was changed.`,
       );
     write(
-      `${accessRequestLabel(selected)} asks for ${terminalSafeText(asksFor ?? 'device access')} on ${describeResolvedTargetForHuman(resolved)}.`,
+      `${accessRequestLabel(selected)} would get ${terminalSafeText(asksFor ?? 'device access')} on ${describeResolvedTargetForHuman(resolved)}.`,
     );
     const read = dependencies.readNumber ?? readTerminalAnswer;
     for (;;) {

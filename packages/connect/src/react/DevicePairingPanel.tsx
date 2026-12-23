@@ -1983,7 +1983,7 @@ export function approvalRefusalRemedy(input: {
     : '';
   const command = `${input.operatorCli} environment access approve ${input.requestId}${scopeFlag}${input.extraFlag ?? ''}`;
   return input.keptElevated.length > 0
-    ? `Only this Station's operator can grant ${input.keptElevated.join(' or ')}. Use Limit access to leave ${input.keptElevated.length > 1 ? 'them' : 'it'} out of “${input.deviceName}”'s access, or run this on the Station: ${command}. It asks for the number the device shows.`
+    ? `Only this Station's operator can grant ${input.keptElevated.join(' or ')}. Untick ${input.keptElevated.length > 1 ? 'them' : 'it'} under Change, or run this on the Station: ${command}. It asks for the number the device shows.`
     : `Approving “${input.deviceName}” needs a trusted Station session. Run this on the Station: ${command}. It asks for the number the device shows.`;
 }
 
@@ -2294,7 +2294,7 @@ export function HostDevicePairingPanel({
   const [clientChannel, setClientChannel] =
     useState<Exclude<PairingDeepLinkChannel, 'dev'>>(initialClientChannel);
   // Per pending device request: what the approver keeps of what it asked
-  // for. Absent means everything it asked for.
+  // for. Absent means what an approval grants when nothing is chosen.
   const [keptScopes, setKeptScopes] = useState<
     ReadonlyMap<string, ReadonlySet<PairingScope>>
   >(new Map());
@@ -2303,7 +2303,8 @@ export function HostDevicePairingPanel({
     new Set(),
   );
   const keptScopeOf = (request: DevicePairingRequest) =>
-    keptScopes.get(request.requestId) ?? defaultKeptScope(request.scope);
+    keptScopes.get(request.requestId) ??
+    defaultKeptScope(request.scope, request.source);
   const [requestActionIds, setRequestActionIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );

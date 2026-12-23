@@ -2948,6 +2948,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
         deviceName: 'Test Phone',
         // What it asks for, so the review dialog can show and limit it.
         requestedScope: 'orchestration:read',
+        unchosenScope: 'orchestration:read',
         requestKind: 'device',
         viewerCanDecide: true,
         viewerCanApprove: true,
