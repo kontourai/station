@@ -144,8 +144,8 @@ force, so turning the preview off never signs invited people out.
   `<STATION_HOME>/config/account-sharing.json` and asks the
   [process supervisor](../design/process-supervisor.md) to hand off to a new
   generation. A staged choice is not eligible for boot until the handoff
-  starts draining. Open requests drain and clients reconnect. Agent turns still
-  running when the drain ends are interrupted, as in any restart. A Station started
+  starts draining. Open requests drain and clients reconnect. Running agent
+  turns stop, as in any restart, and the review says so. A Station started
   without the supervisor (`STATION_DIRECT_LAUNCH=1`, `--watch`, the desktop
   sidecar) refuses the change instead of applying half of it.
   When the active choice already matches an armed pending choice, Settings

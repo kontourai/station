@@ -381,7 +381,7 @@ export function createAccountSharingRoutes(
         title: choice.enabled
           ? 'Turn on Project sharing?'
           : 'Turn off Project sharing?',
-        // A handoff ends agent turns still running at its drain deadline.
+        // The outgoing generation aborts running agent turns as it shuts down.
         summary:
           'Station will restart to apply this setting. Chats and automations running now will stop.',
         items: choice.enabled
