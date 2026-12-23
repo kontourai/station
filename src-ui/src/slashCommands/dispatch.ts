@@ -6,8 +6,6 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { useActiveChatActions } from '../contexts/ActiveChatsContext';
 import type { useAgents } from '../contexts/AgentsContext';
 import type { ChatUIState } from '../contexts/active-chats-state';
-import { activeChatsStore } from '../contexts/active-chats-store';
-import { withoutSentLine } from '../hooks/composer-outgoing';
 import type { BindingStatus } from '../utils/execution';
 import { findMatchingSkillCommand } from '../utils/skill-command-catalog';
 import {
@@ -46,6 +44,8 @@ interface DispatchDependencies {
   chatState: ChatUIState;
   agents: ReturnType<typeof useAgents>;
   updateChat: ReturnType<typeof useActiveChatActions>['updateChat'];
+  /** Takes the command's line out of the composer, and nothing typed since. */
+  takeLine: () => void;
   addEphemeralMessage: ReturnType<
     typeof useActiveChatActions
   >['addEphemeralMessage'];
@@ -64,6 +64,7 @@ export async function dispatchSlashCommand(
     apiBase,
     chatState,
     agents,
+    takeLine,
     updateChat,
     addEphemeralMessage: addNotice,
     queryClient,
@@ -79,13 +80,7 @@ export async function dispatchSlashCommand(
   // A command that runs takes its line out of the composer. One that does
   // not run leaves the line where it is, so the person can correct it.
   const cleanup = () => {
-    // Only its own line: more may have been typed while it was loading.
-    updateChat(sessionId, {
-      input: withoutSentLine(
-        activeChatsStore.getSnapshot()[sessionId]?.input ?? '',
-        command,
-      ),
-    });
+    takeLine();
     context.autocomplete.closeAll();
   };
   const keepLine = () => context.autocomplete.closeAll();

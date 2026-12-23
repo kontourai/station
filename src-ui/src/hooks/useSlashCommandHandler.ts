@@ -59,6 +59,7 @@ export function useSlashCommandHandler() {
           apiBase,
           chatState,
           agents,
+          takeLine,
           updateChat,
           addEphemeralMessage,
           queryClient,
