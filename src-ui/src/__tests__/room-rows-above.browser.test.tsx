@@ -179,8 +179,8 @@ test.each(SIZES)(
       };
       await setRows(page, { offline: true, update: true, station: STATION });
       await expectWhole('three rows', true);
-      // Long enough to wrap at this width.
-      const wraps = size === PHONE ? 2 : 6;
+      // Enough lines at this width to outgrow the row's 44px button.
+      const wraps = size === PHONE ? 2 : 12;
       await setRows(page, { station: `${STATION} `.repeat(wraps).trim() });
       await expectWhole('a longer sentence', true);
       await act(page, 'text', 1.5);
