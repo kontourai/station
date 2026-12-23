@@ -829,6 +829,15 @@
   overflow-x: auto;
 }
 
+/* A finger swipes the row; a scrollbar under the chips is only a grey bar
+   across the composer (Android draws one). The cut chip at the edge shows
+   there is more. A mouse keeps its scrollbar. */
+@media (pointer: coarse) {
+  .composer-mentions {
+    scrollbar-width: none;
+  }
+}
+
 .chat-input .composer-mentions__chip {
   display: inline-flex;
   align-items: center;

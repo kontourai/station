@@ -705,3 +705,66 @@ for (const theme of ['dark', 'light'] as const)
       await browser.close();
     }
   });
+
+// Home with no project: no workspace choice, and the folder is a help "i"
+// right after the model's name. The name wraps in its own box rather than
+// sending the "i" to a line of its own (seen at 1080px-wide Android: "Runs on
+// …  Uses Default (recommended)" then a lone "i").
+const helpFixture = fixture
+  .replace(
+    "project={{status: 'ready', label: 'Station', isGlobal: false, folder: 'Runs in kontourai/station'}}",
+    "project={{status: 'ready', label: 'No project', isGlobal: true, folder: 'Chats without a project run in your home folder.', folderIsHelp: true}}",
+  )
+  .replace('workspace={{mode, onChange: setMode}}', '')
+  .replace(
+    "useState({model: 'zai-coding-plan/GLM-5.4', marked: false})",
+    "useState({model: 'Default (recommended)', marked: false})",
+  );
+
+test('the folder\'s "i" stays on the model\'s line at phone widths', async () => {
+  expect(helpFixture).toContain('folderIsHelp: true');
+  expect(helpFixture).not.toContain('workspace={{mode');
+  const { browser, page, errors } = await scrollBrowserFixture(helpFixture);
+  try {
+    for (const width of [320, 360, 390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.getByRole('button', { name: 'Dictate message' }).waitFor();
+      await settled(page);
+      const row = await page.evaluate(() => {
+        const location = document.querySelector('.start-composer__location')!;
+        const box = (selector: string) => {
+          const found = location.querySelector(selector);
+          if (!found) return null;
+          const rect = found.getBoundingClientRect();
+          return {
+            top: rect.top,
+            bottom: rect.bottom,
+            left: rect.left,
+            right: rect.right,
+          };
+        };
+        return {
+          model: box('.start-composer__model'),
+          tip: box('.info-tip'),
+          station: box('.start-composer__station'),
+        };
+      });
+      const at = `${width}px`;
+      expect(row.tip, at).not.toBeNull();
+      await page.screenshot({ path: `${OUT}/${width}-folder-help.png` });
+      if (!row.model) continue; // Wide enough that the bar shows the name.
+      // The "i" shares a line with the name: their boxes overlap vertically.
+      expect(row.tip!.top, at).toBeLessThan(row.model.bottom);
+      expect(row.tip!.bottom, at).toBeGreaterThan(row.model.top);
+      // And it follows the name, not the row's far edge.
+      expect(row.tip!.left - row.model.right, at).toBeLessThan(24);
+    }
+    // At least one width names the model on the line, or the test proves nothing.
+    await page.setViewportSize({ width: 360, height: 844 });
+    await settled(page);
+    expect(await page.locator('.start-composer__model').count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
