@@ -9183,6 +9183,22 @@ containing the Station home. Available space excludes blocks reserved from the
 Station process. A slow or failed probe omits the field. The response includes
 no directory name or per-Project quota.
 
+`data.resources.load` says how the machine is coping. Each of `cpu`, `memory`
+and `storage` has a `level`: `fine`, `elevated` or `severe`. A level rises
+when work waits or space is short. A busy CPU with nothing waiting is `fine`.
+`memory.availableBytes` is what the system can still hand out, so it is
+higher than `memory.freeBytes`, most of all on a Mac. `storage` appears only
+for the Station owner. A resource that could not be read is absent. Hosted
+deployments and older hosts omit `load`. Nothing uses these readings to
+decide where work runs.
+
+A connected Station cannot read `GET /api/system/resource-posture`. It reads
+`GET /api/system/machine-load`, which returns the same `load` object with all
+three resources while the owner shares it with that connection. Otherwise the
+answer is 403 `machine_load_not_shared`. The public handshake advertises
+support as `capabilities.machineLoad`. It never says whether anything is
+shared.
+
 `data.workloads` reports workload enforcement state, configured budgets, active
 scopes, recent outcomes and available slice measurements. A recent outcome's
 `result` is `oom-kill-in-scope` when the kernel killed any process in the
@@ -10907,6 +10923,7 @@ exact method/path pairs:
 - `GET /api/pairing/devices`
 - `POST /api/pairing/devices/:deviceId/scope` with `{ scope: string[], expectedScope?: string, resetFullAccess?: boolean }`
 - `POST /api/pairing/devices/:deviceId/name` with `{ name: string }`: renames a live device. The name is 1 to 64 characters with no control or invisible formatting characters; a name another live device or open request holds is 409 `device_name_taken`. It changes the label only, never access or connections. An operator session confirms it with a passkey (a 202 `step_up_required` answer; nothing changes until the passkey check commits it), as it does a scope change. A caller admitted only by an explicit `access:devices` grant, the host browser session or an owner device may rename an ordinary device record and nothing else: never a delegation, the operator's own credentials (the host-issued browser or the desktop's local grant) or its own record (403).
+- `POST /api/pairing/devices/:deviceId/machine-load` with `{ shared: boolean }`: sets whether one connected Station may read how this machine is coping. Only the Station owner can change it, from the host or one of their own devices, and only for a live incoming delegation. An operator session confirms it with a passkey. The device list reports the setting as `sharesMachineLoad`, with `viewerCanShareLoad` as a display hint. Existing connections start with it off.
 - `DELETE /api/pairing/devices/:deviceId`
 - `DELETE /api/pairing/devices/:deviceId/record` (already revoked only)
 
@@ -11363,6 +11380,19 @@ The check can join one in progress. A busy sender returns 429 with
 A disabled preview returns 404 with `feature_preview_disabled`. Reachability
 does not grant execution permission.
 
+With the same preview, permission and query,
+`GET /api/environments/peers/machine-load` asks a saved peer how its machine
+is coping. The sending Station checks the peer's identity first, then presents
+its saved credential. `data.state` is `shared` (with `load`), `not-shared`,
+`unsupported` for a peer that cannot report it, or `unavailable`. A shared
+reading is reused for five seconds. Agents are refused.
+
+When an owner approves an incoming delegation,
+`POST /api/pairing/requests/:requestId/confirm` accepts
+`shareMachineLoad: true` beside `matchNumber`. Send it only for a request that
+carries `offersLoadSharing`. Older Stations refuse the field. Without it the
+connection shares no load.
+
 ## Linked conversation history
 
 The personal [history routes](../../src-server/routes/system/linked-conversation-history.ts)
@@ -11443,6 +11473,7 @@ Each of these requests with a live operator session returns
 
 - `POST /api/pairing/devices/:deviceId/scope`
 - `POST /api/pairing/devices/:deviceId/name`
+- `POST /api/pairing/devices/:deviceId/machine-load`
 - `POST /api/pairing/requests/:requestId/account-consent`
 - `DELETE /api/pairing/devices/:deviceId`
 - `DELETE /api/pairing/devices/:deviceId/record`

@@ -129,6 +129,7 @@ import {
   MatchNumberField,
   RequestedScopeChecklist,
   requestedScopeTokens,
+  ShareMachineLoadChoice,
 } from './RequestedAccess';
 import { SegmentedCodeField } from './SegmentedCodeField';
 
@@ -2282,6 +2283,10 @@ export function HostDevicePairingPanel({
   const [keptScopes, setKeptScopes] = useState<
     ReadonlyMap<string, ReadonlySet<PairingScope>>
   >(new Map());
+  /** Connecting Stations the approver chose not to share this machine's load with. */
+  const [keepsLoadPrivate, setKeepsLoadPrivate] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const keptScopeOf = (request: DevicePairingRequest) =>
     keptScopes.get(request.requestId) ?? defaultKeptScope(request.scope);
   const [requestActionIds, setRequestActionIds] = useState<ReadonlySet<string>>(
@@ -2565,6 +2570,11 @@ export function HostDevicePairingPanel({
             : {}),
         ...(scope !== undefined ? { scope } : {}),
         ...(typed !== undefined ? { matchNumber: typed } : {}),
+        ...(typed !== undefined &&
+        request.offersLoadSharing &&
+        !keepsLoadPrivate.has(request.requestId)
+          ? { shareMachineLoad: true }
+          : {}),
       };
       const response = await authenticatedFetch(
         `/api/pairing/requests/${request.requestId}${
@@ -3368,10 +3378,27 @@ export function HostDevicePairingPanel({
                   />
                 ))}
               {request.kind === 'delegation' ? (
-                <span style={{ color: 'var(--text-secondary, #999)' }}>
-                  Lets this Station send work here. Project resource consent is
-                  separate.
-                </span>
+                <>
+                  <span style={{ color: 'var(--text-secondary, #999)' }}>
+                    Lets this Station send work here. Project resource consent
+                    is separate.
+                  </span>
+                  {request.offersLoadSharing && (
+                    <ShareMachineLoadChoice
+                      deviceName={request.deviceName}
+                      checked={!keepsLoadPrivate.has(request.requestId)}
+                      disabled={requestActionIds.has(request.requestId)}
+                      onChange={(share) =>
+                        setKeepsLoadPrivate((current) => {
+                          const next = new Set(current);
+                          if (share) next.delete(request.requestId);
+                          else next.add(request.requestId);
+                          return next;
+                        })
+                      }
+                    />
+                  )}
+                </>
               ) : (
                 <RequestedScopeChecklist
                   deviceName={request.deviceName}
