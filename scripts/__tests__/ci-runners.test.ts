@@ -30,6 +30,15 @@ function evaluate(expression: string, setting?: string, event = 'push') {
   );
 }
 
+/** One workflow's jobs with the switch as written, not resolved. */
+function writtenJobs(name: string): Record<string, any> {
+  const workflow = readWorkflowDocuments({ asWritten: true }).find(
+    ({ file }) => file === `.github/workflows/${name}`,
+  );
+  if (!workflow) throw new Error(`Missing workflow ${name}`);
+  return (workflow.document as { jobs: Record<string, any> }).jobs;
+}
+
 describe('CI runner switch', () => {
   it.each(Object.entries(REVIEWED_RUNNERS))(
     'runs %s on GitHub unless a provider is named',
@@ -64,9 +73,9 @@ describe('CI runner switch', () => {
   });
 
   it('keeps Windows pull request checks on GitHub and its queue job on the provider', () => {
-    const expression = readWorkflowDocuments({ asWritten: true }).find(
-      ({ file }) => file === '.github/workflows/windows-pr-verification.yml',
-    )?.document.jobs['windows-pr-portable']['runs-on'];
+    const expression = writtenJobs('windows-pr-verification.yml')[
+      'windows-pr-portable'
+    ]['runs-on'];
     expect(expression).toBe(
       runnerSwitch('windows-latest', { mergeQueueOnly: true }),
     );
@@ -105,9 +114,7 @@ describe('CI runner switch', () => {
   });
 
   it('frees pull requests from the shared slots only on a paid provider', () => {
-    const jobs = readWorkflowDocuments({ asWritten: true }).find(
-      ({ file }) => file === '.github/workflows/ci.yml',
-    )?.document.jobs;
+    const jobs = writtenJobs('ci.yml');
     const group = (
       id: string,
       setting: string | undefined,
