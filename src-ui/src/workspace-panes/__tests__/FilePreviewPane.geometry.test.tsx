@@ -291,7 +291,7 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
       const context = await browser.newContext();
       try {
         const page = await context.newPage();
-        const cut = async (path: string, width: number) => {
+        const measureName = async (path: string, width: number) => {
           await page.setContent(
             `<style>${css}</style><div style="width:${width}px">${paneMarkup(path)}</div>`,
           );
@@ -300,21 +300,34 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
             .evaluate((name) => {
               const text = document.createRange();
               text.selectNodeContents(name);
-              return (
-                text.getBoundingClientRect().width -
-                name.getBoundingClientRect().width
+              const needs = text.getBoundingClientRect().width;
+              const margin = Number.parseFloat(
+                getComputedStyle(name).marginInlineStart,
               );
+              return {
+                cut: needs - name.getBoundingClientRect().width,
+                // How much of the name no layout of this bar could show. The
+                // host's fallback font decides it, so it is measured.
+                tooLong: Math.max(
+                  0,
+                  needs +
+                    margin -
+                    name.parentElement!.getBoundingClientRect().width,
+                ),
+              };
             });
         };
         // Part of a pixel is enough to end the name in an ellipsis.
-        for (let width = 360; width <= 520; width += 10)
-          expect(
-            await cut('src/api/bookings.test.ts', width),
-            `${width}px`,
-          ).toBeLessThan(0.02);
+        for (let width = 360; width <= 520; width += 10) {
+          const name = await measureName('src/api/bookings.test.ts', width);
+          expect(name.cut, `${width}px`).toBeLessThan(name.tooLong + 0.02);
+        }
+        // Wide enough for the name in any fallback font: nothing is cut.
         expect(
-          await cut(`src/${'a-long-name-'.repeat(8)}.ts`, 390),
-        ).toBeGreaterThan(1);
+          (await measureName('src/api/bookings.test.ts', 520)).tooLong,
+        ).toBe(0);
+        const long = `src/${'a-long-name-'.repeat(8)}.ts`;
+        expect((await measureName(long, 390)).cut).toBeGreaterThan(1);
       } finally {
         await context.close();
       }
