@@ -677,7 +677,11 @@ function keepDamagedBackup(backupDir: string, keptDir: string): string {
   const target = join(keptDir, nextKeptName(keptDir, 'damaged'));
   try {
     copyAcrossVolumes(backupDir, target, () => true);
-    return target;
+    if (!isWholeBackup(target)) return target;
+    // Only reading it had failed, for a moment.
+    const earlier = join(keptDir, KEPT_EARLIER_COPY);
+    renameSync(target, earlier);
+    return earlier;
   } catch {
     return setBackupAside(backupDir);
   }

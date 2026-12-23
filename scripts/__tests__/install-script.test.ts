@@ -1320,6 +1320,13 @@ describe('one-line Station installer', {
     expect(refused.result.stderr).toContain('--include-kept-data');
     expect(existsSync(kept)).toBe(true);
     expect(existsSync(refused.installRoot)).toBe(true);
+    // And those that stayed with the install go with it.
+    const aside = join(refused.installRoot, 'runtime/kept-update-backups/id');
+    mkdirSync(aside, { recursive: true });
+    const plain = runInstaller(root, fixture, ['uninstall']);
+    expect(plain.result.status).not.toBe(0);
+    expect(plain.result.stderr).toContain('add --include-kept-data');
+    expect(existsSync(aside)).toBe(true);
     const purged = runInstaller(root, fixture, [
       'uninstall',
       '--purge-data',

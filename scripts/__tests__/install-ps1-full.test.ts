@@ -1126,6 +1126,21 @@ describe('install.ps1 installer core: uninstall (#2675 W2)', () => {
     expect(existsSync(f.home)).toBe(false);
   });
 
+  it('keeps a backup that stayed with the install unless it is named', () => {
+    const f = installed();
+    const kept = join(f.installRoot, 'runtime', 'kept-update-backups', 'id');
+    mkdirSync(kept, { recursive: true });
+    const refused = core(f, {}, ['uninstall']);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain('add -IncludeKeptData');
+    expect(existsSync(kept)).toBe(true);
+    expect(existsSync(join(f.installRoot, 'current'))).toBe(true);
+    const removed = core(f, {}, ['uninstall', '-IncludeKeptData']);
+    expect(removed.status, removed.stderr).toBe(0);
+    expect(existsSync(f.installRoot)).toBe(false);
+    expect(existsSync(f.home)).toBe(true);
+  });
+
   it('refuses a launcher it does not own, and removes nothing', () => {
     const f = installed();
     writeFileSync(f.launcher, '@echo off\r\n');

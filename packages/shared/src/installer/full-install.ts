@@ -1205,26 +1205,31 @@ export async function uninstallArchive(
   args: string[],
 ): Promise<number> {
   const { env, io } = context;
-  const [option, include, extra] = args;
-  const includeKept =
-    include === '-IncludeKeptData' || include === '--include-kept-data';
-  if (extra !== undefined || (include !== undefined && !includeKept))
-    fail(`unexpected argument: ${extra ?? include}`);
-  if (
-    option !== undefined &&
-    option !== '-PurgeData' &&
-    option !== '--purge-data'
-  )
-    fail(`unknown uninstall option: ${option}`);
-  const purge = option !== undefined;
+  let purge = false;
+  let includeKept = false;
+  for (const option of args) {
+    if (option === '-PurgeData' || option === '--purge-data') purge = true;
+    else if (option === '-IncludeKeptData' || option === '--include-kept-data')
+      includeKept = true;
+    else fail(`unknown uninstall option: ${option}`);
+  }
   const { requested, ring } = readChannel(env);
   const paths = resolvePaths(env, requested, ring);
   const present = (path: string) => existsSync(path) || isLink(path);
   // Copies of the data from before or during an update that failed.
+  const holdsAny = (directory: string) =>
+    existsSync(directory) && readdirSync(directory).length > 0;
   const kept = join(paths.stationHome, 'service', 'kept-data');
-  if (purge && !includeKept && existsSync(kept) && readdirSync(kept).length > 0)
+  if (purge && !includeKept && holdsAny(kept))
     fail(
       `${kept} holds copies of your data kept after a failed update, and -PurgeData would delete them too. To delete them as well, add -IncludeKeptData. Nothing was removed`,
+    );
+  // Those that could not be kept with the data (`setBackupAside` in
+  // station-home-update-restore.ts). They go with the install.
+  const keptBackups = join(paths.installRoot, 'runtime', 'kept-update-backups');
+  if (!includeKept && holdsAny(keptBackups))
+    fail(
+      `${keptBackups} holds copies of your data from before a failed update, and uninstalling would delete them. Move them somewhere else first, or add -IncludeKeptData to delete them too. Nothing was removed`,
     );
   let trustProblem: string | null = null;
 

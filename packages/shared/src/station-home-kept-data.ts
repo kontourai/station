@@ -211,6 +211,11 @@ export function nextKeptName(
   return `${kind}-${next}`;
 }
 
+/** In the install's `runtime`: backups that could not go to the home's disk. */
+export function backupsKeptAsideRoot(installRoot: string): string {
+  return join(installRoot, 'runtime', 'kept-update-backups');
+}
+
 // --- for a person ------------------------------------------------------------
 
 /** One kept copy: `earlier`, `replaced-<n>` or `damaged-<n>`. */
@@ -277,6 +282,25 @@ export function listKeptHomeData(homeDir: string): KeptHomeData[] {
   return readdirSync(root)
     .sort()
     .flatMap((id) => keptData(root, id) ?? []);
+}
+
+/** Backups that stayed with the install (`setBackupAside`). */
+export function listBackupsKeptAside(
+  installRoot: string,
+): { path: string; bytes: number }[] {
+  const root = backupsKeptAsideRoot(installRoot);
+  if (!existsSync(root)) return [];
+  return readdirSync(root)
+    .sort()
+    .map((name) => {
+      const path = join(root, name);
+      try {
+        return { path, bytes: measure(path).bytes };
+      } catch {
+        // It may be here because it could not be read.
+        return { path, bytes: 0 };
+      }
+    });
 }
 
 /**

@@ -1227,15 +1227,27 @@ fail_with_rollback() {
 
 uninstall_station() {
   purge_data=false
-  if [ "${1:-}" = "--purge-data" ]; then
-    purge_data=true
+  include_kept_data=false
+  for uninstall_option in "${1:-}" "${2:-}"; do
+    case "$uninstall_option" in
+      '') ;;
+      --purge-data) purge_data=true ;;
+      --include-kept-data) include_kept_data=true ;;
+      *) fail "unknown uninstall option: $uninstall_option" ;;
+    esac
+  done
+  if [ "$include_kept_data" = false ]; then
     # Copies of the data from before or during an update that failed.
     kept_data="$station_home/service/kept-data"
-    if [ "${2:-}" != "--include-kept-data" ] && [ -d "$kept_data" ] && [ -n "$(ls -A "$kept_data")" ]; then
+    if [ "$purge_data" = true ] && [ -d "$kept_data" ] && [ -n "$(ls -A "$kept_data")" ]; then
       fail "$kept_data holds copies of your data kept after a failed update, and --purge-data would delete them too. To delete them as well, run: uninstall --purge-data --include-kept-data. Nothing was removed"
     fi
-  elif [ -n "${1:-}" ]; then
-    fail "unknown uninstall option: $1"
+    # Those that could not be kept with the data (setBackupAside in
+    # station-home-update-restore.ts). They go with the install.
+    kept_backups="$install_root/runtime/kept-update-backups"
+    if [ -d "$kept_backups" ] && [ -n "$(ls -A "$kept_backups")" ]; then
+      fail "$kept_backups holds copies of your data from before a failed update, and uninstalling would delete them. Move them somewhere else first, or add --include-kept-data to delete them too. Nothing was removed"
+    fi
   fi
 
   if [ -e "$install_root" ] || [ -L "$install_root" ]; then
@@ -1282,7 +1294,7 @@ case "${1:-install}" in
     uninstall_station "${1:-}" "${2:-}"
     exit 0
     ;;
-  *) fail "usage: install.sh [install|uninstall [--purge-data [--include-kept-data]]]" ;;
+  *) fail "usage: install.sh [install|uninstall [--purge-data] [--include-kept-data]]" ;;
 esac
 
 public_manifest_url="${STATION_INSTALL_PUBLIC_MANIFEST_URL:-}"

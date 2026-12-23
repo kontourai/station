@@ -48,7 +48,7 @@ export function describeUpdateChoiceProblem(
     case 'no-room':
       return `the disk with your Station data is too full. Free at least ${describeBytesToFree(missingBytes)}, then try again`;
     case 'earlier-unreadable':
-      return 'the earlier copy cannot be read';
+      return 'the earlier copy cannot be read. This may be temporary: check the disk it is on and its permissions, then try again before you choose the current data';
     case 'current-too-new':
       return "the update changed the data's format, and this version of Station cannot read it";
     case 'current-incomplete':

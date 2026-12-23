@@ -533,6 +533,20 @@ describe('a launcher that starts again while its update is unfinished', () => {
 });
 
 describe('station service recover', () => {
+  it('lists a backup that stayed with the install in service status', async () => {
+    const { install } = await gaveUp();
+    const aside = join(
+      install.installRoot,
+      'runtime',
+      'kept-update-backups',
+      'id',
+    );
+    mkdirSync(aside, { recursive: true });
+    writeFileSync(join(aside, 'x'), '12345');
+    const kept = readServiceRecovery(install.home, install.installRoot).kept;
+    expect(kept.join('\n')).toContain(`5 bytes in ${aside}`);
+  });
+
   it('shows both copies and changes nothing until told which to use', async () => {
     const { install, launcher } = await gaveUp();
     workInOlderApp(install);

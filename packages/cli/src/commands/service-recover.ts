@@ -5,6 +5,7 @@
  */
 import {
   type KeptHomeData,
+  listBackupsKeptAside,
   listKeptHomeData,
   removeKeptHomeData,
 } from '@kontourai/station-shared/station-home-kept-data';
@@ -88,14 +89,26 @@ function describeKeptHomeData(
 }
 
 /** For `service status`: how to settle the home, and its kept copies. */
-export function readServiceRecovery(homeDir: string): {
+export function readServiceRecovery(
+  homeDir: string,
+  installRoot?: string,
+): {
   advice: string | null;
   kept: string[];
 } {
   const hold = readStationHomeUpdateHold(homeDir);
   return {
     advice: hold && describeStationHomeUpdateRecovery(hold),
-    kept: describeKeptHomeData(listKeptHomeData(homeDir), hold !== null),
+    kept: [
+      ...describeKeptHomeData(listKeptHomeData(homeDir), hold !== null),
+      ...(installRoot ? listBackupsKeptAside(installRoot) : []).flatMap(
+        ({ path, bytes }) => [
+          `${bytes > 0 ? describeBytes(bytes) : 'a copy that cannot be read'} in ${path}`,
+          '- the data from before an update, on the disk of the install',
+          'when you no longer need it, delete that folder',
+        ],
+      ),
+    ],
   };
 }
 

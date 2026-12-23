@@ -250,14 +250,29 @@ fn confirm(app: AppHandle, resource_dir: PathBuf, home: PathBuf, offer: Offer, c
         ))
         .show(move |confirmed| {
             if confirmed {
-                settle(app, resource_dir, home, offer.id, choice);
+                settle(app, resource_dir, home, offer, choice);
             } else {
                 ask(app, resource_dir, home, None);
             }
         });
 }
 
-fn settle(app: AppHandle, resource_dir: PathBuf, home: PathBuf, id: String, choice: Choice) {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SettledChoice {
+    kept_copy: Option<String>,
+}
+
+/// Where the other copy is, when that is not where the dialog said.
+fn kept_elsewhere(output: &[u8], kept_dir: &str) -> Option<String> {
+    serde_json::from_slice::<SettledChoice>(output)
+        .ok()?
+        .kept_copy
+        .filter(|path| !std::path::Path::new(path).starts_with(kept_dir))
+}
+
+fn settle(app: AppHandle, resource_dir: PathBuf, home: PathBuf, offer: Offer, choice: Choice) {
+    let Offer { id, kept_dir, .. } = offer;
     tauri::async_runtime::spawn_blocking(move || {
         let settled = invoke_registry_bridge(
             &resource_dir,
@@ -266,7 +281,19 @@ fn settle(app: AppHandle, resource_dir: PathBuf, home: PathBuf, id: String, choi
         );
         match settled {
             // A fresh start finds the home settled, and its service if it runs.
-            Ok(_) => app.restart(),
+            Ok(output) => match kept_elsewhere(&output, &kept_dir) {
+                None => app.restart(),
+                Some(path) => app
+                    .clone()
+                    .dialog()
+                    .message(format!(
+                        "Station uses your current data. The copy from before the update couldn't be kept with it. It is in:\n{path}"
+                    ))
+                    .title("One copy is kept somewhere else")
+                    .kind(MessageDialogKind::Warning)
+                    .buttons(MessageDialogButtons::OkCustom("Open Station".into()))
+                    .show(move |_| app.restart()),
+            },
             Err(error) => {
                 log::error!("the {} data could not be used: {error:?}", choice.wire());
                 ask(
@@ -345,6 +372,24 @@ mod tests {
             Ok(None)
         ));
         assert!(parse_offer(br#"{"ok":true}"#).is_err());
+    }
+
+    #[test]
+    fn a_copy_that_is_not_where_the_dialog_said_is_shown() {
+        let kept = "/home/service/kept-data/id";
+        for (reply, expected) in [
+            (
+                r#"{"ok":true,"keptCopy":"/home/service/kept-data/id/earlier"}"#,
+                None,
+            ),
+            (r#"{"ok":true,"keptCopy":null}"#, None),
+            (
+                r#"{"ok":true,"keptCopy":"/install/runtime/kept-update-backups/id"}"#,
+                Some("/install/runtime/kept-update-backups/id"),
+            ),
+        ] {
+            assert_eq!(kept_elsewhere(reply.as_bytes(), kept).as_deref(), expected);
+        }
     }
 
     /// 11 seconds: past the ordinary limit of the bridge.

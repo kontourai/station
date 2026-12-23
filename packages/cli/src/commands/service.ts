@@ -2199,7 +2199,7 @@ export async function runServiceCommand(
       ? readServiceUpdateProgress(unitManifest.installRoot)
       : null,
     staleManifest,
-    readServiceRecovery(lifecycle.baseDir),
+    readServiceRecovery(lifecycle.baseDir, unitManifest?.installRoot),
   );
   if (action === 'start' || action === 'stop') {
     if (observed.supervisor.error !== null) {

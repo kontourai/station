@@ -3289,13 +3289,16 @@ Station never deletes a kept copy itself. Copies are in
 `earlier` is the data from before an update whose current data was chosen,
 `replaced-<n>` what a restore replaced and `damaged-<n>` a copy that failed its
 check. A backup that is on another disk and cannot be copied from there stays
-with the install, in `runtime/kept-update-backups/`; the command says so. `service status` lists them with their place and size. The server's card
-in **Updates** shows what they take up in all, and where. They move with the
-home, but `station home backup` does not include them. Deleting one shows its date and
-size beside those of the data Station uses now, needs `--confirm`, and is
-refused while a choice is open. `clean` deletes them with the home, and
+with the install, in `runtime/kept-update-backups/`; the command and the
+desktop app say so. `service status` lists all of them with their place and
+size. The server's card in **Updates** shows what those in the home take up,
+and where. They move with the home, but `station home backup` does not include
+them. Deleting one shows its date and size beside those of the data Station
+uses now, needs `--confirm`, and is refused while a choice is open. `clean` deletes them with the home, and
 `uninstall --purge-data` refuses while there are any unless you add
-`--include-kept-data` (`-IncludeKeptData` on Windows).
+`--include-kept-data` (`-IncludeKeptData` on Windows). Every `uninstall`
+refuses in the same way while a backup is kept with the install, because it
+would go with it.
 
 Until a choice is made, `service start`, `service install`, `service uninstall`,
 `clean`, `home reset` and `home restore` refuse, and so does **Start installed
