@@ -955,10 +955,9 @@ const COMPOSITION_EDGES = Object.freeze([
  * #2176: suites whose subject is a whole source tree, read by walking it.
  * No impact edge can honestly select them — the edge would be every file
  * under the tree, and a supplemental test on every path is noise in the
- * selection — so they run as their own pull-request job instead
- * (`npm run test:repo-scans`, the `repo-scans` job in ci.yml). Before that
- * they ran only in the merge queue's full corpus, where a violation cost a
- * queue candidate (#2553).
+ * selection — so they run as their own job instead (`npm run
+ * test:repo-scans`, the `repo-scans` job in ci.yml), on same-repository pull
+ * requests and in the merge queue, where `Merge-queue regression` requires it.
  *
  * The ONE list: the runner, the CI job and the classification pin in
  * `path-read-pin-boundary.test.ts` all read it. That pin requires every suite
@@ -994,11 +993,8 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/classify-ci-change.scan.test.ts',
   // Its iOS coverage tests walk src-ui and every package the UI bundle can
   // import, so a new import that no iOS build covers shows red in the
-  // repo-scans job on the same-repository pull request that adds it. That job
-  // is not required, the source-verification verdict leaves it out, fork pull
-  // requests skip it and the merge queue does not run this suite, so the red
-  // does not block landing; post-landing full qualification is what would
-  // stop it. No import edge connects those sources to the test.
+  // repo-scans job on the pull request that adds it and blocks it in the merge
+  // queue. No import edge connects those sources to the test.
   'scripts/__tests__/classify-ci-change.test.ts',
   'scripts/__tests__/content-integrity-gate.scan.test.ts',
   // Scans source trees for coordinator product names outside their copy owner.
@@ -1011,6 +1007,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/docs-snippets.test.ts',
   'scripts/__tests__/first-release-design.test.ts',
   'scripts/__tests__/dogfood-evidence-retention.test.ts',
+  // Checks that the UI's import graph reaches every declared screen entry. A
+  // new import form in any UI file can break it (#6734).
+  'scripts/__tests__/gallery-screen-coverage.test.ts',
   'scripts/__tests__/gate-scope.test.ts',
   'scripts/__tests__/ios-agent-activity-assets.test.ts',
   'scripts/__tests__/learning-media.test.ts',
@@ -1052,6 +1051,8 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/services/devices/__tests__/device-host-resolver.test.ts',
   'src-server/services/infra/__tests__/resource-posture.test.ts',
   'src-server/services/notifications/__tests__/notification-service.scan.test.ts',
+  // Greps src-server for provider engine starts outside the reviewed list (#6819).
+  'src-server/services/orchestration/__tests__/engine-start-seam.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-service.scan.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-source-invariants.test.ts',
   'src-server/services/plugins/__tests__/reserved-plugin-identities.test.ts',

@@ -7,6 +7,7 @@ import {
 import {
   BLACKSMITH_CHECKOUT_ACTION,
   blacksmithPolicyFindings,
+  PAID_PULL_REQUEST_SLOTS,
   REVIEWED_RUNNERS,
   resolveReviewedRunners,
   runnerSwitch,
@@ -78,6 +79,67 @@ describe('CI runner switch', () => {
     expect(runners(switched)).not.toMatch(
       /blacksmith|depot|STATION_CI_RUNNERS/,
     );
+  });
+
+  it('frees pull requests from the shared slots only on a paid provider', () => {
+    const jobs = readWorkflowDocuments({ asWritten: true }).find(
+      ({ file }) => file === '.github/workflows/ci.yml',
+    )?.document.jobs;
+    const group = (
+      id: string,
+      setting: string | undefined,
+      { run = 1, event = 'pull_request_target', bot = false } = {},
+    ) =>
+      new Function(
+        'vars',
+        'github',
+        'matrix',
+        'format',
+        'endsWith',
+        `return ${jobs[id].concurrency.group.replace(/^\$\{\{|\}\}$/g, '')};`,
+      )(
+        { STATION_CI_RUNNERS: setting },
+        {
+          event_name: event,
+          run_id: run,
+          repository: 'kontourai/station',
+          ref: 'ref',
+          sha: 'sha',
+          event: {
+            pull_request: {
+              number: 4940,
+              user: { login: bot ? 'station-automation[bot]' : 'octocat' },
+              head: {
+                sha: 'head',
+                ref: bot ? 'changeset-release/main' : 'feature',
+                repo: { full_name: 'kontourai/station' },
+              },
+              base: { sha: 'base' },
+            },
+          },
+        },
+        { shard: 1 },
+        (pattern: string, ...values: unknown[]) =>
+          pattern.replace(/\{(\d+)\}/g, (_match, index) =>
+            String(values[Number(index)] ?? ''),
+          ),
+        (value: unknown, suffix: string) => String(value).endsWith(suffix),
+      );
+    expect(Object.keys(PAID_PULL_REQUEST_SLOTS)).toEqual([
+      'fast-checks-statics',
+      'fast-checks-shard',
+    ]);
+    for (const id of Object.keys(PAID_PULL_REQUEST_SLOTS)) {
+      for (const paid of ['depot', 'blacksmith']) {
+        expect(group(id, paid)).toMatch(/^ci-pr-paid-/);
+        expect(group(id, paid, { run: 2 })).not.toBe(group(id, paid));
+        expect(group(id, paid, { bot: true })).toBe('ci-pr-release-bot');
+        expect(group(id, paid, { event: 'merge_group' })).toMatch(/^ci-fast-/);
+      }
+      // Pull requests stay on GitHub here, so its pool still needs the slots.
+      for (const setting of [undefined, 'github', 'depot-queue'])
+        expect(group(id, setting)).toMatch(/^ci-pr-(shards|statics)-even$/);
+    }
   });
 
   it('keeps a bare, unlisted or reworded provider image refused', () => {

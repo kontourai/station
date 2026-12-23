@@ -856,8 +856,9 @@ separate identities.
 ### Investigate repeated CI failures
 
 When several unrelated PRs fail the same source scan, compare the offending
-file on the PR head and current main. The advisory `Repository source scans`
-job reads the PR head. Reproduce the named test on the composed candidate
+file on the PR head and current main. On a PR the `Repository source scans`
+job reads the PR head and is advisory; the merge queue runs it on the queued
+candidate and requires it. Reproduce the named test on the composed candidate
 in an isolated worktree. If main already contains the fix and the composed
 test passes, avoid pushing a main-only refresh that restarts every PR check.
 Keep genuine regressions and required failures blocking.
@@ -1348,14 +1349,14 @@ On merge groups alone, a failed shard stops its matrix siblings.
 The shards and statics check the public jobs API with
 `scripts/check-queue-failure.mjs` before setup and again before their main
 work. Statics also checks before browser smoke. A completed failure of first paint, the
-diff, the plan or statics on this run, attempt and commit stops the job
+source scans, the diff, the plan or statics on this run, attempt and commit stops the job
 with an error. Inspect that original failure first. An unavailable result
 continues verification. A stopped job cannot supply a passing receipt.
 Only shards that started upload receipts. Any missing required receipt
 still fails verification. Independent workflows keep their own verdicts.
 
-On a merge group, `Merge-queue regression` checks the diff, integration plan
-and aggregate, then uses the trusted queue base to publish source status on
+On a merge group, `Merge-queue regression` checks the diff, integration plan,
+source scans and aggregate, then uses the trusted queue base to publish source status on
 the same runner. The separate workflow-run reconciler can recover a missed
 publication after the run ends; it does not run when a merge group starts, because
 it shares that job's lock and could hold a finished merge while waiting for a
@@ -1371,7 +1372,10 @@ producer is skipped. Ambiguous metadata remains non-passing. Missing or incomple
 source proof remains pending; failed or cancelled source proof remains non-passing. The required-context
 rollout is described in [releasing](releasing.md#qualification-cadence-and-evidence-reuse).
 
-PR source computation has repository-wide FIFO ceilings: at most three statics
+While PR checks run on GitHub's runners, PR source computation has
+repository-wide FIFO ceilings (a
+[paid provider](private-runner-partition.md#choosing-who-runs-ci) has none; each
+run there has its own groups): at most three statics
 jobs and five affected-test shard jobs run across all PRs. Statics use three
 buckets by the PR number's last digit (0, 2, 4 and 6 `even`; 1, 3 and 5 `odd`;
 7, 8 and 9 `third`), so every run of one PR waits in the same bucket. Shards use five shared buckets: the PR number's
@@ -3428,7 +3432,8 @@ changing fleet labels or adding a capacity-leased workflow.
 
 The `PR: CI` workflow owns the legacy required context
 `Merge-queue regression` for ruleset compatibility. It checks the combined
-candidate diff (`git diff --check`) and the incident-owner integration pause.
+candidate diff (`git diff --check`), the repository source scans and the
+incident-owner integration pause.
 `ci:fast` runs the same whitespace check on a pull request through
 [`diff-whitespace-gate.mjs`](../../scripts/diff-whitespace-gate.mjs), judging
 only the lines the change adds since `STATION_CI_FAST_BASE`, so whitespace
@@ -4181,7 +4186,8 @@ six overruns had more than 40 process-heavy files a shard, and none of the 895
 at 40 or fewer overran. That plan now takes six shards; on that sample the term
 adds 92 legs to 4,153, where a 300-file large-plan target would add 584 and
 still leave one overrunning plan at 49 process-heavy files a shard.
-Every shard of an ordinary PR still takes one of the five shared PR slots, and
+On GitHub's runners every shard of an ordinary PR still takes one of the five
+shared PR slots, and
 one run has at most four shard legs in flight (`max-parallel: 4`) on every
 event, so a larger plan runs in waves: sixteen legs are four waves, each a
 twenty-minute budget plus setup. Four waves are estimated to fit the merge

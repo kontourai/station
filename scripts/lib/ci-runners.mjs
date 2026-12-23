@@ -71,9 +71,31 @@ export function runnerSwitch(githubImage, { small = false } = {}) {
   return `\${{ ${usesProvider('depot')} && '${depot}' || ${usesProvider('blacksmith')} && '${blacksmith}' || '${githubImage}' }}`;
 }
 
+/**
+ * The shared pull request slots in ci.yml are sized for GitHub's pool of
+ * twenty runners. A provider has no such pool, so there each run gets its own
+ * group and waits for no other pull request. The release-bot slot comes first
+ * and stays, because that pull request is pushed again on every landing.
+ */
+const paidPullRequestSlot = (group) =>
+  `(vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && ${group} ||`;
+export const PAID_PULL_REQUEST_SLOTS = Object.freeze({
+  'fast-checks-statics': paidPullRequestSlot(
+    "format('ci-pr-paid-statics-{0}', github.run_id)",
+  ),
+  'fast-checks-shard': paidPullRequestSlot(
+    "format('ci-pr-paid-shard-{0}-{1}', github.run_id, matrix.shard)",
+  ),
+});
+
 /** Workflow source as it runs with STATION_CI_RUNNERS set to `github`. */
 export function resolveReviewedRunners(source) {
   let resolved = source;
+  for (const slot of Object.values(PAID_PULL_REQUEST_SLOTS))
+    resolved = resolved.replace(
+      new RegExp(`${slot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`),
+      '',
+    );
   for (const image of Object.keys(REVIEWED_RUNNERS)) {
     resolved = resolved.replaceAll(runnerSwitch(image), image);
     if (image.startsWith('ubuntu-'))

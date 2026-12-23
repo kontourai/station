@@ -110,6 +110,16 @@ export function resolveActionlint(run = execFileSync) {
 }
 
 /**
+ * actionlint runs whichever `shellcheck` is on PATH, so a Homebrew upgrade
+ * could fail this gate on unchanged workflows. CI keeps its image's version;
+ * everywhere else the shell checks are off and the result does not depend on
+ * the machine.
+ */
+export function actionlintArguments(files, env = process.env) {
+  return env.GITHUB_ACTIONS === 'true' ? files : ['-shellcheck=', ...files];
+}
+
+/**
  * Parse actionlint's default output into `{file, rule, message}` records.
  * Format: `path:line:col: message [rule]`
  */
@@ -381,8 +391,8 @@ const FORK_SMOKE_JOB = Object.freeze({
 const SAME_REPOSITORY_FAST_CHECKS_CONDITION = `\${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}`;
 const FORK_SMOKE_CONDITION = `\${{ always() && !cancelled() && needs.${ACTIONLINT_ARTIFACT_JOB}.result == 'success' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository }}`;
 // #2176: the whole-tree source scans run for same-repository pull requests
-// only. A fork candidate never reaches it (fork-smoke owns forks).
-const REPO_SCANS_CONDITION = `\${{ github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name == github.repository }}`;
+// and merge groups. A fork candidate never reaches it (fork-smoke owns forks).
+const REPO_SCANS_CONDITION = `\${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name == github.repository) }}`;
 const PULL_REQUEST_TARGET = 'pull_request_target';
 const MERGE_GROUP = 'merge_group';
 const MERGE_GROUP_TYPES = ['checks_requested'];
@@ -1000,7 +1010,7 @@ function isExactMergeQueueRegressionAggregate(file, jobId, job) {
     jobId === MERGE_QUEUE_REGRESSION_AGGREGATE_JOB &&
     matchesPolicyDigest(
       job,
-      '2e71e43cb06915143f18bcbcd89889d4e91a483f7a37c4ce98e045140ea2714a',
+      '2b7234a1b68aa00da7c397291428faac7b428adfb859d6588fbb13fe4cba96ea',
     )
   );
 }
@@ -2259,9 +2269,10 @@ function isPinnedPnpmSetup(step) {
 /**
  * #2176: `repo-scans` runs the candidate's own tests, as fast-checks does,
  * so what it may do is pinned here rather than trusted: the exact
- * same-repository guard, read-only contents, exactly one checkout — the
- * pinned action, fetching exactly the pull request's head from its own
- * repository with no credentials left behind — the pinned setup actions,
+ * same-repository or merge-group guard, read-only contents, exactly one
+ * checkout — the pinned action, fetching exactly the pull request's head from
+ * its own repository, or the queued candidate, with no credentials left
+ * behind — the pinned setup actions,
  * exactly two commands (the dependency install and `npm run test:repo-scans`)
  * and no `continue-on-error` anywhere, so a failed scan fails the check.
  * It does not review what those commands run; the candidate's tests are
@@ -2270,8 +2281,8 @@ function isPinnedPnpmSetup(step) {
 const REPO_SCANS_CHECKOUT_WITH = Object.freeze({
   'fetch-depth': 1,
   'persist-credentials': false,
-  repository: `\${{ github.event.pull_request.head.repo.full_name }}`,
-  ref: `\${{ github.event.pull_request.head.sha }}`,
+  repository: FAST_CHECKOUT_REPOSITORY,
+  ref: FAST_CHECKOUT_REF,
 });
 
 function repoScansFindings(file, job) {
@@ -2282,7 +2293,7 @@ function repoScansFindings(file, job) {
       file,
       jobId,
       message:
-        'repo-scans must use the exact same-repository pull_request_target guard',
+        'repo-scans must use the exact same-repository or merge-group guard',
     });
   if (!hasOnlyReadContentsPermission(job.permissions))
     findings.push({
@@ -2341,7 +2352,7 @@ function repoScansFindings(file, job) {
       file,
       jobId,
       message:
-        'repo-scans must check out exactly the pull request head with the pinned checkout action and no credentials',
+        'repo-scans must check out exactly the candidate with the pinned checkout action and no credentials',
     });
   findings.push(
     ...unapprovedActionFindings(file, jobId, job, [
@@ -3132,13 +3143,18 @@ function primaryCiRouterFindings(file, document) {
     ) ||
       aggregate.if !== "always() && github.event_name == 'merge_group'" ||
       JSON.stringify(aggregate.needs) !==
-        JSON.stringify(['diff', 'fast-checks-plan', 'fast-checks']))
+        JSON.stringify([
+          'diff',
+          'fast-checks-plan',
+          'fast-checks',
+          'repo-scans',
+        ]))
   )
     findings.push({
       file,
       jobId: 'merge-queue-regression',
       message:
-        'merge integration must require fast-checks and the exact valid plan',
+        'merge integration must require fast-checks, the source scans and the exact valid plan',
     });
   const diff = jobs.diff;
   if (
@@ -4018,7 +4034,7 @@ export function legacyActionlintSources(workflows) {
             'queue',
             'cancel-in-progress',
           ]) ||
-          concurrency.group !== group ||
+          resolveReviewedRunners(String(concurrency.group)) !== group ||
           concurrency.queue !== 'max' ||
           concurrency['cancel-in-progress'] !== false
         )
@@ -4112,7 +4128,7 @@ function main() {
       writeFileSync(join(lintRoot, file), source);
     stdout = execFileSyncBounded(
       binary,
-      sources.map(({ file }) => file),
+      actionlintArguments(sources.map(({ file }) => file)),
       {
         cwd: lintRoot,
         encoding: 'utf8',
