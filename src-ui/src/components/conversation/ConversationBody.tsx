@@ -2695,6 +2695,8 @@ function LiveConversationBody({
               ? undefined
               : activeSession.conversationId,
             conversationActive: isExecutionActive,
+            models: availableModels,
+            chatModel: chatInput.currentModel,
             onResend: (message: string) => {
               const latest = activeChatsStore.getSnapshot()[activeSession.id];
               if (!latest || latest.input.trim()) return false;

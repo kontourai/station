@@ -840,3 +840,23 @@
   flex: none;
   margin-inline-start: 0;
 }
+
+/* The queue waits for a model. Its text and its answer share a row where
+   they fit, and the answer takes its own row on a phone. */
+.queued-messages__hold--model {
+  flex-wrap: wrap;
+}
+
+.queued-messages__hold--model .queued-messages__failure-text {
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--k-text);
+}
+
+.queued-messages__hold-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
