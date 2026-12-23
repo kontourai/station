@@ -1,6 +1,6 @@
 /**
- * #6583: a done Task as an Open Factory 0.2.0 benchmark case. Personal mode
- * only.
+ * #6583: a done Task as an Open Factory 0.2.0 benchmark case, behind the
+ * default-off `open-factory-benchmarks` Feature Preview. Personal mode only.
  *
  * - `GET /api/tasks/:taskId/benchmark/open-factory?taskCreatedAt=` answers
  *   the editable suggestion and the Task's verified starting point.
@@ -10,8 +10,9 @@
  *   against the documented subset and answers what Station read.
  *
  * None of them writes anything, starts work or contacts a provider; the
- * export is a rendering the person downloads. Every route requires the
- * composition's authority, read per request: the Station operator in person and not an agent
+ * export is a rendering the person downloads. Every route selects the preview
+ * before feature work and then requires the composition's authority, read per
+ * request: the Station operator in person and not an agent
  * (`inPersonPrincipal`), and current read access to this Task incarnation
  * (`authorizeTask`). No Station Control tool names these routes, so the
  * central authority guard also refuses an agent's request. The Task's
@@ -22,7 +23,10 @@ import type {
   TaskBenchmarkExportRequest,
   TaskBenchmarkRefusalCode,
 } from '@kontourai/station-contracts/task-benchmark';
-import { TASK_BENCHMARK_LIMITS } from '@kontourai/station-contracts/task-benchmark';
+import {
+  TASK_BENCHMARK_LIMITS,
+  TASK_BENCHMARK_PREVIEW_ID,
+} from '@kontourai/station-contracts/task-benchmark';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
 import { type Context, Hono } from 'hono';
@@ -34,8 +38,11 @@ import {
   taskBenchmarkExport,
 } from '../../services/benchmarks/task-benchmark-case.js';
 import { resolveTaskBenchmarkStartingPoint } from '../../services/benchmarks/task-benchmark-source.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 
 export interface TaskBenchmarkRouteDeps {
+  /** The `open-factory-benchmarks` preview, selected on every request. */
+  preview: FeaturePreviewSelector;
   /**
    * The authenticated principal id when the request is the operator in
    * person, not an agent, with a current principal; otherwise undefined.
@@ -60,13 +67,12 @@ export interface TaskBenchmarkRouteDeps {
   logger?: { warn(message: string, meta?: Record<string, unknown>): void };
 }
 
-/**
- * The refusals this host sends. `feature_preview_disabled` stays in the
- * contract for hosts released before the preview graduated (2026-12-21).
- */
-type Refusal = Exclude<TaskBenchmarkRefusalCode, 'feature_preview_disabled'>;
+const SETTINGS_PATH =
+  '/settings?view=feature-previews&highlight=feature-previews' as const;
 
-const REFUSAL_TEXT: Record<Refusal, string> = {
+const REFUSAL_TEXT: Record<TaskBenchmarkRefusalCode, string> = {
+  feature_preview_disabled:
+    'Enable Open Factory benchmarks in Settings → Advanced → Feature previews.',
   task_benchmark_not_permitted:
     'Only the Station operator, in person, can make a benchmark case from this Task.',
   task_benchmark_task_changed: 'This Task changed. Reopen it.',
@@ -78,7 +84,11 @@ const REFUSAL_TEXT: Record<Refusal, string> = {
   task_benchmark_unavailable: 'Benchmark export is unavailable. Try again.',
 };
 
-const STATUS: Record<Refusal, 400 | 403 | 409 | 413 | 422 | 503> = {
+const STATUS: Record<
+  TaskBenchmarkRefusalCode,
+  400 | 403 | 404 | 409 | 413 | 422 | 503
+> = {
+  feature_preview_disabled: 404,
   task_benchmark_not_permitted: 403,
   task_benchmark_task_changed: 409,
   task_benchmark_not_done: 409,
@@ -90,7 +100,7 @@ const STATUS: Record<Refusal, 400 | 403 | 409 | 413 | 422 | 503> = {
 
 function refuse(
   c: Context,
-  code: Refusal,
+  code: TaskBenchmarkRefusalCode,
   extra: Record<string, unknown> = {},
 ) {
   c.header('Cache-Control', 'private, no-store');
@@ -99,6 +109,9 @@ function refuse(
       success: false,
       code,
       error: REFUSAL_TEXT[code],
+      ...(code === 'feature_preview_disabled'
+        ? { previewId: TASK_BENCHMARK_PREVIEW_ID, settingsPath: SETTINGS_PATH }
+        : {}),
       ...extra,
     },
     STATUS[code],
@@ -167,13 +180,16 @@ export function createTaskBenchmarkRoutes(deps: TaskBenchmarkRouteDeps) {
   const resolve =
     deps.resolveStartingPoint ?? resolveTaskBenchmarkStartingPoint;
   const now = deps.now ?? (() => new Date());
+  const enabled = () =>
+    deps.preview.select({ enabled: () => true, disabled: () => false });
 
   /** The authorized Task, or the refusal to answer. Read again after awaits. */
   const authorize = (
     c: Context,
     taskCreatedAt: string | undefined,
     requireDone: boolean,
-  ): { task: TaskRecord } | { refusal: Refusal } => {
+  ): { task: TaskRecord } | { refusal: TaskBenchmarkRefusalCode } => {
+    if (!enabled()) return { refusal: 'feature_preview_disabled' };
     const principalId = deps.inPersonPrincipal(c.req.raw);
     if (!principalId) return { refusal: 'task_benchmark_not_permitted' };
     let task: TaskRecord | null;
@@ -227,6 +243,7 @@ export function createTaskBenchmarkRoutes(deps: TaskBenchmarkRouteDeps) {
   });
 
   app.post('/:taskId/benchmark/open-factory/export', async (c) => {
+    if (!enabled()) return refuse(c, 'feature_preview_disabled');
     if (!deps.inPersonPrincipal(c.req.raw))
       return refuse(c, 'task_benchmark_not_permitted');
     const body = await readJson(c, L.exportRequestBytes);
@@ -264,6 +281,7 @@ export function createTaskBenchmarkRoutes(deps: TaskBenchmarkRouteDeps) {
   });
 
   app.post('/:taskId/benchmark/open-factory/inspect', async (c) => {
+    if (!enabled()) return refuse(c, 'feature_preview_disabled');
     if (!deps.inPersonPrincipal(c.req.raw))
       return refuse(c, 'task_benchmark_not_permitted');
     const body = await readJson(c, L.inspectRequestBytes);

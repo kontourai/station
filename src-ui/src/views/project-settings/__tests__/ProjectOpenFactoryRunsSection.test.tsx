@@ -36,6 +36,7 @@ import {
   openFactoryProjectPort,
   openFactoryTaskPort,
 } from '../../../../../src-server/runtime/routes/open-factory-run-composition.js';
+import { FeaturePreviewRegistry } from '../../../../../src-server/services/feature-previews/feature-preview-registry.js';
 import { createOpenFactoryGitReader } from '../../../../../src-server/services/open-factory/open-factory-git-snapshot.js';
 import { OpenFactoryRunService } from '../../../../../src-server/services/open-factory/open-factory-run-service.js';
 import { TaskGraphService } from '../../../../../src-server/services/projects/task-graph-service.js';
@@ -166,9 +167,12 @@ type Call = { url: string; method: string; body: unknown };
 function station(repo: string) {
   const home = temp('open-factory-runs-ui-home-');
   const logger = createLogger({ name: 'open-factory-runs-ui', level: 'error' });
-  // A host released before Open Factory runs graduated, with its preview
-  // off: it refused every leaf that starts or advances a run.
-  const olderHost = { previewOff: false };
+  const featurePreviews = new FeaturePreviewRegistry(home, logger);
+  const preview = featurePreviews.bind({
+    id: 'open-factory-runs',
+    label: 'Open Factory runs',
+    description: 'test',
+  });
   const projects = {
     listProjects: () => [
       {
@@ -190,30 +194,13 @@ function station(repo: string) {
     tasks: openFactoryTaskPort(taskGraph),
     logger,
   });
-  const routes = new Hono();
-  routes.use(`${OPEN_FACTORY_RUNS_API_PATH}/*`, async (c, next) => {
-    const leaf = c.req.path.slice(OPEN_FACTORY_RUNS_API_PATH.length);
-    if (
-      olderHost.previewOff &&
-      c.req.method === 'POST' &&
-      /^\/(preview|grants|runs)$|^\/runs\/[^/]+\/(responses|resume)$/.test(leaf)
-    )
-      return c.json(
-        {
-          success: false,
-          code: 'feature_preview_disabled',
-          previewId: 'open-factory-runs',
-          error: 'Enable Open Factory runs in Settings.',
-        },
-        404,
-      );
-    await next();
-  });
   const app = withOperatorPrincipal(
-    routes.route(
+    new Hono().route(
       OPEN_FACTORY_RUNS_API_PATH,
       createOpenFactoryRunRoutes({
         service: async () => service,
+        enabled: () =>
+          preview.select({ enabled: () => true, disabled: () => false }),
         principalCurrent: () => true,
         operator: automationOperatorProof({
           hosted: () => false,
@@ -275,10 +262,8 @@ function station(repo: string) {
     calls,
     transport,
     api,
-    /** Answer as an older host whose Open Factory runs preview is off. */
-    olderHostPreviewOff: () => {
-      olderHost.previewOff = true;
-    },
+    enable: () => featurePreviews.setEnabled('open-factory-runs', true),
+    disable: () => featurePreviews.setEnabled('open-factory-runs', false),
   };
 }
 
@@ -348,6 +333,7 @@ describe('Project settings → Factory runs', () => {
   beforeEach(async () => {
     fixture = repository();
     s = station(fixture.repo);
+    await s.enable();
     ui.flags = new Set(['open-factory-runs']);
   });
 
@@ -544,7 +530,7 @@ describe('Project settings → Factory runs', () => {
     ]);
   });
 
-  test('when an older host has the preview off, answering stops but revoke and cancel still work', async () => {
+  test('with the preview turned off, answering stops but revoke and cancel still work', async () => {
     const run = await launchToGate(s, {
       base: fixture.base,
       head: fixture.head,
@@ -557,7 +543,7 @@ describe('Project settings → Factory runs', () => {
       />,
     );
     await screen.findByText('Needs your answer');
-    s.olderHostPreviewOff();
+    await s.disable();
 
     fireEvent.click(screen.getByRole('radio', { name: /approve/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Record answer' }));
@@ -665,6 +651,7 @@ describe('Project settings → Factory runs', () => {
       ),
     );
     s = station(fixture.repo);
+    await s.enable();
     mount(
       <ProjectOpenFactoryRunsSection
         projectId={PROJECT_ID}
@@ -701,6 +688,7 @@ describe('Task → Factory run', () => {
   test('a renamed Task still shows its own run and gate', async () => {
     const fixture = repository();
     const s = station(fixture.repo);
+    await s.enable();
     const run = await launchToGate(s, {
       base: fixture.base,
       head: fixture.head,
@@ -723,14 +711,15 @@ describe('Task → Factory run', () => {
     expect(s.taskGraph.readTaskView(run.task.id)?.status).toBe('done');
   });
 
-  test('on an older host with the preview off it reads nothing until asked, then offers only cancel and revoke', async () => {
+  test('reads nothing while the preview is off until asked, then offers only cancel and revoke', async () => {
     const fixture = repository();
     const s = station(fixture.repo);
+    await s.enable();
     const run = await launchToGate(s, {
       base: fixture.base,
       head: fixture.head,
     });
-    s.olderHostPreviewOff();
+    await s.disable();
     const task = s.taskGraph.readTaskView(run.task.id);
     if (!task) throw new Error('Task missing');
     mount(
@@ -758,6 +747,7 @@ describe('Task → Factory run', () => {
   test('an ordinary Task reads nothing and shows nothing', async () => {
     const fixture = repository();
     const s = station(fixture.repo);
+    await s.enable();
     ui.flags = new Set(['open-factory-runs']);
     const { container } = mount(
       <TaskOpenFactoryRunPanel

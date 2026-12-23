@@ -393,7 +393,8 @@ on choice for the former preview turned the setting on. See
 
 ### Open Factory
 
-On a personal Station, Project settings have a **Factory** section for a Project whose checkout
+With the **Open Factory inspection** preview on (`open-factory-inspection`),
+Project settings gain a **Factory** section for a Project whose checkout
 declares an [Open Factory Spec 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md)
 `factory.yaml`. Only the Project's operator can inspect it; anyone else is
 refused as if the Project did not exist. Nothing is read until you choose **Inspect factory.yaml**, and each
@@ -432,7 +433,8 @@ characters. A complete inspection does not approve running the Factory.
 
 #### Factory runs (rehearsal)
 
-On a personal Station, Project settings have a **Factory runs** section, and a run's Task shows the run on its
+With the **Open Factory runs** preview on (`open-factory-runs`), Project
+settings gain a **Factory runs** section, and a run's Task shows the run on its
 **Overview**. A run is a **rehearsal**: Station walks the Blueprint's stages on
 its read-only host, records git facts at the commits you chose and stops at
 each human gate for your answer. **No model runs and no stage prompt is carried
@@ -496,11 +498,10 @@ To rehearse a Blueprint:
 The Task follows the run: blocked while it waits for you, done when it
 finishes, canceled when you cancel it. Runs survive a restart.
 
-A Station released before Factory runs became part of Station
-(2026-12-21) may still have its `open-factory-runs` preview off. It then
-refuses new checks, grants, launches, answers and resumes, while existing
-runs stay readable: a run's Task offers **Show run** (nothing is read until
-you choose it), and you can still cancel the run or revoke its access.
+Turning the preview off stops new checks, grants, launches, answers and
+resumes. Existing runs stay readable: a run's Task offers **Show run** (nothing
+is read until you choose it), and you can still cancel the run or revoke its
+access. The Project settings section is hidden while the preview is off.
 
 ##### Try a one-stage Blueprint in your own repository
 
@@ -996,7 +997,9 @@ load its video; close the player to release it. See [Task clips](https://github.
 
 ## Open Factory benchmarks
 
-**Open Factory benchmarks**: open a done Task and choose **Plan**. Under **Benchmark case**, choose **Create benchmark case**. This is
+**Open Factory benchmarks** (`open-factory-benchmarks`): turn this on in
+**Settings → Advanced → Feature previews**, open a done Task and choose
+**Plan**. Under **Benchmark case**, choose **Create benchmark case**. This is
 only for the Station operator, in person, and only on a personal Station.
 
 Station suggests a suite name, task title and prompt from the Task's title
@@ -1028,12 +1031,14 @@ the export time and where the starting commit came from.
 or running them. It lists problems by file and field, tasks with and without
 starting commits, and tasks that start at this Task's commit. Each
 configuration is marked as needing a Station mapping. It also says whether
-Station's rewrite of the files reads back the same. See the
+Station's rewrite of the files reads back the same. Without **Open Factory
+benchmark runs**, running benchmarks, mapping configurations and comparing runs
+are not available. See the
 [supported subset](https://github.com/kontourai/station/blob/main/docs/reference/api.md#task-benchmark-cases).
 
-**Open Factory benchmark runs**: **Benchmark case** also offers **Run on
-models**, for the Station operator in person on a personal Station. Each run
-can use provider credits, and Station has no estimate before it runs. Choose **Set up a run**. Station uses the files you previewed, or the
+**Open Factory benchmark runs** (`open-factory-benchmark-runs`): with
+**Open Factory benchmarks** on as well, **Benchmark case** adds **Run on
+models**. Choose **Set up a run**. Station uses the files you previewed, or the
 suite and task file you choose. For two to four arms, pick a configuration, an
 engine, a model and whether the engine asks you before edits and commands or
 approves routine actions inside its own worktree. Station suggests available models. Check each choice. **Review plan** shows the exact prompt, starting commit, each arm and
@@ -1181,6 +1186,10 @@ removed, or kept for a stated reason
 | --- | --- | --- | --- |
 | `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks starts hidden. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
 | `work-follow-up` | Work map | Trace Tasks, chats, PRs and tracker references from Notifications, Project overview or Task overview. Keep private follow-ups. Graph shows direct links. Chat History adds Outline and Timing. | Personal Station owner only. Off by default. Optional alerts and one daily summary use the Station scheduler. Dates and summary times use UTC. Turning the preview off stops notices and retains saved reminders. PR observations require the Pull request agent feedback setting. |
+| `open-factory-inspection` | Open Factory inspection | Adds a **Factory** section to Project settings that shows what the Project's `factory.yaml` declares: workers, workflow, triggers, evaluation and requested access. See [Open Factory](#open-factory). | Reads the checkout only when the Project's operator asks; never runs, fetches or writes anything. Personal Stations only. |
+| `open-factory-runs` | Open Factory runs | Adds **Factory runs** to Project settings and a run panel to its Task: check, review, grant and launch a rehearsal of a supported Blueprint on Station's read-only host, and answer its human gates in person. See [Factory runs](#factory-runs-rehearsal). | No model runs and no stage prompt is carried out; the host reads git objects only and makes no network calls. Creates one Task per launch. Operator in person, personal Stations only. Turning it off keeps reading, cancel and revoke. |
+| `open-factory-benchmarks` | Open Factory benchmarks | Adds **Benchmark case** to a done Task's Plan for the Station operator in person: edit a suggested Open Factory 0.2.0 suite and task, read the exact files, then download them. **Check benchmark files** reads existing suite and task files. | Off by default. Personal Stations only. Nothing is saved, run or sent to a provider; downloaded files leave Station's access checks. Cases without a recorded starting commit are not reproducible. |
+| `open-factory-benchmark-runs` | Open Factory benchmark runs | With **Open Factory benchmarks** on, adds **Run on models** to a done Task's **Benchmark case** for the Station operator in person: map each configuration of a case pinned to the Task's own starting commit to a local engine and model, review the plan, then compare the runs side by side and record your own verdict on each. | Off by default. Personal Stations only. Each arm is a new chat in a new worktree at the starting commit, with the task prompt only; it may use provider credits and Station has no estimate before it runs. Arms share the repository's Git history, and engines may read their own settings on this computer. Station runs no suite commands or graders. |
 
 Turning a preview on affects everyone who uses this Station.
 

@@ -4540,8 +4540,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // to a provider. The draft read uses the family read tier; the export
     // and file check are POSTs and take operate, so a read-tier device cannot
     // carry Task content out as files. The handlers also require the
-    // operator in person and not an agent and current Task read access; no
-    // station-control tool names them.
+    // operator in person and not an agent, current Task read access and the
+    // `open-factory-benchmarks` Feature Preview; no station-control tool
+    // names them.
     { method: 'GET', path: '/api/tasks/:taskId/benchmark/open-factory' },
     {
       method: 'POST',
@@ -5709,8 +5710,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // #6582: what the Project's factory.yaml declares, read on request from
     // its verified checkout root through the Flow Agents inspector: names,
     // references, digests and bounded prompt text, never secret values. A
-    // read that never runs, fetches or writes, for the current Project
-    // operator only.
+    // read that never runs, fetches or writes, behind the
+    // `open-factory-inspection` preview and the current Project operator.
     { method: 'GET', path: '/api/projects/:slug/open-factory' },
     // archive#1502 — the resolution surface. BOTH of its leaves take
     // the `/api/projects` family tier (read for `resolution`, operate for

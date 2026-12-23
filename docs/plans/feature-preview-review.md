@@ -8,7 +8,7 @@ the desktop installer have separate controls.
 ## December 21 retirement
 
 On December 21, 2026 the owner retired every Feature Preview but **Chat
-workspace**. Seven lanes removed 127 switches, their lifecycle records and
+workspace**. Seven lanes removed 123 switches, their lifecycle records and
 their settings rows. Previews whose behavior can spend credits, share data,
 widen access or start work by itself became Station settings, off by default
 and carried over once from a saved "on". The rest graduated into ordinary
@@ -19,6 +19,9 @@ data sharing that a saved "off" held back, startup keeps it off once
 ([`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)).
 
 `chat-workspace` is still offered, by the owner's decision.
+
+Postponed: the four Open Factory previews stay previews pending the owner's
+decision on whether they remain in Station's screens.
 
 Postponed: Work map stays a preview until Release 01's All work page.
 `work-follow-up` opened above the Inbox and a Project's "What should we do?"
@@ -101,10 +104,6 @@ preview" outcomes are superseded.
 | `native-attention-badge` | iPhone attention badge | Chat | Graduated. |
 | `native-project-browser` | Native Project browser | Chat | Graduated. |
 | `navigation-history` | Back and Forward | Chat | Graduated. |
-| `open-factory-benchmark-runs` | Open Factory benchmark runs | December additions | Graduated. |
-| `open-factory-benchmarks` | Open Factory benchmarks | December additions | Graduated. |
-| `open-factory-inspection` | Open Factory inspection | December additions | Graduated. |
-| `open-factory-runs` | Open Factory runs | December additions | Graduated. |
 | `opencode-native-engine` | OpenCode native engine | Engines | Graduated. |
 | `ops-cockpit` | Ops Cockpit | Projects | Graduated. |
 | `owner-task-connections` | Local task connections | December additions | Graduated. |

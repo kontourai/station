@@ -4,6 +4,7 @@
  * `OrchestrationService` over a real `EventStore`, the real run store and
  * runner. Only the engines are deterministic fakes.
  */
+import { join } from 'node:path';
 import type {
   TaskBenchmarkReplayArmRequest,
   TaskBenchmarkReplayEnginesView,
@@ -23,8 +24,10 @@ import {
 } from '../../../services/benchmarks/__tests__/task-benchmark-replay-fixture.js';
 import { TaskBenchmarkReplayRunner } from '../../../services/benchmarks/task-benchmark-replay-runner.js';
 import { TaskBenchmarkReplayStore } from '../../../services/benchmarks/task-benchmark-replay-store.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { captureExecutionWorkspaceBinding } from '../../../services/orchestration/execution-workspace-binding.js';
 import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
+import { createLogger } from '../../../utils/logger.js';
 import { createTaskBenchmarkReplayRoutes } from '../task-benchmark-replay-routes.js';
 
 const makeTempDir = trackTempDirs();
@@ -58,9 +61,26 @@ const CONFIRM = {
   visibleHistory: true,
 };
 
-async function fixture() {
+async function fixture(options: { previews?: [boolean, boolean] } = {}) {
   const world = await replayWorld(makeTempDir);
   worlds.push(world);
+  const registry = new FeaturePreviewRegistry(
+    join(world.home, 'station'),
+    createLogger({ name: 'task-benchmark-replay-routes-test' }),
+  );
+  const casePreview = registry.bind({
+    id: 'open-factory-benchmarks',
+    label: 'Open Factory benchmarks',
+    description: 'case',
+  });
+  const runPreview = registry.bind({
+    id: 'open-factory-benchmark-runs',
+    label: 'Open Factory benchmark runs',
+    description: 'runs',
+  });
+  const [caseOn, runsOn] = options.previews ?? [true, true];
+  if (caseOn) await registry.setEnabled('open-factory-benchmarks', true);
+  if (runsOn) await registry.setEnabled('open-factory-benchmark-runs', true);
   const state = {
     task: world.task as TaskRecord,
     worktree: world.worktree as WorktreeSessionMetadata | undefined,
@@ -78,6 +98,8 @@ async function fixture() {
     });
   const routes = (runner: TaskBenchmarkReplayRunner) =>
     createTaskBenchmarkReplayRoutes({
+      casePreview,
+      runPreview,
       inPersonPrincipal: (request) =>
         request.headers.get('x-test-person') === 'operator'
           ? 'human:local:operator'
@@ -98,6 +120,7 @@ async function fixture() {
   let app = routes(runner);
   return {
     world,
+    registry,
     state,
     runner,
     get app() {
@@ -358,16 +381,19 @@ describe('Task benchmark replay routes (#6583)', () => {
     expect(run.warnings).toContain('incomplete');
   });
 
-  test('only the operator in person can cancel a run under way', async () => {
+  test('disabling the preview retains operator cancellation but denies new runs', async () => {
     const f = await fixture();
     f.world.claude.script = { hang: true };
     const response = await start(f);
     expect(response.status).toBe(202);
     const { runId } = (await json<TaskBenchmarkReplayRunView>(response)).data;
+    await f.registry.setEnabled('open-factory-benchmark-runs', false);
     const path = `${BASE}/runs/${runId}/cancel`;
     const body = { taskCreatedAt: f.state.task.createdAt };
     expect((await post(f, path, body, {})).status).toBe(403);
     expect((await post(f, path, body)).status).toBe(200);
+    expect((await post(f, `${BASE}/runs`, body)).status).toBe(404);
+    await f.registry.setEnabled('open-factory-benchmark-runs', true);
     await settled(f);
   });
 
@@ -405,7 +431,16 @@ describe('Task benchmark replay routes (#6583)', () => {
     expect((await json(refused)).code).toBe('task_benchmark_not_done');
   });
 
-  test('refuses without the operator in person or current access', async () => {
+  test('refuses without both previews, the operator in person, or current access', async () => {
+    for (const previews of [
+      [false, true],
+      [true, false],
+    ] as [boolean, boolean][]) {
+      const off = await fixture({ previews });
+      const response = await post(off, `${BASE}/plan`, await planBody(off));
+      expect(response.status).toBe(404);
+      expect((await json(response)).code).toBe('feature_preview_disabled');
+    }
     const f = await fixture();
     const body = await planBody(f);
     expect((await post(f, `${BASE}/plan`, body, {})).status).toBe(403);

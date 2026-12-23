@@ -1,6 +1,8 @@
 /**
  * #6583, second slice: replay a done Task's Open Factory benchmark case on
- * several local models and compare the runs. Personal mode only.
+ * several local models and compare the runs. Personal mode only, behind the
+ * default-off `open-factory-benchmark-runs` Feature Preview, which needs
+ * `open-factory-benchmarks` on too.
  *
  * - `GET  …/replay/engines` the engines and models an arm can use now.
  * - `POST …/replay/plan` what a run would do. Nothing starts.
@@ -12,7 +14,8 @@
  * - `POST …/replay/runs/:runId/arms/:index/verdict` records the operator's
  *   own verdict on an arm, kept apart from any model score.
  *
- * Every route requires the composition's authority, read per request: the Station operator in person
+ * Every route selects both previews before feature work, then requires the
+ * composition's authority, read per request: the Station operator in person
  * and not an agent (`inPersonPrincipal`), and current access to this exact
  * Task incarnation at the level that may dispatch it (`authorizeTask`). No
  * Station Control tool names these routes. The case's starting commit is
@@ -20,10 +23,14 @@
  * match it.
  */
 import { randomUUID } from 'node:crypto';
-import { TASK_BENCHMARK_LIMITS } from '@kontourai/station-contracts/task-benchmark';
+import {
+  TASK_BENCHMARK_LIMITS,
+  TASK_BENCHMARK_PREVIEW_ID,
+} from '@kontourai/station-contracts/task-benchmark';
 import {
   TASK_BENCHMARK_REPLAY_APPROVAL_MODES,
   TASK_BENCHMARK_REPLAY_LIMITS,
+  TASK_BENCHMARK_REPLAY_PREVIEW_ID,
   type TaskBenchmarkReplayEngineOption,
   type TaskBenchmarkReplayRefusalCode,
   type TaskBenchmarkReplayRunRecord,
@@ -40,10 +47,15 @@ import { planTaskBenchmarkReplay } from '../../services/benchmarks/task-benchmar
 import type { TaskBenchmarkReplayRunner } from '../../services/benchmarks/task-benchmark-replay-runner.js';
 import type { TaskBenchmarkReplayStore } from '../../services/benchmarks/task-benchmark-replay-store.js';
 import { resolveTaskBenchmarkStartingPoint } from '../../services/benchmarks/task-benchmark-source.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { execGit } from '../../utils/git-exec.js';
 import { safeHomeDirectory } from '../../utils/paths.js';
 
 export interface TaskBenchmarkReplayRouteDeps {
+  /** `open-factory-benchmarks`, selected on every request. */
+  casePreview: FeaturePreviewSelector;
+  /** `open-factory-benchmark-runs`, selected on every request. */
+  runPreview: FeaturePreviewSelector;
   /** The operator's principal id when the request is them in person. */
   inPersonPrincipal(request: Request): string | undefined;
   /** Current access to this exact Task at the level that may dispatch it. */
@@ -70,16 +82,12 @@ export interface TaskBenchmarkReplayRouteDeps {
   logger?: { warn(message: string, meta?: Record<string, unknown>): void };
 }
 
-/**
- * The refusals this host sends. `feature_preview_disabled` stays in the
- * contract for hosts released before the previews graduated (2026-12-21).
- */
-type Refusal = Exclude<
-  TaskBenchmarkReplayRefusalCode,
-  'feature_preview_disabled'
->;
+const SETTINGS_PATH =
+  '/settings?view=feature-previews&highlight=feature-previews' as const;
 
-const REFUSAL_TEXT: Record<Refusal, string> = {
+const REFUSAL_TEXT: Record<TaskBenchmarkReplayRefusalCode, string> = {
+  feature_preview_disabled:
+    'Enable Open Factory benchmarks and Open Factory benchmark runs in Settings → Advanced → Feature previews.',
   task_benchmark_not_permitted:
     'Only the Station operator, in person, with access to run this Task, can run its benchmark.',
   task_benchmark_task_changed: 'This Task changed. Reopen it.',
@@ -102,7 +110,11 @@ const REFUSAL_TEXT: Record<Refusal, string> = {
   task_benchmark_replay_not_found: 'That run isn’t on this Task.',
 };
 
-const STATUS: Record<Refusal, 400 | 403 | 404 | 409 | 413 | 422 | 503> = {
+const STATUS: Record<
+  TaskBenchmarkReplayRefusalCode,
+  400 | 403 | 404 | 409 | 413 | 422 | 503
+> = {
+  feature_preview_disabled: 404,
   task_benchmark_not_permitted: 403,
   task_benchmark_task_changed: 409,
   task_benchmark_not_done: 409,
@@ -120,7 +132,7 @@ const STATUS: Record<Refusal, 400 | 403 | 404 | 409 | 413 | 422 | 503> = {
 
 function refuse(
   c: Context,
-  code: Refusal,
+  code: TaskBenchmarkReplayRefusalCode,
   extra: Record<string, unknown> = {},
 ) {
   c.header('Cache-Control', 'private, no-store');
@@ -129,6 +141,15 @@ function refuse(
       success: false,
       code,
       error: REFUSAL_TEXT[code],
+      ...(code === 'feature_preview_disabled'
+        ? {
+            previewIds: [
+              TASK_BENCHMARK_PREVIEW_ID,
+              TASK_BENCHMARK_REPLAY_PREVIEW_ID,
+            ],
+            settingsPath: SETTINGS_PATH,
+          }
+        : {}),
       ...extra,
     },
     STATUS[code],
@@ -249,13 +270,20 @@ export function createTaskBenchmarkReplayRoutes(
     deps.resolveStartingPoint ?? resolveTaskBenchmarkStartingPoint;
   const historyVisible = deps.historyVisible ?? defaultHistoryVisible;
   const now = deps.now ?? (() => new Date());
+  const enabled = () =>
+    deps.casePreview.select({ enabled: () => true, disabled: () => false }) &&
+    deps.runPreview.select({ enabled: () => true, disabled: () => false });
 
   /** The authorized Task, or the refusal. Called again after every await. */
   const authorize = (
     c: Context,
     taskCreatedAt: string | undefined,
     requireDone: boolean,
-  ): { task: TaskRecord; principalId: string } | { refusal: Refusal } => {
+    stopping = false,
+  ):
+    | { task: TaskRecord; principalId: string }
+    | { refusal: TaskBenchmarkReplayRefusalCode } => {
+    if (!stopping && !enabled()) return { refusal: 'feature_preview_disabled' };
     const principalId = deps.inPersonPrincipal(c.req.raw);
     if (!principalId) return { refusal: 'task_benchmark_not_permitted' };
     let task: TaskRecord | null;
@@ -273,8 +301,9 @@ export function createTaskBenchmarkReplayRoutes(
     return { task, principalId };
   };
 
-  /** The in-person check before a body is read. */
-  const precheck = (c: Context) => {
+  /** Preview and in-person checks before a body is read. */
+  const precheck = (c: Context, stopping = false) => {
+    if (!stopping && !enabled()) return refuse(c, 'feature_preview_disabled');
     if (!deps.inPersonPrincipal(c.req.raw))
       return refuse(c, 'task_benchmark_not_permitted');
     return undefined;
@@ -449,6 +478,7 @@ export function createTaskBenchmarkReplayRoutes(
       if (added !== 'added') return refuse(c, 'task_benchmark_replay_busy');
       const commit = record.commit;
       const stillAuthorized = () => {
+        if (!enabled()) return false;
         let latest: TaskRecord | null;
         try {
           latest = deps.readTask(task.id);
@@ -529,13 +559,13 @@ export function createTaskBenchmarkReplayRoutes(
   app.post(
     '/:taskId/benchmark/open-factory/replay/runs/:runId/cancel',
     async (c) => {
-      const early = precheck(c);
+      const early = precheck(c, true);
       if (early) return early;
       const body = await readJson(c, 4 * 1024);
       if (!body.ok) return refuse(c, body.code);
       const parsed = incarnationSchema.safeParse(body.value);
       if (!parsed.success) return refuse(c, 'task_benchmark_invalid');
-      const first = authorize(c, parsed.data.taskCreatedAt, false);
+      const first = authorize(c, parsed.data.taskCreatedAt, false, true);
       if ('refusal' in first) return refuse(c, first.refusal);
       const runId = c.req.param('runId') ?? '';
       try {
@@ -549,7 +579,7 @@ export function createTaskBenchmarkReplayRoutes(
           runId,
         );
         const [runView] = await view(first.task, latest ? [latest] : [run]);
-        const final = authorize(c, first.task.createdAt, false);
+        const final = authorize(c, first.task.createdAt, false, true);
         return 'refusal' in final ? refuse(c, final.refusal) : ok(c, runView);
       } catch (error) {
         deps.logger?.warn('Task benchmark run could not be stopped', {
@@ -602,7 +632,7 @@ export function createTaskBenchmarkReplayRoutes(
           });
         const { verdict, note } = parsed.data;
         const at = now().toISOString();
-        let lapsed: Refusal | undefined;
+        let lapsed: TaskBenchmarkReplayRefusalCode | undefined;
         const updated = await deps.store.update(
           first.task.id,
           first.task.createdAt,

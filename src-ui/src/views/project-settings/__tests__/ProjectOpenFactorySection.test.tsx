@@ -21,7 +21,9 @@ import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../../../src-server/__test-utils__/temp-dirs.js';
 import { createProjectOpenFactoryRoutes } from '../../../../../src-server/routes/projects/project-open-factory-routes.js';
+import { FeaturePreviewRegistry } from '../../../../../src-server/services/feature-previews/feature-preview-registry.js';
 import { createProjectOpenFactoryReader } from '../../../../../src-server/services/projects/project-open-factory.js';
+import { createLogger } from '../../../../../src-server/utils/logger.js';
 import { ProjectOpenFactorySection } from '../ProjectOpenFactorySection';
 
 const makeTempDir = trackTempDirs();
@@ -45,11 +47,27 @@ function checkout(): string {
   return root;
 }
 
-async function mount(options: { root?: string; operator?: boolean }) {
+async function mount(options: {
+  root?: string;
+  enabled?: boolean;
+  operator?: boolean;
+}) {
+  const previews = new FeaturePreviewRegistry(
+    makeTempDir('open-factory-ui-home-'),
+    createLogger({ name: 'preview-test', level: 'error' }),
+  );
+  const preview = previews.bind({
+    id: 'open-factory-inspection',
+    label: 'Open Factory inspection',
+    description: 'test',
+  });
+  if (options.enabled ?? true)
+    await previews.setEnabled('open-factory-inspection', true);
   const reader = createProjectOpenFactoryReader();
   const app = new Hono().route(
     '/api/projects',
     createProjectOpenFactoryRoutes({
+      preview,
       authorize: async (_request, slug) =>
         slug === 'atlas' && (options.operator ?? true)
           ? { projectId: 'project-1', isCurrent: () => true }
@@ -88,6 +106,7 @@ async function mount(options: { root?: string; operator?: boolean }) {
   const mounted = show();
   return {
     fetch,
+    previews,
     reopen: () => {
       mounted.unmount();
       show();
@@ -234,20 +253,8 @@ test('a checkout without factory.yaml, and a Project without a checkout', async 
   await screen.findByText('Checkout unavailable');
 });
 
-/** A host released before the preview graduated, with it off. */
-const olderHostPreviewOff = () =>
-  Response.json(
-    {
-      success: false,
-      code: 'feature_preview_disabled',
-      previewId: 'open-factory-inspection',
-    },
-    { status: 404 },
-  );
-
-test('an older host with the preview off and a caller who is not the operator are explained, with a retry', async () => {
-  const { fetch } = await mount({ root: checkout() });
-  fetch.mockResolvedValueOnce(olderHostPreviewOff());
+test('preview off and a caller who is not the operator are explained, with a retry', async () => {
+  await mount({ root: checkout(), enabled: false });
   fireEvent.click(screen.getByRole('button', { name: 'Inspect factory.yaml' }));
   await screen.findByText('Factory inspection is off');
   expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
@@ -258,11 +265,11 @@ test('an older host with the preview off and a caller who is not the operator ar
   expect(screen.queryByText('Station change review')).toBeNull();
 });
 
-test('a retry after an older host turns the preview on shows the Factory', async () => {
-  const { fetch } = await mount({ root: checkout() });
-  fetch.mockResolvedValueOnce(olderHostPreviewOff());
+test('a retry after the preview is turned on shows the Factory', async () => {
+  const { previews } = await mount({ root: checkout(), enabled: false });
   fireEvent.click(screen.getByRole('button', { name: 'Inspect factory.yaml' }));
   await screen.findByText('Factory inspection is off');
+  await previews.setEnabled('open-factory-inspection', true);
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await waitFor(() =>
     expect(screen.getByText('Station change review')).toBeTruthy(),
@@ -270,13 +277,13 @@ test('a retry after an older host turns the preview on shows the Factory', async
 });
 
 test('reopening settings does not reveal the previous read or reuse its admission', async () => {
-  const { fetch, reopen } = await mount({ root: checkout() });
+  const { fetch, previews, reopen } = await mount({ root: checkout() });
   fireEvent.click(screen.getByRole('button', { name: 'Inspect factory.yaml' }));
   await screen.findByText('Station change review');
+  await previews.setEnabled('open-factory-inspection', false);
   reopen();
   expect(screen.queryByText('Station change review')).toBeNull();
   expect(factoryReads(fetch)).toBe(1);
-  fetch.mockResolvedValueOnce(olderHostPreviewOff());
   fireEvent.click(screen.getByRole('button', { name: 'Inspect factory.yaml' }));
   await screen.findByText('Factory inspection is off');
   expect(factoryReads(fetch)).toBe(2);

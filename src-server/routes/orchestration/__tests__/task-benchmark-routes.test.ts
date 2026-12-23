@@ -10,6 +10,8 @@ import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { createLogger } from '../../../utils/logger.js';
 import { createTaskBenchmarkRoutes } from '../task-benchmark-routes.js';
 
 const makeTempDir = trackTempDirs();
@@ -37,6 +39,7 @@ function git(cwd: string, ...args: string[]): string {
 
 interface Fixture {
   app: ReturnType<typeof createTaskBenchmarkRoutes>;
+  registry: FeaturePreviewRegistry;
   task: TaskRecord;
   worktree: WorktreeSessionMetadata | undefined;
   base: string;
@@ -45,7 +48,7 @@ interface Fixture {
   authorized: { value: boolean };
 }
 
-async function fixture(): Promise<Fixture> {
+async function fixture(options: { enabled?: boolean } = {}): Promise<Fixture> {
   const home = realpathSync(makeTempDir('task-benchmark-routes-'));
   const repo = join(home, 'widgets');
   mkdirSync(repo);
@@ -60,6 +63,18 @@ async function fixture(): Promise<Fixture> {
   git(repo, 'add', 'fix.txt');
   git(repo, 'commit', '--quiet', '-m', 'the finished work');
   const head = git(repo, 'rev-parse', 'HEAD');
+  const registry = new FeaturePreviewRegistry(
+    join(home, 'station'),
+    createLogger({ name: 'task-benchmark-routes-test' }),
+  );
+  const preview = registry.bind({
+    id: 'open-factory-benchmarks',
+    label: 'Open Factory benchmarks',
+    description:
+      'Save a done Task as an Open Factory benchmark case you review before download, and check benchmark files. Nothing runs.',
+  });
+  if (options.enabled !== false)
+    await registry.setEnabled('open-factory-benchmarks', true);
   const task: TaskRecord = {
     id: 'task-1',
     projectId: 'project-1',
@@ -87,6 +102,7 @@ async function fixture(): Promise<Fixture> {
     get app() {
       return app;
     },
+    registry,
     task,
     worktree,
     base,
@@ -95,6 +111,7 @@ async function fixture(): Promise<Fixture> {
     authorized: { value: true },
   };
   const app = createTaskBenchmarkRoutes({
+    preview,
     // The composition's in-person check, reduced to a header for the test.
     inPersonPrincipal: (request) =>
       request.headers.get('x-test-person') === 'operator'
@@ -161,6 +178,38 @@ describe('Task benchmark routes', () => {
   let state: Fixture;
   beforeEach(async () => {
     state = await fixture();
+  });
+
+  test('refuse every route with the preview off, before reading the Task', async () => {
+    const off = await fixture({ enabled: false });
+    const responses = [
+      await off.app.request(draftUrl(), { headers: PERSON }),
+      await post(off.app, '/task-1/benchmark/open-factory/export', {}),
+      await post(off.app, '/task-1/benchmark/open-factory/inspect', {}),
+    ];
+    for (const response of responses) {
+      expect(response.status).toBe(404);
+      expect(await refusal(response)).toEqual({
+        success: false,
+        code: 'feature_preview_disabled',
+        error:
+          'Enable Open Factory benchmarks in Settings → Advanced → Feature previews.',
+        previewId: 'open-factory-benchmarks',
+        settingsPath:
+          '/settings?view=feature-previews&highlight=feature-previews',
+      });
+    }
+    expect(off.reads).toEqual({ task: 0, worktree: 0 });
+  });
+
+  test('follow a preview choice changed after composition', async () => {
+    expect(
+      (await state.app.request(draftUrl(), { headers: PERSON })).status,
+    ).toBe(200);
+    await state.registry.setEnabled('open-factory-benchmarks', false);
+    const response = await state.app.request(draftUrl(), { headers: PERSON });
+    expect(response.status).toBe(404);
+    expect((await refusal(response)).code).toBe('feature_preview_disabled');
   });
 
   test('answer the operator in person a draft pinned to the recorded base, not HEAD', async () => {
@@ -393,6 +442,7 @@ describe('Task benchmark routes', () => {
   test('report an unreadable starting point as unavailable without the error text', async () => {
     const warn = vi.fn();
     const app = createTaskBenchmarkRoutes({
+      preview: { select: (branches) => branches.enabled() },
       inPersonPrincipal: () => 'human:local:operator',
       authorizeTask: () => true,
       readTask: () => state.task,

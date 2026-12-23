@@ -767,10 +767,10 @@ the Project read for it.
 ## Project Open Factory
 
 `GET /api/projects/:slug/open-factory` reports what the Project's Open Factory
-Spec 0.2.0 declaration asks for, on personal Stations only. A host released
-before the `open-factory-inspection` Feature Preview graduated (2026-12-21)
-answers 404 with `code: 'feature_preview_disabled'` while that preview is
-off. The caller must be
+Spec 0.2.0 declaration asks for, behind the `open-factory-inspection` Feature
+Preview, on personal Stations only. The preview is selected first: while it is
+off the route answers 404 with `code: 'feature_preview_disabled'`,
+`previewId` and `settingsPath`, and looks up no Project. The caller must be
 the current Project operator; anyone else, like an unknown Project, gets 404
 `Project not found`, and losing that standing before the answer is delivered
 withholds it. Responses are `Cache-Control: no-store`.
@@ -811,8 +811,8 @@ diagnostics.
 
 `/api/open-factory-runs` rehearses a supported Open Factory Spec 0.2.0
 Blueprint from a Project's checkout on Station's read-only review host
-(`station.read-only-review`), on personal Stations only (not mounted when
-hosted). The host
+(`station.read-only-review`), behind the off-by-default `open-factory-runs`
+Feature Preview, on personal Stations only (not mounted when hosted). The host
 runs no model, follows no stage prompt, starts no process and has no network
 code path: each stage attempt records what it received (bound commit, factory,
 prompt and worker digests, declared inputs, earlier outputs, human responses)
@@ -822,15 +822,15 @@ and the git change facts read before launch, with `runsModel: false` and
 [service](../../src-server/services/open-factory/open-factory-run-service.ts).
 
 Every leaf requires the Station operator in person and not an agent
-(`open_factory_operator_required`, 403), with
+(`open_factory_operator_required`, 403, checked before the preview), with
 pairing scope `access:manage`; run leaves also require current read and
 execution access to the run's Task. Responses are
 `Cache-Control: private, no-store`, `{ success: true, data }` on success and
-`{ success: false, code, error, revision?, diagnostics? }` on refusal. A host
-released before the `open-factory-runs` preview graduated (2026-12-21) answers
-preview, grant, launch, respond and resume with 404
-`code: 'feature_preview_disabled'` while that preview is off; reading runs,
-revoking a grant and canceling a run stay available there. An untyped 404 or 405 means the Station
+`{ success: false, code, error, revision?, diagnostics? }` on refusal. With the
+preview off, preview, grant, launch, respond and resume answer 404 with
+`code: 'feature_preview_disabled'`, `previewId` and `settingsPath` before any
+feature work; reading runs, revoking a grant and canceling a run stay available
+as retained maintenance and cannot start or move a run. An untyped 404 or 405 means the Station
 does not offer the route. A typed 404 can also identify a missing Project, grant or run.
 
 | Method and path | Body | Success | Needs the preview |
@@ -2802,10 +2802,10 @@ does not establish a joint transaction with TaskGraph.
 
 Three routes turn a done Task into one
 [Open Factory 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md)
-benchmark suite with one task (#6583). Only a personal Station mounts them. A
-host released before the `open-factory-benchmarks` Feature Preview graduated
-(2026-12-21) answers `404` `feature_preview_disabled` while that preview is
-off. The caller must be the Station operator in person
+benchmark suite with one task (#6583). They require the default-off
+`open-factory-benchmarks` Feature Preview, and only a personal Station mounts
+them. With the preview off each answers `404` `feature_preview_disabled` with
+`previewId` and `settingsPath`. The caller must be the Station operator in person
 and not a request that may be an agent's. The caller must also have the task
 family's pairing tier (read for the `GET`, operate for the `POST`s) and current
 read access to the Task. No Station Control tool names these routes. None of
@@ -2859,10 +2859,10 @@ only), `413` `task_benchmark_too_large`, and `503` `task_benchmark_unavailable`.
 ### Task benchmark runs
 
 Six routes replay a done Task's benchmark case on local models and compare the
-runs (#6583). Only a personal Station mounts them. A host released before the
-`open-factory-benchmarks` and `open-factory-benchmark-runs` Feature Previews
-graduated (2026-12-21) answers every route except cancellation with `404`
-`feature_preview_disabled` while either preview is off. The caller must be the Station operator in
+runs (#6583). They require both `open-factory-benchmarks` and the default-off
+`open-factory-benchmark-runs` Feature Preview, and only a personal Station
+mounts them. With either preview off, every route except cancellation answers `404` `feature_preview_disabled` with
+`previewIds` and `settingsPath`. The caller must be the Station operator in
 person, with current access to this Task incarnation at the level that may
 dispatch it. The engine and run lists use the task family's read tier; the
 `POST`s take operate. No Station Control tool names them. Shapes are in
