@@ -210,6 +210,9 @@ async function mockScheduleRunsApi(
 }
 
 test.describe('Schedule run history', () => {
+  // The rows name a time zone only when it is not the viewer's.
+  test.use({ timezoneId: 'America/Denver' });
+
   test('opens the automation page and reads output through the runs API', async ({
     page,
   }) => {
