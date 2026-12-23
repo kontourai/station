@@ -861,10 +861,10 @@ test('Workspace resolves the Station mode and disables worktrees for a non-Git f
   const shared = modes.getByText('Work in the folder', { exact: true });
   const target = await shared.locator('xpath=ancestor::label').boundingBox();
   expect(target?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  await shared.click();
-  await expect(
-    modes.getByRole('radio', { name: 'Work in the folder' }),
-  ).toBeChecked();
+  // The radio covers its whole tile, so that is what a press lands on.
+  const folder = modes.getByRole('radio', { name: 'Work in the folder' });
+  await folder.click();
+  await expect(folder).toBeChecked();
 });
 
 for (const width of [390, 1440]) {
@@ -955,10 +955,9 @@ for (const width of [390, 1440]) {
       (await folderOption.locator('xpath=ancestor::label').boundingBox())
         ?.height,
     ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    await folderOption.click();
-    await expect(
-      workspace.getByRole('radio', { name: 'Work in the folder' }),
-    ).toBeChecked();
+    const folder = workspace.getByRole('radio', { name: 'Work in the folder' });
+    await folder.click();
+    await expect(folder).toBeChecked();
     await page.getByRole('button', { name: 'Discard', exact: true }).click();
 
     await page.goto('/projects/demo/files');
