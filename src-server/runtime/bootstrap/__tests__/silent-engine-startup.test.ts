@@ -18,11 +18,13 @@ vi.mock('../../agents/runtime-default-agent.js', async () => ({
   bootstrapRuntimeDefaultAgent,
 }));
 
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import {
   type ProviderAdapterShape,
   setProviderAdapterRegistrationProvenance,
 } from '../../../providers/adapter-shape.js';
 import { OllamaAdapter } from '../../../providers/adapters/ollama-adapter.js';
+import { OllamaLLMProvider } from '../../../providers/llm/ollama-provider.js';
 import { createConnectionRoutes } from '../../../routes/connections/connections.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
 import { BuiltinEngineRecheck } from '../builtin-engine-recheck.js';
@@ -128,7 +130,14 @@ function createRuntime(options: {
       : {};
   const providerService = {
     listProviderConnections: () => options.modelConnections ?? [],
-    saveProviderConnection: vi.fn(),
+    saveProviderConnection: vi.fn(async (next: { id: string }) => {
+      Object.assign(
+        options.modelConnections?.find(
+          (saved) => (saved as { id: string }).id === next.id,
+        ) ?? {},
+        next,
+      );
+    }),
     deleteProviderConnection: vi.fn(),
     checkHealth: vi.fn(),
   };
@@ -331,6 +340,43 @@ describe('starting while an engine or model server is silent', () => {
       expect(Math.max(...requested)).toBeLessThan(5_000);
     },
   );
+
+  test('turning a silent provider off does not wait for it to answer', async () => {
+    const silent = await silentServer();
+    const saved = {
+      id: 'local-models',
+      type: 'ollama',
+      name: 'Local models',
+      enabled: true,
+      capabilities: ['llm'],
+      config: { baseUrl: silent.url, defaultModel: 'a' },
+    };
+    const { runtime } = createRuntime({
+      adapters: [engine('codex', async () => READY)],
+      modelConnections: [saved],
+    });
+    const check = vi.spyOn(OllamaLLMProvider.prototype, 'healthCheck');
+    const app = withOperatorPrincipal(
+      createConnectionRoutes(runtime.connectionService),
+    );
+
+    const response = await within(
+      Promise.resolve(
+        app.request('/local-models', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...saved, kind: 'model', enabled: false }),
+        }),
+      ),
+      6_000,
+    );
+
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: { id: 'local-models', enabled: false, status: 'disabled' },
+    });
+    expect(check).not.toHaveBeenCalled();
+  });
 
   test('an engine that did not answer reads as not verified, never as missing', async () => {
     const { runtime } = createRuntime({

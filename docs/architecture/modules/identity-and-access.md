@@ -725,7 +725,8 @@ inventory without publishing fresh rows. `ConnectionService` therefore gives eve
 a `checkSignal`: 3.5 seconds on those routes and on `/api/connections/models`, so a
 server that accepts connections and never answers costs its own row and can still be
 turned off, and 12 seconds elsewhere, just above the engines' own ten-second program
-checks. Engines and model connections are checked at the same time under it. An abandoned adapter operation remains owned
+checks. Engines and model connections are checked at the same time under it. A provider
+that is turned off is not checked, so turning off a silent one does not wait for it. An abandoned adapter operation remains owned
 until actual settlement. Later reads report that operation as unavailable. Healthy
 overlapping reads retain separate results. A sibling that fails within budget keeps its own unavailable catalog
 and does not overwrite live observations from other engines.

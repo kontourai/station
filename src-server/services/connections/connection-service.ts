@@ -1406,6 +1406,7 @@ export class ConnectionService {
     const discoveryPromise = this.discoverModelConnections({
       signal: options.signal,
       checkSignal,
+      includePrerequisites: options.includePrerequisites,
     });
     const modelsPromise = discoveryPromise.then((discovery) =>
       discovery.sources.map((item) => item.connection),
@@ -1504,8 +1505,10 @@ export class ConnectionService {
     const discoverOne = async (
       connection: ProviderConnectionConfig,
     ): Promise<ModelConnectionInventorySource> => {
+      // A provider that is turned off is not checked: turning off one that
+      // does not answer must not wait for it.
       const prerequisites =
-        options.includePrerequisites === false
+        options.includePrerequisites === false || !connection.enabled
           ? []
           : await this.checkedModelPrerequisites(
               connection,
