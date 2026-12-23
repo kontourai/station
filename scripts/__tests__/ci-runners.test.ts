@@ -63,6 +63,29 @@ describe('CI runner switch', () => {
     expect(resolveReviewedRunners(expression)).toBe('ubuntu-22.04');
   });
 
+  it('keeps Windows pull request checks on GitHub and its queue job on the provider', () => {
+    const expression = readWorkflowDocuments({ asWritten: true }).find(
+      ({ file }) => file === '.github/workflows/windows-pr-verification.yml',
+    )?.document.jobs['windows-pr-portable']['runs-on'];
+    expect(expression).toBe(
+      runnerSwitch('windows-latest', { mergeQueueOnly: true }),
+    );
+    for (const [name, runner] of Object.entries(
+      REVIEWED_RUNNERS['windows-latest'],
+    ))
+      for (const setting of [name, `${name}-queue`]) {
+        expect(evaluate(expression, setting, 'merge_group')).toBe(runner);
+        expect(evaluate(expression, setting, 'pull_request_target')).toBe(
+          'windows-latest',
+        );
+      }
+    for (const setting of [undefined, 'github'])
+      expect(evaluate(expression, setting, 'merge_group')).toBe(
+        'windows-latest',
+      );
+    expect(resolveReviewedRunners(expression)).toBe('windows-latest');
+  });
+
   it('leaves no provider image in the workflows once switched back', () => {
     const switched = readWorkflowDocuments();
     const written = readWorkflowDocuments({ asWritten: true });

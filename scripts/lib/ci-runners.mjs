@@ -62,13 +62,22 @@ const light = ({ depot, blacksmith }) => ({
   blacksmith: blacksmith.replace('-4vcpu-', '-2vcpu-'),
 });
 
-const usesProvider = (name) =>
-  `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue' && github.event_name == 'merge_group')`;
+const usesProvider = (name, mergeQueueOnly) =>
+  mergeQueueOnly
+    ? `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue') && github.event_name == 'merge_group'`
+    : `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue' && github.event_name == 'merge_group')`;
 
-export function runnerSwitch(githubImage, { small = false } = {}) {
+/**
+ * `mergeQueueOnly` keeps a job on GitHub everywhere but the merge queue. A
+ * provider bills a Windows minute as four, and pull requests rarely wait for it.
+ */
+export function runnerSwitch(
+  githubImage,
+  { small = false, mergeQueueOnly = false } = {},
+) {
   const reviewed = REVIEWED_RUNNERS[githubImage];
   const { depot, blacksmith } = small ? light(reviewed) : reviewed;
-  return `\${{ ${usesProvider('depot')} && '${depot}' || ${usesProvider('blacksmith')} && '${blacksmith}' || '${githubImage}' }}`;
+  return `\${{ ${usesProvider('depot', mergeQueueOnly)} && '${depot}' || ${usesProvider('blacksmith', mergeQueueOnly)} && '${blacksmith}' || '${githubImage}' }}`;
 }
 
 /**
@@ -97,7 +106,11 @@ export function resolveReviewedRunners(source) {
       '',
     );
   for (const image of Object.keys(REVIEWED_RUNNERS)) {
-    resolved = resolved.replaceAll(runnerSwitch(image), image);
+    for (const mergeQueueOnly of [false, true])
+      resolved = resolved.replaceAll(
+        runnerSwitch(image, { mergeQueueOnly }),
+        image,
+      );
     if (image.startsWith('ubuntu-'))
       resolved = resolved.replaceAll(
         runnerSwitch(image, { small: true }),
