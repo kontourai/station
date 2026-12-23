@@ -2405,18 +2405,22 @@ test('a failed read over rows already shown is a notice, and moves nothing', () 
   expect(screen.getByText('Build approval one')).toBeTruthy();
   expect(screen.queryByText("Couldn't load the inbox")).toBeNull();
   const notice = screen
-    .getByText("Can't reach Station. This list may be out of date.")
+    .getByText(
+      "Can't reach Station. This list updates by itself when it's back.",
+    )
     .closest('.attached-notice');
   expect(notice?.classList.contains('attached-notice--over')).toBe(true);
   fireEvent.click(
-    within(notice as HTMLElement).getByRole('button', { name: 'Retry' }),
+    within(notice as HTMLElement).getByRole('button', { name: 'Try now' }),
   );
   expect(view.invalidate).toHaveBeenCalled();
   noticeError = undefined;
   noticesReadable = true;
   view.refresh();
   expect(
-    screen.queryByText("Can't reach Station. This list may be out of date."),
+    screen.queryByText(
+      "Can't reach Station. This list updates by itself when it's back.",
+    ),
   ).toBeNull();
 });
 

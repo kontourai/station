@@ -461,11 +461,11 @@ export function NotificationsPage() {
             error && showsRows
               ? {
                   tone: 'warning',
-                  text: "Can't reach Station. This list may be out of date.",
+                  text: "Can't reach Station. This list updates by itself when it's back.",
                   ...(readFailureRetryable(error)
                     ? {
                         action: {
-                          label: 'Retry',
+                          label: 'Try now',
                           onClick: () => {
                             setRetries((count) => count + 1);
                             void inbox.retry();

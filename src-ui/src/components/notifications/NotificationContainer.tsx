@@ -8,6 +8,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -132,6 +133,16 @@ function ToastCard({
       ),
   );
   const cardRef = useRef<HTMLElement>(null);
+  // Where the keyboard was before it came to this card. Closing the card
+  // removes the control that holds focus, so it goes back there.
+  const cameFrom = useRef<HTMLElement[]>([]);
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    return () => {
+      if (card?.contains(document.activeElement))
+        restoreReturnFocus(cameFrom.current, card);
+    };
+  }, []);
   const swipe = useSwipeToDismiss(swipeToDismiss, () =>
     dismissToast(notification.id),
   );
@@ -407,9 +418,12 @@ function ToastCard({
       onMouseLeave={() =>
         !reviewing && toastStore.pause(notification.id, 'hover', false)
       }
-      onFocusCapture={() =>
-        !reviewing && toastStore.pause(notification.id, 'focus', true)
-      }
+      onFocusCapture={(event) => {
+        const from = event.relatedTarget;
+        if (from instanceof HTMLElement && !event.currentTarget.contains(from))
+          cameFrom.current = captureReturnFocus(from);
+        if (!reviewing) toastStore.pause(notification.id, 'focus', true);
+      }}
       onBlurCapture={(event) => {
         if (!reviewing && !event.currentTarget.contains(event.relatedTarget))
           toastStore.pause(notification.id, 'focus', false);
