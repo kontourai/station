@@ -76,7 +76,7 @@
 }
 
 /* Room for the notice in the place of the line under the button. */
-.knowledge-store-section__empty > .empty__action {
+.knowledge-store-section__setup > .empty__action {
   inline-size: 100%;
 }
 .knowledge-store-section__create {

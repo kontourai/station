@@ -400,7 +400,7 @@ export function KnowledgeStoreSection({
               <>
                 <Empty
                   variant="prominent"
-                  className="knowledge-store-section__empty"
+                  className="knowledge-store-section__setup"
                   icon={
                     <span
                       className="knowledge-store-section__icon"
