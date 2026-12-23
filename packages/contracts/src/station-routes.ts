@@ -155,7 +155,7 @@ export function parseStationRoutesResponse(
 
 /**
  * Whether a phone can reach this Station, and the one thing that would fix it
- * when it cannot (#6048). Read by the host's Connect a device panel when
+ * when it cannot (#6048). Read by the host's Add your phone panel when
  * `GET /api/system/routes` yields no HTTPS address a pairing code can carry.
  * Served only while the `host-reachability` Feature Preview is on; a host
  * that answers 404 has no diagnosis to give, and the panel keeps its manual
@@ -382,8 +382,8 @@ export function parseStationTailnetPublication(
 }
 
 /**
- * Asks whether a typed address answers as this Station before Connect a
- * device puts it in a pairing code (#6048). A POST with `{ endpoint }`: the
+ * Asks whether a typed address answers as this Station before Add your
+ * phone puts it in a pairing code (#6048). A POST with `{ endpoint }`: the
  * host reads `<endpoint>/.well-known/station/v1` itself, so a browser's
  * cross-origin rules cannot hide the answer, and compares the environment id
  * with its own. A host that answers anything but a valid
@@ -407,7 +407,7 @@ function isSelfIPv4(value: string): boolean {
  * `*.localhost`, loopback (127/8, `::1`), unspecified (`0.0.0.0`, `::`), and
  * the IPv4-mapped IPv6 forms of those (`::ffff:127.0.0.1`, `::ffff:0.0.0.0`).
  * A pairing code with such an address would open the phone against itself,
- * and a host checking it would probe itself, so Connect a device refuses it
+ * and a host checking it would probe itself, so Add your phone refuses it
  * and `POST /api/pairing/endpoint-check` answers `400`. Takes a URL
  * `hostname`, bracketed or not; WHATWG URL parsing has already normalized
  * forms such as `127.1`, `2130706433` and `[0:0::1]`.

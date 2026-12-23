@@ -132,7 +132,7 @@ interface ConnectionListPanelProps {
   /**
    * `page` (the Station page): the list stands alone. The groups that hand
    * out access to another computer or to this Station's devices have their
-   * own places there (the inline form and Devices with access).
+   * own places there (the inline form and Your devices).
    */
   presentation?: 'dialog' | 'page';
 }
@@ -888,9 +888,9 @@ export function ConnectionListPanel({
                   {connection.credentialState === 'device-session' ? (
                     <span className="station-connect-edit__hint">
                       This browser keeps its device credential in a secure,
-                      HttpOnly cookie. To end its access, remove it under
-                      Devices with access on the Station. Enter an operator
-                      credential below only as another direct connection method.
+                      HttpOnly cookie. To end its access, remove it under Your
+                      devices on the Station. Enter an operator credential below
+                      only as another direct connection method.
                     </span>
                   ) : connection.credentialState !== 'saved' ? (
                     <span className="station-connect-edit__hint">
@@ -1085,7 +1085,7 @@ export function ConnectionListPanel({
                     <rect x="4" y="2" width="12" height="20" rx="2" />
                     <path d="M9 18h2m5-7h6m-3-3v6" />
                   </MethodIcon>
-                  Connect a device
+                  Add your phone
                 </button>
               )}
               <button type="button" onClick={onViewDevices}>
@@ -1093,7 +1093,7 @@ export function ConnectionListPanel({
                   <path d="M12 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v1M9 16v4m-3 0h6" />
                   <rect x="15" y="9" width="7" height="12" rx="1.5" />
                 </MethodIcon>
-                Devices with access
+                Your devices
               </button>
             </div>
           </section>

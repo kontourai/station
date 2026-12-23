@@ -23,8 +23,9 @@ import {
 
 const primaryLinkStyle: CSSProperties = {
   ...primaryBtnStyle,
-  display: 'inline-flex',
+  display: 'flex',
   alignItems: 'center',
+  justifyContent: 'center',
   textDecoration: 'none',
 };
 
@@ -33,13 +34,16 @@ const primaryLinkStyle: CSSProperties = {
  * the one action that fixes it, instead of a blank address field.
  *
  * The diagnosis comes from the Station (`GET /api/pairing/reachability`),
- * which answers only while its "Reachable from Connect a device" Feature
+ * which answers only while its "Reachable from your phone" Feature
  * Preview is on. Any other answer (404 from an older host or with the preview
  * off, a refusal, a network failure) leaves `reachability` null, and the
  * pairing panel keeps its manual address form exactly as before.
  */
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
+
+/** Each look runs Tailscale on the host, so it isn't constant. */
+const REACHABILITY_WATCH_MS = 4_000;
 
 const TAILSCALE_DOWNLOAD_URL = 'https://tailscale.com/download';
 const TAILSCALE_DNS_SETTINGS_URL = 'https://login.tailscale.com/admin/dns';
@@ -58,16 +62,33 @@ export function useStationReachability(fetcher: Fetcher, enabled: boolean) {
     try {
       const response = await fetcherRef.current(STATION_REACHABILITY_PATH);
       if (response.ok) next = parseStationReachability(await response.json());
+      // A failed look says nothing new; only an answer replaces the last one.
+      else if (response.status >= 500) return null;
     } catch {
-      next = null;
+      return null;
     }
     setReachability(next);
     return next;
   }, []);
+  // While a step is missing the person is doing it somewhere else, so this
+  // looks again by itself: every few seconds, and at once when they come back.
+  const waiting =
+    enabled && reachability !== null && reachability.code !== 'reachable';
   useEffect(() => {
-    if (!enabled) return;
-    void reload();
+    if (enabled) void reload();
   }, [enabled, reload]);
+  useEffect(() => {
+    if (!waiting) return;
+    const look = () => {
+      if (!document.hidden) void reload();
+    };
+    const timer = setInterval(look, REACHABILITY_WATCH_MS);
+    window.addEventListener('focus', look);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', look);
+    };
+  }, [waiting, reload]);
   return { reachability, reload };
 }
 
@@ -180,73 +201,74 @@ export async function unpublishFromTailnet(
   }
 }
 
-/** The sentence that says why, and what kind of fix applies. */
-function diagnosisCopy(reachability: StationReachability): {
-  reason: string;
-  fix: 'publish' | 'install' | 'open-tailscale' | 'dns' | 'none';
-} {
+type MissingStep = 'install' | 'open-tailscale' | 'dns' | 'publish';
+
+/** The one step that is missing, or the reason no step can help. */
+function missingStep(
+  reachability: StationReachability,
+): MissingStep | { blocked: string } | null {
   if (reachability.managedPolicy)
     return {
-      reason: `Your organization's policy keeps this Station ${currentDeviceNoun().onStationComputer}, so phones can't connect.`,
-      fix: 'none',
+      blocked: `Your organization's policy keeps this Station ${currentDeviceNoun().onStationComputer}, so phones can't connect.`,
     };
   switch (reachability.code) {
     case 'not-published':
-      return {
-        reason:
-          "Tailscale is ready, but this Station isn't shared on your tailnet yet.",
-        fix: 'publish',
-      };
     case 'serve-elsewhere':
-      return {
-        reason: `Tailscale is sharing other apps ${currentDeviceNoun().onStationComputer}, but not Station.`,
-        fix: 'publish',
-      };
+      return reachability.canPublish
+        ? 'publish'
+        : {
+            blocked: `Only the person signed in ${currentDeviceNoun().onStationComputer} can let a phone reach it.`,
+          };
     case 'magicdns-off':
-      return {
-        reason:
-          reachability.detail === 'https-off'
-            ? 'Tailscale needs HTTPS certificates turned on for your tailnet.'
-            : 'Tailscale needs MagicDNS turned on for your tailnet.',
-        fix: 'dns',
-      };
+      return 'dns';
     case 'lan-http-only':
-      return {
-        reason:
-          'This Station answers only plain HTTP on your local network. A pairing code needs HTTPS.',
-        fix:
-          reachability.detail === 'not-installed'
-            ? 'install'
-            : 'open-tailscale',
-      };
     case 'no-tailscale':
-      return reachability.detail === 'signed-out'
-        ? {
-            reason: `Tailscale is installed but signed out ${currentDeviceNoun().onStationComputer}.`,
-            fix: 'open-tailscale',
-          }
-        : reachability.detail === 'stopped'
-          ? {
-              reason: `Tailscale isn't running ${currentDeviceNoun().onStationComputer}.`,
-              fix: 'open-tailscale',
-            }
-          : {
-              reason:
-                'Your phone needs a secure address to reach this Station. Tailscale gives it one.',
-              fix: 'install',
-            };
+      return reachability.detail === 'signed-out' ||
+        reachability.detail === 'stopped'
+        ? 'open-tailscale'
+        : 'install';
     default:
-      return { reason: '', fix: 'none' };
+      return null;
   }
 }
 
+const STEP_TITLES: Record<MissingStep, () => string> = {
+  install: () => `Get Tailscale ${currentDeviceNoun().onStationComputer}`,
+  'open-tailscale': () => 'Open Tailscale and sign in',
+  dns: () => 'Turn on MagicDNS and HTTPS',
+  publish: () => `Let your phone reach ${currentDeviceNoun().stationComputer}`,
+};
+
+function stepDetail(step: MissingStep, reachability: StationReachability) {
+  switch (step) {
+    case 'install':
+      return `Your phone needs a private way to reach ${currentDeviceNoun().stationComputer}. Tailscale gives it one. Install it here and on your phone.`;
+    case 'open-tailscale':
+      return `Open Tailscale ${currentDeviceNoun().onStationComputer} and sign in with the account your phone uses.`;
+    case 'dns':
+      return reachability.detail === 'https-off'
+        ? 'Turn on HTTPS certificates once, in Tailscale’s settings.'
+        : 'Turn on MagicDNS and HTTPS certificates once, in Tailscale’s settings.';
+    case 'publish':
+      return `Station gets a private address that only devices in your own Tailscale network can open. Nothing goes on the public internet.${
+        reachability.code === 'serve-elsewhere'
+          ? ' Other apps you share keep their addresses.'
+          : ''
+      }`;
+  }
+}
+
+/**
+ * What still keeps a phone from reaching this Station: one step at a time.
+ * The panel watches the Station's own diagnosis, so finishing a step moves
+ * this on without anybody asking it to look again.
+ */
 export function StationReachabilityFix({
   reachability,
   publishing,
   error,
   stranded = null,
   onPublish,
-  onRecheck,
   onStopSharing,
 }: {
   reachability: StationReachability;
@@ -255,96 +277,85 @@ export function StationReachabilityFix({
   /** An address a failed change may have left shared. */
   stranded?: StrandedAddress | null;
   onPublish: () => void;
-  onRecheck: () => void;
   onStopSharing?: (origin: string) => void;
 }) {
-  const { reason, fix } = diagnosisCopy(reachability);
+  const missing = missingStep(reachability);
+  const step = typeof missing === 'string' ? missing : null;
+  // What is already in place, said once; an uninstalled Tailscale has nothing.
+  const done =
+    step === 'open-tailscale'
+      ? 'Tailscale is installed'
+      : step === 'dns' || step === 'publish'
+        ? 'Tailscale is running here'
+        : null;
+  const steps = step
+    ? [
+        ...(done ? [{ title: done, state: 'done' as const }] : []),
+        { title: STEP_TITLES[step](), state: 'current' as const },
+        { title: 'Scan the code', state: 'next' as const },
+      ]
+    : [];
   return (
     <section
-      aria-label="Make this Station reachable"
-      className="pairing-reachability"
+      aria-label="Let your phone reach this Station"
+      className="add-phone__steps"
     >
-      {reason && <p className="pairing-quick__notice">{reason}</p>}
-      {reachability.listener === 'loopback' && !reachability.managedPolicy && (
-        <p className="pairing-quick__hint">
-          {`This Station listens only ${currentDeviceNoun().onStationComputer}, so it has no local network address to offer.`}
-        </p>
-      )}
-      {fix === 'publish' &&
-        (reachability.canPublish ? (
-          <>
-            <button
-              type="button"
-              style={primaryBtnStyle}
-              disabled={publishing}
-              onClick={onPublish}
+      {steps.length > 0 && (
+        <ol>
+          {steps.map(({ title, state }, index) => (
+            <li
+              key={title}
+              data-state={state}
+              aria-current={state === 'current' ? 'step' : undefined}
             >
-              {publishing
-                ? 'Making reachable…'
-                : 'Make reachable on my tailnet'}
-            </button>
-            <p className="pairing-quick__hint">
-              {reachability.code === 'serve-elsewhere'
-                ? 'Uses a free HTTPS port. Other apps keep theirs.'
-                : 'Only devices on your tailnet can reach it.'}
-            </p>
-          </>
-        ) : (
-          <p className="pairing-quick__hint">
-            {`Only the person signed in ${currentDeviceNoun().onStationComputer} can make it reachable.`}
-          </p>
-        ))}
-      {fix === 'install' && (
-        <div className="pairing-quick__actions">
-          <a
-            style={primaryLinkStyle}
-            href={TAILSCALE_DOWNLOAD_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Install Tailscale
-          </a>
-          <button
-            type="button"
-            className="pairing-link-btn"
-            onClick={onRecheck}
-          >
-            Check again
-          </button>
-        </div>
+              <span aria-hidden="true">
+                {state === 'done' ? '✓' : index + 1}
+              </span>
+              {title}
+              {state === 'done' && <span className="sr-only"> (done)</span>}
+            </li>
+          ))}
+        </ol>
       )}
-      {fix === 'open-tailscale' && (
-        <div className="pairing-quick__actions">
-          <span className="pairing-quick__hint">
-            Open Tailscale and sign in, then check again.
-          </span>
-          <button
-            type="button"
-            className="pairing-link-btn"
-            onClick={onRecheck}
-          >
-            Check again
-          </button>
-        </div>
+      <p>
+        {step
+          ? stepDetail(step, reachability)
+          : typeof missing === 'object' && missing
+            ? missing.blocked
+            : ''}
+      </p>
+      {step === 'publish' && (
+        <button
+          type="button"
+          style={primaryBtnStyle}
+          disabled={publishing}
+          onClick={onPublish}
+        >
+          {publishing ? 'Setting it up…' : 'Set it up'}
+        </button>
       )}
-      {fix === 'dns' && (
-        <div className="pairing-quick__actions">
-          <a
-            style={primaryLinkStyle}
-            href={TAILSCALE_DNS_SETTINGS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Open Tailscale DNS settings
-          </a>
-          <button
-            type="button"
-            className="pairing-link-btn"
-            onClick={onRecheck}
-          >
-            Check again
-          </button>
-        </div>
+      {step === 'install' && (
+        <a
+          style={primaryLinkStyle}
+          href={TAILSCALE_DOWNLOAD_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Get Tailscale
+        </a>
+      )}
+      {step === 'dns' && (
+        <a
+          style={primaryLinkStyle}
+          href={TAILSCALE_DNS_SETTINGS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open Tailscale settings
+        </a>
+      )}
+      {step && step !== 'publish' && (
+        <p className="add-phone__quiet">Station goes on by itself.</p>
       )}
       {error && (
         <p role="alert" className="pairing-reachability__error">
@@ -373,6 +384,12 @@ export function StationReachabilityFix({
             </p>
           )}
         </div>
+      )}
+      {reachability.listener === 'network' && step && (
+        <p className="add-phone__quiet">
+          Station app on your phone, and the same Wi-Fi? Open the app there and
+          choose Nearby Stations instead.
+        </p>
       )}
     </section>
   );

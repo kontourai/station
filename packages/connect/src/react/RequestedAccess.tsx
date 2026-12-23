@@ -13,6 +13,7 @@ import {
   pairingApprovalCopy,
 } from '@kontourai/station-contracts/pairing-copy';
 import { type Ref, useId, useState } from 'react';
+import { describeRequestedPowers } from '../core/deviceAccessLevels';
 import { FULL_DEVICE_ACCESS_SCOPE } from '../core/deviceActivity';
 import { SegmentedCodeField } from './SegmentedCodeField';
 
@@ -130,6 +131,7 @@ export function RequestedScopeChecklist({
   onChange,
   disabled = false,
   allowLimit = true,
+  managesDevices = false,
 }: {
   deviceName: string;
   requestedScope: string;
@@ -137,20 +139,31 @@ export function RequestedScopeChecklist({
   onChange: (next: Set<PairingScope>) => void;
   disabled?: boolean;
   allowLimit?: boolean;
+  /** The Station's own answer: the owner's new device may manage devices. */
+  managesDevices?: boolean;
 }) {
   const tokens = requestedScopeTokens(requestedScope);
   const limited = kept.size < tokens.length;
   // Opened by the person; never closed under them by a tick.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(kept.size === 0);
   if (tokens.length === 0) return null;
   return (
     <div className="requested-access">
       <p className="requested-access__summary">
-        {deviceName} asks for <strong>{describeDeviceGrant(tokens)}</strong>.
-        {limited && (
+        {describeRequestedPowers(requestedScope, [...kept].join(' '), {
+          managesDevices,
+          subject: deviceName,
+        }) ?? (
           <>
-            {' '}
-            Approving grants only <strong>{describeDeviceGrant(kept)}</strong>.
+            {deviceName} asks for <strong>{describeDeviceGrant(tokens)}</strong>
+            .{kept.size === 0 && ' Choose what it may do first.'}
+            {limited && kept.size > 0 && (
+              <>
+                {' '}
+                Approving grants only{' '}
+                <strong>{describeDeviceGrant(kept)}</strong>.
+              </>
+            )}
           </>
         )}
       </p>
@@ -238,7 +251,7 @@ export function MatchNumberApprovalLocations({
     <div className="pairing-wait__destinations">
       <strong className="pairing-card-label">Where to approve it</strong>
       <span>In the Inbox on {stationName}</span>
-      <span>At the top of Station › Devices with access</span>
+      <span>At the top of Station › Your devices</span>
     </div>
   );
 }

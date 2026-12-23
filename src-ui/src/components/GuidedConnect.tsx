@@ -71,7 +71,7 @@ interface GuidedConnectProps {
 function accessNotice(notice: LocalUiAccessNotice): string {
   if (typeof notice === 'string') return notice;
   if (notice.kind === 'removed')
-    return `${currentDeviceNoun().sentenceStart} was removed. Use a new sign-in link or code to reconnect.`;
+    return `${currentDeviceNoun().sentenceStart} was removed. To use it again, add it on your computer, or use a new sign-in link.`;
   if (notice.deviceLimit)
     return 'This Station already has as many devices as it allows. On its computer, list them with `station environment access devices`, remove one with `station environment access revoke <name>`, then sign in again.';
   const { status } = notice;
@@ -212,7 +212,7 @@ export default function GuidedConnect({
                 <li>
                   On the computer running Station, open the{' '}
                   <strong>Station menu</strong> at the top right and choose{' '}
-                  <strong>Connect a device</strong>.
+                  <strong>Add your phone</strong>.
                 </li>
                 <li>
                   Type the pairing code it shows, and the Station’s address,

@@ -122,6 +122,7 @@ function makeService(opts: {
   getUserId?: () => string;
   /** #765 D5: the pairing service's current request list. */
   pairingRequests?: unknown[];
+  ownerDeviceStanding?: boolean;
   /**
    * #1536 D8: what stands between Station's own Agent and running. A function
    * lets a test change the requirement between reads (review M2).
@@ -155,6 +156,7 @@ function makeService(opts: {
     acknowledgementStore,
     getUserId,
     pairingRequests,
+    ownerDeviceStanding,
     stationSetupRequirement,
     proposedChanges,
     pluginProposals,
@@ -205,7 +207,10 @@ function makeService(opts: {
     acknowledgementStore,
     getUserId,
     pairingRequests
-      ? () => ({ listRequests: () => pairingRequests as never })
+      ? () => ({
+          listRequests: () => pairingRequests as never,
+          ownerDeviceStanding,
+        })
       : undefined,
     stationSetupRequirement === undefined
       ? undefined
@@ -2957,6 +2962,28 @@ describe('device pairing requests need attention (#765 D5)', () => {
         source: { requestId: 'pair-req-1' },
       },
     ]);
+  });
+
+  test('says a device could manage others only where the owner’s devices may, and never for one a person would hold', async () => {
+    const manages = async (
+      ownerDeviceStanding: boolean,
+      overrides: Record<string, unknown> = {},
+    ) => {
+      const projection = makeService({
+        pairingRequests: [pairingRequest(overrides)],
+        ownerDeviceStanding,
+      });
+      const { items } = await projection.list(undefined, {
+        mayDecidePairingRequests: true,
+      });
+      return (items[0] as { managesDevices?: boolean }).managesDevices;
+    };
+    expect(await manages(true)).toBe(true);
+    expect(await manages(false)).toBeUndefined();
+    expect(await manages(true, { kind: 'delegation' })).toBeUndefined();
+    expect(
+      await manages(true, { accountCandidate: { displayName: 'Sam' } }),
+    ).toBeUndefined();
   });
 
   test('an unknown caller fails closed: the request is there, but not whose or what it asks for', async () => {

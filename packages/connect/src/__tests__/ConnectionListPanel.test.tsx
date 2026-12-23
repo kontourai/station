@@ -367,9 +367,7 @@ describe('ConnectionListPanel', () => {
     expect(
       screen.queryByRole('region', { name: 'Manage access to this Station' }),
     ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Devices with access' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Your devices' })).toBeNull();
     // The client-side sections stay: joining another Station and requesting
     // access to one are the phone's real capabilities (station#2205).
     expect(screen.queryByRole('button', { name: 'Request access' })).toBeNull();
@@ -386,9 +384,7 @@ describe('ConnectionListPanel', () => {
     expect(
       screen.getByRole('region', { name: 'Manage access to this Station' }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Devices with access' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Your devices' })).toBeTruthy();
   });
 
   it('opens row details without switching, then switches only from its explicit action', () => {
@@ -449,9 +445,7 @@ describe('ConnectionListPanel', () => {
     const recover = screen.getByRole('button', {
       name: 'Request access to Station One',
     });
-    expect(
-      screen.getByRole('button', { name: 'Connect a device' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add your phone' })).toBeTruthy();
     expect(
       Array.from(document.querySelectorAll('.station-connect-btn--primary')),
     ).toEqual([recover]);

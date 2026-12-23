@@ -1,0 +1,149 @@
+.add-phone,
+.add-phone__steps,
+.device-access-choice {
+  display: grid;
+  gap: var(--k-space-4, 16px);
+  min-width: 0;
+}
+.add-phone p,
+.add-phone h3,
+.add-phone__steps p,
+.device-access-choice p {
+  margin: 0;
+}
+.add-phone h3 {
+  font-size: var(--k-text-xl, 1.25rem);
+}
+.add-phone--code {
+  justify-items: center;
+  text-align: center;
+}
+.add-phone__code {
+  display: block;
+  padding-top: var(--k-space-1, 4px);
+  font: 600 var(--k-text-xl, 1.25rem) var(--font-mono, monospace);
+}
+.add-phone__quiet,
+.add-phone__waiting {
+  color: var(--k-text-muted, #999);
+  font-variant-numeric: tabular-nums;
+}
+.add-phone__waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2, 8px);
+}
+.add-phone__spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--k-line, #333);
+  border-top-color: var(--accent-primary, #3b82f6);
+  border-radius: 50%;
+  animation: add-phone-spin 1s linear infinite;
+}
+@keyframes add-phone-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .add-phone__spinner {
+    animation: none;
+  }
+}
+.add-phone__powers {
+  justify-self: stretch;
+  padding: var(--k-space-3, 12px) var(--k-space-4, 16px);
+  border-radius: var(--k-radius-control, 8px);
+  background: var(--st-sunken, rgba(128, 128, 128, 0.12));
+  text-align: start;
+}
+.add-phone__pair {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--k-space-2, 8px);
+}
+.add-phone p.add-phone__error {
+  min-height: 1.5em;
+  color: var(--status-error, #e66);
+}
+.add-phone__name {
+  display: grid;
+  gap: var(--k-space-1, 4px);
+}
+.add-phone__tick {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--k-radius-control, 8px);
+  background: var(--st-sunken, rgba(128, 128, 128, 0.12));
+  color: var(--k-positive, #1fb35c);
+  font-size: var(--k-text-xl, 1.25rem);
+  font-weight: 700;
+}
+.add-phone__steps ol,
+.device-access-choice fieldset {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--k-line, #333);
+  border-radius: var(--k-radius-md, 10px);
+  list-style: none;
+}
+.add-phone__steps li,
+.device-access-choice label,
+.device-access-choice fieldset > p {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3, 12px);
+  min-height: 44px;
+  padding: var(--k-space-3, 12px) var(--k-space-4, 16px);
+}
+.add-phone__steps li + li,
+.device-access-choice label + label,
+.device-access-choice fieldset > p + label {
+  border-top: 1px solid var(--k-line, #333);
+}
+.add-phone__steps li {
+  color: var(--k-text-muted, #999);
+}
+.add-phone__steps li > span:first-child {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--st-sunken, rgba(128, 128, 128, 0.12));
+  font-size: var(--k-text-sm, 0.85rem);
+}
+.add-phone__steps li[data-state="current"] {
+  color: var(--k-text, inherit);
+  font-weight: 600;
+}
+.add-phone__steps li[data-state="current"] > span:first-child {
+  background: var(--accent-primary, #3b82f6);
+  color: var(--text-on-accent, #fff);
+}
+.add-phone__steps li[data-state="done"] > span:first-child {
+  color: var(--k-positive, #1fb35c);
+}
+.device-access-choice fieldset > p {
+  font-weight: 600;
+}
+.device-access-choice label {
+  align-items: flex-start;
+  cursor: pointer;
+}
+.device-access-choice label > span {
+  display: grid;
+}
+.device-access-choice small {
+  color: var(--k-text-muted, #999);
+  font-size: var(--k-text-sm, 0.85rem);
+}
+.device-access-choice fieldset:disabled {
+  opacity: 0.55;
+}

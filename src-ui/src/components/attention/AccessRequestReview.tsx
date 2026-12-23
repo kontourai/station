@@ -263,7 +263,8 @@ export function AccessRequestReview({
                 variant="primary"
                 type="submit"
                 form={formId}
-                disabled={busy}
+                // Asked only for elevated access: one has to be chosen first.
+                disabled={busy || (requested !== undefined && kept.size === 0)}
               >
                 {mode === 'here' ? 'Approve' : 'Continue'}
               </Button>
@@ -327,6 +328,7 @@ export function AccessRequestReview({
               onChange={setKept}
               disabled={busy}
               allowLimit={request.requestKind !== 'delegation'}
+              managesDevices={request.managesDevices}
             />
           ) : (
             <p>{request.body}</p>

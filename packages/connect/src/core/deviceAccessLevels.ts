@@ -1,7 +1,15 @@
 import {
   PAIRING_SCOPE_ACCESS_APPROVE,
   PAIRING_SCOPE_ACCESS_DEVICES,
+  PAIRING_SCOPE_ACCESS_MANAGE,
+  PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
+  PAIRING_SCOPE_CODING_EXEC,
+  PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+  PAIRING_SCOPE_ORCHESTRATION_READ,
+  PAIRING_SCOPE_TERMINAL_OPERATE,
+  type PairingScope,
   pairingScopeIncludes,
+  parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
 import { describeDeviceScope } from './deviceActivity';
 
@@ -173,3 +181,130 @@ function grantOnly(granted: string): ConnectedAccess {
       return { level: granted };
   }
 }
+
+/** Lists phrases the way a sentence does: "a, b, and c". */
+function joined(phrases: readonly string[]): string {
+  return new Intl.ListFormat('en', { type: 'conjunction' }).format(phrases);
+}
+
+/**
+ * What an access lets a device do, as plain phrases: the words every screen
+ * builds from. `managesDevices` is the Station's own answer (owner standing),
+ * never a guess. `null` for an access these words don't cover.
+ */
+function devicePowers(
+  scope: string,
+  managesDevices: boolean,
+): { can: string[]; readOnly: boolean; skipsApprovals: boolean } | null {
+  const tokens = parsePairingScope(scope);
+  if (!tokens?.includes(PAIRING_SCOPE_ORCHESTRATION_READ)) return null;
+  if (tokens.some((token) => !SENTENCE_SCOPES.has(token))) return null;
+  if (!tokens.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE))
+    return tokens.length === 1
+      ? {
+          can: ['see chats, files and activity'],
+          readOnly: true,
+          skipsApprovals: false,
+        }
+      : null;
+  const skipsApprovals = tokens.includes(PAIRING_SCOPE_APPROVAL_FULL_ACCESS);
+  return {
+    can: [
+      'chat',
+      'start work',
+      ...(tokens.includes(PAIRING_SCOPE_TERMINAL_OPERATE)
+        ? ['open a terminal']
+        : []),
+      ...(tokens.includes(PAIRING_SCOPE_CODING_EXEC)
+        ? ['run commands directly']
+        : []),
+      ...(skipsApprovals ? ['skip approvals'] : []),
+      ...(managesDevices || tokens.includes(PAIRING_SCOPE_ACCESS_MANAGE)
+        ? ['add or remove devices']
+        : []),
+    ],
+    readOnly: false,
+    skipsApprovals,
+  };
+}
+
+/**
+ * The one sentence about what a device may do, for the person who adds it and
+ * for the device itself: both read it from here, so they never disagree.
+ */
+export function describeDevicePowers(
+  scope: string,
+  options: {
+    managesDevices?: boolean;
+    subject?: string;
+    /** False where what it can't do is not known, or is said right after. */
+    limits?: boolean;
+  } = {},
+): string | null {
+  const powers = devicePowers(scope, options.managesDevices === true);
+  if (!powers) return null;
+  const { can, readOnly, skipsApprovals } = powers;
+  const limit = readOnly
+    ? ' It can’t change anything.'
+    : skipsApprovals || options.limits === false
+      ? ''
+      : ' It can’t skip approvals.';
+  return `${options.subject ?? 'It'} can ${joined(can)}.${limit}`;
+}
+
+/**
+ * What approving a request would let the device do, and what else it asked
+ * for. The elevated permissions stay off until somebody allows them, so the
+ * request says so itself instead of looking like a plain one.
+ */
+export function describeRequestedPowers(
+  requested: string,
+  kept: string,
+  options: { managesDevices?: boolean; subject?: string } = {},
+): string | null {
+  const allowed = parsePairingScope(kept) ?? [];
+  const held = (parsePairingScope(requested) ?? []).filter(
+    (token) => !allowed.includes(token),
+  );
+  const off = held.flatMap((token) => EXTRA_PHRASES[token] ?? []);
+  if (off.length < held.length) return null;
+  if (allowed.length === 0)
+    return off.length
+      ? `It asks to ${joined(off)}. Choose what it may do first.`
+      : null;
+  const managesDevices =
+    options.managesDevices === true &&
+    allowed.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE) &&
+    allowed.includes(PAIRING_SCOPE_TERMINAL_OPERATE);
+  const sentence = describeDevicePowers(kept, {
+    ...options,
+    managesDevices,
+    limits: off.length === 0,
+  });
+  return sentence && off.length
+    ? `${sentence} It also asks to ${joined(off)}, which stays off unless you allow it.`
+    : sentence;
+}
+
+const EXTRA_PHRASES: Partial<Record<PairingScope, string>> = {
+  [PAIRING_SCOPE_CODING_EXEC]: 'run commands directly',
+  [PAIRING_SCOPE_APPROVAL_FULL_ACCESS]: 'skip approvals',
+};
+
+/** The same powers as a short line for a list: "Chat, start work, …". */
+export function listDevicePowers(
+  scope: string,
+  managesDevices = false,
+): string | null {
+  const line = devicePowers(scope, managesDevices)?.can.join(', ');
+  return line ? line.charAt(0).toUpperCase() + line.slice(1) : null;
+}
+
+const SENTENCE_SCOPES: ReadonlySet<string> = new Set([
+  PAIRING_SCOPE_ORCHESTRATION_READ,
+  PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+  PAIRING_SCOPE_TERMINAL_OPERATE,
+  PAIRING_SCOPE_CODING_EXEC,
+  PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
+  PAIRING_SCOPE_ACCESS_MANAGE,
+]);

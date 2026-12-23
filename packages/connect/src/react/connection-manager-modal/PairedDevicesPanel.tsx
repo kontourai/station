@@ -66,8 +66,8 @@ export function PairedDevicesPanel({
   onPairDevice: () => void;
   onBack: () => void;
   /**
-   * `page` (the Station page): the page owns the heading and its Connect a
-   * device action, so the panel drops its intro and its footer.
+   * `page` (the Station page): the page owns the heading and its Add your
+   * phone action, so the panel drops its intro and its footer.
    */
   presentation?: 'dialog' | 'page';
   /** #4519: why this Station cannot pair other devices; disables pairing. */
@@ -574,7 +574,7 @@ export function PairedDevicesPanel({
             }
             className="station-connect-btn station-connect-btn--primary"
           >
-            Connect a device
+            Add your phone
           </button>
           <button
             type="button"

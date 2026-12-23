@@ -49,9 +49,9 @@ describe('fullAccessRefusalBody', () => {
         scope: 'approval:full-access',
         uiSteps: [
           "Open the Station desktop app on the Station's host.",
-          'Open Station › Devices with access.',
-          'Select the device by its name, then Change access.',
-          'Turn on Skip approval prompts, then Apply.',
+          'Open Station › Your devices.',
+          'Find the device by its name and choose Change.',
+          'Tick Skip approvals, then Save.',
         ],
         cli: 'station environment access scope 01234567 --add approval:full-access',
       },
@@ -136,9 +136,9 @@ describe('fullAccessRefusalBody', () => {
       scope: 'approval:full-access',
       uiSteps: [
         "Open the Station desktop app on the Station's host.",
-        'Open Station › Devices with access.',
-        'Select the device by its name, then Change access.',
-        'Turn on Skip approval prompts, then Apply.',
+        'Open Station › Your devices.',
+        'Find the device by its name and choose Change.',
+        'Tick Skip approvals, then Save.',
       ],
     });
     expect(body.error).toContain('for the device you are using');

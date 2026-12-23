@@ -8,13 +8,7 @@ import {
   encodeDevicePairingPayload,
 } from '@kontourai/station-connect/device-pairing';
 import { encodeBrowserPairingLink } from '@kontourai/station-connect/pairing-deep-link';
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FULL_DEVICE_ACCESS_SCOPE } from '../../../packages/connect/src/core/deviceActivity';
 
@@ -260,7 +254,7 @@ describe('GuidedConnect', () => {
       name: 'Use the code from your computer',
     });
     expect(card.textContent).toContain(
-      'On the computer running Station, open the Station menu at the top right and choose Connect a device.',
+      'On the computer running Station, open the Station menu at the top right and choose Add your phone.',
     );
     expect(card.textContent).toContain(
       'Type the pairing code it shows, and the Station’s address, here.',
@@ -376,7 +370,7 @@ describe('GuidedConnect', () => {
       try {
         render(<GuidedConnect notice={{ kind: 'removed' }} />);
         expect(screen.getByRole('alert').textContent).toBe(
-          `${name} was removed. Use a new sign-in link or code to reconnect.`,
+          `${name} was removed. To use it again, add it on your computer, or use a new sign-in link.`,
         );
       } finally {
         publishCurrentDevicePlatform({
@@ -538,6 +532,10 @@ describe('GuidedConnect', () => {
   });
 
   describe('after a connection (first-run-12)', () => {
+    /** The one sentence about what this device may do. */
+    const powers = () =>
+      document.querySelector('.connected-to-station__powers')?.textContent;
+
     test('a typed code shows what this device is and may do, and waits for Open Station', () => {
       const onSessionEstablished = vi.fn();
       render(<GuidedConnect onSessionEstablished={onSessionEstablished} />);
@@ -554,21 +552,9 @@ describe('GuidedConnect', () => {
           'This device stays signed in until you remove it from the Station.',
         ),
       ).toBeTruthy();
-      const facts = (term: string) =>
-        screen.getByText(term, { selector: 'dt' }).nextElementSibling
-          ?.textContent;
-      expect(facts('This device')).toBe('Phone · Safari');
-      expect(facts('Access')).toBe('Standard');
-      expect(facts('Can')).toBe('Chat, start and follow work, open a terminal');
-      expect(facts('Can’t')).toBe(
-        'Skip approval prompts, or connect and remove devices',
+      expect(powers()).toBe(
+        'This browser can chat, start work, and open a terminal. It can’t skip approvals.',
       );
-      expect(facts('Reaches it via')).toBe('studio.example.test:8443');
-      expect(
-        screen.getByText(
-          'Someone on the Station can change this or remove the device in Station › Devices with access.',
-        ),
-      ).toBeTruthy();
       // Nothing moves on until the person says so.
       expect(onSessionEstablished).not.toHaveBeenCalled();
       expect(screen.queryByTestId('inline-code-form')).toBeNull();
@@ -577,9 +563,6 @@ describe('GuidedConnect', () => {
     });
 
     describe('claims only what the known scope proves', () => {
-      const facts = (term: string) =>
-        screen.queryByText(term, { selector: 'dt' })?.nextElementSibling
-          ?.textContent ?? null;
       const connect = () => {
         render(<GuidedConnect />);
         fireEvent.click(
@@ -587,37 +570,42 @@ describe('GuidedConnect', () => {
         );
       };
 
-      test('Standard on a personal Station with owner standing may connect and remove devices', () => {
-        receipt.current = {
-          effectiveScope: STANDARD_SCOPE,
-          ownerStanding: true,
-        };
+      test.each([
+        [
+          'Standard with owner standing may add or remove devices',
+          STANDARD_SCOPE,
+          { effectiveScope: STANDARD_SCOPE, ownerStanding: true },
+          'This browser can chat, start work, open a terminal, and add or remove devices. It can’t skip approvals.',
+        ],
+        [
+          'Full device access denies nothing',
+          FULL_DEVICE_ACCESS_SCOPE,
+          { effectiveScope: FULL_DEVICE_ACCESS_SCOPE, ownerStanding: true },
+          'This browser can chat, start work, open a terminal, run commands directly, skip approvals, and add or remove devices.',
+        ],
+        [
+          'with only the grant known, the elevated part is only a may',
+          FULL_DEVICE_ACCESS_SCOPE,
+          undefined,
+          'This browser can chat, start work, and open a terminal. It may also run commands directly and skip approvals, if its person’s group allows it.',
+        ],
+        [
+          'Read-only changes nothing',
+          'orchestration:read',
+          undefined,
+          'This browser can see chats, files and activity. It can’t change anything.',
+        ],
+        [
+          'an access these words don’t cover shows its name alone',
+          'orchestration:read terminal:observe',
+          undefined,
+          'Access: Custom access.',
+        ],
+      ] as const)('%s', (_label, grant, current, sentence) => {
+        receipt.grant = grant;
+        receipt.current = current;
         connect();
-        expect(facts('Can')).toBe(
-          'Chat, start and follow work, open a terminal, and connect and remove devices',
-        );
-        expect(facts('Can’t')).toBe('Skip approval prompts');
-      });
-
-      test('Standard with no owner standing is told it cannot connect or remove devices', () => {
-        connect();
-        expect(facts('Can’t')).toBe(
-          'Skip approval prompts, or connect and remove devices',
-        );
-      });
-
-      test('Full device access with owner standing has no Can’t row', () => {
-        receipt.grant = FULL_DEVICE_ACCESS_SCOPE;
-        receipt.current = {
-          effectiveScope: FULL_DEVICE_ACCESS_SCOPE,
-          ownerStanding: true,
-        };
-        connect();
-        expect(facts('Access')).toBe('Full device access');
-        expect(facts('Can')).toBe(
-          'Everything Standard can, run one-off commands, skip approval prompts, and connect and remove devices',
-        );
-        expect(facts('Can’t')).toBeNull();
+        expect(powers()).toBe(sentence);
       });
 
       test('a Full grant narrowed by the Member ceiling shows what it can use, and what it asked for', () => {
@@ -627,53 +615,15 @@ describe('GuidedConnect', () => {
           ownerStanding: false,
         };
         connect();
-        expect(facts('Access')).toContain('Standard');
-        expect(facts('Access')).toContain(
-          'Limited by its person’s group (asked for Full device access).',
+        // The sentence follows the effective level, never the grant.
+        expect(powers()).toBe(
+          'This browser can chat, start work, and open a terminal. It can’t skip approvals.',
         );
-        // The rows follow the effective level, never the grant.
-        expect(facts('Can')).toBe(
-          'Chat, start and follow work, open a terminal',
-        );
-        expect(document.body.textContent).not.toMatch(
-          /one-off commands|skip approval prompts,? and/i,
-        );
-        expect(facts('Can’t')).toBe(
-          'Skip approval prompts, or connect and remove devices',
-        );
-      });
-
-      test('with only the grant known, a Full grant promises no more than a Standard device does', () => {
-        receipt.grant = FULL_DEVICE_ACCESS_SCOPE;
-        receipt.current = undefined;
-        connect();
-        expect(facts('Access')).toBe('Full device access');
-        expect(facts('Can')).toBe(
-          'Chat, start and follow work, open a terminal',
-        );
-        expect(facts('Can’t')).toBeNull();
-        expect(facts('May also')).toBe(
-          'Run one-off commands and skip approval prompts, if its person’s group allows it',
-        );
-      });
-
-      test('with only the grant known, Standard and Read-only claim what the grant itself bounds', () => {
-        receipt.current = undefined;
-        connect();
-        expect(facts('Can’t')).toBe('Skip approval prompts');
-        cleanup();
-        receipt.grant = 'orchestration:read';
-        connect();
-        expect(facts('Can’t')).toBe('Change anything');
-      });
-
-      test('a level the table does not describe shows its name alone', () => {
-        receipt.grant = 'orchestration:read terminal:observe';
-        receipt.current = undefined;
-        connect();
-        expect(facts('Access')).toBe('Custom access');
-        expect(facts('Can')).toBeNull();
-        expect(facts('Can’t')).toBeNull();
+        expect(
+          screen.getByText(
+            'Limited by its person’s group (asked for Full device access).',
+          ),
+        ).toBeTruthy();
       });
 
       test('the Station’s own name, when it told the device, titles the screen', () => {
@@ -694,6 +644,23 @@ describe('GuidedConnect', () => {
       });
     });
 
+    test('leads straight to the setting for being told an agent needs you', () => {
+      const onSessionEstablished = vi.fn();
+      render(<GuidedConnect onSessionEstablished={onSessionEstablished} />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Connect with the typed code' }),
+      );
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Choose when to be told an agent needs you',
+        }),
+      );
+      expect(window.location.pathname + window.location.search).toBe(
+        '/settings?view=alerts',
+      );
+      expect(onSessionEstablished).toHaveBeenCalledTimes(1);
+    });
+
     test('an approved access request, or a scanned link, ends on the same screen', () => {
       const onSessionEstablished = vi.fn();
       render(<GuidedConnect onSessionEstablished={onSessionEstablished} />);
@@ -703,14 +670,9 @@ describe('GuidedConnect', () => {
       expect(
         screen.getByRole('heading', { name: 'Connected to the Station' }),
       ).toBeTruthy();
-      expect(
-        screen.getByText('This device', { selector: 'dt' }).nextElementSibling
-          ?.textContent,
-      ).toBe('Approved laptop');
-      expect(
-        screen.getByText('Access', { selector: 'dt' }).nextElementSibling
-          ?.textContent,
-      ).toBe('Read-only');
+      expect(powers()).toBe(
+        'This browser can see chats, files and activity. It can’t change anything.',
+      );
       expect(onSessionEstablished).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Open Station' }));
       expect(onSessionEstablished).toHaveBeenCalledTimes(1);

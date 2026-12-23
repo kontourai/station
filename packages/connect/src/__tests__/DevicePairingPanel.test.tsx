@@ -1590,7 +1590,7 @@ describe('device pairing panels', () => {
     ],
     [
       'identity_credential_quota_reached',
-      'This Station has already granted you as many devices as it allows. Remove one under Station › Devices with access, then try again.',
+      'This Station has already granted you as many devices as it allows. Remove one under Station › Your devices, then try again.',
     ],
   ])(
     'direct access explains %s without blaming the app address',
@@ -2054,9 +2054,10 @@ describe('device pairing panels', () => {
       />,
     );
 
-    expect(await screen.findByText(/Casey phone asks for/)).toBeTruthy();
     expect(
-      screen.getByText('Read, Operate, Terminal, Skip approval prompts'),
+      await screen.findByText(
+        'Casey phone can chat, start work, and open a terminal. It also asks to skip approvals, which stays off unless you allow it.',
+      ),
     ).toBeTruthy();
     fireEvent.click(screen.getByText('Change'));
     const skipPrompts = screen.getByRole('checkbox', {
@@ -2064,7 +2065,6 @@ describe('device pairing panels', () => {
     }) as HTMLInputElement;
     // Off until somebody ticks it.
     expect(skipPrompts.checked).toBe(false);
-    expect(screen.getByText('Read, Operate, Terminal')).toBeTruthy();
     enterMatchNumber();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
@@ -2113,7 +2113,7 @@ describe('device pairing panels', () => {
         onCancel={vi.fn()}
       />,
     );
-    expect(await screen.findByText(/Casey phone asks for/)).toBeTruthy();
+    expect(await screen.findByText(/^Casey phone can chat/)).toBeTruthy();
     fireEvent.click(screen.getByText('Change'));
     fireEvent.click(
       screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
@@ -2166,7 +2166,9 @@ describe('device pairing panels', () => {
         onCancel={vi.fn()}
       />,
     );
-    await screen.findByText(/New browser asks for/);
+    await screen.findByText(
+      /^New browser can see chats.+It also asks to run commands/,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(
       await screen.findByText('Approval is pending passkey confirmation.'),
@@ -2279,7 +2281,7 @@ describe('device pairing panels', () => {
         onCancel={vi.fn()}
       />,
     );
-    expect(await screen.findByText(/Laptop browser asks for/)).toBeTruthy();
+    expect(await screen.findByText(/^Laptop browser can chat/)).toBeTruthy();
     fireEvent.click(
       screen.getByRole('checkbox', { name: /Recognize this device as/ }),
     );
@@ -3672,7 +3674,7 @@ describe('device pairing panels', () => {
       403,
       { error: { code: 'origin_forbidden' } },
       {},
-      'This page’s address isn’t on this Station’s allowed addresses. Add it under Station › Devices with access › Allowed addresses, then try again.',
+      'This page’s address isn’t on this Station’s allowed addresses. Add it under Station › Your devices › Allowed addresses, then try again.',
     ],
     [
       429,
@@ -4715,7 +4717,7 @@ test('refuses an HTTP LAN pairing code before posting an offer and preserves exp
   ).toBe('https://computer.example.test');
 });
 
-describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
+describe('Add your phone (owner-device standing, 2026-11-02)', () => {
   function quickPairRequest(
     routes: unknown = {
       environmentId: 'env-1',
@@ -4727,6 +4729,14 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
       ],
     },
   ) {
+    /** What the Station answers now; a test changes it as the phone acts. */
+    const host = {
+      requests: [] as Record<string, unknown>[],
+      devices: [] as Record<string, unknown>[],
+      ownerDeviceStanding: true,
+    };
+    const decided: { path: string; body: unknown }[] = [];
+    const scopes: string[] = [];
     let offers = 0;
     const deleted: string[] = [];
     const created: { endpoint: string; approval: string }[] = [];
@@ -4735,15 +4745,26 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
         const url = new URL(String(input));
         if (url.pathname === '/api/system/routes') return response(routes);
         if (url.pathname === '/api/pairing/requests')
-          return response({ requests: [] });
+          return response({ requests: host.requests });
         if (url.pathname === '/api/pairing/devices')
-          return response({ devices: [] });
+          return response({
+            devices: host.devices,
+            ownerDeviceStanding: host.ownerDeviceStanding,
+          });
+        if (/^\/api\/pairing\/(requests|devices)\/.+/.test(url.pathname)) {
+          decided.push({
+            path: `${init?.method} ${url.pathname}`,
+            body: init?.body ? JSON.parse(String(init.body)) : undefined,
+          });
+          return response({});
+        }
         if (url.pathname === '/api/pairing/offers' && init?.method === 'POST') {
           const body = JSON.parse(String(init.body)) as {
             endpoint: string;
             scope: string;
             approval: string;
           };
+          scopes.push(body.scope);
           created.push({ endpoint: body.endpoint, approval: body.approval });
           offers += 1;
           return response(
@@ -4770,8 +4791,199 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
         return response({ error: 'unexpected' }, 404);
       },
     );
-    return { request, created, deleted };
+    return { request, created, deleted, host, decided, scopes };
   }
+
+  const STANDARD = pairingScopePresetString('standard');
+  const asking = (over: Record<string, unknown> = {}) => ({
+    requestId: 'request-1',
+    offerId: 'offer-1',
+    deviceName: 'iPhone 15',
+    scope: STANDARD,
+    kind: 'device',
+    source: 'pairing-code',
+    status: 'pending',
+    createdAt: Date.now(),
+    expiresAt: Date.now() + 5 * 60_000,
+    ...over,
+  });
+  const device = (over: Record<string, unknown> = {}) => ({
+    id: 'this-mac',
+    name: 'Mac · Chrome',
+    scope: STANDARD,
+    kind: 'device',
+    createdAt: Date.now(),
+    lastUsedAt: null,
+    revokedAt: null,
+    viewerCanRename: true,
+    ownerStanding: true,
+    ...over,
+  });
+
+  /** The panel asks once a second; this is the next answer arriving. */
+  const nextLook = () => act(async () => vi.advanceTimersByTimeAsync(1_000));
+
+  async function open(host: ReturnType<typeof quickPairRequest>) {
+    const onCancel = vi.fn();
+    render(
+      <HostDevicePairingPanel
+        quickPair
+        apiBase="http://127.0.0.1:3774"
+        publicEndpoint="http://127.0.0.1:3774"
+        getCredential={() => 'device'}
+        request={host.request}
+        onCancel={onCancel}
+      />,
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    return onCancel;
+  }
+
+  describe('from the code to a connected phone', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test('goes from the code to the number to the name, with nothing to press in between', async () => {
+      const rig = quickPairRequest();
+      rig.host.devices = [device()];
+      const onCancel = await open(rig);
+      // One sentence says what it may do, before anybody scans anything.
+      expect(
+        screen.getByText(
+          /^It can chat, start work, open a terminal, and add or remove devices\. It can’t skip approvals\./,
+        ),
+      ).toBeTruthy();
+      expect(rig.scopes).toEqual([STANDARD]);
+
+      rig.host.requests = [asking()];
+      await nextLook();
+      expect(
+        screen.getByRole('heading', { name: 'Is this your phone?' }),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('pairing-qr')).toBeNull();
+      const field = screen.getByRole('textbox', {
+        name: 'Type the number iPhone 15 shows.',
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+      expect(rig.decided).toEqual([]);
+      fireEvent.change(field, { target: { value: MATCH_NUMBER } });
+      fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(rig.decided).toHaveLength(1);
+      expect(rig.decided[0]?.body).toMatchObject({ matchNumber: MATCH_NUMBER });
+
+      // The request is gone one look before its device is listed.
+      rig.host.requests = [];
+      await nextLook();
+      rig.host.devices = [device(), device({ id: 'phone', name: 'iPhone 15' })];
+      await nextLook();
+      expect(
+        screen.getByRole('heading', { name: 'Your phone is connected' }),
+      ).toBeTruthy();
+      fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+        target: { value: 'Pocket' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(rig.decided[1]).toEqual({
+        path: 'POST /api/pairing/devices/phone/name',
+        body: { name: 'Pocket' },
+      });
+      expect(onCancel).toHaveBeenCalledOnce();
+    });
+
+    test('recognizes the very first device a Station gets', async () => {
+      const rig = quickPairRequest();
+      await open(rig);
+      rig.host.requests = [asking()];
+      await nextLook();
+      rig.host.requests = [];
+      rig.host.devices = [device({ id: 'phone', name: 'iPhone 15' })];
+      await nextLook();
+      expect(
+        screen.getByRole('heading', { name: 'Your phone is connected' }),
+      ).toBeTruthy();
+    });
+
+    test('a device that was already here is never announced as the new phone', async () => {
+      const rig = quickPairRequest();
+      rig.host.requests = [asking()];
+      rig.host.devices = [device()];
+      await open(rig);
+      await nextLook();
+      expect(
+        screen.queryByRole('heading', { name: 'Your phone is connected' }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('heading', { name: 'Is this your phone?' }),
+      ).toBeTruthy();
+    });
+
+    test('Not mine turns the request down and ends the code at once', async () => {
+      const rig = quickPairRequest();
+      rig.host.devices = [device()];
+      await open(rig);
+      rig.host.requests = [asking()];
+      await nextLook();
+      fireEvent.click(screen.getByRole('button', { name: 'Not mine' }));
+      rig.host.requests = [];
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(rig.decided).toHaveLength(1);
+      expect(rig.decided[0]?.path).not.toContain('confirm');
+      expect(rig.deleted).toEqual(['offer-1']);
+      expect(screen.getByText('iPhone 15 was turned down')).toBeTruthy();
+      expect(screen.queryByTestId('pairing-qr')).toBeNull();
+      // No new code until somebody asks for one.
+      await nextLook();
+      expect(rig.created).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'New code' }));
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(rig.created).toHaveLength(2);
+      expect(screen.getByText('CODE2')).toBeTruthy();
+    });
+
+    test('asks for nothing until elevated-only access is chosen', async () => {
+      const rig = quickPairRequest();
+      await open(rig);
+      rig.host.requests = [asking({ scope: 'coding:exec' })];
+      await nextLook();
+      expect(
+        screen.getByText(
+          /^It asks to run commands directly\. Choose what it may do first\./,
+        ),
+      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Connect' })).toHaveProperty(
+        'disabled',
+        true,
+      );
+    });
+
+    test('changing what it may do makes a new code and ends the old one', async () => {
+      const rig = quickPairRequest();
+      await open(rig);
+      fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+      fireEvent.click(screen.getByRole('radio', { name: /^Only look/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(rig.scopes).toEqual([STANDARD, 'orchestration:read']);
+      expect(rig.deleted).toEqual(['offer-1']);
+      expect(screen.getByText('CODE2')).toBeTruthy();
+      expect(screen.getByText(/It can’t change anything\./)).toBeTruthy();
+    });
+
+    test('says nothing about managing devices where the owner’s devices may not', async () => {
+      const rig = quickPairRequest();
+      rig.host.ownerDeviceStanding = false;
+      await open(rig);
+      expect(
+        screen.getByText(/^It can chat, start work, and open a terminal\./),
+      ).toBeTruthy();
+    });
+  });
 
   test.each([
     ['stable', 'Station', /^station-stable:\/\/pair\?/],
@@ -4796,7 +5008,7 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
       expect(qr.getAttribute('data-payload')).toMatch(link);
       const opens = screen.getByTestId('pairing-qr-opens');
       expect(opens.textContent).toBe(
-        `Scan it with your phone’s Camera app. Opens ${appName}. Change`,
+        `Scan this with your phone’s camera. It opens ${appName}. Change`,
       );
       const more = screen.getByText('More options').closest('details')!;
       expect(more.open).toBe(false);
@@ -4815,7 +5027,9 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
         target: { value: channel === 'stable' ? 'nightly' : 'stable' },
       });
       expect(screen.getByTestId('pairing-qr-opens').textContent).toContain(
-        channel === 'stable' ? 'Opens Station Nightly.' : 'Opens Station.',
+        channel === 'stable'
+          ? 'It opens Station Nightly.'
+          : 'It opens Station.',
       );
     },
   );

@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import type { StationReachability } from '@kontourai/station-contracts/station-routes';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { HostDevicePairingPanel } from '../react/DevicePairingPanel';
@@ -40,6 +48,8 @@ function station(
   },
 ) {
   const created: { endpoint: string; approval: unknown }[] = [];
+  let answer: Partial<StationReachability> | 404 | 503 = diagnosis;
+  let looks = 0;
   const posted: string[] = [];
   const removed: unknown[] = [];
   let published: string[] = [];
@@ -52,7 +62,9 @@ function station(
         return json({ requests: [] });
       if (url.pathname === '/api/pairing/devices') return json({ devices: [] });
       if (url.pathname === '/api/pairing/reachability') {
-        if (diagnosis === 404)
+        looks += 1;
+        if (answer === 503) return json({}, 503);
+        if (answer === 404)
           return json(
             {
               success: false,
@@ -65,7 +77,7 @@ function station(
           code: 'not-published',
           listener: 'loopback',
           canPublish: true,
-          ...diagnosis,
+          ...answer,
           published,
           ...(published.length ? { code: 'reachable' } : {}),
         });
@@ -107,7 +119,17 @@ function station(
       return json({ error: 'unexpected' }, 404);
     },
   );
-  return { request, created, posted, removed };
+  return {
+    request,
+    created,
+    posted,
+    removed,
+    looks: () => looks,
+    /** What the person did somewhere else changes the Station's answer. */
+    becomes: (next: Partial<StationReachability> | 503) => {
+      answer = next;
+    },
+  };
 }
 
 function renderPanel(request: typeof fetch) {
@@ -123,34 +145,32 @@ function renderPanel(request: typeof fetch) {
   );
 }
 
-describe('Connect a device: no reachable address (#6048)', () => {
+describe('Add your phone: no reachable address (#6048)', () => {
   test('without the preview, the address form shows exactly as before', async () => {
     const { request } = station(404);
     renderPanel(request);
     expect(await screen.findByLabelText('Pairing endpoint')).toBeTruthy();
     expect(
-      screen.queryByRole('region', { name: 'Make this Station reachable' }),
+      screen.queryByRole('region', {
+        name: 'Let your phone reach this Station',
+      }),
     ).toBeNull();
   });
 
-  test('Make reachable on my tailnet publishes, then shows the QR on the new address', async () => {
+  test('Set it up publishes, then shows the QR on the new address', async () => {
     const { request, posted, created } = station({ code: 'serve-elsewhere' });
     renderPanel(request);
     expect(
       await screen.findByText(
-        'Tailscale is sharing other apps on this computer, but not Station.',
+        'Station gets a private address that only devices in your own Tailscale network can open. Nothing goes on the public internet. Other apps you share keep their addresses.',
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByText(
-        'This Station listens only on this computer, so it has no local network address to offer.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByRole('listitem', { current: 'step' }).textContent).toBe(
+      '2Let your phone reach this computer',
+    );
     // The manual field is a secondary disclosure, not the first thing shown.
     expect(screen.getByText('Use another address')).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Make reachable on my tailnet' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Set it up' }));
     expect(await screen.findByTestId('pairing-qr')).toBeTruthy();
     expect(posted).toHaveLength(1);
     expect(created).toEqual([
@@ -193,7 +213,7 @@ describe('Connect a device: no reachable address (#6048)', () => {
     renderPanel(request);
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Make reachable on my tailnet',
+        name: 'Set it up',
       }),
     );
     expect((await screen.findByRole('alert')).textContent).toBe(
@@ -219,7 +239,7 @@ describe('Connect a device: no reachable address (#6048)', () => {
     renderPanel(request);
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Make reachable on my tailnet',
+        name: 'Set it up',
       }),
     );
     await screen.findByTestId('pairing-qr');
@@ -240,7 +260,7 @@ describe('Connect a device: no reachable address (#6048)', () => {
     renderPanel(request);
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Make reachable on my tailnet',
+        name: 'Set it up',
       }),
     );
     await screen.findByTestId('pairing-qr');
@@ -252,7 +272,7 @@ describe('Connect a device: no reachable address (#6048)', () => {
     );
     expect(
       await screen.findByRole('button', {
-        name: 'Make reachable on my tailnet',
+        name: 'Set it up',
       }),
     ).toBeTruthy();
     expect(screen.queryByTestId('pairing-qr')).toBeNull();
@@ -266,7 +286,7 @@ describe('Connect a device: no reachable address (#6048)', () => {
     renderPanel(request);
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Make reachable on my tailnet',
+        name: 'Set it up',
       }),
     );
     expect(
@@ -277,38 +297,104 @@ describe('Connect a device: no reachable address (#6048)', () => {
     expect(created).toEqual([]);
   });
 
-  test.each<[Partial<StationReachability>, string, string]>([
+  test.each<[Partial<StationReachability>, string, string | null]>([
     [
       { code: 'no-tailscale', detail: 'not-installed' },
-      'Your phone needs a secure address to reach this Station. Tailscale gives it one.',
-      'Install Tailscale',
+      '1Get Tailscale on this computer',
+      'Get Tailscale',
     ],
     [
       { code: 'no-tailscale', detail: 'signed-out' },
-      'Tailscale is installed but signed out on this computer.',
-      'Check again',
+      '2Open Tailscale and sign in',
+      null,
     ],
     [
       { code: 'magicdns-off', detail: 'magicdns-off' },
-      'Tailscale needs MagicDNS turned on for your tailnet.',
-      'Open Tailscale DNS settings',
+      '2Turn on MagicDNS and HTTPS',
+      'Open Tailscale settings',
     ],
     [
       { code: 'lan-http-only', detail: 'not-installed', listener: 'network' },
-      'This Station answers only plain HTTP on your local network. A pairing code needs HTTPS.',
-      'Install Tailscale',
+      '1Get Tailscale on this computer',
+      'Get Tailscale',
     ],
-  ])('%o says why and offers its fix', async (diagnosis, reason, action) => {
+  ])('%o shows the one step that is missing', async (diagnosis, step, link) => {
     const { request, posted } = station(diagnosis);
     renderPanel(request);
-    expect(await screen.findByText(reason)).toBeTruthy();
     expect(
-      screen.getAllByText(action, { selector: 'a, button' }).length,
-    ).toBeGreaterThan(0);
+      (await screen.findByRole('listitem', { current: 'step' })).textContent,
+    ).toBe(step);
+    expect(screen.getByText('Station goes on by itself.')).toBeTruthy();
+    const fix = screen.getByRole('region', {
+      name: 'Let your phone reach this Station',
+    });
     expect(
-      screen.queryByRole('button', { name: 'Make reachable on my tailnet' }),
-    ).toBeNull();
+      within(fix)
+        .queryAllByRole('link')
+        .map((found) => found.textContent),
+    ).toEqual(link === null ? [] : [link]);
+    // Nothing to press to be looked at again, and nothing to set up yet.
+    expect(within(fix).queryAllByRole('button')).toEqual([]);
     expect(posted).toEqual([]);
+  });
+
+  test('a finished step moves on by itself, and a failed look keeps the last answer', async () => {
+    vi.useFakeTimers();
+    try {
+      const rig = station({ code: 'no-tailscale', detail: 'not-installed' });
+      renderPanel(rig.request);
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      const step = () =>
+        screen.getByRole('listitem', { current: 'step' }).textContent;
+      expect(step()).toBe('1Get Tailscale on this computer');
+
+      rig.becomes({ code: 'magicdns-off', detail: 'https-off' });
+      await act(async () => vi.advanceTimersByTimeAsync(4_000));
+      expect(step()).toBe('2Turn on MagicDNS and HTTPS');
+
+      rig.becomes(503);
+      await act(async () => vi.advanceTimersByTimeAsync(4_000));
+      expect(step()).toBe('2Turn on MagicDNS and HTTPS');
+
+      // Coming back to the window looks at once.
+      rig.becomes({ code: 'not-published' });
+      fireEvent.focus(window);
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(step()).toBe('2Let your phone reach this computer');
+      expect(rig.looks()).toBe(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('says where Nearby Stations fits, only when a phone on this network can find it', async () => {
+    const { request } = station({
+      code: 'lan-http-only',
+      detail: 'not-installed',
+      listener: 'network',
+    });
+    renderPanel(request);
+    expect(
+      await screen.findByText(/choose Nearby Stations instead/),
+    ).toBeTruthy();
+    cleanup();
+    renderPanel(station({ code: 'not-published' }).request);
+    await screen.findByRole('button', { name: 'Set it up' });
+    expect(screen.queryByText(/Nearby Stations/)).toBeNull();
+  });
+
+  test('Use another address says what that takes without Tailscale', async () => {
+    const { request } = station({
+      code: 'no-tailscale',
+      detail: 'not-installed',
+    });
+    renderPanel(request);
+    fireEvent.click(await screen.findByText('Use another address'));
+    expect(
+      screen.getByText(
+        'Without Tailscale you need an https address that reaches this computer, such as your own domain or a tunnel.',
+      ),
+    ).toBeTruthy();
   });
 
   test('someone other than the operator here is told who can fix it', async () => {
@@ -316,12 +402,10 @@ describe('Connect a device: no reachable address (#6048)', () => {
     renderPanel(request);
     expect(
       await screen.findByText(
-        'Only the person signed in on this computer can make it reachable.',
+        'Only the person signed in on this computer can let a phone reach it.',
       ),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: 'Make reachable on my tailnet' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set it up' })).toBeNull();
   });
 
   test('a managed policy says so and offers nothing', async () => {
@@ -336,6 +420,6 @@ describe('Connect a device: no reachable address (#6048)', () => {
         "Your organization's policy keeps this Station on this computer, so phones can't connect.",
       ),
     ).toBeTruthy();
-    expect(screen.queryByText('Install Tailscale')).toBeNull();
+    expect(screen.queryByText('Get Tailscale')).toBeNull();
   });
 });

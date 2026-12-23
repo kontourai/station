@@ -1,5 +1,5 @@
 /**
- * #6048 slice 3: Connect a device says why a phone cannot reach this Station
+ * #6048 slice 3: Add your phone says why a phone cannot reach this Station
  * and offers the one step that fixes it. Mounted by
  * `configureDevicePairingHostRoutes`, which supplies the caller checks; the
  * Tailscale work lives in `services/connections/tailscale-serve-exposure.ts`.
@@ -40,7 +40,7 @@ import type { StationHttpApp } from '../bootstrap/station-http-app.js';
 
 const HOST_REACHABILITY_PREVIEW = {
   id: 'host-reachability',
-  label: 'Reachable from Connect a device',
+  label: 'Reachable from your phone',
 } as const;
 
 export interface StationReachabilityRouteOptions {

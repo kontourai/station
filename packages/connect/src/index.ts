@@ -63,6 +63,9 @@ export {
 export {
   DEVICE_ACCESS_LEVELS,
   describeConnectedAccess,
+  describeDevicePowers,
+  describeRequestedPowers,
+  listDevicePowers,
 } from './core/deviceAccessLevels';
 export {
   describeDeviceAccountBinding,

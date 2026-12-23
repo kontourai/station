@@ -530,7 +530,7 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
       }),
     );
     review();
-    expect(screen.getByText('Read, Operate')).toBeTruthy();
+    expect(screen.getByText(/ can chat and start work\./)).toBeTruthy();
     expect(screen.queryByText('Change')).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     approve();
@@ -540,18 +540,22 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     );
   });
 
-  test('a request for exactly full device access says so; a broader one names every permission', () => {
+  test('a request says what stays off until it is allowed; one these words don’t cover names every permission', () => {
     const full =
       'orchestration:read orchestration:operate terminal:operate coding:exec approval:full-access';
     const first = renderCard(basePairing({ requestedScope: full }));
     review();
-    expect(screen.getByText('full device access')).toBeTruthy();
+    expect(
+      screen.getByText(
+        / can chat, start work, and open a terminal\. It also asks to run commands directly and skip approvals, which stays off unless you allow it\./,
+      ),
+    ).toBeTruthy();
     first.unmount();
 
     // An operator offer may carry more; nothing hides behind the phrase.
     renderCard(basePairing({ requestedScope: `${full} access:approve` }));
     review();
-    expect(screen.queryByText('full device access')).toBeNull();
+    expect(screen.queryByText(/which stays off/)).toBeNull();
     expect(
       screen.getByText(
         'Read, Operate, Terminal, Approve pairing requests, Run commands, Skip approval prompts',
@@ -559,7 +563,7 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     ).toBeTruthy();
   });
 
-  test('limiting says what approving grants, and a decision closes the dialog', () => {
+  test('allowing more says so, and a decision closes the dialog', () => {
     renderCard(
       basePairing({
         requestedScope:
@@ -568,7 +572,7 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     );
     review();
     fireEvent.click(screen.getByText('Change'));
-    expect(screen.getByText(/Approving grants only/)).toBeTruthy();
+    expect(screen.getByText(/It also asks to skip approvals/)).toBeTruthy();
     // Re-ticking makes it unlimited again; the list stays open under the
     // person's hand rather than snapping shut.
     const limit = screen.getByText('Change').closest('details')!;
@@ -576,6 +580,9 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
       screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
     );
     expect(limit.open).toBe(true);
+    expect(
+      screen.getByText(/open a terminal, and skip approvals\./),
+    ).toBeTruthy();
     fireEvent.click(
       screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
     );
