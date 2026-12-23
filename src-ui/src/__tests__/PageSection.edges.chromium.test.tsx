@@ -61,6 +61,54 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
     await browser?.close();
   });
 
+  test.each([390, 1440])(
+    'cards in a column stand 16 px apart, and rows bring their own height, at %ipx',
+    async (width) => {
+      const { container, unmount } = render(
+        <div className="page-columns">
+          <div className="page-columns__main">
+            <PageSection
+              title="In progress"
+              bodyClassName="page-section__body--rows"
+            >
+              <div style={{ blockSize: 44 }}>One row</div>
+            </PageSection>
+            <div className="card-stack">
+              <PageSection title="Recent chats">Text</PageSection>
+              <PageSection title="Views">Text</PageSection>
+            </div>
+          </div>
+        </div>,
+      );
+      const html = container.innerHTML;
+      unmount();
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      try {
+        await page.setContent(
+          `<!doctype html><style>${css}</style><body style="margin:0;padding:16px">${html}</body>`,
+        );
+        const cards = await page.$$eval('.page-section', (all) =>
+          all.map((card) => {
+            const box = card.getBoundingClientRect();
+            const body = card.querySelector('.page-section__body');
+            return {
+              top: box.top,
+              bottom: box.bottom,
+              body: body?.getBoundingClientRect().height ?? 0,
+            };
+          }),
+        );
+        expect(cards).toHaveLength(3);
+        expect(cards[1].top - cards[0].bottom).toBeCloseTo(16, 0);
+        expect(cards[2].top - cards[1].bottom).toBeCloseTo(16, 0);
+        // 44px of row and 4px at each end, not the card's padding twice.
+        expect(cards[0].body).toBeCloseTo(52, 0);
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
   test.each([
     { width: 390, density: 'comfortable' },
     { width: 1440, density: 'comfortable' },

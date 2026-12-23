@@ -199,7 +199,8 @@
 }
 
 .session-inventory__index-section h3 {
-  padding: 0.2rem 0.5rem 0.35rem;
+  /* The rows' inset and border, so a group's name starts over its rows. */
+  padding: var(--k-space-1) calc(var(--k-space-3) + 1px);
   color: var(--text-tertiary);
   font-size: var(--k-text-sm);
   font-weight: 700;
@@ -219,10 +220,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--k-space-3);
   inline-size: 100%;
   min-inline-size: 0;
-  padding: 0.6rem 0.7rem;
+  padding: var(--k-space-2) var(--k-space-3);
   border: 1px solid transparent;
   border-radius: 0.58rem;
   background: transparent;
@@ -258,6 +259,8 @@
 .session-inventory__index button[data-state="corrupt"] {
   border-inline-start: 2px solid
     color-mix(in srgb, var(--warning-text) 62%, transparent);
+  /* The thicker edge does not push the words. */
+  padding-inline-start: calc(var(--k-space-3) - 1px);
 }
 
 .session-inventory__index-label,
