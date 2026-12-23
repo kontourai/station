@@ -1038,6 +1038,7 @@ test.describe('compatibility-aware reconnect', () => {
               },
               {
                 title: 'Tools',
+                heading: 'Tool servers',
                 path: '/customize/tools',
                 add: 'Add tool server',
                 target: '/customize/tools/new',
@@ -1057,7 +1058,7 @@ test.describe('compatibility-aware reconnect', () => {
                 );
                 await expect(
                   page.getByRole('heading', {
-                    name: section.title,
+                    name: section.heading ?? section.title,
                     level: 1,
                     exact: true,
                   }),
@@ -2088,17 +2089,21 @@ test.describe('compatibility-aware reconnect', () => {
             });
             await week.tap();
             await expect(week).toHaveAttribute('aria-pressed', 'true');
-            const activity = activitySection.getByRole('combobox', {
-              name: 'Activity for',
-              exact: true,
-            });
-            await activity.selectOption('account');
+            const showActivityFor = async (choice: string) => {
+              await activitySection
+                .getByRole('button', { name: /^Activity for, / })
+                .tap();
+              await page
+                .getByRole('menuitemradio', { name: choice, exact: true })
+                .tap();
+            };
+            await showActivityFor('Selected account');
             await expect(
               activitySection.getByText(
                 'This Station · selected account · attributed runs',
               ),
             ).toBeVisible();
-            await activity.selectOption('engine');
+            await showActivityFor('All engine accounts');
             await expect(
               activitySection.getByText(
                 'This Station · this engine · all accounts',
