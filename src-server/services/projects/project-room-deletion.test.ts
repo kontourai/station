@@ -1,0 +1,319 @@
+import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { createProjectRoomAgentRuntime } from './project-room-agent-module.js';
+import { openProjectRoomCoordinatorStore } from './project-room-coordinator-store.js';
+import { projectDeletionBlock } from './project-room-deletion.js';
+import { ProjectRoomService } from './project-room-service.js';
+import { createProjectRoomRuntime } from './project-room-store.js';
+import { ProjectRoomAttachments } from './task-room-attachments.js';
+
+const makeTempDir = trackTempDirs();
+const scope = (localProjectId: string, stationId = 'station') => ({
+  stationId,
+  localProjectId,
+  portableProjectId: `portable-${localProjectId}`,
+  localProjectSlug: 'pricing',
+});
+const gone = scope('gone');
+const kept = scope('kept');
+const project = { stationId: 'station', localProjectId: 'gone' };
+const mara = {
+  id: 'human:local:operator',
+  kind: 'person' as const,
+  displayName: 'Mara',
+};
+const theo = { id: 'theo', kind: 'person' as const, displayName: 'Theo' };
+const scout = { id: 'scout', kind: 'agent' as const, displayName: 'Scout' };
+const current = () => {};
+const SECRET = 'quokka-lighthouse';
+const bytes = Buffer.from(`${SECRET} in a file`);
+const upload = (name: string, content = bytes) => ({
+  kind: 'file' as const,
+  name,
+  mimeType: 'text/plain',
+  size: content.length,
+  dataUrl: `data:text/plain;base64,${content.toString('base64')}`,
+});
+
+/** Every file below `path` whose bytes contain `word`. */
+function holding(path: string, word: string): string[] {
+  return readdirSync(path, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter((file) => readFileSync(file).includes(word));
+}
+
+describe('deleting a Project deletes its channels', () => {
+  let home: string;
+  let rooms: ReturnType<typeof createProjectRoomRuntime>;
+  let agents: ReturnType<typeof createProjectRoomAgentRuntime>;
+  let coordinator: ReturnType<typeof openProjectRoomCoordinatorStore>;
+  let files: ProjectRoomAttachments;
+  let service: ProjectRoomService;
+  const open = () => {
+    rooms = createProjectRoomRuntime(home);
+    agents = createProjectRoomAgentRuntime(home, rooms.store, {} as never);
+    coordinator = openProjectRoomCoordinatorStore(home);
+    files = new ProjectRoomAttachments(join(home, 'project-room-attachments'));
+    service = new ProjectRoomService(rooms.store, {} as never, files);
+  };
+  const close = () => {
+    service.close();
+    coordinator.close();
+    agents.close();
+    rooms.close();
+  };
+  beforeEach(() => {
+    home = makeTempDir('project-room-deletion-');
+    open();
+  });
+  afterEach(close);
+  const deleteProject = () =>
+    service.deleteProject(project, {
+      forgetRequests: (ids) => agents.module.forget(ids),
+      forgetCoordinator: (id) => coordinator.store.deleteProject(id),
+      members: [{ kind: 'person', id: 'lena' }],
+    });
+  const eraseLeftovers = () => {
+    for (const store of [rooms.store, agents.module, coordinator.store])
+      expect(store.eraseLeftovers()).toBe(true);
+  };
+  const attach = (
+    target: typeof gone,
+    roomId: string,
+    person: string,
+    name: string,
+  ) =>
+    files.locked(() =>
+      files.store(
+        [
+          target.stationId,
+          target.localProjectId,
+          target.portableProjectId,
+          roomId,
+          'person',
+          person,
+        ],
+        [upload(name)],
+      ),
+    );
+
+  async function fill(target: typeof gone, word: string) {
+    const { roomId } = rooms.store.ensureRoom(target, current);
+    const { channelId } = rooms.store.createChannel(
+      target,
+      { name: 'design', topic: word },
+      current,
+    );
+    const say = (actor: typeof mara | typeof scout, text: string) =>
+      rooms.store.append(
+        target,
+        actor,
+        { intentId: randomUUID(), text },
+        current,
+        channelId,
+      );
+    const mine = say(mara, `${word} by the owner`);
+    const theirs = say(theo as never, `${word} by Theo`);
+    rooms.store.edit(
+      target,
+      mara,
+      mine.messageId,
+      { intentId: randomUUID(), text: `${word} edited` },
+      current,
+      channelId,
+    );
+    const request = rooms.store.reserveRequest(
+      target,
+      mara,
+      { intentId: randomUUID(), text: `${word}?`, agentId: 'scout' },
+      current,
+      channelId,
+    );
+    const sessionId = randomUUID();
+    rooms.store.markStarted(target, request.requestId, current, channelId);
+    rooms.store.bindSession(
+      target,
+      request.requestId,
+      sessionId,
+      current,
+      channelId,
+    );
+    const answer = say(scout, `${word} answered`);
+    rooms.store.finishPublished(
+      target,
+      request.requestId,
+      answer.messageId,
+      current,
+      channelId,
+    );
+    rooms.store.updateNote(
+      target,
+      mara,
+      {
+        markdown: word,
+        expectedRevision: 0,
+        sourceMessageIds: [theirs.messageId],
+      },
+      current,
+      channelId,
+    );
+    const [file] = await attach(target, channelId, 'theo', 'plan.txt');
+    rooms.store.append(
+      target,
+      theo,
+      { intentId: randomUUID(), text: word, attachments: [file!] },
+      current,
+      channelId,
+    );
+    return { roomId, channelId, sessionId, requestId: request.requestId };
+  }
+
+  it('leaves none of its words, files or requests, and the other Project as it was', async () => {
+    const mine = await fill(gone, SECRET);
+    // Uploaded by a member who never wrote anything.
+    await attach(gone, mine.roomId, 'lena', 'unsent.txt');
+    const other = await fill(kept, 'wombat-harbour');
+    // The same bytes in both Projects: the other one still needs them.
+    const history = rooms.store.history(kept, 0, 50, other.channelId);
+    expect(rooms.store.countOf(project, mara.id)).toEqual({
+      messages: 4,
+      byOtherPeople: 2,
+    });
+    // What was sent to the Agent, as its module stores it.
+    close();
+    const db = new DatabaseSync(
+      join(home, 'security', 'project-room-agent.sqlite'),
+    );
+    db.prepare('INSERT INTO project_room_agent_captures VALUES (?,?)').run(
+      mine.requestId,
+      SECRET,
+    );
+    db.prepare('INSERT INTO project_room_agent_captures VALUES (?,?)').run(
+      other.requestId,
+      'wombat-harbour',
+    );
+    db.close();
+    open();
+    expect(holding(home, SECRET).length).toBeGreaterThan(2);
+
+    const result = await deleteProject();
+    expect(result.complete).toBe(true);
+    eraseLeftovers();
+    expect(result.roomIds.sort()).toEqual([mine.roomId, mine.channelId].sort());
+    expect(result.sessionIds).toEqual([mine.sessionId]);
+    // The shared bytes stay for the other Project's own file, and only there.
+    const left = holding(home, SECRET);
+    expect(left.every((path) => path.includes('/blobs/'))).toBe(true);
+    expect(left).toHaveLength(1);
+    expect(holding(home, 'unsent.txt')).toEqual([]);
+    expect(rooms.store.lookupRoom(gone)).toBeNull();
+
+    expect(rooms.store.history(kept, 0, 50, other.channelId)).toEqual(history);
+    expect(holding(home, 'wombat-harbour').length).toBeGreaterThan(1);
+    rooms.store.append(
+      kept,
+      mara,
+      { intentId: randomUUID(), text: 'still here' },
+      current,
+      other.channelId,
+    );
+    // A second run, for example after a restart, finds nothing and is fine.
+    expect(await deleteProject()).toEqual({
+      complete: true,
+      roomIds: [],
+      sessionIds: [],
+    });
+  });
+
+  it('overwrites the messages at once, before the file is rebuilt', async () => {
+    const { roomId } = rooms.store.ensureRoom(gone, current);
+    rooms.store.append(
+      gone,
+      theo,
+      { intentId: randomUUID(), text: SECRET },
+      current,
+    );
+    expect(holding(home, SECRET).length).toBeGreaterThan(0);
+    expect((await deleteProject()).roomIds).toEqual([roomId]);
+    expect(holding(home, SECRET)).toEqual([]);
+  });
+
+  it('keeps the messages while their files cannot be deleted, and finishes later', async () => {
+    const { channelId } = await fill(gone, SECRET);
+    const release = files.clear.bind(files);
+    files.clear = () => 'blocked';
+    expect((await deleteProject()).complete).toBe(false);
+    expect(
+      rooms.store.history(gone, 0, 50, channelId).messages.length,
+    ).toBeGreaterThan(0);
+    files.clear = release;
+    expect((await deleteProject()).complete).toBe(true);
+    eraseLeftovers();
+    expect(holding(home, SECRET)).toEqual([]);
+  });
+
+  it('empties a waiting copy, names its original, and deletes after it', () => {
+    const source = scope('gone', 'other-station');
+    const transfer = {
+      operationId: randomUUID(),
+      sourceStationId: 'other-station',
+      targetStationId: 'station',
+      sourceLocalProjectId: 'gone',
+      targetLocalProjectId: 'gone',
+      portableProjectId: gone.portableProjectId,
+    };
+    const elsewhere = createProjectRoomRuntime(makeTempDir('original-'));
+    try {
+      elsewhere.store.ensureRoom(source, current);
+      elsewhere.store.append(
+        source,
+        theo,
+        { intentId: randomUUID(), text: SECRET },
+        current,
+      );
+      const packet = elsewhere.store.exportReplica(source, transfer, current);
+      rooms.store.stageReplica(gone, transfer, packet, current);
+      elsewhere.store.protectReplica(source, transfer, packet.digest, current);
+      const original = elsewhere.store.copiesOf({
+        stationId: 'other-station',
+        localProjectId: 'gone',
+      });
+      expect(original).toEqual([
+        {
+          stationId: 'station',
+          here: 'original',
+          moving: false,
+          takesOver: true,
+        },
+      ]);
+      expect(projectDeletionBlock(original, false)).toBeUndefined();
+    } finally {
+      elsewhere.close();
+    }
+    const copies = rooms.store.copiesOf(project);
+    expect(copies).toEqual([
+      {
+        stationId: 'other-station',
+        here: 'copy',
+        moving: false,
+        takesOver: false,
+      },
+    ]);
+    // An automatic standby waits for its original; a copy made by hand doesn't.
+    expect(projectDeletionBlock(copies, false)).toBe('standby');
+    expect(projectDeletionBlock(copies, true)).toBeUndefined();
+    expect(holding(home, SECRET).length).toBeGreaterThan(0);
+    rooms.store.deleteProject(project);
+    expect(rooms.store.eraseLeftovers()).toBe(true);
+    expect(holding(home, SECRET)).toEqual([]);
+    // What proves where the channels went stays, and can never be activated.
+    expect(() => rooms.store.readReplicaStage(gone, transfer, current)).toThrow(
+      'writer_unavailable',
+    );
+  });
+});

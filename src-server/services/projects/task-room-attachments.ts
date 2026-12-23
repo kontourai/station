@@ -568,6 +568,15 @@ export class ProjectRoomAttachments {
     this.held();
     return this.settle(this.files.reclaim(binding, ids));
   }
+  /** Gives up every file of this binding, sent or not. */
+  clear(binding: readonly string[]): ReclaimOutcome {
+    this.held();
+    const all = this.files.stale(binding, Number.POSITIVE_INFINITY, () => ({
+      standing: new Set(),
+      linked: new Set(),
+    }));
+    return this.settle(this.files.reclaim(binding, all));
+  }
   /** Releases the files no standing message needs (see `RoomAttachments.stale`). */
   sweep(
     binding: readonly string[],

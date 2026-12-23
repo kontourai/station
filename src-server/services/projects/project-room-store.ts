@@ -32,7 +32,16 @@ import {
   parseProjectRoomReactionInput,
 } from '@kontourai/station-contracts/project-room';
 import { parseProjectRoomNote } from '@kontourai/station-contracts/project-room-browser';
+import { eraseLeftovers, eraseRows } from '../../utils/erase-rows.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
+import {
+  countProjectRoomMessages,
+  type DeletedProject,
+  deleteProjectRoomRows,
+  type ProjectRoomRemains,
+  projectRoomCopies,
+  projectRoomRemains,
+} from './project-room-deletion.js';
 import {
   PROJECT_ROOM_REPLICAS,
   ProjectRoomReplicas,
@@ -271,6 +280,27 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
       for (const callback of this.listeners.get(roomId) ?? [])
         callback(changed);
     return result;
+  }
+
+  /** What lies outside this file and must go before its messages do. */
+  remainsOf(project: DeletedProject): ProjectRoomRemains {
+    return projectRoomRemains(this.db, project);
+  }
+  countOf(project: DeletedProject, ownerId: string) {
+    return countProjectRoomMessages(this.db, project, ownerId);
+  }
+  copiesOf(project: DeletedProject) {
+    return projectRoomCopies(this.db, project);
+  }
+  /** Deletes the Project's channels with everything in them. */
+  deleteProject(project: DeletedProject): void {
+    if (this.inReplicaOperation())
+      throw new ProjectRoomRefusal('writer_unavailable');
+    eraseRows(this.db, () => deleteProjectRoomRows(this.db, project));
+  }
+  /** See `eraseLeftovers`: it blocks, so not while somebody waits. */
+  eraseLeftovers(): boolean {
+    return !this.inReplicaOperation() && eraseLeftovers(this.db);
   }
 
   /** The default room without `channelId`; otherwise that channel's room. */

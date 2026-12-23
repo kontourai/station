@@ -117,6 +117,55 @@ describe('Project room continuity over paired Station HTTP', () => {
     await f.target.mirror.tick();
     expect(await f.status()).toMatchObject({ phase: 'active' });
   });
+  test('a deleted original stays deleted: its channels go on only at the Station that takes over', async () => {
+    const f = await fixture();
+    await f.source.mirror.tick();
+    const message = post('written before the deletion');
+    await f.source.append(message);
+    const project = {
+      stationId: f.sourceStationId,
+      localProjectId: f.source.projectId,
+    };
+    expect(f.source.store.copiesOf(project)).toEqual([
+      {
+        stationId: f.targetStationId,
+        here: 'original',
+        moving: false,
+        takesOver: true,
+      },
+    ]);
+    await f.deleteSourceProject();
+    f.source.store.deleteProject(project);
+    // No sign of life goes out any more, so the other Station takes over.
+    await expect(f.source.mirror.tick()).rejects.toBeDefined();
+    f.advance();
+    await f.target.mirror.tick();
+    expect(await f.status()).toMatchObject({ phase: 'active' });
+    expect(await f.target.history()).toEqual([message.text]);
+    await f.target.append(post('goes on here'));
+
+    // Nothing comes back: not by itself, not after a restart, and not when a
+    // Project of the same name and identity is added again.
+    const nothing = (source: typeof f.source) => {
+      expect(source.store.remainsOf(project).rooms).toEqual([]);
+      expect(source.store.countOf(project, 'nobody')).toEqual({
+        messages: 0,
+        byOtherPeople: 0,
+      });
+    };
+    nothing(f.source);
+    const restarted = f.restartSource();
+    const again = await f.addSourceProjectAgain();
+    expect(again.id).not.toBe(again.wasId);
+    for (let tick = 0; tick < 3; tick += 1) {
+      f.advance();
+      await restarted.mirror.tick().catch(() => {});
+      await f.target.mirror.tick().catch(() => {});
+    }
+    nothing(restarted);
+    await expect(restarted.discover(false)).rejects.toThrow('404');
+    expect(await f.target.history()).toEqual([message.text, 'goes on here']);
+  });
   test('refuses changed bytes, revoked pairings and disabled previews', async () => {
     const f = await fixture();
     f.interrupt('tamper');

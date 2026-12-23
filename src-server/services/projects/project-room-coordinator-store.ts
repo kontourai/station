@@ -17,6 +17,7 @@ import {
   type CoordinatorTaskState,
 } from '@kontourai/station-contracts/project-room-coordinator';
 import { z } from 'zod/v3';
+import { eraseLeftovers, eraseRows } from '../../utils/erase-rows.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
 
 const scopeSchema = z
@@ -103,6 +104,19 @@ export class ProjectRoomCoordinatorStore {
       CREATE INDEX IF NOT EXISTS coordinator_rows_session ON coordinator_rows (session_id);
       CREATE INDEX IF NOT EXISTS coordinator_rows_conversation ON coordinator_rows (conversation_id);
       CREATE TABLE IF NOT EXISTS coordinator_queue (seq INTEGER PRIMARY KEY CHECK (seq = 1), next INTEGER NOT NULL) STRICT;`);
+  }
+
+  eraseLeftovers(): boolean {
+    return eraseLeftovers(this.db);
+  }
+  /** Removes a deleted Project's proposed and started Tasks. */
+  deleteProject(localProjectId: string): void {
+    eraseRows(this.db, () => {
+      for (const table of ['coordinator_rows', 'coordinator_proposals'])
+        this.db
+          .prepare(`DELETE FROM ${table} WHERE local_project_id=?`)
+          .run(localProjectId);
+    });
   }
 
   private transaction<T>(run: () => T): T {

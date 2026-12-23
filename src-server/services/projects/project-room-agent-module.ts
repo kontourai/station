@@ -10,6 +10,7 @@ import {
   parseProjectRoomAgentRequestInput,
 } from '@kontourai/station-contracts/project-room';
 import { z } from 'zod/v3';
+import { eraseLeftovers, eraseRows } from '../../utils/erase-rows.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
 import {
   type ProjectRoomTaskContext,
@@ -155,6 +156,20 @@ export class ProjectRoomAgentModule {
     db.exec(
       'CREATE TABLE IF NOT EXISTS project_room_agent_failures (request_id TEXT PRIMARY KEY, code TEXT NOT NULL) STRICT',
     );
+  }
+  eraseLeftovers(): boolean {
+    return eraseLeftovers(this.db);
+  }
+  /** Forgets what these requests sent to an Agent: it holds the discussion. */
+  forget(requestIds: readonly string[]): void {
+    eraseRows(this.db, () => {
+      for (const table of ['captures', 'failures']) {
+        const remove = this.db.prepare(
+          `DELETE FROM project_room_agent_${table} WHERE request_id=?`,
+        );
+        for (const id of requestIds) remove.run(id);
+      }
+    });
   }
   /** Use only the public answer and its request. A status post has no such pair. */
   publishedAnswer(
