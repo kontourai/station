@@ -132,20 +132,18 @@ export class ProjectMembershipService {
     expectedActorId: string,
     authority: ProjectMembershipAuthority,
     operation: (scope: ProjectMembershipScope) => Promise<T>,
+    /** `view` only for an operation that decides its own authority (#6397). */
+    action: 'manage-members' | 'view' = 'manage-members',
   ): Promise<T> {
     const actor = await authority.current();
     if (actor.principal.id !== expectedActorId)
       throw new ProjectMembershipRefusal('forbidden');
-    const scope = this.members.scopeForMember(
-      slug,
-      actor.principal,
-      'manage-members',
-    );
+    const scope = this.members.scopeForMember(slug, actor.principal, action);
     if (scope.localProjectId !== expectedProjectId)
       throw new ProjectMembershipRefusal('conflict');
     return this.withProject(slug, scope, async () => {
       const current = await this.currentActor(authority, expectedActorId);
-      this.members.require(scope, current.principal, 'manage-members');
+      this.members.require(scope, current.principal, action);
       return operation(scope);
     });
   }
@@ -306,6 +304,11 @@ export class ProjectMembershipService {
   /** Only inside an operation the caller was admitted to on this exact scope. */
   viewingMembers(scope: ProjectMembershipScope) {
     return this.members.viewingMembers(scope);
+  }
+
+  /** Discloses names: only for a caller admitted to administer the Project. */
+  peopleHolding(localProjectId: string, action: ProjectMemberAction) {
+    return this.members.peopleHolding(localProjectId, action);
   }
 
   /** Only for attribution after the caller has authorized this exact scope. */

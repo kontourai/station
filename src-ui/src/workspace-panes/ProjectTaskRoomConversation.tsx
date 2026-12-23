@@ -11,7 +11,13 @@ import {
 } from '@kontourai/station-sdk/project-task-rooms';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 /** Rows revealed per step when reading back through loaded history. */
 const HISTORY_WINDOW = 50;
@@ -46,10 +52,11 @@ import { openChatsStore } from '../contexts/open-chats-store';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { messageProjectAgent } from '../lib/messageProjectAgent';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 import { TaskRoomAttachmentImages } from './TaskRoomAttachmentImages';
-import { TaskRoomComposer } from './TaskRoomComposer';
+import { type TaskAgentIntent, TaskRoomComposer } from './TaskRoomComposer';
 
 function RoomAnswer({
   text,
@@ -241,6 +248,8 @@ export function ProjectTaskRoomConversation({
   );
   const [attachBrief, setAttachBrief] = useState(true);
   const [notice, setNotice] = useState('');
+  const [agentIntent, setAgentIntent] = useState<TaskAgentIntent>();
+  const clearAgentIntent = useCallback(() => setAgentIntent(undefined), []);
   useEffect(() => {
     if (!notice || notice.startsWith('Not delivered')) return;
     const timer = window.setTimeout(() => setNotice(''), 5000);
@@ -577,6 +586,27 @@ export function ProjectTaskRoomConversation({
               projectSlug={projectSlug}
               agentId={agentId}
               startedBy={record.startedBy?.label}
+              onMessage={() =>
+                void messageProjectAgent(projectSlug, agentId, () =>
+                  scope.isCurrent(),
+                )
+              }
+              {...(canCompose
+                ? {
+                    onInvite: () =>
+                      setAgentIntent({
+                        kind: 'invite',
+                        id: agentId,
+                        name: authorLabel,
+                      }),
+                    onAssign: () =>
+                      setAgentIntent({
+                        kind: 'assign',
+                        id: agentId,
+                        name: authorLabel,
+                      }),
+                  }
+                : {})}
               onViewWork={
                 execution && (() => void openRun(execution.sessionId))
               }
@@ -926,6 +956,8 @@ export function ProjectTaskRoomConversation({
           taskCreatedAt={taskCreatedAt ?? ''}
           writable={canCompose}
           readable={capabilities?.historyRead === true}
+          agentIntent={agentIntent}
+          onAgentIntentHandled={clearAgentIntent}
         />
       </SplitPaneCompanion>
       <DiscardModal />

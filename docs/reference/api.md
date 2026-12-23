@@ -3574,9 +3574,22 @@ operator-only; these scoped routes do not enable member execution.
 | `GET /projects/:slug/agents` | Admin/Owner reads agents authored through this Project surface |
 | `POST /projects/:slug/agents` | Admin/Owner creates a constrained Project agent |
 | `PUT /projects/:slug/agents/:agent` | Admin/Owner edits a bound agent in the same Project incarnation |
+| `GET /projects/:slug/stewardship` | Project Agents the caller may see, with maintainer, offer, hold, history and the caller's allowed actions |
+| `POST /projects/:slug/agents/:agent/stewardship` | `claim`, `offer` (`to`), `accept`, `decline`, `cancel`, `suspend` or `resume` at `expectedRevision` |
+| `GET /projects/:slug/teams` | Saved teams. Hidden members are counted, not named |
+| `POST /projects/:slug/teams` | Admin/Owner saves a team (`name`, `members`, `expectedRevision`, optional `id`) |
+| `DELETE /projects/:slug/teams/:team` | Admin/Owner removes a team at `expectedRevision` |
 | `GET /accounts/:id?project=<slug>` | Own personal account status for a permitted source |
 | `POST /accounts/:id/authorize` | Start own personal account sign-in |
 | `POST /accounts/:id/callback` | Finish own personal account sign-in |
+
+The `agentStewardship` capability flag names the stewardship and team routes.
+New claims, offers, suspensions and teams need the `task-collaboration`
+preview. Accepting, declining, withdrawing and resuming do not. A stale
+revision returns 409 and a refused action 403. A hidden Agent and an unknown
+one return the same refusal. While an Agent is held, its direct turn routes
+return 409 `agent_held`, and the Agent catalog reports it unavailable with the
+reason. See [maintainers](../guides/agent-configuration.md#name-a-maintainer).
 
 Agent drafts accept `name`, optional `description`, `prompt`, `engineId`, and
 `tools` (`mcpServers`, `available`, `autoApprove`, `askBeforeUse`). Unknown fields
