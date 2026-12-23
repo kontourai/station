@@ -107,7 +107,7 @@ import {
   buildCliRuntimePrerequisites,
   findCliBinary,
   resolveAugmentedPathSync,
-  runCliCommand,
+  runReadinessProbe,
 } from '../auth/cli-auth.js';
 import {
   MUSE_API_KEY_ENV,
@@ -1674,7 +1674,7 @@ export class MuseAdapter implements ProviderAdapterShape {
       // The `muse` launcher must answer `--version` without downloading or
       // prompting (MUSE_UNATTENDED_LAUNCHER_ENV).
       runCommand: (command, args, signal) =>
-        (this.options.runCommand ?? runCliCommand)(command, args, signal, {
+        (this.options.runCommand ?? runReadinessProbe)(command, args, signal, {
           ...MUSE_UNATTENDED_LAUNCHER_ENV,
         }),
       installStep:

@@ -77,6 +77,7 @@ import {
   setCredentialRecoveryAutomaticPolicy,
   upsertCredentialProfile,
 } from '../../providers/app-home/credential-profile-registry.js';
+import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineEnvironmentLocked,
@@ -1352,6 +1353,8 @@ export class ConnectionService {
   }
 
   private invalidateUnobservedMutation(): void {
+    // Its program, address or sign-in may be another one now.
+    forgetCliProbes();
     if (this.launchabilityRevisionSources.length === 0) {
       this.invalidateModelInventory();
     }

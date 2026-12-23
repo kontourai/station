@@ -8,6 +8,7 @@ import { throwIfAborted } from '../../utils/bounded-async.js';
 import { scrubBootInternalSecrets } from '../../utils/child-process-environment.js';
 import { expandTilde } from '../../utils/paths.js';
 import { currentNpmPrefix, npmPrefixBinDirectory } from './npm-prefix.js';
+import { shareCliProbe } from './shared-cli-probe.js';
 import { cliInvocation } from './windows-cli-invocation.js';
 
 const CLI_PROBE_TIMEOUT_MS = 10_000;
@@ -702,6 +703,19 @@ export async function runCliCommand(
   }
 }
 
+/**
+ * {@link runCliCommand} for a readiness check, with one run shared by the
+ * readers that ask for it together.
+ */
+export function runReadinessProbe(
+  command: string,
+  args: string[],
+  signal?: AbortSignal,
+  envOverlay?: Record<string, string>,
+): Promise<CliCommandResult | null> {
+  return shareCliProbe(runCliCommand, command, args, signal, envOverlay);
+}
+
 function extractAuthBoolean(value: unknown): boolean | undefined {
   if (typeof value === 'boolean') return value;
   if (Array.isArray(value)) {
@@ -877,7 +891,7 @@ export async function buildCliRuntimePrerequisites(input: {
     return prerequisites;
   }
 
-  const execute = input.runCommand ?? runCliCommand;
+  const execute = input.runCommand ?? runReadinessProbe;
   // Version and authentication are independent, read-only probes. Running
   // them concurrently keeps slow user-managed CLI launchers from doubling
   // connection inventory latency. Some runtimes use the version command as

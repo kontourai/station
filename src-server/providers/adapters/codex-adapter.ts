@@ -124,6 +124,7 @@ import {
   findCliBinary,
   parseCliAuthState,
   runCliCommand,
+  runReadinessProbe,
 } from '../auth/cli-auth.js';
 import {
   defaultCodexGlobalConfigDir,
@@ -1310,7 +1311,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     // for a proxy-routed connection (see the `detectAuthState` comment below),
     // and only the launch resolves it.
     const connectionEnv = launch.env;
-    const runCommand = this.options.runCommand ?? runCliCommand;
+    const runCommand = this.options.runCommand ?? runReadinessProbe;
     const prerequisites = await buildCliRuntimePrerequisites({
       command: CODEX_CLI_COMMAND,
       ...programOptions,
