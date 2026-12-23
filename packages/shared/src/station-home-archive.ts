@@ -1704,6 +1704,16 @@ export function keepRestoredStationHomeBackup(
 /** Renames the backup into the kept data, or copies it across volumes. */
 function keepEarlierCopy(keptDir: string, backupDir: string): string {
   const earlier = join(keptDir, KEPT_EARLIER_COPY);
+  if (existsSync(earlier)) {
+    // Kept before, by an attempt that stopped before its caller noted it (the
+    // copy across volumes leaves the original). It was whole when it got this
+    // name; anything but the same backup is not ours to replace.
+    const list = (directory: string) =>
+      readFileSync(join(directory, STATION_HOME_BACKUP_MANIFEST));
+    if (!list(earlier).equals(list(backupDir)))
+      fail(`${earlier} already holds a different copy; nothing was replaced`);
+    return earlier;
+  }
   try {
     renameSync(backupDir, earlier);
   } catch (error) {

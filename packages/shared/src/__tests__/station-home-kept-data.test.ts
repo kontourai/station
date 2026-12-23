@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -16,6 +17,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   createStationHomeUpdateBackup,
+  keepCurrentStationHomeData,
   keepRestoredStationHomeBackup,
   restoreStationHomeUpdateBackup,
   type StationHomeUpdateRestoreOptions,
@@ -88,6 +90,22 @@ describe('restoring the earlier data', () => {
     write(join(home, 'projects', 'mine', 'project.json'), '"mine"');
     expect(() => restore()).toThrow(StationHomeNewerDataError);
     expect(read('projects', 'mine', 'project.json')).toBe('"mine"');
+  });
+
+  it('accepts the copy an attempt kept before its caller could note it', () => {
+    restore();
+    // Across volumes the original stays after it was copied.
+    cpSync(backupDir, join(keptDir, 'earlier'), { recursive: true });
+    const earlier = keepRestoredStationHomeBackup(home, backupDir);
+    expect(earlier).toBe(join(keptDir, 'earlier'));
+    // The same for a person who then keeps the current data.
+    expect(keepCurrentStationHomeData({ homeDir: home, backupDir })).toBe(
+      earlier,
+    );
+    writeFileSync(join(earlier, 'station-home-backup.json'), '{}');
+    expect(() => keepRestoredStationHomeBackup(home, backupDir)).toThrow(
+      'already holds a different copy',
+    );
   });
 
   it.skipIf(process.platform === 'win32')(
