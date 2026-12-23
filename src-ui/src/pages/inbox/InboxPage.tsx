@@ -25,6 +25,7 @@ import {
   snoozeMenuItems,
   useInboxSnooze,
 } from '../../components/notifications/snooze';
+import { unsentMessages } from '../../components/notifications/unsent-messages';
 import {
   describeReadFailureDetail,
   ErrorState,
@@ -62,9 +63,9 @@ import {
   inboxLists,
   linkedRequest,
 } from './inbox-page-model';
+import { readRememberedProject, rememberProject } from './remembered-project';
 import { TroubleEntries } from './TroubleEntries';
 import { UnsentRow } from './UnsentRow';
-import { unsentMessages } from './unsent-messages';
 import { useInboxColumns } from './useInboxColumns';
 import { WorkingNow } from './WorkingNow';
 import './InboxPage.css';
@@ -135,14 +136,24 @@ function Inbox({
   // In one column the page scrolls as a whole; side by side each part does.
   const needsColumn = useRef<HTMLDivElement>(null);
   const finishedColumn = useRef<HTMLDivElement>(null);
+  const { namespace, observation } = useAuthorityPersistence();
   const [params, setParams] = useState(readParams);
   useEffect(() => {
     const sync = () => setParams(readParams());
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, []);
-  const project = params.get('project') ?? ALL_PROJECTS;
+  const remembered = readRememberedProject(namespace ?? undefined);
+  // The address wins: a link shows what it names. A Project that is gone must
+  // not keep the page empty for good.
+  const project =
+    params.get('project') ??
+    (remembered === NO_PROJECT ||
+    projects.some(({ slug }) => slug === remembered)
+      ? remembered
+      : ALL_PROJECTS);
   const showProject = (next: string) => {
+    rememberProject(namespace ?? undefined, next);
     writeProject(next);
     setParams(readParams());
   };
@@ -160,7 +171,6 @@ function Inbox({
     ),
   );
   const { turns } = useOutboundQueueSnapshot();
-  const { namespace, observation } = useAuthorityPersistence();
   const station =
     namespace && observation
       ? {

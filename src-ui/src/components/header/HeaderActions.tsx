@@ -16,6 +16,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
@@ -49,6 +50,7 @@ import { Count } from '../Count';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
+import { unsentCount } from '../notifications/unsent-count';
 import { SkeletonBlock } from '../state';
 import { HeaderUsageStatus } from './HeaderUsageStatus';
 import { HelpMenuSurface } from './HelpMenuSurface';
@@ -320,13 +322,18 @@ export function HeaderActions({
   });
   const authority = useHostRequestAuthorityScope();
   const { attention } = useScopedAttention(authority);
+  const unsentHere = useSyncExternalStore(
+    unsentCount.subscribe,
+    unsentCount.get,
+    unsentCount.get,
+  );
   const notificationDestination = APP_DESTINATION_REGISTRY.get('notifications');
   if (!notificationDestination) {
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: needsYouAttentionTotal(attention),
+    attentionCount: needsYouAttentionTotal(attention) + unsentHere,
   });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.

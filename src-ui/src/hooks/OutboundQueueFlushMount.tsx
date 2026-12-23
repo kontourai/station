@@ -1,5 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { unsentCount } from '../components/notifications/unsent-count';
+import { unsentMessages } from '../components/notifications/unsent-messages';
 import { useStationConnections } from '../connections/StationConnectionsContext';
 import type {
   ChatStationBindingV1,
@@ -15,6 +17,7 @@ import {
   type OutboundDispatchTurn,
   type OutboundStationIdentity,
   outboundDispatch,
+  rowBelongsToStation,
 } from '../lib/outboundQueue';
 import { ensureOrchestrationEventStream } from './orchestration/ensureOrchestrationEventStream';
 import { projectOutboundQueueEntries } from './outboundQueueProjection';
@@ -87,6 +90,22 @@ export function OutboundQueueFlushMount({ apiBase }: { apiBase: string }) {
       stopRemote();
     };
   }, []);
+  const unsent =
+    namespace && hostEnvironmentId
+      ? unsentMessages(
+          rows.filter((row) =>
+            rowBelongsToStation(row, {
+              apiBase,
+              environmentId: hostEnvironmentId,
+              authorityNamespace: namespace,
+            }),
+          ),
+        ).length
+      : 0;
+  useEffect(() => {
+    unsentCount.set(unsent);
+    return () => unsentCount.set(0);
+  }, [unsent]);
   const bindings = useMemo(() => {
     const chatBindings: unknown[] = JSON.parse(chatBindingsSignature);
     const next = new Map<string, ChatStationBindingV1>();

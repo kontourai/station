@@ -6,11 +6,11 @@ import {
   RowMenu,
   type RowMenuItem,
 } from '../../components/notifications/RowMenu';
+import type { UnsentMessage } from '../../components/notifications/unsent-messages';
 import type { OutboundStationIdentity } from '../../lib/outboundQueue';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
 import { formatNotificationTime } from '../../utils/notifications';
 import { describeStationFailure } from '../../utils/stationFailure';
-import type { UnsentMessage } from './unsent-messages';
 
 /** A message that never left: what it says, and to send it or let it go. */
 export function UnsentRow({

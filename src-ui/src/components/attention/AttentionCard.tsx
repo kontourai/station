@@ -1101,20 +1101,17 @@ function ScopedInputReply({
 }
 function LegacyNeedsInputAction({ item }: { item: NeedsInputAttentionItem }) {
   return (
-    <>
-      {!item.interrupted && <p>Open the session to answer this request.</p>}
-      <OpenSessionLink
-        href={item.openHref}
-        label={item.interrupted ? 'Continue in chat' : undefined}
-      />
-    </>
+    <OpenSessionLink
+      href={item.openHref}
+      label={item.interrupted ? 'Continue in chat' : undefined}
+    />
   );
 }
 
 function OpenSessionAction({ item }: { item: ReviewPendingAttentionItem }) {
   return (
     <a className="attention-open-link" href={item.openHref}>
-      Open session
+      Open chat
     </a>
   );
 }
@@ -1409,7 +1406,7 @@ function invalidateGateQueries(
 function OpenSessionLink({
   href,
   onOpen,
-  label = 'Open session',
+  label = 'Open chat',
 }: {
   href: string;
   onOpen?: () => Promise<unknown>;

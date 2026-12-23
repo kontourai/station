@@ -226,17 +226,17 @@ function baseApproval(
 }
 
 describe('AttentionCard — approval kind', () => {
-  test('renders an "Open session" link that deep-links to the resolved target when metadata resolves a session', () => {
+  test('renders an "Open chat" link that deep-links to the resolved target when metadata resolves a session', () => {
     renderCard(baseApproval({ openHref: '/projects/demo?chat=thread-1' }));
 
-    const link = screen.getByRole('link', { name: 'Open session' });
+    const link = screen.getByRole('link', { name: 'Open chat' });
     expect(link.getAttribute('href')).toBe('/projects/demo?chat=thread-1');
   });
 
-  test('renders no "Open session" action when metadata does not resolve a session (synthetic notification)', () => {
+  test('renders no "Open chat" action when metadata does not resolve a session (synthetic notification)', () => {
     renderCard(baseApproval());
 
-    expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open chat' })).toBeNull();
     // Title/body/actions still render normally.
     expect(screen.getByText('Approval needed')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
@@ -296,7 +296,7 @@ describe('AttentionCard — dismiss affordance', () => {
       container.querySelector('.attention-item__message')?.textContent,
     ).toBe('Fix the login redirect');
     expect(screen.getByText('Engine exited with code 1')).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Open session' });
+    const link = screen.getByRole('link', { name: 'Open chat' });
     expect(link.getAttribute('href')).toBe(
       '/?surface=activity&session=thread-boom',
     );
@@ -709,7 +709,7 @@ describe('AttentionCard — opening acknowledges (#3203)', () => {
   test('opening a failed session navigates in the app, then acknowledges it', async () => {
     renderCard(baseFailure());
 
-    screen.getByRole('link', { name: 'Open session' }).click();
+    screen.getByRole('link', { name: 'Open chat' }).click();
 
     // In-app navigation unloads nothing, so opening does not wait for the ack.
     expect(navigate).toHaveBeenCalledWith(
@@ -722,7 +722,7 @@ describe('AttentionCard — opening acknowledges (#3203)', () => {
     acknowledgeAsync.mockRejectedValue(new Error('offline'));
     renderCard(baseFailure());
 
-    screen.getByRole('link', { name: 'Open session' }).click();
+    screen.getByRole('link', { name: 'Open chat' }).click();
 
     await vi.waitFor(() =>
       expect(navigate).toHaveBeenCalledWith(
@@ -737,7 +737,7 @@ describe('AttentionCard — opening acknowledges (#3203)', () => {
     // that changes nothing while claiming the row was seen.
     renderCard(baseApproval({ openHref: '/projects/demo?chat=thread-1' }));
 
-    screen.getByRole('link', { name: 'Open session' }).click();
+    screen.getByRole('link', { name: 'Open chat' }).click();
 
     expect(acknowledgeAsync).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/projects/demo?chat=thread-1');

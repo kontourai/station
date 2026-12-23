@@ -159,6 +159,38 @@
   margin-block-end: var(--k-space-3);
 }
 
+/* What a person sees in a heading ends where the card below it ends, and
+   starts where the heading starts. The room to press reaches past that. */
+.inbox-page__actions .button:not(.icon-button) {
+  padding-inline: 0;
+}
+
+.inbox-page__actions .icon-button {
+  /* Half of what the round button leaves around its icon. */
+  margin-inline-end: calc((1em - var(--icon-button-size, 30px)) / 2);
+}
+
+/* The arrow is drawn on 10 of its 16 units: 3 are empty on each side, and 5.5
+   once it points sideways. */
+.inbox-page__actions .choice-caret {
+  margin-inline-end: calc(14px * -3 / 16);
+}
+
+.inbox-page__folded > .disclosure-toggle > .disclosure-toggle__caret {
+  translate: calc(12px * -5.5 / 16) 0;
+}
+
+.inbox-page__folded
+  > .disclosure-toggle[aria-expanded="true"]
+  > .disclosure-toggle__caret {
+  translate: calc(12px * -3 / 16) 0;
+}
+
+/* The eye starts where something waits. */
+.inbox-page__card--needs :is(.need-row__title, .attention-item__message) {
+  font-weight: 600;
+}
+
 /* The Project filter is a word in the heading's line, not a second button. */
 .inbox-page__actions button.choice-trigger.choice-menu {
   padding-inline: 0;

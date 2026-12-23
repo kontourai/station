@@ -18,8 +18,8 @@ import {
   inboxUpdates,
 } from '../../components/notifications/inbox-updates';
 import { isDeferredNotification } from '../../components/notifications/snooze';
+import type { UnsentMessage } from '../../components/notifications/unsent-messages';
 import type { IncomingRow } from './held-rows';
-import type { UnsentMessage } from './unsent-messages';
 
 /** Stored updates that say something went wrong; the rest is finished work. */
 const FAILED_CATEGORIES: ReadonlySet<string> = new Set([
