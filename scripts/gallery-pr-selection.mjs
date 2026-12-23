@@ -9,14 +9,19 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 
 // A missing path must not silently disappear from a mixed selection. Reuse
 // only the exclusions the PR workflow already accepts for whole changes.
-export function selectGalleryScreens(paths) {
+/** @param {{moduleGraph?: any}} [options] a UI module graph to reuse */
+export function selectGalleryScreens(paths, { moduleGraph } = {}) {
   const inputs = paths.filter(
     (path) => classifyGalleryChangedPaths([path]).relevant,
   );
   const options = { includeHelpers: true };
   if (!inputs.length || !inputs.every((path) => isGalleryUiPath(path, options)))
     return null;
-  const coverage = galleryCoverage({ changedPaths: inputs, ...options });
+  const coverage = galleryCoverage({
+    changedPaths: inputs,
+    ...(moduleGraph && { moduleGraph }),
+    ...options,
+  });
   if (
     !coverage ||
     coverage.screens === 'all' ||
@@ -33,9 +38,12 @@ if (invokedDirectly(import.meta.url)) {
   if (!/^[0-9a-f]{40}$/.test(base))
     throw new Error('Expected the composed base SHA');
   const screens = selectGalleryScreens(changedPathsSince(base));
-  if (screens) console.log(screens.join(','));
-  else
+  // The workflow captures nothing for `defer`: Nightly covers it, or the
+  // full-checks label asks for every screen. A crash prints neither, and the
+  // workflow then captures everything.
+  console.log(screens ? screens.join(',') : 'defer');
+  if (!screens)
     console.error(
-      'Full Gallery required: the changed inputs do not map to a strict screen subset.',
+      'The changed inputs do not map to a strict screen subset, so this pull request defers its Gallery to Nightly.',
     );
 }

@@ -422,7 +422,9 @@
 
     "src-ui/src/lib/account-display.ts",
 
-    "src-ui/src/views/settings/SystemSection.tsx"
+    "src-ui/src/views/settings/SystemSection.tsx",
+
+    "src-ui/src/views/project-settings/WorkspaceSection.tsx"
   ],
 
   "checks": [

@@ -7820,7 +7820,7 @@ function personMentionScreens(): Screen[] {
           path: `/projects/gallery-onboarding?section=room&message=${id}`,
         },
         interrupt: 'default',
-        ...(read ? { readAt: createdAt, readBy: 'web:gallery' } : {}),
+        ...(read ? { readAt: createdAt, readBy: 'local:gallery' } : {}),
       },
     },
     createdAt,
@@ -7869,6 +7869,11 @@ function personMentionScreens(): Screen[] {
               name: /Priya Natarajan mentioned you in #general\s*, unread/,
             }),
           ).toBeVisible();
+          const read = section.getByRole('button', {
+            name: /^Jonas Berg mentioned you in #design/,
+          });
+          await expect(read).toBeVisible();
+          await expect(read).not.toHaveAccessibleName(/unread/);
           if (viewport.width === MOBILE.width)
             await expectTouchTarget(
               section.getByRole('button').first(),
@@ -8164,7 +8169,9 @@ function factoryRehearsalScreens(): Screen[] {
             const section = page.locator('#section-open-factory-runs');
             if (mode === 'off') {
               await expect(
-                page.getByText('Factory runs is off', { exact: true }),
+                page.getByText('The Factory runs preview is off', {
+                  exact: true,
+                }),
               ).toBeVisible();
               await expect(
                 page.getByRole('button', {
@@ -8178,11 +8185,9 @@ function factoryRehearsalScreens(): Screen[] {
               return;
             }
             await expect(
-              section.getByText('Rehearsal only. No model runs.'),
+              section.getByText('Choose how stages run'),
             ).toBeVisible();
-            await section
-              .getByRole('button', { name: 'New rehearsal' })
-              .click();
+            await section.getByRole('button', { name: 'New run' }).click();
             await section
               .getByRole('button', { name: 'Check blueprint' })
               .click();
@@ -11855,7 +11860,7 @@ const SCREENS: Screen[] = [
           ).toBeInViewport();
           await expect(
             draft.getByRole('button', {
-              name: /^(Dictate message|Microphone unavailable)$/,
+              name: /^(Dictate message|Set up dictation|Microphone unavailable)$/,
             }),
           ).toBeInViewport();
         },

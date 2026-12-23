@@ -1,0 +1,19 @@
+{
+  "revision": "fd9c33e7bee140826d7b426c9983f1a1fd27da3f",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Traced the mounted desktop pairing dialog from the onboarding gate through refusal and deliberate retry. Missing reconnect code never calls the native bridge. The web gate offers no native reconnect action. The existing onboarding states still apply.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the host panel against the operator design. A 401 can offer device reconnect while 403 still points to the operator. Pausing the lists after refusal leaves confirmation and operator sign-in requirements in place.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The Connect reference now describes retry while an existing code counts down. A pairing code still starts a connection and the matching number confirms a request. No terminology changed.","inputs":["docs/glossary.md","docs/reference/connect.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the quick pairing and manual address controls through an unsuccessful desktop reconnect. The code still expires, and a successful retry refreshes requests and devices. The saved Station access-request workflow is separate and unchanged.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed browser operator sign-in against the host panel. Reconnecting the desktop does not approve a pending request, replace passkey verification or add a browser provisioning command.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked both pairing list GETs and offer creation. After reconnect the panel uses the current credential for both reads without repeating the offer POST. Routes, scopes and response contracts have not changed.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Documented the desktop reconnect action, paused checks, code expiry, explicit retry and when to reopen Station. The mounted panel tests cover denied provisioning and a missing module with a simulated bridge. The quick pairing test advances the clock through expiry while reconnect is pending.","inputs":["docs/reference/connect.md","packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

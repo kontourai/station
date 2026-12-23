@@ -3474,7 +3474,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      'dcce2d313f1e34522fb90f961d0feb8ed0678fa6764d9587c14c2186259b5f19'
+      'eba5ccab2a06723680751624c20b36cccd60d3579db3bb07bee6dc05fb9716bc'
       ? []
       : [
           {

@@ -1357,7 +1357,9 @@ still fails verification. Independent workflows keep their own verdicts.
 On a merge group, `Merge-queue regression` checks the diff, integration plan
 and aggregate, then uses the trusted queue base to publish source status on
 the same runner. The separate workflow-run reconciler can recover a missed
-publication. Landing still requires both contexts.
+publication after the run ends; it does not run when a merge group starts, because
+it shares that job's lock and could hold a finished merge while waiting for a
+runner. Landing still requires both contexts.
 
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
@@ -2214,7 +2216,8 @@ select only the application source being qualified.
 on admitted ready pull requests, in the same container (#2428, #3342).
 Four FIFO groups, assigned by PR number modulo four, limit PR captures
 to four runners. Another PR in that group waits. Newer events on the same
-PR still supersede obsolete work. An explicit rerun captures all screens.
+PR still supersede obsolete work. Only the `full-checks` label captures all
+screens here.
 Nightly uses its own workflow. The PR job
 captures the pinned PR head merged into the base tip the event fired against
 (`github.sha` under `pull_request_target`; the event's `base.sha` is the head's
@@ -2312,8 +2315,9 @@ fork PR the artifact is produced by the fork's code. A capture that did not
 complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
 of screens loading the changed UI components, runtime TypeScript helpers and styles using the
 `gate:for` import graph. Capture, comparison and product assertions share
-the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
-selection, a failed selector and the `full-checks` label use all screens.
+the selection. Shell, unmapped, deleted or other Gallery inputs and an empty
+selection capture nothing on the PR; Nightly covers them. The `full-checks`
+label, or a selector that fails, uses all screens.
 Attribution requires the exact requested set of screens and their capture
 records, including on a targeted run. Nightly captures all screens. A computed
 import the graph cannot follow can leave an affected screen out until Nightly.
@@ -3399,8 +3403,8 @@ was checked on one such macOS profile. Other developer, Windows and macOS
 profiles are unverified without those prerequisites. There is no automatic
 installer, profile-wide bootstrap change, silent skip or portability claim.
 
-Ordinary CI runs on Blacksmith's runners, with
-[one setting to return to GitHub's](private-runner-partition.md#blacksmith-and-the-switch-back-to-github).
+Ordinary CI runs on GitHub's runners, with
+[one setting to use a paid provider](private-runner-partition.md#choosing-who-runs-ci).
 npm publishing, attestation and the secret scan stay on GitHub-hosted images. A
 private native Windows host remains for the hardware-reference
 performance lane, the Windows Vitest

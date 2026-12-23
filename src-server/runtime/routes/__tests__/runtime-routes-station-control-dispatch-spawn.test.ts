@@ -106,6 +106,7 @@ import {
 } from '../../mcp/station-control-mcp-token.js';
 import type { IAgent } from '../../types.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const CURRENT_API = 'http://station-dispatch-spawn.test';
 const OPERATOR_CREDENTIAL = 'test-only-operator-credential-dispatch-spawn';
@@ -735,7 +736,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
           };
         },
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: {
         listProjects: () => support.projectDirs,
         getProject: (slug: string) => ({ slug }),

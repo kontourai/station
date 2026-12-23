@@ -300,7 +300,7 @@ export function ComputerAccessSection() {
         ) : (
           <div className="computer-access">
             <div className="computer-access__toggle">
-              <span>
+              <span className="computer-access__copy">
                 <strong>Let agents ask to use a window</strong>
                 <span id={descriptionId} className="settings__field-hint">
                   You pick each window and can take control or revoke it.

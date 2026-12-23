@@ -1,0 +1,25 @@
+{
+  "revision": "70885010752863980c4d2c5575b39a0018613afe",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the gate, selected Station, pending approval and desktop banner entry points. Direct lazy imports resolve the same components in the existing retry boundary. Setup and approval still have the same owners.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx","src-ui/src/components/BundledServiceBanner.tsx","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The desktop service banner and pending approval remain lazy at the same conditions. Their internal module format exposes no new capability and leaves the host command checks in place.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked BundledServiceBanner against the stopped and failed conditions. It still offers Troubleshoot when no restart is available. Only its internal export and lazy import changed.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/components/BundledServiceBanner.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The connection dialog still uses the shared pending exchange reconciler. Updated its test import to reflect the same component the gate now loads directly. No request steps or access decisions changed.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked local management and browser entry from the tray. The session gate still loads Connect only when needed. Neither management dispatch nor launcher token handling changed.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/LocalUiSessionGate.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The dialog test mounts the same pending approval owner using its default export. A Device request still requires approval and never grants a separate computer relationship by itself.","inputs":["docs/guides/machine-relationships.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The native startup conditions, banner state, pairing outcomes and retry boundary remain in place. Focused component coverage does not replace the platform checks in this guide.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The browser session gate still routes refused or removed credentials to Connect. Its new import shape leaves sign-in, passkey confirmation and suppression of protected reads unchanged.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/components/LocalUiSessionGate.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked direct loading of GuidedConnect and PendingPairingReconciler through the browser and onboarding gates, including a live pending request while the dialog is open. No public package exports, user instructions or wire behavior changed.","inputs":["docs/reference/connect.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/components/GuidedConnect.tsx","src-ui/src/components/PendingPairingReconciler.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The onboarding gate changed only how it loads the pending approval and service banner components. Disclosure, choice storage and telemetry delivery conditions remain unchanged.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/OnboardingGate.tsx"]}
+  ]
+}

@@ -2755,6 +2755,10 @@ async function main() {
                 // BEFORE the two spreads so a suite that ever does want a
                 // device helper can still name one explicitly.
                 STATION_MOBILE_DEVICE_HUB_URL: undefined,
+                // A cloud CI host can lend its own identity to any process
+                // that asks the metadata service. Station then lists that
+                // account's models, is refused, and answers 500.
+                AWS_EC2_METADATA_DISABLED: 'true',
                 ...stationE2EEnv,
                 ...e2eProviderConfigEnv(
                   suite,

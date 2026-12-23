@@ -1,0 +1,9 @@
+{
+  "revision": "bd3511abe6e3880f94d83fc1784ed9dc4ebf561d",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Traced the shared LazyBoundary alert and direct stack export. The notification surface still owns placement and failed-URL retry, with the same waiting notices, queue request and page-preserving Retry. No new delivery or receipt claims.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/LazyNotificationContainer.css","src-ui/src/components/notifications/LazyNotificationContainer.tsx","src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked the lazy export and notification action renderer. The boundary owns download failure controls. Troubleshoot eligibility, message redaction, action placement and self-report exclusions are unchanged.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/components/notifications/NotificationContainer.tsx"]}
+  ]
+}
