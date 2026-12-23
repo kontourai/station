@@ -29,7 +29,7 @@ interface PreferenceState {
   save: (
     patch: AccountPreferencesPatch,
     onlyMissing?: boolean,
-    onResult?: (saved: boolean) => void,
+    onResult?: (saved: boolean) => undefined | 'shown',
   ) => void;
   retry: () => void;
   /**

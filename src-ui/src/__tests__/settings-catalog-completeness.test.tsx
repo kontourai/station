@@ -935,10 +935,10 @@ vi.mock('../views/settings/CoreUpdateCheck', () => ({
 
 /**
  * The save error's own Retry. A settings section that failed to load shows a
- * Retry of its own on the same page, so the save one is asked for by its alert.
+ * Retry of its own on the same page, so the save one is asked for on its bar.
  */
 const saveRetry = () =>
-  within(screen.getByRole('alert', { name: 'Settings save error' })).getByRole(
+  within(screen.getByRole('group', { name: 'Save settings' })).getByRole(
     'button',
     { name: 'Retry' },
   );

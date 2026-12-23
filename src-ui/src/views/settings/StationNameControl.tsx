@@ -7,7 +7,11 @@ import { Field, Input } from '@kontourai/ui/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
-import { describeStationFailure } from '../../utils/stationFailure';
+import { AttachedNotice } from '../../components/state';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import { isManagedLock, ManagedSettingBadge } from './SettingRowStatus';
 import './StationNameControl.css';
 
@@ -37,6 +41,7 @@ export function StationNameControl({
   const config = useConfigQuery();
   const update = useUpdateConfigMutation();
   const queryClient = useQueryClient();
+  const [tries, setTries] = useState(0);
   const managed = useConfigProvenanceQuery(undefined, { refetchOnMount: true })
     .data?.stationName;
   const [draft, setDraft] = useState<string>();
@@ -54,6 +59,7 @@ export function StationNameControl({
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (invalid || unchanged || locked || update.isPending) return;
+    setTries((count) => (update.isError ? count + 1 : 1));
     update.mutate(
       { stationName: trimmed },
       {
@@ -71,18 +77,11 @@ export function StationNameControl({
       <div className="station-name-control__managed">
         <ManagedSettingBadge provenance={managed} />
       </div>
-      <Field
-        label="Station name"
-        htmlFor="station-name-input"
-        hint={
-          locked
-            ? `Set by ${managed?.organization ?? 'your organization'}’s policy.`
-            : 'Every device sees this name for this Station. Only this Station’s local operator can change it.'
-        }
-      >
+      <Field label="Station name" htmlFor="station-name-input">
         <Input
           id="station-name-input"
           type="text"
+          aria-describedby="station-name-hint"
           value={value}
           maxLength={STATION_NAME_MAX_LENGTH}
           invalid={draft !== undefined && invalid}
@@ -90,6 +89,26 @@ export function StationNameControl({
           onChange={(event) => setDraft(event.target.value)}
         />
       </Field>
+      <AttachedNotice
+        notice={
+          update.isError
+            ? {
+                tone: 'warning',
+                text: describeFailedAction(
+                  'The name wasn’t saved.',
+                  describeStationFailure(update.error),
+                ),
+                attempt: tries,
+              }
+            : null
+        }
+      >
+        <p id="station-name-hint" className="field__hint">
+          {locked
+            ? `Set by ${managed?.organization ?? 'your organization'}’s policy.`
+            : 'Every device sees this name for this Station. Only this Station’s local operator can change it.'}
+        </p>
+      </AttachedNotice>
       <div className="station-name-control__actions">
         {/* A locked name cannot be saved, so the button is not offered. */}
         {!locked && (
@@ -110,9 +129,6 @@ export function StationNameControl({
           </Button>
         )}
       </div>
-      {update.isError && (
-        <p role="alert">{describeStationFailure(update.error).body}</p>
-      )}
     </form>
   );
 }

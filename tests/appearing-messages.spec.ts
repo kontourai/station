@@ -5,7 +5,7 @@
  * `stillMoves` marks a screen that still pushes its page, and accepts only that
  * reason. Fixing the screen turns its case red: call `expectNothingMoves` then.
  */
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectNothingMoves } from './helpers/no-movement';
 
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -54,6 +54,84 @@ async function stillMoves(...args: Parameters<typeof expectNothingMoves>) {
   );
 }
 
+type Case = (page: Page) => Promise<{
+  control: Locator;
+  action: () => Promise<unknown>;
+  message: Locator;
+}>;
+
+const row = (inside: Locator) =>
+  inside.locator('xpath=ancestor::*[contains(@class, "page-row")][1]');
+
+const SETTINGS: Record<string, Case> = {
+  'a choice under Your account': async (page) => {
+    await page.goto('/settings');
+    const mode = page.getByRole('combobox', { name: 'Default send mode' });
+    await expect(mode).toBeVisible();
+    return {
+      control: row(mode),
+      action: () => mode.selectOption({ index: 1 }),
+      message: page.getByText('This choice may not be saved.'),
+    };
+  },
+  'a choice in a row without a description': async (page) => {
+    await page.goto('/settings');
+    const mode = page.getByRole('combobox', { name: /^New Codex chats/ });
+    await expect(mode).toBeVisible();
+    return {
+      control: row(mode),
+      action: () => mode.selectOption('ask'),
+      message: page.getByText('May not be saved', { exact: true }),
+    };
+  },
+  'an answer in About you': async (page) => {
+    await page.goto('/settings');
+    const answer = page.getByRole('radio', { name: 'Researcher' });
+    await answer.scrollIntoViewIfNeeded();
+    return {
+      control: row(answer),
+      action: () => page.getByText('Researcher', { exact: true }).click(),
+      message: page.getByText(/^That answer wasn’t saved/),
+    };
+  },
+  'the Station name': async (page) => {
+    await page.goto('/settings?view=advanced');
+    const name = page.getByLabel('Station name');
+    await name.fill('Front desk');
+    return {
+      control: page.locator('.station-name-control'),
+      action: () => page.getByRole('button', { name: 'Save name' }).click(),
+      message: page.getByText(/^The name wasn’t saved/),
+    };
+  },
+  'a knowledge store': async (page) => {
+    await page.goto('/settings?view=knowledge');
+    const create = page.getByRole('button', {
+      name: 'Create recommended store',
+    });
+    await expect(create).toBeVisible();
+    return {
+      control: create.locator(
+        'xpath=ancestor::*[contains(@class, "empty")][1]',
+      ),
+      action: () => create.click(),
+      message: page.getByText('Your knowledge store wasn’t created.'),
+    };
+  },
+  'the save bar': async (page) => {
+    await page.goto('/settings?view=permissions');
+    const mode = page.getByRole('combobox', { name: 'Default approval mode' });
+    await mode.selectOption({ index: 1 });
+    const bar = page.getByRole('group', { name: 'Save settings' });
+    return {
+      control: bar,
+      action: () =>
+        bar.getByRole('button', { name: 'Save', exact: true }).click(),
+      message: bar.getByText(/could not be saved/),
+    };
+  },
+};
+
 for (const viewport of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
@@ -61,23 +139,13 @@ for (const viewport of [
   test.describe(`at ${viewport.width}px`, () => {
     test.use({ viewport });
 
-    test('a setting that could not be saved', async ({ page }) => {
-      // Your account adds an error block below its rows.
-      await page.goto('/settings');
-      const mode = page.getByRole('combobox', { name: 'Default send mode' });
-      await expect(mode).toBeVisible();
-      await settled(page);
-      await refuseWrites(page);
-      await stillMoves(page, {
-        control: mode.locator(
-          'xpath=ancestor::*[contains(@class, "page-row")][1]',
-        ),
-        action: () => mode.selectOption({ index: 1 }),
-        message: page
-          .locator('#station-main')
-          .getByText('Couldn’t confirm the save.'),
+    for (const [name, open] of Object.entries(SETTINGS))
+      test(`Settings: ${name}`, async ({ page }) => {
+        const { control, action, message } = await open(page);
+        await settled(page);
+        await refuseWrites(page);
+        await expectNothingMoves(page, { control, action, message });
       });
-    });
 
     test('a form that could not be sent', async ({ page }) => {
       // New agent adds its error between two fields.

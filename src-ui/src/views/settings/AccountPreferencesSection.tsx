@@ -10,7 +10,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ManagedApprovalCeilingNote } from '../../components/managed/ManagedApprovalCeilingNote';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import { ErrorState } from '../../components/state';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+  ErrorState,
+} from '../../components/state';
+import { OutcomeChip } from '../../components/WriteOutcome';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { DEFAULT_CHAT_SEND_MODE } from '../../lib/account-preference-values';
@@ -29,18 +34,34 @@ import { settingsRow } from './settings-catalog';
 
 type ApprovalRow = 'all' | InteractiveApprovalEngine;
 
+/** For a save made elsewhere, such as Appearance, that failed before this opened. */
+const OTHER_FAILURE = 'Your last preference change may not be saved.';
+
 export function AccountPreferencesSection() {
   useDecisionSurface('account-approval-defaults');
   const account = useAccountPreferences();
   const { aboveCeiling } = useManagedApprovalCeiling();
   const recoveryRegion = useRef<HTMLElement>(null);
   const retryTrigger = useRef<HTMLButtonElement | null>(null);
+  // The row whose save failed, and how often in a row: that row says so.
+  const [failed, setFailed] = useState<{ row: string; attempt: number }>();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   useEffect(() => {
     const trigger = retryTrigger.current;
     retryTrigger.current = null;
     if (!account.retrying || !trigger) return;
+    // The notice goes with its button; the row's own control stays.
+    const row = trigger.closest('.page-row');
     const frame = requestAnimationFrame(() => {
-      const region = recoveryRegion.current;
+      const region =
+        row?.querySelector<HTMLElement>('select, .page-row__control button') ??
+        recoveryRegion.current;
       if (
         !document.hasFocus() ||
         document.visibilityState !== 'visible' ||
@@ -82,6 +103,43 @@ export function AccountPreferencesSection() {
         defaults[engine] !== undefined,
     ),
   ];
+  const save = (
+    row: string,
+    patch: AccountPreferencesPatch,
+    onlyMissing = false,
+  ) =>
+    account.save(patch, onlyMissing, (saved) => {
+      if (!mounted.current) return undefined;
+      setFailed((last) =>
+        saved
+          ? undefined
+          : { row, attempt: last?.row === row ? last.attempt + 1 : 1 },
+      );
+      return 'shown';
+    });
+  const reload = () => {
+    const active = document.activeElement;
+    retryTrigger.current = active instanceof HTMLButtonElement ? active : null;
+    account.retry();
+  };
+  const reloadAction = {
+    label: 'Reload',
+    onClick: reload,
+    pending: account.retrying,
+  };
+  const failedRow = account.error ? failed?.row : undefined;
+  const failureText = account.conflict
+    ? 'Changed on another device, so this wasn’t saved.'
+    : 'This choice may not be saved.';
+  const rowNotice = (row: string): AttachedNoticeMessage | null =>
+    failedRow === row
+      ? {
+          tone: 'warning',
+          text: failureText,
+          action: reloadAction,
+          attempt: failed?.attempt,
+        }
+      : null;
   const saveMode = (row: ApprovalRow, mode: string) => {
     if (
       mode !== 'connection-default' &&
@@ -92,7 +150,8 @@ export function AccountPreferencesSection() {
       return;
     if (aboveCeiling(mode)) return;
     const value = mode === 'connection-default' ? null : mode;
-    account.save(
+    save(
+      row,
       row === 'all'
         ? { interactiveApprovalDefault: value }
         : { interactiveApprovalModes: { [row]: value } },
@@ -113,7 +172,7 @@ export function AccountPreferencesSection() {
         account.data?.values[key] === undefined
       )
         patch[key] = local.featureSettings[key];
-    account.save(patch, true);
+    save('import', patch, true);
   };
   return (
     <SettingsSection
@@ -155,6 +214,7 @@ export function AccountPreferencesSection() {
       <PageRow
         {...settingsRow('account-preference-sync')}
         description="Fills account choices you haven’t saved yet."
+        notice={rowNotice('import')}
         control={
           <Button
             disabled={account.saving || account.status !== 'account'}
@@ -167,6 +227,7 @@ export function AccountPreferencesSection() {
       <PageRow
         {...settingsRow('chat-default-send-mode')}
         description="Choose how messages are sent during a running turn."
+        notice={rowNotice('send-mode')}
         control={
           <select
             className="editor-select"
@@ -176,7 +237,7 @@ export function AccountPreferencesSection() {
               account.data?.values.chatDefaultSendMode ?? DEFAULT_CHAT_SEND_MODE
             }
             onChange={(event) =>
-              account.save({
+              save('send-mode', {
                 chatDefaultSendMode:
                   event.target.value === 'steer'
                     ? 'steer'
@@ -206,6 +267,17 @@ export function AccountPreferencesSection() {
                     row === 'all' ? undefined : row,
                   )
                 : undefined
+            }
+            notice={rowNotice(row)}
+            outcome={
+              !selected && failedRow === row ? (
+                <OutcomeChip
+                  tone="caution"
+                  chip="May not be saved"
+                  hover={failureText}
+                  action={reloadAction}
+                />
+              ) : undefined
             }
             control={
               <select
@@ -259,55 +331,54 @@ export function AccountPreferencesSection() {
           setConfirmEngine(null);
         }}
       />
-      {account.saving && (
-        <p role="status">
-          {account.waitingForConnection
-            ? 'Waiting for connection. Changes aren’t saved yet.'
-            : 'Saving account preferences…'}
-        </p>
-      )}
       <section
         ref={recoveryRegion}
         aria-label="Account preference recovery"
         tabIndex={-1}
       >
-        {account.status !== 'error' && (
-          <p role="status">
-            {account.status === 'account'
-              ? 'Your devices share these preferences on this Station.'
-              : account.status === 'loading'
-                ? 'Loading preferences…'
-                : 'Saved on this device. Sign in to sync.'}
-          </p>
-        )}
-        {(account.error || account.status === 'error') && (
+        {account.status === 'error' ? (
           <ErrorState
             variant="compact"
-            title={
-              account.status === 'error'
-                ? 'Couldn’t load your account preferences.'
-                : account.conflict
-                  ? 'Changed on another device. Reload before trying again.'
-                  : 'Couldn’t confirm the save.'
-            }
+            title="Couldn’t load your account preferences."
             action={
               <Button
-                onClick={(event) => {
-                  retryTrigger.current =
-                    document.activeElement === event.currentTarget
-                      ? event.currentTarget
-                      : null;
-                  account.retry();
-                }}
+                onClick={reload}
                 pending={account.retrying}
                 pendingLabel="Loading preferences…"
               >
-                {account.status === 'error'
-                  ? 'Retry loading preferences'
-                  : 'Reload saved preferences'}
+                Retry loading preferences
               </Button>
             }
           />
+        ) : (
+          <AttachedNotice
+            notice={
+              account.error && !failedRow
+                ? {
+                    tone: 'warning',
+                    text: account.conflict
+                      ? 'Changed on another device. Reload before trying again.'
+                      : OTHER_FAILURE,
+                    action: {
+                      ...reloadAction,
+                      label: 'Reload saved preferences',
+                    },
+                  }
+                : null
+            }
+          >
+            <p role="status">
+              {account.saving
+                ? account.waitingForConnection
+                  ? 'Waiting for connection. Changes aren’t saved yet.'
+                  : 'Saving account preferences…'
+                : account.status === 'account'
+                  ? 'Your devices share these preferences on this Station.'
+                  : account.status === 'loading'
+                    ? 'Loading preferences…'
+                    : 'Saved on this device. Sign in to sync.'}
+            </p>
+          </AttachedNotice>
         )}
       </section>
     </SettingsSection>

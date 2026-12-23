@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import { InlineLink } from './InlineLink';
 import { ArrowRightGlyph } from './icons/Glyph';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from './state/AttachedNotice';
 
 interface PageRowProps {
   as?: 'li' | 'div';
@@ -18,6 +22,12 @@ interface PageRowProps {
    * before the control, and on its own line on a phone.
    */
   outcome?: ReactNode;
+  /**
+   * What happened to this row's own action. It takes over the description's
+   * line, so pass `null` while there is nothing to say. A row without a
+   * description shows an `outcome` instead.
+   */
+  notice?: AttachedNoticeMessage | null;
   children?: ReactNode;
   className?: string;
   /** A mark before the title (an icon tile), kept on the title's line. */
@@ -53,6 +63,7 @@ export function PageRow({
   statusPlacement = 'aside',
   control,
   outcome,
+  notice,
   children,
   className,
   icon,
@@ -127,9 +138,14 @@ export function PageRow({
           </div>
           {statusPlacement === 'label' && statusElement}
         </div>
-        {description && (
-          <div className="page-row__description">{description}</div>
-        )}
+        {description &&
+          (notice === undefined ? (
+            <div className="page-row__description">{description}</div>
+          ) : (
+            <AttachedNotice notice={notice}>
+              <div className="page-row__description">{description}</div>
+            </AttachedNotice>
+          ))}
         {children}
       </div>
       {(asideStatus || control || outcome || chevron) && (

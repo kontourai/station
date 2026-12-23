@@ -14,7 +14,7 @@ import {
 } from '../../providers/voice/voicePlayback';
 import { Button } from '../Button';
 import { PageRow } from '../PageRow';
-import { ErrorState, SkeletonBlock } from '../state';
+import { type AttachedNoticeMessage, SkeletonBlock } from '../state';
 import { CallActivity, CallMeter } from './CallActivity';
 import {
   MICROPHONE_TEST_MS,
@@ -42,6 +42,38 @@ function useEndWhenHidden(end: () => void) {
     document.addEventListener('visibilitychange', check);
     return () => document.removeEventListener('visibilitychange', check);
   }, []);
+}
+
+/** Each step of the test, in the place of the line that explains it. */
+function microphoneNotice(
+  state: MicrophoneTestState,
+): AttachedNoticeMessage | null {
+  switch (state.status) {
+    case 'idle':
+      return null;
+    case 'starting':
+      return { tone: 'info', text: 'Waiting for microphone permission…' };
+    case 'recording':
+      return {
+        tone: 'info',
+        text: 'Say something. The bars follow your voice.',
+      };
+    case 'error':
+      return { tone: 'warning', text: state.message, attempt: 1 };
+    case 'done':
+      if (state.heard === false)
+        return {
+          tone: 'warning',
+          text: 'No sound reached the microphone. Check that it isn’t muted, or choose another input.',
+          attempt: 1,
+        };
+      return state.heard
+        ? { tone: 'success', text: 'Your microphone works.' }
+        : {
+            tone: 'info',
+            text: 'Sound level isn’t available here. Play the recording to check it.',
+          };
+  }
 }
 
 function MicrophoneCheck() {
@@ -104,6 +136,7 @@ function MicrophoneCheck() {
             ? `Records up to ${MICROPHONE_TEST_MS / 1000} seconds to play back here. Nothing is sent or saved.`
             : BUSY
         }
+        notice={microphoneNotice(state)}
         control={
           <Button
             disabled={!available || loading}
@@ -116,23 +149,9 @@ function MicrophoneCheck() {
       {state.status === 'recording' && (
         <CallActivity state="listening" meter={meter} compact={false} />
       )}
-      <div role="status">
-        {state.status === 'starting' && 'Waiting for microphone permission…'}
-        {state.status === 'recording' &&
-          'Say something. The bars follow your voice.'}
-        {state.status === 'done' &&
-          (state.heard === false
-            ? 'No sound reached the microphone. Check that it isn’t muted, or choose another input.'
-            : state.heard
-              ? 'Your microphone works.'
-              : 'Sound level isn’t available here. Play the recording to check it.')}
-      </div>
       {state.status === 'done' && state.clip && (
         // biome-ignore lint/a11y/useMediaCaption: this is the person's own few seconds of speech, which nothing has transcribed.
         <audio controls src={state.clip} aria-label="Your microphone test" />
-      )}
-      {state.status === 'error' && (
-        <ErrorState variant="compact" title={state.message} />
       )}
     </div>
   );
@@ -209,6 +228,7 @@ function TranscriptionCheck() {
               ? dictation.unsupportedReason
               : `${recipient?.hears} Records up to ${SAMPLE_MS / 1000} seconds.`
         }
+        notice={problem ? { tone: 'warning', text: problem, attempt: 1 } : null}
         control={
           <Button
             disabled={!active && !checking && !dictation.supported}
@@ -244,7 +264,6 @@ function TranscriptionCheck() {
           }
         />
       )}
-      {problem && <ErrorState variant="compact" title={problem} />}
     </div>
   );
 }

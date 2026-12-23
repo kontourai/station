@@ -7,12 +7,15 @@ import {
   USER_PROFILE_ROLES,
 } from '@kontourai/station-contracts/user-profile';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useSyncExternalStore } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
 import '@kontourai/station-sdk/choice-tile.css';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import './AboutYouSettings.css';
 import {
   type AboutYouProfile,
@@ -76,17 +79,35 @@ export function AboutYouSettings() {
     void owner?.refresh();
   }, [owner]);
 
-  const choose = (next: AboutYouProfile) =>
-    owner?.choose(
-      next,
-      (failure) =>
-        `Station could not save your answers: ${describeStationFailure(failure).body}`,
+  // Each choice is one try, so a second failure is seen as a new answer.
+  const [tries, setTries] = useState(0);
+  const choose = (next: AboutYouProfile) => {
+    setTries((count) => (error ? count + 1 : 1));
+    owner?.choose(next, (failure) =>
+      describeFailedAction(
+        'That answer wasn’t saved.',
+        describeStationFailure(failure),
+      ),
     );
+  };
 
   return (
     <SettingsPageRow
       {...row}
       description="Optional. Applies to every chat on Station’s own engine on this Station."
+      notice={
+        error
+          ? {
+              tone: 'warning',
+              text: `${error} ${
+                isEmptyProfile(stored)
+                  ? 'Nothing was saved.'
+                  : 'Your saved answers are unchanged.'
+              }`,
+              attempt: tries,
+            }
+          : null
+      }
       status={
         <>
           <SettingsScopeBadge scope="station" />
@@ -152,14 +173,6 @@ export function AboutYouSettings() {
             </p>
           )}
           <p className="about-you__note">{USER_PROFILE_ENGINE_REACH_NOTE}</p>
-          {error ? (
-            <p role="alert" className="about-you__error">
-              {error}{' '}
-              {isEmptyProfile(stored)
-                ? 'Nothing was saved.'
-                : 'Your saved answers are unchanged.'}
-            </p>
-          ) : null}
           {role || comfort ? (
             <div className="about-you__clear">
               <Button variant="ghost" tone="link" onClick={() => choose({})}>

@@ -143,7 +143,7 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
       .click();
     const vaultPath = section.getByPlaceholder('/path/to/vault');
     await vaultPath.fill('/mock/not-a-vault');
-    await section.getByRole('button', { name: 'Validate' }).click();
+    await section.getByRole('button', { name: 'Check folder' }).click();
 
     // The adapter's own reason, verbatim — never a generic error message.
     await expect(section.getByText(MOCK_REASON)).toBeVisible({
@@ -162,7 +162,7 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
         body: JSON.stringify({ success: false, error: requestFailure }),
       }),
     );
-    await section.getByRole('button', { name: 'Validate' }).click();
+    await section.getByRole('button', { name: 'Check folder' }).click();
     const failure = section.getByRole('alert');
     await expect(failure).toContainText('Couldn’t check the folder');
     await expect(failure).toContainText('Try again in a moment.');

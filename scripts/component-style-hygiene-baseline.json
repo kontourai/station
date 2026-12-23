@@ -2213,9 +2213,6 @@
     "src-ui/src/components/voice/SpeechServiceSelect.tsx": {
       "kit-select:Select": 1
     },
-    "src-ui/src/components/voice/VoiceDiagnostics.tsx": {
-      "inserted-notice:ErrorState": 2
-    },
     "src-ui/src/components/voice/VoiceOrb.css": {
       "legacy-token:--health-error": 2,
       "legacy-token:--bg-tertiary": 1,
@@ -2664,7 +2661,7 @@
       "literal-alert:PageCallout": 1,
       "kit-select:Select": 5,
       "loose-message:div": 2,
-      "inserted-notice:PageCallout": 2,
+      "inserted-notice:PageCallout": 1,
       "inserted-notice:ErrorState": 1
     },
     "src-ui/src/views/SkillsView.tsx": {
@@ -3594,8 +3591,7 @@
       "inserted-notice:ErrorState": 1
     },
     "src-ui/src/views/settings/AboutYouSettings.tsx": {
-      "literal-alert:p": 1,
-      "loose-message:p": 1
+      "literal-alert:p": 1
     },
     "src-ui/src/views/settings/AccentColorPicker.css": {
       "legacy-token:--text-secondary": 2,
@@ -3604,9 +3600,7 @@
       "legacy-token:--text-muted": 1
     },
     "src-ui/src/views/settings/AccountPreferencesSection.tsx": {
-      "raw-select:select": 2,
-      "loose-message:p": 2,
-      "inserted-notice:ErrorState": 1
+      "raw-select:select": 2
     },
     "src-ui/src/views/settings/AccountSharingSection.tsx": {
       "literal-alert:p": 1,
@@ -3728,7 +3722,7 @@
       "bespoke-action:\"button button--secondary button--small\"": 2,
       "bespoke-action:\"button button--primary button--small\"": 1,
       "bespoke-action:\"button button--primary\"": 1,
-      "inserted-notice:ErrorState": 6
+      "inserted-notice:ErrorState": 1
     },
     "src-ui/src/views/settings/LocalAccountsSection.tsx": {
       "literal-alert:p": 1,
@@ -3743,7 +3737,6 @@
       "loose-message:div": 1
     },
     "src-ui/src/views/settings/MemoryReview.tsx": {
-      "loose-message:p": 1,
       "inserted-notice:ErrorState": 3
     },
     "src-ui/src/views/settings/MemorySkillDraft.tsx": {
@@ -3813,8 +3806,7 @@
       "loose-message:div": 2
     },
     "src-ui/src/views/settings/StationNameControl.tsx": {
-      "literal-alert:p": 1,
-      "loose-message:p": 1
+      "literal-alert:p": 1
     },
     "src-ui/src/views/settings/StationOverviewTable.tsx": {
       "inserted-notice:ErrorState": 1

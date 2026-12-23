@@ -73,6 +73,7 @@ import {
   Skeleton,
   SkeletonBlock,
 } from '../components/state';
+import { AttachedNotice } from '../components/state/AttachedNotice';
 import { Toggle } from '../components/Toggle';
 import {
   telemetryDestinationHint,
@@ -447,6 +448,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // compared against our own writes key by key rather than wholesale.
   const savedAtRef = useRef<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
+  const [saveTries, setSaveTries] = useState(0);
   const diagnosticsBundle = useMutation({
     mutationFn: async () => {
       const response = await authenticatedFetch(
@@ -1093,6 +1095,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
     saveInFlightRef.current = true;
     setIsSplitSaving(true);
+    setSaveTries((count) => (error ? count + 1 : 1));
     setError(null);
     let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -1241,21 +1244,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     <>
       <div className="settings">
         {highlightNotice}
-        {configData && !showOverview && error && (
-          <PageCallout
-            calloutId="settings-save-error"
-            tone="error"
-            role="alert"
-            ariaLabel="Settings save error"
-            action={
-              <Button variant="secondary" onClick={saveConfig}>
-                Retry
-              </Button>
-            }
-          >
-            {error}
-          </PageCallout>
-        )}
         <div className="section-nav-rail">
           <SettingsSectionNav
             overviewEnabled={overviewEnabled}
@@ -2147,36 +2135,70 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       )}
     </>,
     <>
-      {(hasChanges || overrideDirty) && (
-        <div className="settings__save-pill" role="status" aria-live="polite">
-          <span className="settings__save-pill-text">Unsaved changes</span>
-          <button
-            type="button"
-            className="settings__save-pill-discard"
-            disabled={isSplitSaving}
-            onClick={() => {
-              setConfig(savedConfig);
-              setTelemetryFeedback({});
-              setTelemetryConsentRevision(null);
-              setOverrideDraft({});
-            }}
-          >
-            Discard
-          </button>
-          <button
-            type="button"
-            className="settings__save-pill-btn"
-            onClick={saveConfig}
-            disabled={stationReadOnly || isSaving || isSplitSaving || !isValid}
-          >
-            {isSaving || isSplitSaving
-              ? 'Saving…'
-              : !isValid
-                ? 'Fix errors'
-                : 'Save'}
-          </button>
-        </div>
-      )}
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would draw a frame. */}
+      <div
+        role="group"
+        className="settings__save-bar"
+        aria-label="Save settings"
+      >
+        <AttachedNotice
+          place="over"
+          side="top"
+          notice={
+            configData && !showOverview && error
+              ? {
+                  tone: 'danger',
+                  text: error,
+                  ...(hasChanges || overrideDirty
+                    ? {
+                        action: {
+                          label: 'Retry',
+                          onClick: saveConfig,
+                          pending: isSaving || isSplitSaving,
+                        },
+                        attempt: saveTries,
+                      }
+                    : {}),
+                  onDismiss: () => setError(null),
+                }
+              : null
+          }
+        />
+        {(hasChanges || overrideDirty) && (
+          <div className="settings__save-pill">
+            <span className="settings__save-pill-text" role="status">
+              Unsaved changes
+            </span>
+            <button
+              type="button"
+              className="settings__save-pill-discard"
+              disabled={isSplitSaving}
+              onClick={() => {
+                setConfig(savedConfig);
+                setTelemetryFeedback({});
+                setTelemetryConsentRevision(null);
+                setOverrideDraft({});
+              }}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="settings__save-pill-btn"
+              onClick={saveConfig}
+              disabled={
+                stationReadOnly || isSaving || isSplitSaving || !isValid
+              }
+            >
+              {isSaving || isSplitSaving
+                ? 'Saving…'
+                : !isValid
+                  ? 'Fix errors'
+                  : 'Save'}
+            </button>
+          </div>
+        )}
+      </div>
 
       <ConfirmModal
         isOpen={showResetModal}

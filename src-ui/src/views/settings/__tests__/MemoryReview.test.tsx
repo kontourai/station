@@ -203,6 +203,9 @@ test('shows the conflict with both pieces of evidence and records a decision wit
   expect(
     await screen.findByText(/We moved the widget service to MySQL/),
   ).toBeTruthy();
+  expect(document.activeElement?.getAttribute('aria-label')).toBe(
+    'Which version should Station remember?',
+  );
   expect(screen.getByText(/The widget service runs on Postgres/)).toBeTruthy();
   await waitFor(() =>
     expect(calls.some((call) => call.url.endsWith('/open'))).toBe(true),
@@ -211,6 +214,9 @@ test('shows the conflict with both pieces of evidence and records a decision wit
   expect(
     await screen.findByText(/Saved as a note\. Decide this directly/),
   ).toBeTruthy();
+  expect(document.activeElement?.getAttribute('aria-label')).toBe(
+    'Review memory',
+  );
   const posted = calls.find((call) => call.url.endsWith('/decision'));
   expect(posted?.method).toBe('POST');
   expect(Object.keys(posted?.body ?? {}).sort()).toEqual([
@@ -543,7 +549,7 @@ test.each([
     await refresh(503);
     await screen.findByText(
       resource === 'queue'
-        ? "Couldn't load the queue"
+        ? "Couldn't load your memories"
         : 'Couldn’t search memory',
     );
     expect(screen.getByDisplayValue('Private edit')).toBeTruthy();
