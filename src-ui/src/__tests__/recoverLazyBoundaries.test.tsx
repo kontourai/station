@@ -239,18 +239,15 @@ describe('a stylesheet that did not download', () => {
       const first = failedSheet();
       expect(failedStylesheets.has(first)).toBe(true);
       const failing = render(<Failed name="inbox" load={inbox.load} />);
-      // The first attempt already asks again; it fails with the Station down.
-      await waitFor(() => expect(sheets()[0]).not.toBe(first));
-      act(() => void sheets()[0]!.dispatchEvent(new Event('error')));
       await failure('inbox');
-      expect(inbox.load).not.toHaveBeenCalled();
+      expect(inbox.load).toHaveBeenCalledTimes(1);
+      inbox.load.mockClear();
 
       inbox.state.up = true;
-      const second = sheets()[0];
       let pass: Promise<void> | undefined;
       if (how === 'a reconnect') pass = recoverLazyBoundaries();
       else fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      await waitFor(() => expect(sheets()[0]).not.toBe(second));
+      await waitFor(() => expect(sheets()[0]).not.toBe(first));
       expect(sheets()).toHaveLength(1);
       expect(inbox.load).not.toHaveBeenCalled();
       act(() => void sheets()[0]!.dispatchEvent(new Event('load')));
@@ -260,6 +257,16 @@ describe('a stylesheet that did not download', () => {
       failing.unmount();
     },
   );
+
+  test('does not hold back a part whose code is already here', async () => {
+    // A part can mount again during an outage, after another lost its styles.
+    failedSheet();
+    const settings = chunk('settings', () => <p>Settings</p>);
+    settings.state.up = true;
+    render(<Failed name="settings" load={settings.load} />);
+    expect(await screen.findByText('Settings')).toBeTruthy();
+    expect(failedStylesheets.size).toBe(1);
+  });
 
   test('leaves stylesheets that are not Station code alone', () => {
     const link = document.createElement('link');

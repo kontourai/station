@@ -63,10 +63,12 @@ import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
 import { ProjectSidebarRow } from './ProjectSidebarRow';
 import { PinAnnouncer } from './pinAnnouncer';
+import { SidebarFixedPlaces } from './SidebarFixedPlaces';
 import { useProjectListReorder } from './useProjectListReorder';
 import { useProjectSidebarState } from './useProjectSidebarState';
 import { buildSidebarClassName } from './utils';
 import './ProjectSidebar.css';
+import './ProjectSidebarFooter.css';
 
 // The expanded sidebar's default width is `calc(var(--k-space-5) * 9)`
 // (ProjectSidebar.css) at the kit's 24px unit. A width dragged on this device
@@ -384,6 +386,7 @@ function ProjectSidebarImpl() {
       onClick={newProject}
     />
   ) : null;
+  const fixedPlaces = <SidebarFixedPlaces {...quietProps} />;
   const projectRows = (
     <>
       {showProjectChats && <ChatSidebarSlot name="tools" />}
@@ -680,7 +683,17 @@ function ProjectSidebarImpl() {
                   !effectiveCollapsed &&
                   sidebarSections?.shortcuts,
               }}
-              pending={null}
+              // Fixed places: only their extras wait for this code.
+              pending={fixedPlaces}
+              unavailable={(onRetry) => (
+                <>
+                  <LazyBoundaryError
+                    onRetry={onRetry}
+                    surface={{ id: 'sidebar-account', label: 'account' }}
+                  />
+                  {fixedPlaces}
+                </>
+              )}
               surface={{ id: 'sidebar-account', label: 'account' }}
             />
             {showProjectChats && (
