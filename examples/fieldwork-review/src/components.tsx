@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react';
-import { errorText, type RunSummary } from './api';
+import { errorText, type RunSummary, refusalText } from './api';
 
 export function LaunchCard({
   pending,
@@ -21,7 +21,7 @@ export function LaunchCard({
       className="fieldwork-review__card"
       aria-labelledby="fieldwork-launch-title"
     >
-      <h3 id="fieldwork-launch-title">Launch a run</h3>
+      <h3 id="fieldwork-launch-title">Start a review</h3>
       <form className="fieldwork-review__form" onSubmit={submit}>
         <label htmlFor="fieldwork-task-path">
           Task file
@@ -45,7 +45,7 @@ export function LaunchCard({
           />
         </label>
         <button type="submit" data-testid="fieldwork-launch" disabled={pending}>
-          {pending ? 'Launching…' : 'Launch Fieldwork'}
+          {pending ? 'Starting…' : 'Start review'}
         </button>
       </form>
     </section>
@@ -76,7 +76,7 @@ function RunList({
             aria-pressed={run.id === selectedRunId}
           >
             <span>
-              {run.proposalCount} proposal{run.proposalCount === 1 ? '' : 's'}
+              {run.proposalCount} item{run.proposalCount === 1 ? '' : 's'}
             </span>
             <small>{new Date(run.createdAt).toLocaleString()}</small>
           </button>
@@ -105,7 +105,7 @@ export function RunsCard({
       aria-labelledby="fieldwork-runs-title"
     >
       <div className="fieldwork-review__section-heading">
-        <h3 id="fieldwork-runs-title">Recent runs</h3>
+        <h3 id="fieldwork-runs-title">Recent reviews</h3>
         <button
           type="button"
           className="fieldwork-review__text-button"
@@ -114,11 +114,10 @@ export function RunsCard({
           Refresh
         </button>
       </div>
-      {loading ? <p>Loading runs…</p> : null}
+      {loading ? <p>Loading reviews…</p> : null}
       {!loading && runs?.length === 0 ? (
         <p className="fieldwork-review__muted">
-          No runs yet. Task and source paths are resolved inside this project
-          only.
+          No reviews yet. Task and source files must be inside this Project.
         </p>
       ) : null}
       <RunList
@@ -145,8 +144,7 @@ function ReviewFrame({ reviewUrl }: { reviewUrl: string | null }) {
       className="fieldwork-review__frame-placeholder"
       data-testid="fieldwork-review-placeholder"
     >
-      Open a run to load its capability-protected Fieldwork review application
-      here.
+      Open a review to see it here.
     </div>
   );
 }
@@ -165,7 +163,7 @@ export function ReviewCard({
 }: {
   checkOutput: () => void;
   checkingOutput: boolean;
-  outputError: boolean;
+  outputError: unknown;
   outputAvailable: boolean;
   close: () => void;
   closePending: boolean;
@@ -175,11 +173,11 @@ export function ReviewCard({
   selectedRun: RunSummary | null;
 }) {
   const status = !selectedRun
-    ? 'Select a run to open its review surface.'
+    ? 'Select a review to open it.'
     : checkingOutput
       ? 'Checking reviewed output…'
       : outputError
-        ? 'Could not read reviewed output.'
+        ? (refusalText(outputError) ?? 'Could not read reviewed output.')
         : outputAvailable
           ? 'Reviewed output is available.'
           : 'Reviewed output has not been checked.';
@@ -190,7 +188,7 @@ export function ReviewCard({
     >
       <div className="fieldwork-review__section-heading">
         <div>
-          <h3 id="fieldwork-review-title">Review surface</h3>
+          <h3 id="fieldwork-review-title">Review</h3>
           <p className="fieldwork-review__muted" role="status">
             {status}
           </p>
@@ -233,23 +231,17 @@ export function Feedback({
   notice: string | null;
   runsError: unknown;
 }) {
-  return (
-    <>
-      {notice ? (
-        <p className="fieldwork-review__notice" role="status">
-          {notice}
-        </p>
-      ) : null}
-      {mutationError ? (
-        <p className="fieldwork-review__error" role="alert">
-          {errorText(mutationError)}
-        </p>
-      ) : null}
-      {runsError ? (
-        <p className="fieldwork-review__error" role="alert">
-          {errorText(runsError)}
-        </p>
-      ) : null}
-    </>
-  );
+  // One outcome at a time: a failure replaces the message before it.
+  const error = mutationError || runsError;
+  if (error)
+    return (
+      <p className="fieldwork-review__error" role="alert">
+        {errorText(error)}
+      </p>
+    );
+  return notice ? (
+    <p className="fieldwork-review__notice" role="status">
+      {notice}
+    </p>
+  ) : null;
 }

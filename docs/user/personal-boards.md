@@ -52,7 +52,8 @@ Board draft and its selected Project filters. If a saved Project is no longer
 available, its filter shows **Selected Project unavailable**. Choose another
 Project or **All available Projects** to change the filter.
 
-In the sidebar, a failed **Apps** read shows one row with **Retry**. The row
+In the sidebar, a failed **Apps** read shows one row with **Retry**. The
+collapsed rail shows a warning mark instead; select it to retry. The row
 offers no Retry when the failure is a refusal that trying again cannot change
 (missing access, for example). While the device has no connection and no Apps
 are listed, whether they never loaded or the last answer was an empty list, the

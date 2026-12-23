@@ -129,7 +129,7 @@ test('a goal whose engine reports no token or time figures shows none, never zer
   const region = screen.getByRole('region', { name: 'Session goal' });
   expect(screen.getByText('Ship the parity slice')).toBeTruthy();
   expect(region.textContent).not.toMatch(/tokens used|token budget|\b0s\b/);
-  expect(region.textContent).not.toMatch(/Save a paused objective/);
+  expect(region.textContent).not.toMatch(/Saves as paused/);
   expect(screen.queryByRole('button', { name: /goal$/ })).toBeNull();
 });
 
@@ -140,7 +140,7 @@ test('an uncertain mutation stays visible without retrying', async () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Clear goal' }));
   expect(await screen.findByRole('status')).toHaveProperty(
     'textContent',
-    'The outcome is unconfirmed. Refresh and inspect before trying again.',
+    'Couldn’t confirm the change. Check the current goal before trying again.',
   );
   expect(fixtures.mutate).toHaveBeenCalledTimes(1);
 });
@@ -213,7 +213,7 @@ test('with Chat workspace on, the goal uses its words, and the budget names no h
   expect(region.textContent).not.toContain('Codex');
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   expect(screen.getByRole('button', { name: 'Save goal' })).toBeTruthy();
-  expect(region.textContent).toContain('Saved paused.');
+  expect(region.textContent).toContain('Saves as paused.');
 });
 
 test('with Chat workspace on, an engine that cannot set a goal draws no Goal at all', () => {
@@ -235,4 +235,98 @@ test('with Chat workspace off, an engine that cannot set a goal still shows its 
   } as unknown as SessionGoalRead;
   render(<SessionGoalControl sessionId="session" />);
   expect(screen.getByRole('region', { name: 'Session goal' })).toBeTruthy();
+});
+
+/** What the SDK hook answers while it reads the goal again: no data at all. */
+const reading = {
+  data: undefined,
+  isFetching: true,
+  isPending: false,
+  error: null,
+};
+const settled = { ...reading, data: available, isFetching: false };
+
+test('a refused save keeps the open editor, its draft and focus through the re-read it causes', async () => {
+  fixtures.mutate.mockRejectedValueOnce(new Error('refused'));
+  const view = render(<SessionGoalControl sessionId="session" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Edit goal' }));
+  const objective = screen.getByLabelText('Objective');
+  expect(document.activeElement).toBe(objective);
+  fireEvent.change(objective, { target: { value: 'Keep this draft' } });
+  const save = screen.getByRole('button', { name: 'Save paused goal' });
+  save.focus();
+  fireEvent.click(save);
+  await screen.findByText(/Couldn’t confirm the change/);
+
+  fixtures.query = reading;
+  view.rerender(<SessionGoalControl sessionId="session" />);
+  // The same nodes, not a second editor holding the same text.
+  expect(screen.getByLabelText('Objective')).toBe(objective);
+  expect(screen.getByRole('button', { name: 'Save paused goal' })).toBe(save);
+  expect(document.activeElement).toBe(save);
+  expect(save.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(save);
+  expect(fixtures.mutate).toHaveBeenCalledTimes(1);
+
+  fixtures.query = settled;
+  view.rerender(<SessionGoalControl sessionId="session" />);
+  expect(screen.getByText('Current goal: Finish the migration')).toBeTruthy();
+  fixtures.mutate.mockResolvedValueOnce({ state: 'applied' });
+  fireEvent.click(save);
+  await screen.findByText('Goal updated.');
+  expect(fixtures.mutate).toHaveBeenLastCalledWith(
+    expect.objectContaining({ objective: 'Keep this draft' }),
+  );
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Edit goal' }),
+  );
+});
+
+test('an editor open over a failed or withdrawn goal read cannot save, and keeps the draft', () => {
+  const view = render(<SessionGoalControl sessionId="session" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Edit goal' }));
+  fireEvent.change(screen.getByLabelText('Objective'), {
+    target: { value: 'Keep this draft' },
+  });
+  for (const query of [
+    { ...settled, data: undefined, error: new Error('refused') },
+    { ...settled, data: { state: 'unsupported' as const } },
+  ]) {
+    fixtures.query = query;
+    view.rerender(<SessionGoalControl sessionId="session" />);
+    expect(screen.getByDisplayValue('Keep this draft')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save paused goal' }));
+  }
+  expect(fixtures.mutate).not.toHaveBeenCalled();
+});
+
+test('Cancel drops the message about the abandoned draft and returns focus to Edit goal', async () => {
+  fixtures.mutate.mockResolvedValue({ state: 'indeterminate' });
+  render(<SessionGoalControl sessionId="session" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Edit goal' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save paused goal' }));
+  await screen.findByText(/Couldn’t confirm the change/);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Edit goal' }),
+  );
+});
+
+test('a save that settles after the reader moved on leaves their focus alone', async () => {
+  let settle!: (result: unknown) => void;
+  fixtures.mutate.mockReturnValue(new Promise((done) => (settle = done)));
+  render(
+    <>
+      <SessionGoalControl sessionId="session" />
+      <input aria-label="Message" />
+    </>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Edit goal' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save paused goal' }));
+  const message = screen.getByLabelText('Message');
+  message.focus();
+  settle({ state: 'applied' });
+  await screen.findByText('Goal updated.');
+  expect(document.activeElement).toBe(message);
 });

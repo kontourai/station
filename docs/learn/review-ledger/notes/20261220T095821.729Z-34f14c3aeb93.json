@@ -1,0 +1,47 @@
+{
+  "revision": "c0b6de0aa98ad781ab4f7c0742e2c55e6f3c35ad",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the run-link exception to passive dock focus, the desktop draft, the phone Chats list and explicit New chat against both dock owners and the delayed Chromium cases. Includes no new keyboard action or send behavior.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-dock/dockFocus.ts","tests/schedule-runs.spec.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked passive desktop draft focus, explicit New chat, keyboard return, search and the automation link through the shared dock. Only a resting dock defers to the run link. Project and plugin starts, shortcuts, region ownership, Terminal, tool controls, settings, delivery and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the phone Chats list opening as the dock loads a linked run. Its fallback yields page focus, while an explicit trigger, search focus and close restoration keep their existing rules. Reviewed at 390px in both themes with Chromium fixtures.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the phone Chats list opening as the dock loads a linked run. Its fallback yields page focus, while an explicit trigger, search focus and close restoration keep their existing rules. Reviewed at 390px in both themes with Chromium fixtures.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the phone Chats list opening as the dock loads a linked run. Its fallback yields page focus, while an explicit trigger, search focus and close restoration keep their existing rules. Reviewed at 390px in both themes with Chromium fixtures.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the phone Chats list opening as the dock loads a linked run. Its fallback yields page focus, while an explicit trigger, search focus and close restoration keep their existing rules. Reviewed at 390px in both themes with Chromium fixtures.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shorter Search placeholder within the default desktop toolbar. The searchbox retains Search chats as its accessible name, search behavior and keyboard input.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the rendered search prompt against available input width, keyboard typing during a delayed draft and explicit New chat focus and dismissal. No mobile layout or browser coverage claim changed.","inputs":["tests/chat-dock-inbox-open.spec.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the automation link handoff to the exact run at 390 and 1440 pixels with delayed history and an open dock. The focused row clears the dock and Output passes hit testing. Deliberate draft typing wins. Chromium fixture evidence only. No campaign status or live execution claim changed.","inputs":["tests/schedule-runs.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the automation link handoff to the exact run at 390 and 1440 pixels with delayed history and an open dock. The focused row clears the dock and Output passes hit testing. Deliberate draft typing wins. Chromium fixture evidence only. No campaign status or live execution claim changed.","inputs":["tests/schedule-runs.spec.ts"]}
+  ]
+}

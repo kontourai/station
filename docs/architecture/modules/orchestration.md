@@ -1011,6 +1011,15 @@ time; a history row without a provider session remains intentionally unmapped.
 The unique predecessor index means concurrent continuation attempts receive the
 same reserved child instead of creating sibling execution sessions.
 
+The name a person gives a conversation is its own row
+([migration](../../../src-server/domain/migrations/034-conversation-names.ts)),
+keyed by conversation id, beside the automatic title in the history row. Every
+title read prefers it (`conversationNamesForThreads`, the history page's join
+and the `conversationName` option of the Session summary), and no title writer
+touches it: prompts, title generation and prefix renames keep working on the
+automatic title underneath, which is what a cleared name returns to.
+`canUserRenameConversation` is the one rule for who may set it.
+
 A conversation keeps one live execution session (#2540). A turn's outcome
 is independent of a provider handoff: handoffs append execution Sessions to
 the same Conversation, while explicit forks create separate Conversations.
@@ -1044,7 +1053,9 @@ refuses ordinary reuse. A handoff (not a native return) or a plain continuation
 was stopped does not strand the conversation: the next ordinary turn starts a
 successor Session with a freshly pinned transcript seed of the whole
 conversation, never the failed Session's native cursor, and a stopped
-redelivery is redelivered the same way. An open or uncertain seed turn, a
+redelivery is redelivered the same way. So is either one whose start the
+engine refused (`session.exited` with `start-refused`, not started since, and no
+turn): nothing carried its seed. An open or uncertain seed turn, a
 failed boundary seed and a failed fork seed stay refused. These refusals carry the closed
 `conversation-context-unavailable` code. Deliberate empty context and the
 framework's native memory companion retain their separate contracts.
@@ -1676,6 +1687,12 @@ Boot skips interruption recovery and automatic continuation for this exact
 receipt. A later matching terminal still settles the turn.
 [Restart tests](../../../src-server/services/orchestration/__tests__/restart-continuation.test.ts)
 exercise the authorized reads and the no-resend rule across store reopen.
+The [shared transcript projection](../../../packages/shared/src/runtime-event-projection.ts)
+checks the same receipt as the Session lifecycle. A stale invocation or a
+recovery abort cannot supply the missing outcome. The
+[Chat restart test](../../../tests/native-conversation-restart.spec.ts)
+refuses the completion write for one accepted turn, restarts Station in the
+same home and checks the partial reply, warning and adapter request count.
 
 **Held turn starts.** A send whose engine call failed after invocation leaves its row `indeterminate` under this live process, and later starts on that Session are refused, because the turn may be running. Before such a refusal answers, the [execution coordinator](../../../src-server/services/orchestration/session-execution-coordinator.ts) hands this process's own held rows to the service, which settles them through [interrupted-turn recovery](../../../src-server/services/orchestration/interrupted-turn-recovery.ts) once the adapter that dispatched the start reports that its engine has ended. The refusal codes, and what clears each, are in the [Session API](../../reference/session-api.md).
 

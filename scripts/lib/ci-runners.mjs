@@ -1,15 +1,17 @@
 /**
- * The one reviewed switch between Blacksmith's runners and GitHub's.
+ * The one reviewed switch between GitHub's runners and the paid providers.
  *
- * A job names both images and the repository variable STATION_CI_RUNNERS picks:
- * unset (or anything but `github`) uses Blacksmith, `github` restores the
- * original image. Switching back needs no commit; see
- * docs/guides/private-runner-partition.md.
+ * The repository variable STATION_CI_RUNNERS picks who runs a job:
+ * - unset or `github`: GitHub, which is free for this public repository;
+ * - `depot` or `blacksmith`: that provider runs every switched job;
+ * - `depot-queue` or `blacksmith-queue`: that provider runs merge-queue jobs
+ *   and GitHub runs the rest.
+ * Changing it needs no commit; see docs/guides/private-runner-partition.md.
  *
  * Policy reads workflows through `resolveReviewedRunners`, which turns each
  * exact reviewed switch back into its GitHub image. Every existing pin
- * therefore still describes the GitHub setup, and an unlisted Blacksmith image
- * or a reworded switch stays unresolved, which the gate refuses.
+ * therefore still describes the GitHub setup, and an unlisted image or a
+ * reworded switch stays unresolved, which the gate refuses.
  */
 const GITHUB_CHECKOUT =
   'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1';
@@ -22,26 +24,99 @@ const GITHUB_CHECKOUT =
 export const BLACKSMITH_CHECKOUT_ACTION =
   'useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8';
 
-/** GitHub image to the Blacksmith image reviewed as its replacement. */
-export const REVIEWED_RUNNER_PAIRS = Object.freeze({
-  'ubuntu-latest': 'blacksmith-4vcpu-ubuntu-2604',
-  'ubuntu-24.04': 'blacksmith-4vcpu-ubuntu-2404',
-  'ubuntu-22.04': 'blacksmith-4vcpu-ubuntu-2404',
-  'windows-latest': 'blacksmith-4vcpu-windows-2025',
-  'macos-latest': 'blacksmith-6vcpu-macos-26',
-  'macos-26': 'blacksmith-6vcpu-macos-26',
-  'macos-15': 'blacksmith-6vcpu-macos-15',
+/** Each GitHub image and the provider images reviewed as its replacement. */
+export const REVIEWED_RUNNERS = Object.freeze({
+  'ubuntu-latest': {
+    depot: 'depot-ubuntu-24.04-4',
+    blacksmith: 'blacksmith-4vcpu-ubuntu-2604',
+  },
+  'ubuntu-24.04': {
+    depot: 'depot-ubuntu-24.04-4',
+    blacksmith: 'blacksmith-4vcpu-ubuntu-2404',
+  },
+  'ubuntu-22.04': {
+    depot: 'depot-ubuntu-22.04-4',
+    blacksmith: 'blacksmith-4vcpu-ubuntu-2404',
+  },
+  'windows-latest': {
+    depot: 'depot-windows-2025-4',
+    blacksmith: 'blacksmith-4vcpu-windows-2025',
+  },
+  'macos-latest': {
+    depot: 'depot-macos-26',
+    blacksmith: 'blacksmith-6vcpu-macos-26',
+  },
+  'macos-26': {
+    depot: 'depot-macos-26',
+    blacksmith: 'blacksmith-6vcpu-macos-26',
+  },
+  'macos-15': {
+    depot: 'depot-macos-15',
+    blacksmith: 'blacksmith-6vcpu-macos-15',
+  },
 });
 
-export function runnerSwitch(githubImage) {
-  return `\${{ vars.STATION_CI_RUNNERS == 'github' && '${githubImage}' || '${REVIEWED_RUNNER_PAIRS[githubImage]}' }}`;
+/** Two cores for short Linux jobs that mostly wait on git or GitHub. */
+const light = ({ depot, blacksmith }) => ({
+  depot: depot.replace(/-4$/, ''),
+  blacksmith: blacksmith.replace('-4vcpu-', '-2vcpu-'),
+});
+
+const usesProvider = (name, scope) =>
+  ({
+    all: `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue' && github.event_name == 'merge_group')`,
+    beforeLanding: `(vars.STATION_CI_RUNNERS == '${name}' && github.event_name != 'push' || vars.STATION_CI_RUNNERS == '${name}-queue' && github.event_name == 'merge_group')`,
+    mergeQueue: `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue') && github.event_name == 'merge_group'`,
+  })[scope];
+
+/**
+ * `scope` says where a provider may run the job; elsewhere it stays on GitHub.
+ * `mergeQueue` is for Windows, which a provider bills as four minutes each, and
+ * `beforeLanding` for the iOS build, a Mac job nobody waits for after landing.
+ */
+export function runnerSwitch(
+  githubImage,
+  { small = false, scope = 'all' } = {},
+) {
+  const reviewed = REVIEWED_RUNNERS[githubImage];
+  const { depot, blacksmith } = small ? light(reviewed) : reviewed;
+  return `\${{ ${usesProvider('depot', scope)} && '${depot}' || ${usesProvider('blacksmith', scope)} && '${blacksmith}' || '${githubImage}' }}`;
 }
+
+/**
+ * The shared pull request slots in ci.yml are sized for GitHub's pool of
+ * twenty runners. A provider has no such pool, so there each run gets its own
+ * group and waits for no other pull request. The release-bot slot comes first
+ * and stays, because that pull request is pushed again on every landing.
+ */
+const paidPullRequestSlot = (group) =>
+  `(vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && ${group} ||`;
+export const PAID_PULL_REQUEST_SLOTS = Object.freeze({
+  'fast-checks-statics': paidPullRequestSlot(
+    "format('ci-pr-paid-statics-{0}', github.run_id)",
+  ),
+  'fast-checks-shard': paidPullRequestSlot(
+    "format('ci-pr-paid-shard-{0}-{1}', github.run_id, matrix.shard)",
+  ),
+});
 
 /** Workflow source as it runs with STATION_CI_RUNNERS set to `github`. */
 export function resolveReviewedRunners(source) {
   let resolved = source;
-  for (const image of Object.keys(REVIEWED_RUNNER_PAIRS))
-    resolved = resolved.replaceAll(runnerSwitch(image), image);
+  for (const slot of Object.values(PAID_PULL_REQUEST_SLOTS))
+    resolved = resolved.replace(
+      new RegExp(`${slot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`),
+      '',
+    );
+  for (const image of Object.keys(REVIEWED_RUNNERS)) {
+    for (const scope of ['all', 'beforeLanding', 'mergeQueue'])
+      resolved = resolved.replaceAll(runnerSwitch(image, { scope }), image);
+    if (image.startsWith('ubuntu-'))
+      resolved = resolved.replaceAll(
+        runnerSwitch(image, { small: true }),
+        image,
+      );
+  }
   return resolved.replaceAll(
     new RegExp(`${BLACKSMITH_CHECKOUT_ACTION}( # v[0-9.]+)?(?=\\s|$)`, 'g'),
     (_match, comment) =>
@@ -91,11 +166,11 @@ export function blacksmithPolicyFindings(workflows) {
         find(
           "jobs that release, hold credentials or run fork code must use actions/checkout, not Blacksmith's shared git mirror",
         );
-      // GitHub certifies a Blacksmith runner as self-hosted. npm refuses to
+      // GitHub certifies a provider's runner as self-hosted. npm refuses to
       // publish from one, and Station's verifiers pass
       // --deny-self-hosted-runners.
       if (
-        /blacksmith/i.test(
+        /blacksmith|depot/i.test(
           JSON.stringify([job?.['runs-on'], job?.strategy ?? null]),
         ) &&
         steps.some(

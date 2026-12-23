@@ -53,6 +53,9 @@ const queuedMessagesPropsMock = vi.hoisted(() => ({
   current: null as Record<string, any> | null,
 }));
 const realControlsMock = vi.hoisted(() => ({ enabled: false }));
+const systemStatusMock = vi.hoisted(() => ({
+  current: undefined as Record<string, unknown> | undefined,
+}));
 const steerOrchestrationTurnMock = vi.hoisted(() => vi.fn());
 const inspectOrchestrationSteerInputMock = vi.hoisted(() => vi.fn());
 
@@ -140,6 +143,19 @@ vi.mock('../contexts/MessageContextContext', () => ({
   useMessageContextContext: () => ({ getComposedContext: () => '' }),
 }));
 
+vi.mock('../hooks/useSystemStatus', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../hooks/useSystemStatus')>();
+  return {
+    ...actual,
+    useSystemStatus: (...args: Parameters<typeof actual.useSystemStatus>) => {
+      const query = actual.useSystemStatus(...args);
+      return systemStatusMock.current
+        ? { ...query, data: systemStatusMock.current }
+        : query;
+    },
+  };
+});
 vi.mock('../hooks/useACPConnections', () => ({
   useACPConnections: () => ({ data: [] }),
 }));
@@ -402,6 +418,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     chatInputPropsMock.current = null;
     queuedMessagesPropsMock.current = null;
     realControlsMock.enabled = false;
+    systemStatusMock.current = undefined;
     steerOrchestrationTurnMock.mockReset();
     inspectOrchestrationSteerInputMock.mockReset();
     inspectOrchestrationSteerInputMock.mockResolvedValue({
@@ -2060,7 +2077,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
   // The mirror: once the read lands on a genuine verdict the error chrome is
   // exactly what must appear. Without this, suppressing the banner in the
   // resolving case would be indistinguishable from suppressing it always.
-  test('#1582 E3 a failed resolution still gets the red banner and the empty state, without a read-only verdict (#2424)', async () => {
+  test('#1582 E3 a failed resolution gets the recovery notice over a quiet filler, without a read-only verdict (#2424)', async () => {
     renderDock({
       orchestrationSession: buildOrchestrationSession({
         status: 'idle',
@@ -2083,6 +2100,95 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     // The notice carries the explanation and the Retry; the composer does not
     // repeat it, and above all does not call the chat read-only.
     expect(chatInputPropsMock.current?.sendBlockedReason).toBeUndefined();
+    // Nothing invites a message while sending is paused, and the filler that
+    // pins the composer to the bottom stays.
+    expect(screen.queryByText('Start a chat')).toBeNull();
+    expect(screen.queryByText(/Type a message below/)).toBeNull();
+    expect(screen.queryByText(/to see available commands/)).toBeNull();
+    expect(document.querySelector('.chat-messages--empty')).toBeTruthy();
+  });
+
+  test('a recovered open brings the empty-chat invitation back', async () => {
+    const onRetryConversationOpen = vi.fn();
+    const base = { conversationId: 'cool', messages: [] };
+    const { rerenderSession } = renderDock({
+      orchestrationSession: null,
+      read: 'absent',
+      session: buildSession({ ...base, conversationOpenFailed: true }),
+      onRetryConversationOpen,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(onRetryConversationOpen).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Start a chat')).toBeNull();
+
+    // The re-read in flight is a wait, not yet an empty chat.
+    rerenderSession(buildSession({ ...base, conversationOpenPending: true }));
+    expect(await screen.findByLabelText('Loading chat')).toBeTruthy();
+    expect(screen.queryByText('Start a chat')).toBeNull();
+
+    rerenderSession(
+      buildSession({
+        ...base,
+        conversationOpenState: openState({ continue: true, startChat: true }),
+      }),
+    );
+    expect(await screen.findByText('Start a chat')).toBeTruthy();
+    expect(screen.queryByText("Couldn't check this chat.")).toBeNull();
+    await waitFor(() =>
+      expect(chatInputPropsMock.current?.disabled).toBe(false),
+    );
+  });
+
+  test('a failed open keeps the messages already on screen', async () => {
+    transcriptMock.enabled = true;
+    transcriptMock.messages = [
+      { role: 'user', content: 'first message', timestamp: 1 },
+      { role: 'assistant', content: 'first answer', timestamp: 2 },
+    ];
+    renderDock({
+      orchestrationSession: buildOrchestrationSession({
+        status: 'idle',
+        lifecycleState: 'idle',
+      }),
+      session: buildSession({
+        conversationId: 'cool',
+        conversationOpenFailed: true,
+        orchestrationSessionStarted: true,
+        messages: [],
+      }),
+    });
+
+    expect(await screen.findByText("Couldn't check this chat.")).toBeTruthy();
+    expect(await screen.findByText('first answer')).toBeTruthy();
+    expect(document.querySelector('.chat-messages--empty')).toBeNull();
+  });
+
+  test('a failed open keeps the way to connect a model', async () => {
+    systemStatusMock.current = {
+      prerequisites: [],
+      acp: { connected: false, connections: [] },
+      providers: {
+        configuredChatReady: false,
+        configured: [],
+        detected: { ollama: false, bedrock: false },
+      },
+      clis: {},
+      recommendation: { code: 'unconfigured' },
+      ready: false,
+    };
+    renderDock({
+      orchestrationSession: null,
+      read: 'absent',
+      session: buildSession({
+        conversationId: 'cool',
+        conversationOpenFailed: true,
+        messages: [],
+      }),
+    });
+
+    expect(await screen.findByText("Couldn't check this chat.")).toBeTruthy();
+    expect(screen.getByText('Connect a model to start chatting')).toBeTruthy();
+    expect(screen.queryByText('Start a chat')).toBeNull();
   });
 
   test('#749 transport failure stays fail-closed (unverified, #2424) and exposes recovery actions', async () => {

@@ -1,0 +1,9 @@
+{
+  "revision": "ffba42d5ecfc6ef0af67c3afb45983541291d1c4",
+
+  "notes": [
+    {"path":"docs/design/shell-skeletons.md","note":"Checked every citing document. The guide's saved-directory, failed-save and test descriptions match: the saved path now holds through the reload and an edit clears an earlier save error.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked every citing document. The guide's saved-directory, failed-save and test descriptions match: the saved path now holds through the reload and an edit clears an earlier save error.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]}
+  ]
+}

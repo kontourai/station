@@ -721,11 +721,13 @@ export class OpenSshTunnel {
     operation: TunnelOperation,
     chunk: Buffer | string,
   ): void {
+    // Once forwarding succeeds, only the master's lifecycle can end it.
+    if (!this.isActive(operation) || operation.host) return;
     operation.diagnostic = `${operation.diagnostic}${chunk.toString()}`.slice(
       -16_384,
     );
     const state = classifyOpenSshDiagnostic(operation.diagnostic);
-    if (state && this.isActive(operation)) this.transition(state);
+    if (state) this.transition(state);
   }
 
   private async cleanupOperation(

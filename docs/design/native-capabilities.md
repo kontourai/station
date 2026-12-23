@@ -208,10 +208,18 @@ and what the item says, through
   forgotten when the WebView detaches or after a stale tap that dispatched
   nothing. No page command is involved.
 - **Keyboard on iOS.** WebKit likewise starts an input session for a
-  programmatic focus only while the person is interacting with the page, and
-  WKWebView has no public setting for it, so after a Cite from the edit menu
-  the composer is focused with the caret after the new anchor but the
-  keyboard stays down until the person taps the composer.
+  programmatic focus only while the person is interacting with the page, so
+  the composer was focused with no keyboard. WKWebView has no public setting
+  for this. The plugin becomes the webview's input delegate (the
+  `_WKInputDelegate` SPI, set through `_setInputDelegate:`) and answers
+  WebKit's `_webView:decidePolicyForFocusedElement:`: Allow for the first
+  focus within two seconds of a Cite tap while the webview is on the app
+  origin, and Auto (WebKit's own rule) for every other focus. The window is
+  used once. Nothing is installed when the SPI is missing or another input
+  delegate is already set; Cite then still focuses the composer, without the
+  keyboard. No page command is involved. This is private API: App Review
+  may reject a build that carries it, in which case this hook is reverted
+  and the keyboard again waits for a tap.
 - **Detection.** The plugin's init script defines a read-only
   `__STATION_NATIVE_CITE_MENU__` marker so the page can tell synchronously that
   this shell carries the hook. The marker selects UI and authorizes nothing.
@@ -225,8 +233,9 @@ keyboard-window rules. The iOS plugin has no test target (its Swift package
 builds only inside the generated Xcode project). They do not prove the
 rendered toolbar, the keyboard appearing, or the iOS edit menu; those need
 device evidence. On an iOS 27.2 simulator (2026-12-21) the edit menu showed
-Cite after a long-press and after a handle drag, and a Cite tap focused the
-composer with the caret after the new anchor and no keyboard.
+Cite after a long-press and after a handle drag, a Cite tap raised the
+keyboard with the caret after the new anchor, and a timer focus on a fresh
+launch still raised no keyboard.
 
 ### Nearby Station discovery
 

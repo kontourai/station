@@ -215,8 +215,10 @@ every other route. These rules make it a region rather than a special case
   - **The page is seen, not covered.** A page open — a landing in `main`
     through `showSurface` or the model's open, which both go through `commit`
     in `RegionModelContext` — restores any maximized dock region on every
-    device: a maximized dock fills the phone workspace below its app toolbar,
-    and on a desktop a maximized side region hides `.main-content` while a
+    device. A maximized dock fills the phone workspace below its app toolbar.
+    On a [short touch screen](../guides/responsive-ui.md#phone-dock-sizes)
+    an open bottom dock also covers the toolbar, even at Half. On a desktop
+    a maximized side region hides `.main-content` while a
     maximized bottom region takes its row. The dock stays open beside or
     below the page, and the reader's maximize memory (`lastDockMaximized`,
     what `focusSession` reopens Chat with) is kept. This holds for Home's row
@@ -1180,6 +1182,25 @@ The chat inspector's running child work uses the same
 [delegated work card](../../src-ui/src/components/chat/DelegatedWorkCard.tsx)
 as the transcript. **Open chat** is available from the collapsed card when
 the child has a chat the reader can open. The title opens the child's details.
+
+**Delegate rollup amendment (2026-12-22, #5780).** A card in the
+background-tasks store keeps the thread its event named: the execution
+session for a tool call, the parent conversation for a delegate. Neither need
+be the chat's store key, so `hooks/useBackgroundTasks.ts` resolves the chat's
+key to every id that names it (key, current session, conversation, and the
+sessions the snapshot bound to it). Tool cards, delegate cards, running engine
+subagents and the running count all select by that one set. Under This chat the
+rows are grouped as **Needs you**, **Working**, **Failed** and **Finished**
+(`workspace-panes/agents/chatRollup.ts`), below one count line when the chat
+has more than one child. Needs you holds delegates whose session record waits
+on a person; an engine subagent reports no such fact. A delegate's row names
+its agent and shows one short result (its last reply, or its failure) and its
+linked pull request with the check state. Those come from reads the client
+already makes: the session list, the row's activity read, and the cached
+conversation list, which this pane never requests. A delegate that settles
+after its row's last poll has that activity read once more, so its reply is not
+left out. A phone sheet mounts the pane outside the conversation, so the chat is
+resolved on the Station the sheet names. A missing fact is omitted.
 
 **Implemented by #1969 (the Device pane), 2026-09-14.** A captured
 simulator or emulator screen as a dock tab (`device`, `exposure: 'catalog'`,
@@ -2248,6 +2269,9 @@ The Chats list and reader stay mounted while switching between them, preserving
 list position, the search, and unsent composer text. Collapse and reopen retain
 the selected view. Browser Back returns a phone reader to the Chats list even
 after a direct link or reload; reopening it restores its canonical chat identity.
+Back does not return to a chat closed from its own menu, until a reload. In
+browsers that cannot report entry positions, two Back presses then show nothing
+new, and a chat closed and opened again can still return.
 Late send admission does not select a chat the reader has left. A collapsed chat retains its title and actions. Activating
 a chat command in the collapsed header reveals the dock. A new conversation
 URL reveals its reader. A covered reader

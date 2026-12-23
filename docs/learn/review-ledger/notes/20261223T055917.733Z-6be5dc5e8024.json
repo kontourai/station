@@ -1,0 +1,7 @@
+{
+  "revision": "123a14b05838446e8a67fa58173ae2b4b3c461f1",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Added the terminal history privacy suite to the Windows portable floor's description, matching the one file added to test:windows:portable. Reread the floor paragraph; the other suites and the one-invocation-per-suite rule are unchanged.","inputs":["docs/guides/testing.md","package.json#/scripts"]}
+  ]
+}

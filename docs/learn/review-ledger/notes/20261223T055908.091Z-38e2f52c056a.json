@@ -1,0 +1,13 @@
+{
+  "revision": "75310144cca16d3411decaa8c23b5673d55e632e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Review tab claims. settings.md now describes the line before sending, the note after an unanswered turn, Open Chat, Resolve and Retry. Capture and clip behavior is unchanged.","inputs":["src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the Review tab claims. settings.md now describes the line before sending, the note after an unanswered turn, Open Chat, Resolve and Retry. Capture and clip behavior is unchanged.","inputs":["src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Review tab claims. settings.md now describes the line before sending, the note after an unanswered turn, Open Chat, Resolve and Retry. Capture and clip behavior is unchanged.","inputs":["src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Review tab claims. settings.md now describes the line before sending, the note after an unanswered turn, Open Chat, Resolve and Retry. Capture and clip behavior is unchanged.","inputs":["src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]}
+  ]
+}

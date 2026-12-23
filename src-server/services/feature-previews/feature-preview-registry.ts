@@ -112,6 +112,8 @@ export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
   readonly pullRequestWorkspace: FeaturePreviewSelector;
   readonly taskInboxActions: FeaturePreviewSelector;
+  /** #6397: new Agent maintainers, suspensions and saved teams. */
+  readonly taskCollaboration: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly graduatedEntries = new Map<
@@ -194,11 +196,11 @@ export class FeaturePreviewRegistry {
       description:
         'Open questions and reviews from Tasks in Chats. Mark failed checks reviewed on this device.',
     });
-    this.rememberConsumer({
+    this.taskCollaboration = this.bind({
       id: 'task-collaboration',
       label: 'Task collaboration',
       description:
-        'Review a Task’s audience, see room members, inspect Agents and invite a team without starting work.',
+        'Review a Task’s audience, inspect, suspend and hand over Agents, and invite a saved team without starting work.',
     });
     this.rememberConsumer({
       id: 'conversation-mcp',

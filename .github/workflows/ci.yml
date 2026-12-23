@@ -40,7 +40,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 10
     outputs:
       # The merge queue fast-forwards main to the exact candidate it tested,
@@ -97,7 +97,7 @@ jobs:
   pr-admission:
     name: PR source admission
     if: ${{ github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -163,7 +163,7 @@ jobs:
     if: ${{ always() && !cancelled() && ((needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true')) || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository)) }}
     permissions:
       contents: read
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     # Four download attempts of at most 60 seconds plus 45 seconds of backoff
     # fit the five-minute step bound; the job fence adds upload and setup.
     timeout-minutes: 8
@@ -237,7 +237,7 @@ jobs:
       # Head sha in the identity for the same reason as fast-checks (#1445).
       group: ci-fast-plan-${{ github.event_name }}${{ github.event.action == 'auto_merge_enabled' && '-armed' || '' }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.pull_request.base.sha }}
       cancel-in-progress: true
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     # The legacy path below runs the whole ci:fast lane here, so the fence
     # covers its fifteen-minute budget + actionlint (5) + install (15) +
     # Chromium (20) + planning (5) + ~3 minutes of unbounded setup = 63;
@@ -401,6 +401,8 @@ jobs:
     permissions:
       contents: read
     concurrency:
+      # On a paid provider (STATION_CI_RUNNERS) each run has its own group and
+      # waits for no other pull request. The slots below are for GitHub's pool.
       # Five bounded PR shard groups retain every planned matrix leg. The
       # group is (last PR digit mod 5 + shard - 1) mod 5, so shards 1-4 of one
       # PR never share a group and shard 1, which every plan has, spreads over
@@ -433,6 +435,7 @@ jobs:
         ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' ||
+        (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && format('ci-pr-paid-shard-{0}-{1}', github.run_id, matrix.shard) ||
         github.event_name == 'pull_request_target' && (
         (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '5')) && (
         matrix.shard == 1 && 'ci-pr-shards-even' || matrix.shard == 2 && 'ci-pr-shards-odd' || matrix.shard == 3 && 'ci-pr-shards-third' || matrix.shard == 4 && 'ci-pr-shards-fourth' ||
@@ -470,7 +473,7 @@ jobs:
       queue: max
       cancel-in-progress: false
     # Managed workload proofs require scope OOM policy (systemd >= 253).
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     # The twenty-minute shard budget (FAST_CHECKS_SHARD_BUDGET_MS, enforced
     # by the shard runner) + actionlint (5) + install (15) + zsh (5) +
     # Chromium (20) + ~3 minutes of unbounded setup = 68;
@@ -683,6 +686,7 @@ jobs:
     permissions:
       contents: read
     concurrency:
+      # On a paid provider each run has its own group, as for the shards.
       # Three repository-wide PR statics slots, with no pending replacement,
       # keyed by the PR number's last digit so every run of one PR shares one:
       #   last digit | 0, 2, 4, 6 | 1, 3, 5 | 7, 8, 9
@@ -698,6 +702,7 @@ jobs:
         ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' ||
+        (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && format('ci-pr-paid-statics-{0}', github.run_id) ||
         github.event_name == 'pull_request_target' && format('ci-pr-statics-{0}',
         (endsWith(format('{0}', github.event.pull_request.number), '7') || endsWith(format('{0}', github.event.pull_request.number), '8') || endsWith(format('{0}', github.event.pull_request.number), '9')) && 'third' ||
         (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '5')) && 'odd' ||
@@ -706,10 +711,10 @@ jobs:
         github.event.pull_request.base.sha) }}
       queue: max
       cancel-in-progress: false
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
-    # The declared bounds sum to 53 minutes: actionlint install (5), a
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    # The declared bounds sum to 55 minutes: actionlint install (5), a
     # bounded 20-minute Chromium installation, the fifteen-minute raw
-    # ci:fast budget (#2577, statics only here since #2709), the 10-minute
+    # ci:fast budget (#2577, statics only here since #2709), the 12-minute
     # browser smoke, and ~3 minutes for unbounded setup/post steps (~2
     # observed). Fifty-five minutes is a job-level containment fence for those
     # declared stages, not a broader raw-test budget or completion claim;
@@ -858,7 +863,13 @@ jobs:
           STATION_UI_BUNDLE_BUDGET: enforce
           VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE: '0'
           STATION_REQUIRED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
-        timeout-minutes: 10
+          # Journeys that run only when their own files change, here and in
+          # the merge queue (`whenChanged` in tests/e2e-manifest.mjs).
+          STATION_PR_SMOKE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        # On GitHub's runners the step took 256 to 339 seconds in nine runs on
+        # 2026-12-22 and 23. The Inbox journeys add about 2 to 2.5 minutes when
+        # their files change: about 8 minutes at the slowest.
+        timeout-minutes: 12
         run: npm run test:e2e:pr-smoke
 
       - name: Upload bounded fast-feedback diagnostics
@@ -911,7 +922,7 @@ jobs:
       # order, which is not commit recency.
       group: ci-fast-${{ github.event_name }}${{ github.event.action == 'auto_merge_enabled' && '-armed' || '' }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.pull_request.base.sha }}
       cancel-in-progress: true
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 10
     steps:
       # Base-controlled under pull_request_target: this shell comes from the
@@ -1027,7 +1038,7 @@ jobs:
     name: Plan affected delivery checks
     needs: [pr-admission, fast-checks, fork-smoke, source-policy, repo-scans, ui-bundle-delta, pr-title]
     if: ${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && (needs.fast-checks.result == 'success' || needs.fork-smoke.result == 'success') && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') }}
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 5
     permissions: { contents: read, pull-requests: read }
     outputs:
@@ -1081,7 +1092,7 @@ jobs:
       # Status ownership is repository + SHA + context, across PR numbers.
       group: ci-pr-title-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
       cancel-in-progress: false
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 3
     steps:
       - name: Mark title policy pending before setup
@@ -1152,7 +1163,7 @@ jobs:
       # cancel-in-progress must never cancel a run for a commit it is not about.
       group: ui-bundle-delta-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
       cancel-in-progress: true
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 30
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
@@ -1187,7 +1198,7 @@ jobs:
     if: ${{ always() && !cancelled() && needs.actionlint-artifact.result == 'success' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository }}
     permissions:
       contents: read
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     # Contains the fifteen-minute raw ci:fast budget (#2577) plus setup
     # (checkout, actionlint, dependencies:ci; ~2 minutes observed on
     # fast-checks). ci-workflow-contract.test.ts requires at least lane +
@@ -1273,7 +1284,7 @@ jobs:
     # operator who explicitly dispatched PR: CI.
     needs: [classify, full-regression]
     if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && (needs['full-regression'].result == 'success' || needs['full-regression'].result == 'failure') }}
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 30
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
@@ -1339,18 +1350,17 @@ jobs:
     name: Repository source scans
     # #2176: suites that walk a whole source tree by path (REPO_SCAN_SUITES in
     # scripts/test-impact-manifest.mjs). No import edge reaches them, so the
-    # changed-test selection in fast-checks never picks them, and a violation
-    # used to surface first in the merge queue's full corpus (#2553). They run
-    # here on every same-repository pull request, beside fast-checks rather
-    # than inside it, so they neither spend its twelve-minute budget nor wait
-    # on it. Not a required check (yet) and not part of the source-verification
-    # verdict: a red here is feedback that does not block landing. The merge
-    # queue runs only a bounded selection, not these suites, so a violation
-    # that lands is caught next by post-landing full qualification.
-    # Cheap under STATION_PR_HEAVY_CHECKS: every push runs it (about 4 runner-
-    # minutes), because nothing before landing would run it otherwise, and an
-    # arming run skips it since the head's push run already scanned.
-    if: ${{ github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name == github.repository }}
+    # changed-test selection in fast-checks never picks them. They run beside
+    # fast-checks rather than inside it, so they neither spend its budget nor
+    # wait on it.
+    # On a pull request a red here is early feedback: it is not a required
+    # check and not part of the source-verification verdict. In the merge
+    # queue `Merge-queue regression` requires it: nothing else before landing
+    # runs these suites, and two pull requests that each pass can break a scan
+    # together.
+    # Under STATION_PR_HEAVY_CHECKS every push runs it, and an arming run
+    # skips it since the head's push run already scanned.
+    if: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
     concurrency:
@@ -1358,7 +1368,7 @@ jobs:
       # run for an older commit can never cancel the current head's run.
       group: ci-repo-scans-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.pull_request.base.sha }}
       cancel-in-progress: true
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     # 53 suites measured at 73s wall on a dev host at load ~30 (82-125s at
     # load ~110-200; transform and import are most of it); unmeasured on a
     # hosted runner.
@@ -1369,8 +1379,8 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
 
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
@@ -1391,7 +1401,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 25
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
@@ -1469,7 +1479,7 @@ jobs:
 
   diff:
     if: github.event_name == 'merge_group'
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 5
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
@@ -1492,8 +1502,8 @@ jobs:
   merge-queue-regression:
     name: Merge-queue regression
     if: always() && github.event_name == 'merge_group'
-    needs: [diff, fast-checks-plan, fast-checks]
-    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    needs: [diff, fast-checks-plan, fast-checks, repo-scans]
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 6
     permissions: { contents: read, actions: read, statuses: write }
     concurrency:
@@ -1506,7 +1516,7 @@ jobs:
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "Bounded integration only; full qualification runs on main and before release"
-          echo "$NEEDS" | jq -e '.["fast-checks"].result == "success" and .diff.result == "success" and .["fast-checks-plan"].result == "success" and .["fast-checks-plan"].outputs["integration-ready"] == "true"' > /dev/null
+          echo "$NEEDS" | jq -e '.["fast-checks"].result == "success" and .["repo-scans"].result == "success" and .diff.result == "success" and .["fast-checks-plan"].result == "success" and .["fast-checks-plan"].outputs["integration-ready"] == "true"' > /dev/null
       # Only trusted base code runs with status-write access. Publish even on
       # a failed aggregate. The workflow_run reconciler remains the fallback.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

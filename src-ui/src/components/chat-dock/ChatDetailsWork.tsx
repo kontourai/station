@@ -186,7 +186,6 @@ function ProducedRow({
       <ActionOverflowMenu
         label={`Actions for ${item.label}`}
         onOpenChange={setMenuOpen}
-        rowsArriveWhileOpen
         actions={[
           {
             key: 'inspect',

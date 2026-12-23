@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import {
   deleteAgent,
+  pressAgentChat,
   seedAgent,
   testWithReadyEngine,
   waitForAgentRemoved,
@@ -94,10 +95,7 @@ const test = testWithReadyEngine.extend<{ activeQueue: QueueProbe }>({
         ),
         (async () => {
           await page.goto(`/agents/${slug}`);
-          await page
-            .locator('.agent-inline-editor')
-            .getByRole('button', { name: 'Chat', exact: true })
-            .click();
+          await pressAgentChat(page);
         })(),
       ]);
       const draft = page

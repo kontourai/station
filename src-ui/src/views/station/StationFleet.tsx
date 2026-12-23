@@ -11,7 +11,10 @@ import {
 import type { FleetContributionManifest } from '@kontourai/station-contracts/fleet-contribution';
 import type { MobileDeviceSummary } from '@kontourai/station-contracts/mobile-device';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
-import type { HostResourceSnapshot } from '@kontourai/station-contracts/system-status';
+import type {
+  HostResourceSnapshot,
+  MachineLoad as MachineLoadReading,
+} from '@kontourai/station-contracts/system-status';
 import type { BrowserSessionView } from '@kontourai/station-contracts/workspace-browser-pane';
 import {
   authenticatedFetch,
@@ -30,13 +33,17 @@ import {
   useWorkloadBudgetsQuery,
 } from '@kontourai/station-sdk';
 import { useMobileDeviceInventoryQuery } from '@kontourai/station-sdk/mobile-devices-query';
-import { useResourcePostureForApiBaseQuery } from '@kontourai/station-sdk/resource-posture';
+import {
+  usePeerMachineLoadQuery,
+  useResourcePostureForApiBaseQuery,
+} from '@kontourai/station-sdk/resource-posture';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
+import { MachineLoad } from '../../components/machine-load/MachineLoad';
 import { StatusSummary } from '../../components/StatusSummary';
 import { ErrorState } from '../../components/state';
 import { Tag } from '../../components/Tag';
@@ -50,13 +57,16 @@ import { useOpenBrowserSessionInRegion } from '../../contexts/useOpenInRegion';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
+import { remoteInventoryBlocked } from '../../lib/queryDefaults';
 import {
   checkServerHealth,
   probeServerConnection,
 } from '../../lib/serverHealth';
-import { peerPlacementRefusals } from '../../utils/executionPlacement';
+import {
+  peerPlacementRefusals,
+  peerStationLabel,
+} from '../../utils/executionPlacement';
 import { formatBytes } from '../../utils/formatBytes';
-import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
 import { type FleetHost, FleetMap } from './FleetMap';
 import { RunnerCapacityControls } from './RunnerCapacityControls';
 import {
@@ -254,6 +264,12 @@ interface FleetCardProps extends FleetHost {
   cpu?: number;
   memory?: number;
   storage?: HostResourceSnapshot['storage'];
+  /** Replaces the three readings above on a Station that reports levels. */
+  load?: MachineLoadReading;
+  /** What to do when this destination shares no load. */
+  loadHint?: ReactNode;
+  /** Whether this Station may ask the destination for its load now. */
+  mayReadLoad?: boolean;
   sessions?: number;
   tasks?: number;
   scheduledRuns?: number;
@@ -278,6 +294,8 @@ function FleetCard({
   cpu,
   memory,
   storage,
+  load,
+  loadHint,
   sessions,
   tasks,
   scheduledRuns,
@@ -329,12 +347,13 @@ function FleetCard({
         {trust && <Tag>{trust}</Tag>}
         {invokeGranted && <Tag>Permission to use models</Tag>}
       </div>
+      {load && <MachineLoad load={load} />}
       <FleetFacts
         readings={{
           'Operating system': platform,
-          CPU: loadMeter('CPU', cpu),
-          Memory: loadMeter('Memory', memory),
-          'Disk space available': availableStorage(storage),
+          CPU: !load && loadMeter('CPU', cpu),
+          Memory: !load && loadMeter('Memory', memory),
+          'Disk space available': !load && availableStorage(storage),
           'Active sessions': sessions !== undefined && (
             <InlineLink
               to="/"
@@ -387,6 +406,7 @@ function FleetCard({
                 />
               )}
               <p>{peerGuidance(peer, health)}</p>
+              {loadHint && <p>{loadHint}</p>}
               {connectionCheck}
             </div>
           )}
@@ -519,14 +539,20 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
     requestScope: scope ?? undefined,
   });
   const runs = useRunsQuery({ ...TELEMETRY, enabled: online });
+  const grant = observation?.grant;
+  const readModels =
+    online &&
+    grant?.kind === 'device' &&
+    grant.grantedScopes.includes(PAIRING_SCOPE_INFERENCE_INVOKE);
   const inference = useContributedModelManifestQuery({
     ...TELEMETRY,
-    enabled: online,
+    enabled: readModels,
   });
   const mobile = useMobileDeviceInventoryQuery(
     scope ?? { apiBase, authorityKey: '' },
     { ...TELEMETRY, enabled: online },
   );
+  const readBrowser = online && grant?.kind === 'operator';
   const browser = useQuery({
     queryKey: [
       'station-fleet',
@@ -534,7 +560,7 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
       apiBase,
       scope?.authorityKey,
     ],
-    enabled: online && observation?.grant.kind === 'operator',
+    enabled: readBrowser,
     ...TELEMETRY,
     queryFn: async ({ signal }) => {
       const response = await authenticatedFetch(
@@ -565,10 +591,9 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
       : undefined;
   const inventory = online ? fresh(mobile) : undefined;
   const booted = inventory?.devices.filter((device) => device.booted);
-  const browserSessions = online ? fresh(browser) : undefined;
+  const browserSessions = readBrowser ? fresh(browser) : undefined;
   const taskList = online ? fresh(tasks) : undefined;
   const runList = online ? fresh(runs) : undefined;
-  const grant = observation?.grant;
   const platform =
     online && workloads.isSuccess
       ? workloads.data.enforcement.platform
@@ -586,7 +611,7 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
     <FleetCard
       {...identity}
       capacity={
-        online && scope && grant ? (
+        online && scope && grant?.kind === 'device' ? (
           <RunnerCapacityControls
             key={JSON.stringify([scope.apiBase, scope.authorityKey])}
             scope={scope}
@@ -596,7 +621,7 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
       local
       trust={
         grant?.kind === 'operator'
-          ? 'Owner'
+          ? 'Operator token'
           : grant &&
               grant.grantedScopes.length > 0 &&
               grant.grantedScopes.every(
@@ -610,6 +635,7 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
       platform={platformLabel}
       cpu={cpu}
       storage={grant ? resources?.resources?.storage : undefined}
+      load={grant ? resources?.resources?.load : undefined}
       memory={
         platform && platform !== 'darwin' && memory
           ? percent(100 * (1 - memory.freeBytes / memory.totalBytes))
@@ -644,7 +670,9 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
         ) : undefined
       }
       system={online ? fresh(status) : undefined}
-      contribution={contributionLabel(online ? fresh(inference) : undefined)}
+      contribution={contributionLabel(
+        readModels ? fresh(inference) : undefined,
+      )}
     />
   );
 }
@@ -654,7 +682,6 @@ export default function StationFleet() {
   const {
     peers,
     forbidden: peersForbidden,
-    operator: isOperator,
     canEnroll,
     canRead,
   } = useStationPeers(STATION_READINESS_WATCH_MS);
@@ -671,15 +698,18 @@ export default function StationFleet() {
         : 'offline';
   const peerReadFailed = canRead && peers.isError && !peersForbidden;
   const ssh = useSshEnvironmentsQuery(TELEMETRY);
+  const readRemote =
+    health === 'connected' &&
+    !!observation &&
+    !remoteInventoryBlocked(observation);
   const remote = useRemoteSessionsQuery({
     ...TELEMETRY,
-    enabled: health === 'connected' && isOperator,
+    enabled: readRemote,
   });
   const remoteSessions = new Map(
-    fresh(remote)?.environments.map(({ environmentId, sessions }) => [
-      environmentId,
-      sessions,
-    ]),
+    (readRemote ? fresh(remote) : undefined)?.environments.map(
+      ({ environmentId, sessions }) => [environmentId, sessions],
+    ),
   );
   const sshById = new Map<string, SshEnvironmentView>();
   for (const view of ssh.isSuccess ? ssh.data : []) {
@@ -763,6 +793,7 @@ export default function StationFleet() {
           : CONNECTION_ROUTE_LABELS[route],
       trust: peer && !useTunnel ? peerTaskAccess(peer) : undefined,
       sessions: activeSessions(liveSessions),
+      mayReadLoad: canRead && !useTunnel && hostHealth === 'reachable',
       invokeGranted:
         !useTunnel && scopes.includes(PAIRING_SCOPE_INFERENCE_INVOKE),
     };
@@ -804,13 +835,44 @@ export default function StationFleet() {
         <ThisStationCard identity={local} />
         {hosts.length > 0 && (
           <div className="station-fleet__remotes">
-            {hosts.map((host) => (
-              <FleetCard key={host.cardId} {...host} />
-            ))}
+            {hosts.map((host) =>
+              host.peer ? (
+                <PeerFleetCard key={host.cardId} {...host} peer={host.peer} />
+              ) : (
+                <FleetCard key={host.cardId} {...host} />
+              ),
+            )}
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+/** A paired destination, with its own reading while its card is on screen. */
+function PeerFleetCard({
+  peer,
+  mayReadLoad = false,
+  ...host
+}: FleetCardProps & { peer: PeerCredentialSummary }) {
+  const { apiBase } = useApiBase();
+  const scope = useHostRequestAuthorityScope();
+  const enabled = mayReadLoad && Boolean(scope?.isCurrent());
+  const query = usePeerMachineLoadQuery(apiBase, peer, {
+    requestScope: scope ?? undefined,
+    enabled,
+  });
+  const reading = enabled ? fresh(query) : undefined;
+  return (
+    <FleetCard
+      {...host}
+      peer={peer}
+      load={reading?.state === 'shared' ? reading.load : undefined}
+      loadHint={
+        reading?.state === 'not-shared' &&
+        'To see its CPU, memory and disk space, turn on Share machine load for this connection on that Station, under Devices with access.'
+      }
+    />
   );
 }
 

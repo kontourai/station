@@ -1,9 +1,120 @@
 import type { ACPEngineInstallRecipe } from './acp.js';
 import type { EngineConnectionId, EngineId } from './agent-identity.js';
 
+/**
+ * How one resource is coping. Busy is not the same as struggling: a level
+ * rises when work waits for the resource or space is short, not because a
+ * percentage is high.
+ */
+export const MACHINE_LOAD_LEVELS = ['fine', 'elevated', 'severe'] as const;
+export type MachineLoadLevel = (typeof MACHINE_LOAD_LEVELS)[number];
+
+export interface MachineLoadSpace {
+  level: MachineLoadLevel;
+  totalBytes: number;
+  availableBytes: number;
+}
+
+/**
+ * How the answering Station's machine is coping. Each resource is absent when
+ * it could not be read or is not shared with the caller, never zero.
+ * Display only: it never decides where work runs.
+ */
+export interface MachineLoad {
+  /** The answering host's clock. Use the receipt time to judge freshness. */
+  sampledAt: number;
+  cpu?: { level: MachineLoadLevel; busyPercent: number; cpuCount: number };
+  /** Memory the system can still give out, which is more than idle memory. */
+  memory?: MachineLoadSpace;
+  /** The volume holding the Station home. */
+  storage?: MachineLoadSpace;
+}
+
+/** The highest level among the resources that were read. */
+export function worstMachineLoadLevel(
+  load: MachineLoad,
+): MachineLoadLevel | undefined {
+  const ranks = [load.cpu, load.memory, load.storage].flatMap((resource) =>
+    resource ? [MACHINE_LOAD_LEVELS.indexOf(resource.level)] : [],
+  );
+  return ranks.length ? MACHINE_LOAD_LEVELS[Math.max(...ranks)] : undefined;
+}
+
+function parseLoadLevel(value: unknown): MachineLoadLevel | undefined {
+  return MACHINE_LOAD_LEVELS.find((level) => level === value);
+}
+
+function parseLoadSpace(value: unknown): MachineLoadSpace | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { level, totalBytes, availableBytes } = value as Record<
+    string,
+    unknown
+  >;
+  const parsed = parseLoadLevel(level);
+  if (
+    !parsed ||
+    !Number.isSafeInteger(totalBytes) ||
+    !Number.isSafeInteger(availableBytes) ||
+    (totalBytes as number) <= 0 ||
+    (availableBytes as number) < 0 ||
+    (availableBytes as number) > (totalBytes as number)
+  )
+    return undefined;
+  return {
+    level: parsed,
+    totalBytes: totalBytes as number,
+    availableBytes: availableBytes as number,
+  };
+}
+
+/**
+ * Reads a load reading another Station sent. A resource it cannot read is
+ * dropped; an answer with no readable resource at all is `undefined`.
+ */
+export function parseMachineLoad(value: unknown): MachineLoad | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { sampledAt, cpu, memory, storage } = value as Record<string, unknown>;
+  if (!Number.isSafeInteger(sampledAt) || (sampledAt as number) < 0)
+    return undefined;
+  const reading: MachineLoad = { sampledAt: sampledAt as number };
+  if (typeof cpu === 'object' && cpu !== null) {
+    const { level, busyPercent, cpuCount } = cpu as Record<string, unknown>;
+    const parsed = parseLoadLevel(level);
+    if (
+      parsed &&
+      typeof busyPercent === 'number' &&
+      busyPercent >= 0 &&
+      busyPercent <= 100 &&
+      Number.isSafeInteger(cpuCount) &&
+      (cpuCount as number) > 0
+    )
+      reading.cpu = {
+        level: parsed,
+        busyPercent,
+        cpuCount: cpuCount as number,
+      };
+  }
+  const memorySpace = parseLoadSpace(memory);
+  if (memorySpace) reading.memory = memorySpace;
+  const storageSpace = parseLoadSpace(storage);
+  if (storageSpace) reading.storage = storageSpace;
+  return reading.cpu || reading.memory || reading.storage ? reading : undefined;
+}
+
+/** What a paired Station's machine reported when this Station asked. */
+export type PeerMachineLoad =
+  | { state: 'shared'; load: MachineLoad }
+  /** Its owner has not turned sharing on for this connection. */
+  | { state: 'not-shared' }
+  /** It runs a version that cannot report its load. */
+  | { state: 'unsupported' }
+  | { state: 'unavailable' };
+
 /** Point-in-time resources on the answering Station host, not the viewing device. */
 export interface HostResourceSnapshot {
   sampledAt: number;
+  /** Absent on older hosts. */
+  load?: MachineLoad;
   memory: { totalBytes: number; freeBytes: number };
   /** Station home volume, available to the process. Omitted when unknown. */
   storage?: { totalBytes: number; availableBytes: number };
@@ -513,4 +624,76 @@ export interface StorageReport {
   inventoryComplete: boolean;
   stores: StorageReportStore[];
   largestSessions: { sessionId: string; estimatedBytes: number }[] | null;
+}
+
+/** `process.platform` values a Station reports; any other is not repeated. */
+export const STATION_MACHINE_PLATFORMS = [
+  'aix',
+  'android',
+  'darwin',
+  'freebsd',
+  'linux',
+  'openbsd',
+  'sunos',
+  'win32',
+] as const;
+
+/** `process.arch` values a Station reports; any other is not repeated. */
+export const STATION_MACHINE_ARCHITECTURES = [
+  'arm',
+  'arm64',
+  'ia32',
+  'loong64',
+  'mips',
+  'mipsel',
+  'ppc64',
+  'riscv64',
+  's390x',
+  'x64',
+] as const;
+
+/**
+ * Stable facts about the computer a Station runs on
+ * (`GET /api/system/machine`), so work can be sent to a machine that can do
+ * it. An absent field is unknown. It never carries load: host CPU load must
+ * not influence product behavior (#930).
+ */
+export interface StationMachineFacts {
+  platform?: (typeof STATION_MACHINE_PLATFORMS)[number];
+  arch?: (typeof STATION_MACHINE_ARCHITECTURES)[number];
+  totalMemoryBytes?: number;
+  logicalCpuCount?: number;
+}
+
+/**
+ * The facts in an untrusted answer that hold a known value. Anything else is
+ * dropped, so another host's free text is never repeated. `undefined` when no
+ * fact is known.
+ */
+export function parseStationMachineFacts(
+  value: unknown,
+): StationMachineFacts | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const record = value as Record<string, unknown>;
+  const platform = STATION_MACHINE_PLATFORMS.find(
+    (known) => known === record.platform,
+  );
+  const arch = STATION_MACHINE_ARCHITECTURES.find(
+    (known) => known === record.arch,
+  );
+  const count = (candidate: unknown): number | undefined =>
+    typeof candidate === 'number' &&
+    Number.isSafeInteger(candidate) &&
+    candidate > 0
+      ? candidate
+      : undefined;
+  const totalMemoryBytes = count(record.totalMemoryBytes);
+  const logicalCpuCount = count(record.logicalCpuCount);
+  const facts: StationMachineFacts = {
+    ...(platform ? { platform } : {}),
+    ...(arch ? { arch } : {}),
+    ...(totalMemoryBytes ? { totalMemoryBytes } : {}),
+    ...(logicalCpuCount ? { logicalCpuCount } : {}),
+  };
+  return Object.keys(facts).length > 0 ? facts : undefined;
 }

@@ -1,5 +1,3 @@
-import { copyFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { nextOccurrences } from '@kontourai/ephemeris';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
@@ -22,12 +20,14 @@ import {
   installMockOrchestrationSse,
   seedActiveChats,
 } from './helpers/orchestration';
+import { captureSchedule } from './helpers/schedule-screenshots';
 import {
   storeConversation,
   THREAD_ID,
 } from './helpers/stored-conversation-fixture';
 
 type ScheduleJobRecord = {
+  unattendedPrincipal: { kind: 'scheduled-job'; jobId: string };
   name: string;
   displayName?: string;
   provider: string;
@@ -54,6 +54,7 @@ function makeJob(
 ): ScheduleJobRecord {
   const cron = overrides.cron ?? '0 9 * * *';
   return {
+    unattendedPrincipal: { kind: 'scheduled-job', jobId: crypto.randomUUID() },
     provider: 'built-in',
     cron,
     schedule: { kind: 'cron', expr: cron } as const,
@@ -320,6 +321,11 @@ async function seedScheduleCrudApi(page: Page) {
     }
 
     const current = jobs.get(target);
+    if (current && ['PUT', 'DELETE'].includes(request.method())) {
+      expect(new URL(request.url()).searchParams.get('jobId')).toBe(
+        current.unattendedPrincipal.jobId,
+      );
+    }
 
     if (action === 'run' && request.method() === 'POST') {
       runCalls.push(target);
@@ -459,7 +465,10 @@ test.describe('Automation save recovery', () => {
 });
 
 test.describe('Schedule Page', () => {
-  test('on a phone the automation form opens full height with pinned actions and 44px weekday chips', async ({
+  // The rows name a time zone only when it is not the viewer's.
+  test.use({ timezoneId: 'America/Denver' });
+
+  test('the full-height phone form keeps actions pinned and weekday and preset targets at least 44px tall', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -496,6 +505,62 @@ test.describe('Schedule Page', () => {
     await expect(dialog.getByLabel('Name')).toBeInViewport();
     await expect.poll(async () => (await create.boundingBox())?.y).toBe(y);
     await expect(cancel).toBeInViewport();
+
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'compact';
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
+    const presets = dialog.getByRole('group', { name: 'Schedule preset' });
+    await presets.scrollIntoViewIfNeeded();
+    const options = presets.getByRole('button');
+    await expect(options).toHaveCount(6);
+    for (const option of await options.all()) {
+      // The shared control extends its hit area beyond the button. Check
+      // both edges where the next row could intercept a tap.
+      const target = await option.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        return {
+          fits: button.scrollWidth <= button.clientWidth,
+          reachable: [-21.5, 21.5].every((offset) =>
+            button.contains(document.elementFromPoint(x, y + offset)),
+          ),
+        };
+      });
+      expect.soft(target, await option.innerText()).toEqual({
+        fits: true,
+        reachable: true,
+      });
+    }
+    await presets.getByRole('button', { name: 'Every few hours' }).click();
+    await expect(dialog.getByLabel('Hours between runs')).toBeVisible();
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    await presets.getByRole('button', { name: 'Weekdays' }).click();
+    await presets.getByRole('button', { name: 'Custom' }).click();
+    const weekday = dialog.getByRole('textbox', { name: 'weekday' });
+    await expect(weekday).toHaveValue('1-5');
+    const fields = dialog.getByRole('textbox', {
+      name: /^(minute|hour|day|month|weekday)$/,
+    });
+    await expect(fields).toHaveCount(5);
+    const rows = () =>
+      fields.evaluateAll(
+        (inputs) =>
+          new Set(inputs.map((el) => el.getBoundingClientRect().top)).size,
+      );
+    expect(await rows()).toBeLessThanOrEqual(2);
+    expect(
+      await weekday.evaluate((field) => field.scrollWidth - field.clientWidth),
+    ).toBe(0);
+    await weekday.fill('1-8');
+    await expect(weekday).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByText('range must be 0-7')).toBeVisible();
+    await weekday.fill('1-7');
+    await expect(weekday).not.toHaveAttribute('aria-invalid', 'true');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(rows).toBe(1);
   });
 
   test('lists active automations, then paused ones, each by the name people read, with what happens next', async ({
@@ -884,29 +949,13 @@ for (const viewport of [
       (await detailForecast.textContent())?.split(' · ') ?? [];
     expect(detailTimes).toHaveLength(3);
     expect(detailTimes.every((time) => time.includes('9:00 AM'))).toBe(true);
-    const directory = process.env.STATION_S4_SHOT_DIR;
-    async function capture(
-      screen: string,
-      surface: ReturnType<Page['locator']>,
-    ) {
-      if (!directory) return;
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate(
-          (value) => document.documentElement.setAttribute('data-theme', value),
-          theme,
-        );
-        const filename = `${screen}-${viewport.width}-${theme}.png`;
-        await surface.screenshot({
-          path: testInfo.outputPath(filename),
-          animations: 'disabled',
-        });
-        await copyFile(
-          testInfo.outputPath(filename),
-          join(directory, filename),
-        );
-      }
+    if (viewport.width === 390) {
+      // Stacked under the page's column, Who runs it reaches the same edge.
+      const column = await page.locator('.automation-page__main').boundingBox();
+      const who = await page.locator('.automation-page__who').boundingBox();
+      expect(who?.width).toBeCloseTo(column?.width ?? 0, 0);
     }
-    await capture('automation-page', page.getByRole('main'));
+    await captureSchedule(testInfo, 'automation-page', page.getByRole('main'));
     await page.goto('/automations');
     await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
     const upcoming = viewport.width === 390 ? 'Next up' : 'Next 7 days';
@@ -916,7 +965,7 @@ for (const viewport of [
         .getByText('daily-report')
         .first(),
     ).toBeVisible();
-    await capture('automations-list', page.getByRole('main'));
+    await captureSchedule(testInfo, 'automations-list', page.getByRole('main'));
     await page
       .getByRole('button', { name: 'New automation', exact: true })
       .click();
@@ -967,7 +1016,7 @@ for (const viewport of [
     await expect(
       form.getByText('What should it do?', { exact: true }),
     ).toBeInViewport();
-    await capture('automation-form', form);
+    await captureSchedule(testInfo, 'automation-form', form);
     await form.getByRole('button', { name: 'Cancel', exact: true }).click();
 
     await mockChatShell(page);
@@ -1070,7 +1119,7 @@ for (const viewport of [
     )?.x;
     const factsX = (await card.locator('dl').boundingBox())?.x;
     expect(actionX).toBe(factsX);
-    await capture('automation-proposal', card);
+    await captureSchedule(testInfo, 'automation-proposal', card);
     await expect(
       card.getByRole('button', { name: 'Show all', exact: true }),
     ).toHaveCount(0);
@@ -1109,6 +1158,6 @@ for (const viewport of [
     await expect(
       form.getByText('Uses this chat’s agent: Station', { exact: true }),
     ).toBeVisible();
-    await capture('automation-edited-copy', form);
+    await captureSchedule(testInfo, 'automation-edited-copy', form);
   });
 }

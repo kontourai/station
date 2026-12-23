@@ -1,0 +1,147 @@
+{
+  "revision": "50b30915a8f9eed0f85ead796da13c6854830406",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the partial reply, warning, absence of an automatic Retry or Continue, and keyboard rail preview across two Station boots. Looked at saved light and dark themes at 390 and 1440 pixels in Chromium. The provider was a controlled local stream. A separate new message could queue and be withdrawn, which does not demonstrate eventual delivery.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/TranscriptTurnRail.css","src-ui/src/components/chat/TranscriptTurnRail.tsx","packages/shared/src/runtime-event-projection.ts","src-ui/src/components/chat/transcriptTurnLandmarks.ts","src-ui/src/hooks/orchestration/useActiveChatTranscript.ts","src-ui/src/hooks/orchestration/sessionHandlers.ts","tests/native-conversation-restart.spec.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced sessionAttentionDisposition, orchestrationLifecycleLabel and the ladder word for open and closed adapter status. Both answerability values keep the inspection need. The admission checks, pending grants, existing receipt schema and ordinary closed inventory remain independent.","inputs":["docs/reference/contracts.md","packages/contracts/src/runtime-events.ts","packages/contracts/src/session-attention.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/session-lifecycle-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked public subpaths, live message part callers, server lifecycle and replay. Both original exports for file parts and interleaved text remain available from the projector. The Session query and transcript now share the current observation decision.","inputs":["docs/reference/shared.md","packages/shared/src/runtime-event-projection.ts","packages/shared/src/conversation-message.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Verified the exact durable receipt and the visible Session through the paired browser and CLI with a refused completion append and process restart. A matching later terminal was verified in the SQLite and UI projection cases separately. No external provider or automatic continuation was used.","inputs":["docs/architecture/modules/orchestration.md","packages/shared/src/runtime-event-projection.ts","tests/native-conversation-restart.spec.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Followed the former server terminal helper to the unchanged pure classifier in the runtime events contract. Linked the implementation directly and checked the server re-export. This migration changes no approved telemetry fields, export custody or deferred retry policy.","inputs":["docs/guides/monitoring.md","src-server/services/orchestration/canonical-terminal-outcome.ts","packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the event content design against the updated loss section. The Session boundary continues to fence effects. Transcript replay keeps the partial content and adds a fixed notice. Content storage, spill rules and authorized reads do not change.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the integration guidance, glossary and contract author rules against the attention exception. A current loss remains blocked after transport closure. Neither the existing runtime event schema nor authority changes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the integration guidance, glossary and contract author rules against the attention exception. A current loss remains blocked after transport closure. Neither the existing runtime event schema nor authority changes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the integration guidance, glossary and contract author rules against the attention exception. A current loss remains blocked after transport closure. Neither the existing runtime event schema nor authority changes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Reviewed the relocated terminal classifier against telemetry, usage export, the accepted turn receipt and transcript. Completion, abort and a turn-scoped error count. A deferred Codex retry does not. No additional event fields, transport changes or execution authority.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed the relocated terminal classifier against telemetry, usage export, the accepted turn receipt and transcript. Completion, abort and a turn-scoped error count. A deferred Codex retry does not. No additional event fields, transport changes or execution authority.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the relocated terminal classifier against telemetry, usage export, the accepted turn receipt and transcript. Completion, abort and a turn-scoped error count. A deferred Codex retry does not. No additional event fields, transport changes or execution authority.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the relocated terminal classifier against telemetry, usage export, the accepted turn receipt and transcript. Completion, abort and a turn-scoped error count. A deferred Codex retry does not. No additional event fields, transport changes or execution authority.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the relocated terminal classifier against telemetry, usage export, the accepted turn receipt and transcript. Completion, abort and a turn-scoped error count. A deferred Codex retry does not. No additional event fields, transport changes or execution authority.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the relocated terminal classifier against telemetry, usage export, the accepted turn receipt and transcript. Completion, abort and a turn-scoped error count. A deferred Codex retry does not. No additional event fields, transport changes or execution authority.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked ready and closed Sessions with current loss, with and without answerability. The attention label indicates an inspection need, preserves ordinary closed rows and leaves permission decisions with their owners. The projected device facts contain only a presence flag.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked ready and closed Sessions with current loss, with and without answerability. The attention label indicates an inspection need, preserves ordinary closed rows and leaves permission decisions with their owners. The projected device facts contain only a presence flag.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked ready and closed Sessions with current loss, with and without answerability. The attention label indicates an inspection need, preserves ordinary closed rows and leaves permission decisions with their owners. The projected device facts contain only a presence flag.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked ready and closed Sessions with current loss, with and without answerability. The attention label indicates an inspection need, preserves ordinary closed rows and leaves permission decisions with their owners. The projected device facts contain only a presence flag.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked streamed text indexing and tool file parts against both callers. Moved the existing pure implementations so Home can start without fetching transcript replay. The optional message marker identifies the affected turn and adds no command or delivery state.","inputs":["packages/shared/src/conversation-message.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked streamed text indexing and tool file parts against both callers. Moved the existing pure implementations so Home can start without fetching transcript replay. The optional message marker identifies the affected turn and adds no command or delivery state.","inputs":["packages/shared/src/conversation-message.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Read the lifecycle and transcript folds together. A partial reply remains unended beside one fixed warning. A later matching terminal updates the original reply. A stale invocation and a recovery abort contribute no ending or text for that receipt. Existing helper imports retain the same implementation.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Read the lifecycle and transcript folds together. A partial reply remains unended beside one fixed warning. A later matching terminal updates the original reply. A stale invocation and a recovery abort contribute no ending or text for that receipt. Existing helper imports retain the same implementation.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Read the lifecycle and transcript folds together. A partial reply remains unended beside one fixed warning. A later matching terminal updates the original reply. A stale invocation and a recovery abort contribute no ending or text for that receipt. Existing helper imports retain the same implementation.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the lifecycle and transcript folds together. A partial reply remains unended beside one fixed warning. A later matching terminal updates the original reply. A stale invocation and a recovery abort contribute no ending or text for that receipt. Existing helper imports retain the same implementation.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Read the lifecycle and transcript folds together. A partial reply remains unended beside one fixed warning. A later matching terminal updates the original reply. A stale invocation and a recovery abort contribute no ending or text for that receipt. Existing helper imports retain the same implementation.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Traced the reduced Session facts through the device activity card, including closed and unloaded Sessions. Current loss reaches the attention fold by presence only. No additional push content, principal data or native permission is carried.","inputs":["src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Traced the reduced Session facts through the device activity card, including closed and unloaded Sessions. Current loss reaches the attention fold by presence only. No additional push content, principal data or native permission is carried.","inputs":["src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Traced the reduced Session facts through the device activity card, including closed and unloaded Sessions. Current loss reaches the attention fold by presence only. No additional push content, principal data or native permission is carried.","inputs":["src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Traced the reduced Session facts through the device activity card, including closed and unloaded Sessions. Current loss reaches the attention fold by presence only. No additional push content, principal data or native permission is carried.","inputs":["src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Traced the reduced Session facts through the device activity card, including closed and unloaded Sessions. Current loss reaches the attention fold by presence only. No additional push content, principal data or native permission is carried.","inputs":["src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Traced the reduced Session facts through the device activity card, including closed and unloaded Sessions. Current loss reaches the attention fold by presence only. No additional push content, principal data or native permission is carried.","inputs":["src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Traced the reduced Session facts through the device activity card, including closed and unloaded Sessions. Current loss reaches the attention fold by presence only. No additional push content, principal data or native permission is carried.","inputs":["src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The accepted turn append failure still writes the same bounded reason and receipt. The fixed warning is now shared with Chat. Reviewed the exact receipt, no resend and ordinary completion controls across a same-home restart with a controlled local engine.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated shipped documentation from the orchestration module and checked the SessionTurnBoundaryAuthority topic. Only the explanation and links to transcript and browser evidence change. The reader exposes no new tool or authority.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that Outcome unknown reaches the accessible name and visible preview. Matching loaded turn markers take precedence without adding a second tick or changing navigation.","inputs":["src-ui/src/components/chat/TranscriptTurnRail.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that Outcome unknown reaches the accessible name and visible preview. Matching loaded turn markers take precedence without adding a second tick or changing navigation.","inputs":["src-ui/src/components/chat/TranscriptTurnRail.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked that Outcome unknown reaches the accessible name and visible preview. Matching loaded turn markers take precedence without adding a second tick or changing navigation.","inputs":["src-ui/src/components/chat/TranscriptTurnRail.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that Outcome unknown reaches the accessible name and visible preview. Matching loaded turn markers take precedence without adding a second tick or changing navigation.","inputs":["src-ui/src/components/chat/TranscriptTurnRail.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the part mapping from shared projection to Chat. The optional loss flag accompanies Session and turn identities and adds no interrupted-turn boundary. Existing file, quote and tool presentation remains unchanged.","inputs":["src-ui/src/hooks/orchestration/conversationTranscriptParts.ts"]}
+  ]
+}

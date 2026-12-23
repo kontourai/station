@@ -137,6 +137,7 @@ function renderHeader(
     sideChatParent?: { title: string; onOpen: () => void };
     sentFromApp?: string;
     automationLabel?: string;
+    automationHeldReason?: string;
   } = {},
 ) {
   const onClear = overrides.onClear ?? vi.fn<() => void>();
@@ -161,6 +162,7 @@ function renderHeader(
         taskStation={overrides.taskStation}
         sentFromApp={overrides.sentFromApp}
         automationLabel={overrides.automationLabel}
+        automationHeldReason={overrides.automationHeldReason}
         inboxActive={overrides.inboxActive}
         hasConversation={overrides.hasConversation}
         draftOpen={overrides.draftOpen}
@@ -621,6 +623,16 @@ describe('a chat an Automation owns', () => {
     expect(
       screen.getByTitle('Automation: Stale pull requests').textContent,
     ).toContain('Automation');
+  });
+  test('a chat an automation rule holds says so before the agent, where a narrow header keeps it', () => {
+    renderHeader({
+      automationHeldReason: 'Its work stays here.',
+      agentIdentity: { name: 'Station Assistant', slug: 'station-assistant' },
+    });
+    const eyebrow = document.querySelector('.chat-dock__mobile-eyebrow');
+    expect(eyebrow?.textContent).toContain(
+      'Automation chat: Its work stays here. · Station Assistant',
+    );
   });
   test('a chat no Automation owns says nothing about one', () => {
     renderHeader({

@@ -52,6 +52,10 @@ const WORKFLOW = rule('Diagnose red main', 'github.workflow_run.completed', {});
 const ISSUES = rule('Triage issues', 'github.issue.opened', {
   'issue.author_association': ['OWNER', 'MEMBER'],
 });
+const REPAIR = {
+  ...rule('Repair red main', 'github.workflow_run.completed', {}, 'observe'),
+  action: { ...ACTION, kind: 'isolated-repair' },
+};
 const OUTSIDE_PRS = rule('Review outside PRs', 'github.pull_request.opened', {
   'pull_request.author_association': ['CONTRIBUTOR'],
 });
@@ -446,8 +450,8 @@ test('a refused start again stays in the dialog with the reason', async () => {
   expect(screen.getByRole('dialog')).toBeTruthy();
 });
 
-test('rule rows name their trigger and mark one outside authors can start; delivery reasons read as words', async () => {
-  world.rules = [WORKFLOW, ISSUES, OUTSIDE_PRS];
+test('rule rows name their trigger and action and mark one outside authors can start; delivery reasons read as words', async () => {
+  world.rules = [WORKFLOW, ISSUES, OUTSIDE_PRS, REPAIR];
   world.deliveries = [
     ['rate-limited', 'suppressed'],
     ['untrusted-marks-unavailable', 'failed'],
@@ -465,11 +469,22 @@ test('rule rows name their trigger and mark one outside authors can start; deliv
   mount();
   const rules = await screen.findByRole('region', { name: /^Rules/ });
   await waitFor(() =>
-    expect(within(rules).getAllByRole('listitem')).toHaveLength(3),
+    expect(within(rules).getAllByRole('listitem')).toHaveLength(4),
   );
-  const [workflow, issues, prs] = within(rules).getAllByRole('listitem');
-  expect(workflow?.textContent).toContain('Diagnose red main · Workflow run ·');
-  expect(issues?.textContent).toContain('Triage issues · New issue ·');
+  const [workflow, issues, prs, repair] =
+    within(rules).getAllByRole('listitem');
+  expect(workflow?.textContent).toContain(
+    'Diagnose red main · Workflow run · Start a Task',
+  );
+  expect(issues?.textContent).toContain(
+    'Triage issues · New issue · Start a Task',
+  );
+  expect(
+    within(repair!).getByText(
+      'Repair red main · Workflow run · Isolated repair',
+    ),
+  ).toBeTruthy();
+  expect(within(repair!).getByText('observe')).toBeTruthy();
   expect(issues?.textContent).not.toContain('Outside authors');
   expect(prs?.textContent).toContain('New pull request');
   expect(prs?.textContent).toContain('Outside authors');
@@ -488,7 +503,7 @@ test('rule rows name their trigger and mark one outside authors can start; deliv
   ).toBeTruthy();
 });
 
-test('with the preview off, the section is what it was: no streams, raw rule rows and reasons', async () => {
+test('with the preview off, the section is what it was: no streams, no triggers and raw reasons', async () => {
   world.previews = [];
   world.rules = [WORKFLOW, OUTSIDE_PRS];
   world.streams = [stream('workflow_run', { reason: 'unauthorized' })];
@@ -518,7 +533,7 @@ test('with the preview off, the section is what it was: no streams, raw rule row
     expect(within(rules).getAllByRole('listitem')).toHaveLength(2),
   );
   expect(within(rules).getAllByRole('listitem')[0]?.textContent).toContain(
-    'Diagnose red main · dispatch-task',
+    'Diagnose red main · Start a Task',
   );
   expect(screen.queryByText('Outside authors')).toBeNull();
   expect(screen.queryByRole('list', { name: 'Streams of Main' })).toBeNull();

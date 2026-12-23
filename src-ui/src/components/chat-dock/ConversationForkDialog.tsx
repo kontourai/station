@@ -92,9 +92,10 @@ export function ConversationForkDialog({
   const [modelId, setModelId] = useState<string | undefined>(sourceModel);
   const [modelOptions, setModelOptions] = useState<Record<string, unknown>>({});
   useEffect(() => {
-    if (!target) return;
+    // A list still loading says nothing about the chat's own model.
+    if (!target || selection.modelsLoading) return;
     setModelId((current) => settledModelId(current, models, defaultModel));
-  }, [target, models, defaultModel]);
+  }, [target, models, defaultModel, selection.modelsLoading]);
   const pickerAnchor = useRef<HTMLButtonElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [disclosureOpen, setDisclosureOpen] = useState(false);

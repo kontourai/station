@@ -6,6 +6,7 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -25,15 +26,26 @@ import { navigationStore } from '../contexts/navigation-store';
 import { AgentsView } from '../views/AgentsView';
 
 const state = vi.hoisted(() => ({
+  authority: {
+    apiBase: 'http://station.test',
+    authorityKey: 'operator-fixture',
+    isCurrent: () => true,
+  },
   agents: [] as AgentData[],
   defaultAgent: undefined as string | undefined,
   create: vi.fn(),
+  enrich: vi.fn(),
+  providerReady: true,
+  providerError: false,
+  providerFetching: false,
+  refreshProviders: vi.fn(),
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentQuery: () => ({ refetch: vi.fn() }),
   useAgentToolsQuery: () => ({ data: [] }),
   useAgentsQuery: () => ({ data: state.agents, isSuccess: true }),
+  useModelPickerCatalogQuery: () => ({ data: undefined }),
   useEngineConnectionsQuery: () => ({
     data: [
       {
@@ -62,6 +74,9 @@ vi.mock('@kontourai/station-sdk', () => ({
     ],
   }),
   useModelConnectionsQuery: () => ({
+    refetch: state.refreshProviders,
+    isError: state.providerError,
+    isFetching: state.providerFetching,
     data: [
       {
         id: 'fixture-provider',
@@ -69,7 +84,7 @@ vi.mock('@kontourai/station-sdk', () => ({
         type: 'openai-compat',
         name: 'Fixture Provider',
         enabled: true,
-        status: 'ready',
+        status: state.providerReady ? 'ready' : 'error',
         capabilities: ['llm'],
         config: {},
       },
@@ -98,7 +113,7 @@ vi.mock('../contexts/ConfigContext', () => ({
 vi.mock('../contexts/ApiBaseContext', async (original) => ({
   ...(await original<object>()),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => state.authority,
 }));
 vi.mock('../hooks/useACPConnections', () => ({
   useUnregisteredACPConnections: () => ({}),
@@ -113,7 +128,7 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({}),
 }));
 vi.mock('../hooks/useAIEnrich', () => ({
-  useAIEnrich: () => ({ enrich: vi.fn(), isEnriching: false }),
+  useAIEnrich: () => ({ enrich: state.enrich, isEnriching: false }),
 }));
 vi.mock('../views/agent-editor/AgentOverview', () => ({
   AgentOverview: () => <p>Agent overview</p>,
@@ -146,6 +161,11 @@ function mount(path = '/agents/new') {
 }
 
 beforeEach(() => {
+  state.providerReady = true;
+  state.providerError = false;
+  state.providerFetching = false;
+  state.refreshProviders.mockClear();
+  state.enrich.mockReset();
   state.agents = [
     {
       slug: agentId('reviewer'),
@@ -217,6 +237,64 @@ test('Runs on starts as the new-chat default, and falls back to the first runnab
   ).toBeTruthy();
 });
 
+test('switching to a copy drops an outstanding draft for the blank agent', async () => {
+  let resolveDraft!: (text: string) => void;
+  const pending = new Promise<string>((resolve) => {
+    resolveDraft = resolve;
+  });
+  state.agents[0].prompt = 'Review my work';
+  state.enrich.mockReturnValueOnce(pending);
+  mount();
+  const dialog = within(screen.getByRole('dialog', { name: 'New agent' }));
+  fireEvent.change(dialog.getByLabelText('Name'), {
+    target: { value: 'Notes' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Draft it for me' }));
+  expect(state.enrich).toHaveBeenCalledTimes(1);
+  fireEvent.click(dialog.getByRole('button', { name: 'Copy an agent' }));
+  fireEvent.change(dialog.getByLabelText('Agent to copy'), {
+    target: { value: 'reviewer' },
+  });
+  const instructions = dialog.getByLabelText('What should it do?');
+  await act(async () => resolveDraft('Draft for Notes'));
+  expect(instructions).toHaveProperty('value', 'Review my work');
+});
+
+test('a late default does not replace an engine chosen before typing the name', () => {
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+  const engine = screen.getByLabelText('Engine');
+  fireEvent.change(engine, { target: { value: '' } });
+  state.defaultAgent = 'writer';
+  fireEvent.change(screen.getByLabelText('Model'), {
+    target: { value: 'local' },
+  });
+  expect(engine).toHaveProperty('value', '');
+  expect(screen.getByLabelText('Model')).toHaveProperty('value', 'local');
+});
+
+test('a pending Create locks the submitted draft until a refusal releases it', async () => {
+  let refuse!: (reason: Error) => void;
+  const pending = new Promise<never>((_, reject) => {
+    refuse = reject;
+  });
+  state.create.mockReturnValueOnce(pending);
+  mount();
+  const name = screen.getByLabelText('Name');
+  fireEvent.change(name, { target: { value: 'Notes' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+  expect(state.create).toHaveBeenCalledTimes(1);
+  for (const control of [
+    name,
+    screen.getByLabelText('What should it do?'),
+    screen.getByRole('button', { name: 'Copy an agent' }),
+  ])
+    expect(control).toHaveProperty('disabled', true);
+  await act(async () => refuse(new Error('Name is in use')));
+  expect(name).toHaveProperty('disabled', false);
+  expect(name).toHaveProperty('value', 'Notes');
+});
+
 test('Start from Blank or Copy an agent', () => {
   mount();
   const dialog = screen.getByRole('dialog', { name: 'New agent' });
@@ -231,6 +309,64 @@ test('Start from Blank or Copy an agent', () => {
   ).toBe('Reviewer copy');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Blank' }));
   expect(within(dialog).queryByLabelText('Agent to copy')).toBeNull();
+});
+
+test.each([false, true])(
+  'a refused Create reopens Runs on for repair (failed refresh with cached ready provider: %s)',
+  (failed) => {
+    state.providerReady = failed;
+    state.providerError = failed;
+    mount();
+    const dialog = within(screen.getByRole('dialog', { name: 'New agent' }));
+    fireEvent.change(dialog.getByLabelText('Name'), {
+      target: { value: 'Notes' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Change' }));
+    fireEvent.change(dialog.getByLabelText('Engine'), {
+      target: { value: '' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
+    expect(state.create).not.toHaveBeenCalled();
+    if (failed) {
+      expect(dialog.getByRole('alert').textContent).toContain(
+        'Could not check readiness',
+      );
+    } else {
+      expect(
+        dialog.getByRole('button', { name: 'Fix Fixture Provider' }),
+      ).toBeTruthy();
+    }
+    const refresh = dialog.getByRole('button', { name: 'Refresh providers' });
+    expect(document.activeElement).toBe(refresh);
+    fireEvent.click(refresh);
+    expect(state.refreshProviders).toHaveBeenCalledTimes(1);
+    expect(state.create).not.toHaveBeenCalled();
+  },
+);
+
+test('a refusal takes focus even while providers are still loading', () => {
+  state.providerReady = false;
+  state.providerFetching = true;
+  mount();
+  const dialog = within(screen.getByRole('dialog', { name: 'New agent' }));
+  fireEvent.change(dialog.getByLabelText('Name'), {
+    target: { value: 'Notes' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Change' }));
+  fireEvent.change(dialog.getByLabelText('Engine'), { target: { value: '' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+  dialog.getByLabelText('Name').focus();
+  fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
+  const refresh = dialog.getByRole('button', { name: /Refresh providers/ });
+  expect(refresh).toHaveProperty('disabled', true);
+  // Focus is what scrolls the message into view, and a disabled button has none.
+  expect(document.activeElement?.contains(refresh)).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement?.contains(dialog.getByLabelText('Name'))).toBe(
+    false,
+  );
+  expect(state.create).not.toHaveBeenCalled();
 });
 
 test("Change opens the Runs on fields with Use the engine's account", () => {

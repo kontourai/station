@@ -1431,6 +1431,15 @@ function LiveConversationBody({
   const inputRef = useRef(chatInput.input);
   inputRef.current = chatInput.input;
 
+  // This body stays mounted from one chat to the next, so a recording ends
+  // with the chat it was made for and can never land in another's draft.
+  const cancelDictation = useEffectEvent(() => {
+    if (stt.state === 'listening' || stt.state === 'transcribing')
+      stt.cancelListening();
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the chat is what ends its recording.
+  useEffect(() => () => cancelDictation(), [activeSession.id]);
+
   const appendVoiceTranscript = useEffectEvent((transcript: string) => {
     if (sendQueuedForUploads === 'start') return;
     const cur = inputRef.current;
@@ -1517,11 +1526,16 @@ function LiveConversationBody({
         steerPlacement.boundary === 'engine-defined'
       ? 'Stops the step and continues'
       : 'Sends at the next safe boundary';
-  const steeringUnavailableReason = activeSession.orchestrationDurability
+  const steeringNotice = activeSession.orchestrationDurability
     ? undefined
     : activeOrchestrationSessionRead === 'pending'
-      ? 'Loading steering support…'
-      : 'Steering unavailable: the host did not report a durability profile.';
+      ? { message: 'Loading steering support…' }
+      : {
+          message:
+            'Station couldn’t confirm steering support. Queue your message for the next turn.',
+          diagnostic:
+            'Steering unavailable: the host did not report a durability profile.',
+        };
   const busyFollowUp =
     turnInFlight &&
     !stagedAgentChange &&
@@ -2492,6 +2506,9 @@ function LiveConversationBody({
                 agentSlug={renderedSession.agentSlug}
                 agentName={renderedSession.agentName}
                 canSend={callerMayContinue}
+                // The recovery notice owns an unverified open; the filler
+                // keeps its space and invites nothing.
+                showInvitation={!unverifiedOpen}
               />
             ))}
         </EmptyTranscriptStatus>
@@ -2747,7 +2764,7 @@ function LiveConversationBody({
                 true,
                 station,
               ),
-            steeringUnavailableReason,
+            steeringUnavailableReason: steeringNotice?.message,
             canSteer:
               activeSession.conversationActivity?.openTurn?.trigger !==
                 'provider' &&
@@ -3667,7 +3684,8 @@ function LiveConversationBody({
             stopInActivity={stopInPill}
             busyFollowUp={busyFollowUp}
             busyQueueTakesFiles={queueTakesFiles}
-            busySteeringUnavailableReason={steeringUnavailableReason}
+            busySteeringUnavailableReason={steeringNotice?.message}
+            busySteeringDiagnostic={steeringNotice?.diagnostic}
             queueToolbarRef={setQueueToolbar}
             followUpPresentation={{
               effect: steerEffect,
@@ -4064,6 +4082,7 @@ function LiveConversationBody({
             voiceError={stt.errorMessage}
             onVoiceStart={() => stt.startListening()}
             onVoiceStop={() => stt.stopListening()}
+            onVoiceCancel={() => stt.cancelListening()}
             workspaceRefused={
               workspaceRefused && !workspaceRefusedWithoutNewChat
             }

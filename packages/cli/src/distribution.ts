@@ -10,8 +10,10 @@
  * asks for, and nothing else in the CLI branches on packaging.
  */
 
-import { parseCoreArgs } from './commands/core-api.js';
-import { normalizeEnvironmentArgsForParsing } from './commands/environment.js';
+import {
+  normalizeEnvironmentArgsForParsing,
+  parseCoreArgs,
+} from './commands/cli-runtime-state.js';
 
 import {
   CONTRIBUTOR_COMMANDS,
