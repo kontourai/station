@@ -302,6 +302,7 @@ import { guardProjectResponse } from '../../services/projects/project-response-g
 import { createProjectRoomAgentRuntime } from '../../services/projects/project-room-agent-module.js';
 import { createProjectRoomAgentPublication } from '../../services/projects/project-room-agent-publication.js';
 import { COORDINATOR_ACTOR } from '../../services/projects/project-room-coordinator.js';
+import { roomAnswerFacts } from '../../services/projects/project-room-facts.js';
 import { notifyProjectRoomMention } from '../../services/projects/project-room-mention-notifications.js';
 import { ProjectRoomService } from '../../services/projects/project-room-service.js';
 import {
@@ -12799,12 +12800,19 @@ export function configureRuntimeRoutes(
       return undefined;
     }
   };
+  const roomOwner = hostedTenantRegistry
+    ? undefined
+    : () => ({
+        id: LOCAL_OPERATOR_PRINCIPAL_ID,
+        displayName: getCachedUser().alias,
+      });
   const roomCoordinator =
     roomCoordinatorPreview && threadInbox && context.orchestrationEventStore
       ? composeProjectRoomCoordinatorRuntime({
           home: roomHome,
           preview: roomCoordinatorPreview,
           rooms: roomStore.store,
+          owner: roomOwner,
           getProject: (slug) => {
             try {
               return context.storageAdapter.getProject(slug);
@@ -12913,6 +12921,7 @@ export function configureRuntimeRoutes(
       },
     }),
     roomCoordinator?.coordinator,
+    roomOwner,
   );
   roomPublication = createProjectRoomAgentPublication({
     eventBus: context.eventBus,
@@ -12933,10 +12942,11 @@ export function configureRuntimeRoutes(
                 // A sweep is a new message each time, under the asking
                 // person's current room authority.
                 post: (authority, text) =>
-                  roomStore.store.append(
+                  roomStore.store.appendAnswer(
                     authority.scope,
                     COORDINATOR_ACTOR,
                     { intentId: randomUUID(), text },
+                    roomAnswerFacts(authority, roomOwner?.()),
                     authority.assertCurrent,
                   ).messageId,
               },

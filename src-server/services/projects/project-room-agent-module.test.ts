@@ -75,7 +75,18 @@ describe('Project Room explicit agent participation', () => {
       },
       async cancel() {},
     };
-    let runtime = createProjectRoomAgentRuntime(home, room.store, execution);
+    const open = () =>
+      createProjectRoomAgentRuntime(
+        home,
+        room.store,
+        execution,
+        undefined,
+        () => ({
+          id: 'human:local:operator',
+          displayName: 'Mara',
+        }),
+      );
+    let runtime = open();
     cleanup.push(
       () => room.close(),
       () => runtime.close(),
@@ -115,7 +126,7 @@ describe('Project Room explicit agent participation', () => {
       },
       restart() {
         runtime.close();
-        runtime = createProjectRoomAgentRuntime(home, room.store, execution);
+        runtime = open();
       },
     };
   }
@@ -882,6 +893,36 @@ describe('Project Room explicit agent participation', () => {
       }
     },
   );
+  it('records who asked exactly as the request resolved them, whatever kind of id that is', async () => {
+    const f = fixture();
+    // Another Station may ask as well; its id is not a person's.
+    f.authority.requester.id = 'station:peer';
+    f.authority.requester.displayName = 'Theo’s Station';
+    const handle = await f.module.request(f.authority, f.input);
+    f.complete();
+    await f.module.reconcile(f.authority, handle.requestId);
+    const { scope } = f.authority;
+    const [answer] = f.room.store.history(scope).messages;
+    const asker = {
+      id: 'station:peer',
+      displayName: 'Theo’s Station',
+      stationId: 's',
+    };
+    expect(
+      f.room.store
+        .answerFacts(scope, [answer!.messageId])
+        .get(answer!.messageId),
+    ).toEqual({
+      requestId: handle.requestId,
+      origin: { kind: 'asked', askedBy: asker, writtenBy: asker },
+      agentOwner: {
+        id: 'human:local:operator',
+        displayName: 'Mara',
+        stationId: 's',
+      },
+    });
+  });
+
   it('loss of launch acknowledgement survives restart without replay and publishes exactly one selected answer', async () => {
     const f = fixture();
     f.fail();

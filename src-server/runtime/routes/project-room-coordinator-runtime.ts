@@ -31,7 +31,10 @@ import {
   ProjectRoomCoordinator,
 } from '../../services/projects/project-room-coordinator.js';
 import { openProjectRoomCoordinatorStore } from '../../services/projects/project-room-coordinator-store.js';
-import type { ProjectRoomStore } from '../../services/projects/project-room-store.js';
+import type {
+  ProjectRoomStore,
+  RoomFactPerson,
+} from '../../services/projects/project-room-store.js';
 import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
 import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
 import { readStoredScheduledTurnTerminal } from '../../services/scheduling/scheduled-conversation-runs.js';
@@ -43,7 +46,9 @@ const RECONCILE_INTERVAL_MS = 60_000;
 export interface ProjectRoomCoordinatorRuntimeDeps {
   home: string;
   preview: FeaturePreviewSelector;
-  rooms: Pick<ProjectRoomStore, 'append' | 'lookupRoom'>;
+  rooms: Pick<ProjectRoomStore, 'appendAnswer' | 'lookupRoom'>;
+  /** This Station's owner, whose Agents run here. */
+  owner?(): Omit<RoomFactPerson, 'stationId'>;
   getProject(slug: string): ProjectConfig | undefined;
   currentScope(slug: string): ProjectMembershipScope | undefined;
   mayStart(userId: string, localProjectId: string): boolean;
@@ -80,13 +85,14 @@ function sameScope(a: ProjectMembershipScope, b: ProjectMembershipScope) {
 export function coordinatorRoomPublisher(
   deps: Pick<
     ProjectRoomCoordinatorRuntimeDeps,
-    'rooms' | 'currentScope' | 'mayStart'
+    'rooms' | 'currentScope' | 'mayStart' | 'owner'
   >,
 ) {
   return (input: {
     scope: ProjectMembershipScope;
     roomId: string;
     starterId: string;
+    starterName?: string;
     intentId: string;
     text: string;
   }): string => {
@@ -101,10 +107,24 @@ export function coordinatorRoomPublisher(
         throw new CoordinatorResultWithheld('The starter lost access.');
     };
     current();
-    return deps.rooms.append(
+    const { stationId } = scope;
+    const owner = deps.owner?.();
+    return deps.rooms.appendAnswer(
       scope,
       COORDINATOR_ACTOR,
       { intentId: input.intentId, text: input.text },
+      {
+        // Nobody asked for this post: Station makes it when a Task settles.
+        origin: {
+          kind: 'self_started',
+          switchedOnBy: {
+            id: starterId,
+            displayName: input.starterName ?? starterId,
+            stationId,
+          },
+        },
+        ...(owner ? { agentOwner: { ...owner, stationId } } : {}),
+      },
       current,
     ).messageId;
   };

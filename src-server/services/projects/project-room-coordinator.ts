@@ -147,6 +147,8 @@ export interface ProjectRoomCoordinatorPorts {
     scope: ProjectMembershipScope;
     roomId: string;
     starterId: string;
+    /** Their name when they started it. */
+    starterName?: string;
     intentId: string;
     text: string;
   }): string;
@@ -695,6 +697,7 @@ export class ProjectRoomCoordinator {
           scope: row.scope,
           roomId: row.roomId,
           starterId,
+          ...(row.starterName ? { starterName: row.starterName } : {}),
           intentId: intentFor('result', row.rowId),
           text: resultText,
         });

@@ -28,6 +28,7 @@ function harness() {
     rooms: room.store,
     currentScope: () => world.scope,
     mayStart: () => world.mayStart,
+    owner: () => ({ id: 'human:local:operator', displayName: 'Mara' }),
   });
   const messages = () =>
     room.store
@@ -45,6 +46,7 @@ describe('coordinatorRoomPublisher', () => {
         scope: h.scope,
         roomId: h.roomId,
         starterId: 'ada',
+        starterName: 'Ada',
         intentId,
         text: '**Task finished:** [Fix](/tasks/t1)',
       };
@@ -53,6 +55,18 @@ describe('coordinatorRoomPublisher', () => {
       expect(h.publish(input)).toBe(first);
       expect(h.messages()).toHaveLength(1);
       expect(h.messages()[0]!.actor.displayName).toBe('Coordinator');
+      // Nobody asked for it, and the record doesn't say that anybody did.
+      expect(h.room.store.answerFacts(h.scope, [first]).get(first)).toEqual({
+        origin: {
+          kind: 'self_started',
+          switchedOnBy: { id: 'ada', displayName: 'Ada', stationId: 'station' },
+        },
+        agentOwner: {
+          id: 'human:local:operator',
+          displayName: 'Mara',
+          stationId: 'station',
+        },
+      });
     } finally {
       h.room.close();
     }
