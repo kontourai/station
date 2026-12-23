@@ -18,7 +18,7 @@ import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
 import { copyToClipboard } from '../../lib/clipboard';
-import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
+import { peerStationLabel } from '../../utils/executionPlacement';
 import { PEER_CREDENTIAL_COMMAND } from '../connections-hub/peer-credential-command';
 import {
   peerTaskAccess,

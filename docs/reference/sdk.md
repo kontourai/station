@@ -1924,6 +1924,15 @@ projection; do not interpolate the whole object into a URL.
 
 ### Connection Hooks
 
+#### SSH computers
+
+`useSshEnvironmentsQuery()` and `useOpenSshHostsQuery()` read the Station
+server's inventory and SSH aliases. These reads and the probe, create,
+connect, disconnect and remove mutations preserve the HTTP status in
+`StationHttpError` when the server refuses a request. A failed SSH probe can
+also return a successful response with `reachable: false`. Check that field
+before offering to save a computer. See [SSH computers](../guides/machine-relationships.md).
+
 #### `usePairedDevicesQuery(apiBase?: string)`
 
 Returns a query whose data is the current inbound paired-device registry from
