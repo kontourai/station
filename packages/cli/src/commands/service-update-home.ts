@@ -1,8 +1,10 @@
 import { isAbsolute } from 'node:path';
 import {
   createStationHomeUpdateBackup,
+  keepRestoredStationHomeBackup,
   restoreStationHomeUpdateBackup,
 } from '@kontourai/station-shared/station-home-archive';
+import { reserveHomeForLauncher } from './service-liveness.js';
 
 /**
  * `station service update-home <backup|restore> --backup-dir=<dir>`: the
@@ -10,6 +12,8 @@ import {
  * runs it with the version it is leaving (backup) or returning to (restore),
  * so the store registry that decides what is product data is always that
  * version's own, never one frozen into the launcher. Not a user command.
+ *
+ * `reserve` holds the home for a launcher that started again mid-update.
  *
  * Prints one JSON line on success; any failure throws, and the CLI exits
  * nonzero, which is what the launcher acts on.
@@ -34,8 +38,25 @@ function describeWithCauses(error: unknown): string {
   return parts.join(': ');
 }
 
+/** The home is in use, so the launcher waits; every other failure is 1. */
+const HOME_IN_USE_EXIT_CODE = 75;
+
 function runUpdateHome(args: string[], homeDir: string): void {
   const [verb] = args;
+  if (verb === 'reserve') {
+    const flag = (name: string) =>
+      args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+    const launcherPid = Number(flag('launcher-pid'));
+    const instanceName = flag('instance');
+    if (!instanceName || !Number.isInteger(launcherPid) || launcherPid < 1)
+      throw new Error('reserve needs --instance and --launcher-pid');
+    const claim = reserveHomeForLauncher(homeDir, instanceName, launcherPid);
+    if (!claim.won) process.exitCode = HOME_IN_USE_EXIT_CODE;
+    process.stdout.write(
+      `${JSON.stringify({ ok: claim.won, verb, ...(claim.won ? {} : { reason: claim.reason }) })}\n`,
+    );
+    return;
+  }
   const backupDir = args
     .find((arg) => arg.startsWith('--backup-dir='))
     ?.slice('--backup-dir='.length);
@@ -58,6 +79,7 @@ function runUpdateHome(args: string[], homeDir: string): void {
     return;
   }
   const { manifest } = restoreStationHomeUpdateBackup({ homeDir, backupDir });
+  keepRestoredStationHomeBackup(homeDir, backupDir);
   process.stdout.write(
     `${JSON.stringify({ ok: true, verb, files: manifest.files.length })}\n`,
   );

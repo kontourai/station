@@ -9,16 +9,19 @@ import {
   removeKeptHomeData,
 } from '@kontourai/station-shared/station-home-kept-data';
 import {
+  describeBytes,
+  describeMoment,
+  describeStationHomeUpdateChoices,
+  describeUpdateChoiceProblem,
+} from '@kontourai/station-shared/station-home-update-copy';
+import {
   readStationHomeUpdateHold,
   stationHomeUpdateRecoverCommand,
 } from '@kontourai/station-shared/station-home-update-hold';
 import {
   readStationHomeUpdateChoices,
-  type StationHomeUpdateChoice,
-  type StationHomeUpdateChoiceProblem,
   type StationHomeUpdateChoices,
-  StationUpdateLauncherBusyError,
-  settleStationHomeUpdate,
+  settleStationHomeUpdateWhenReleased,
 } from '@kontourai/station-shared/station-home-update-settle';
 
 export interface ServiceRecoverDependencies {
@@ -28,67 +31,29 @@ export interface ServiceRecoverDependencies {
   releaseTimeoutMs?: number;
 }
 
-const PROBLEMS: Record<StationHomeUpdateChoiceProblem, string> = {
-  'earlier-unreadable': 'the earlier copy cannot be read',
-  'current-too-new':
-    "the update changed the data's format, and the version this service goes back to cannot read it",
-  'current-incomplete':
-    'the restore stopped partway, and the data cannot be opened as it is',
-};
-
-function size(bytes: number): string {
-  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
-    value /= 1000;
-    unit += 1;
-  }
-  return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
-}
-
-const when = (iso: string | null) =>
-  iso === null ? 'an unknown time' : new Date(iso).toLocaleString();
-
 function printChoices(choices: StationHomeUpdateChoices): void {
-  const { hold, earlier, current, problems } = choices;
-  const target = hold.targetVersion ? ` to Station ${hold.targetVersion}` : '';
-  console.log("Your data hasn't been restored");
-  console.log(
-    `The update${target} didn't finish, and your earlier data wasn't put back. Station is staying closed until you choose, so nothing gets overwritten.`,
-  );
-  console.log('');
-  const command = stationHomeUpdateRecoverCommand(hold);
-  const offer = (choice: StationHomeUpdateChoice, lines: string[]) => {
-    for (const line of lines) console.log(line);
-    const problem = problems[choice];
+  const text = describeStationHomeUpdateChoices(choices);
+  const command =
+    stationHomeUpdateRecoverCommand(choices.hold) ??
+    'station service recover, naming this service and its folder, with';
+  console.log(`${text.title}\n${text.summary}\n`);
+  for (const choice of ['earlier', 'current'] as const) {
+    const { heading, details, problem } = text.choices[choice];
+    console.log(heading);
+    for (const line of details) console.log(`  ${line}`);
     console.log(
       problem
-        ? `  Not available: ${PROBLEMS[problem]}.`
-        : `  ${command ?? 'station service recover, naming this service and its folder, with'} --use=${choice}`,
+        ? `  Not available: ${problem}.\n`
+        : `  ${command} --use=${choice}\n`,
     );
-    console.log('');
-  };
-  offer('earlier', [
-    `Restore earlier data${earlier ? `: from ${when(earlier.from)}, before the update (${size(earlier.bytes)})` : ''}`,
-    "  Anything added since then won't be in Station, but a copy is kept.",
-  ]);
-  offer('current', [
-    `Use current data: last changed ${when(current.changedAt)} (${size(current.bytes)})`,
-    ...(current.missing.files > 0
-      ? [
-          `  Some data from before the update is missing: ${current.missing.files} ${current.missing.files === 1 ? 'file' : 'files'}, ${size(current.missing.bytes)}.`,
-        ]
-      : []),
-    '  The earlier copy is kept.',
-  ]);
+  }
   console.log(`The other copy is kept in ${choices.keptDir}`);
 }
 
 /** What is kept beside this home, and how to remove it. */
 export function describeKeptHomeData(kept: readonly KeptHomeData[]): string[] {
   return kept.flatMap((entry) => [
-    `${size(entry.bytes)} from ${when(entry.since)}: ${entry.path}`,
+    `${describeBytes(entry.bytes)} from ${describeMoment(entry.since)}: ${entry.path}`,
     entry.inUse
       ? '  needed to finish a restore'
       : `  remove it with: station service recover --remove-kept=${entry.id} (and this --base)`,
@@ -121,7 +86,9 @@ export async function runServiceRecover(
   const remove = flag(args, 'remove-kept');
   if (remove !== undefined) {
     const removed = removeKeptHomeData(homeDir, remove);
-    console.log(`✓ Removed ${size(removed.bytes)} from ${removed.path}`);
+    console.log(
+      `✓ Removed ${describeBytes(removed.bytes)} from ${removed.path}`,
+    );
     return;
   }
   const use = flag(args, 'use');
@@ -143,25 +110,18 @@ export async function runServiceRecover(
     return;
   }
   const problem = choices.problems[use];
-  if (problem) throw new Error(`Nothing was changed: ${PROBLEMS[problem]}`);
+  if (problem)
+    throw new Error(
+      `Nothing was changed: ${describeUpdateChoiceProblem(problem)}`,
+    );
   // Through the service manager: a launcher that is only killed is started
   // again, and an installed one restores on every start.
   await dependencies.stopService(hold.instance);
-  const deadline = Date.now() + (dependencies.releaseTimeoutMs ?? 30_000);
-  let keptCopy: string;
-  for (;;) {
-    try {
-      ({ keptCopy } = settleStationHomeUpdate(hold, use));
-      break;
-    } catch (error) {
-      if (
-        !(error instanceof StationUpdateLauncherBusyError) ||
-        Date.now() > deadline
-      )
-        throw error;
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-  }
+  const { keptCopy } = await settleStationHomeUpdateWhenReleased(
+    hold,
+    use,
+    dependencies.releaseTimeoutMs,
+  );
   // The stop above reports a service that did not run as a failure.
   process.exitCode = 0;
   console.log(

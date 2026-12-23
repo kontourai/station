@@ -27,6 +27,7 @@ import {
   ensureStationHomeSchemaSync,
   StationHomeResetRequiredError,
 } from './domain/home-schema-gate.js';
+import { scheduleKeptHomeDataCleanup } from './domain/kept-home-data-cleanup.js';
 import { assertManagedSettingsValid } from './domain/managed-settings.js';
 import { writeBootRecord } from './routes/system/boot-history.js';
 import { captureBuildProvenance } from './routes/system/build-provenance.js';
@@ -474,6 +475,10 @@ async function main() {
     console.log('  Loaded agents:', loadedAgents.join(', '));
     console.log('═══════════════════════════════════════════════════\\n');
     logger.info('Station started', { port, host, agents: loadedAgents });
+    const cancelKeptDataCleanup = scheduleKeptHomeDataCleanup(
+      projectHomeDir,
+      logger,
+    );
 
     gracefulShutdown = async (
       signal: LifecycleShutdownReason,
@@ -481,6 +486,7 @@ async function main() {
     ) => {
       if (shuttingDown) return;
       shuttingDown = true;
+      cancelKeptDataCleanup();
       // First, so a CLI stops discovering a Station that is going away.
       activeLocal?.remove();
       processLifecycle.observeShutdown(signal);

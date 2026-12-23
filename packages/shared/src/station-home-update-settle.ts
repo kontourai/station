@@ -37,6 +37,7 @@ import {
 import {
   inspectStationHomeUpdateCopies,
   keepCurrentStationHomeData,
+  keepRestoredStationHomeBackup,
   restoreStationHomeUpdateBackup,
   type StationHomeUpdateCopies,
 } from './station-home-archive.js';
@@ -275,14 +276,15 @@ export function settleStationHomeUpdate(
   try {
     if (readStationHomeUpdateHold(hold.homeDir)?.updateId !== hold.updateId)
       throw new StationHomeUpdateAlreadySettledError();
-    const keptCopy =
-      choice === 'earlier'
-        ? restoreStationHomeUpdateBackup({
-            homeDir: hold.homeDir,
-            backupDir: hold.backupDir,
-            chosenByPerson: true,
-          }).replacedDir
-        : keepCurrentStationHomeData(hold);
+    let keptCopy: string;
+    if (choice === 'earlier') {
+      keptCopy = restoreStationHomeUpdateBackup({
+        homeDir: hold.homeDir,
+        backupDir: hold.backupDir,
+        chosenByPerson: true,
+      }).replacedDir;
+      keepRestoredStationHomeBackup(hold.homeDir, hold.backupDir);
+    } else keptCopy = keepCurrentStationHomeData(hold);
     closeLauncherRecord(
       hold,
       choice,
@@ -291,5 +293,26 @@ export function settleStationHomeUpdate(
     return { keptCopy };
   } finally {
     release();
+  }
+}
+
+/** The same, once a service that was just stopped has let go of the update. */
+export async function settleStationHomeUpdateWhenReleased(
+  hold: StationHomeUpdateHold,
+  choice: StationHomeUpdateChoice,
+  timeoutMs = 30_000,
+): Promise<{ keptCopy: string }> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      return settleStationHomeUpdate(hold, choice);
+    } catch (error) {
+      if (
+        !(error instanceof StationUpdateLauncherBusyError) ||
+        Date.now() > deadline
+      )
+        throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
   }
 }

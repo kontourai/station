@@ -35,6 +35,7 @@ import { isObjectRecord } from './object-record.js';
 import { SQLITE_CORRUPTION_MARKER_FILE } from './sqlite-corruption-marker.js';
 import { openAndCheckSqliteIntegrity } from './sqlite-store-integrity.js';
 import {
+  KEPT_EARLIER_COPY,
   type KeptHomeDataRecord,
   keptHomeDataDirectory,
   nextReplacedDirectory,
@@ -1681,9 +1682,26 @@ export function keepCurrentStationHomeData(options: {
   }
 }
 
+/**
+ * Moves the backup of a finished restore beside what that restore set aside.
+ * The launcher deletes its own copy as soon as the restore returns, before
+ * anything has started on the result; until something has, this is the way
+ * back.
+ */
+export function keepRestoredStationHomeBackup(
+  homeDir: string,
+  backupDir: string,
+): string {
+  const home = canonicalStationHome(homeDir);
+  return keepEarlierCopy(
+    keptHomeDataDirectory(home, backupDir),
+    realpathSync(resolve(backupDir)),
+  );
+}
+
 /** Renames the backup into the kept data, or copies it across volumes. */
 function keepEarlierCopy(keptDir: string, backupDir: string): string {
-  const earlier = join(keptDir, 'earlier');
+  const earlier = join(keptDir, KEPT_EARLIER_COPY);
   try {
     renameSync(backupDir, earlier);
   } catch (error) {

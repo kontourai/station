@@ -16,6 +16,12 @@ import {
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runServiceRecover } from '../../packages/cli/src/commands/service-recover.js';
+import {
+  claimHostOwner,
+  readInstanceRegistry,
+  removeOwnedInstance,
+} from '../../packages/shared/src/instance-registry.js';
+import { lookupProcessBirthFingerprint } from '../../packages/shared/src/process-identity.mjs';
 import { writeServiceUpdateRequest } from '../../packages/shared/src/service-launcher-protocol.js';
 import {
   listKeptHomeData,
@@ -40,6 +46,7 @@ import {
   type RunningLauncher,
   readState,
   startLauncher,
+  TEST_TIMINGS,
   waitFor,
 } from './fixtures/service-launcher-harness.js';
 
@@ -140,8 +147,14 @@ describe('settling a failed update', () => {
       reason: 'earlier-data-chosen',
     });
     expect(existsSync(join(keptCopy, 'config', 'mine.json'))).toBe(true);
-    // A person's choice: only they remove what it kept.
-    expect(pruneSettledKeptHomeData(install.home)).toEqual([]);
+    // Once Station has run well the second copy of what is in the home goes;
+    // what the person's choice replaced stays until they remove it.
+    await pruneSettledKeptHomeData(install.home);
+    const [kept] = listKeptHomeData(install.home);
+    expect(readdirSync(kept?.path ?? '').sort()).toEqual([
+      'record.json',
+      'replaced-1',
+    ]);
   });
 
   it('uses the current data, and no launcher restores over it or deletes the earlier copy', async () => {
@@ -239,6 +252,77 @@ describe('settling a failed update', () => {
       expect(readStationHomeUpdateHold(install.home)).not.toBeNull();
     },
   );
+});
+
+describe('a launcher that starts again while its update is unfinished', () => {
+  const sidecar = 'desktop-sidecar-1';
+  const openApp = (install: LauncherInstall) =>
+    claimHostOwner(sidecar, {
+      home: install.home,
+      type: 'sidecar',
+      ownerPids: [process.pid],
+      publish: () => ({
+        port: 1,
+        type: 'sidecar',
+        pid: process.pid,
+        birth: lookupProcessBirthFingerprint(process.pid) ?? undefined,
+      }),
+    });
+
+  it('holds the home while it waits for a decision', async () => {
+    const { install, launcher } = await gaveUp();
+    expect(openApp(install)).toMatchObject({
+      won: false,
+      reason: 'host-owned',
+    });
+    expect(readInstanceRegistry(install.home).instances[INSTANCE]?.pid).toBe(
+      launcher.process.pid,
+    );
+  });
+
+  it('restores nothing while an app has the home, and finishes once it is closed', async () => {
+    const { install, launcher } = await gaveUp();
+    await stop(launcher);
+    // An app from before the check opens the home with no launcher running.
+    expect(openApp(install).won).toBe(true);
+    const restores = () =>
+      fixtureLog(install).filter((line) => line.endsWith('update-home restore'))
+        .length;
+    const before = restores();
+    const next = launch(install, {
+      STATION_LAUNCHER_TEST_TIMINGS: JSON.stringify({
+        ...TEST_TIMINGS,
+        homeInUseRetryMs: 200,
+      }),
+    });
+    await waitFor(
+      'the launcher waiting',
+      () => next.output().includes('is in use; waiting'),
+      30_000,
+      next.output,
+    );
+    expect(restores()).toBe(before);
+    removeOwnedInstance(sidecar, {
+      home: install.home,
+      pid: process.pid,
+      ownTypes: ['sidecar'],
+    });
+    await waitFor(
+      'v1 serving again',
+      () => fixtureLog(install).at(-1) === '1.0.0 ready',
+      30_000,
+      next.output,
+    );
+    // Nothing is deleted until a Station has run well on the result.
+    const [kept] = listKeptHomeData(install.home);
+    expect(readdirSync(kept?.path ?? '').sort()).toEqual([
+      'earlier',
+      'record.json',
+      'replaced-1',
+    ]);
+    await pruneSettledKeptHomeData(install.home);
+    expect(listKeptHomeData(install.home)).toEqual([]);
+  });
 });
 
 describe('station service recover', () => {

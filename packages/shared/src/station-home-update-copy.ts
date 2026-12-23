@@ -1,0 +1,90 @@
+/**
+ * The words for choosing between two copies of a home after a failed update,
+ * shared by `station service recover` and the desktop app's dialog.
+ */
+import type {
+  StationHomeUpdateChoice,
+  StationHomeUpdateChoiceProblem,
+  StationHomeUpdateChoices,
+} from './station-home-update-settle.js';
+
+export function describeBytes(bytes: number): string {
+  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
+}
+
+export function describeMoment(iso: string | null): string {
+  return iso === null
+    ? 'an unknown time'
+    : new Date(iso).toLocaleString(undefined, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+}
+
+export function describeUpdateChoiceProblem(
+  problem: StationHomeUpdateChoiceProblem,
+): string {
+  switch (problem) {
+    case 'earlier-unreadable':
+      return 'the earlier copy cannot be read';
+    case 'current-too-new':
+      return "the update changed the data's format, and this version of Station cannot read it";
+    case 'current-incomplete':
+      return 'the restore stopped partway, and the data cannot be opened as it is';
+  }
+}
+
+export interface StationHomeUpdateChoiceText {
+  title: string;
+  summary: string;
+  choices: Record<
+    StationHomeUpdateChoice,
+    { heading: string; details: string[]; problem: string | null }
+  >;
+}
+
+export function describeStationHomeUpdateChoices({
+  hold,
+  earlier,
+  current,
+  problems,
+}: StationHomeUpdateChoices): StationHomeUpdateChoiceText {
+  const target = hold.targetVersion ? ` to Station ${hold.targetVersion}` : '';
+  const problem = (choice: StationHomeUpdateChoice) => {
+    const found = problems[choice];
+    return found ? describeUpdateChoiceProblem(found) : null;
+  };
+  const { files, bytes } = current.missing;
+  return {
+    title: "Your data hasn't been restored",
+    summary: `The update${target} didn't finish, and your earlier data wasn't put back. Station is staying closed until you choose, so nothing gets overwritten.`,
+    choices: {
+      earlier: {
+        heading: `Restore earlier data${earlier ? `: from ${describeMoment(earlier.from)}, before the update (${describeBytes(earlier.bytes)})` : ''}`,
+        details: [
+          "Anything added since then won't be in Station, but a copy is kept.",
+        ],
+        problem: problem('earlier'),
+      },
+      current: {
+        heading: `Use current data: last changed ${describeMoment(current.changedAt)} (${describeBytes(current.bytes)})`,
+        details: [
+          ...(files > 0
+            ? [
+                `Some data from before the update is missing: ${files} ${files === 1 ? 'file' : 'files'}, ${describeBytes(bytes)}.`,
+              ]
+            : []),
+          'The earlier copy is kept.',
+        ],
+        problem: problem('current'),
+      },
+    },
+  };
+}

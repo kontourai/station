@@ -57,6 +57,8 @@ const LAUNCHER_ENV = 'STATION_SERVICE_LAUNCHER';
 const SERVICE_STATE_FILE = 'service-state.json';
 const SERVICE_STATE_LOCK = 'service-state.lock';
 const VERSION_SENTINEL = '.station-install-complete';
+/** `service update-home reserve` when something else has the home. */
+const HOME_IN_USE_EXIT_CODE = 75;
 
 /**
  * Production timings. `service run` gives its detached server and UI 60 s to
@@ -80,6 +82,8 @@ export const DEFAULT_TIMINGS = Object.freeze({
   relaunchMaxDelayMs: 60_000,
   relaunchResetMs: 10 * 60_000,
   parentPollMs: 1_000,
+  // While something else has the home, a restarted launcher asks this often.
+  homeInUseRetryMs: 15_000,
 });
 // Exported for service-launcher.test.ts, which pins the production values.
 // fallow-ignore-next-line unused-export
@@ -988,10 +992,59 @@ class Launcher {
         result.error?.message ||
         ''
       ).trim();
-      throw new Error(
-        `${version} ${args.slice(0, 2).join(' ')} failed: ${detail.split('\n').at(-1) ?? ''}`,
+      throw Object.assign(
+        new Error(
+          `${version} ${args.slice(0, 2).join(' ')} failed: ${detail.split('\n').at(-1) ?? ''}`,
+        ),
+        { exitCode: result.status },
       );
     }
+  }
+
+  /**
+   * Holds the home for this launcher, as the version that accepted the update
+   * did for the launcher before it: until the update is settled nothing else
+   * may open the home, or its work would be lost to the restore. While
+   * something else has it (a desktop app from before it checked for this),
+   * waits, and touches nothing. False when stopped meanwhile.
+   */
+  async reserveHome(version) {
+    let waiting = false;
+    while (!this.stopping) {
+      try {
+        this.runVersionCommand(version, [
+          'service',
+          'update-home',
+          'reserve',
+          `--launcher-pid=${process.pid}`,
+          `--instance=${this.instance}`,
+          `--base=${this.home}`,
+        ]);
+        return true;
+      } catch (error) {
+        if (error.exitCode !== HOME_IN_USE_EXIT_CODE) {
+          // The restore itself still refuses a home that is in use or was
+          // used since, so a failed reservation does not have to stop it.
+          log(`could not reserve ${this.home}: ${error.message}`);
+          return true;
+        }
+      }
+      if (!waiting)
+        log(
+          `${this.home} is in use; waiting to finish its update until it is not`,
+        );
+      waiting = true;
+      await new Promise((resolve) => {
+        const wake = () => {
+          clearTimeout(timer);
+          this.stopWaiters.delete(wake);
+          resolve();
+        };
+        const timer = setTimeout(wake, this.timings.homeInUseRetryMs);
+        this.stopWaiters.add(wake);
+      });
+    }
+    return false;
   }
 
   startChild(version, role, update) {
@@ -1068,6 +1121,7 @@ class Launcher {
       // restore is retried after the last attempt.
       this.ownStop(update.fromVersion);
       this.ownStop(update.targetVersion);
+      if (!(await this.reserveHome(update.fromVersion))) return;
       const { finishedAt: _finishedAt, ...unfinished } = update;
       await this.rollBack(
         {
@@ -1087,6 +1141,7 @@ class Launcher {
       this.ownStop(update.fromVersion);
       if (update.phase === 'trial' || update.phase === 'restoring')
         this.ownStop(update.targetVersion);
+      if (!(await this.reserveHome(update.fromVersion))) return;
       await this.continueUpdate(update);
       return;
     }
@@ -1428,7 +1483,9 @@ class Launcher {
    * Restores keep failing: the launcher stops retrying and waits, running no
    * version, so its service manager does not restart it in a loop and no
    * Station starts on a half-restored home. The backup is kept. Recovery:
-   * fix the cause, then stop and start the service, and it tries once more.
+   * a person chooses which data to use (`station service recover`, or the
+   * desktop app). A start of the service tries once more; that restore stops
+   * by itself when the home was used since.
    */
   needsOperator(update, reason, restoreAttempts) {
     const next = {
@@ -1448,10 +1505,9 @@ class Launcher {
     log(
       `could not restore ${this.home} after ${restoreAttempts} attempts to roll back the update to ${update.targetVersion} (${reason}); ` +
         `its backup is kept at ${this.backupDir(update)}. Station stays stopped. ` +
-        // The home is named: a service installed with --base finds its
-        // manifest only there (#3851 review round 3; this frozen copy only
-        // reaches services installed or reinstalled after the change).
-        `Fix the cause shown above, then retry the restore with: station service stop --instance=${this.instance} --base="${this.home}" && station service start --instance=${this.instance} --base="${this.home}"`,
+        // Not stop and start: that restores without asking, and the home may
+        // have been used since. `recover` shows both copies first.
+        `To choose which data to use, run station service recover for instance ${this.instance} and base ${this.home}`,
     );
   }
 

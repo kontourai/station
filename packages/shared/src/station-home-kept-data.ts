@@ -21,12 +21,15 @@ import {
   readFileSync,
   rmSync,
 } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { writeJsonDurably } from './durable-json-file.js';
 import { fsyncDirectorySync } from './fs-windows-compat.js';
 import { isObjectRecord } from './object-record.js';
 
 const RECORD_FILE = 'record.json';
+/** The home from before the update; `replaced-<n>` is what a restore moved. */
+export const KEPT_EARLIER_COPY = 'earlier';
 const UPDATE_ID = /^[0-9a-f-]{36}$/;
 const REPLACED = /^replaced-[1-9][0-9]*$/;
 
@@ -228,21 +231,34 @@ export function removeKeptHomeData(homeDir: string, id: string): KeptHomeData {
 }
 
 /**
- * Removes what an automatic restore set aside, once a Station has run well on
- * the result. Never a copy a person chose to leave, nor one from a home that
+ * Called once a Station has run well on a restored home. The earlier copy is
+ * then only a second copy of what the home was restored to, so it goes. What
+ * the restore set aside goes too when it held nothing but the failed update's
+ * own writes: never a copy a person chose to leave, nor one from a home that
  * was used after its update failed.
  */
-export function pruneSettledKeptHomeData(homeDir: string): KeptHomeData[] {
-  return listKeptHomeData(homeDir).filter((kept) => {
-    if (kept.inUse) return false;
-    const record = readKeptHomeDataRecord(kept.path);
-    if (
-      record?.phase !== 'replaced' ||
-      record.newerData ||
-      record.keepUntilRemoved
-    )
-      return false;
-    rmSync(kept.path, { recursive: true, force: true });
-    return true;
-  });
+export async function pruneSettledKeptHomeData(
+  homeDir: string,
+): Promise<string[]> {
+  const root = keptHomeDataRoot(homeDir);
+  if (!existsSync(root)) return [];
+  const removed: string[] = [];
+  for (const id of readdirSync(root)) {
+    const path = join(root, id);
+    let record: KeptHomeDataRecord | null;
+    try {
+      record = readKeptHomeDataRecord(path);
+    } catch {
+      // Nothing says what this copy is for, so it stays.
+      continue;
+    }
+    if (record?.phase !== 'replaced') continue;
+    const onlyFailedUpdate = !record.newerData && !record.keepUntilRemoved;
+    const target = onlyFailedUpdate ? path : join(path, KEPT_EARLIER_COPY);
+    if (!existsSync(target)) continue;
+    // A home can be many gigabytes; the server serves while this runs.
+    await rm(target, { recursive: true, force: true });
+    removed.push(target);
+  }
+  return removed;
 }
