@@ -1,3 +1,4 @@
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { inputRequestFromMcpElicitation } from '@kontourai/station-shared/mcp-elicitation';
 import {
   expect,
@@ -424,10 +425,15 @@ for (const [label, viewport] of VIEWPORTS) {
         page,
         [
           ...TURN,
-          opened('approval-1', 'git push origin main', {
-            toolName: 'shell',
-            command: 'git push origin main',
-          }),
+          {
+            ...opened('approval-1', 'git push origin main', {
+              toolName: 'shell',
+              command: 'git push origin main',
+            }),
+            // Station stamps these on every approval it publishes. Without
+            // them the card can only offer to open the chat.
+            allowedDecisions: approvalDecisions(),
+          },
         ],
         viewport,
       );

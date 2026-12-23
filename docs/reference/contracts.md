@@ -611,7 +611,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/plugin-foreground-work` | Bounded foreground-work declarations, start intents, effect depth, run states, and safe public outcomes. Published ahead of a server implementation: Station does not admit or list plugin foreground runs yet |
 | `@kontourai/station-contracts/project` | Project config and metadata; `findProjectSlugConflict` and `describeProjectSlugConflict`, the taken-name refusal both halves share (the sentence names the project, never its slug, and the free slug rides in the 409's `data`); and `projectIconProblem`: the one rule for a stored project icon (a short glyph, or a PNG/JPEG/WebP/ICO data URL of at most 128 KiB whose bytes match its type) that the create and update routes, the icon pickers and the renderer share |
 | `@kontourai/station-contracts/project-checkout-freshness` | How far a Project's checkout is behind its upstream, from local git refs: the `GET /api/projects/:slug/checkout-freshness` view (`stale`, `not-stale` or `unknown` with a reason), the default thresholds, `resolveProjectCheckoutStaleThresholds` and `projectCheckoutStaleReasons` |
-| `@kontourai/station-contracts/open-factory-run` | The `/api/open-factory-runs` rehearsal shapes: preview, grant, launch, response, resume and cancel requests with their boundary parsers, the preview, grant, run and summary views, stage output records (`runsModel: false`, `promptFollowed: false`), typed refusal codes, the `open-factory-runs` preview ID and the read-only stage host id `station.read-only-review` |
+| `@kontourai/station-contracts/open-factory-run` | The `/api/open-factory-runs` preview, grant, launch, response, resume, cancel and Project policy requests and parsers, local Agent and model selection, run and stage receipts, typed refusals and host identifiers for rehearsal and local Ollama execution |
 | `@kontourai/station-contracts/project-open-factory` | What a Project's Open Factory declaration asks for: the `GET /api/projects/:slug/open-factory` view (`absent` with a reason, or `inspected` with status, source commit, digest, diagnostics and a bounded inventory), the `open-factory-inspection` preview ID and the text, stage and diagnostic bounds |
 | `@kontourai/station-contracts/project-lifecycle` | Pause, Archive and Delete for a Project: the `ProjectConfig.lifecycle` state, the `POST /api/projects/:slug/lifecycle` request and result (turns interrupted, still running after `PROJECT_LIFECYCLE_STOP_WAIT_MS`), `projectLifecycleHoldsWork`, the held-turn refusal, and the `GET /api/projects/:slug/deletion-preview` counts |
 | `@kontourai/station-contracts/project-session-context` | What a new Session in a Project starts from (#5062, #5065): the brief and memory note shapes and limits, their parsers, `composeProjectSessionContext` (the one composer of the brief and memory index, labelled as background) and the per-turn `ProjectSessionContextComposed` receipt. |
@@ -640,6 +640,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/work-claims` | A Session's work claim as Station's routes answer it (#3413): information, not a lock. The view shape, its parser and the subject labels the Session-row chip uses |
 | `@kontourai/station-contracts/milestone-feed` | The milestone feed (#5868): the `Milestone` row (`kind`, `sessionId`, `at`; no conversation, turn id, request id or text), its four kinds, the page shape (`milestones`, `cursor`, `more`), the page and follower limits, the id rule (`milestoneId`) and the parsers that drop any field the contract does not name |
 | `@kontourai/station-contracts/tool` | Tool definitions, permissions, connection configs, remote OAuth client selection (`oauthClient`) and an optional personal JSON resource (`appResourceUri`) for [connected app data](sdk.md#connected-app-data). `ToolDef.contentTrust`, `untrustedContentPermissions` (`ask`/`allow`/`deny`, absent means ask; a person's entry wins over a server's read-only hint), `trustReadOnlyHints` and config-writer-owned `untrustedContentChanges` carry the untrusted-content permission ([design](../design/mcp-subregistry-curation.md#untrusted-content-and-outbound-tools)). `ToolMetadata.trustReview` (`IntegrationTrustReview`) lists legacy settings waiting for a person, and `engineCoverage` (`IntegrationEngineCoverage`) says per external engine whether Station gates its calls. `NativeWebReadCoverage` says per engine whether its own web reads mark the conversation |
+| `@kontourai/station-contracts/agent-stewardship` | Agent maintainers, offers, suspension and saved teams: the record, the caller's view, commands and the sentence a refused turn shows; [SDK client](sdk.md#project-tool-library) |
 | `@kontourai/station-contracts/tool-library` | Safe source metadata, Project policy, requests, access summaries and Project agent drafts; [SDK client](sdk.md#project-tool-library) |
 | `@kontourai/station-contracts/conversation-pull-request-links` | Linked pull request observations, identity and title matching shared by Chats and Station search, and status descriptions for each observed link |
 | `@kontourai/station-contracts/unified-search` | Owner-qualified typed search results, provider pages, source states, open intents, and fresh owner-resolved open targets |
@@ -1287,6 +1288,16 @@ last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
 `SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
 unknown to the reader.
+
+`SchedulerJob.projectHold` is a read-only reason a built-in Project schedule
+cannot run. It is independent of the stored `enabled` choice and is absent
+when there is no hold or the server does not report one.
+
+`ExternalMonitorState.needsResolution` (from
+`@kontourai/station-contracts/external-monitor`) is a read-only flag, set while
+the Task named by `triggerId` has an unconfirmed outcome. Resolve that trigger
+before restarting. It is separate from `usageKnown`, and absent when nothing
+waits or the server does not report it.
 
 `@kontourai/station-contracts/coordinator` owns a person's coordinator Session
 (#3628): `CoordinatorDesignation`, the route bodies

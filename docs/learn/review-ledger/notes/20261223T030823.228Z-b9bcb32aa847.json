@@ -1,0 +1,7 @@
+{
+  "revision": "f034ffdf188058891fb34e75985e8db173d12f59",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"control-surfaces.css: the composer mention chip row hides its scrollbar inside the existing (max-width: 768px), (pointer: coarse) block, with scrollbar-width and the ::-webkit-scrollbar fallback Android's WebView needs (device-checked: bar hidden, row swipes 0 to its full scrollLeft). No responsive claim here describes that scrollbar.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

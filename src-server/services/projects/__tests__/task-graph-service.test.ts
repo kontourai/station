@@ -1607,6 +1607,42 @@ describe('TaskGraphService', () => {
     },
   );
 
+  test('a withdrawn review blocks the last provider boundary, including a previously admitted dispatch', async () => {
+    const home = makeTempDir('station-factory-admission-');
+    mkdirSync(join(home, 'open-factory'));
+    writeFileSync(
+      join(home, 'open-factory', 'runs.json'),
+      JSON.stringify({ version: 1, grants: [], runs: [] }),
+    );
+    let allowed = true;
+    const provider = vi.fn();
+    const dispatch = vi.fn(async (command, _actor, internal) => {
+      allowed = false;
+      internal.beforeProviderStart(command.input.threadId);
+      provider();
+      return undefined;
+    });
+    const graph = new TaskGraphService(home, {
+      resolveProjectWorkspace: () => home,
+      orchestrationService: { dispatch, seedSessionRecord: vi.fn() },
+    });
+    graph.bindFactoryAdmission(async () => () => allowed);
+    const task = await graph.createTask({
+      projectId: 'project-alpha',
+      title: 'Review before dispatch',
+    });
+    await expect(
+      dispatchTaskForTest(graph, task.id, {
+        agentId: 'agent-one',
+        runtimeConfig: { provider: 'codex' },
+      }),
+    ).rejects.toThrow('Open Factory approval withdrawn');
+    expect(graph.readTaskView(task.id)?.status).toBe('todo');
+    expect(graph.readTaskView(task.id)?.sessionId).toBeUndefined();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(provider).not.toHaveBeenCalled();
+  });
+
   test('dispatch starts orchestration when a runtime provider is supplied', async () => {
     const dispatch = vi.fn().mockResolvedValue({
       provider: 'codex',
@@ -1649,6 +1685,7 @@ describe('TaskGraphService', () => {
       // Room binding is independent of the optional Builder sidecar.
       {
         resourceAdmissionIntent: 'queued_background',
+        beforeProviderStart: expect.any(Function),
         roomExecutionBinding: { projectId: task.projectId, taskId: task.id },
         conversationIdentity: {
           conversationId: `task-${task.id}-1`,
@@ -1834,6 +1871,7 @@ describe('TaskGraphService', () => {
         // flow-agents, so the attach must read it, never write it.
         {
           resourceAdmissionIntent: 'queued_background',
+          beforeProviderStart: expect.any(Function),
           workflowSidecarAttachMode: 'read-only-join',
           roomExecutionBinding: {
             projectId: 'project-alpha',

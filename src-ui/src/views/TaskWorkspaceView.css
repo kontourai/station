@@ -2157,6 +2157,26 @@
   padding: var(--k-space-2) var(--k-space-3);
 }
 
+.task-room-header-notices {
+  padding-inline: var(--k-space-3);
+}
+
+.task-room-header-notices:empty {
+  display: none;
+}
+
+.task-room-header-notices > .task-room-inline-status {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: var(--k-space-2) 0 0;
+}
+
+.task-room-header-notices .button {
+  flex: none;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
 .task-room-status-reason summary {
   display: flex;
   width: fit-content;

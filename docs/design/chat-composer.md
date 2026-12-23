@@ -23,6 +23,9 @@ including on phones. Tapping the text or pressing Tab or Right Arrow in
 the empty field puts it in the focused draft. The usual send arrow sends
 the visible prompt in one tap. Esc or the close button dismisses it for
 that turn. Suggestions yield to typed text, attachments and quoted context.
+A suggestion must read as the person's own message. When a reply's next step is
+in the assistant's voice ("I can add a test"), show the engine's prediction
+instead, or nothing.
 
 ## Agent & model in the composer toolbar
 
@@ -269,11 +272,10 @@ current phone screen, with its paperclip, mic, Agent & model picker and
 | Project page | ![Baseline Project page](../learn/media/project-start-before.png) | ![Project start composer](../learn/media/project-start-after.png) |
 
 The three historical frames record #3490's redesign at the revisions in the
-media manifest. They predate the current Project identity marks, run locations,
-Agent grouping and Agent & model overrides. Today, Project Overview offers
-**Chat** and **Task** above the shared composer. Choosing either moves focus
-to the prompt. If the empty Project finishes loading while you’re navigating
-the sidebar, focus stays in the sidebar.
+media manifest. Later Project identity marks, server run-location updates, Agent
+grouping and Agent & model overrides are not pictured in them; they are not captures or visual qualification of the current
+composer. The Project page no longer mounts a start composer, so its After
+frame has no current counterpart.
 The **⋯** they show held only **Use a visual skill**. Home still offers it;
 New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
 `prompt-links` is on.
@@ -309,7 +311,9 @@ the viewport), so a narrow dock behaves as a phone does: with three tools the
 name shows from about 390px and the marks alone below that. Its accessible
 name and hover title always carry the whole label. A phone shows no hover
 title, so wherever the control does not show the whole name the location line
-says **Uses** and the model's name, with the whole label as its title.
+says **Uses** and the model's name, with the whole label as its title. With
+no workspace choice after it, the folder's help button (No project's **i**)
+moves to a new line together with that name, never onto a line of its own.
 Only what cannot give width up moves the start actions, together, to a second
 row: a removable chip (private memory, a visual skill, an added model), a
 second start action, or **Sign in and start**. At 320px a second engine's mark
@@ -618,14 +622,12 @@ the switch, the choice shows the reason.
 New chat and the handoff dialog use the existing model picker. Handoff runtime
 settings stay with the exact request when a lost response requires a safe retry.
 On an engine override, **Use Agent defaults** returns to the authored engine and
-model through that handoff when the switch is open. Whenever it is not, the
-picker's reset is disabled with the reason (the open resolution's refusal reads
-"This conversation can’t change its engine right now."). The composer's reset
-chip is not shown when the open resolution denies changes. While the reset is
+model through that handoff when the switch is open. The reset is in the picker
+only; the composer has no reset control of its own. The picker leaves it out
+when the open resolution denies changes. While the reset is
 temporarily blocked (a turn running, or queued or offline messages unresolved,
-still being checked or with their state unavailable) the chip stays in place,
-disabled, with the reason as its accessible description, and the picker states
-the reason as text, so the row does not shift each turn. It never falls
+still being checked or with their state unavailable) it stays in the picker,
+disabled, with the reason as text. It never falls
 back to a model-only reset that would leave the engine override in place. In a
 new-start
 picker, resetting also clears an explicit Station choice, restoring configured
@@ -664,7 +666,9 @@ answering Station's host projection. When the server reports another Station
 this caller may run on, it opens a **Where this work runs** list with
 the current Station marked. The list offers only what the task launcher
 accepts. A failed Station-list read keeps the chooser reachable, with an
-access/version explanation and a Retry action rather than hiding the control.
+access/version explanation and a **Retry** action. A saved SSH route takes
+precedence over a direct peer connection. If the SSH list fails to load,
+the picker withholds paired destinations until it can check their routes.
 The list uses one shared rule set: a verified SSH environment when no
 Project is selected (a Project is never placed over SSH), or a paired Station
 the caller may list whose credential holds `orchestration:operate`. An
@@ -672,10 +676,18 @@ offered Station that cannot take work right now stays listed but disabled,
 with a status chip and the reason when available. A paired Station shows
 **Online** for a matching public handshake, **Recovering**, **Unreachable**,
 **Unconfirmed** or **Identity changed**. An
-SSH environment whose last connection failed stays choosable and reads
-**Disconnected · reconnects when used**, because launching work
-there reconnects it. The
-server keeps each paired Station's last handshake answer and returns it with
+SSH environment with a verified folder stays selectable after **Stop**,
+a lost connection, a failed attempt or a Station restart. Its note reads
+**Disconnected · reconnects when used**. The
+[forwarder](../../src-server/services/remote-stations/remote-station-forwarder.ts)
+reconnects when resolving work there. You can also choose **Resume** on
+the Computers page. Multiple SSH entries for the same Station make the
+destination ambiguous. The picker omits that Station until only one entry
+remains. The [Task launcher](../../src-ui/src/components/chat-dock/useFleetPlacement.ts)
+checks the profile, Station identity, host and verified folder again at
+send time. A changed destination blocks submission and preserves the draft.
+
+The server keeps each paired Station's last handshake answer and returns it with
 `GET /api/environments/peers` without waiting on a probe
 ([peer readiness](../../src-server/services/peers/peer-readiness-service.ts));
 each read refreshes stale answers in the background, and the open list re-reads
@@ -1592,8 +1604,10 @@ without the directory retain the explicitly labelled loaded-window map.
 
 - **Turn rail.** A 16px gutter over the transcript's right edge, inside its
   scrollbar, with one tick per indexed turn placed by its ordinal position. The loaded
-  fallback places ticks by their positions among transcript rows. The rows on screen are drawn as a band, and their turns' ticks are
-  highlighted; both are written from the scroll handler, once per frame. At rest
+  fallback places ticks by their positions among transcript rows. A band marks
+  the visible rows and highlights their turns. Scrolling and mounting a new
+  range of rows schedule the same measurement once per frame, so a jump to
+  an unmounted turn updates the map when its rows appear. At rest
   the ticks are faint, so a long chat's packed ticks do not read as a dashed
   bar; pointing at or focusing the rail brings them up, and the current turn
   and marked turns stay at full strength. Hover
@@ -1886,8 +1900,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   Model does not stretch into unused space. Both composers share the horizontal
   selector rail. Selectors keep an 88px minimum (112px for Model or with an icon).
   The rail scrolls instead of wrapping, its trailing edge faded until scrolled
-  to the end. A model caption with an Agent-move hint keeps 144px so the hint
-  remains visible.
+  to the end.
 - On an ACP engine the approval control says who decides which actions ask
   (#3290). OpenCode, whose rules Station sets at launch, offers Station's
   approval modes, with OpenCode-specific descriptions. Its Default says
@@ -2176,9 +2189,12 @@ simple per-device preference rather than claiming to detect an attached keyboard
   started on another Station takes text only, so Start with files attached
   refuses that and says why. Each composer owns its own dictation: a transcript goes only to
   the composer whose mic started it, and a composer that closes stops its
-  dictation and takes the transcript with it. An unavailable mic stays focusable;
-  tapping or activating it opens its reason, including when the composer cannot
-  accept dictation.
+  dictation and takes the transcript with it. Opening another chat in the same
+  composer does the same. Until someone has chosen who hears them, or when the
+  chosen service cannot be used, the mic opens **Set up dictation**, which
+  names the recipient and records only after **Record**. A mic that setup
+  cannot help stays focusable; tapping or activating it opens its reason,
+  including when the composer cannot accept dictation.
   With the Station Voice preview, Talk in an existing writable host chat
   sends a separate speech turn through the same composer controller and
   binds playback to the accepted provider turn. A draft does not block it:
@@ -2189,7 +2205,8 @@ simple per-device preference rather than claiming to detect an attached keyboard
   queued message has no turn of its own to read a reply from.
   A phone composer folds Talk behind the mic: the mic opens a Voice menu
   whose rows name and describe Dictate and Talk with the agent, and a
-  capture in progress keeps the one-tap stop. A row that cannot run says
+  capture in progress keeps the one-tap stop in the same place, with
+  **Discard recording** beside it. Typing does not hide either. A row that cannot run says
   why; when neither can, the mic is unavailable and gives the one reason.
   Wider composers keep Talk, a speech bubble with sound waves, beside a mic
   that only dictates. A recording
@@ -2336,9 +2353,9 @@ handoffs and Discard undo keep it. A draft holds up to 16. A chip opens the
 passage in context, an optional comment (up to 2,000 characters; with the
 preview on) and **Go to source**; the chip's own × removes it. Removing an anchor removes the
 space its insert added. Citing focuses the composer with the caret after the
-marker, so the person types on; in a phone browser and the Android app that
-raises the keyboard, while the iOS app's keyboard waits for a tap on the
-composer ([native capabilities](native-capabilities.md)). With a
+marker, so the person types on; on a phone that raises the keyboard (the
+native apps each need a shell hook for it; see
+[native capabilities](native-capabilities.md)). With a
 mouse and the preview on, it also opens the editor. Drafts saved with
 v1 answer quotes reload as anchored citations.
 

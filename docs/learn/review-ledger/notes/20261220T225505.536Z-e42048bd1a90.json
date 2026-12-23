@@ -1,0 +1,7 @@
+{
+  "revision": "5d07b847af1b1b4e0269be4dec82e9a0a901dbef",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"The selector test now normalizes Windows separators before comparing the reviewed stylesheet path. The scope rule and the sole existing exception are unchanged. The Windows checks exercised the original mismatch and both corrected assertions.","inputs":["docs/patterns/frontend.md","src-ui/src/__tests__/has-invalidation-scope.test.ts"]}
+  ]
+}

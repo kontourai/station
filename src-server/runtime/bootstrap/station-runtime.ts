@@ -17,6 +17,7 @@ import { OpenCodeSessionSource } from '../../providers/sessions/opencode-session
 import { createConversationMessageReader } from '../../routes/chat/conversation-message-reader.js';
 import { agentTerminalsFor } from '../../services/acp/acp-session-terminals.js';
 import { engineSignIn } from '../../services/acp/engine-sign-in.js';
+import { AgentStewardshipStore } from '../../services/agents/agent-stewardship-store.js';
 import type { ChatAppCore } from '../../services/chat-apps/chat-app-core.js';
 import type { HostConfiguredChatChannelAdapter } from '../../services/chat-apps/chat-channel-adapter-registry.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
@@ -407,6 +408,16 @@ import {
   isHostedTenantExecutionRequired,
   loadHostedTenantRegistryFromEnvironment,
 } from './runtime-tenant-context.js';
+
+/** A reload prepared against settings that changed before it could publish. */
+class RuntimeConfigurationChangedError extends Error {
+  constructor() {
+    super('Runtime configuration changed while agents were being reloaded.');
+  }
+}
+
+/** Reloads one plugin activation may use when settings change under it. */
+const PLUGIN_ACTIVATION_RELOAD_PASSES = 3;
 
 const CONFIGURATION_RECONCILIATION_DELAYS_MS = [250, 1_000, 5_000] as const;
 /**
@@ -1952,6 +1963,7 @@ export class StationRuntime {
           invocation.sessionId ?? invocation.conversationId ?? '',
         ) === true,
       projectToolPolicy: () => {
+        this.assertAgentMayWork(input.agent!.slug);
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
@@ -3038,6 +3050,18 @@ export class StationRuntime {
   }
 
   /**
+   * Finishes a first adoption's own write before a reload fences its inputs,
+   * as startup does. Recording it inside the fence made the reload refuse
+   * itself. An engine that becomes ready after this runs is used by the reload
+   * and recorded by the next one.
+   */
+  private async settleBuiltinEngineAdoption(): Promise<void> {
+    const appConfig = await this.configLoader.loadAppConfig();
+    if (appConfig.builtinAgentEngineConnectionId === undefined)
+      await this.resolveBuiltinEngineBinding(appConfig);
+  }
+
+  /**
    * #5995: what a plugin install offers a contributed Agent that names no
    * engine — the engine Station's default Agent runs on now, resolved
    * exactly as `resolveBuiltinEngineBinding` resolves it but recording
@@ -3234,11 +3258,12 @@ export class StationRuntime {
                       operationError === undefined ? 'install' : 'compensation',
                     )
                   : undefined;
-                if (agentSlug && !composition)
-                  await this.reloadPersistedAgentFromDisk(agentSlug);
-                else await this.reloadConfigurationFromDisk(composition);
-                if (composition)
+                if (composition) {
+                  await this.reloadForPluginActivation(composition);
                   await completePluginActivationComposition(composition);
+                } else if (agentSlug)
+                  await this.reloadPersistedAgentFromDisk(agentSlug);
+                else await this.reloadConfigurationFromDisk();
               })(),
             );
             const outcome =
@@ -3850,6 +3875,7 @@ export class StationRuntime {
   private async reloadAgentsFromDisk(
     composition?: PluginActivationComposition,
   ): Promise<void> {
+    await this.settleBuiltinEngineAdoption();
     const configurationBefore =
       this.captureAgentConfigurationRevisions(composition);
     const registryPolicyApplication =
@@ -4019,6 +4045,36 @@ export class StationRuntime {
     }
     await this.reloadAgentsFromDisk(composition);
     this.loadedPluginSkillSourceRevision = requestedSkillRevision;
+  }
+
+  /**
+   * The reload a plugin's activation is waiting on. Any other change left
+   * behind by a refused reload is picked up by reconciliation, but a plugin's
+   * activation session closes with this pass, so a setting saved at the wrong
+   * moment would leave the plugin inactive until a person recovered it. Reload
+   * again instead: the runtime admits no work until a pass succeeds, and the
+   * caller admits the plugin once, after that.
+   *
+   * A pass abandoned at its deadline fails the same check. The epoch tells the
+   * two apart, because nothing may publish on its behalf any more.
+   */
+  private async reloadForPluginActivation(
+    composition: PluginActivationComposition,
+  ): Promise<void> {
+    const epoch = this.agentConfigurationActivationEpoch;
+    for (let pass = 1; ; pass += 1) {
+      try {
+        await this.reloadConfigurationFromDisk(composition);
+        return;
+      } catch (error) {
+        if (
+          !(error instanceof RuntimeConfigurationChangedError) ||
+          pass >= PLUGIN_ACTIVATION_RELOAD_PASSES ||
+          this.agentConfigurationActivationEpoch !== epoch
+        )
+          throw error;
+      }
+    }
   }
 
   /**
@@ -4462,6 +4518,16 @@ export class StationRuntime {
     }
   }
 
+  /**
+   * #6397: throws while the Agent is held. Read for each start and tool call,
+   * as the tool policy beside it is.
+   */
+  private assertAgentMayWork(slug: string): void {
+    new AgentStewardshipStore(
+      this.configLoader.getProjectHomeDir(),
+    ).assertMayWork(slug);
+  }
+
   private assertAgentConfigurationRevisions(
     expected: {
       provider: number;
@@ -4483,9 +4549,7 @@ export class StationRuntime {
       (expected.activationEpoch !== undefined &&
         expected.activationEpoch !== current.activationEpoch)
     ) {
-      throw new Error(
-        'Runtime configuration changed while agents were being reloaded.',
-      );
+      throw new RuntimeConfigurationChangedError();
     }
   }
 
@@ -4545,6 +4609,7 @@ export class StationRuntime {
    */
   async reloadDefaultAgent(): Promise<void> {
     await this.mutateAgentConfiguration(async () => {
+      await this.settleBuiltinEngineAdoption();
       const appConfig = await this.configLoader.loadAppConfig();
       this.applyPersistedNetworkConfiguration(appConfig);
       const configurationBefore = this.captureAgentConfigurationRevisions();
@@ -4677,8 +4742,10 @@ export class StationRuntime {
     appConfig: AppConfig,
     composition?: PluginActivationComposition,
   ): Promise<void> {
-    const builtinEngineBinding =
-      await this.resolveBuiltinEngineBinding(appConfig);
+    const builtinEngineBinding = await this.computeBuiltinEngineBinding(
+      appConfig,
+      await this.listEngineConnections(),
+    );
     await bootstrapRuntimeDefaultAgent({
       observeModelContext: (
         observation: import('../types.js').ModelGenerationObservation,
@@ -5307,6 +5374,7 @@ export class StationRuntime {
           storageAdapter: this.storageAdapter,
           repositoryAcquisitions: this.repositoryAcquisitions,
           validateProjectTools: async (slug, spec, input) => {
+            this.assertAgentMayWork(slug);
             const policy = new ToolLibraryService(
               this.configLoader.getProjectHomeDir(),
             );
@@ -6734,6 +6802,9 @@ export class StationRuntime {
         invocation?: import('../types.js').InvocationContext,
         additions: readonly string[] = [],
       ) => {
+        // Only a call made during a turn. This also runs while Station builds
+        // its agents, and a held Agent must still load so it can be resumed.
+        if (invocation) this.assertAgentMayWork(slug);
         const foreground = currentNativeForegroundRelay()?.project;
         const sessionProject = invocation?.sessionId
           ? this.orchestrationEventStore.readConversationProjectSlug(

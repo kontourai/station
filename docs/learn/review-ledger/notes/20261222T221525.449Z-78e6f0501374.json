@@ -1,0 +1,7 @@
+{
+  "revision": "fc2ab31376171af1d84a630ce0415d823ad08b07",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Context menus and holds: added the buttonless (button -1) case to wantsNativeContextMenu's selection rule, traced through NativeContextMenuGuard and useContextMenuGesture (the shared caller); Android handle-drag cause from the #6811 emulator A/B. Other context-menu claims unchanged.","inputs":["docs/guides/responsive-ui.md"]}
+  ]
+}

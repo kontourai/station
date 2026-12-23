@@ -286,8 +286,8 @@ test.describe
         );
         await page.getByRole('tab', { name: 'Chat', exact: true }).click();
 
+        // On its own line below the header's controls, not among them.
         const alert = page
-          .getByRole('region', { name: 'Present in this Task' })
           .getByRole('alert')
           .filter({ hasText: 'Presence could not join this Task.' });
         await expect(alert).toBeVisible();

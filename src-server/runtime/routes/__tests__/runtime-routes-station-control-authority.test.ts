@@ -41,6 +41,7 @@ import {
   revokeStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const support = vi.hoisted(() => ({
   notificationService: undefined as unknown,
@@ -244,7 +245,7 @@ describe('configureRuntimeRoutes: the station-control authority guard', () => {
           throw new Error('no project');
         },
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>

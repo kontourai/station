@@ -395,9 +395,10 @@ Project access administration still requires Project IAM. See the
 ## Saved Station addresses
 
 Open **Stations you can open** on the Station page and add one with **Open
-another Station**, or choose **Connect a Station** in the Stations dialog; a
-phone with no saved
-Station also offers **Enter Station address** on its welcome screen, beside
+another Station**. In the Stations dialog, **Connect to another computer** groups
+**Connect a Station**, **Scan a QR code** and **Enter a pairing code**. To invite
+another device or review existing devices, use the access section headed with
+the Station’s name. A phone with no saved Station also offers **Enter Station address** on its welcome screen, beside
 **Enter a pairing code**, with **Find nearby Stations** and **Manage Stations**
 under **More ways to connect**. Enter its address, a pairing code,
 or scan a QR code. Scanning is offered only where the browser has a camera
@@ -632,17 +633,19 @@ check fails, **Retry** runs it again. When both **Back to** and **Retry** are
 shown, **Manage stations** is under **More Station actions**.
 
 Forget a Station on this device from its row's **More actions** menu under
-**Stations you can open** on the Station page, and confirm. The current Station
-cannot be forgotten here. On the desktop app, Stations other channels or
-development instances left in the shared profile file can be forgotten like any
-other; only the app's own local Station is refused. If the app cannot identify
-its own local Station at startup (its local service did not start, for example),
-every local-service profile stays protected until the app is restarted.
+**Stations you can open** on the Station page, and confirm. If you forget
+the Station in use, this device can switch to another saved Station. On the
+desktop app, you can forget Stations left by other channels or development
+instances in the shared profile file. The app protects its own local Station.
+If the app cannot identify its own local Station at startup (for example,
+if its local service did not start), every local-service profile stays
+protected until the app is restarted.
 
 Open **Stations you can open** on the Station page, or **Manage Stations** from a
-connection notice, to inspect saved connections. Tap a row to reveal
-**Switch to this Station** and **Edit Station**; inspecting a row does not
-switch the active connection. Switching respects unsaved-work decisions.
+connection notice, to inspect saved connections. Tap a row to see details
+and **Edit Station** without switching. On the page, choose **Switch** on
+the row of an available Station. In the dialog, expand the row and choose
+**Switch to this Station**. Switching respects unsaved-work decisions.
 Each address wraps on narrow screens so its port stays visible. The row's
 **More actions** menu provides **Copy address** and **Check reachability**.
 Expand the row's details to select its address text, or use **Copy address**
@@ -654,10 +657,14 @@ native host. Completing reauthorization still requires Station approval.
 A row with an open access request reads **Waiting for approval** rather than
 **Can't connect**, shows the request's number and countdown, and offers **Stop waiting**;
 the request keeps polling while the manager is open and connects on approval.
-The manager uses the current Station's live status; inactive rows show
-**Not checked** until checked there. Connections with valid saved access do
-not prompt for another access request. A rejected or missing credential still
-offers the appropriate access remedy.
+The page checks saved Stations when it opens and keeps the current Station's
+status up to date. In the dialog, inactive rows show **Not checked** until
+you choose **Check reachability**. Connections with valid saved access do
+not prompt for another access request. A rejected or missing credential
+shows **Needs access** on the current Station even if it responds. Choose
+**Request access** to restore access on this device. If the Station identity
+changed, check the address before choosing **Connect again**. Use **Connect
+a device** to invite a different device.
 
 Use an HTTPS address when connecting another device. An HTTP address requires
 **Allow an unencrypted connection** before requesting access, including a
@@ -1291,7 +1298,11 @@ opens on that entry's first step.
    seconds, it stops waiting; Station keeps checking the engine while
    it runs. Station does not check it at startup after a restart; use its
    **Retry check** (or add it again) if it was not ready by then.
-4. Read the readiness result and its detail. If it says **Slow to answer**,
+4. Read the readiness result. When Claude Code or Codex needs its default
+   account, choose **Sign in** here. Cancel to return to the result without
+   adding the engine again. For a named account, Station opens the engine page.
+   For a proxy or custom environment, choose **Finish setup** to open that page.
+   If the engine is **Slow to answer**,
    wait for the next background check or choose **Retry check**. A failed check
    gives the phase and reason. Use **Retry check** after fixing the cause, or
    **Edit setup** for a custom engine. On a saved engine that

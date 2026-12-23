@@ -88,21 +88,28 @@ export async function downloadMediaTools(
 export async function transcribeAudio(
   apiBase: string,
   audio: Blob,
-  options?: Pick<ClientRequestOptions, 'signal' | 'headers' | 'timeoutMs'>,
+  options?: Pick<
+    ClientRequestOptions,
+    'signal' | 'headers' | 'timeoutMs' | 'requestScope'
+  >,
 ): Promise<LocalTranscriptionResult> {
   if (audio.size === 0 || audio.size > 32 * 1024 * 1024)
     throw new Error('Audio upload must be nonempty and at most 32 MiB.');
-  const response = await authenticatedFetch(`${apiBase}/api/transcription`, {
-    method: 'POST',
-    body: audio,
-    headers: {
-      'Content-Type': audio.type || 'application/octet-stream',
-      ...options?.headers,
+  const response = await authenticatedFetch(
+    `${options?.requestScope?.apiBase ?? apiBase}/api/transcription`,
+    {
+      method: 'POST',
+      body: audio,
+      headers: {
+        'Content-Type': audio.type || 'application/octet-stream',
+        ...options?.headers,
+      },
+      signal: options?.signal,
+      timeoutMs: options?.timeoutMs ?? 16 * 60_000,
+      readOnly: true,
+      ...(options?.requestScope ? { requestScope: options.requestScope } : {}),
     },
-    signal: options?.signal,
-    timeoutMs: options?.timeoutMs ?? 16 * 60_000,
-    readOnly: true,
-  });
+  );
   return requireData(response);
 }
 

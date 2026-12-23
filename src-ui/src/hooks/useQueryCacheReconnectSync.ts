@@ -46,19 +46,15 @@ export function useQueryCacheReconnectSync(): void {
   const { activeConnection } = useConnections();
   const isRestoring = useIsRestoring();
   const { reobserve } = useAuthorityPersistence();
-  // #2319: `null` until the first observation, NOT the status at mount. App
-  // mounts beneath the authority gate, which only verifies after the server
-  // has answered, so the shared connection coordinator is usually already
-  // `connected` here. Seeding the ref with that status made the cold-boot
-  // connect a non-transition: the restored cache — arbitrarily old, e.g. a
-  // pane catalog from before a CLI `station plugin install` — was never
-  // invalidated. `useOutboundQueueFlush` handles the same shape with its own
-  // on-mount pass.
-  const previousStatusRef = useRef<typeof status | null>(null);
-  const previousBootRef = useRef({
-    connectionId: activeConnection?.id,
-    bootId: activeConnection?.lastBootId,
-  });
+  const connected = status === 'connected';
+  const id = activeConnection?.id;
+  const bootId = activeConnection?.lastBootId;
+  // #2319: even an already connected mount must refresh restored data.
+  const last = useRef<{
+    connected: boolean;
+    id: typeof id;
+    bootId: typeof bootId;
+  } | null>(null);
 
   useEffect(() => {
     // Invalidating during the persisted-cache restore reaches an empty cache,
@@ -66,60 +62,37 @@ export function useQueryCacheReconnectSync(): void {
     // restore settles; `isRestoring` is a dependency, so this re-runs then.
     // The ref is not advanced, so a connect seen mid-restore still counts.
     if (isRestoring) return;
-    const previousStatus = previousStatusRef.current;
-    previousStatusRef.current = status;
-    const previousBoot = previousBootRef.current;
-    const currentBoot = {
-      connectionId: activeConnection?.id,
-      bootId: activeConnection?.lastBootId,
-    };
-    previousBootRef.current = currentBoot;
-    const bootChanged =
-      previousBoot.connectionId === currentBoot.connectionId &&
-      !!previousBoot.bootId &&
-      !!currentBoot.bootId &&
-      previousBoot.bootId !== currentBoot.bootId;
-    if (
-      status === 'connected' &&
-      (previousStatus !== 'connected' || bootChanged)
-    ) {
-      void queryClient.invalidateQueries({
-        queryKey: ['scheduler', 'conversation-target-capability'],
-      });
-      // The server answers again (or is a new boot): a live stream still
-      // waiting out a backoff from the outage should not sit it out beside
-      // lists this transition is about to refresh. Not on the first
-      // observation, when no stream can be waiting yet. Imported on demand:
-      // the stream module carries the chat event projections, which stay out
-      // of the first-paint bundle (see `App.tsx`).
-      if (previousStatus !== null) wakeLiveStreams();
+    const previous = last.current;
+    last.current = { connected, id, bootId };
+    if (!connected) return;
+
+    if (previous?.connected) {
+      // Only a known boot change on the same Station signals a restart.
+      if (
+        previous.id !== id ||
+        !previous.bootId ||
+        !bootId ||
+        previous.bootId === bootId
+      )
+        return;
+      // Ordinary reconnects refresh runs with the persisted queries below.
+      void queryClient.invalidateQueries({ queryKey: ['runs'] });
     }
-    if (previousStatus !== 'connected' && status === 'connected') {
+    if (previous) {
+      // Scheduler events missed while offline are not replayed, even if
+      // the new subscription opens without observing a stream failure.
+      void queryClient.invalidateQueries({ queryKey: ['scheduler', 'jobs'] });
+      wakeLiveStreams();
+    }
+    void queryClient.invalidateQueries({
+      queryKey: ['scheduler', 'conversation-target-capability'],
+    });
+    if (!previous?.connected) {
       void invalidatePersistedQueries(queryClient);
-      // archive#3069 — recover queries that FAILED during the outage, whatever
-      // their key. `invalidatePersistedQueries` above only covers
-      // `PERSISTED_QUERY_KEY_PREFIXES`, so every deliberately-unpersisted key
-      // ('orchestration-*', 'attention', 'tasks', 'acp-connections', …) that
-      // errored while the server was unreachable had NO path back to a refetch:
-      //   - `refetchOnMount: false` and `refetchOnWindowFocus: false` (both set
-      //     in `main.tsx`) rule out the two automatic paths a default client has;
-      //   - `retry: 1` is long exhausted by the time the outage ends;
-      //   - react-query's own `refetchOnReconnect` rides `onlineManager`, which
-      //     listens to the window `online` event — and that event NEVER FIRES for
-      //     the outage shape this app actually sees. Measured on-device
-      //     (Pixel, debug build, CDP): dropping and restoring the Tailscale VPN
-      //     leaves `navigator.onLine === true` throughout and emits zero
-      //     online/offline events, because the Wi-Fi link never went down. Only
-      //     the route did.
-      // The user-visible result was a stale error card (Home's "Recent work
-      // unavailable", backed by the unpersisted `orchestration-sessions` key)
-      // that survived reconnection and could only be cleared by restarting the
-      // app — reproduced on-device before this fix.
-      //
-      // Scoped to `status === 'error'` on purpose: this is recovery, not a
-      // blanket refresh. Queries holding good data are left alone (no
-      // thundering herd on every reconnect); only the ones with nothing to show
-      // are re-driven, which is exactly what the outage broke.
+      // archive#3069: when the VPN drops but Wi-Fi stays up, no browser
+      // online event fires. Unpersisted reads such as Home's Recent work
+      // can exhaust their retries. Recover failed reads across all keys
+      // without refetching every successful query.
       void queryClient.refetchQueries({
         predicate: (query) => query.state.status === 'error',
       });
@@ -130,14 +103,7 @@ export function useQueryCacheReconnectSync(): void {
       // Never on mount: the failed read that mounted this tree is current,
       // and re-reading it unmounts the tree behind the access check, which
       // remounts it connected and re-reads again, without end.
-      if (previousStatus !== null) reobserve?.();
+      if (previous) reobserve?.();
     }
-  }, [
-    status,
-    isRestoring,
-    queryClient,
-    reobserve,
-    activeConnection?.id,
-    activeConnection?.lastBootId,
-  ]);
+  }, [connected, isRestoring, queryClient, reobserve, id, bootId]);
 }

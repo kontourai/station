@@ -1,0 +1,7 @@
+{
+  "revision": "19e13efa305f5f3b4dec9ac7717f78b8cba5149b",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"Checked the cited browser test change: its fixture now mounts the connections provider the app always supplies. The prepare, transfer, attach and offer steps it proves are unchanged.","inputs":["docs/design/portable-project-identity.md","src-ui/src/__tests__/project-task-connections.browser.test.tsx"]}
+  ]
+}

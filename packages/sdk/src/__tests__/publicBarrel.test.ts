@@ -222,10 +222,6 @@ const PUBLIC_DOMAIN_EXCLUSIONS: Record<string, string[]> = {
     // root SDK module as a plugin-shared namespace, so re-exporting this
     // hook there defeats the Pane contract's no-default-bundle-cost boundary.
     'useProjectWorkspacePanesQuery',
-    'useProjectWorkspaceFilePreviewQuery',
-    // The File Preview's Changes read lives beside the preview read, at
-    // `@kontourai/station-sdk/workspace-file-preview`, for the same reason.
-    'useProjectWorkspaceFileChangesQuery',
   ],
 };
 
@@ -580,8 +576,9 @@ describe('sdk public barrel re-exports the Workspace Pane contract API (#1369/#1
   });
 
   it('keeps the file-preview transport and hook opt-in through its dedicated SDK subpath', async () => {
-    const [sdk, previewSdk] = await Promise.all([
+    const [sdk, client, previewSdk] = await Promise.all([
       import('../index'),
+      import('../client'),
       import('../workspace-file-preview'),
     ]);
     const packageJson = JSON.parse(fs.readFileSync(SDK_PACKAGE_PATH, 'utf8'));
@@ -601,6 +598,13 @@ describe('sdk public barrel re-exports the Workspace Pane contract API (#1369/#1
     );
     expect(typeof previewSdk.readProjectWorkspaceFileChanges).toBe('function');
     expect(typeof previewSdk.isRepositoryBusyError).toBe('function');
+    // The React-free client publishes the same reads, without the hooks.
+    expect(client).toMatchObject({
+      previewProjectWorkspaceFile: previewSdk.previewProjectWorkspaceFile,
+      readProjectWorkspaceFileChanges:
+        previewSdk.readProjectWorkspaceFileChanges,
+      isRepositoryBusyError: previewSdk.isRepositoryBusyError,
+    });
   });
 
   it('publishes every host-action hook through the documented Pane subpath', async () => {
