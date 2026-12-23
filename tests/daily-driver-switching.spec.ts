@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
@@ -331,6 +331,134 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       MODEL_ALPHA,
       'First reply before the switch.',
     );
+  });
+
+  test.describe('the model a person chose', () => {
+    const OPUS = 'claude-opus-5-6';
+    const SONNET = 'claude-sonnet-5-6';
+    const seed = async (
+      page: Page,
+      claude: Partial<(typeof SHELL_AGENTS)[number]> & {
+        catalogSource?: 'live' | 'none';
+      },
+      chosen: string,
+    ) => {
+      const shell = await seedDailyDriverShell(page, {
+        agents: [
+          { ...SHELL_AGENTS[0]!, defaultModel: SONNET, ...claude },
+          SHELL_AGENTS[1]!,
+        ],
+        conversations: SHELL_CONVERSATIONS,
+      });
+      await seedDailyDriverChats(page, [
+        {
+          conversationId: SWITCH_CONVERSATION,
+          agentSlug: 'claude',
+          connectionId: 'claude',
+          title: 'Model switch chat',
+          model: chosen,
+        },
+      ]);
+      return shell;
+    };
+    const composer = (page: Page) =>
+      page.locator('textarea[placeholder*="Type a message"]');
+
+    async function picture(page: Page, name: string) {
+      const directory = process.env.STATION_UI_EVIDENCE_DIR;
+      if (!directory) return;
+      mkdirSync(directory, { recursive: true });
+      for (const width of [1440, 390])
+        for (const theme of ['dark', 'light'] as const) {
+          await page.setViewportSize({ width, height: width < 769 ? 844 : 900 });
+          await page.emulateMedia({ colorScheme: theme });
+          await expect(composer(page)).toBeInViewport();
+          await page.screenshot({
+            path: join(directory, `${name}-${width}-${theme}.png`),
+            animations: 'disabled',
+          });
+        }
+    }
+
+    test('says once that another model answered', async ({ page }) => {
+      test.setTimeout(120_000);
+      const shell = await seed(
+        page,
+        {
+          models: [
+            { id: SONNET, name: 'Claude Sonnet 5.6' },
+            { id: 'opus', name: 'Claude Opus' },
+          ],
+        },
+        'opus',
+      );
+      await openChat(page, SWITCH_CONVERSATION);
+      await expect(composer(page)).toBeVisible({ timeout: 15_000 });
+      const said = page.locator('.transcript-change__pill');
+      const send = async (turn: number, text: string, by: string) => {
+        await closeRunSetup(page);
+        await composer(page).fill(text);
+        await closeRunSetup(page);
+        await composer(page).press('Enter');
+        await expect
+          .poll(() => shell.executionRequests.length, { timeout: 10_000 })
+          .toBe(turn);
+        await completeDispatchedTurn(page, {
+          threadId: shell.sessionIds(SWITCH_CONVERSATION).at(-1)!,
+          turnId: `dd-answered-${turn}`,
+          provider: 'claude',
+          userText: text,
+          reply: `Answer ${turn}: the tide table lists four high waters.`,
+          metadata: { effectiveModel: 'opus', reportedModel: by },
+        });
+        await expect(
+          transcriptLocator(page).getByText(`Answer ${turn}:`),
+        ).toBeVisible({ timeout: 5_000 });
+        await expectSettled(page);
+        await shell.markCurrentSessionTerminal(SWITCH_CONVERSATION);
+      };
+      await send(1, 'When is high water on Friday?', OPUS);
+      await expect(said).toHaveCount(0);
+      await send(2, 'And on Saturday?', SONNET);
+      await expect(said).toHaveText(['Asked for Opus, Sonnet 5.6 answered']);
+      await send(3, 'And on Sunday?', SONNET);
+      await expect(said).toHaveText(['Asked for Opus, Sonnet 5.6 answered']);
+      await picture(page, 'answered');
+    });
+
+    test('keeps the choice when the engine cannot list its models', async ({
+      page,
+    }) => {
+      const shell = await seed(page, { catalogSource: 'none', models: [] }, OPUS);
+      await openChat(page, SWITCH_CONVERSATION);
+      await expect(
+        page.getByText('Couldn’t check the model list. Your choice is kept.'),
+      ).toBeVisible({ timeout: 15_000 });
+      await picture(page, 'unchecked');
+      await closeRunSetup(page);
+      await composer(page).fill('Which model is this?');
+      await composer(page).press('Enter');
+      await expect.poll(() => shell.executionRequests.length).toBe(1);
+      expect(shell.executionRequests[0]!.target?.model?.override).toBe(OPUS);
+    });
+
+    test('says when the chosen model is gone and what is used instead', async ({
+      page,
+    }) => {
+      await seed(
+        page,
+        { models: [{ id: SONNET, name: 'Claude Sonnet 5.6' }] },
+        'claude-opus-4-1',
+      );
+      await openChat(page, SWITCH_CONVERSATION);
+      const gone = page.getByText(
+        'Opus 4.1 is no longer offered. Your next message uses Sonnet 5.6.',
+      );
+      await expect(gone).toBeVisible({ timeout: 15_000 });
+      await picture(page, 'gone');
+      await page.reload();
+      await expect(gone).toBeVisible({ timeout: 15_000 });
+    });
   });
 
   test.describe('first-use Fork', () => {

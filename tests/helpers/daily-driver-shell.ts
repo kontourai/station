@@ -60,6 +60,8 @@ export interface ShellAgentPath {
   runtimeName: string;
   connectionId: string;
   models: Array<{ id: string; name: string }>;
+  /** `none`: the engine could not list its models. */
+  catalogSource?: 'live' | 'none';
   defaultModel: string;
   executionDefault?: boolean;
 }
@@ -230,7 +232,7 @@ export async function seedDailyDriverShell(
     },
     setup: { state: 'ready', detected: true, configured: true },
     runtimeCatalog: {
-      source: 'live',
+      source: path.catalogSource ?? 'live',
       models: path.models.map((model) => ({
         id: model.id,
         name: model.name,
