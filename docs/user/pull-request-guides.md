@@ -30,8 +30,8 @@ revision before trying again. If Station lost the acknowledgement, use
 **Refresh** and check the discussion or merge status before choosing
 **Review again** to avoid a duplicate.
 
-In Coding, open **Diff → Pull requests**. On GitHub, Station can show the
-last Open list while it asks for a fresh one. The list names the repository and
+In a Project, open **Changes**, then choose **Pull requests**. On GitHub,
+Station can show the last Open list while it asks for a fresh one. The list names the repository and
 shows when the saved rows were read. With the **Pull request workspace**
 preview enabled, use **Load more** to read the next page. A background refresh
 keeps loaded pages for the same repository.
