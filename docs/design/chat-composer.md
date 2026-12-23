@@ -2177,9 +2177,12 @@ simple per-device preference rather than claiming to detect an attached keyboard
   started on another Station takes text only, so Start with files attached
   refuses that and says why. Each composer owns its own dictation: a transcript goes only to
   the composer whose mic started it, and a composer that closes stops its
-  dictation and takes the transcript with it. An unavailable mic stays focusable;
-  tapping or activating it opens its reason, including when the composer cannot
-  accept dictation.
+  dictation and takes the transcript with it. Opening another chat in the same
+  composer does the same. Until someone has chosen who hears them, or when the
+  chosen service cannot be used, the mic opens **Set up dictation**, which
+  names the recipient and records only after **Record**. A mic that setup
+  cannot help stays focusable; tapping or activating it opens its reason,
+  including when the composer cannot accept dictation.
   With the Station Voice preview, Talk in an existing writable host chat
   sends a separate speech turn through the same composer controller and
   binds playback to the accepted provider turn. A draft does not block it:
@@ -2190,7 +2193,8 @@ simple per-device preference rather than claiming to detect an attached keyboard
   queued message has no turn of its own to read a reply from.
   A phone composer folds Talk behind the mic: the mic opens a Voice menu
   whose rows name and describe Dictate and Talk with the agent, and a
-  capture in progress keeps the one-tap stop. A row that cannot run says
+  capture in progress keeps the one-tap stop in the same place, with
+  **Discard recording** beside it. Typing does not hide either. A row that cannot run says
   why; when neither can, the mic is unavailable and gives the one reason.
   Wider composers keep Talk, a speech bubble with sound waves, beside a mic
   that only dictates. A recording

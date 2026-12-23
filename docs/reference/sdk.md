@@ -336,7 +336,8 @@ The React-free `@kontourai/station-sdk/client` exports
 `downloadMediaTools(apiBase, { consent: true, components? }, options?)` and
 `transcribeAudio(apiBase, blob, options?)`. The first two accept ordinary
 `ClientRequestOptions`. The upload uses the host credential resolver and
-accepts `signal`, `headers` and `timeoutMs`; it defaults to 16 minutes and
+accepts `signal`, `headers`, `timeoutMs` and `requestScope`, which refuses
+the upload once that Station authority is replaced. It defaults to 16 minutes and
 refuses empty or over-32-MiB Blobs. Results use `MediaToolsStatus` and
 `LocalTranscriptionResult`. A caller must distinguish `unavailable`, `failed`
 and `transcribed` before reading segments. Queue overflow throws `StationHttpError`
@@ -5356,10 +5357,10 @@ arbitrary ID is not evidence of plugin ownership.
 ## Voice
 
 Registries and interfaces for client-side STT/TTS provider objects. Registration
-is explicit; Station's built-in provider module calls it during import and
-`VoiceProviderContext` subscribes to registry changes. Registering a browser
-object is not server-side provider registration, credential configuration or
-proof that microphone/playback works.
+is explicit. Station loads its voice runtime after the first view; that runtime
+registers the built-in providers and passes registry changes to
+`VoiceProviderContext`. Registering a browser object is not server-side provider
+registration, credential configuration or proof that microphone/playback works.
 
 ### `voiceRegistry`
 
@@ -5829,9 +5830,17 @@ The [attention API](session-api.md#review-work-in-the-attention-inbox) owns
 validation and versioning: attention snoozes must end strictly in the future
 and within 30 days, and a newer source version resurfaces immediately. Pending
 counts exclude both acknowledged and actively snoozed items while retaining
-them in the projection's `items`. The stored-notification route keeps its
-existing validation and delivery behavior; the new SDK helper does not change
-it.
+them in the projection's `items`.
+
+Snoozing a stored notification changes its delivery time for everyone who
+can read that record. Send a future UTC timestamp with milliseconds, as
+returned by `Date.toISOString()`. The [route](../../src-server/routes/operations/notifications.ts)
+returns 400 for an invalid or elapsed time, 404 for a missing or unreadable
+record and 403 for a Project member trying to postpone a live approval.
+The [service](../../src-server/services/notifications/notification-service.ts)
+reschedules only pending or delivered records. A settled notification or
+one with an action in progress returns 409. Refresh the Inbox before
+choosing another action.
 
 Source: [attention domain](../../packages/sdk/src/query-domains/attention.ts),
 [notification domain](../../packages/sdk/src/query-domains/notifications.ts).

@@ -43,6 +43,11 @@ start a new run instead: push, turn auto-merge off and on, or let the merge queu
 build a new group. A provider that runs out of paid or free minutes may fail jobs
 instead of passing them to GitHub, so switch back before that happens.
 
+A provider's image is not GitHub's. A job must install what it uses, such as a
+default Rust toolchain. Depot's machines also carry an AWS identity, so the
+browser suites start Station with `AWS_EC2_METADATA_DISABLED=true`; otherwise
+Bedrock finds that identity and is refused.
+
 These jobs name a GitHub-hosted image directly and ignore the switch:
 
 - Jobs that publish to npm. npm trusted publishing does not accept runners
