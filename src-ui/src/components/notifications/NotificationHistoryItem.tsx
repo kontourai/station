@@ -1,20 +1,12 @@
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   type Notification,
-  notificationSessionHref,
-  publishedNotificationActions,
   TURN_COMPLETION_NOTIFICATION_SOURCE,
 } from '@kontourai/station-contracts/notification';
-import { useNotificationActionMutation } from '@kontourai/station-sdk';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import type { ReactNode } from 'react';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
-import {
-  activateNotification,
-  agentAttributionLabel,
-  notificationOpenTarget,
-} from '../../lib/notification-activation';
-import { notificationOpenTarget as parseOpenTarget } from '../../lib/notificationStationOpen';
+import { agentAttributionLabel } from '../../lib/notification-activation';
 import {
   isPlainLeftClick,
   navigateToAttentionTarget,
@@ -33,6 +25,7 @@ import { NoticeAction } from './NoticeAction';
 import { useNotificationMuteActions } from './NotificationEnvelopeControls';
 import { NotificationHistoryRow } from './NotificationHistoryRow';
 import type { RowMenuItem } from './RowMenu';
+import { useNotificationOpen } from './useNotificationOpen';
 
 type Scope = NonNullable<AttentionInboxController['authority']>;
 
@@ -81,25 +74,8 @@ export function NotificationHistoryItem({
   context: readonly InboxContextPart[];
   deliveryFlag?: ReactNode;
 }) {
-  const action = useNotificationActionMutation();
   const envelope = readNotificationEnvelope(notification);
   const mute = useNotificationMuteActions(envelope, authority);
-  const target = envelope && notificationOpenTarget(envelope);
-  const threadId =
-    notification.metadata?.sessionId ?? notification.metadata?.threadId;
-  const rawLink = notification.metadata?.link;
-  const link =
-    typeof rawLink === 'string' && parseOpenTarget(rawLink)
-      ? rawLink
-      : undefined;
-  const declaredAction = publishedNotificationActions(notification)[0];
-  const scheduler =
-    notification.source === 'scheduler' &&
-    ['job-failure', 'external-monitor', 'scheduler-unhealthy'].includes(
-      notification.category,
-    ) &&
-    declaredAction?.id === 'view-scheduler';
-  const blocking = notification.source === 'approval-inbox';
   const sessionTitle = notificationSessionTitle(notification);
   const title = sessionTitle ?? notification.title;
   const body = sessionTitle ? undefined : notificationBody(notification);
@@ -109,99 +85,40 @@ export function NotificationHistoryItem({
     notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE;
   const showProviderRecovery =
     providerRefusal && !!body && envelope?.audience.kind === 'session-readers';
-  const execute = () => {
-    if (
-      !declaredAction ||
-      blocking ||
-      !authority.isCurrent() ||
-      action.isPending
-    )
-      return;
-    action.mutate(
-      {
-        id: notification.id,
-        actionId: declaredAction.id,
-        requestScope: authority,
-      },
-      {
-        onSuccess: () => {
-          if (!scheduler || !authority.isCurrent()) return;
-          navigateToAttentionTarget('/automations');
-          onOpen?.();
-        },
-      },
-    );
-  };
+  const { href, open, label, pending, error } = useNotificationOpen(
+    notification,
+    authority,
+    onOpen,
+  );
+  const openLabel =
+    label === 'Open chat' && envelope && context.some((part) => part.remote)
+      ? 'Open task'
+      : label;
   let next: ReactNode;
-  if (scheduler) {
-    next =
-      notification.status !== 'pending' &&
-      notification.status !== 'delivered' ? (
-        <UpdateLink
-          href="/automations"
-          label="View automations"
-          authority={authority}
-          onOpen={onOpen}
-        />
-      ) : (
-        <NoticeAction
-          className="notification-history__action"
-          onClick={execute}
-          disabled={action.isPending}
-        >
-          View automations
-        </NoticeAction>
-      );
-  } else if (target) {
-    const query = new URLSearchParams(target.params).toString();
+  if (href)
     next = (
       <a
         className="notification-history__action"
-        href={query ? `${target.path}?${query}` : target.path}
+        href={href}
         onClick={(event) => {
           if (!isPlainLeftClick(event)) return;
           event.preventDefault();
-          if (!authority.isCurrent()) return;
-          void activateNotification(notification, undefined, authority);
-          onOpen?.();
+          open?.();
         }}
       >
-        {target.params?.session && context.some((part) => part.remote)
-          ? 'Open task'
-          : target.params?.chat || target.params?.session
-            ? 'Open chat'
-            : 'Open'}
+        {openLabel}
       </a>
     );
-  } else if (typeof threadId === 'string' && threadId) {
-    next = (
-      <UpdateLink
-        href={notificationSessionHref({ sessionId: threadId })}
-        label="Open chat"
-        authority={authority}
-        onOpen={onOpen}
-      />
-    );
-  } else if (declaredAction && !blocking) {
+  else if (open)
     next = (
       <NoticeAction
         className="notification-history__action"
-        onClick={execute}
-        disabled={action.isPending}
+        onClick={open}
+        disabled={pending}
       >
-        {declaredAction.label}
+        {openLabel}
       </NoticeAction>
     );
-  } else if (link) {
-    next = (
-      <UpdateLink
-        href={link}
-        label="Open"
-        authority={authority}
-        onOpen={onOpen}
-      />
-    );
-  }
   return (
     <NotificationHistoryRow
       items={[...menuItems, ...mute.items]}
@@ -244,7 +161,7 @@ export function NotificationHistoryItem({
       <InboxContextLine parts={context} compact />
       {deliveryFlag}
       {mute.status && <span role="status">{mute.status}</span>}
-      {action.error && <DecisionError error={action.error} />}
+      {error ? <DecisionError error={error} /> : null}
     </NotificationHistoryRow>
   );
 }

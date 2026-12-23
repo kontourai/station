@@ -1,0 +1,122 @@
+/* Every row of the Inbox and Home starts its title on one edge: the mark's
+   column stays, whether it holds an icon, a dot or nothing. */
+.need-row__mark {
+  display: grid;
+  flex: 0 0 var(--need-row-mark, 28px);
+  place-items: center;
+}
+
+.need-row__mark[data-unread]::before {
+  width: var(--k-space-2);
+  height: var(--k-space-2);
+  border-radius: 50%;
+  background: var(--k-brand);
+  content: "";
+}
+
+.need-row__text {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.need-row__title,
+.need-row__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.need-row__title {
+  color: var(--k-text);
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+
+.need-row__detail,
+.need-row__time {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.need-row__time {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.finished-row {
+  position: relative;
+}
+
+.finished-row + .finished-row {
+  border-top: 1px solid var(--k-line);
+}
+
+.finished-row__open {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 50px;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-3);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+:is(a, button).finished-row__open {
+  cursor: pointer;
+}
+
+:is(a, button).finished-row__open:hover {
+  background: var(--k-panel-raised);
+}
+
+.finished-row__open:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
+.finished-row[data-selected] > .finished-row__open {
+  background: var(--k-active-soft);
+}
+
+/* The menu stands where the time is, so showing it moves nothing. */
+.finished-row__menu {
+  position: absolute;
+  top: 0;
+  right: var(--k-space-3);
+  display: flex;
+  height: 50px;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .finished-row:hover > .finished-row__menu {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .finished-row:has(.finished-row__menu):hover .need-row__time {
+    visibility: hidden;
+  }
+}
+
+.finished-row__menu:is(:focus-within, :has([aria-expanded="true"])) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.finished-row:has(
+    .finished-row__menu:is(:focus-within, :has([aria-expanded="true"]))
+  )
+  .need-row__time {
+  visibility: hidden;
+}

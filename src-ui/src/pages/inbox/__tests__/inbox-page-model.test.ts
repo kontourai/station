@@ -1,0 +1,124 @@
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
+import type { Notification } from '@kontourai/station-contracts/notification';
+import { expect, test } from 'vitest';
+import { inboxLists, linkedRequest } from '../inbox-page-model';
+import { inboxColumns } from '../useInboxColumns';
+
+const at = (minute: number) =>
+  `2026-12-23T10:${String(minute).padStart(2, '0')}:00.000Z`;
+
+const approval = (id: string, extra: Partial<AttentionItem> = {}) =>
+  ({
+    id: `approval:${id}`,
+    kind: 'approval',
+    title: 'Run a command',
+    createdAt: at(1),
+    updatedAt: at(1),
+    source: { notificationId: id, notificationSource: 'approval-inbox' },
+    actions: [],
+    ...extra,
+  }) as AttentionItem;
+
+const failedChat = {
+  id: 'session-failed:t1',
+  kind: 'session-failed',
+  title: 'Compare the drafts',
+  createdAt: at(2),
+  updatedAt: at(2),
+  source: { threadId: 't1' },
+  openHref: '/?chat=t1',
+} as AttentionItem;
+
+const update = (
+  id: string,
+  category: string,
+  extra: Partial<Notification> = {},
+): Notification => ({
+  id,
+  source: 'turn-completion',
+  category,
+  title: id,
+  priority: 'normal',
+  status: 'delivered',
+  createdAt: at(3),
+  updatedAt: at(3),
+  ...extra,
+});
+
+const needs = (lists: ReturnType<typeof inboxLists>) =>
+  lists.needsYou.map(({ item }) =>
+    item.kind === 'request' ? item.item.id : item.update.id,
+  );
+
+test('requests lead, then what failed; finished work is apart', () => {
+  const lists = inboxLists(
+    [failedChat, approval('a1')],
+    [
+      update('done', 'turn-completed'),
+      update('job', 'job-failure', { source: 'scheduler' }),
+      update('stopped', 'turn-stopped'),
+    ],
+    false,
+  );
+  expect(needs(lists)).toEqual(['approval:a1', 'session-failed:t1', 'job']);
+  expect(lists.finished.map(({ item }) => item.id)).toEqual([
+    'done',
+    'stopped',
+  ]);
+});
+
+test('a failed chat is listed once, not again for its stored update', () => {
+  const lists = inboxLists(
+    [failedChat],
+    [update('copy', 'turn-failed', { metadata: { threadId: 't1' } })],
+    false,
+  );
+  expect(needs(lists)).toEqual(['session-failed:t1']);
+  expect(lists.finished).toEqual([]);
+});
+
+test('snoozed entries leave both lists and stay findable', () => {
+  const later = '2099-01-01T00:00:00.000Z';
+  const lists = inboxLists(
+    [approval('a1', { snoozedUntil: later }), approval('a2')],
+    [
+      update('sleeping', 'turn-completed', {
+        status: 'pending',
+        scheduledAt: later,
+      }),
+    ],
+    true,
+  );
+  expect(needs(lists)).toEqual(['approval:a2']);
+  expect(lists.finished).toEqual([]);
+  expect(lists.snoozedItems.map(({ id }) => id)).toEqual(['approval:a1']);
+  expect(lists.snoozedNotifications.map(({ id }) => id)).toEqual(['sleeping']);
+});
+
+test('an exact link finds its request, or says which kind is gone', () => {
+  const items = [approval('a1')];
+  const link = (query: string) =>
+    linkedRequest(items, new URLSearchParams(query));
+  expect(link('approval=a1').item?.id).toBe('approval:a1');
+  expect(link('approval=gone')).toMatchObject({
+    named: true,
+    item: undefined,
+    missing: 'That approval request is no longer available.',
+  });
+  expect(link('pairing=gone').missing).toMatch(/pairing request/);
+  // Another Station resolves its own links.
+  expect(link('approval=a1&station=other')).toEqual({ named: false });
+  expect(link('')).toEqual({ named: false });
+});
+
+test.each([
+  [390, 1],
+  [859, 1],
+  [860, 2],
+  [1224, 2],
+  [1699, 2],
+  [1700, 3],
+  [1984, 3],
+])('a page %i px wide shows %i columns', (width, columns) => {
+  expect(inboxColumns(width)).toBe(columns);
+});

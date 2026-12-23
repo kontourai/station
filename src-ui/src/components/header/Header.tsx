@@ -125,7 +125,7 @@ export function Header({
           aria-hidden="true"
           onClick={goHome}
         >
-          {productName}
+          {isMobile && breadcrumb?.namesPage ? breadcrumb.section : productName}
         </span>
       </div>
 

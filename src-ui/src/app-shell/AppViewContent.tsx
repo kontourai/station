@@ -100,8 +100,8 @@ const AppearancePage = lazy(() =>
   })),
 );
 const NotificationsPage = lazy(() =>
-  import('../pages/NotificationsPage').then((module) => ({
-    default: module.NotificationsPage,
+  import('../pages/inbox/InboxPage').then((module) => ({
+    default: module.InboxPage,
   })),
 );
 const SkillsPage = lazy(() =>

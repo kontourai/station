@@ -1,0 +1,109 @@
+/* One gutter for headings and cards; every row inside a card adds the same
+   padding, so titles share an edge from section to section. */
+.inbox-page {
+  --inbox-gutter: var(--k-space-4);
+  display: grid;
+  box-sizing: border-box;
+  min-height: 0;
+  flex: 1 1 auto;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 var(--inbox-gutter) var(--k-space-5);
+  overflow-y: auto;
+}
+
+.inbox-page__column {
+  min-width: 0;
+}
+
+/* Side by side, each column scrolls on its own down to the page's end. */
+.inbox-page:is([data-columns="2"], [data-columns="3"]) {
+  --inbox-gutter: var(--k-space-5);
+  align-content: stretch;
+  gap: var(--k-space-5);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding-block-end: 0;
+  overflow: hidden;
+}
+
+.inbox-page:is([data-columns="2"], [data-columns="3"]) > .inbox-page__column {
+  padding-block-end: var(--k-space-5);
+  overflow-y: auto;
+}
+
+.inbox-page__section + .inbox-page__section,
+.inbox-page[data-columns="1"] > .inbox-page__column + .inbox-page__column {
+  margin-block-start: var(--k-space-4);
+}
+
+.inbox-page__heading {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.inbox-page__heading h2 {
+  margin: 0;
+  color: var(--k-text);
+  font-size: var(--k-text-lg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.inbox-page__heading h2 span {
+  color: var(--k-text-muted);
+  font-weight: 500;
+}
+
+.inbox-page__actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin-inline-start: auto;
+}
+
+.inbox-page__card {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+  list-style: none;
+}
+
+.inbox-page__card--needs {
+  border-color: color-mix(in srgb, var(--k-caution) 40%, var(--k-line));
+}
+
+.inbox-page__card--needs > * {
+  border: none;
+  border-radius: 0;
+}
+
+.inbox-page__card--needs > * + * {
+  border-top: 1px solid var(--k-line);
+}
+
+.inbox-page__calm {
+  display: flex;
+  min-height: 68px;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3);
+}
+
+.inbox-page__calm > .need-row__mark {
+  color: var(--k-positive);
+}
+
+.inbox-page__empty,
+.inbox-page__missing {
+  margin: 0 0 var(--k-space-3);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}

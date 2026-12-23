@@ -39,6 +39,12 @@ export interface PageFrameSpec extends PageHeaderContent {
   width?: 'full' | 'narrow';
   body?: 'flow' | 'fill';
   flush?: boolean;
+  /**
+   * The top bar already names this page, so the frame draws no header: the
+   * title stays as the page's heading for assistive tech only, and the body
+   * starts right under the bar. Such a page places its own actions.
+   */
+  titleInBar?: boolean;
   /** Extra class on the frame root, for a route that still needs a hook. */
   className?: string;
 }
@@ -151,14 +157,17 @@ function FramedPage({
         className={className}
         inert={mobileDetailSheetCount > 0 || undefined}
       >
-        <div className="page-frame__header">
-          <div className="page__header">
-            <div className="page__header-text">
-              {eyebrow ? <div className="page__label">{eyebrow}</div> : null}
-              <h1 className="page__title">{title}</h1>
-              {subtitle ? <p className="page__subtitle">{subtitle}</p> : null}
-            </div>
-            {/*
+        {spec.titleInBar ? (
+          <h1 className="sr-only">{title}</h1>
+        ) : (
+          <div className="page-frame__header">
+            <div className="page__header">
+              <div className="page__header-text">
+                {eyebrow ? <div className="page__label">{eyebrow}</div> : null}
+                <h1 className="page__title">{title}</h1>
+                {subtitle ? <p className="page__subtitle">{subtitle}</p> : null}
+              </div>
+              {/*
               Keyed by the route, so the cell itself leaves with the route
               whose actions were portaled into it.
 
@@ -172,13 +181,14 @@ function FramedPage({
               "Review" beside the Plugins page's Browse Registry and
               + Install Plugin.
             */}
-            <div
-              key={routeIdentity}
-              className="page__actions"
-              ref={setActionsNode}
-            />
+              <div
+                key={routeIdentity}
+                className="page__actions"
+                ref={setActionsNode}
+              />
+            </div>
           </div>
-        </div>
+        )}
         <div className="page-frame__body">{children}</div>
       </div>
       <div
