@@ -1,8 +1,20 @@
 import { hasTauriRuntime, nativePlatformPromise } from './index';
 
-/** The host refused before any decision could take effect. */
+/** Host codes that prove no decision took effect. Any other needs a recheck. */
+const NOT_DECIDED_CODES = [
+  'consent_review_in_progress',
+  'consent_review_unreachable',
+  'consent_broker_refused',
+  'requester_session_missing',
+  'no_active_profile',
+  'credential_not_observed',
+  'credential_missing',
+  'credential_store_unreadable',
+  'request_binding_stale',
+] as const;
+
 export interface ReviewNotDecided {
-  code?: string;
+  code: (typeof NOT_DECIDED_CODES)[number] | 'unsupported';
   message: string;
 }
 
@@ -31,11 +43,11 @@ export function prepareAccountSharingConsentReview(): RequesterReviewSurface | n
           'requester-session',
         );
         if (result.status === 'ok') return result.value.status;
-        if (result.status === 'unsupported') return { message: result.reason };
-        // An uncoded failure is not proof that nothing was decided.
-        if (!result.code || result.code === 'consent_decision_uncertain')
-          throw new Error(result.message);
-        return { code: result.code, message: result.message };
+        if (result.status === 'unsupported')
+          return { code: 'unsupported', message: result.reason };
+        const code = NOT_DECIDED_CODES.find((known) => known === result.code);
+        if (!code) throw new Error(result.message);
+        return { code, message: result.message };
       },
       close() {},
     };

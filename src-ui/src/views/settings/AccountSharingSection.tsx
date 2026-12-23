@@ -105,7 +105,19 @@ function reviewNotDecidedMessage(
   apiBase: string,
   reviewUrl: string,
 ) {
-  if (refusal.code !== 'requester_session_missing') return refusal.message;
+  switch (refusal.code) {
+    case 'consent_review_unreachable':
+    case 'consent_broker_refused':
+      return refusal.message;
+    case 'consent_review_in_progress':
+      return 'Another approval is open. Finish it first.';
+    case 'unsupported':
+      return 'Update this app, then review the change again.';
+    case 'requester_session_missing':
+      break;
+    default:
+      return 'Reconnect this app to Station, then review the change again.';
+  }
   // The app holds a review session only for the host it is connected to.
   const review = new URL(reviewUrl);
   return review.hostname !== new URL(apiBase).hostname &&
@@ -340,14 +352,17 @@ function SharingControls({
       if (typeof status === 'object') {
         setConfirmation(undefined);
         setRestarting(undefined);
-        setDraft(confirmation.choice);
-        setError(
-          reviewNotDecidedMessage(
-            status,
-            authority.apiBase,
-            confirmation.reviewUrl,
-          ),
-        );
+        const active = observedActiveChoice.current;
+        if (!active || !sameChoice(active, confirmation.choice)) {
+          setDraft(confirmation.choice);
+          setError(
+            reviewNotDecidedMessage(
+              status,
+              authority.apiBase,
+              confirmation.reviewUrl,
+            ),
+          );
+        }
         await client.invalidateQueries({ queryKey: key });
       } else if (status !== undefined) {
         setConfirmation(undefined);
@@ -387,7 +402,10 @@ function SharingControls({
   const title = sharingRow.title;
   if (query.isPending)
     return <SkeletonBlock label="Loading sign-in setup" count={2} />;
-  if (query.isError && !restarting) {
+  // Keep the draft and its reason on screen while Station cannot be reached.
+  const unreachable =
+    query.isError && !(query.error instanceof StationHttpError);
+  if (query.isError && !restarting && !(view && error && unreachable)) {
     const status =
       query.error instanceof StationHttpError ? query.error.status : undefined;
     const code =

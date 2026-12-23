@@ -5766,21 +5766,48 @@ fn consent_broker_error(body: &str, fallback: &str) -> NativeCommandError {
     NativeCommandError::new("consent_broker_refused", detail)
 }
 
-/// The one consent failure after which the approval may still have committed.
-/// Every other code from this command means nothing was decided.
+fn consent_requester_session_missing() -> NativeCommandError {
+    NativeCommandError::new(
+        "requester_session_missing",
+        "Request this approval again from the connected person; no requester session is available.",
+    )
+}
+
+/// Station forgets pending approvals when it restarts. Its text for a session
+/// it does not know addresses operators, so a requester gets its own code.
+fn consent_refusal(
+    status: u16,
+    body: &str,
+    requester_only: bool,
+    fallback: &str,
+) -> NativeCommandError {
+    if requester_only && matches!(status, 403 | 404) {
+        consent_requester_session_missing()
+    } else {
+        consent_broker_error(body, fallback)
+    }
+}
+
+/// The approval may still have committed. Callers must also treat a code they
+/// do not know this way.
 fn consent_decision_uncertain(detail: impl Into<String>) -> NativeCommandError {
     NativeCommandError::new("consent_decision_uncertain", detail)
 }
 
 /// Only Station's own refusal settles a sent decision. A gateway error while
 /// Station restarts says nothing about whether the approval was committed.
-fn consent_decision_error(status: u16, body: &str) -> NativeCommandError {
+fn consent_decision_error(status: u16, body: &str, requester_only: bool) -> NativeCommandError {
     let refused = (400..500).contains(&status)
         && serde_json::from_str::<serde_json::Value>(body).is_ok_and(|value| {
             value.get("success") == Some(&serde_json::Value::Bool(false))
                 && value.get("error").is_some_and(|error| error.is_string())
         });
-    let error = consent_broker_error(body, "the approval could not be decided");
+    let error = consent_refusal(
+        status,
+        body,
+        requester_only,
+        "the approval could not be decided",
+    );
     if refused {
         error
     } else {
@@ -5868,9 +5895,11 @@ fn station_native_consent_review_blocking(
             .ok_or_else(|| "Station has no active profile".to_string())?
             .binding_id
             .clone();
-        let index = state.requester_consents.iter().position(|entry|
-            entry.request_id == request_id && entry.is_current(&origin, &binding))
-            .ok_or_else(|| NativeCommandError::new("requester_session_missing", "Request this approval again from the connected person; no requester session is available."))?;
+        let index = state
+            .requester_consents
+            .iter()
+            .position(|entry| entry.request_id == request_id && entry.is_current(&origin, &binding))
+            .ok_or_else(consent_requester_session_missing)?;
         Some(state.requester_consents.remove(index))
     } else {
         None
@@ -5926,9 +5955,7 @@ fn station_native_consent_review_blocking(
             &reference,
         )?;
         if !requester.is_current(&origin, &requester.binding_id) {
-            return Err("The requester session expired before review"
-                .to_string()
-                .into());
+            return Err(consent_requester_session_missing());
         }
     }
     let review_url =
@@ -5939,10 +5966,13 @@ fn station_native_consent_review_blocking(
         &credential,
         None,
         requester.as_ref().map(|entry| entry.secret.as_str()),
-    )?;
+    )
+    .map_err(|error| NativeCommandError::new("consent_review_unreachable", error.message))?;
     if status != 200 {
-        return Err(consent_broker_error(
+        return Err(consent_refusal(
+            status,
             &body,
+            requester_only,
             "the approval could not be reviewed",
         ));
     }
@@ -5983,9 +6013,7 @@ fn station_native_consent_review_blocking(
             &reference,
         )?;
         if !requester.is_current(&origin, &requester.binding_id) {
-            return Err("The requester session expired while being reviewed"
-                .to_string()
-                .into());
+            return Err(consent_requester_session_missing());
         }
     }
     let decide_url =
@@ -6006,7 +6034,7 @@ fn station_native_consent_review_blocking(
     )
     .map_err(|error| consent_decision_uncertain(error.message))?;
     if status != 200 {
-        return Err(consent_decision_error(status, &body));
+        return Err(consent_decision_error(status, &body, requester_only));
     }
     let decided = serde_json::from_str::<ConsentNativeDecideEnvelope>(&body)
         .map_err(|_| consent_decision_uncertain("unexpected consent decision response"))?
@@ -20371,9 +20399,34 @@ mod tests {
     static CONSENT_LEASE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
+    fn a_requester_is_not_shown_operator_instructions_for_a_forgotten_approval() {
+        let body = r#"{"success":false,"error":"Only the Station desktop app can do this."}"#;
+        for status in [403, 404] {
+            assert_eq!(
+                consent_refusal(status, body, true, "fallback").code,
+                "requester_session_missing"
+            );
+            assert_eq!(
+                consent_decision_error(status, body, true).code,
+                "requester_session_missing"
+            );
+        }
+        let operator = consent_refusal(403, body, false, "fallback");
+        assert_eq!(operator.code, "consent_broker_refused");
+        assert_eq!(
+            operator.message,
+            "Only the Station desktop app can do this."
+        );
+        assert_eq!(
+            consent_refusal(409, body, true, "fallback").code,
+            "consent_broker_refused"
+        );
+    }
+
+    #[test]
     fn only_a_station_refusal_settles_a_sent_consent_decision() {
         let refusal = r#"{"success":false,"error":"The subject changed."}"#;
-        let settled = consent_decision_error(409, refusal);
+        let settled = consent_decision_error(409, refusal, true);
         assert_eq!(settled.code, "consent_broker_refused");
         assert_eq!(settled.message, "The subject changed.");
         for (status, body) in [
@@ -20384,7 +20437,7 @@ mod tests {
             (204, ""),
         ] {
             assert_eq!(
-                consent_decision_error(status, body).code,
+                consent_decision_error(status, body, true).code,
                 "consent_decision_uncertain",
                 "{status} {body}"
             );

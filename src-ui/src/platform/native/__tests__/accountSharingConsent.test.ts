@@ -86,7 +86,10 @@ test.each([
     { status: 'error', code: 'requester_session_missing', message: 'gone' },
     { code: 'requester_session_missing', message: 'gone' },
   ],
-  [{ status: 'unsupported', reason: 'no broker' }, { message: 'no broker' }],
+  [
+    { status: 'unsupported', reason: 'no broker' },
+    { code: 'unsupported', message: 'no broker' },
+  ],
 ])(
   'returns a refusal that preceded any decision: %o',
   async (result, refusal) => {
@@ -104,6 +107,9 @@ test.each([
 test.each([
   { status: 'error', code: 'consent_decision_uncertain', message: 'timed out' },
   { status: 'error', message: 'timed out' },
+  // What the host sends if a decision failure loses its own code.
+  { status: 'error', code: 'internal', message: 'timed out' },
+  { status: 'error', code: 'code_from_a_newer_host', message: 'timed out' },
 ])('rejects when a decision may have been sent: %o', async (result) => {
   host.native = true;
   host.adapter.reviewConsentNatively.mockResolvedValueOnce(result);

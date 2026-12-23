@@ -493,12 +493,21 @@ function confirmationReply(
 test.each([
   [
     'another open approval',
-    {
-      code: 'consent_review_in_progress',
-      message: 'Finish the other approval.',
-    },
+    { code: 'consent_review_in_progress', message: 'host copy' },
     undefined,
-    'Finish the other approval.',
+    'Another approval is open. Finish it first.',
+  ],
+  [
+    'Station refused it',
+    { code: 'consent_broker_refused', message: 'The subject changed.' },
+    undefined,
+    'The subject changed.',
+  ],
+  [
+    'the app lost its credential',
+    { code: 'credential_missing', message: 'credential_missing' },
+    undefined,
+    'Reconnect this app to Station, then review the change again.',
   ],
   [
     'an approval origin on another host',
@@ -538,6 +547,68 @@ test.each([
     ).toHaveProperty('disabled', false);
   },
 );
+
+test('keeps the reason and draft on screen while Station cannot be reached', async () => {
+  vi.useFakeTimers();
+  review.mode.mockReturnValue('native');
+  let offline = false;
+  review.show.mockImplementation(async () => {
+    offline = true;
+    return {
+      code: 'consent_review_unreachable',
+      message: 'Station is unreachable on the current network.',
+    };
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (offline) throw new TypeError('Failed to fetch');
+      return init?.method === 'PUT' ? confirmationReply() : reply(off);
+    }),
+  );
+  mount();
+  await beginNativeReview();
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Station is unreachable on the current network.',
+  );
+  expect(screen.queryByText('Project sharing unavailable')).toBeNull();
+  expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Review change' })).toHaveProperty(
+    'disabled',
+    false,
+  );
+});
+
+test('a refusal that arrives after the change is active raises no alert', async () => {
+  vi.useFakeTimers();
+  review.mode.mockReturnValue('native');
+  let current = off;
+  let refuse: (value: { code: string; message: string }) => void = () => {};
+  review.show.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        refuse = resolve;
+      }),
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'PUT' ? confirmationReply() : reply(current),
+    ),
+  );
+  mount();
+  await beginNativeReview();
+  current = on;
+  await act(() => vi.advanceTimersByTimeAsync(1_500));
+  await act(async () =>
+    refuse({ code: 'consent_broker_refused', message: 'Already decided.' }),
+  );
+  await act(() => vi.advanceTimersByTimeAsync(1_500));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText('On')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
+});
 
 test('reconciles a lost native decision reply with late success without resubmission', async () => {
   vi.useFakeTimers();
