@@ -7,8 +7,9 @@ import { isAbsolute, join } from 'node:path';
  *
  * `fallow audit` attributes findings to a changeset by materialising a full
  * checkout of the base commit (~380 MB for this repository) in the process
- * temp directory, as `fallow-audit-base-cache-<hash>-root-<hash>` plus
- * `.last-used`, `.lock` and `.sha` files, and never removes it. Every lane's
+ * temp directory, under `fallow-audit-snapshots-<uid>` (before 3.58,
+ * `fallow-audit-base-cache-<hash>-root-<hash>` plus `.last-used`, `.lock` and
+ * `.sha` files), and never removes it. Every lane's
  * merge-base differs, so the system temp directory filled a 926 GB disk
  * (648 checkouts, ~43 GB, in a day).
  *

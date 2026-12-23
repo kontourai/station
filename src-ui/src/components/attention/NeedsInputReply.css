@@ -3,7 +3,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.input-reply .chat-input {
+.input-reply > .chat-input {
   justify-self: stretch;
   max-height: none;
   overflow: visible;
@@ -18,7 +18,19 @@
   box-sizing: border-box;
 }
 
-.input-reply > .chat-input {
-  max-height: none;
-  overflow: visible;
+/* Inside an Inbox row the phone controls need their own line, even before
+   the first attachment or character makes the composer grow. */
+.input-reply .chat-input[data-phone-compact] .chat-input__capsule {
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: var(--k-space-1);
+  margin-inline: 0;
+}
+
+.input-reply .chat-input[data-phone-compact] .chat-input__textarea-wrapper {
+  grid-column: 1 / -1;
+  order: -1;
+}
+
+.input-reply .chat-input[data-phone-compact] .chat-controls-row {
+  justify-content: flex-end;
 }

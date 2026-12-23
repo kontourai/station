@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../api', () => ({
   _getApiBase: vi.fn().mockResolvedValue('http://example.test'),
@@ -13,6 +13,25 @@ describe('gate re-evaluation / exception acceptance (attention inbox gate items)
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal('fetch', vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('never confirms a gate decision from a refused or incomplete response', async () => {
+    const gate = { projectSlug: 'dev', runId: 'run-3', gate: 'verify' };
+    const decide = () =>
+      acceptFlowException({ ...gate, reason: 'reviewed', authority: 'owner' });
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        Response.json({ success: true, data: {} }, { status: 403 }),
+      )
+      .mockResolvedValueOnce(Response.json({ success: true }))
+      .mockResolvedValueOnce(new Response('Offline', { status: 503 }));
+    await expect(decide()).rejects.toMatchObject({ status: 403 });
+    await expect(decide()).rejects.toMatchObject({ status: 200 });
+    await expect(evaluateFlowGate(gate)).rejects.toMatchObject({ status: 503 });
   });
 
   it('posts a re-evaluate request to the run evaluate endpoint for the gate', async () => {

@@ -178,11 +178,7 @@ export interface FlowRunConsoleVM {
 async function fetchFlowJson<T>(path: string, label: string): Promise<T> {
   const apiBase = await _getApiBase();
   const response = await authenticatedFetch(`${apiBase}${path}`);
-  const result = await response.json();
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, `Failed to load ${label}`));
-  }
-  return result.data as T;
+  return readEnvelopeData<T>(response, `Failed to load ${label}`);
 }
 
 const SURVEY_FLOW_REVIEW_UNAVAILABLE_REASONS = [
@@ -282,19 +278,17 @@ export function useFlowDefinitionsQuery(
 export function useInitFlowMutation(projectSlug: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: ['init-flow', projectSlug],
     mutationFn: async (): Promise<FlowInitResultVM> => {
       const apiBase = await _getApiBase();
       const response = await authenticatedFetch(
         `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/flow/init`,
         { method: 'POST' },
       );
-      const result = await response.json();
-      if (!result.success) {
-        throw new Error(
-          apiErrorMessage(result, 'Failed to add a delivery flow'),
-        );
-      }
-      return result.data as FlowInitResultVM;
+      return readEnvelopeData<FlowInitResultVM>(
+        response,
+        'Failed to add a delivery flow',
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -369,11 +363,7 @@ export async function evaluateFlowGate(
       body: JSON.stringify({ gate: input.gate }),
     },
   );
-  const result = await response.json();
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, 'Failed to re-evaluate gate'));
-  }
-  return result.data;
+  return readEnvelopeData(response, 'Failed to re-evaluate gate');
 }
 
 export interface AcceptFlowExceptionInput {
@@ -400,12 +390,7 @@ export async function acceptFlowException(
       }),
     },
   );
-  const result = await response.json();
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, 'Failed to accept exception'));
-  }
-  return result.data;
+  return readEnvelopeData(response, 'Failed to accept exception');
 }
 
-import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { authenticatedFetch, readEnvelopeData } from '../client/http';

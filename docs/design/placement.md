@@ -306,8 +306,10 @@ every other route. These rules make it a region rather than a special case
   - **The page is seen, not covered.** A page open — a landing in `main`
     through `showSurface` or the model's open, which both go through `commit`
     in `RegionModelContext` — restores any maximized dock region on every
-    device: a maximized dock fills the phone workspace below its app toolbar,
-    and on a desktop a maximized side region hides `.main-content` while a
+    device. A maximized dock fills the phone workspace below its app toolbar.
+    On a [short touch screen](../guides/responsive-ui.md#phone-dock-sizes)
+    an open bottom dock also covers the toolbar, even at Half. On a desktop
+    a maximized side region hides `.main-content` while a
     maximized bottom region takes its row. The dock stays open beside or
     below the page, and the reader's maximize memory (`lastDockMaximized`,
     what `focusSession` reopens Chat with) is kept. This holds for Home's row

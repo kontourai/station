@@ -6,7 +6,9 @@
  * 2. The persisted engine-default Agent exposes its connection details
  * 3. New chat inherits the active project context
  */
-import { expect, test } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
+import { agentConnectionFixture } from './helpers/connection-fixtures';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 
 const STATUS_ACP_CONNECTED = {
   ready: true,
@@ -73,30 +75,44 @@ const AGENTS = [
   },
 ];
 
-function seedRoutes(page: import('@playwright/test').Page) {
+// Ready, but with no sign-in check recorded: Station lists it as "Not checked".
+const KIRO_CONNECTION = agentConnectionFixture({
+  id: 'kiro',
+  type: 'acp',
+  name: 'kiro-cli',
+});
+
+function seedRoutes(page: Page) {
+  // These fixtures model reads only; a write to one of them fails the test.
+  const readRoute = (url: string, fulfill: (route: Route) => Promise<void>) =>
+    page.route(url, (route) =>
+      route.request().method() === 'GET'
+        ? fulfill(route)
+        : rejectUnexpectedFixtureRequest(route),
+    );
   return Promise.all([
-    page.route('**/api/system/status', (r) =>
+    readRoute('**/api/system/status', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(STATUS_ACP_CONNECTED),
       }),
     ),
-    page.route('**/acp/connections', (r) =>
+    readRoute('**/acp/connections', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ success: true, data: ACP_CONNECTIONS }),
       }),
     ),
-    page.route('**/api/projects', (r) =>
+    readRoute('**/api/projects', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ success: true, data: TEST_PROJECTS }),
       }),
     ),
-    page.route('**/api/projects/my-project', (r) =>
+    readRoute('**/api/projects/my-project', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -110,42 +126,28 @@ function seedRoutes(page: import('@playwright/test').Page) {
         }),
       }),
     ),
-    page.route('**/api/projects/my-project/layouts', (r) =>
+    readRoute('**/api/projects/my-project/layouts', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ success: true, data: [] }),
       }),
     ),
-    page.route('**/api/agents', (r) =>
+    readRoute('**/api/agents', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ success: true, data: AGENTS }),
       }),
     ),
-    page.route('**/api/agents/kiro', (r) =>
+    readRoute('**/api/agents/kiro', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ success: true, data: AGENTS[1] }),
       }),
     ),
-    page.route('**/api/bedrock/models', (r) =>
-      r.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ models: [] }),
-      }),
-    ),
-    page.route('**/api/config', (r) =>
-      r.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({}),
-      }),
-    ),
-    page.route('**/config/app', (r) =>
+    readRoute('**/config/app', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -156,7 +158,7 @@ function seedRoutes(page: import('@playwright/test').Page) {
       }),
     ),
     page.route('**/events', (r) => r.abort()),
-    page.route('**/api/system/capabilities', (r) =>
+    readRoute('**/api/system/capabilities', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -166,28 +168,25 @@ function seedRoutes(page: import('@playwright/test').Page) {
         }),
       }),
     ),
-    page.route('**/api/conversations**', (r) =>
+    readRoute('**/api/conversations**', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ conversations: [] }),
       }),
     ),
-    page.route('**/api/providers/connections', (r) =>
+    readRoute('**/api/connections/agents', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify([]),
+        body: JSON.stringify({
+          success: true,
+          data: [KIRO_CONNECTION],
+          failures: [],
+        }),
       }),
     ),
-    page.route('**/api/connections/agents', (r) =>
-      r.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: [] }),
-      }),
-    ),
-    page.route('**/api/connections/models', (r) =>
+    readRoute('**/api/connections/models', (r) =>
       r.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -203,10 +202,19 @@ test.describe('ACP + Project Context', () => {
   }) => {
     await seedRoutes(page);
     await page.goto('/agents');
-    const kiroRow = page.getByRole('button', { name: 'Kiro', exact: true });
-    await expect(kiroRow).toBeVisible({ timeout: 5000 });
+    const readyMade = page.getByRole('region', { name: 'Ready-made' });
+    const kiroLink = readyMade.getByRole('link', { name: 'Kiro', exact: true });
+    await expect(kiroLink).toBeVisible();
+    await expect(kiroLink).toHaveAttribute('href', '/agents/kiro');
+    // `has` resolves inside each row, so its link is not scoped to the region.
+    const kiroRow = readyMade.locator('.agents-list__row').filter({
+      has: page.getByRole('link', { name: 'Kiro', exact: true }),
+    });
     await expect(kiroRow.getByText('Kiro', { exact: true })).toHaveCount(1);
-    await expect(kiroRow.getByText('Ready', { exact: true })).toBeVisible();
+    await expect(
+      kiroRow.getByText('Not checked', { exact: true }),
+    ).toBeVisible();
+    await expect(kiroRow.getByText('Ready', { exact: true })).toHaveCount(0);
     await expect(kiroRow).not.toContainText('ACP');
   });
 
@@ -215,7 +223,11 @@ test.describe('ACP + Project Context', () => {
   }) => {
     await seedRoutes(page);
     await page.goto('/agents');
-    await page.getByRole('button', { name: 'Kiro', exact: true }).click();
+    await page
+      .getByRole('region', { name: 'Ready-made' })
+      .getByRole('link', { name: 'Kiro', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/agents\/kiro$/);
     await page
       .getByRole('button', { name: 'Configure in Customize', exact: true })
       .click();

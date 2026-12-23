@@ -3547,7 +3547,9 @@ an already-open parent Chat, including its draft, when the bound parent matches.
 A bound parent matches a child request when the request's reporting session
 belongs to that Chat by the Agents pane's rule (`threadInChat`), including an
 earlier session of its conversation; a cold-loaded Chat binds before a child
-request is read against it.
+request is read against it. While the session list that places an earlier
+session is still loading, the request waits. If that read fails, the child's own
+record opens; choosing another chat first drops the request.
 Explicit target reads partition
 cache entries by that target and authority. These options grant no access and
 expose no outbound peer credential.
@@ -5830,9 +5832,17 @@ The [attention API](session-api.md#review-work-in-the-attention-inbox) owns
 validation and versioning: attention snoozes must end strictly in the future
 and within 30 days, and a newer source version resurfaces immediately. Pending
 counts exclude both acknowledged and actively snoozed items while retaining
-them in the projection's `items`. The stored-notification route keeps its
-existing validation and delivery behavior; the new SDK helper does not change
-it.
+them in the projection's `items`.
+
+Snoozing a stored notification changes its delivery time for everyone who
+can read that record. Send a future UTC timestamp with milliseconds, as
+returned by `Date.toISOString()`. The [route](../../src-server/routes/operations/notifications.ts)
+returns 400 for an invalid or elapsed time, 404 for a missing or unreadable
+record and 403 for a Project member trying to postpone a live approval.
+The [service](../../src-server/services/notifications/notification-service.ts)
+reschedules only pending or delivered records. A settled notification or
+one with an action in progress returns 409. Refresh the Inbox before
+choosing another action.
 
 Source: [attention domain](../../packages/sdk/src/query-domains/attention.ts),
 [notification domain](../../packages/sdk/src/query-domains/notifications.ts).
@@ -5888,6 +5898,39 @@ current record, and arms the remaining time when needed.
 ---
 
 ## Query Factories
+
+### Project readiness and trust reports
+
+`useReadinessQuery(projectSlug)` and `useTrustBundlesQuery(projectSlug)` can
+hold the previous Project's data while the next read loads. Check
+`isPlaceholderData` before using a displayed value to start setup or select
+a report. Label held data with its previous scope. A failed refresh must
+withdraw the earlier verdict, even if the query still has cached data.
+Readiness, trust bundle and Flow run queries preserve the HTTP status on
+`StationHttpError` so callers can distinguish denied access from a failed connection.
+
+`useRefreshReadinessMutation(projectSlug)`, `useInitReadinessMutation(projectSlug)`
+and `useInitFlowMutation(projectSlug)` bind each operation to the Project
+that started it. Changing the selected Project does not cancel a write
+already sent to Station. Setup, `evaluateFlowGate` and `acceptFlowException`
+reject with `StationHttpError` on a non-2xx response or when the success
+envelope omits `data`. A refused response cannot confirm
+a decision even if its body claims success.
+
+When readiness setup returns `no-cli`, the Project needs a local
+`@kontourai/veritas` executable even if it already has a `.veritas/` folder.
+The optional `command` is an installation suggestion for the Project's
+package manager. The Readiness pane offers **Copy command** and, for a
+matching Project with terminal access, **Open project terminal**. Opening
+the terminal runs no installation. After installing, choose **Retry setup**
+and confirm. Station uses the local CLI and preserves an existing workspace.
+
+`TrustBundleSourceVM` distinguishes `workspace`, `station-home` and
+`veritas-evidence`. The [report service](../../src-server/services/evidence/trust-bundle-service.ts)
+resolves the first matching ID in inventory order, checking the workspace,
+plugins in alphabetical order and then Veritas. Resolve duplicate IDs before
+sorting by date. Pass the resulting ID and Project to
+`useTrustReportQuery(projectSlug, bundleId)`. A null ID disables the read.
 
 ### Protected Basis and exact tool results
 

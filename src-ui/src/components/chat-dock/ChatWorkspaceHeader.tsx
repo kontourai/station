@@ -53,6 +53,7 @@ interface ChatWorkspaceHeaderProps {
   meta?: string;
   stationName?: string;
   showMeta?: boolean;
+  flowStatus?: ReactNode;
   parentChat?: SideChatParentLink;
   /** #5869: an automation chat; shows the "Automation chat" chip. */
   automationHeld?: boolean;
@@ -314,7 +315,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       onClickCapture={chrome.onHeaderDragClickCapture}
       data-dock-drag-surface=""
     >
-      {isMobile ? hostLeading : null}
+      {isMobile && !compactInboxOpen && hostLeading}
       {inbox && (
         <button
           ref={inbox.trigger}
@@ -364,6 +365,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         ) : (
           <div className="chat-workspace-header__title">
             <span title={title}>{title}</span>
+            {!compactInboxOpen && props.flowStatus}
             {!compactInboxOpen && (props.stationName || meta) && (
               <small>
                 {props.stationName && (
