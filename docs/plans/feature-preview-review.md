@@ -32,14 +32,30 @@ box and pushed both down, listed unstarted Tasks as in progress and showed
 short IDs instead of Project names. Release 01's All work page at `/tasks`
 replaces it and retires the preview.
 
+On December 23, 2026 the owner reviewed the new settings:
+
+- **No setting, always available.** Project schedules and GitHub automation
+  observations (with new issue and pull request triggers): creating a
+  schedule or turning a source on is the choice. Unless the old preview was
+  saved on, startup pauses each existing enabled schedule or source once,
+  before any may run, and each shows **Turn on**. The storage report's daily
+  size sample is always on; it lists database files and sizes in about 0.3 s.
+- **Removed.** Fleet consumer probes, and the conversation retention setting.
+  The storage report offers **Archive older conversations** when archiving
+  would free at least 100 MiB; one run uses the existing retention job.
+- **Switches, off.** `durableStationAgent` stays a switch while its cost is
+  measured. Remote delegation recovery and Task tracker follow-ups keep
+  their copy, which names GitHub only.
+- **Moved.** Member passkeys shows below Project sharing with local accounts
+  once a second person has an account.
+
 New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
-`githubAutomationTasks`,
-`isolatedGitHubRepairs`, `pullRequestAgentFeedback`, `taskTrackerFollowUps`,
-`pinnedLocalHost`, `desktopNearbyDiscovery`,
+`githubAutomationTasks`, `isolatedGitHubRepairs`, `pullRequestAgentFeedback`,
+`taskTrackerFollowUps`, `pinnedLocalHost`, `desktopNearbyDiscovery`,
 `stationDefaultTools`, `codexBoundTools`, `durableStationAgent`,
-`peerDelegationRecovery`, `dynamicRoutePublications`,
-`localV1Gateway`, `memberPasskeys`, `pluginToolGateway`
-(all off by default) and `privateMemoryBrief` (on by default). See
+`peerDelegationRecovery`, `dynamicRoutePublications`, `localV1Gateway`,
+`memberPasskeys`, `pluginToolGateway` (all off by default) and
+`privateMemoryBrief` (on by default). See
 [the settings reference](../reference/config.md) and
 [Settings that replaced Feature previews](../user/settings.md#settings-that-replaced-feature-previews).
 
