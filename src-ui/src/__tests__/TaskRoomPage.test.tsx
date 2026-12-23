@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { PageFrame } from '../components/page-frame';
+import { openChatsStore } from '../contexts/open-chats-store';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -67,6 +68,7 @@ import {
   TaskRoomHeader,
   TaskRoomRail,
   TaskRoomResults,
+  unconfirmedPlanChat,
 } from '../views/task-workspace/TaskRoomPage';
 
 const task: TaskRecord = {
@@ -494,4 +496,39 @@ test('a plan that could not be read says so instead of asking for a checklist', 
   expect(screen.queryByText(/^Add /)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(mocks.rereadBrief).toHaveBeenCalledOnce();
+});
+
+test('a Task whose proposed plan was never saved says so, and opens its chat', async () => {
+  const link = {
+    relationType: 'spawned_session',
+    targetType: 'session',
+    targetId: 'chat-1',
+    metadata: { shapingTurnId: 'turn-1' },
+  };
+  const from = (metadata: object) =>
+    unconfirmedPlanChat({ links: [{ ...link, metadata }] } as never);
+  expect(from({ shapingTurnId: 'turn-1' })).toBe('chat-1');
+  expect(
+    from({ shapingTurnId: 'turn-1', proposalBriefSaved: true }),
+  ).toBeUndefined();
+  expect(from({})).toBeUndefined();
+
+  const open = vi
+    .spyOn(openChatsStore, 'openConversation')
+    .mockResolvedValue(true);
+  mocks.brief = '';
+  const { unmount } = mount(
+    <TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />,
+  );
+  expect(screen.getByText("The plan wasn't saved")).toBeTruthy();
+  expect(screen.queryByText('Add a checklist in the plan.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
+  expect(open).toHaveBeenCalledWith('chat-1');
+  unmount();
+
+  // Saved after all, and only the confirmation was lost.
+  mocks.brief = '# Goal\nSaved.';
+  mount(<TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />);
+  expect(screen.queryByText("The plan wasn't saved")).toBeNull();
+  open.mockRestore();
 });

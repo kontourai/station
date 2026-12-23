@@ -1,6 +1,7 @@
 import {
   canTransitionTaskStatus,
   TASK_STATUSES,
+  type TaskGraph,
   type TaskKeptDeclaredPullRequest,
   type TaskRecord,
   type TaskStatus,
@@ -506,12 +507,31 @@ export function TaskRoomResults({ task }: { task: TaskRecord }) {
   );
 }
 
+/**
+ * The chat whose proposal made this Task, while Station has not recorded that
+ * the proposal's plan was saved with it.
+ */
+export function unconfirmedPlanChat(
+  graph: Pick<TaskGraph, 'links'>,
+): string | undefined {
+  return graph.links.find(
+    (link) =>
+      link.relationType === 'spawned_session' &&
+      link.targetType === 'session' &&
+      link.metadata?.shapingTurnId !== undefined &&
+      link.metadata.proposalBriefSaved !== true,
+  )?.targetId;
+}
+
 export function TaskRoomRail({
   task,
   onBrief,
+  planChatId,
 }: {
   task: TaskRecord;
   onBrief(): void;
+  /** From `unconfirmedPlanChat`: where a plan that was not saved still is. */
+  planChatId?: string;
 }) {
   const scope = useHostRequestAuthorityScope();
   const phone = useIsMobile();
@@ -527,6 +547,7 @@ export function TaskRoomRail({
       ? current
       : undefined;
   const source = planDocument?.text || task.description || '';
+  const unsavedPlanChat = planDocument?.text === '' ? planChatId : undefined;
   const PlanMarkdown = task.workItemRef ? LazyTaskMarkdown : LazyMarkdown;
   const { goal, checklist, doneSection, lines, newline, section } =
     taskPlan(source);
@@ -655,6 +676,24 @@ export function TaskRoomRail({
           >
             {doneSection.lines.join('\n')}
           </PlanMarkdown>
+        ) : unsavedPlanChat ? (
+          <ErrorState
+            variant="compact"
+            title="The plan wasn't saved"
+            description="Create it again from the chat."
+            action={
+              <Button
+                size="sm"
+                onClick={async () => {
+                  setChecklistNotice('');
+                  if (!(await openChatsStore.openConversation(unsavedPlanChat)))
+                    setChecklistNotice("Couldn't open the chat. Try again.");
+                }}
+              >
+                Open chat
+              </Button>
+            }
+          />
         ) : document.isError ? (
           <ErrorState
             variant="compact"

@@ -208,6 +208,11 @@ requests are refused for five seconds before the next start. While someone has a
 Task open, the worker is started again for them. The page reads a brief that
 could not be read again every ten seconds, and offers **Retry**.
 
+A Task made from a chat proposal can exist before its brief is saved, because
+the two are stored separately. While that brief is empty and Station has no
+record of saving it, Overview says **The plan wasn't saved** and opens the chat,
+where **Create Task** saves it into the same Task.
+
 Task Review stores the original opaque revision and quote outside the document.
 After a v1 plan is saved as v2, quote relocation uses the current text, without
 interpreting the `swsr-v1` or `swsr-v2` prefix. A quote that still resolves stays
