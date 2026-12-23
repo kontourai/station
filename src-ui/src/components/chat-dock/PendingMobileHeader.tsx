@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import { ArrowLeftGlyph } from '../icons/Glyph';
+import { StationRunLabel } from '../StationRunLabel';
 import type { ChatDockMobileHeaderProps } from './ChatDockMobileHeader';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 
@@ -16,6 +17,7 @@ export function PendingMobileHeader({
   sessionTitle,
   identityLine,
   stationName,
+  taskStation,
   agentIdentity,
   automationLabel,
   automationHeldReason,
@@ -36,8 +38,9 @@ export function PendingMobileHeader({
         aria-hidden="true"
       />
     );
+  // A minimised Task names only where it runs, as the full bar does.
+  const task = collapsed && taskStation;
   const under = [
-    stationName,
     automationLabel && 'Automation',
     automationHeldReason && 'Automation chat',
     agentIdentity && (identityLine || agentIdentity.name),
@@ -73,8 +76,18 @@ export function PendingMobileHeader({
           <span className="chat-dock__mobile-title chat-dock__mobile-title-text">
             {inboxActive ? 'Chats' : sessionTitle}
           </span>
-          {inChat && under && (
-            <span className="chat-dock__mobile-eyebrow">{under}</span>
+          {inChat && (task || stationName || under) && (
+            <span className="chat-dock__mobile-eyebrow">
+              {task ? (
+                <StationRunLabel peerTask label={task} />
+              ) : (
+                <>
+                  {stationName && <StationRunLabel label={stationName} />}
+                  {stationName && under && ' · '}
+                  {under}
+                </>
+              )}
+            </span>
           )}
         </span>
       </div>

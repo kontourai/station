@@ -24,6 +24,34 @@ test('names the chat and goes back before the bar has loaded', () => {
   expect(back).toHaveBeenCalledOnce();
 });
 
+test('names where a chat runs with the label the full bar uses', () => {
+  const { rerender } = render(
+    <PendingMobileHeader
+      sessionTitle="Harbour tides"
+      stationName="Receiver"
+      agentIdentity={agent}
+      dockToggle={open}
+    />,
+  );
+  // Its icon takes room: without it the name would move when the bar arrives.
+  const station = screen.getByTitle('Station: Receiver');
+  expect(station.querySelector('svg')).not.toBeNull();
+  expect(station.parentElement?.textContent).toBe(
+    'Station: Receiver · Claude Code',
+  );
+  rerender(
+    <PendingMobileHeader
+      sessionTitle="Harbour tides"
+      taskStation="Receiver"
+      agentIdentity={agent}
+      dockToggle={{ ...open, state: 'collapsed' }}
+    />,
+  );
+  expect(
+    screen.getByTitle('Delegated task on Receiver').parentElement?.textContent,
+  ).not.toContain('Claude Code');
+});
+
 test('the Chats list has no way back to offer, and an empty collapsed bar claims nothing', () => {
   const { rerender, container } = render(
     <PendingMobileHeader inboxActive sessionTitle="Harbour tides" />,
