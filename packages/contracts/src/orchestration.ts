@@ -2229,6 +2229,14 @@ export interface ConversationInboxEntry {
   state: ConversationInboxEntryState;
   /** 1 for the next to be sent, among entries still waiting; absent once settled. */
   position?: number;
+  /** The model this message asks for, while it waits; absent when it names none. */
+  model?: string;
+  /**
+   * The engine clearly does not offer this model, so Station has not sent the
+   * message. It and everything behind it wait until its sender picks another
+   * model or removes it. Only a message a person queued is held.
+   */
+  heldModel?: string;
   message: string;
   /**
    * Files sent with the message, when it carries any (`followUpAttachments`

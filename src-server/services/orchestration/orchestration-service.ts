@@ -17868,17 +17868,22 @@ export class OrchestrationService {
     );
   }
 
+  /** The engine connection a Session was started on, when recorded. */
+  sessionEngineConnectionId(threadId: string): string | undefined {
+    const started =
+      this.sessionConnectionIds.get(threadId) ??
+      this.readLatestSessionStartMetadata(threadId)?.connectionId;
+    return typeof started === 'string' && started ? started : undefined;
+  }
+
   private acpApprovalControlOfThread(
     threadId: string,
     provider: EngineId,
     connectionId?: string,
   ): AcpApprovalControl | undefined {
     if (provider !== 'acp') return undefined;
-    const started =
-      connectionId ??
-      this.sessionConnectionIds.get(threadId) ??
-      this.readLatestSessionStartMetadata(threadId)?.connectionId;
-    return typeof started === 'string' && started
+    const started = connectionId ?? this.sessionEngineConnectionId(threadId);
+    return started
       ? this.options.acpApprovalControl?.(started)
       : undefined;
   }

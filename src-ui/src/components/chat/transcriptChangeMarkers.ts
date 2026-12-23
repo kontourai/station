@@ -5,8 +5,8 @@ import {
   isSupportedTurnProvenanceEnvelope,
   type TurnProvenanceEngine,
 } from '@kontourai/station-contracts/turn-provenance';
+import { answeredByAnotherModel } from '@kontourai/station-shared/model-names';
 import type { ChatMessage } from '../../types';
-import { answeredByAnotherModel } from '../../utils/modelNames';
 import { isStationMarkerRow } from './message-bubble/visibleContent';
 
 /** The models two adjacent turns of one Session ran on. */

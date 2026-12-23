@@ -1,3 +1,4 @@
+import { listNamesModel } from '@kontourai/station-shared/model-names';
 import { useEffect, useRef, useState } from 'react';
 import { useChatStationConnection } from '../../connections/use-chat-station-connection';
 import type { ChatUIState } from '../../contexts/active-chats-state';
@@ -8,7 +9,6 @@ import {
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
 } from '../../utils/modelCapabilities';
-import { nameOneModel } from '../../utils/modelNames';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 
 export interface ConversationOpenRevalidatorProps {
@@ -257,13 +257,7 @@ export function ConversationOpenRevalidator({
     const offeredByAnotherName =
       !selected &&
       Boolean(chosen) &&
-      models.some((model) =>
-        // What a short name stands for today, when the engine says.
-        (model.resolvedModel
-          ? [model.resolvedModel]
-          : [model.id, model.originalId]
-        ).some((name) => name && nameOneModel(chosen as string, name)),
-      );
+      listNamesModel(models, chosen as string);
     const unconfirmedChoice =
       savedChoice &&
       !awaitingCatalog &&

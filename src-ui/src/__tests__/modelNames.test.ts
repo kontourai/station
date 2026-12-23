@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answeredByAnotherModel } from '../utils/modelNames';
+import { answeredByAnotherModel } from '@kontourai/station-shared/model-names';
 
 describe('answeredByAnotherModel', () => {
   it.each([

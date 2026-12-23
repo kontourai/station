@@ -1468,6 +1468,15 @@ const inboxMessageSchema = z
 export const conversationInboxBodySchema = z.discriminatedUnion('kind', [
   z
     .object({
+      kind: z.literal('choose-model'),
+      key: z.string().min(1).max(200),
+      held: z.string().min(1).max(256),
+      model: z.string().trim().min(1).max(256),
+      all: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal('edit'),
       key: z.string().min(1).max(200),
       previous: z.string().max(CHAT_INPUT_MAX_CHARS),
@@ -2693,6 +2702,7 @@ export function createOrchestrationRoutes(
       Partial<
         Pick<
           ThreadInboxDelivery,
+          | 'chooseQueuedModel'
           | 'editQueued'
           | 'moveQueued'
           | 'promoteQueued'
@@ -4882,6 +4892,22 @@ export function createOrchestrationRoutes(
             body.key,
             body.previous,
             body.message,
+            actor.userId,
+          )
+        )
+          return c.json({ success: false, error: 'The queue changed.' }, 409);
+        return c.json({ success: true });
+      }
+      if (body.kind === 'choose-model') {
+        if (!inbox.chooseQueuedModel)
+          return c.json(
+            { success: false, error: 'Choosing a model is unavailable.' },
+            404,
+          );
+        const { key, held, model, all } = body;
+        if (
+          !inbox.chooseQueuedModel(
+            { conversationId, key, held, model, ...(all ? { all } : {}) },
             actor.userId,
           )
         )

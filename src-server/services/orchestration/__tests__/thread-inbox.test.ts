@@ -35,7 +35,7 @@ import { Memory } from '@voltagent/core';
 import type { PrepareStepFunction, UIMessage } from 'ai';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { GateTestAdapter } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
@@ -2610,6 +2610,236 @@ describe('thread inbox (#3568)', () => {
       { clientTurnId: 'b', state: 'sent' },
     ]);
     expect(world.inbox.deliveryOutcome(THREAD, 'a', OWNER)).toBeUndefined();
+  });
+
+  describe('a queued message whose model is gone', () => {
+    const typed = (message: string, model = 'opus'): ThreadInboxPayload => ({
+      ...payload,
+      message,
+      model: { override: model, options: { effort: 'high' } },
+      authoredBy: 'person',
+    });
+    const queue = (world: World, key: string, input: ThreadInboxPayload) =>
+      world.inbox.submit({
+        conversationId: THREAD,
+        clientTurnId: key,
+        payload: input,
+      });
+    const sent: Array<{ key: string; message: string; model?: string }> = [];
+    const gone = new Set<string>();
+    const ports = (
+      extra: Partial<ThreadInboxDeliveryPorts> = {},
+    ): Partial<ThreadInboxDeliveryPorts> => ({
+      modelOffered: async (_conversationId, model) => !gone.has(model),
+      start: async ({ payload: input, clientTurnId }) => {
+        sent.push({
+          key: clientTurnId,
+          message: input.message,
+          ...(input.model?.override ? { model: input.model.override } : {}),
+        });
+        return {
+          outcome: 'started',
+          conversationId: THREAD,
+          sessionId: THREAD,
+          turnId: `turn-${clientTurnId}`,
+        };
+      },
+      ...extra,
+    });
+    let leaving: string[] = [];
+    async function noted(
+      world: World,
+      messages: Array<[string, ThreadInboxPayload]>,
+    ) {
+      const store = world.store.threadInboxStore();
+      await vi.waitFor(() => {
+        for (const [key, input] of messages)
+          if (input.authoredBy && !gone.has(input.model!.override!))
+            expect(store.read(THREAD, key)?.payload).toContain('offeredModel');
+      });
+    }
+    /** A finished first turn with these messages queued behind it. */
+    async function held(
+      world: World,
+      ...messages: Array<[string, ThreadInboxPayload]>
+    ) {
+      const firstTurn = await runningFirstTurn(world);
+      for (const [key, input] of messages) queue(world, key, input);
+      // Offered when they were queued, and gone when their turn comes.
+      await noted(world, messages);
+      for (const model of leaving) gone.add(model);
+      await emit(world, 'turn.completed', { turnId: 'turn-1' }, firstTurn);
+      await settle(world);
+    }
+    beforeEach(() => {
+      sent.length = 0;
+      gone.clear();
+      leaving = ['opus'];
+    });
+
+    test('waits first in line, holds what is behind it, and is not sent on another model', async () => {
+      const world = boot(path(), ports());
+      await held(
+        world,
+        ['a', typed('First.')],
+        ['b', typed('Second.', 'sonnet')],
+      );
+      expect(sent).toEqual([]);
+      expect(world.inbox.list(THREAD)).toMatchObject([
+        { clientTurnId: 'a', state: 'queued', heldModel: 'opus', position: 1 },
+        { clientTurnId: 'b', state: 'queued', model: 'sonnet', position: 2 },
+      ]);
+      expect(world.inbox.list(THREAD)[1]).not.toHaveProperty('heldModel');
+      // A message typed now waits behind both.
+      queue(world, 'c', typed('Third.', 'sonnet'));
+      await settle(world);
+      expect(sent).toEqual([]);
+      expect(world.inbox.list(THREAD).at(-1)).toMatchObject({
+        clientTurnId: 'c',
+        state: 'queued',
+        position: 3,
+      });
+    });
+
+    test('is still held after a restart, and a pick then sends it once', async () => {
+      const file = path();
+      const first = boot(file, ports());
+      await held(first, ['a', typed('First.')]);
+      await crash(first);
+      const world = boot(file, ports());
+      await world.inbox.reconcile();
+      await settle(world);
+      expect(sent).toEqual([]);
+      expect(world.inbox.list(THREAD)).toMatchObject([{ heldModel: 'opus' }]);
+      const pick = {
+        conversationId: THREAD,
+        key: 'a',
+        held: 'opus',
+        model: 'sonnet',
+      };
+      // Two devices answer; one releases it.
+      expect(world.inbox.chooseQueuedModel(pick, OWNER)).toBe(true);
+      expect(world.inbox.chooseQueuedModel(pick, OWNER)).toBe(false);
+      await settle(world);
+      expect(sent).toEqual([{ key: 'a', message: 'First.', model: 'sonnet' }]);
+      expect(world.inbox.list(THREAD)).toMatchObject([{ state: 'sent' }]);
+    });
+
+    test('a pick for all of them moves every message its sender has waiting', async () => {
+      const world = boot(path(), ports());
+      await held(
+        world,
+        ['a', typed('First.')],
+        ['b', typed('Second.', 'opus')],
+        ['c', { ...payload, message: 'Station wake.' }],
+      );
+      expect(
+        world.inbox.chooseQueuedModel(
+          {
+            conversationId: THREAD,
+            key: 'a',
+            held: 'opus',
+            model: 'sonnet',
+            all: true,
+          },
+          OWNER,
+        ),
+      ).toBe(true);
+      const waiting = world.inbox.list(THREAD);
+      expect(waiting.map((entry) => entry.model)).toEqual([
+        'sonnet',
+        'sonnet',
+        undefined,
+      ]);
+    });
+
+    test('removing it lets the next one go', async () => {
+      const world = boot(path(), ports());
+      await held(
+        world,
+        ['a', typed('First.')],
+        ['b', typed('Second.', 'sonnet')],
+      );
+      expect(world.inbox.cancel(THREAD, 'a', OWNER).kind).toBe('cancelled');
+      await settle(world);
+      expect(sent).toEqual([{ key: 'b', message: 'Second.', model: 'sonnet' }]);
+    });
+
+    test('only a message a person queued is held; any other is refused as before', async () => {
+      const refusal = () => {
+        throw Object.assign(new Error('not offered'), {
+          code: 'model_not_advertised',
+        });
+      };
+      const world = boot(
+        path(),
+        ports({
+          start: async ({ payload: input, clientTurnId }) => {
+            if (input.model?.override === 'opus') refusal();
+            return ports().start!({
+              payload: input,
+              clientTurnId,
+            } as never);
+          },
+        }),
+      );
+      const { authoredBy: _person, ...wake } = typed('A wake.');
+      await held(world, ['a', wake], ['b', typed('Second.', 'sonnet')]);
+      expect(world.inbox.list(THREAD)).toMatchObject([
+        { state: 'refused', reasonCode: 'model_not_advertised' },
+        { state: 'sent' },
+      ]);
+    });
+
+    test('a name the engine never listed is sent, whatever the list says', async () => {
+      gone.add('claude-opus-4-1');
+      const world = boot(path(), ports());
+      await held(world, ['a', typed('First.', 'claude-opus-4-1')]);
+      expect(sent).toMatchObject([{ key: 'a', model: 'claude-opus-4-1' }]);
+    });
+
+    test.each([
+      { listed: false, expected: { state: 'queued', heldModel: 'opus' } },
+      { listed: true, expected: { state: 'refused' } },
+      { listed: undefined, expected: { state: 'refused' } },
+    ])('an engine refusal holds it only when the list says so too ($listed)', async ({
+      listed,
+      expected,
+    }) => {
+      let refused = false;
+      leaving = [];
+      const world = boot(
+        path(),
+        ports({
+          modelOffered: async () => (refused ? listed : true),
+          start: async () => {
+            refused = true;
+            throw Object.assign(new Error('not offered'), {
+              code: 'model_not_advertised',
+            });
+          },
+        }),
+      );
+      await held(world, ['a', typed('First.')]);
+      expect(world.inbox.list(THREAD)).toMatchObject([expected]);
+    });
+
+    test('a check that fails sends the message', async () => {
+      let reads = 0;
+      const world = boot(
+        path(),
+        ports({
+          modelOffered: async () => {
+            reads += 1;
+            if (reads > 1) throw new Error('list unavailable');
+            return true;
+          },
+        }),
+      );
+      await held(world, ['a', typed('First.')]);
+      expect(reads).toBe(2);
+      expect(sent).toMatchObject([{ key: 'a', model: 'opus' }]);
+    });
   });
 
   test('a start refused because the session is busy goes back to the queue, and goes at the next terminal', async () => {

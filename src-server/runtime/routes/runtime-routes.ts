@@ -1103,6 +1103,7 @@ import {
   taskLeadPlacementCurrent,
 } from '../../services/orchestration/task-question-wake.js';
 import { TaskReviewSend } from '../../services/orchestration/task-review-send.js';
+import { createOfferedModels } from '../../services/orchestration/offered-models.js';
 import { ThreadInboxDelivery } from '../../services/orchestration/thread-inbox.js';
 import { resolveWorkspaceIdentity } from '../../services/orchestration/workspace-identity.js';
 import { pairedStationImportCaller } from '../../services/peers/peer-conversation-handoff.js';
@@ -8906,6 +8907,18 @@ export function configureRuntimeRoutes(
     eventStore: EventStore,
   ): ThreadInboxDelivery {
     const service = context.orchestrationService;
+    const offeredModels = createOfferedModels({
+      readCatalogs: async (signal) =>
+        new Map(
+          (
+            await context.connectionService.listRuntimeConnections({
+              signal,
+              includeCommands: false,
+              includePrerequisites: false,
+            })
+          ).map(({ id, runtimeCatalog }) => [id, runtimeCatalog]),
+        ),
+    });
     return new ThreadInboxDelivery({
       ...conversationDeliveryPorts(eventStore),
       get sharedTask() {
@@ -8918,6 +8931,12 @@ export function configureRuntimeRoutes(
         return automationActions;
       },
       store: eventStore.threadInboxStore(),
+      modelOffered: async (conversationId, model) => {
+        const connectionId = service.sessionEngineConnectionId(
+          service.currentConversationSessionId(conversationId),
+        );
+        return connectionId ? offeredModels(connectionId, model) : undefined;
+      },
       placementRefusal: (input) =>
         restartContinuation?.placementRefusal(input) ??
         standingAgents.placementRefusal(
