@@ -829,13 +829,8 @@ Search to include older local chats. For results in one Project, choose
 **Search** in its view bar or tap **Search project** beside the tabs on a phone.
 When several pull requests are linked, the matching one appears first.
 
-On a personal Station, the Station owner can trace Tasks, chats, pull requests
-and tracker references with **Work map** from Notifications, a Project's
-Overview or a Task's Overview, and keep private follow-ups. Optional alerts
-and one daily summary use the Station scheduler; dates and summary times use
-UTC. Pull request observations need
-[Pull request agent feedback](settings.md#pull-request-agent-feedback). Work
-map was a Feature Preview until December 21, 2026. In a Project's Overview,
+On a personal Station, enable **Work map** in
+[Feature previews](settings.md#feature-previews). In a Project's Overview,
 open **Work map** and select a Task to see its subtasks. Choose **Open room**
 for the conversation or **Plan** for decisions and the brief. On narrow screens use
 **Back to list** to return to the same filters. A Task's Overview also offers

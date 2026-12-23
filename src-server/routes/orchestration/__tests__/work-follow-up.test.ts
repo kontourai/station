@@ -18,11 +18,12 @@ const temp = trackTempDirs();
 const at = '2026-11-01T00:00:00.000Z';
 function fixture(canRead?: () => boolean) {
   const home = temp('map-');
-  const flags = { owner: true, read: true };
+  const flags = { enabled: true, owner: true, read: true };
   const open = () =>
     createWorkFollowUpRoutes(
       new WorkFollowUp({
         home,
+        enabled: () => flags.enabled,
         owner: () => flags.owner,
         hasTurn: (_, t) => t === 'turn',
         inputs: () => ({
@@ -76,8 +77,12 @@ test('mounted Work map routes pass the Station startup guard', () => {
   assertRuntimeHttpRouteCoverage(app.routes);
 });
 
-test('the owner and exact source are required to read and write', async () => {
+test('preview, owner and exact source are required to read and write', async () => {
   const { flags, open, post } = fixture();
+  flags.enabled = false;
+  expect((await open().request('/')).status).toBe(404);
+  expect((await post(create)).status).toBe(404);
+  flags.enabled = true;
   flags.owner = false;
   expect((await open().request('/')).status).toBe(403);
   expect((await post(create)).status).toBe(403);

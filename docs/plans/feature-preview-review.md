@@ -8,7 +8,7 @@ the desktop installer have separate controls.
 ## December 21 retirement
 
 On December 21, 2026 the owner retired every Feature Preview but **Chat
-workspace**. Seven lanes removed 128 switches, their lifecycle records and
+workspace**. Seven lanes removed 127 switches, their lifecycle records and
 their settings rows. Previews whose behavior can spend credits, share data,
 widen access or start work by itself became Station settings, off by default
 and carried over once from a saved "on". The rest graduated into ordinary
@@ -18,7 +18,13 @@ serves it. Where graduating would quietly turn back on background work or
 data sharing that a saved "off" held back, startup keeps it off once
 ([`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)).
 
-`chat-workspace` is the only preview still offered, by the owner's decision.
+`chat-workspace` is still offered, by the owner's decision.
+
+Postponed: Work map stays a preview until Release 01's All work page.
+`work-follow-up` opened above the Inbox and a Project's "What should we do?"
+box and pushed both down, listed unstarted Tasks as in progress and showed
+short IDs instead of Project names. Release 01's All work page at `/tasks`
+replaces it and retires the preview.
 
 New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
 `projectSchedules`, `githubAutomationObservations`, `githubAutomationTasks`,
@@ -159,7 +165,6 @@ preview" outcomes are superseded.
 | `usage-views` | Usage views | Engines | Graduated. |
 | `visual-assistance` | Visual assistance | Chat | Graduated. |
 | `walkthroughs` | Walkthroughs | Chat | Graduated. |
-| `work-follow-up` | Work map | Projects | Graduated. A saved "off" turns its alerts and daily summary off once. |
 | `notification-inbox` | Notification inbox | Chat | Graduated. |
 | `paired-station-chats` | Paired Station chats | Chat | Graduated. |
 | `settings-overview` | Settings overview | Chat | Graduated. |

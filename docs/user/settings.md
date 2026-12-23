@@ -717,9 +717,9 @@ them, and a hosted Station does not show them. These have their own sections:
 Where graduating would quietly turn back on something a saved "off" was
 holding back, the Station keeps it off once instead: Wi-Fi connections stay
 closed, an Installation analytics enrollment stops sharing, saved provider
-fallbacks are cleared, Orbit routines are paused, Work map stops its alerts
-and daily summary, saved automatic compaction is turned off, followed plugin
-updates are pinned, and Private memory keeps its brief out of new chats. A saved "off" for a preview that only worked
+fallbacks are cleared, Orbit routines are paused, saved automatic compaction
+is turned off, followed plugin updates are pinned, and Private memory keeps
+its brief out of new chats. A saved "off" for a preview that only worked
 beside another (Project supervision, Pull request head review, Settle when
 merged, new issue and pull request triggers, Automation steps) keeps that
 other setting off until you turn it on.
@@ -1180,6 +1180,7 @@ removed, or kept for a stated reason
 | ID | Name | What turning it on does | Notable cost/risk |
 | --- | --- | --- | --- |
 | `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks starts hidden. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
+| `work-follow-up` | Work map | Trace Tasks, chats, PRs and tracker references from Notifications, Project overview or Task overview. Keep private follow-ups. Graph shows direct links. Chat History adds Outline and Timing. | Personal Station owner only. Off by default. Optional alerts and one daily summary use the Station scheduler. Dates and summary times use UTC. Turning the preview off stops notices and retains saved reminders. PR observations require the Pull request agent feedback setting. |
 
 Turning a preview on affects everyone who uses this Station.
 

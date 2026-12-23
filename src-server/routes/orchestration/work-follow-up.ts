@@ -14,6 +14,18 @@ export function createWorkFollowUpRoutes(work: WorkFollowUp) {
   let previous: { revision: string; hashes: Map<string, string> } | undefined;
   app.on(['GET', 'POST'], '/', async (c, next) => {
     c.header('Cache-Control', 'private, no-store');
+    if (!work.enabled())
+      return c.json(
+        {
+          success: false,
+          code: 'feature_preview_disabled',
+          previewId: 'work-follow-up',
+          settingsPath:
+            '/settings?view=feature-previews&highlight=feature-previews',
+          error: 'Enable Work map in Settings → Advanced → Feature previews.',
+        },
+        404,
+      );
     if (!work.allowed(c.req.raw))
       return c.json(
         {
