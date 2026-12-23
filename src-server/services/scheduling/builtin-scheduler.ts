@@ -2700,6 +2700,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (result.kind === 'busy') throw new Error(monitorBusyMessage(target));
   }
 
+  /** `false` while a run of a removed job is going: try again later. */
+  forgetJob(jobId: string): boolean {
+    return this.ledger.forget(jobId);
+  }
+
   async runJob(
     target: string,
     expectedJobId?: string,

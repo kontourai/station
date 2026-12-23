@@ -12849,6 +12849,7 @@ export function configureRuntimeRoutes(
     roomAgents: () => roomAgentRuntime?.module,
     coordinator: () => roomCoordinator?.store ?? null,
     notifications: () => roomMentionNotifications,
+    scheduler: () => projectScheduler,
     membership: context.projectMembership,
     stationName: (stationId) => peerCredentialStore.get(stationId)?.label,
     report: (message, meta) => context.logger.warn(message, meta),

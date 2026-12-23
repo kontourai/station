@@ -8,6 +8,8 @@ import { JsonFileStore } from '../infra/json-store.js';
 export interface DeletionNote {
   id: string;
   slug: string;
+  /** Its schedules. Their history names only the job, not the Project. */
+  jobIds?: string[];
 }
 
 /** `erase`: every step is complete, and only what waits for a start is left. */
@@ -53,10 +55,10 @@ export class ProjectDeletionCleanup {
   }
 
   /** Before anything is removed. Without the note, nothing may be removed. */
-  async begin({ id, slug }: DeletionNote): Promise<void> {
+  async begin({ id, slug, jobIds }: DeletionNote): Promise<void> {
     await this.change((notes) => [
       ...notes.filter((note) => note.id !== id),
-      { id, slug },
+      { id, slug, ...(jobIds?.length ? { jobIds } : {}) },
     ]);
     this.active.add(id);
   }

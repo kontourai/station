@@ -1868,7 +1868,13 @@ export function createProjectRoutes(
         );
       const schedules = await deps.projectSchedules?.list(projectId);
       const removeIndex = deps.knowledge?.prepareIndexRemoval(slug);
-      await deps.deletionCleanup?.begin({ id: projectId, slug });
+      await deps.deletionCleanup?.begin({
+        id: projectId,
+        slug,
+        jobIds: (schedules ?? []).flatMap(
+          (job) => job.unattendedPrincipal?.jobId ?? [],
+        ),
+      });
       try {
         // The Library folder moves aside and returns if the bound delete fails.
         if (deps.libraryUploads)
@@ -1887,7 +1893,6 @@ export function createProjectRoutes(
           error: errorMessage(error),
         }),
       );
-      await finishDeletion(projectId);
       // Missing Projects hold their jobs. A cleanup failure cannot undo Delete.
       for (const job of schedules ?? []) {
         try {
@@ -1898,6 +1903,7 @@ export function createProjectRoutes(
           });
         }
       }
+      await finishDeletion(projectId);
       // The Project is gone either way; a shell that will not end is logged,
       // not reported as a failed delete.
       if (projectId && deps.endProjectTerminals)

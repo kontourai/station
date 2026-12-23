@@ -8,6 +8,7 @@ import type { ProjectRoomCoordinatorStore } from '../../services/projects/projec
 import { projectDeletionBlock } from '../../services/projects/project-room-deletion.js';
 import type { ProjectRoomService } from '../../services/projects/project-room-service.js';
 import type { ProjectRoomStore } from '../../services/projects/project-room-store.js';
+import type { SchedulerService } from '../../services/scheduling/scheduler-service.js';
 import { readMirrorDeployment } from './project-room-mirror-transport.js';
 import { mirrorSetupPath } from './project-room-setup-storage.js';
 
@@ -28,6 +29,7 @@ export function composeProjectDeletion(deps: {
   /** `null` when this Station runs no channel coordinator. */
   coordinator: () => ProjectRoomCoordinatorStore | null | undefined;
   notifications: () => NotificationService | undefined;
+  scheduler: () => Pick<SchedulerService, 'forgetJobs'> | undefined;
   membership: ProjectMembershipService | undefined;
   stationName: (stationId: string) => string | null | undefined;
   report: (message: string, meta: object) => void;
@@ -64,6 +66,11 @@ export function composeProjectDeletion(deps: {
             id,
           );
         },
+      },
+      {
+        name: 'schedules',
+        run: ({ jobIds }) =>
+          jobIds && ready(deps.scheduler(), 'The scheduler').forgetJobs(jobIds),
       },
       {
         name: 'channels',
