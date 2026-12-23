@@ -1,0 +1,115 @@
+/* What `needs.css` gives a row, for one that opens as a whole: the same mark,
+   gap and padding, so titles share an edge from list to list. */
+.finished-row__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2rem;
+}
+
+.finished-row__mark[data-unread]::before {
+  width: var(--k-space-2);
+  height: var(--k-space-2);
+  border-radius: 50%;
+  background: var(--k-brand);
+  content: "";
+}
+
+.finished-row .need-row__text:hover .need-row__title {
+  text-decoration: none;
+}
+
+/* One line each: finished work is a list to run down, not to study. */
+.finished-row .need-row__title {
+  display: block;
+  white-space: nowrap;
+}
+
+.finished-row {
+  position: relative;
+}
+
+.finished-row + .finished-row {
+  border-top: 1px solid var(--k-line);
+}
+
+.finished-row__open {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 50px;
+  align-items: center;
+  gap: var(--k-space-3);
+  padding: var(--k-space-2) var(--k-space-4);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+:is(a, button).finished-row__open {
+  cursor: pointer;
+}
+
+:is(a, button).finished-row__open:hover {
+  background: var(--k-panel-raised);
+}
+
+.finished-row__open:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
+.finished-row[data-selected] > .finished-row__open {
+  background: var(--k-active-soft);
+}
+
+/* The menu stands where the time is, so showing it moves nothing. */
+.finished-row__menu {
+  position: absolute;
+  top: 0;
+  right: var(--k-space-4);
+  display: flex;
+  height: 50px;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .finished-row:hover > .finished-row__menu {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .finished-row:has(.finished-row__menu):hover .need-row__time {
+    visibility: hidden;
+  }
+}
+
+.finished-row__menu:is(:focus-within, :has([aria-expanded="true"])) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.finished-row:has(
+    .finished-row__menu:is(:focus-within, :has([aria-expanded="true"]))
+  )
+  .need-row__time {
+  visibility: hidden;
+}
+
+/* Under the title, on its edge. */
+.need-row__settling {
+  margin: 0;
+  padding: 0 var(--k-space-3) var(--k-space-2);
+  padding-inline-start: calc(
+    var(--k-space-3) +
+    var(--need-row-mark, 28px) +
+    var(--k-space-2)
+  );
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}

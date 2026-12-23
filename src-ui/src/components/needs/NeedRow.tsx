@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { relativeTime } from '../../utils/relativeTime';
 import type { WorkFacts } from '../../views/home/work-facts';
 import { Button } from '../Button';
@@ -9,6 +10,7 @@ import {
   TargetGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import type { Need, NeedKind } from './needs-model';
 import { WorkEntry } from './WorkEntry';
 import './needs.css';
@@ -41,6 +43,8 @@ export function NeedRow({
   facts,
   onOpen,
   onSnooze,
+  menuItems = [],
+  expanded,
 }: {
   need: Need;
   now: number;
@@ -48,8 +52,18 @@ export function NeedRow({
   onOpen: (need: Need) => void;
   /** For a chat or a Task. */
   onSnooze?: (id: string, wakeAt: number) => void;
+  /** What else can be done with it from here, such as Mark done. */
+  menuItems?: readonly RowMenuItem[];
+  /** Set when the button unfolds what the row stands for. */
+  expanded?: boolean;
 }) {
   const { target } = need;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const gesture = useContextMenuGesture({
+    // Work has the menu of the chat list on its own text (`WorkEntry`).
+    enabled: menuItems.length > 0 && !('work' in target),
+    onOpen: () => setMenuOpen(true),
+  });
   const text = (
     <>
       <span className="need-row__title">{need.title}</span>{' '}
@@ -61,7 +75,7 @@ export function NeedRow({
     </>
   );
   return (
-    <li className="need-row">
+    <li className="need-row" {...gesture}>
       <NeedMark kind={need.kind} />
       {'work' in target ? (
         <WorkEntry
@@ -86,9 +100,20 @@ export function NeedRow({
       {need.at !== undefined && (
         <span className="need-row__time">{relativeTime(need.at, now)}</span>
       )}
+      {menuItems.length > 0 && (
+        <span className="need-row__menu">
+          <RowMenu
+            items={menuItems}
+            label={`Actions for ${need.title}`}
+            open={menuOpen}
+            onOpenRequest={setMenuOpen}
+          />
+        </span>
+      )}
       <Button
         size="sm"
         className="need-row__do"
+        aria-expanded={expanded}
         aria-label={`${need.action}: ${need.title}`}
         onClick={() => onOpen(need)}
       >

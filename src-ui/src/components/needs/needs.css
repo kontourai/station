@@ -26,7 +26,7 @@
   place-items: center;
   inline-size: 2rem;
   block-size: 2rem;
-  border-radius: var(--k-radius-md);
+  border-radius: var(--k-radius-sm);
   background: color-mix(in oklab, var(--k-caution) 16%, transparent);
   color: var(--k-caution);
 }
@@ -78,6 +78,24 @@
   min-inline-size: 5rem;
   justify-content: center;
 }
+.need-row__menu {
+  display: inline-flex;
+  flex: none;
+}
+/* A held finger opens the same menu, so its room goes to the words. The
+   button stays for a keyboard and a screen reader. */
+@media (hover: none) {
+  .need-row {
+    position: relative;
+  }
+  .need-row__menu:not(:focus-within, :has([aria-expanded="true"])) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: var(--k-space-4);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
 /* A narrow list: two lines of title, and only what fits after the place. */
 @container (inline-size < 30rem) {
   .need-row {
@@ -88,6 +106,12 @@
     display: none;
   }
   .need-row__title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+  }
+  .need-row > .need-row__text .need-row__detail {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;

@@ -2,7 +2,11 @@ import {
   type AttentionItem,
   isNeedsYouAttentionItem,
 } from '@kontourai/station-contracts/attention';
-import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import {
+  automationNeedsPerson,
+  type SchedulerJob,
+} from '@kontourai/station-contracts/scheduler';
+import { explainSessionFailure } from '../../utils/attention';
 import { messageTime } from '../../utils/relativeTime';
 import type { HomeLaneItem } from '../../views/home/home-lane-model';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
@@ -112,9 +116,9 @@ export function automationNeeds(
   now: number,
 ): Need[] {
   return jobs.flatMap((job): Need[] => {
+    if (!automationNeedsPerson(job)) return [];
     const failures = job.consecutiveFailures ?? 0;
     const paused = job.pausedItself;
-    if (!paused && !(job.enabled && failures > 0)) return [];
     const at = epoch(paused?.at ?? job.lastRun);
     const times = paused?.failures ?? failures;
     return [
@@ -150,7 +154,6 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   review_pending: 'A review waits for you',
   approval: 'Needs approval',
   needs_input: 'Needs an answer',
-  'session-failed': 'Stopped before it finished',
 };
 
 const threadOf = (item: AttentionItem) =>
@@ -184,7 +187,10 @@ export function attentionNeeds(
           ? 'failed'
           : 'approval';
     const place = item.projectSlug && projectNames.get(item.projectSlug);
-    const what = ATTENTION_WORDS[item.kind] ?? 'Waiting for you';
+    const what =
+      item.kind === 'session-failed'
+        ? explainSessionFailure(item).cause
+        : (ATTENTION_WORDS[item.kind] ?? 'Waiting for you');
     return [
       {
         key: `attention:${item.id}`,
@@ -192,7 +198,7 @@ export function attentionNeeds(
         title: item.title,
         place: place || what,
         ...(place ? { what } : {}),
-        at: epoch(item.createdAt),
+        at: epoch(item.updatedAt),
         action: ACTIONS[kind],
         target: { attention: item },
       },
