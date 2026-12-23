@@ -335,3 +335,28 @@ test('a reply label with no model prop shortens the model it derives', () => {
     'OpenCode · zai-coding-plan/GLM-5.4',
   );
 });
+
+test('an agent a person made is named first, and the model stays in the accessible name', () => {
+  render(
+    <ComposerRunControl
+      label="Release notes writer · llama3.2:3b"
+      agentLabel="Release notes writer"
+      agentFirst
+      modelLabel="llama3.2:3b"
+      icon={
+        <AgentIcon
+          agent={{ name: 'Release notes writer', slug: 'release-notes-writer' }}
+          size="small"
+        />
+      }
+    >
+      <span />
+    </ComposerRunControl>,
+  );
+  const trigger = screen.getByTestId('run-setup-trigger');
+  expect(trigger.textContent).toContain('RN');
+  expect(trigger.textContent).toMatch(/Release notes writer · llama3\.2:3b/);
+  expect(trigger.getAttribute('aria-label')).toBe(
+    'Release notes writer · llama3.2:3b',
+  );
+});

@@ -1,4 +1,5 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ProjectChatApprovalDefault } from '@kontourai/station-contracts/project-chat-defaults';
 import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { STTState } from '@kontourai/station-sdk';
@@ -30,11 +31,13 @@ import {
   shortModelLabel,
 } from '../../utils/modelCapabilities';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import { isEngineProvenanceAgent } from '../agent-provenance';
 import { Button } from '../Button';
 import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
+import { resolveBrandKey } from '../icons/BrandIcon';
 import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
@@ -310,6 +313,19 @@ function fitCompactTextarea(element: HTMLTextAreaElement) {
  * The chips sit in their own group, apart from Start (the button cap): a
  * chip is a choice, Start is the one action.
  */
+/**
+ * An older Station does not say who made an Agent. One that only carries its
+ * engine's name is the engine's own: naming it would repeat its mark.
+ */
+function madeByPerson(agent: AgentData): boolean {
+  return (
+    agent.slug !== 'station' &&
+    !isEngineProvenanceAgent(agent) &&
+    agent.name !== (agent.engineId && engineDisplayLabel(agent.engineId)) &&
+    !resolveBrandKey(agent.name.toLowerCase())
+  );
+}
+
 export function StartComposer({
   prompt,
   placeholder = 'Tell Station what you want done…',
@@ -553,10 +569,11 @@ export function StartComposer({
     : undefined;
   // Agent & model gives its width up to keep the bar one row: the model's
   // name ends in an ellipsis, then leaves the control (ComposerRunControl.css).
-  // Where the control does not show the whole name, the location line does:
-  // a phone shows no tooltip.
+  // Where the control does not show the model's whole name, the location line
+  // names it, with the effort that leaves the control beside it: a phone shows
+  // no tooltip. An Agent's long name is whole in the panel the control opens.
   const [modelCut, setModelCut] = useState(false);
-  const modelNameKey = `${agent.status}|${Boolean(startBlockedReason)}|${agentModel}`;
+  const modelNameKey = `${agent.status}|${Boolean(startBlockedReason)}|${agentName}|${agentModel}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key names when the control's model name is replaced.
   useLayoutEffect(() => {
     const name = rootRef.current?.querySelector('.composer-run-control__model');
@@ -571,7 +588,12 @@ export function StartComposer({
       if (frame !== undefined) return;
       frame = requestAnimationFrame(() => {
         frame = undefined;
-        setModelCut(name.scrollWidth > name.clientWidth);
+        // Beside a long Agent name it wraps onto the line the label clips.
+        const line = name.parentElement?.offsetTop ?? name.offsetTop;
+        setModelCut(
+          name.scrollWidth > name.clientWidth ||
+            name.offsetTop >= line + name.offsetHeight,
+        );
       });
     });
     observer.observe(name);
@@ -582,7 +604,12 @@ export function StartComposer({
   }, [modelNameKey]);
   const locationModel =
     modelCut && !firstRun && agentModel
-      ? shortModelLabel(agentModel, offeredModelLabels)
+      ? [
+          shortModelLabel(agentModel, offeredModelLabels),
+          readyAgent?.effortLabel,
+        ]
+          .filter(Boolean)
+          .join(' · ')
       : undefined;
   const modelName = locationModel ? (
     <span
@@ -918,6 +945,9 @@ export function StartComposer({
                     }
                     label={agentIdentity.label}
                     agentLabel={agentName}
+                    agentFirst={Boolean(
+                      readyAgent?.agent && madeByPerson(readyAgent.agent),
+                    )}
                     modelLabel={agentModel}
                     offeredModels={offeredModelLabels}
                     effort={readyAgent?.effortLabel}

@@ -233,6 +233,26 @@
   white-space: pre;
 }
 
+/* An Agent someone made: its name keeps the line and ends in an ellipsis when
+   it is long. The model follows it, quieter. Where eight characters of it, or
+   the whole of a shorter one, do not fit, it wraps onto the line the label
+   clips (`--composer-run-model`, set by the trigger). */
+.composer-run-control__label--agent-first {
+  flex-flow: row wrap;
+  justify-content: flex-start;
+}
+.composer-run-control__label--agent-first > .composer-run-control__agent {
+  order: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--k-text);
+}
+.composer-run-control__label--agent-first > .composer-run-control__model {
+  flex: 1 1 8ch;
+  min-width: calc(var(--composer-run-model, 8) * 1ch);
+}
+
 /* A toolbar pill: the painted surface is quiet; the hit area remains 44px. */
 .composer-choices > .choice-trigger.composer-run-control {
   min-width: 44px;

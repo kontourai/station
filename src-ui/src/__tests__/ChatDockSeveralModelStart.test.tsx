@@ -2300,7 +2300,8 @@ test('the compact draft shows a full model name and opens Add model from Run set
   await openDraft({ runSetup: false });
   const draft = screen.getByRole('form', { name: 'Start work' });
   const trigger = within(draft).getByTestId('run-setup-trigger');
-  expect(within(trigger).getByText('Model A · Preview')).toBeTruthy();
+  // This Agent is one a person made, so its name comes first.
+  expect(within(trigger).getByText(/Model A · Preview$/)).toBeTruthy();
   fireEvent.click(trigger);
   expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
   await openAddModel();
