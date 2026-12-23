@@ -10,6 +10,10 @@ import { engineConnectionId } from '@kontourai/station-contracts/agent-identity'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
+  SetupImportReceiptStore,
+  SetupImportStoreChangedError,
+} from '../../services/setup/setup-import-receipt-store.js';
+import {
   AgentRegistryConflictError,
   loadOrCreateAgentRegistry,
   saveNativeEngineConnection,
@@ -21,11 +25,14 @@ import { loadAppConfigFile } from '../config-loader-app.js';
 const hooks = vi.hoisted(() => ({
   afterLock: undefined as ((path: string) => void) | undefined,
   freeze<T>(stats: T): T {
-    if (typeof (stats as { mtimeNs?: unknown })?.mtimeNs !== 'bigint')
-      return stats;
+    const times = stats as { mtimeMs?: unknown; mtimeNs?: unknown };
+    if (times?.mtimeMs === undefined) return stats;
+    const big = typeof times.mtimeMs === 'bigint';
+    const at = { value: big ? 1n : 1 };
     return Object.defineProperties(stats, {
-      mtimeNs: { value: 1n },
-      ctimeNs: { value: 1n },
+      mtimeMs: at,
+      ctimeMs: at,
+      ...(big ? { mtimeNs: at, ctimeNs: at } : {}),
     });
   },
 }));
@@ -49,6 +56,15 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     ...actual,
     stat: async (...args: Parameters<typeof actual.stat>) =>
       hooks.freeze(await actual.stat(...args)),
+    lstat: async (...args: Parameters<typeof actual.lstat>) =>
+      hooks.freeze(await actual.lstat(...args)),
+    open: async (...args: Parameters<typeof actual.open>) => {
+      const handle = await actual.open(...args);
+      const stat = handle.stat.bind(handle);
+      handle.stat = (async (...options: Parameters<typeof stat>) =>
+        hooks.freeze(await stat(...options))) as typeof handle.stat;
+      return handle;
+    },
   };
 });
 vi.mock(
@@ -141,18 +157,22 @@ test('a registry update keeps an edit made just before it is saved', async () =>
   expect(readFileSync(registry, 'utf8')).toBe(edited());
 });
 
-test('adding an engine keeps a registry edit made while its settings are saved', async () => {
-  let edited = '';
+test('adding an engine registers it on top of a registry edit made while its settings are saved', async () => {
+  const saveSettings = vi.fn(async () => {
+    editRegistry();
+  });
   await expect(
     saveNativeEngineConnection(
       loader,
       engineConnectionId('codex'),
-      async () => {
-        edited = editRegistry();
-      },
+      saveSettings,
     ),
-  ).rejects.toBeInstanceOf(AgentRegistryConflictError);
-  expect(readFileSync(registry, 'utf8')).toBe(edited);
+  ).resolves.toEqual({ registered: true });
+  expect(saveSettings).toHaveBeenCalledOnce();
+  const saved = JSON.parse(readFileSync(registry, 'utf8'));
+  // One past the edited revision, so the edit was the starting point.
+  expect(saved.revision).toBe(8);
+  expect(saved.engineConnections).toMatchObject([{ id: 'codex' }]);
 });
 
 test('a settings change keeps an edit made while it was being prepared', async () => {
@@ -197,4 +217,18 @@ test('updating an old settings file starts again from an edit made meanwhile', a
   const saved = JSON.parse(readFileSync(settings, 'utf8'));
   expect(saved.defaultModel).toBe('model-b');
   expect(saved).not.toHaveProperty('telemetryEnabled');
+});
+
+test('a setup import record keeps an edit made while it was being prepared', async () => {
+  const path = join(home, 'setup-imports.json');
+  writeFileSync(path, JSON.stringify({ value: 'model-a' }));
+  const store = new SetupImportReceiptStore(path, () => ({ value: 'empty' }));
+  let edited = '';
+  await expect(
+    store.mutate<{ value: string }>((current) => {
+      edited = editOutside(path, 'model-a', 'model-b');
+      return { value: `${current.value}-next` };
+    }),
+  ).rejects.toBeInstanceOf(SetupImportStoreChangedError);
+  expect(readFileSync(path, 'utf8')).toBe(edited);
 });

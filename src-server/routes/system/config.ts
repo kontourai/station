@@ -42,7 +42,10 @@ import { routeWrittenKeyRefusal } from '@kontourai/station-contracts/settings-re
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { ConfigLoader } from '../../domain/config-loader.js';
-import { mergeAppConfigUpdate } from '../../domain/config-loader-app.js';
+import {
+  AppConfigConflictError,
+  mergeAppConfigUpdate,
+} from '../../domain/config-loader-app.js';
 import {
   installedManagedAppSettings,
   ManagedSettingLockedError,
@@ -1799,6 +1802,13 @@ export function createConfigRoutes(
             persisted: false,
           },
           403,
+        );
+      }
+      if (error instanceof AppConfigConflictError) {
+        logRefusal('settings_file_changed');
+        return c.json(
+          { success: false, error: error.message, persisted: false },
+          409,
         );
       }
       if (error instanceof EngineLaunchWriteRefused) return error.response;

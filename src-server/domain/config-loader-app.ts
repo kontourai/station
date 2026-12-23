@@ -39,7 +39,9 @@ function getAppConfigPath(projectHomeDir: string): string {
 
 export class AppConfigConflictError extends Error {
   constructor() {
-    super('App configuration changed before the update could commit.');
+    super(
+      'The settings file changed while Station was saving, so this change was not saved. Try again.',
+    );
     this.name = 'AppConfigConflictError';
   }
 }
