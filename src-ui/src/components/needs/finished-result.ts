@@ -34,11 +34,39 @@ export function finishedResult(notification: Notification): string | undefined {
   }
 }
 
-/**
- * Nobody has opened it yet. Only an enveloped record keeps a read state, so
- * an older one is not called new.
- */
-export function isUnreadUpdate(notification: Notification): boolean {
-  const envelope = readNotificationEnvelope(notification);
-  return envelope !== undefined && !envelope.readAt && !envelope.dismissedAt;
+/** The chat a finished turn belongs to, by the id its notice carries. */
+export function finishedThread(notification: Notification): string | undefined {
+  const thread =
+    notification.metadata?.threadId ?? notification.metadata?.sessionId;
+  return typeof thread === 'string' && thread ? thread : undefined;
 }
+
+/**
+ * Whether the person has yet to see it. A chat keeps its own read state, on
+ * every device and for as long as it exists, so that answers first. A notice
+ * alone can only be marked read until it expires (a finished turn's after
+ * fifteen minutes); past that nothing could take its mark away again, so it
+ * no longer counts as new.
+ */
+export function isUnreadUpdate(
+  notification: Notification,
+  unreadChats?: ReadonlyMap<string, boolean>,
+): boolean {
+  const thread = finishedThread(notification);
+  const chat = thread === undefined ? undefined : unreadChats?.get(thread);
+  if (chat !== undefined) return chat;
+  const envelope = readNotificationEnvelope(notification);
+  return (
+    notification.status === 'delivered' &&
+    envelope !== undefined &&
+    !envelope.readAt &&
+    !envelope.dismissedAt
+  );
+}
+
+/**
+ * When the work finished. Not `updatedAt`: reading a notice changes that, and
+ * a row would move to the top, dated now, because somebody opened it.
+ */
+export const finishedAt = (notification: Notification): string =>
+  notification.createdAt || notification.updatedAt;

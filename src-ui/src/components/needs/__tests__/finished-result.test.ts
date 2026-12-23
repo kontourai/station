@@ -1,6 +1,6 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { expect, test } from 'vitest';
-import { finishedResult, isUnreadUpdate } from '../finished-result';
+import { finishedAt, finishedResult, isUnreadUpdate } from '../finished-result';
 
 const finished = (overrides: Partial<Notification> = {}): Notification => ({
   id: 'n1',
@@ -62,9 +62,20 @@ const envelope = {
   interrupt: 'default',
 };
 
-test('only a record that keeps a read state can be new', () => {
+const enveloped = (extra: Partial<Notification> = {}) =>
+  finished({ metadata: { envelope, threadId: 't1' }, ...extra });
+
+test("the chat's own read state decides, however old the notice is", () => {
+  const expired = enveloped({ status: 'expired' });
+  expect(isUnreadUpdate(expired, new Map([['t1', true]]))).toBe(true);
+  expect(isUnreadUpdate(expired, new Map([['t1', false]]))).toBe(false);
+  expect(isUnreadUpdate(enveloped(), new Map([['t1', false]]))).toBe(false);
+});
+
+test('a notice alone is new only while it can still be marked read', () => {
   expect(isUnreadUpdate(finished())).toBe(false);
-  expect(isUnreadUpdate(finished({ metadata: { envelope } }))).toBe(true);
+  expect(isUnreadUpdate(enveloped())).toBe(true);
+  expect(isUnreadUpdate(enveloped({ status: 'expired' }))).toBe(false);
   expect(
     isUnreadUpdate(
       finished({
@@ -74,4 +85,10 @@ test('only a record that keeps a read state can be new', () => {
       }),
     ),
   ).toBe(false);
+});
+
+test('reading a notice does not change when its work finished', () => {
+  expect(finishedAt(finished({ updatedAt: '2026-12-23T18:00:00.000Z' }))).toBe(
+    '2026-12-23T10:00:00.000Z',
+  );
 });

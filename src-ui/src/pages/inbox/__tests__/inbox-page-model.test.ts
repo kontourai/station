@@ -67,6 +67,21 @@ test('requests lead, then what failed; finished work is apart', () => {
   ]);
 });
 
+test('finished work keeps its order when somebody opens an older entry', () => {
+  const lists = inboxLists(
+    [],
+    [
+      update('newer', 'turn-completed', { createdAt: at(8), updatedAt: at(8) }),
+      update('older', 'turn-completed', {
+        createdAt: at(4),
+        updatedAt: at(30),
+      }),
+    ],
+    false,
+  );
+  expect(lists.finished.map(({ item }) => item.id)).toEqual(['newer', 'older']);
+});
+
 test('a failed chat is listed once, not again for its stored update', () => {
   const lists = inboxLists(
     [failedChat],

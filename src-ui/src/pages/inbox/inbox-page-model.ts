@@ -11,6 +11,7 @@ import {
   automationNeedsPerson,
   type SchedulerJob,
 } from '@kontourai/station-contracts/scheduler';
+import { finishedAt } from '../../components/needs/finished-result';
 import { failedTurnPairs } from '../../components/notifications/failed-turn-pairs';
 import {
   type InboxUpdate,
@@ -18,6 +19,7 @@ import {
 } from '../../components/notifications/inbox-updates';
 import { isDeferredNotification } from '../../components/notifications/snooze';
 import type { IncomingRow } from './held-rows';
+import type { UnsentMessage } from './unsent-messages';
 
 /** Stored updates that say something went wrong; the rest is finished work. */
 const FAILED_CATEGORIES: ReadonlySet<string> = new Set([
@@ -29,7 +31,8 @@ const FAILED_CATEGORIES: ReadonlySet<string> = new Set([
 export type NeedsYouEntry =
   | { kind: 'request'; item: AttentionItem }
   | { kind: 'update'; update: InboxUpdate }
-  | { kind: 'automation'; job: SchedulerJob };
+  | { kind: 'automation'; job: SchedulerJob }
+  | { kind: 'unsent'; message: UnsentMessage };
 
 export interface InboxLists {
   needsYou: IncomingRow<NeedsYouEntry>[];
@@ -53,6 +56,7 @@ export function inboxLists(
   snoozeEnabled: boolean,
   /** Absent until the automations have been read. */
   jobs?: readonly SchedulerJob[],
+  unsent: readonly UnsentMessage[] = [],
 ): InboxLists {
   const paired = new Set(
     [...failedTurnPairs(items, notifications).values()].flat(),
@@ -84,6 +88,10 @@ export function inboxLists(
         key: `request:${requestInstanceKey(item)}`,
         item: { kind: 'request' as const, item },
       })),
+      ...unsent.map((message) => ({
+        key: `unsent:${message.id}`,
+        item: { kind: 'unsent' as const, message },
+      })),
       ...[
         ...counted.filter((item) => !isAttentionRequest(item)).map(asUpdate),
         ...updates.filter(failed),
@@ -105,11 +113,16 @@ export function inboxLists(
           isStandingAttentionKind(item.kind) && isPendingAttentionItem(item),
       )
       .map(asUpdate),
-    finished: updates.flatMap((row) =>
-      row.kind === 'notification' && !failed(row)
-        ? [{ key: `notification:${row.id}`, item: row.item }]
-        : [],
-    ),
+    finished: updates
+      .flatMap((row) =>
+        row.kind === 'notification' && !failed(row)
+          ? [{ key: `notification:${row.id}`, item: row.item }]
+          : [],
+      )
+      .sort(
+        (a, b) =>
+          Date.parse(finishedAt(b.item)) - Date.parse(finishedAt(a.item)),
+      ),
     snoozedItems: snoozeEnabled
       ? items.filter((item) => item.snoozedUntil && !item.acknowledgedAt)
       : [],
@@ -125,6 +138,7 @@ const metadataSlug = (item: Notification) => {
 export function entryProject(entry: NeedsYouEntry): string | undefined {
   if (entry.kind === 'request') return entry.item.projectSlug;
   if (entry.kind === 'automation') return undefined;
+  if (entry.kind === 'unsent') return entry.message.projectSlug;
   return entry.update.kind === 'attention'
     ? entry.update.item.projectSlug
     : metadataSlug(entry.update.item);

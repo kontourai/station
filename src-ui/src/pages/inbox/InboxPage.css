@@ -136,6 +136,12 @@
   margin-block-start: var(--k-space-2);
 }
 
+/* A whole line to press, though it reads as one line of words. */
+.inbox-page__folded > .disclosure-toggle {
+  inline-size: 100%;
+  min-block-size: var(--touch-target-min, 32px);
+}
+
 .inbox-page__extra {
   display: flex;
   min-height: 50px;
@@ -165,4 +171,18 @@
 .inbox-page__actions
   button.choice-trigger.choice-menu:is(:hover, [aria-expanded="true"]) {
   color: var(--k-text);
+}
+
+/* Stop is a button like the ones above it, and ends on their edge. */
+.inbox-page__card > .need-row > .button {
+  min-inline-size: 5rem;
+  flex: none;
+  justify-content: center;
+  border: 1px solid var(--k-line-strong);
+  color: var(--k-text);
+}
+
+.inbox-page__unsent-menu {
+  display: inline-flex;
+  flex: none;
 }

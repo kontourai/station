@@ -11,7 +11,7 @@ import { DecisionError } from '../notifications/DecisionError';
 import type { InboxContextPart } from '../notifications/inboxContext';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { useNotificationOpen } from '../notifications/useNotificationOpen';
-import { finishedResult, isUnreadUpdate } from './finished-result';
+import { finishedAt, finishedResult } from './finished-result';
 import './needs.css';
 import './FinishedRow.css';
 
@@ -25,6 +25,7 @@ export function FinishedRow({
   notification,
   authority,
   context,
+  unread,
   menuItems = [],
   onOpen,
   selected,
@@ -34,6 +35,7 @@ export function FinishedRow({
   notification: Notification;
   authority: NonNullable<AttentionInboxController['authority']>;
   context: readonly InboxContextPart[];
+  unread: boolean;
   menuItems?: readonly RowMenuItem[];
   onOpen?: () => void;
   /** Set where the page shows an entry beside the list. */
@@ -53,7 +55,6 @@ export function FinishedRow({
     authority,
     onOpen,
   );
-  const unread = isUnreadUpdate(notification);
   const title = notificationSessionTitle(notification) ?? notification.title;
   const where = context
     .filter(
@@ -82,8 +83,8 @@ export function FinishedRow({
         </span>
         {detail && <span className="need-row__detail">{detail}</span>}
       </span>
-      <time className="need-row__time" dateTime={notification.updatedAt}>
-        {formatNotificationTime(notification.updatedAt)}
+      <time className="need-row__time" dateTime={finishedAt(notification)}>
+        {formatNotificationTime(finishedAt(notification))}
       </time>
     </>
   );

@@ -2,9 +2,8 @@ import { ConversationStopControl } from '../../components/conversation/Conversat
 import { createRecordConversationTransport } from '../../components/conversation/conversation-transport';
 import { WorkingRow } from '../../components/needs/WorkingRow';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
-import type { NavigationView } from '../../types';
 import type { HomeLaneItem } from '../../views/home/home-lane-model';
-import { useHomeViewModel } from '../../views/home/useHomeViewModel';
+import type { useHomeViewModel } from '../../views/home/useHomeViewModel';
 import { useHomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import { Folded } from './InboxExtras';
 
@@ -24,13 +23,13 @@ function stoppableThread(item: HomeLaneItem): string | undefined {
 export function WorkingNow({
   authority,
   folded,
-  onNavigate,
+  model,
 }: {
   authority: NonNullable<AttentionInboxController['authority']>;
   folded: boolean;
-  onNavigate: (view: NavigationView) => void;
+  /** The work Home lists; the page reads it once for all its parts. */
+  model: ReturnType<typeof useHomeViewModel>;
 }) {
-  const model = useHomeViewModel(onNavigate);
   const lanes = useHomeWorkLanes(model.workItems, model.workFacts);
   const count = lanes.running.length;
   if (count === 0) return null;

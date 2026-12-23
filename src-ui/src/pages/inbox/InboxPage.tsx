@@ -32,6 +32,7 @@ import {
   readFailureRetryable,
   SkeletonList,
 } from '../../components/state';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import {
@@ -41,9 +42,12 @@ import {
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useKeepTrying } from '../../hooks/useKeepTrying';
+import { useOutboundQueueSnapshot } from '../../hooks/useOutboundQueueSnapshot';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { rowBelongsToStation } from '../../lib/outboundQueue';
 import type { NavigationView } from '../../types';
 import { isPendingPairingRequest } from '../../utils/attention';
+import { useHomeViewModel } from '../../views/home/useHomeViewModel';
 import { LazyWorkMap } from '../../views/work-follow-up/LazyWorkMap';
 import { type HeldRow, useHeldRows, useOnList } from './held-rows';
 import {
@@ -59,6 +63,8 @@ import {
   linkedRequest,
 } from './inbox-page-model';
 import { TroubleEntries } from './TroubleEntries';
+import { UnsentRow } from './UnsentRow';
+import { unsentMessages } from './unsent-messages';
 import { useInboxColumns } from './useInboxColumns';
 import { WorkingNow } from './WorkingNow';
 import './InboxPage.css';
@@ -141,6 +147,28 @@ function Inbox({
     setParams(readParams());
   };
 
+  const work = useHomeViewModel(onNavigate);
+  const unreadChats = new Map(
+    work.workItems.flatMap((item) =>
+      item.unread === undefined
+        ? []
+        : [
+            item.id,
+            item.orchestrationThreadId,
+            ...(item.orchestrationThreadIds ?? []),
+          ].flatMap((id) => (id ? [[id, item.unread === true] as const] : [])),
+    ),
+  );
+  const { turns } = useOutboundQueueSnapshot();
+  const { namespace, observation } = useAuthorityPersistence();
+  const station =
+    namespace && observation
+      ? {
+          authorityNamespace: namespace,
+          environmentId: observation.environmentId,
+          apiBase: authority.apiBase,
+        }
+      : undefined;
   const jobs = useSchedulerJobs();
   useKeepTrying(jobs.isError, () => void jobs.refetch());
   const now = useCoarseNow();
@@ -149,6 +177,11 @@ function Inbox({
     inbox.notifications,
     snooze.enabled,
     jobs.data,
+    station
+      ? unsentMessages(
+          turns.filter((turn) => rowBelongsToStation(turn, station)),
+        )
+      : [],
   );
   const onNeeds = useOnList(columns === 1 ? ref : needsColumn);
   const onFinished = useOnList(columns === 1 ? ref : finishedColumn);
@@ -188,6 +221,10 @@ function Inbox({
       ? [item.update]
       : [],
   );
+  // Sent or discarded here, so it leaves at once.
+  const unsent = needsRows.flatMap(({ item, gone }) =>
+    item.kind === 'unsent' && !gone ? [item.message] : [],
+  );
   const failingJobs = needsRows.flatMap(({ item }) =>
     item.kind === 'automation' ? [item.job] : [],
   );
@@ -201,7 +238,9 @@ function Inbox({
       inProject(finishedProject(row.item)) &&
       !completion.phase(finishedUpdate(row.item)),
   );
-  const unread = finishedRows.filter(({ item }) => isUnreadUpdate(item)).length;
+  const unread = finishedRows.filter(({ item }) =>
+    isUnreadUpdate(item, unreadChats),
+  ).length;
   const completable = finishedRows
     .map(({ item }) => finishedUpdate(item))
     .filter(completion.eligible);
@@ -296,6 +335,17 @@ function Inbox({
               />
             );
           })}
+          {station && unsent.length > 0 && (
+            <ul className="inbox-page__trouble">
+              {unsent.map((message) => (
+                <UnsentRow
+                  key={message.id}
+                  message={message}
+                  station={station}
+                />
+              ))}
+            </ul>
+          )}
           {trouble.length + failingJobs.length > 0 && (
             <TroubleEntries
               rows={trouble}
@@ -367,6 +417,7 @@ function Inbox({
               completion={completion}
               snooze={snooze}
               context={contextFor.forNotification(item)}
+              unread={isUnreadUpdate(item, unreadChats)}
             />
           ))}
         </ul>
@@ -382,11 +433,7 @@ function Inbox({
     <div className="inbox-page" ref={ref} data-columns={columns}>
       <div className="inbox-page__column" ref={needsColumn}>
         {needsYou}
-        <WorkingNow
-          authority={authority}
-          folded={columns === 1}
-          onNavigate={onNavigate}
-        />
+        <WorkingNow authority={authority} folded={columns === 1} model={work} />
         <Mentions />
       </div>
       <div className="inbox-page__column" ref={finishedColumn}>
@@ -411,12 +458,14 @@ function FinishedEntry({
   completion,
   snooze,
   context,
+  unread,
 }: {
   notification: HeldRow<Notification>['item'];
   authority: Authority;
   completion: ReturnType<typeof useInboxUpdateCompletion>;
   snooze: ReturnType<typeof useInboxSnooze>;
   context: ReturnType<ReturnType<typeof useInboxContext>['forNotification']>;
+  unread: boolean;
 }) {
   const mute = useNotificationMuteActions(
     readNotificationEnvelope(notification),
@@ -428,6 +477,7 @@ function FinishedEntry({
       notification={notification}
       authority={authority}
       context={context}
+      unread={unread}
       menuItems={[
         ...(completion.eligible(update)
           ? [
