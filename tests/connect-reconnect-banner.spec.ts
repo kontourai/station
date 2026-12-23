@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { e2eOperatorAuthorizationHeaders } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
@@ -319,13 +319,26 @@ test.describe('compatibility-aware reconnect', () => {
     await setStation(false);
     const inbox = page.getByRole('button', { name: /^Inbox/ });
     await inbox.click();
-    const inboxFailure = page.getByText("Couldn't load this part of Station.");
+    const inboxFailure = page.getByText("Couldn't load the inbox.");
     const noticesFailure = page.getByText("Couldn't load notifications.");
     await expect(inboxFailure).toBeVisible();
     await expect(noticesFailure).toBeVisible();
-    const message = start.getByRole('textbox');
-    await message.click();
-    await message.pressSequentially('Half a thought');
+    // Both messages stand together, and neither covers the other's Retry.
+    const retry = (failure: Locator) =>
+      page
+        .getByRole('alert')
+        .filter({ has: failure })
+        .getByRole('button', { name: 'Retry', exact: true });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const failure of [inboxFailure, noticesFailure]) {
+        await expect(failure).toBeVisible();
+        await retry(failure).click({ trial: true });
+      }
+      await page.screenshot({
+        path: test.info().outputPath(`both-failed-${width}.png`),
+      });
+    }
 
     // One part can load again and the other still cannot: it is asked for
     // once, and keeps its message and Retry.
@@ -334,30 +347,28 @@ test.describe('compatibility-aware reconnect', () => {
     await expect(noticesFailure).toHaveCount(0);
     await expect.poll(() => inboxRequests).toBe(before + 1);
     await expect(inboxFailure).toBeVisible();
-    await expect(
-      page
-        .getByRole('alert')
-        .filter({ has: inboxFailure })
-        .getByRole('button', {
-          name: 'Retry',
-        }),
-    ).toBeVisible();
-    await message.pressSequentially(', kept');
+    await retry(inboxFailure).click({ trial: true });
+    await page.screenshot({
+      path: test.info().outputPath('inbox-failed-twice.png'),
+    });
 
-    // The next reconnect tries it again, and nothing was pressed.
+    // Typing elsewhere puts the failed panel away. The next reconnect loads
+    // it again without a press, and without opening it over the text.
+    const message = start.getByRole('textbox');
+    await message.click();
+    await expect(inboxFailure).toHaveCount(0);
+    await message.pressSequentially('Half a thought');
     await setStation(false);
     inboxMissing = false;
     await setStation(true);
-    await expect(inboxFailure).toHaveCount(0);
-    expect(inboxRequests).toBe(before + 2);
+    await expect.poll(() => inboxRequests).toBe(before + 2);
+    const opened = page.getByRole('link', { name: 'Open inbox' });
+    await expect(opened).toHaveCount(0);
     await expect(message).toBeFocused();
-    await expect(message).toHaveValue('Half a thought, kept');
+    await expect(message).toHaveValue('Half a thought');
     await inbox.click();
-    await expect(
-      page
-        .getByRole('link', { name: 'Open inbox' })
-        .or(page.getByRole('button', { name: 'Open inbox' })),
-    ).toBeVisible();
+    await expect(opened).toBeVisible();
+    expect(inboxRequests).toBe(before + 2);
   });
 
   test('keeps the toolbar chip and its Retry usable on a phone viewport', async ({
