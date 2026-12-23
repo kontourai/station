@@ -80,6 +80,7 @@ import {
   removeInstallRoot,
   removeTree,
   resolvePaths,
+  type StageRequest,
   same,
   sealTree,
   versionPaths,
@@ -864,7 +865,7 @@ export async function installArchive(context: Context): Promise<number> {
  */
 async function refuseUnsettledUpdate(
   context: Context,
-  request: Request,
+  request: StageRequest,
   paths: Paths,
 ): Promise<never> {
   const release = await prepareRelease(context, request, paths, 'stage', () => {
