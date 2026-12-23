@@ -346,6 +346,7 @@ process.exit(1);`,
   test('accepts only a signing environment with a reviewer and v* tags alone', () => {
     const environment = {
       name: 'desktop-stable-signing',
+      can_admins_bypass: false,
       protection_rules: [
         { type: 'branch_policy' },
         { type: 'required_reviewers', reviewers: [{ type: 'User' }] },
@@ -374,6 +375,11 @@ process.exit(1);`,
     expect(() =>
       check({ ...environment, deployment_branch_policy: null }, policies()),
     ).toThrow(/does not restrict which refs/);
+    // GitHub's default, and what an answer without the field means here.
+    for (const can_admins_bypass of [true, undefined])
+      expect(() =>
+        check({ ...environment, can_admins_bypass }, policies(tags)),
+      ).toThrow(/administrators may bypass/);
     for (const wrong of [
       policies(),
       policies(tags, { name: 'main', type: 'branch' }),

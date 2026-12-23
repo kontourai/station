@@ -595,6 +595,8 @@ jobs:
     timeout-minutes: 20
     environment: desktop-stable-signing
     permissions:
+      # Reads the signing environment's protection; an omitted scope is none.
+      actions: read
       contents: read
       id-token: write
       attestations: write

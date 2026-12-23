@@ -713,6 +713,16 @@ describe('native release workflow topology', () => {
     ).toEqual(['sign-desktop-updates']);
     const job = workflowJob(release, 'sign-desktop-updates');
     expect(job.environment).toBe('desktop-stable-signing');
+    // Reading the environment's protection needs this; omitted means none.
+    expect(job.permissions).toEqual({
+      actions: 'read',
+      contents: 'read',
+      'id-token': 'write',
+      attestations: 'write',
+    });
+    const { permissions } = load(release) as Workflow;
+    expect(permissions).toMatchObject({ actions: 'read' });
+    expect(workflowJob(release, 'preflight').permissions).toBeUndefined();
     for (const other of [nativeCohort, publish])
       expect(other).not.toMatch(/desktop-stable-signing|STABLE_UPDATER_/);
     // The key reaches the signing step alone, not the dependency install.

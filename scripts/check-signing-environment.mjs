@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Refuses a release unless the environment that holds the Stable updater key
- * is protected: a required reviewer, and `v*` tags only.
+ * is protected: a required reviewer nobody can bypass, and `v*` tags only.
  *
  * GitHub creates an environment, with no protection, the first time a workflow
  * names one that does not exist. Without this check, that would look the same
@@ -24,6 +24,9 @@ export function assertProtectedSigningEnvironment(environment, policies) {
     .filter((rule) => rule?.type === 'required_reviewers')
     .flatMap((rule) => rule.reviewers ?? []);
   if (reviewers.length === 0) fail('it requires no reviewer');
+  // Otherwise an administrator can run the job without anyone approving it.
+  if (environment.can_admins_bypass !== false)
+    fail('administrators may bypass its protection');
   if (environment.deployment_branch_policy?.custom_branch_policies !== true)
     fail('it does not restrict which refs may use it');
   const allowed = policies?.branch_policies;

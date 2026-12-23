@@ -876,7 +876,8 @@ reviewers and branch/tag policies must be inspected separately:
   environment is not a current workflow target.
 
 - `desktop-stable-signing`: signs desktop updates for tagged releases, and
-  nothing else. It must admit only `v*` tags and require a reviewer. See
+  nothing else. It must admit only `v*` tags and require a reviewer that
+  administrators cannot bypass. See
   [Desktop updater keys](#desktop-updater-keys).
 
 `native-release` also holds the `TAURI_SIGNING_PRIVATE_KEY`,
@@ -952,7 +953,8 @@ Until both are recorded, a tagged desktop build stops.
   [fetches only the signer](../../scripts/fetch-update-signer.mjs) that the
   lockfile pins. It also
   [refuses to run](../../scripts/check-signing-environment.mjs) unless its
-  environment requires a reviewer and admits only `v*` tags. It signs whatever
+  environment requires a reviewer, does not let administrators bypass that, and
+  admits only `v*` tags. It signs whatever
   the build jobs produced, so [check the candidate](#before-you-approve-update-signing)
   before approving it.
 - **Publication** compares the release's `station-updater-public-key.txt` with
