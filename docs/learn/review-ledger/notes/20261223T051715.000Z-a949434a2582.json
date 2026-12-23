@@ -1,0 +1,7 @@
+{
+  "revision": "f3aaf3b79da51844fb79209a04858b10b0de234a",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Scoped review of the supersession passage against scripts/pr-ci-supersession.mjs, not a full reread. A merged pull request's optional delivery tail now also retires when its run is a PR armed run whose scan and title jobs were skipped. The page names no such exclusion, so nothing on it is made wrong.","inputs":["docs/guides/testing.md","scripts/__tests__/pr-ci-supersession.test.ts","scripts/pr-ci-supersession.mjs"]}
+  ]
+}
