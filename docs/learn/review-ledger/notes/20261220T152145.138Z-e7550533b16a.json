@@ -1,0 +1,47 @@
+{
+  "revision": "272a195c32d5536e5dae792d3df04d213a53e57c",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the readiness keys and cancellation against the SDK hooks and their Project inspector callers. Verified trust origins, inventory order and report resolution against the service and selector. Described held data and failure handling without changing the wire contract.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Traced Project setup, held readiness, trust claims and immutable gate capture through the inspector, console, Task picker and request scope guards. Added the UI boundaries and kept action approval, review and gate decisions distinct.","inputs":["docs/contexts/evidence-governance/CONTEXT.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the selected Session binding and reader guards through the workspace header. The existing Flow chip and mobile stack tool picker use the current reader and host slots. The change leaves placement, child navigation, Board and plugin ownership, shortcuts, settings, terminal and Agent authority, API routes and historical findings intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the added phone workspace case against the host stack picker and selected chat route. It exercises the existing switch to Plan and return to Chat, with the same journey ownership and browser fixture limits.","inputs":["tests/coding-layout-plan-panel.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the SDK reference addition against its query hooks, trust service and inspector. It clarifies Project scope and failed reads. Existing links, API ownership, product boundaries and distribution contracts remain accurate.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the SDK reference addition against its query hooks, trust service and inspector. It clarifies Project scope and failed reads. Existing links, API ownership, product boundaries and distribution contracts remain accurate.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Checked the evidence context against the Flow evaluation and Project readiness callers. The added UI examples leave context ownership, verification boundaries and integration routes unchanged.","inputs":["docs/contexts/evidence-governance/CONTEXT.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked the evidence context against the Flow evaluation and Project readiness callers. The added UI examples leave context ownership, verification boundaries and integration routes unchanged.","inputs":["docs/contexts/evidence-governance/CONTEXT.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the evidence context against the Flow evaluation and Project readiness callers. The added UI examples leave context ownership, verification boundaries and integration routes unchanged.","inputs":["docs/contexts/evidence-governance/CONTEXT.md"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Checked the evidence context against the Flow evaluation and Project readiness callers. The added UI examples leave context ownership, verification boundaries and integration routes unchanged.","inputs":["docs/contexts/evidence-governance/CONTEXT.md"]}
+  ]
+}

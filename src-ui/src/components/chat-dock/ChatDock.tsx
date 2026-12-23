@@ -292,6 +292,7 @@ import {
   useAutomationChatHold,
 } from '../conversation/ConversationConnectionContext';
 import { chatUsageSource } from '../conversation-stats/chatUsageSource';
+import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { LazyBoundary } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
 import { WorkspaceStationState } from '../notifications/StationConditions';
@@ -4550,6 +4551,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // front is none of the working chats, so every one of them is behind it.
   const frontChat =
     showNewChatModal || importedSessionId ? undefined : activeSession;
+  const headerAutomation =
+    !showNewChatModal && !showOpeningIdentity && !importedSessionId
+      ? activeOwningAutomation
+      : undefined;
+  // A reopened tab can still say “New chat” while the inventory already
+  // knows its title. Use the same identity in all three header layouts.
+  const restoredTitle =
+    activeSession?.title === 'New chat' &&
+    activeOrchestrationSession?.displayTitle;
+  const headerTitle = showNewChatModal
+    ? newChatDraftTitle
+    : importedSessionId
+      ? importedTitle
+      : showOpeningIdentity
+        ? 'Chat'
+        : restoredTitle || activeSession?.title;
   // One line for the open chat's bar and the phone's minimised bar.
   const activeChatIdentityLine =
     !showNewChatModal && !showOpeningIdentity && activeSession
@@ -5240,19 +5257,44 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !!activeSession?.conversationId &&
     !activeSession.replay &&
     activeOrchestrationSessionRead === 'present';
+  // One set of reader actions for the workspace header and phone sheet.
+  // History also stays hidden while a different chat is opening.
+  const readerActionsVisible =
+    !showNewChatModal && !showOpeningIdentity && !readerCovered;
+  const headerCodingLayout = readerActionsVisible
+    ? codingLayoutAction
+    : undefined;
+  const browseConversations =
+    showChatContent && !readerCovered && !coveringStaleChat && hostConversation
+      ? openInboxHistory
+      : undefined;
+  const openSessionContext = sessionContextAvailable
+    ? (trigger: HTMLElement | null) => {
+        setSessionContextReturnFocus(trigger);
+        setIsSessionContextSheetOpen(true);
+      }
+    : undefined;
+  const openInventory = (trigger: HTMLElement) =>
+    toggleSessionInventoryOccurrence({
+      full: true,
+      hostId: sessionInventoryHostId,
+      projectId: inventoryProjectId,
+      executionRead: activeOrchestrationSessionRead,
+      trigger,
+    });
+  const phoneProject =
+    isMobile && conversationProjectSlug
+      ? {
+          name: sessionProjectName ?? conversationProjectSlug,
+          onSelect: () => setProject(conversationProjectSlug),
+        }
+      : undefined;
   const chatActions: ChatActionsInput = {
     workspacePreview: chatWorkspace,
     projectSlug: activeSession?.projectSlug,
-    openInCoding:
-      !showNewChatModal && !showOpeningIdentity && !readerCovered
-        ? codingLayoutAction
-        : undefined,
+    openInCoding: headerCodingLayout,
     openTerminal:
-      !isMobile &&
-      !showNewChatModal &&
-      !showOpeningIdentity &&
-      !readerCovered &&
-      activeSession?.projectSlug
+      !isMobile && readerActionsVisible && activeSession?.projectSlug
         ? {
             disabledReason: !sessionDisplayCwd
               ? 'Set a working directory first'
@@ -5263,12 +5305,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           }
         : undefined,
     sideChat:
-      chatWorkspace &&
-      !showNewChatModal &&
-      !showOpeningIdentity &&
-      !readerCovered
-        ? sideChatMenuAction
-        : undefined,
+      chatWorkspace && readerActionsVisible ? sideChatMenuAction : undefined,
     ...(importedSessionId
       ? {}
       : {
@@ -5346,15 +5383,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   ready: sessionInventoryReady,
                   open: sessionInventoryOpen,
                   onSelect: (trigger: HTMLElement) => {
-                    if (
-                      !toggleSessionInventoryOccurrence({
-                        full: true,
-                        hostId: sessionInventoryHostId,
-                        projectId: inventoryProjectId,
-                        executionRead: activeOrchestrationSessionRead,
-                        trigger,
-                      })
-                    )
+                    if (!openInventory(trigger))
                       showToast(
                         'Chat inventory is not ready for this chat yet.',
                       );
@@ -5362,15 +5391,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 }
               : undefined,
           copy: copyActions,
-          origin: activeOrchestrationSession?.inputOrigin
-            ? delegatedTaskLabel(activeOrchestrationSession.inputOrigin)
-            : undefined,
+          origin: sessionOriginLabel,
         }),
     backgroundTasks:
       activeSessionId && !importedSessionId
         ? {
-            runningCount: importedSessionId ? 0 : backgroundTasksRunningCount,
-            limited: !importedSessionId && backgroundTasksLimited,
+            runningCount: backgroundTasksRunningCount,
+            limited: backgroundTasksLimited,
             opensPane: backgroundTasksOpensPane,
             open: isBackgroundTasksOpen,
             onSelect: isMobile ? showBackgroundTasks : toggleBackgroundTasks,
@@ -5378,14 +5405,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : undefined,
     phone: isMobile
       ? {
-          sessionContext: sessionContextAvailable
-            ? {
-                status: sessionContextStatus?.text,
-                onOpen: (returnFocus) => {
-                  setSessionContextReturnFocus(returnFocus);
-                  setIsSessionContextSheetOpen(true);
-                },
-              }
+          sessionContext: openSessionContext
+            ? { status: sessionContextStatus?.text, onOpen: openSessionContext }
             : undefined,
           conversationStats:
             contextMeterShown && activeSession?.conversationId
@@ -5395,19 +5416,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 }
               : undefined,
           onOpenChats: mobileInboxShown ? undefined : toggleMobileInbox,
-          onBrowseConversations:
-            showChatContent &&
-            !readerCovered &&
-            !coveringStaleChat &&
-            hostConversation
-              ? openInboxHistory
-              : undefined,
-          openProject: activeSession?.projectSlug
-            ? {
-                name: sessionProjectName ?? activeSession.projectSlug,
-                onSelect: () => setProject(activeSession.projectSlug!),
-              }
-            : undefined,
+          onBrowseConversations: browseConversations,
+          openProject: phoneProject,
           fullScreen: isFullscreenPlacement
             ? undefined
             : {
@@ -6881,33 +6891,24 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     chrome={chrome}
                     fullscreen={isFullscreenPlacement}
                     isMobile={isMobile}
-                    title={
-                      showNewChatModal
-                        ? newChatDraftTitle
-                        : importedSessionId
-                          ? importedTitle
-                          : showOpeningIdentity
-                            ? 'Chat'
-                            : activeSession?.title === 'New chat' &&
-                                activeOrchestrationSession?.displayTitle
-                              ? activeOrchestrationSession.displayTitle
-                              : (activeSession?.title ?? 'Chat')
-                    }
+                    title={headerTitle ?? 'Chat'}
                     stationName={chatStationName}
                     showMeta={
                       !importedSessionId && activeComparison !== undefined
+                    }
+                    flowStatus={
+                      !readerCovered &&
+                      !coveringStaleChat &&
+                      frontChat?.flowRun && (
+                        <FlowGatedChip binding={frontChat.flowRun} />
+                      )
                     }
                     automationHeld={
                       automationChatHeld &&
                       !showNewChatModal &&
                       !showOpeningIdentity
                     }
-                    {...(activeOwningAutomation &&
-                    !showNewChatModal &&
-                    !showOpeningIdentity &&
-                    !importedSessionId
-                      ? { automation: activeOwningAutomation }
-                      : {})}
+                    automation={headerAutomation}
                     meta={
                       importedSessionId ? undefined : activeChatIdentityLine
                     }
@@ -6956,20 +6957,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         : undefined
                     }
                     parentChat={
-                      !showNewChatModal &&
-                      !showOpeningIdentity &&
-                      !readerCovered
-                        ? sideChatParentLink
-                        : undefined
+                      readerActionsVisible ? sideChatParentLink : undefined
                     }
                     changes={previewChanges}
-                    codingLayout={
-                      !showNewChatModal &&
-                      !showOpeningIdentity &&
-                      !readerCovered
-                        ? codingLayoutAction
-                        : undefined
-                    }
+                    codingLayout={headerCodingLayout}
                     showing={dockShowing}
                     inboxBeside={!isMobile && inChatsRoute}
                     onNewChat={openNewChatDirect}
@@ -7001,12 +6992,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ? automationHeldReason
                         : undefined
                     }
-                    {...(activeOwningAutomation &&
-                    !showNewChatModal &&
-                    !showOpeningIdentity &&
-                    !importedSessionId
-                      ? { automationLabel: activeOwningAutomation.label }
-                      : {})}
+                    automationLabel={headerAutomation?.label}
                     inboxToolsHostRef={setMobileInboxToolsHost}
                     notice={
                       workspaceShown && chatWorkspace ? (
@@ -7015,18 +7001,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }
                     showDrawerToggle={false}
                     showConnection={false}
-                    sessionTitle={
-                      showNewChatModal
-                        ? newChatDraftTitle
-                        : importedSessionId
-                          ? importedTitle
-                          : showOpeningIdentity
-                            ? 'Chat'
-                            : activeSession?.title === 'New chat' &&
-                                activeOrchestrationSession?.displayTitle
-                              ? activeOrchestrationSession.displayTitle
-                              : activeSession?.title || 'Chat'
-                    }
+                    sessionTitle={headerTitle || 'Chat'}
                     // station#3309: same identity the desktop header leads with,
                     // from the same session-committed slug — artwork only when the
                     // catalog resolved this agent, identicon from the slug otherwise.
@@ -7110,35 +7085,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       onOpenInbox: mobileInboxShown
                         ? undefined
                         : toggleMobileInbox,
-                      onBrowseConversations:
-                        showChatContent &&
-                        !readerCovered &&
-                        !coveringStaleChat &&
-                        hostConversation
-                          ? openInboxHistory
-                          : undefined,
+                      onBrowseConversations: browseConversations,
                       onOpenChatSettings: openChatSettings,
-                      openInCoding:
-                        !showNewChatModal &&
-                        !showOpeningIdentity &&
-                        !readerCovered
-                          ? codingLayoutAction
-                          : undefined,
+                      openInCoding: headerCodingLayout,
                       onOpenConversationHistory:
                         activeSession?.conversationId && !activeSession.replay
                           ? openConversationHistory
                           : undefined,
-                      onOpenProject: activeSession?.projectSlug
-                        ? () => setProject(activeSession.projectSlug!)
-                        : null,
-                      openProjectName: activeSession?.projectSlug
-                        ? (sessionProjectName ?? activeSession.projectSlug)
-                        : null,
-                      inputOriginLabel: activeOrchestrationSession?.inputOrigin
-                        ? delegatedTaskLabel(
-                            activeOrchestrationSession.inputOrigin,
-                          )
-                        : undefined,
+                      onOpenProject: phoneProject?.onSelect ?? null,
+                      openProjectName: phoneProject?.name ?? null,
+                      inputOriginLabel: sessionOriginLabel,
                       sideChatParent: chatWorkspace
                         ? undefined
                         : sideChatParentLink,
@@ -7151,15 +7107,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       panelActions,
                       onOpenInventory:
                         sessionInventoryControls && sessionInventoryReady
-                          ? (trigger) => {
-                              toggleSessionInventoryOccurrence({
-                                full: true,
-                                hostId: sessionInventoryHostId,
-                                projectId: inventoryProjectId,
-                                executionRead: activeOrchestrationSessionRead,
-                                trigger,
-                              });
-                            }
+                          ? openInventory
                           : undefined,
                       sessionInventory:
                         !conversationOpenRecovery &&
@@ -7198,13 +7146,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       backgroundTasksRunningCount,
                       backgroundTasksLimited,
                       onOpenSessionContext:
-                        taskDetails?.show ??
-                        (sessionContextAvailable
-                          ? (returnFocus) => {
-                              setSessionContextReturnFocus(returnFocus);
-                              setIsSessionContextSheetOpen(true);
-                            }
-                          : undefined),
+                        taskDetails?.show ?? openSessionContext,
                       sessionContextStatus: taskDetails
                         ? undefined
                         : sessionContextStatus?.text,
@@ -7225,13 +7167,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   <ChatDockHeader
                     retainIdentityInNamedPane={Boolean(importedSessionId)}
                     chatIdentity={
-                      showNewChatModal ? (
-                        // The draft stands in front of the chat on screen, so the
-                        // bar names the draft, in the same title slot.
+                      showNewChatModal || showOpeningIdentity ? (
                         <div className="chat-dock__active-identity">
                           <div className="chat-dock__active-identity-text">
                             <span className="chat-dock__active-identity-title">
-                              {newChatDraftTitle}
+                              {showNewChatModal
+                                ? newChatDraftTitle
+                                : workspaceShown
+                                  ? 'Chat'
+                                  : openingLabel}
                             </span>
                           </div>
                         </div>
@@ -7256,28 +7200,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             ref={setImportedActionSlot}
                           />
                         </>
-                      ) : showOpeningIdentity ? (
-                        <div className="chat-dock__active-identity">
-                          <div className="chat-dock__active-identity-text">
-                            <span className="chat-dock__active-identity-title">
-                              {workspaceShown ? 'Chat' : openingLabel}
-                            </span>
-                          </div>
-                        </div>
                       ) : activeSession ? (
                         <ChatDockActiveIdentity
-                          // D3: a reopened chat's tab is titled "New chat" until its
-                          // transcript lands; the server's own title for the
-                          // conversation is already in the inventory read, so the
-                          // bar names the chat from the first frame.
                           session={
-                            activeSession.title === 'New chat' &&
-                            activeOrchestrationSession?.displayTitle
-                              ? {
-                                  ...activeSession,
-                                  title:
-                                    activeOrchestrationSession.displayTitle,
-                                }
+                            restoredTitle
+                              ? { ...activeSession, title: restoredTitle }
                               : activeSession
                           }
                           agent={activeChatAgent}
@@ -7299,9 +7226,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             chatWorkspace ? undefined : sideChatParentLink
                           }
                           automationHeld={automationChatHeld}
-                          {...(activeOwningAutomation
-                            ? { automation: activeOwningAutomation }
-                            : {})}
+                          automation={headerAutomation}
                           onClose={removeSession}
                         />
                       ) : null

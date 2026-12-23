@@ -8,7 +8,7 @@ import {
 import { useMemo, useState } from 'react';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { surfaceClaimTone } from '../kontour/station-tones';
-import { Empty, SkeletonBlock } from '../state';
+import { Empty, ErrorState, SkeletonBlock } from '../state';
 import './TrustPanel.css';
 import { StatusChip } from '../StatusChip';
 
@@ -33,7 +33,9 @@ function bundleLabel(bundle: TrustBundleSummaryVM): string {
   const origin =
     bundle.source === 'station-home'
       ? (bundle.plugin ?? 'station-home')
-      : 'workspace';
+      : bundle.source === 'veritas-evidence'
+        ? 'Veritas'
+        : 'workspace';
   return `${bundle.id} (${origin})`;
 }
 
@@ -65,6 +67,7 @@ function ClaimRow({
         <button
           type="button"
           className="trust-panel__claim-toggle"
+          aria-label={`Evidence for ${claim.fieldOrBehavior || claim.subjectId}`}
           aria-expanded={expanded}
           onClick={() => setExpanded((open) => !open)}
         >
@@ -179,36 +182,63 @@ function ReportBody({ result }: { result: TrustReportResultVM }) {
 
 export function TrustPanel({ projectSlug }: { projectSlug: string }) {
   const [expanded, setExpanded] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{
+    projectSlug: string;
+    id: string;
+  } | null>(null);
 
   const {
     data: bundles,
     isLoading: bundlesLoading,
     isPlaceholderData: bundlesStale,
     error: bundlesError,
+    refetch: reloadBundles,
+    isFetching: scanning,
   } = useTrustBundlesQuery(projectSlug);
 
-  const sortedBundles = useMemo(
-    () =>
-      [...(bundles ?? [])].sort((a, b) =>
-        b.modifiedAt.localeCompare(a.modifiedAt),
-      ),
-    [bundles],
-  );
-  const activeId = selectedId ?? sortedBundles[0]?.id ?? null;
+  const sortedBundles = useMemo(() => {
+    if (bundlesError) return [];
+    // The report endpoint resolves the first matching file stem in inventory
+    // order. A newer, shadowed file cannot be selected by that same id.
+    const resolved = new Map<string, TrustBundleSummaryVM>();
+    for (const bundle of bundles ?? []) {
+      if (!resolved.has(bundle.id)) resolved.set(bundle.id, bundle);
+    }
+    return [...resolved.values()].sort((a, b) =>
+      b.modifiedAt.localeCompare(a.modifiedAt),
+    );
+  }, [bundles, bundlesError]);
+  const selected =
+    selection?.projectSlug === projectSlug
+      ? sortedBundles.find((bundle) => bundle.id === selection.id)
+      : undefined;
+  const active = selected ?? sortedBundles[0];
 
   const {
     data: result,
     isLoading: reportLoading,
     isPlaceholderData: reportStale,
     error: reportError,
-  } = useTrustReportQuery(projectSlug, expanded ? activeId : null);
+    refetch: reloadReport,
+    isFetching: readingReport,
+  } = useTrustReportQuery(
+    projectSlug,
+    expanded && !bundlesStale ? (active?.id ?? null) : null,
+    {
+      keepPreviousData: expanded && bundlesStale,
+    },
+  );
 
-  const countLabel = bundles ? ` (${bundles.length})` : '';
-  // True only for the held render of a PRIOR project's bundle list or a
-  // prior bundle's report while the newly selected one is in flight
-  // (archive#3092) — never true for a same-key background refetch.
+  const countLabel =
+    bundles && !bundlesError ? ` (${sortedBundles.length})` : '';
   const showingPreviousData = bundlesStale || reportStale;
+  const replaced =
+    !showingPreviousData &&
+    active &&
+    result &&
+    (result.id !== active.id ||
+      result.path !== active.path ||
+      result.modifiedAt !== active.modifiedAt);
 
   return (
     <section
@@ -243,10 +273,21 @@ export function TrustPanel({ projectSlug }: { projectSlug: string }) {
             <SkeletonBlock count={2} label="Scanning trust bundles" />
           )}
           {!bundlesLoading && bundlesError && (
-            <p className="trust-panel__error" role="alert">
-              Trust bundles unavailable:{' '}
-              {describeStationFailure(bundlesError).body}
-            </p>
+            <ErrorState
+              variant="compact"
+              title="Couldn't load trust bundles"
+              description={
+                describeStationFailure(
+                  bundlesError,
+                  undefined,
+                  undefined,
+                  undefined,
+                  { kind: 'read' },
+                ).body
+              }
+              onRetry={() => void reloadBundles()}
+              retrying={scanning}
+            />
           )}
           {!bundlesLoading && !bundlesError && sortedBundles.length === 0 && (
             <Empty
@@ -264,29 +305,49 @@ export function TrustPanel({ projectSlug }: { projectSlug: string }) {
             <select
               className="trust-panel__selector"
               aria-label="Trust bundle"
-              value={activeId ?? ''}
-              onChange={(event) => setSelectedId(event.target.value)}
+              value={active?.id ?? ''}
+              disabled={bundlesStale}
+              onChange={(event) =>
+                setSelection({ projectSlug, id: event.target.value })
+              }
             >
               {sortedBundles.map((bundle) => (
-                <option key={`${bundle.source}:${bundle.id}`} value={bundle.id}>
+                <option key={bundle.id} value={bundle.id}>
                   {bundleLabel(bundle)}
                 </option>
               ))}
             </select>
           )}
-          {sortedBundles.length > 0 && reportLoading && (
+          {active && (reportLoading || (replaced && readingReport)) ? (
             <SkeletonBlock count={2} label="Building trust report" />
-          )}
-          {sortedBundles.length > 0 && !reportLoading && reportError && (
-            <p className="trust-panel__error" role="alert">
-              Trust report unavailable:{' '}
-              {describeStationFailure(reportError).body}
-            </p>
-          )}
-          {sortedBundles.length > 0 &&
-            !reportLoading &&
-            !reportError &&
-            result && <ReportBody result={result} />}
+          ) : active && (reportError || replaced) ? (
+            <ErrorState
+              variant="compact"
+              title={
+                reportError
+                  ? "Couldn't load trust report"
+                  : 'Trust bundle changed'
+              }
+              description={
+                reportError
+                  ? describeStationFailure(
+                      reportError,
+                      undefined,
+                      undefined,
+                      undefined,
+                      { kind: 'read' },
+                    ).body
+                  : 'Reload the bundle to see its current evidence.'
+              }
+              onRetry={() => {
+                if (replaced) void reloadBundles();
+                void reloadReport();
+              }}
+              retrying={readingReport || scanning}
+            />
+          ) : active && result ? (
+            <ReportBody key={result.path} result={result} />
+          ) : null}
         </div>
       )}
     </section>
