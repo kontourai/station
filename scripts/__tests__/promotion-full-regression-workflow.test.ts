@@ -161,7 +161,7 @@ describe('promotion full-regression workflow', () => {
                 selection.match(/--process-heavy-shard=(\d+\/\d+)/u)?.[1],
             )
             .sort(),
-        ).toEqual(['1/3', '2/3', '3/3']);
+        ).toEqual(['1/5', '2/5', '3/5', '4/5', '5/5']);
       for (const selection of selections)
         covered.push(
           ...selection
@@ -458,7 +458,7 @@ describe('promotion full-regression workflow', () => {
           count + (jobs[id].strategy?.matrix?.include?.length ?? 1),
         0,
       ),
-    ).toBe(12);
+    ).toBe(14);
     for (const [name, total, expectedPeak] of [
       ['free', '20', 4],
       ['expanded', '40', 7],
