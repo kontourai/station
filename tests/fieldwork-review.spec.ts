@@ -223,6 +223,16 @@ test.describe('Fieldwork Review plugin', () => {
       'data-theme',
       String(theme),
     );
+    // On a phone the open review takes the screen, not a box inside the page.
+    await expect(page.getByRole('button', { name: 'Open review' })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Start a review' }),
+    ).toBeHidden();
+    const phoneFrame = await frame.boundingBox();
+    expect(phoneFrame?.height).toBeGreaterThan(844 * 0.55);
+    expect(phoneFrame!.y + phoneFrame!.height).toBeLessThanOrEqual(844);
     const candidate = fieldwork.getByRole('button', {
       name: /record\.status .*fieldwork-/u,
     });
@@ -267,6 +277,9 @@ test.describe('Fieldwork Review plugin', () => {
     await expect(page.getByTestId('fieldwork-review-placeholder')).toBeVisible({
       timeout: 15_000,
     });
+    await expect(
+      page.getByRole('heading', { name: 'Start a review' }),
+    ).toBeVisible();
     expect(outputRequests).toHaveLength(1);
   });
 

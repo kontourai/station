@@ -281,6 +281,7 @@ function isValidRecord(value) {
     Number.isSafeInteger(value.proposalCount) &&
     value.proposalCount >= 0 &&
     typeof value.createdAt === 'string' &&
+    (value.name === undefined || typeof value.name === 'string') &&
     typeof value.open === 'boolean'
   );
 }
@@ -416,9 +417,20 @@ async function writeReviewedSourceIndex(runRoot, refs) {
   }
 }
 
+/**
+ * "fieldwork-run:v1:vendor-renewal:4dbc…" reads "Vendor renewal", the name
+ * Fieldwork's own review shows. A resource of another shape has no name here.
+ */
+function runName(resource) {
+  const task = /^fieldwork-run:v\d+:([^:]+):[a-f0-9]+$/.exec(resource)?.[1];
+  const words = task?.replace(/[-_]+/g, ' ').trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : undefined;
+}
+
 function publicRun(record) {
   return {
     id: record.id,
+    name: record.name,
     proposalCount: record.proposalCount,
     createdAt: record.createdAt,
     open: record.open,
@@ -938,6 +950,7 @@ async function recordCreatedRun(runRoot, result) {
   const record = existing ?? {
     id: `fw_${randomUUID().replaceAll('-', '').slice(0, 24)}`,
     runDirectory,
+    name: runName(result.runResource),
     proposalCount: result.proposalCount,
     createdAt: new Date().toISOString(),
     open: false,

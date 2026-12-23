@@ -230,6 +230,37 @@
     flex-wrap: wrap;
     width: 100%;
   }
+
+  /* An open review takes the screen: it scrolls by itself, and a short scrolling
+     box under a form and a list left it a third of the page. Closing it brings
+     the rest back. */
+  .fieldwork-review[data-reviewing] {
+    padding: var(--k-space-2);
+  }
+
+  .fieldwork-review[data-reviewing]
+    :is(
+      .fieldwork-review__intro,
+      .fieldwork-review__launch,
+      .fieldwork-review__notice,
+      .fieldwork-review__runs
+    ) {
+    display: none;
+  }
+
+  .fieldwork-review[data-reviewing] .fieldwork-review__review {
+    background: none;
+    border: 0;
+    grid-template-rows: auto auto;
+    min-height: 0;
+    padding: 0;
+  }
+
+  /* The page has no height of its own to fill. 17rem is what stays around the
+     frame: Station's bars, this card's title and its buttons. */
+  .fieldwork-review[data-reviewing] .fieldwork-review__frame {
+    height: max(20rem, calc(100dvh - 17rem));
+  }
 }
 
 /* Screen-reader-only label (repo idiom, cf. src-ui/src/index.css station#1301):

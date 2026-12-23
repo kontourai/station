@@ -19,7 +19,7 @@ export function LaunchCard({
 }) {
   return (
     <section
-      className="fieldwork-review__card"
+      className="fieldwork-review__card fieldwork-review__launch"
       aria-labelledby="fieldwork-launch-title"
     >
       <h3 id="fieldwork-launch-title">Start a review</h3>
@@ -76,10 +76,11 @@ function RunList({
             onClick={() => selectRun(run.id)}
             aria-pressed={run.id === selectedRunId}
           >
-            <span>
-              {run.proposalCount} item{run.proposalCount === 1 ? '' : 's'}
-            </span>
-            <small>{new Date(run.createdAt).toLocaleString()}</small>
+            <span>{run.name ?? 'Review'}</span>
+            <small>
+              {run.proposalCount} item{run.proposalCount === 1 ? '' : 's'} ·{' '}
+              {new Date(run.createdAt).toLocaleString()}
+            </small>
           </button>
         </li>
       ))}
@@ -199,6 +200,19 @@ export function ReviewCard({
         : outputAvailable
           ? 'Reviewed output is available.'
           : 'Reviewed output has not been checked.';
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reviewing = reviewUrl !== null;
+  const wasReviewing = useRef(reviewing);
+  // Opening and closing each remove the button just pressed, which would leave
+  // keyboard focus nowhere. On a phone the opened review also comes to the top.
+  useEffect(() => {
+    if (wasReviewing.current === reviewing) return;
+    wasReviewing.current = reviewing;
+    if (document.activeElement === document.body)
+      heading.current?.focus({ preventScroll: true });
+    if (reviewing && window.matchMedia?.('(max-width: 760px)').matches)
+      heading.current?.scrollIntoView({ block: 'start' });
+  }, [reviewing]);
   return (
     <section
       className="fieldwork-review__card fieldwork-review__review"
@@ -206,24 +220,30 @@ export function ReviewCard({
     >
       <div className="fieldwork-review__section-heading">
         <div>
-          <h3 id="fieldwork-review-title">Review</h3>
+          <h3 id="fieldwork-review-title" ref={heading} tabIndex={-1}>
+            {selectedRun?.name ?? 'Review'}
+          </h3>
           <p className="fieldwork-review__muted" role="status">
             {status}
           </p>
         </div>
         {selectedRun ? (
           <div className="fieldwork-review__actions">
-            <button type="button" onClick={open} disabled={openPending}>
-              {openPending ? 'Opening…' : 'Open review'}
-            </button>
-            <button
-              type="button"
-              className="fieldwork-review__secondary"
-              onClick={close}
-              disabled={closePending || !(reviewUrl || selectedRun.open)}
-            >
-              Close review
-            </button>
+            {reviewing ? null : (
+              <button type="button" onClick={open} disabled={openPending}>
+                {openPending ? 'Opening…' : 'Open review'}
+              </button>
+            )}
+            {reviewing || selectedRun.open ? (
+              <button
+                type="button"
+                className="fieldwork-review__secondary"
+                onClick={close}
+                disabled={closePending}
+              >
+                Close review
+              </button>
+            ) : null}
             <button
               type="button"
               className="fieldwork-review__secondary"

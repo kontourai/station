@@ -428,6 +428,7 @@ describe('fieldwork-review server module', () => {
     expect((await listed.json()).runs).toEqual([
       expect.objectContaining({
         id: launched.run.id,
+        name: expect.stringMatching(/^[A-Z][a-z ]+$/),
         proposalCount: 1,
         open: false,
       }),

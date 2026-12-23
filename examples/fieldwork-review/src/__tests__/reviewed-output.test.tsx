@@ -113,6 +113,7 @@ test('an open review closes once, even while the run list is still refreshing', 
       runs: [
         {
           id: 'run-1',
+          name: 'Vendor renewal',
           proposalCount: 1,
           createdAt: '2026-01-01T00:00:00Z',
           open: false,
@@ -133,13 +134,21 @@ test('an open review closes once, even while the run list is still refreshing', 
   await tick();
   const button = (name: string) =>
     screen.getByRole<HTMLButtonElement>('button', { name });
-  expect(button('Close review').disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Close review' })).toBeNull();
 
+  expect(
+    screen.getByRole('button', { name: /^Vendor renewal\s*1 item · / }),
+  ).toBeTruthy();
+  button('Open review').focus();
   fireEvent.click(button('Open review'));
   await tick();
   expect(listReads).toBe(2);
   expect(screen.getByTitle('Fieldwork review')).toBeTruthy();
-  expect(button('Open review').disabled).toBe(false);
+  // Nothing competes with the open review, and focus is not lost with the
+  // button that opened it.
+  expect(screen.queryByRole('button', { name: 'Open review' })).toBeNull();
+  expect(button('Close review').className).toContain('secondary');
+  expect(document.activeElement?.textContent).toBe('Vendor renewal');
 
   fireEvent.click(button('Close review'));
   await tick();
