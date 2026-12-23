@@ -1594,7 +1594,8 @@ state:
 - The held chat's own Agent, or a delegate's, starting work outside its
   chat: `POST /scheduler/jobs`, `PUT /scheduler/jobs/:target`, its `enable`
   and `POST /scheduler/jobs/:target/run` for a job whose runs would not all
-  land in its own chat, and `POST /api/projects/:slug/reviews`. These answer
+  land in its own chat, `POST /scheduler/jobs/:target/monitor/restart`, and
+  `POST /api/projects/:slug/reviews`. These answer
   403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_START_MESSAGE`. A
   later Session a person's turn starts in the conversation acts for that
   person, so this does not rest on the role.
@@ -8490,6 +8491,16 @@ reading the week that holds today and the week after. An optional
 to each returned job. The display time zone only groups and formats these
 instants. The scheduler's stored time zone continues to govern execution.
 
+For a built-in Project schedule, the read-only `projectHold` field explains
+why runs cannot start (`unavailable`, `paused-or-archived` or `preview-off`).
+During a hold the row keeps its stored `enabled` value, omits `nextRun` and
+returns no occurrences in a requested week.
+
+For a monitor job, the read-only `monitorState.needsResolution` is `true` while
+the Task named by `triggerId` is `indeterminate`, for example after a limit
+stopped it. It is absent otherwise and independent of `usageKnown`: the reported
+totals can be known while restart is still refused.
+
 ### Preview Cron Schedule
 
 ```http
@@ -8525,8 +8536,9 @@ POST /api/runs/output
 Send the **RunOutputRef returned by the run**, with `source`, `providerId`,
 `runId`, `artifactId`, and `kind`; do not send a filesystem path.
 [RunService](../../src-server/services/orchestration/run-service.ts) currently
-reads scheduled output on this path. SchedulerService resolves the reference
-back to the recorded run/artifact and asks that provider to read it. Hosted
+reads scheduled output on this path. The provider, job name and log ID in a
+scheduled run ID must identify the same attempt. A mismatched output reference
+returns 404, even if the log ID exists. Hosted
 scheduled output is unavailable. A readable result is
 `{success: true, data: {content}}`; a missing supported result returns 404,
 while typed storage failure returns 503. Other malformed/unresolvable references
@@ -8945,6 +8957,34 @@ receipt.
 ### Delete Job
 
 `DELETE /scheduler/jobs/:target` returns `{success: true}` after provider removal.
+For delete, edit, enable and disable, pass the original
+`unattendedPrincipal.jobId` as the `jobId` query parameter. If another job
+has taken the name, Station returns 404 and leaves the replacement alone.
+
+### Recover a Monitor
+
+Both routes are admitted against the job's owner like the other job changes.
+A missing job and a Project job get the same 404, `Job not found`.
+
+`POST /scheduler/jobs/:target/monitor/restart` clears the monitor's accounting
+and state so it can start new Tasks. It returns
+`{success: true, data: {output}}`. Pass the `jobId` query parameter as above, so
+a restart meant for a replaced job returns 404 and the replacement keeps its
+accounting. Without `jobId`, the job that has the name when the request is
+admitted is restarted. A monitor with a running Task, unknown usage or an
+unresolved Task (`needsResolution`) is not reset, and the request returns 409.
+
+`POST /scheduler/jobs/:target/monitor/resolve` takes
+`{triggerId, action: "resolve"}` and settles unknown usage, or an unresolved
+Task, from that trigger's Task. Usage already recorded is kept. A missing or
+blank `triggerId`, or any other `action`, returns 400; additional keys are
+ignored. A trigger that does not exist or belongs to another
+job returns 404. When the Task has not finished or has not reported turns,
+tokens and run time, the request returns 409. The monitor stays paused, and you
+can send the same request again once the Task has reported them, including after
+a Station restart. A completed or failed trigger with known usage also returns
+409 and keeps its totals.
+
 Use the [SDK scheduler client](../../packages/sdk/src/client/scheduler.ts),
 `station schedule`, or corresponding station-control tools for supported
 operator operations. SSE and webhook retain their separate HTTP transport roles.
