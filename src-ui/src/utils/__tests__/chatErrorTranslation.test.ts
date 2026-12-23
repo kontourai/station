@@ -63,6 +63,31 @@ describe('translateChatError', () => {
     });
   });
 
+  it.each([
+    [
+      'names the cause',
+      'Harbor stopped before it finished starting. It said: cannot read its settings file',
+      'Harbor stopped before it finished starting. It said: cannot read its settings file. Your message wasn’t sent.',
+    ],
+    [
+      'keeps output out of the card',
+      'Error: {\n  "stack": "at start (engine.js:1:1)"\n}',
+      'Station couldn’t start this chat’s agent. Your message wasn’t sent.',
+    ],
+  ])('a failed start that left nothing running %s', (_case, message, body) => {
+    const translation = translateChatError({
+      status: 400,
+      code: 'provider_session_start_failed',
+      message,
+    });
+    expect(translation).toMatchObject({
+      title: 'The agent couldn’t start',
+      body,
+      hint: 'Once that is fixed, send again.',
+    });
+    expect(translation.retryable).not.toBe(false);
+  });
+
   it('a blocked chat whose engine is signed out says to sign in', () => {
     const translation = translateChatError({
       status: 409,

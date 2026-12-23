@@ -573,6 +573,9 @@ export class SessionEventReads {
     )
       return true;
     const handoff = store.conversationHandoffForSession(successorSessionId);
+    // A plain continuation reserves its child with no marker of either kind
+    // (`readCurrentConversationSession`). It stays one until its start works.
+    if (!boundary && !handoff) return true;
     return Boolean(
       handoff &&
         handoff.conversationId === conversationId &&

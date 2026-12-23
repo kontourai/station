@@ -28,6 +28,7 @@ import {
   MODEL_NOT_ADVERTISED_CODE,
   MUSE_TURN_IDLE_TIMEOUT_CODE,
   MUSE_TURN_TOTAL_TIMEOUT_CODE,
+  PROVIDER_SESSION_START_FAILED_CODE,
 } from '@kontourai/station-contracts/provider';
 import {
   MCP_SIGN_IN_REQUIRED_CODE,
@@ -355,6 +356,17 @@ const CONTINUATION_WORKSPACE_CODES: ReadonlySet<string> = new Set(
 /** `SessionStartIndeterminateError`'s code (src-server session-turn-boundary). */
 export { SESSION_START_INDETERMINATE_CODE };
 
+/**
+ * What an engine or Station said about a failed start, as one sentence a
+ * person can read. Anything longer or shaped like output stays in Details.
+ */
+function startFailureCause(message: string): string {
+  const cause = message.replace(/[\s.]+$/, '').trim();
+  return cause && cause.length <= 240 && !/[\n{}]/.test(cause)
+    ? `${cause}.`
+    : '';
+}
+
 const SESSION_START_HELD_SUFFIX =
   /\s*Station couldn't confirm that this chat's agent stopped after it failed to start\. Your message wasn't sent\.\s*$/;
 
@@ -416,23 +428,33 @@ export function translateChatError(
     };
   }
 
+  // The engine could not start and nothing of it is left: the cause is the
+  // news, and sending again starts it afresh.
+  if (code === PROVIDER_SESSION_START_FAILED_CODE) {
+    const cause = startFailureCause(
+      text.replace(/^The agent's session couldn't start: /, ''),
+    );
+    const known = cause ? engineAuthTranslation(cause) : undefined;
+    return {
+      title: known?.title ?? 'The agent couldn’t start',
+      body: `${known?.body ?? (cause || 'Station couldn’t start this chat’s agent.')} Your message wasn’t sent.`,
+      hint: known?.hint ?? 'Once that is fixed, send again.',
+      ...(cause ? {} : { disclosureRaw: true }),
+    };
+  }
+
   // The chat's engine failed to start and may still be there, so the chat is
   // blocked until the person starts it again. The cause leads when the server
   // sent one with it. "Start again" is the card's own action.
   if (code === SESSION_START_HELD_CODE) {
-    const cause = text
-      .replace(SESSION_START_HELD_SUFFIX, '')
-      .replace(/[\s.]+$/, '')
-      .trim();
-    const translated = cause
-      ? (engineAuthTranslation(cause) ??
-        translateChatError({ status, message: cause }))
-      : undefined;
-    const known = translated && translated.title !== 'Error';
+    const cause = startFailureCause(
+      text.replace(SESSION_START_HELD_SUFFIX, ''),
+    );
+    const known = cause ? engineAuthTranslation(cause) : undefined;
     return {
-      title: known ? translated.title : 'The agent couldn’t start',
+      title: known?.title ?? 'The agent couldn’t start',
       body: `${
-        known ? `${translated.body} ` : cause ? `${cause}. ` : ''
+        known ? `${known.body} ` : cause ? `${cause} ` : ''
       }Station couldn’t confirm that it stopped. Your message wasn’t sent.`,
       hint: 'Start again continues this chat from its history.',
       retryable: false,

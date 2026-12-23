@@ -62,6 +62,7 @@ import {
   activeChatsStore,
   type ChatUIState,
 } from '../contexts/active-chats-store';
+import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useManagedApprovalCeiling } from '../contexts/ManagedPolicyContext';
 import { useNavigationOptional } from '../contexts/NavigationContext';
@@ -491,6 +492,12 @@ export function useSendMessage(
       if (isReplayThread(sessionId))
         throw new Error('Replay conversations are read-only.');
       let queueBusyFollowUp = false;
+      // A resend from this message's refusal: once it is held for sending,
+      // the draft the refusal put back must not outlive a reload beside it.
+      const releaseRestoredDraft = () => {
+        if (chatDraftsStore.get(sessionId).trim() === content.trim())
+          chatDraftsStore.clear(sessionId);
+      };
       const updateChat = (key: string, updates: Partial<ChatUIState>) => {
         if (!queueBusyFollowUp || key !== sessionId) {
           updateChatState(key, updates);
@@ -1983,6 +1990,7 @@ export function useSendMessage(
                               queueOnBusy: options?.queueOnBusy,
                               onAdmission,
                               claimRetry: options?.claimRetry,
+                              onDurable: releaseRestoredDraft,
                               skipPersonalApprovalDefault: true,
                               ...(preserveComposer
                                 ? { preserveComposer: true }
@@ -2478,6 +2486,7 @@ export function useSendMessage(
                               queueOnBusy: options?.queueOnBusy,
                               onAdmission,
                               claimRetry: options?.claimRetry,
+                              onDurable: releaseRestoredDraft,
                               startAgain: true,
                               ...(preserveComposer
                                 ? { preserveComposer: true }
@@ -2527,6 +2536,7 @@ export function useSendMessage(
                                 queueOnBusy: options?.queueOnBusy,
                                 onAdmission,
                                 claimRetry: options?.claimRetry,
+                                onDurable: releaseRestoredDraft,
                               },
                             ),
                           options?.onAdmission,
