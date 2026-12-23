@@ -223,10 +223,9 @@ function SessionHistory({
             const provider = session.provider ?? handoff?.targetProvider;
             const engine =
               provider && (engineDisplayLabel(provider) ?? provider);
-            const agent =
-              session.agentDisplayName ??
-              session.agentSlug ??
-              handoff?.targetAgentId;
+            // Only the recorded display name: an Agent's slug is internal,
+            // and a session without one shows the gap.
+            const agent = session.agentDisplayName;
             const current = session.sessionId === data.currentSessionId;
             return (
               <li
@@ -240,8 +239,10 @@ function SessionHistory({
                   fallback={<EngineGlyph />}
                 />
                 <div>
-                  <strong>{engine || 'Unknown engine'}</strong>
-                  {current && <span> · Current</span>}
+                  <p>
+                    <strong>{engine || 'Unknown engine'}</strong>
+                    {current && ' · Current'}
+                  </p>
                   <div>
                     {[agent !== engine && agent, handoff?.targetModelId]
                       .filter(Boolean)

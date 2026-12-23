@@ -20,7 +20,15 @@ import type { WorkStatusTone } from '../../views/home/work-status';
 import { Button } from '../Button';
 import { SessionGoalControl } from '../chat/SessionGoalControl';
 import { DisclosureToggle } from '../DisclosureToggle';
-import { BranchGlyph, DiffGlyph, FolderGlyph } from '../icons/Glyph';
+import {
+  ArchiveGlyph,
+  ArrowRightGlyph,
+  BranchGlyph,
+  DiffGlyph,
+  FolderGlyph,
+  InboxGlyph,
+  PlayGlyph,
+} from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
 import { StatusChip } from '../StatusChip';
 import { Empty } from '../state';
@@ -615,6 +623,10 @@ export function SessionContextRows({
           wrap={wrap}
         />
       ) : null}
+    </>
+  );
+  const copyFooter = (
+    <>
       {!details?.copyInMenu && copyActions?.length ? (
         <div className="session-context-card__footer">
           {copyActions?.map((action) => (
@@ -644,6 +656,7 @@ export function SessionContextRows({
           {workRows}
         </ul>
         {workFooter}
+        {copyFooter}
       </>
     );
   }
@@ -668,40 +681,37 @@ export function SessionContextRows({
       </div>
       {details.now}
       {details.redesigned && (
-        // What main's card listed first stays one look away: background
-        // tasks and the chat's inventory each keep a row of their own.
-        <ul className="session-context-card__rows">
-          <Row
+        // What main's card listed first stays one look away, one line
+        // each: background tasks, where the chat came from and its
+        // inventory. A row that opens something carries a chevron.
+        <div className="session-context-card__lines">
+          <DetailsLine
+            icon={<PlayGlyph />}
             label="Background tasks"
-            onSelect={run(onOpenBackgroundTasks)}
-            actionHint="Open background tasks"
-          >
-            <span className="session-context-card__secondary">
-              {backgroundTasksRunning > 0
-                ? `${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
-                : 'None running'}
-              {pendingMessages > 0
-                ? ` · ${pendingMessages} pending message${pendingMessages === 1 ? '' : 's'}`
-                : ''}
-            </span>
-          </Row>
+            value={
+              backgroundTasksRunning > 0
+                ? `${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}${pendingMessages > 0 ? ` · ${pendingMessages} pending` : ''}`
+                : pendingMessages > 0
+                  ? `${pendingMessages} pending message${pendingMessages === 1 ? '' : 's'}`
+                  : 'None running'
+            }
+            onSelect={
+              backgroundTasksRunning > 0
+                ? run(onOpenBackgroundTasks)
+                : undefined
+            }
+          />
           {origin ? (
-            <Row label="From">
-              <span className="session-context-card__primary">{origin}</span>
-            </Row>
+            <DetailsLine icon={<InboxGlyph />} label="From" value={origin} />
           ) : null}
           {details.onOpenWork && (
-            <Row
+            <DetailsLine
+              icon={<ArchiveGlyph />}
               label="Chat inventory"
               onSelect={run(details.onOpenWork)}
-              actionHint="Open in Work"
-            >
-              <span className="session-context-card__secondary">
-                What this chat produced, used and changed
-              </span>
-            </Row>
+            />
           )}
-        </ul>
+        </div>
       )}
       <DetailsSection
         section="setup"
@@ -759,6 +769,48 @@ export function SessionContextRows({
         {workFooter}
       </DetailsSection>
       {details.customize}
+      {/* Reachable without unfolding Work; with Chat workspace the chat's
+          menus carry them instead. */}
+      {copyFooter}
     </>
+  );
+}
+
+/** One line of Details' top: icon, label, value, and a chevron if it opens. */
+function DetailsLine({
+  icon,
+  label,
+  value,
+  onSelect,
+}: {
+  icon: ReactNode;
+  label: string;
+  value?: string;
+  onSelect?: () => void;
+}) {
+  const body = (
+    <>
+      <span className="session-context-card__line-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="session-context-card__line-label">{label}</span>
+      {value && (
+        <span className="session-context-card__line-value">{value}</span>
+      )}
+      {onSelect && (
+        <ArrowRightGlyph className="session-context-card__line-chevron" />
+      )}
+    </>
+  );
+  return onSelect ? (
+    <button
+      type="button"
+      className="session-context-card__line"
+      onClick={onSelect}
+    >
+      {body}
+    </button>
+  ) : (
+    <div className="session-context-card__line">{body}</div>
   );
 }

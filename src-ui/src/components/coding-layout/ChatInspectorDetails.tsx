@@ -264,12 +264,15 @@ function Running({
       value: title ? undefined : data.effort,
       icon: EngineGlyph,
     },
+    // The Agent and where it runs share a line (Details opens short).
     {
-      label: 'Agent',
-      value: data.agent === engine ? undefined : data.agent,
-      icon: AgentGlyph,
+      label: 'Agent and Station',
+      value:
+        [data.agent === engine ? undefined : data.agent, data.where]
+          .filter(Boolean)
+          .join(' · ') || undefined,
+      icon: data.agent && data.agent !== engine ? AgentGlyph : MonitorGlyph,
     },
-    { label: 'Where', value: data.where, icon: MonitorGlyph },
     { label: 'Since', value: since, icon: TimeGlyph },
     {
       label: 'Approvals',

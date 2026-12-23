@@ -447,29 +447,47 @@ for (const theme of ['light', 'dark'] as const) {
     const { panel: dialog, close } = await openChatDetails(page);
     const done = dialog.getByRole('button', { name: close, exact: true });
     await done.hover();
+    // The hover colours fade in: read them once the button's own
+    // transitions settle (or are replaced), not mid-fade.
+    await done.evaluate((element) =>
+      Promise.allSettled(
+        element.getAnimations().map((animation) => animation.finished),
+      ),
+    );
     const contrast = await done.evaluate((element) => {
-      const style = getComputedStyle(element);
-      const luminance = (color: string) => {
-        const channels = color
-          .match(/[\d.]+/g)!
-          .slice(0, 3)
-          .map(Number)
-          .map((value) => {
-            const channel = value / 255;
-            return channel <= 0.04045
-              ? channel / 12.92
-              : ((channel + 0.055) / 1.055) ** 2.4;
-          });
-        return (
-          channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
-        );
+      const rgba = (color: string) => {
+        const [r, g, b, a = 1] = color.match(/[\d.]+/g)!.map(Number);
+        return [r, g, b, a] as const;
       };
-      const foreground = luminance(style.color);
-      const background = luminance(style.backgroundColor);
-      return (
-        (Math.max(foreground, background) + 0.05) /
-        (Math.min(foreground, background) + 0.05)
-      );
+      // A translucent colour is what it shows over: blend each layer over
+      // the nearest opaque background behind the button.
+      const over = (
+        top: readonly [number, number, number, number],
+        under: readonly number[],
+      ) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+      let behind: number[] = [255, 255, 255];
+      for (let node = element.parentElement; node; node = node.parentElement) {
+        const color = rgba(getComputedStyle(node).backgroundColor);
+        if (color[3] === 1) {
+          behind = [color[0], color[1], color[2]];
+          break;
+        }
+      }
+      const style = getComputedStyle(element);
+      const background = over(rgba(style.backgroundColor), behind);
+      const foreground = over(rgba(style.color), background);
+      const luminance = (channels: number[]) => {
+        const [r, g, b] = channels.map((value) => {
+          const channel = value / 255;
+          return channel <= 0.04045
+            ? channel / 12.92
+            : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+        return r * 0.2126 + g * 0.7152 + b * 0.0722;
+      };
+      const light = luminance(foreground);
+      const dark = luminance(background);
+      return (Math.max(light, dark) + 0.05) / (Math.min(light, dark) + 0.05);
     });
     expect(contrast).toBeGreaterThanOrEqual(4.5);
     await evidence(page, `chat-settings-${theme}-hover.png`, testInfo);
@@ -1338,4 +1356,26 @@ test('Details’ Work lists the files an answer changed, with only Chat workspac
   const { panel } = await openChatDetails(page);
   await panel.getByRole('button', { name: 'Work', exact: true }).click();
   await expect(panel.getByText('tests/capture/fonts.ts')).toBeVisible();
+});
+
+test('without Chat workspace, Details keeps the copy actions reachable without unfolding Work', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await seedChat(page);
+  await openChat(page, PHONE);
+  // Without the preview the chat's menus carry no copy rows; the card does.
+  await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: /^Details\b/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Work', exact: true }),
+  ).toHaveAttribute('aria-expanded', 'false');
+  for (const name of ['Copy chat ID', 'Copy session ID']) {
+    const copy = dialog.getByRole('button', { name, exact: true });
+    await copy.scrollIntoViewIfNeeded();
+    await expect(copy).toBeVisible();
+    expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
 });

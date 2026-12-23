@@ -27,7 +27,7 @@ import { KeepAnswerInTask } from '../../workspace-panes/KeepAnswerInTask';
 import { SessionInventoryItemDetails } from '../../workspace-panes/SessionInventoryItemDetails';
 import '../../workspace-panes/SessionInventory.css';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
-import { AtLeastCount, InventoryCount } from '../AtLeastCount';
+import { InventoryCount } from '../AtLeastCount';
 import { Button } from '../Button';
 import { Count } from '../Count';
 import {
@@ -82,19 +82,19 @@ function ChangedFiles({
   return (
     <section>
       <h4>
-        Changed files
-        {files.length > 0 &&
-          (exact ? (
-            <>
-              {' '}
-              <Count value={files.length} />
-            </>
-          ) : (
-            <>
-              {' '}
-              <AtLeastCount value={files.length} />
-            </>
-          ))}
+        {files.length > 0 && !exact ? (
+          `At least ${plural(files.length, 'changed file')}`
+        ) : (
+          <>
+            Changed files
+            {files.length > 0 && (
+              <>
+                {' '}
+                <Count value={files.length} />
+              </>
+            )}
+          </>
+        )}
       </h4>
       {/* What is known, in words: an unchecked answer never reads as none. */}
       {files.length === 0 && (
@@ -108,7 +108,7 @@ function ChangedFiles({
         <p>{plural(unavailable, 'answer')} couldn’t be compared.</p>
       )}
       {files.length > 0 && (!complete || missing > 0) && (
-        <p>Earlier answers aren’t checked.</p>
+        <p>Earlier answers aren’t included.</p>
       )}
       {files.length > 0 && (
         <ul className="chat-details-work__list">

@@ -256,12 +256,15 @@ export function ChatDetailsWorkSummary({ data, details }: BlocksProps) {
   const failing = rows.filter(
     (link) => linkedPullRequestChecks(link) === 'failing',
   ).length;
+  // The pull requests' count leads, as main's card listed them unfolded.
+  const pulls = `${rows.length} ${rows.length === 1 ? 'pull request' : 'pull requests'}`;
   if (failing)
     return (
       <>
-        {failing === 1
+        {pulls} ·{' '}
+        {failing === rows.length || failing === 1
           ? 'Checks failing'
-          : `Checks failing on ${failing} pull requests`}
+          : `Checks failing on ${failing}`}
       </>
     );
   const running = details.backgroundTasksRunning;
@@ -271,9 +274,5 @@ export function ChatDetailsWorkSummary({ data, details }: BlocksProps) {
         {running} background {running === 1 ? 'task' : 'tasks'} running
       </>
     );
-  return rows.length ? (
-    <>
-      {rows.length} {rows.length === 1 ? 'pull request' : 'pull requests'}
-    </>
-  ) : null;
+  return rows.length ? <>{pulls}</> : null;
 }

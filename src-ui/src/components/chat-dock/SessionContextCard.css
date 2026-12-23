@@ -435,3 +435,48 @@
   > :is(button, .disclosure-toggle) {
   min-block-size: 44px;
 }
+
+/* Details' top lines share the top block's icon column and edge: label at
+   the left, value at the right, a chevron where the line opens something. */
+.session-context-card__lines {
+  display: grid;
+}
+
+.session-context-card__line {
+  display: grid;
+  grid-template-columns: var(--k-space-4) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--k-space-3);
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--k-text-sm);
+  text-align: start;
+}
+
+button.session-context-card__line {
+  cursor: pointer;
+}
+
+.session-context-card__line-icon {
+  display: flex;
+  color: var(--k-text-muted);
+}
+
+.session-context-card__line-value {
+  grid-column: 3;
+  justify-self: end;
+  overflow: hidden;
+  color: var(--k-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-context-card__line-chevron {
+  grid-column: 4;
+  color: var(--k-text-muted);
+}
