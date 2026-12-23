@@ -761,6 +761,50 @@ async function retireReplacedGroups(trigger, repository) {
   );
 }
 
+// Turning auto-merge off and on starts a second `PR armed` run on the same
+// commit. Both share the planning job's lock, so an older run whose jobs start
+// late cancels the newer one's, and it holds pull request slots meanwhile.
+const CI_WORKFLOW = '.github/workflows/ci.yml';
+const armedRunOf = (run, pr, number, repository) =>
+  Number.isSafeInteger(run.id) &&
+  run.id > 0 &&
+  run.path === CI_WORKFLOW &&
+  run.event === 'pull_request_target' &&
+  run.display_title === 'PR armed' &&
+  run.head_sha === pr.head.sha &&
+  run.head_branch === pr.head.ref &&
+  run.head_repository?.full_name === repository &&
+  run.pull_requests?.some((pull) => pull.number === number) &&
+  LIVE_RUN_STATES.has(run.status);
+
+async function retireReplacedArmedRuns(trigger, pr, number, repository, runs) {
+  for (const run of runs) {
+    // Only ever older than the run that asked, so a delayed event for an old
+    // run can never cancel a newer one.
+    if (run.id >= trigger.id || !armedRunOf(run, pr, number, repository))
+      continue;
+    const [newer, older, current] = [
+      await github(`actions/runs/${trigger.id}`),
+      await github(`actions/runs/${run.id}`),
+      await github(`pulls/${number}`),
+    ];
+    if (
+      newer.id !== trigger.id ||
+      older.id !== run.id ||
+      older.run_attempt !== run.run_attempt ||
+      current.state !== 'open' ||
+      current.head?.sha !== pr.head.sha ||
+      !armedRunOf(newer, current, number, repository) ||
+      !armedRunOf(older, current, number, repository)
+    )
+      continue;
+    if (await requestOrWarn(run))
+      console.log(
+        `Requested cancellation of PR #${number} armed run ${run.id}; run ${trigger.id} replaced it on ${pr.head.sha}`,
+      );
+  }
+}
+
 async function main() {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   const repository = process.env.GITHUB_REPOSITORY;
@@ -796,7 +840,18 @@ async function main() {
         )),
       );
     }
-    for (const run of new Map(runs.map((run) => [run.id, run])).values()) {
+    const distinct = [...new Map(runs.map((run) => [run.id, run])).values()];
+    if (event.workflow_run?.display_title === 'PR armed') {
+      await retireReplacedArmedRuns(
+        event.workflow_run,
+        pr,
+        number,
+        repository,
+        distinct,
+      );
+      continue;
+    }
+    for (const run of distinct) {
       if (
         !WORKFLOWS.has(run.path) ||
         run.event !== 'pull_request_target' ||

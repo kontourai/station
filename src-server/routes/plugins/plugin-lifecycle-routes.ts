@@ -948,14 +948,19 @@ export function registerPluginLifecycleRoutes(
                       throw new PluginUpdateRejectedError(result.message);
                     }
                   } else if (ownRepository) {
-                    await execGit([...ownRepository, 'pull', '--ff-only'], {
-                      cwd: pluginDir,
-                      timeout: 30000,
-                      // Station-owned plugin directory; its origin is the
-                      // source the operator installed from, which may be a
-                      // local git path (#2363).
-                      hardening: { allowFileProtocol: true },
-                    });
+                    try {
+                      await execGit([...ownRepository, 'pull', '--ff-only'], {
+                        cwd: pluginDir,
+                        timeout: 30000,
+                        // A plugin installed by the operator may track a local path (#2363).
+                        hardening: { allowFileProtocol: true },
+                      });
+                    } catch (cause) {
+                      throw new Error(
+                        'Git pull failed. Check access to the upstream branch and whether it can fast-forward.',
+                        { cause },
+                      );
+                    }
                   } else {
                     throw new PluginUpdateRejectedError(
                       'Plugin is not git-backed',
