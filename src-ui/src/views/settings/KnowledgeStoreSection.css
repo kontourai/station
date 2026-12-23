@@ -77,7 +77,8 @@
 
 /* Room for the notice in the place of the line under the button. */
 .knowledge-store-section__create {
-  inline-size: min(22rem, 100%);
+  inline-size: 22rem;
+  max-inline-size: 100%;
   justify-items: center;
 }
 .knowledge-store-section__create > .attached-notice {

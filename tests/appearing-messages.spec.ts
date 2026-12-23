@@ -124,6 +124,17 @@ const SETTINGS: Record<string, Case> = {
       message: page.getByText('Your knowledge store wasn’t created.'),
     };
   },
+  // The test browser has no microphone, so the test is refused by itself.
+  'the microphone test': async (page) => {
+    await page.goto('/settings?view=voice');
+    const start = page.getByRole('button', { name: 'Test microphone' });
+    await expect(start).toBeVisible();
+    return {
+      control: row(start),
+      action: () => start.click(),
+      message: page.getByText(/^The microphone could not start/),
+    };
+  },
   'the save bar': async (page) => {
     await page.goto('/settings?view=permissions');
     const mode = page.getByRole('combobox', { name: 'Default approval mode' });
