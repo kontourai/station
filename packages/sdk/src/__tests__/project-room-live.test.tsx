@@ -93,7 +93,7 @@ let heldHistory: (() => void) | undefined;
 /** When set, only a read starting `after` this sequence is held. */
 let holdOnlyAfter: number | undefined;
 /** What every room read and connection answers: a clear no, or an outage. */
-let roomAnswer: 200 | 403 | 503;
+let roomAnswer: 200 | 401 | 403 | 503;
 let refusals: number;
 /** Connections still to be refused while the room itself stays readable. */
 let streamRefusals: number;
@@ -820,17 +820,22 @@ test('a connection that drops never stops the room, even while the host cannot a
   hook.unmount();
 }, 20_000);
 
-test('a reconnection that is refused stops the room, as losing access does', async () => {
-  seed(3);
-  const hook = await openRoom();
-  roomAnswer = 403;
-  connections[0]!.response.end();
-  await waitFor(() => expect(hook.result.current.stopped).toBe(true), {
-    timeout: 5_000,
-  });
-  expect(hook.result.current.history.data).toBeUndefined();
-  hook.unmount();
-}, 20_000);
+// 401: signed out. 403: no longer in the Project.
+test.each([401, 403] as const)(
+  'a reconnection that is refused (%s) stops the room, as losing access does',
+  async (refusal) => {
+    seed(3);
+    const hook = await openRoom();
+    roomAnswer = refusal;
+    connections[0]!.response.end();
+    await waitFor(() => expect(hook.result.current.stopped).toBe(true), {
+      timeout: 5_000,
+    });
+    expect(hook.result.current.history.data).toBeUndefined();
+    hook.unmount();
+  },
+  20_000,
+);
 
 test('a refused reconnection is tried once more when the room turns out to be readable', async () => {
   seed(3);
