@@ -4433,8 +4433,8 @@ contract or invoke its function.
 
 The typed refusal mapper distinguishes missing files (404), existing files on
 create (409), invalid input (400), and unsafe stored content on read (422).
-Unexpected storage failures reach the runtime's correlated generic 500 boundary;
-they are not all reported as bad requests.
+Unexpected storage failures reach the runtime's correlated error boundary (500, or
+507 `storage_full` on a full disk); they are not all reported as bad requests.
 
 ---
 
