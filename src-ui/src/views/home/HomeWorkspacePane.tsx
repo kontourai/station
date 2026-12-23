@@ -4,7 +4,6 @@ import type { NavigationView } from '../../types';
 import type { BuiltinWorkspacePaneProps } from '../../workspace-panes/builtinWorkspacePaneRegistry';
 import { WorkspacePaneBindingUnavailable } from '../../workspace-panes/WorkspacePaneBindingUnavailable';
 import { HomeSurface, type HomeViewModel } from './HomeSurface';
-import type { HomeViewNavigation } from './useHomeViewModel';
 
 /**
  * What the built-in Home renderer needs that a Pane host cannot supply.
@@ -24,8 +23,6 @@ import type { HomeViewNavigation } from './useHomeViewModel';
  */
 export interface HomeWorkspacePaneBinding {
   model: HomeViewModel;
-  /** Best safe project continuation, or null when there is nothing to resume. */
-  continuation: HomeViewNavigation | null;
   onNavigate: (view: NavigationView) => void;
 }
 
@@ -74,11 +71,5 @@ export function HomeWorkspacePane({ instance }: BuiltinWorkspacePaneProps) {
       />
     );
   if (!binding) return null;
-  return (
-    <HomeSurface
-      model={binding.model}
-      continuation={binding.continuation}
-      onNavigate={binding.onNavigate}
-    />
-  );
+  return <HomeSurface model={binding.model} onNavigate={binding.onNavigate} />;
 }

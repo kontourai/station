@@ -434,356 +434,139 @@
   }
 }
 
-/* --- The figures and charts, which load after the first view ------------- */
+/* --- The page under the message box ------------------------------------- */
 
-/* The board: the figures, what needs the person, Continue and the charts. It
-   answers to the width Home has. The frames hold each part's place from the
-   first paint (`HomeBoardFrame`), so nothing moves when the rest arrives. */
+/* What waits and what runs, the Projects, then the last days (`HomeBoard`).
+   It answers to the width Home has, and `HomeBoardFrame` draws the same parts
+   at the same heights from the first paint, so nothing moves when the rest
+   arrives: every row has one height, whatever is in it. */
 .home-view__dash {
-  container: home-dash / inline-size;
-  margin-block: var(--k-space-4) var(--k-space-5);
+  container: home-board / inline-size;
+  margin-block: var(--k-space-5);
 }
-.home-view__board {
-  /* A chart with figures has its full height; any other is one row. */
-  --home-short-card: 4.5rem;
-  --home-figures-row: 15rem;
-  /* Its rows, a title on two lines, and Show all past three. */
-  --home-needs-row: calc(
-    3.5rem +
-    var(--home-needs-rows) *
-    5.5rem +
-    var(--home-needs-more) *
-    2.75rem
-  );
-  --home-tokens-row: 22rem;
-  --home-stack-card: 15.125rem;
+.home-board {
+  --home-line: calc(var(--k-border-thin) * 2);
+  --home-row: 5.5rem;
+  --home-project-row: 7.25rem;
+  --home-names-row: 0rem;
   display: grid;
-  gap: var(--k-space-4);
-  grid-template:
-    "figures"
-    "needs"
-    "tokens"
-    "continue"
-    "tasks"
-    "automations" / minmax(0, 1fr);
+  gap: var(--k-space-6) var(--k-space-5);
+  color: var(--k-text);
+  font-size: var(--st-prose);
 }
-/* With nothing waiting, Continue has the place of Needs you at every width. */
-.home-view__board[data-calm] {
-  grid-template:
-    "figures"
-    "continue"
-    "tokens"
-    "tasks"
-    "automations" / minmax(0, 1fr);
-}
-@media (pointer: fine) and (min-width: 769px) {
-  .home-view__board {
-    --home-stack-card: 12.125rem;
-  }
-}
-.home-view__board > .home-view__continue {
-  grid-area: continue;
+.home-board > section {
   align-self: start;
-  min-width: 0;
-  margin: 0;
+  min-inline-size: 0;
 }
-.home-view__board > .home-view__continue,
-.home-dash__needs,
-.home-frame__card {
-  padding: var(--k-space-3);
+.home-board__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+  /* A full target's height, so a control in it never makes it taller. */
+  block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  margin-block-end: var(--k-space-2);
+}
+.home-board__heading h2 {
+  flex: none;
+  margin: 0;
+  font-size: var(--st-title);
+  font-weight: var(--st-w-strong);
+  line-height: var(--st-leading-tight);
+}
+.home-board__card {
+  --need-row-height: var(--home-row);
+  /* As many rows as it has, or one line; the frame counts the same way. */
+  min-block-size: calc(
+    max(3.5rem, var(--home-rows, 0) * var(--home-row)) +
+    var(--home-names, 0rem) +
+    var(--home-more, 0) *
+    2.75rem +
+    var(--home-line)
+  );
+  box-sizing: border-box;
+  overflow: hidden;
   border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-md);
+  border-radius: var(--k-radius-lg, var(--k-radius-md));
   background: var(--k-panel);
 }
-.home-view__board .home-view__task-list {
-  border: 0;
+.home-board__card[data-list="projects"] {
+  --home-row: var(--home-project-row);
+  --home-names: var(--home-names-row);
 }
-.home-view__board .home-view__task-list > :last-child {
-  border: 0;
+.home-board__card[data-none] {
+  --home-names: calc(3.5rem + var(--k-border-thin));
 }
-.home-view__board .home-view__task-list .inbox-row {
-  --inbox-row-pad-inline: 0px;
-}
-/* Where the parts are and how tall, for the frames and the real cards alike. */
-.home-dash__top {
+/* A chart with figures has its full height; any other is one row. */
+.home-board__card.home-stats {
   display: grid;
-  grid-area: figures;
-  grid-template-rows: auto 1fr;
-  gap: var(--k-space-2);
-  min-block-size: var(--home-figures-row);
-}
-.home-dash__figures {
-  display: grid;
-  /* The second row holds the figures whose note comes late. */
-  grid-template-rows: minmax(5rem, auto) 1fr;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--k-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.home-dash__needs {
-  grid-area: needs;
-  align-self: start;
-  box-sizing: border-box;
-  min-inline-size: 0;
-  min-block-size: var(--home-needs-row);
-}
-/* On a phone each chart is a row of the board, around Continue. */
-.home-dash__charts {
-  display: contents;
-}
-[data-chart="tokens"] {
-  grid-area: tokens;
-}
-[data-chart="tasks"] {
-  grid-area: tasks;
-}
-[data-chart="automations"] {
-  grid-area: automations;
-}
-[data-chart] {
-  box-sizing: border-box;
-  min-block-size: var(--home-short-card);
-}
-[data-chart][data-full] {
-  min-block-size: var(--home-stack-card);
-}
-[data-chart="tokens"][data-full] {
-  min-block-size: var(--home-tokens-row);
-}
-.home-dash__activity {
-  box-sizing: border-box;
-  grid-column: 1 / -1;
-  align-self: start;
-}
-/* Work that starts to need the person once the figures are up goes under them:
-   nothing they are reading moves, and the Needs you figure leads to it. */
-.home-view__board[data-calm] .home-dash__needs {
-  grid-area: auto;
-  grid-column: 1 / -1;
-  order: 1;
   min-block-size: 0;
 }
-@container home-dash (inline-size >= 40rem) {
-  .home-dash__figures {
-    grid-template-rows: 1fr;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+.home-stats__pane {
+  box-sizing: border-box;
+  min-block-size: 4.5rem;
+}
+.home-stats__pane[data-chart="tokens"][data-full] {
+  min-block-size: 21rem;
+}
+.home-stats__pane[data-chart="automations"][data-full] {
+  min-block-size: 16rem;
+}
+.home-stats__pane + .home-stats__pane {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+@container home-board (inline-size >= 46rem) {
+  .home-board {
+    --home-row: 4.125rem;
+    --home-project-row: 3.875rem;
+    --home-names-row: 2.25rem;
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   }
-  /* Side by side: the charts with figures share the width, and the short ones
-     go under them, so no card is a tall empty box beside a full one. */
-  .home-dash__charts {
-    display: grid;
-    grid-area: charts;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    align-content: start;
-    gap: var(--k-space-3) var(--k-space-4);
-  }
-  [data-chart] {
-    grid-area: auto;
-    order: 1;
-  }
-  [data-chart][data-full] {
-    order: 0;
-  }
-  /* All three: the days beside the other two. */
-  .home-dash__charts:not(:has(> :not([data-full]))) > [data-chart="tokens"] {
-    grid-row: span 2;
-  }
-  /* One of its kind takes the row; so does the first of three short ones. */
-  [data-chart][data-full]:not([data-full] ~ *):not(:has(~ [data-full])),
-  [data-chart]:not([data-full]):not(:not([data-full]) ~ *):not(
-    :has(~ :not([data-full]))
-  ),
-  [data-chart="tokens"]:not([data-full]):not(:has(~ [data-full])) {
+  .home-board > :is(.home-board__projects, .home-board__stats) {
     grid-column: 1 / -1;
   }
-}
-/* The frames: the real cards' names and heights, a plain block for the rest. */
-.home-frame {
-  display: contents;
-}
-.home-frame .home-view__section-heading {
-  min-block-size: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
-}
-.home-frame :is(.home-dash__needs, .home-frame__card) {
-  display: flex;
-  flex-direction: column;
-  gap: calc(1lh + var(--k-space-3));
-  color: var(--k-text);
-  font-size: var(--st-prose);
-  font-weight: var(--st-w-strong);
-}
-.home-frame :is(.home-dash__needs, .home-frame__card)::after {
-  flex: 1;
-  border-radius: var(--k-radius-md);
-  background: color-mix(in oklab, var(--st-text) 9%, var(--st-surface));
-  content: "";
-}
-.home-frame__switch {
-  visibility: hidden;
-  padding-inline: var(--k-space-2);
-  font-size: var(--k-text-sm);
-  white-space: nowrap;
-}
-.home-frame .home-dash__figures > .home-frame__card {
-  padding-block: var(--k-space-2);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  font-weight: inherit;
-}
-.home-frame .home-dash__figures > ::after {
-  content: none;
-}
-/* A short one: its name and a line. */
-.home-frame [data-chart]:not([data-full]) {
-  gap: var(--k-space-1);
-}
-.home-frame [data-chart]:not([data-full])::after {
-  flex: none;
-  inline-size: 40%;
-  block-size: 1lh;
-}
-/* A long Station name wraps; the switch beside it keeps its place. */
-.home-view__section-heading > #home-dash-heading {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-/* The lists on the board are named as its charts are. */
-.home-view__board h2:not(#home-dash-heading),
-.home-view__board .home-view__group-label,
-.home-view__board .home-view__group-label * {
-  color: var(--k-text);
-  font-size: var(--st-prose);
-  font-weight: var(--st-w-strong);
-}
-/* A narrow column wraps a title once before it cuts it. */
-.home-view__board .inbox-row__title[data-title] > .inbox-row__title-text,
-.home-view__board .inbox-row__title[data-title]::after {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-.home-view__board .inbox-row__headline {
-  height: auto;
-  min-height: var(--inbox-row-line);
-}
-.home-view__board .inbox-row__headline > :not(.inbox-row__title) {
-  align-self: flex-start;
-  line-height: var(--inbox-row-line);
-}
-/* The cost and its note wrap once more on the smallest phones. */
-@container home-dash (inline-size < 22rem) {
-  .home-view__board {
-    --home-figures-row: 16.25rem;
+  .home-board__card.home-stats:not(:has(> :not([data-full]))) {
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   }
-}
-@container home-dash (inline-size >= 40rem) {
-  .home-view__board {
-    --home-figures-row: 9.375rem;
-    --home-tokens-row: 19.5rem;
-    grid-template:
-      "figures figures"
-      "charts charts"
-      "needs continue" / minmax(0, 1.2fr) minmax(0, 1fr);
+  .home-stats__pane[data-chart="tokens"][data-full] {
+    min-block-size: 20.5rem;
   }
-  .home-view__board[data-calm] {
-    grid-template:
-      "figures figures"
-      "charts charts"
-      "continue continue" / minmax(0, 1.2fr) minmax(0, 1fr);
+  /* Side by side the line stands between them. */
+  .home-stats:not(:has(> :not([data-full])))
+    > .home-stats__pane
+    + .home-stats__pane {
+    border-block-start: 0;
+    border-inline-start: var(--k-border-thin) solid var(--k-line);
   }
-}
-@container home-dash (inline-size >= 60rem) {
-  .home-view__board {
-    --home-figures-row: 7.6875rem;
-    grid-template:
-      "figures figures"
-      "charts needs"
-      "activity continue" / minmax(0, 1fr) 19rem;
-  }
-  .home-dash__activity {
-    grid-area: activity;
-  }
-  .home-view__board[data-calm] {
-    grid-template:
-      "figures figures"
-      "charts continue" / minmax(0, 1fr) 19rem;
-  }
-  .home-view__board[data-calm] .home-dash__activity {
-    grid-area: auto;
-    grid-column: 1 / -1;
-  }
-}
-/* Two charts whole on a laptop's first screen. */
-@media (pointer: fine) and (min-width: 769px) {
-  @container home-dash (inline-size >= 60rem) {
-    .home-view__board {
-      --home-stack-card: 11.6875rem;
-    }
-  }
-}
-/* The rest of the work: on a panel, so its words are never on the artwork,
-   and in two columns where one would put a title far from its time. */
-.home-view__dash ~ .home-view__recent {
-  columns: 2 30rem;
-  column-gap: var(--k-space-6);
-  padding: var(--k-space-4);
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
-}
-.home-view__dash ~ .home-view__recent > .home-view__section-heading {
-  column-span: all;
-}
-.home-view__dash ~ .home-view__recent > section {
-  break-inside: avoid;
-  margin-block-start: 0;
 }
 
-/* With a board, Home takes the width it has; the composer keeps the column
-   the boot placeholder holds for it. */
-@media (min-width: 769px) and (min-height: 541px) {
-  .home-view:has(.home-view__board) {
-    --home-gutter: clamp(24px, 5vw, 64px);
-    width: min(1240px, 100%);
-    padding-inline: var(--k-space-5);
+/* A wide page: how it has been going stands beside where to pick up. */
+@container home-board (inline-size >= 98rem) {
+  .home-board {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
   }
-  .home-view:has(.home-view__board) .home-view__start {
-    width: min(
-      960px -
-      2 *
-      var(--home-gutter),
-      100% -
-      2 *
-      (var(--home-gutter) - var(--k-space-5))
-    );
-    margin-inline: auto;
+  .home-board > :is(.home-board__projects, .home-board__stats) {
+    grid-column: auto;
+  }
+}
+
+/* Under a board Home takes all the width it has: a wider page shows more side
+   by side, not more margin. */
+@media (min-width: 769px) and (min-height: 541px) {
+  .home-view:has(.home-view__dash) {
+    --home-gutter: clamp(24px, 5vw, 64px);
+    width: 100%;
+    padding-inline: var(--k-space-5);
   }
   /* An open dock holds the composer, so the figures lead the page and need
      only the board's own space above them. */
-  .home-view:has(.home-view__board):has(.home-view__start > [hidden]) {
+  .home-view:has(.home-view__dash):has(.home-view__start > [hidden]) {
     padding-top: 0;
   }
   .home-view__start:has(> [hidden]) {
+    block-size: auto;
     margin-bottom: 0;
   }
 }
-/* The question is one quiet line above the box, with its Project beside it;
-   a first run keeps the large one. `.home-route-skeleton__start` copies this
-   height. */
-.home-view__start--compact .start-composer__destination {
-  padding-block: var(--k-space-1);
-}
-.home-view__start--compact .start-composer__destination :is(h1, h2) {
-  flex-basis: auto;
-  font-size: var(--st-title);
-}
-
 /* ── Home role (archive#3122) ─────────────────────────────────── */
 /* The provenance bar above a granted Home Pane: always names who provides
    the route and always offers the way back to the built-in. */

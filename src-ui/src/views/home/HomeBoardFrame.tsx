@@ -1,81 +1,85 @@
-import { useActiveStationName } from '../../hooks/useActiveStationName';
-import { HOME_CHARTS, type HomeChart } from './home-chart-sizes';
-
-const TITLES: Record<HomeChart, string> = {
-  tokens: 'Tokens by engine',
-  tasks: 'Open Tasks by Project',
-  automations: 'Automation runs',
-};
+import type { CSSProperties } from 'react';
+import { HOME_CHARTS, HOME_LIST_ROWS, type HomeChart } from './home-card-sizes';
 
 /**
- * The board's cards before the code that fills them has loaded: their names,
- * in the places and at the heights `HomeView.css` gives the real ones. They
- * need no data, so a slow phone sees Home's shape at the first paint. Hidden
- * from assistive tech, which would hear every name twice.
+ * Home's parts before the code that fills them has loaded: their names, in
+ * the places and at the heights `HomeView.css` gives the real ones. They need
+ * no answer from the Station, so a slow phone sees Home's shape at the first
+ * paint. Hidden from assistive tech, which would hear every name twice.
  */
 export function HomeBoardFrame({
-  part,
-  needsYou,
-  full,
+  needs,
+  working,
   projects,
+  loose,
+  charts,
 }: {
-  part: 'lead' | 'rest';
-  /** The name of the Needs you list, when it has work on it. */
-  needsYou?: string;
-  /** The charts that had figures last time; the others take one row. */
-  full: readonly HomeChart[];
-  /** How many Projects have work in the last two days: a bar for each. */
+  /** How many rows each list will have. */
+  needs: number;
+  working: number;
   projects: number;
+  /** Whether chats of no Project have a row after them. */
+  loose: boolean;
+  /** The charts that had figures last time; the others take one row. */
+  charts: readonly HomeChart[];
 }) {
-  const station = useActiveStationName();
   return (
-    <div className="home-frame" aria-hidden="true">
-      {part === 'lead' ? (
-        <>
-          <div className="home-dash__top">
-            <div className="home-view__section-heading">
-              <h2 id="home-dash-heading">
-                At a glance{station ? ` on ${station}` : ''}
-              </h2>
-              {/* The switch's room, so a long name wraps where it will. */}
-              <span className="home-frame__switch">Show tables</span>
-            </div>
-            <div className="home-dash__figures">
-              {['Needs you', 'Working', 'Tokens', 'Reported cost'].map(
-                (name) => (
-                  <div key={name} className="home-frame__card">
-                    {name}
-                  </div>
-                ),
-              )}
-            </div>
-          </div>
-          {needsYou && <div className="home-dash__needs">{needsYou}</div>}
-        </>
-      ) : (
-        <>
-          <div className="home-dash__charts">
-            {HOME_CHARTS.map((chart) => (
-              <div
-                key={chart}
-                className="home-frame__card"
-                data-chart={chart}
-                data-full={full.includes(chart) || undefined}
-              >
-                {TITLES[chart]}
-              </div>
-            ))}
-          </div>
-          {projects > 1 && (
+    <div className="home-board home-frame" aria-hidden="true">
+      <Part name="needs" title="Needs you" rows={needs} />
+      <Part name="working" title="Working now" rows={working} />
+      <Part
+        name="projects"
+        title="Your projects"
+        rows={projects + (loose ? 1 : 0)}
+        // "No projects yet" stands where the columns' names would.
+        none={projects === 0 && loose}
+      />
+      <section className="home-board__stats">
+        <div className="home-board__heading">
+          <h2>The last 14 days</h2>
+        </div>
+        <div className="home-board__card home-stats">
+          {HOME_CHARTS.map((chart) => (
             <div
-              className="home-frame__card home-dash__activity"
-              style={{ blockSize: `${5.4375 + projects * 1.875}rem` }}
-            >
-              Where the work has been
-            </div>
-          )}
-        </>
-      )}
+              key={chart}
+              className="home-stats__pane"
+              data-chart={chart}
+              data-full={charts.includes(chart) || undefined}
+            />
+          ))}
+        </div>
+      </section>
     </div>
+  );
+}
+
+function Part({
+  name,
+  title,
+  rows,
+  none,
+}: {
+  name: 'needs' | 'working' | 'projects';
+  title: string;
+  rows: number;
+  none?: boolean;
+}) {
+  return (
+    <section className={`home-board__${name}`}>
+      <div className="home-board__heading">
+        <h2>{title}</h2>
+      </div>
+      <div
+        className="home-board__card"
+        data-list={name}
+        data-none={none || undefined}
+        style={
+          {
+            '--home-rows': Math.min(rows, HOME_LIST_ROWS),
+            '--home-more': rows > HOME_LIST_ROWS ? 1 : 0,
+          } as CSSProperties
+        }
+      />
+    </section>
   );
 }

@@ -1500,17 +1500,16 @@ button:hover:where(:not(:disabled)) {
 /* Root-route (`/`) restore placeholder (archive#223) — holds Home's shape
    while `resolveHomeSurface` is pending, instead of a blank flash or a
    spinner. Its box is `.home-view`'s (views/HomeView.css, which loads with
-   Home): the same centered column and gutters, then the compact composer's
-   three rows at their measured heights (title and project, the input box,
-   the location line: 52/126/28px at 1440, 82/126/44px at 390), so the
-   composer and the work under it land where the placeholder stood. */
+   Home): the same centered column and gutters, then the message box at rest,
+   one line (`.start-line`, StartComposer.css) and two rows on a phone, so the
+   box and the work under it land where the placeholder stood. */
 .home-route-skeleton {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-2);
-  width: min(960px, 100%);
+  width: 100%;
   margin: 0 auto;
-  padding: clamp(24px, 5vw, 64px);
+  padding: clamp(24px, 5vw, 64px) var(--k-space-5);
   padding-top: max(
     var(--k-space-3),
     calc(clamp(24px, 5vw, 64px) - var(--dock-bottom-clearance, 0px))
@@ -1518,19 +1517,10 @@ button:hover:where(:not(:disabled)) {
 }
 
 .home-route-skeleton__start {
-  display: grid;
-  grid-template-rows: 52px 126px 28px;
-  row-gap: var(--k-space-3);
-  align-items: center;
-  justify-items: center;
-}
-
-.home-route-skeleton__title {
-  max-width: 360px;
+  block-size: 62px;
 }
 
 .home-route-skeleton__composer {
-  justify-self: stretch;
   height: 100%;
 }
 
@@ -5475,13 +5465,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   /* Home's restore placeholder follows `.home-view`'s phone gutters and the
-     compact composer's phone row heights (see `.home-route-skeleton`). */
+     message box's two phone rows (see `.home-route-skeleton`). */
   .home-route-skeleton {
     padding: var(--k-space-2) var(--k-space-4) var(--k-space-6);
   }
 
   .home-route-skeleton__start {
-    grid-template-rows: 82px 126px 44px;
+    block-size: 110px;
   }
 
   /* Where a header stacks, an action's outcome chip takes its own line under

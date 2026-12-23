@@ -15,10 +15,6 @@ import {
 } from '@kontourai/station-sdk/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type {
-  HomeRemoteReadError,
-  HomeRemoteReadState,
-} from '../../components/home/HomeRecentWorkSection';
 import {
   type ListRefresh,
   refreshListQueries,
@@ -69,6 +65,24 @@ import {
   openRemoteSessionReader,
   resolveWorkItemOpenAction,
 } from './work-item-open-policy';
+
+export interface HomeRemoteReadError {
+  description?: string;
+  retry?: () => void;
+  /**
+   * What the failure is, for hiding it until it changes: the retained
+   * answer's time and the classified failure. Absent for a refusal, whose
+   * notice is the way to get access and cannot be hidden.
+   */
+  facts?: readonly unknown[];
+}
+
+export interface HomeRemoteReadState {
+  /** A successful answer is held (its unavailable environments are current). */
+  answered: boolean;
+  /** The latest answer succeeded. */
+  succeeded: boolean;
+}
 
 export type HomeViewNavigation = Extract<
   NavigationView,
@@ -307,6 +321,9 @@ function useHomeWorkData(): HomeWorkData {
     workFacts,
     workLoading,
     /** Chats can answer first; Tasks may still add to what needs the person. */
+    /** Reads still out, for a page that keeps its rows' room until then. */
+    projectsPending: !projectsQuery.data && !projectsQuery.isError,
+    sessionsPending: !sessions.data && !sessions.isError,
     tasksPending: (!tasks.data && !tasks.isError) || taskStatus.pending,
     workDegraded: workQueryState === 'degraded',
     workError,

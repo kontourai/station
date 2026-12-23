@@ -90,12 +90,10 @@ interface HomeViewProps {
   onNavigate: (view: NavigationView) => void;
 }
 
-function BuiltinHome({ continuation, onNavigate }: HomeViewProps) {
+function BuiltinHome({ onNavigate }: Pick<HomeViewProps, 'onNavigate'>) {
   const model = useHomeViewModel(onNavigate);
   return (
-    <HomeWorkspacePaneBindingProvider
-      binding={{ model, continuation, onNavigate }}
-    >
+    <HomeWorkspacePaneBindingProvider binding={{ model, onNavigate }}>
       <WorkListsUpdatingProbe source={model.workUpdating} />
       <HomeWorkspacePane
         descriptor={WORKSPACE_HOME_PANE_DESCRIPTOR}
@@ -123,7 +121,7 @@ export function HomeView({ continuation, onNavigate }: HomeViewProps) {
   const closeHome = () => onNavigate(continuation ?? { type: 'settings' });
   const builtinHome = builtinSelected ? (
     <RequiredSlotRenderBoundary registration={homeRecovery}>
-      <BuiltinHome continuation={continuation} onNavigate={onNavigate} />
+      <BuiltinHome onNavigate={onNavigate} />
     </RequiredSlotRenderBoundary>
   ) : null;
 

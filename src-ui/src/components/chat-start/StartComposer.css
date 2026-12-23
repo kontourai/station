@@ -761,3 +761,126 @@
   background: transparent;
   color: var(--k-text-muted);
 }
+
+/* ── At rest, one line ──────────────────────────────────────────────────
+   Home's box: the field, the Project, the Agent and Start on one row. Open it
+   is the whole box, laid over what follows. The field stays where it was, and
+   `.start-line`, the caller's wrapper, keeps the line's height on the page. */
+.start-line {
+  --start-line: calc(44px + 2 * var(--k-space-2) + 2 * var(--k-border-thin));
+  position: relative;
+  block-size: var(--start-line);
+}
+.start-composer[data-rest] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  gap: 0;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-lg, var(--k-radius-md));
+  background: var(--k-panel);
+}
+.start-composer[data-rest] > .start-composer__box {
+  gap: var(--k-space-1);
+  padding: var(--k-space-2) var(--k-space-2) var(--k-space-2) var(--k-space-3);
+  /* The form draws the frame. */
+  border: 0;
+  background: none;
+}
+/* The ring goes around all of it, not the part above the last line. */
+.start-composer[data-rest]:has(.start-composer__input:focus) {
+  outline: 2px solid var(--k-focus-ring);
+  outline-offset: -2px;
+  & > .start-composer__box {
+    border-color: transparent;
+    outline: none;
+    box-shadow: none;
+  }
+}
+.start-composer[data-rest] .start-composer__project {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--k-text-muted);
+}
+.start-composer[data-rest] .start-composer__input {
+  resize: none;
+  /* A long message keeps lines that can be read, however wide the page. */
+  max-inline-size: 60rem;
+  /* Its words start where a card's do. */
+  padding-inline-start: var(--k-space-1);
+}
+.start-composer[data-open] {
+  z-index: var(--layer-sticky);
+  box-shadow: var(--k-shadow);
+}
+.start-composer[data-open] > :not(.start-composer__box, .sr-only) {
+  margin-block: 0;
+  padding: var(--k-space-1) var(--k-space-3) var(--k-space-2);
+}
+.start-composer[data-rest]:not([data-open]) {
+  & > .start-composer__location,
+  & .start-composer__tools,
+  & .start-composer__box > .start-composer__start-reason {
+    display: none;
+  }
+  & > .start-composer__box {
+    flex-direction: row;
+    align-items: center;
+  }
+  & .start-composer__input {
+    flex: 1;
+    inline-size: auto;
+    min-inline-size: 0;
+    block-size: 44px;
+    padding-block: calc((44px - 1lh) / 2);
+    overflow: hidden;
+  }
+  & .start-composer__bar {
+    flex: none;
+    max-inline-size: 65%;
+    margin-inline-start: auto;
+  }
+  /* The Agent's control sizes its words to the room it is given, so it has
+     no width of its own to ask for. */
+  & .start-composer__run > .start-composer__chips {
+    flex: none;
+    inline-size: 15rem;
+  }
+}
+/* Open or not, the first line of the field is in the same place. */
+.start-composer[data-open] .start-composer__input {
+  --composer-input-padding-block: calc((44px - 1lh) / 2);
+}
+@media (max-width: 768px) {
+  /* The question, then what it starts with. */
+  .start-line {
+    --start-line: calc(92px + 2 * var(--k-space-2) + 2 * var(--k-border-thin));
+  }
+  .start-composer[data-rest]:not([data-open]) {
+    & > .start-composer__box {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    & .start-composer__input {
+      flex: none;
+    }
+    & .start-composer__bar {
+      max-inline-size: none;
+      margin-inline-start: 0;
+    }
+    & .start-composer__run > .start-composer__chips {
+      flex: 1 1 0;
+      inline-size: auto;
+    }
+  }
+  /* The tools come under that row, so Start stays under the finger. */
+  .start-composer[data-open] .start-composer__actions {
+    flex-wrap: wrap;
+  }
+  .start-composer[data-open] .start-composer__tools {
+    flex-basis: 100%;
+    order: 1;
+  }
+}

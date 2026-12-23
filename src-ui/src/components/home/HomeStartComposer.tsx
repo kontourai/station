@@ -809,6 +809,8 @@ export function HomeStartComposer({
     });
   };
 
+  // Home's own box; a Project's and the first run's are always open.
+  const line = compact && !projectSlug;
   // The sign-in sheet says "Your message is kept" while there is one to keep.
   const hasMessage = Boolean(prompt.trim());
   const setMessageKept = firstRun?.setMessageKept;
@@ -951,7 +953,10 @@ export function HomeStartComposer({
     <div hidden={composerHidden}>
       <StartComposer
         compact={compact}
-        placeholder={projectPrompt}
+        placeholder={line ? 'What would you like to do?' : projectPrompt}
+        rest={line ? 'line' : undefined}
+        keepOpen={Boolean(notice || feedback || held.length > 0)}
+        menuOpen={menu !== null}
         hideLocation={
           Boolean(projectSlug) || (firstSession && !stationChoice.choosable)
         }
