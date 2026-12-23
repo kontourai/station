@@ -401,6 +401,8 @@ jobs:
     permissions:
       contents: read
     concurrency:
+      # On a paid provider (STATION_CI_RUNNERS) each run has its own group and
+      # waits for no other pull request. The slots below are for GitHub's pool.
       # Five bounded PR shard groups retain every planned matrix leg. The
       # group is (last PR digit mod 5 + shard - 1) mod 5, so shards 1-4 of one
       # PR never share a group and shard 1, which every plan has, spreads over
@@ -433,6 +435,7 @@ jobs:
         ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' ||
+        (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && format('ci-pr-paid-shard-{0}-{1}', github.run_id, matrix.shard) ||
         github.event_name == 'pull_request_target' && (
         (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '5')) && (
         matrix.shard == 1 && 'ci-pr-shards-even' || matrix.shard == 2 && 'ci-pr-shards-odd' || matrix.shard == 3 && 'ci-pr-shards-third' || matrix.shard == 4 && 'ci-pr-shards-fourth' ||
@@ -683,6 +686,7 @@ jobs:
     permissions:
       contents: read
     concurrency:
+      # On a paid provider each run has its own group, as for the shards.
       # Three repository-wide PR statics slots, with no pending replacement,
       # keyed by the PR number's last digit so every run of one PR shares one:
       #   last digit | 0, 2, 4, 6 | 1, 3, 5 | 7, 8, 9
@@ -698,6 +702,7 @@ jobs:
         ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' ||
+        (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && format('ci-pr-paid-statics-{0}', github.run_id) ||
         github.event_name == 'pull_request_target' && format('ci-pr-statics-{0}',
         (endsWith(format('{0}', github.event.pull_request.number), '7') || endsWith(format('{0}', github.event.pull_request.number), '8') || endsWith(format('{0}', github.event.pull_request.number), '9')) && 'third' ||
         (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '5')) && 'odd' ||

@@ -4034,7 +4034,7 @@ export function legacyActionlintSources(workflows) {
             'queue',
             'cancel-in-progress',
           ]) ||
-          concurrency.group !== group ||
+          resolveReviewedRunners(String(concurrency.group)) !== group ||
           concurrency.queue !== 'max' ||
           concurrency['cancel-in-progress'] !== false
         )

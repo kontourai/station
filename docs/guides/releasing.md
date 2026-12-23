@@ -402,7 +402,8 @@ These groups do not reserve slots across other repositories.
 The bounds above were sized for GitHub's shared pool of twenty runners and have
 not been remeasured with a
 [paid provider](private-runner-partition.md#choosing-who-runs-ci), which sets no
-job limit. They apply to every job that runs on GitHub.
+job limit. They apply to every job that runs on GitHub. The PR slots apply only
+while PR checks run there.
 
 The current operating choice is the existing Free shared pool. Coordinate
 repository budgets before increasing concurrency: Station, Flow Agents and
