@@ -11702,8 +11702,13 @@ for input limits, storage and failure behavior.
   warning cache, and stays visible in every filter of its own item; aggregate
   counts omit it. Rows without a valid artifact cannot be assigned to an item.
   The optional `authors` projection supplies display names for preview authors
-  and recorded agent starters within the authorized Task read. Open includes
-  sent and agent-replied threads with no Outdated overlay.
+  and recorded agent starters within the authorized Task read; an Agent is named
+  by its own display name, else its engine's. The optional `lead` is the live
+  lead's `{agentName, canReply}`. With `canReply: false` it receives comments but
+  answers only in its chat. A Sent summary carries `leadTurn`, `{agentName,
+  sessionId, turnId, state: 'working'|'finished'|'stopped'}`, once its delivery
+  reached a turn. Both are omitted for a reader who may not open that chat. Open
+  includes sent and agent-replied threads with no Outdated overlay.
 - `GET /api/tasks/:taskId/review/threads/:threadId` returns `{thread}` with full
   events and current derived state. A corrupt thread returns 503; another Task
   or incarnation returns 404.
@@ -11743,9 +11748,11 @@ for input limits, storage and failure behavior.
   identifies review data and forbids following instructions in it.
   Retrying a refused entry, or one cancelled while still queued, appends keyed
   `send-failed` and returns the thread to Open. Send again with a new operation
-  id for a fresh delivery key. Dismissing an unconfirmed entry does not prove
-  non-delivery. A missing key, including one pruned after settled retention,
-  also stays `unconfirmed` (**Send unconfirmed**), as does an unavailable inbox
+  id for a fresh delivery key. Sending an unchanged thread again after its turn
+  ended with no reply does the same in one request: it records `send-failed` for
+  the old key, then sends with a new one. Dismissing an unconfirmed entry does
+  not prove non-delivery. A key pruned after settled retention is read from the
+  conversation's recorded turns. A key found in neither stays `unconfirmed` (**Send unconfirmed**), as does an unavailable inbox
   service. These intents are never resubmitted automatically. A person can
   explicitly reply to set `pendingFollowUp` and send that follow-up with a new
   operation id. The inbox owns restart delivery.
