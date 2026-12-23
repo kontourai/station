@@ -332,6 +332,7 @@ describe('scheduled jobs', () => {
   }));
   const adapter = createScheduledTurnAdapter(
     new Map([['helper', { generateText }]]) as never,
+    () => {},
   );
   const runJob = async (createdBy?: { userId: string }) => {
     const outcome = await adapter.invoke({

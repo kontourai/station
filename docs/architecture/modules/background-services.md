@@ -330,6 +330,9 @@ opting into `S2SCorrelatedTurnsV1` supplies exact correlated start/end/tool fact
 The server [VoiceSessionService](../../../src-server/voice/voice-session.ts), composed
 in [runtime service bootstrap](../../../src-server/runtime/bootstrap/runtime-service-bootstrap.ts),
 receives the ledger. The browser voice registry and plugin clients do not.
+Voice crosses no orchestration turn admission, so a session for a suspended
+Agent is refused before its provider opens, and suspending one ends its open
+sessions.
 
 The durable identity is the voice session, provider session, prompt and completion
 tuple. Duplicate starts do not create another `voice:*` run. In correlated mode,
@@ -480,6 +483,11 @@ no turn), interrupts a Project's running turns through
 `OrchestrationService.interruptTurn`, and tells the scheduler which Projects
 hold their jobs: `SchedulerLedger.claimDue`'s `held` predicate leaves those
 occurrences unclaimed. A failed Project read preserves a known hold.
+[AgentStewardshipService](../../../src-server/services/agents/agent-stewardship-service.ts)
+is a second turn admission, for one held Agent rather than a Project. It
+shares the [stop sweep](../../../src-server/services/orchestration/stop-turns.ts).
+The scheduler still claims a held Agent's jobs. Its direct turn adapter
+refuses before calling the model, because that turn skips the admission.
 The stop sweep has a 10-second deadline even if an engine never acknowledges
 its interrupt. [Project deletion](../../../src-server/routes/projects/projects.ts)
 stops if a turn is still running or the held revision changed. Station lists
