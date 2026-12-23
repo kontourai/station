@@ -15,6 +15,8 @@ import {
 } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { schedulerJobDialogStore } from '../../../../contexts/scheduler-job-dialog-store';
+import { TASK_SHAPING_EVENT } from '../../../../lib/task-shaping';
 
 const reads = vi.hoisted(() => ({
   usage: vi.fn(),
@@ -192,6 +194,7 @@ function mount(
       resolveProjectOpen: () => null,
       tables,
       onTables: setTables,
+      onShown: () => {},
     };
     return (
       <>
@@ -542,5 +545,23 @@ describe('Home’s charts', () => {
     expect(
       screen.queryByRole('region', { name: 'Where the work has been' }),
     ).toBeNull();
+  });
+
+  test('an empty card starts the first Task or automation from where it is', async () => {
+    const shape = vi.fn();
+    const open = vi.spyOn(schedulerJobDialogStore, 'open');
+    window.addEventListener(TASK_SHAPING_EVENT, shape);
+    try {
+      mount({ idle: [work('a', 'Ready')] });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'New automation' }),
+      );
+      expect(open).toHaveBeenCalledWith({ authority: scope });
+      fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+      expect(shape).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener(TASK_SHAPING_EVENT, shape);
+      open.mockRestore();
+    }
   });
 });

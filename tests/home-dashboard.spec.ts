@@ -407,6 +407,36 @@ test('with nothing waiting, Continue follows the figures on a phone', async ({
   expect(tokens.y).toBeGreaterThanOrEqual(next.y + next.height);
 });
 
+test('a blocked Task that comes late moves nothing on a phone, and its figure leads to it', async ({
+  page,
+}) => {
+  await openHome(page, {
+    width: 390,
+    sessions: SESSIONS.filter((one) => one.lifecycleState !== 'needs_input'),
+  });
+  let answer = () => {};
+  const late = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/api/tasks', async (route) => {
+    await late;
+    await route.fallback();
+  });
+  await page.reload();
+  const next = page.getByRole('region', { name: /^Continue/ });
+  const tokens = chart(page, 'Tokens by engine');
+  await expect(
+    tokens.getByRole('list', { name: 'Engines' }).getByRole('listitem'),
+  ).toHaveCount(2);
+  const before = [await box(next), await box(tokens)];
+  answer();
+  const needs = page.getByRole('region', { name: 'Needs you · 1' });
+  await expect(needs).toBeVisible();
+  expect([await box(next), await box(tokens)]).toEqual(before);
+  await page.getByRole('button', { name: /^Needs you 1/ }).click();
+  await expect(needs).toBeInViewport();
+});
+
 test('a failed usage read says so and recovers, and the other charts stay', async ({
   page,
 }) => {
@@ -532,6 +562,24 @@ for (const width of [390, 1440]) {
         await expect.poll(() => held).toBeGreaterThan(0);
         await expect(chart(page, 'Tokens by engine')).toHaveCount(0);
         const before = await place();
+        /** Every figure's and card's name, place and size. */
+        const named = (selector: string) =>
+          page.locator('.home-view__board').evaluate(
+            (board, parts) =>
+              [...board.querySelectorAll(parts)].map((part) => {
+                const { x, y, width: w, height } = part.getBoundingClientRect();
+                const name =
+                  part.querySelector('h3, .home-dash__figure-label') ?? part;
+                return [
+                  name.textContent?.replace(/ · \d+$/, ''),
+                  ...[x, y + window.scrollY, w, height].map(Math.round),
+                ].join(' ');
+              }),
+            selector,
+          );
+        // The board has its shape before its code: every part, named.
+        const frames = await named('.home-dash__needs, .home-frame__card');
+        expect(frames).toHaveLength(calm ? 8 : 9);
         arrive();
         await expect(
           chart(page, 'Tokens by engine')
@@ -539,6 +587,11 @@ for (const width of [390, 1440]) {
             .getByRole('listitem'),
         ).toHaveCount(2);
         expect(await place()).toEqual(before);
+        expect(
+          await named(
+            '.home-dash__figure, .home-dash__needs, .home-dash__card',
+          ),
+        ).toEqual(frames);
       });
   });
 

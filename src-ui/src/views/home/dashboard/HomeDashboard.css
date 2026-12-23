@@ -68,17 +68,6 @@
 
 /* ── Figures ── */
 
-.home-dash__figures {
-  display: grid;
-  /* The second row holds the figures whose note comes late. */
-  grid-template-rows: auto 1fr;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--k-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .home-dash__figure {
   box-sizing: border-box;
   display: flex;
@@ -175,34 +164,8 @@ button.home-dash__figure {
 
 /* ── Charts ── */
 
-.home-dash__top {
-  display: grid;
-  grid-area: figures;
-  grid-template-rows: auto 1fr;
-  min-block-size: var(--home-figures-row);
-}
-
-.home-dash__top > .home-view__section-heading {
-  margin-block-end: var(--k-space-2);
-}
-
-.home-dash__needs {
-  grid-area: needs;
-  align-self: start;
-  box-sizing: border-box;
-  min-inline-size: 0;
-}
-
 .home-dash__needs .home-view__group-label {
   padding-block-start: 0;
-}
-
-.home-dash__stack {
-  grid-area: stack;
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-3);
-  min-inline-size: 0;
 }
 
 .home-dash > .home-dash__card {
@@ -259,9 +222,6 @@ button.home-dash__figure {
 }
 .home-dash__card[data-tall] {
   block-size: var(--home-tokens-row);
-}
-.home-dash__stack > .home-dash__card {
-  min-block-size: var(--home-stack-card);
 }
 
 .home-dash__card-heading {
@@ -554,13 +514,6 @@ a.home-dash__row:hover .home-dash__bar-name {
   border-block-end: var(--k-border-thin) dashed var(--k-panel);
 }
 
-@container home-dash (inline-size >= 40rem) {
-  .home-dash__figures {
-    grid-template-rows: 1fr;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 /* Wide enough for a period and its note to share a line. */
 @container home-dash (inline-size >= 60rem) {
   .home-dash__figure-detail[data-room] {
@@ -571,14 +524,6 @@ a.home-dash__row:hover .home-dash__bar-name {
   }
   .home-dash__figure-dot {
     display: inline;
-  }
-}
-
-/* One column: the charts are under this list, so it keeps the height held for
-   it, a title on one line or two. */
-@container home-dash (inline-size < 40rem) {
-  .home-dash__needs {
-    min-block-size: var(--home-needs-row);
   }
 }
 

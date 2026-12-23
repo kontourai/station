@@ -15,7 +15,7 @@ import {
   fetchUsageRollup,
   useUsageRollupQuery,
 } from '@kontourai/station-sdk/usage-rollup-query';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useEffect, useMemo } from 'react';
 import { Button } from '../../../components/Button';
 import { HomeNeedsYou } from '../../../components/home/HomeRecentWorkSection';
 import { InlineLink } from '../../../components/InlineLink';
@@ -29,6 +29,7 @@ import {
   useRetainedReadFailure,
 } from '../../../components/state';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
+import { schedulerJobDialogStore } from '../../../contexts/scheduler-job-dialog-store';
 import { useActiveStationName } from '../../../hooks/useActiveStationName';
 import { useOnline } from '../../../hooks/useOnline';
 import {
@@ -36,6 +37,7 @@ import {
   useShowEstimatedCosts,
 } from '../../../lib/cost-formatting';
 import { stationViewReadQueryOptions } from '../../../lib/queryDefaults';
+import { requestTaskShaping } from '../../../lib/task-shaping';
 import { formatTokenCount } from '../../../utils/formatTokenCount';
 import { messageTime } from '../../../utils/relativeTime';
 import { WORK_STATUS_WORDS } from '../../../utils/work-status-words';
@@ -184,6 +186,8 @@ export interface HomeDashboardProps {
   /** Whether every chart is drawn as its table. */
   tables: boolean;
   onTables: (tables: boolean) => void;
+  /** Told once the figures are on the page. */
+  onShown: (shown: boolean) => void;
 }
 
 /**
@@ -224,7 +228,9 @@ function HomeDashboardLead({
   model,
   tables,
   onTables,
+  onShown,
 }: HomeDashboardProps) {
+  useEffect(() => onShown(true), [onShown]);
   const { usage, split, refreshing, refresh } = useDashboardUsage();
   const usageFailure = useRetainedReadFailure(usage, { held: true });
   const online = useOnline();
@@ -708,7 +714,23 @@ function TasksCard({
     return (
       <ChartCard title="Open Tasks by Project" period="Now" busy={!tasks.data}>
         {tasks.data ? (
-          <Empty variant="compact" label="No open Tasks" />
+          <Empty
+            variant="compact"
+            label="No open Tasks"
+            action={
+              <Button
+                size="sm"
+                onClick={() =>
+                  requestTaskShaping({
+                    projectSlug:
+                      projects.length === 1 ? projects[0].slug : undefined,
+                  })
+                }
+              >
+                New task
+              </Button>
+            }
+          />
         ) : (
           <SkeletonBlock count={1} label="Loading Tasks" />
         )}
@@ -833,6 +855,7 @@ function TasksCard({
 }
 
 function AutomationsCard({ tables }: { tables: boolean }) {
+  const scope = useHostRequestAuthorityScope();
   const jobs = useSchedulerJobs();
   const failure = useRetainedReadFailure(jobs, { held: true });
   const online = useOnline();
@@ -879,6 +902,19 @@ function AutomationsCard({ tables }: { tables: boolean }) {
               : known.some((job) => job.recentOutcomes)
                 ? 'No runs recorded yet'
                 : 'Recent runs unknown'
+          }
+          action={
+            known.length === 0 &&
+            scope && (
+              <Button
+                size="sm"
+                onClick={() =>
+                  schedulerJobDialogStore.open({ authority: scope })
+                }
+              >
+                New automation
+              </Button>
+            )
           }
         />
       ) : tables ? (

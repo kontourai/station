@@ -1,4 +1,4 @@
-import { type CSSProperties, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { agentRunnability } from '../../components/agent-runnability';
 import {
@@ -26,6 +26,7 @@ import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
 import type { HeatRow } from './blocks/activity-bars';
 import { canContinue } from './can-continue';
+import { HomeBoardFrame } from './HomeBoardFrame';
 import type { HomeViewNavigation, useHomeViewModel } from './useHomeViewModel';
 import { type HomeWorkLanes, useHomeWorkLanes } from './useHomeWorkLanes';
 
@@ -52,6 +53,8 @@ const loadHomeDashboard = () =>
 const INSTALL_SURFACE = { id: 'home-install', label: 'the installer' };
 /** Work items past which Home's action cards leave the page. */
 const PLENTY_OF_WORK = 6;
+/** What the activity chart covers: `WINDOW_RANGE_LABEL`. */
+const ACTIVITY_WINDOW_MS = 48 * 60 * 60 * 1000;
 /** How long Home waits to learn whether this is a first run. */
 const FIRST_RUN_ANSWER_WAIT_MS = 3_000;
 
@@ -141,6 +144,8 @@ export function HomeSurface({
   // a Home has shown it stays, so a composer is never taken away.
   const [homeShown, setHomeShown] = useState(false);
   const [tables, setTables] = useState(false);
+  const [figuresShown, setFiguresShown] = useState(false);
+  const [calmWhenShown, setCalmWhenShown] = useState<boolean | null>(null);
   const firstAnswer = useDegradedQueryState({
     isPending: !homeShown && awaitingFirstRun,
     timeoutMs: FIRST_RUN_ANSWER_WAIT_MS,
@@ -275,39 +280,65 @@ export function HomeSurface({
   // The figures count every item; what needs the person is listed beside them,
   // so Recent work leaves that lane out. Continue is drawn at once, between
   // the two parts that load after the first view.
-  const dashboard = (part: 'lead' | 'rest') => (
-    <AfterFirstView>
-      <LazyBoundary
-        load={loadHomeDashboard}
-        shareAcrossMounts
-        pending={null}
-        surface={{ id: `home-dashboard-${part}`, label: 'your figures' }}
-        componentProps={{
-          part,
-          lanes,
-          listedLanes,
-          continueId: continueCard ? CONTINUE_SECTION_ID : undefined,
-          model,
-          resolveProjectOpen: openProject,
-          tables,
-          onTables: setTables,
-        }}
+  // The rows of the activity chart, which is drawn past one.
+  const activeProjects = new Set(
+    [
+      lanes.needsYou,
+      lanes.running,
+      lanes.idle,
+      lanes.recentlyFinished,
+      lanes.settled,
+      lanes.done ?? [],
+    ]
+      .flat()
+      .filter((item) => lanes.now - item.updatedAt < ACTIVITY_WINDOW_MS)
+      .map((item) => item.projectLabel),
+  ).size;
+  const needsYouLabel =
+    listedLanes.needsYou.length === 0
+      ? undefined
+      : listedLanes.needsYou.length < lanes.needsYou.length
+        ? 'Also needs you'
+        : 'Needs you';
+  const dashboard = (part: 'lead' | 'rest') => {
+    const frame = (
+      <HomeBoardFrame
+        part={part}
+        needsYou={needsYouLabel}
+        projects={activeProjects}
       />
-    </AfterFirstView>
-  );
-  // Needs you shows three rows and a way to the rest; its place is held for them.
-  const waiting = listedLanes.needsYou.length;
+    );
+    return (
+      <AfterFirstView before={frame}>
+        <LazyBoundary
+          load={loadHomeDashboard}
+          shareAcrossMounts
+          pending={frame}
+          surface={{ id: `home-dashboard-${part}`, label: 'your figures' }}
+          componentProps={{
+            part,
+            lanes,
+            listedLanes,
+            continueId: continueCard ? CONTINUE_SECTION_ID : undefined,
+            model,
+            resolveProjectOpen: openProject,
+            tables,
+            onTables: setTables,
+            onShown: setFiguresShown,
+          }}
+        />
+      </AfterFirstView>
+    );
+  };
+  // Continue leads with nothing waiting. Once the figures are up it keeps that
+  // place for the visit: late Tasks, or a chat that now asks, go under them.
+  const calm = !needsYouLabel;
+  if (figuresShown && calmWhenShown === null) setCalmWhenShown(calm);
   const board = (
     <div className="home-view__dash">
       <div
         className="home-view__board"
-        data-calm={waiting === 0 || undefined}
-        style={
-          {
-            '--home-needs-rows': Math.min(waiting, 3),
-            '--home-needs-more': waiting > 3 ? 1 : 0,
-          } as CSSProperties
-        }
+        data-calm={calm || calmWhenShown || undefined}
       >
         {dashboard('lead')}
         {continueCard}
