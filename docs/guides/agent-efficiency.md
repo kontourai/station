@@ -3,10 +3,11 @@
 Station can reduce repeated context and tool-schema loading while keeping the
 source, authority and result of each operation visible. Reviewed Project working
 configuration is available on personal hosts without a preview switch. Learning
-review and compaction are part of Station. Task supervision (with Coordinator
-chat) and GitHub automations are independent, default-off
-[Station settings](../user/settings.md#settings-that-replaced-feature-previews);
-turning one on grants no additional tool permission.
+review is part of Station. Context compaction is a default-off
+[Feature preview](../user/settings.md#feature-previews). Task supervision (with
+Coordinator chat) and GitHub automations are independent, default-off
+[Station settings](../user/settings.md#settings-that-replaced-feature-previews).
+Turning one on grants no additional tool permission.
 
 ## Review a Project's working configuration
 
@@ -216,8 +217,8 @@ owner's private POSIX file adapter; hosted and Windows hosts do not offer it.
 
 ## Compact without rewriting history
 
-Station offers a manual compaction action and `/compact` only when it owns
-that operation. Declared native and ACP commands take precedence.
+The context-compaction preview offers a manual action and `/compact` only when
+Station owns that operation. Declared native and ACP commands take precedence.
 Engine-owned compaction stays attributed to its engine.
 
 For a Task-bound conversation, **Refresh Task context** reads the current bounded
@@ -240,8 +241,7 @@ billing totals cannot supply that evidence. Unsupported or unknown combinations
 stay unavailable. Safe-turn admission, coalescing and retained backoff prevent
 repeated summary attempts on the turn's critical path.
 
-On a Station released before December 21, 2026, turning the Context
-compaction preview off holds a request that has not started generating a
+Turning the preview off holds a request that has not started generating a
 summary and refuses a policy change still in progress. A boundary already
 reserved still applies at the next cold start.
 

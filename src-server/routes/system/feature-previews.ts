@@ -228,13 +228,6 @@ const GRADUATED_PREVIEWS: readonly {
     description:
       'Now part of Station, so it stays on. See Station Agent context and cache measurements in Usage.',
   },
-  {
-    personalHost: true,
-    id: 'context-compaction',
-    label: 'Context compaction',
-    description:
-      'Now part of Station, so it stays on. Compact a Station Agent chat from Usage or with /compact.',
-  },
 
   {
     id: 'permissions-preview',

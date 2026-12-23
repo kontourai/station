@@ -309,7 +309,6 @@ describe('feature preview routes', () => {
       'device-developer-loop',
       'device-lab',
       'context-cache-inspector',
-      'context-compaction',
     ];
     const hosted = await read(false);
     for (const id of everywhere)

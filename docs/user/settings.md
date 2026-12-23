@@ -718,9 +718,8 @@ them, and a hosted Station does not show them. These have their own sections:
 Where graduating would quietly turn back on something a saved "off" was
 holding back, the Station keeps it off once instead: Wi-Fi connections stay
 closed, an Installation analytics enrollment stops sharing, saved provider
-fallbacks are cleared, Orbit routines are paused, saved automatic compaction
-is turned off, followed plugin updates are pinned, and Private memory keeps
-its brief out of new chats. A saved "off" for a preview that only worked
+fallbacks are cleared, Orbit routines are paused, followed plugin updates are
+pinned, and Private memory keeps its brief out of new chats. A saved "off" for a preview that only worked
 beside another (Project supervision, Pull request head review, Settle when
 merged, new issue and pull request triggers, Automation steps) keeps that
 other setting off until you turn it on.
@@ -1190,6 +1189,7 @@ removed, or kept for a stated reason
 | `open-factory-runs` | Open Factory runs | Adds **Factory runs** to Project settings and a run panel to its Task: check, review, grant and launch a rehearsal of a supported Blueprint on Station's read-only host, and answer its human gates in person. See [Factory runs](#factory-runs-rehearsal). | No model runs and no stage prompt is carried out; the host reads git objects only and makes no network calls. Creates one Task per launch. Operator in person, personal Stations only. Turning it off keeps reading, cancel and revoke. |
 | `open-factory-benchmarks` | Open Factory benchmarks | Adds **Benchmark case** to a done Task's Plan for the Station operator in person: edit a suggested Open Factory 0.2.0 suite and task, read the exact files, then download them. **Check benchmark files** reads existing suite and task files. | Off by default. Personal Stations only. Nothing is saved, run or sent to a provider; downloaded files leave Station's access checks. Cases without a recorded starting commit are not reproducible. |
 | `open-factory-benchmark-runs` | Open Factory benchmark runs | With **Open Factory benchmarks** on, adds **Run on models** to a done Task's **Benchmark case** for the Station operator in person: map each configuration of a case pinned to the Task's own starting commit to a local engine and model, review the plan, then compare the runs side by side and record your own verdict on each. | Off by default. Personal Stations only. Each arm is a new chat in a new worktree at the starting commit, with the task prompt only; it may use provider credits and Station has no estimate before it runs. Arms share the repository's Git history, and engines may read their own settings on this computer. Station runs no suite commands or graders. |
+| `context-compaction` | Context compaction | Offers a bounded summary cold start and opt-in threshold compaction where supported. | Summary generation can spend model tokens. Old messages stay retained; native tool and approval state is omitted, not transferred. Unknown capacity prevents automatic compaction. |
 
 Turning a preview on affects everyone who uses this Station.
 

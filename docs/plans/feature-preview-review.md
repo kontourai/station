@@ -8,7 +8,7 @@ the desktop installer have separate controls.
 ## December 21 retirement
 
 On December 21, 2026 the owner retired every Feature Preview but **Chat
-workspace**. Seven lanes removed 123 switches, their lifecycle records and
+workspace**. Seven lanes removed 122 switches, their lifecycle records and
 their settings rows. Previews whose behavior can spend credits, share data,
 widen access or start work by itself became Station settings, off by default
 and carried over once from a saved "on". The rest graduated into ordinary
@@ -19,6 +19,9 @@ data sharing that a saved "off" held back, startup keeps it off once
 ([`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)).
 
 `chat-workspace` is still offered, by the owner's decision.
+
+Postponed: Context compaction stays a preview; Station's own automatic
+shortening replaces it (always on, no setting).
 
 Postponed: the four Open Factory previews stay previews pending the owner's
 decision on whether they remain in Station's screens.
@@ -59,7 +62,6 @@ preview" outcomes are superseded.
 | `codex-tool-families` | Codex tool families | Engines | Graduated. |
 | `connected-app-data` | Connected app data | December additions | Graduated. |
 | `context-cache-inspector` | Context and cache inspector | Chat | Graduated. |
-| `context-compaction` | Context compaction | Chat | Graduated. A home without a saved "on" turns saved automatic compaction off once. |
 | `context-tool-folding` | Tool folding | Chat | Graduated. |
 | `continue-in-project` | Save to Project | Projects | Graduated. |
 | `continue-unattended-after-restart` | Continue unattended work after restart | Projects | Setting `continueUnattendedAfterRestart`, off by default. A saved "on" carries over. |
@@ -632,7 +634,7 @@ offers Station compact only with the preview on. A summary boundary that was
 already reserved still applies at the next cold start after the preview is
 turned off.
 
-The [next review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/context-compaction.json)
+The [next review](../../config/feature-previews/context-compaction.json)
 moves from January 15 to January 18. Generation spends model credits, so
 graduating it needs an owner decision on consent. Still owed: a live
 comparison with the actual token cost and unknown capacity, and a check that a

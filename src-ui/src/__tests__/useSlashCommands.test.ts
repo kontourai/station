@@ -32,7 +32,7 @@ vi.mock('../contexts/AgentsContext', () => ({
 
 import { useSlashCommands } from '../hooks/useSlashCommands';
 
-it('offers Station compact for Station-owned context, unless an older Station lists its preview off', () => {
+it('offers Station compact only with its enabled preview and Station-owned context matrix', () => {
   agents = [{ slug: 'station', name: 'Station', engineId: 'station' }];
   const view = renderHook(() => useSlashCommands('station'));
   expect(

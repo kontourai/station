@@ -1,0 +1,14 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-10-31",
+  "reviewBy": "2027-01-18",
+  "promotionCriteria": "Recorded on/off comparison, tested disabled path, and 30 days without a fix; then promote, or remove if it is unused.",
+  "extensions": [
+    {
+      "grantedAt": "2026-12-19",
+      "from": "2027-01-15",
+      "to": "2027-01-18",
+      "reason": "A manual or automatic compaction now rechecks the preview after observing the conversation, so turning it off holds the request before any summary is generated, and a policy change observed meanwhile is refused. Allow 30 days without another fix, record a live comparison with the actual token cost, and decide whether it becomes a setting with consent."
+    }
+  ]
+}

@@ -31,6 +31,7 @@ const previews = vi.hoisted(() => ({ coordinator: true }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
     new Set([
+      'context-compaction',
       'project-supervision',
       ...(previews.coordinator ? ['coordinator-session'] : []),
     ]),
