@@ -76,8 +76,10 @@ describe('a browser suite cannot reach the engines on this computer', () => {
       fetchImpl.mockResolvedValueOnce(Response.json(body));
     return fetchImpl;
   };
+  // As `POST /acp/registry/recheck` answers: the list, and beside it the look.
   const observed = (detected: boolean) => ({
     success: true,
+    data: [],
     detection: {
       status: 'observed',
       engines: [{ name: 'Kiro CLI', detected }],
@@ -96,6 +98,7 @@ describe('a browser suite cannot reach the engines on this computer', () => {
   test('a look that could not be made is tried again, and never passes', async () => {
     const late = {
       success: true,
+      data: [],
       detection: { status: 'unobserved', reason: 'timed_out' },
     };
     await expect(

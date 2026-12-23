@@ -102,8 +102,7 @@ export async function assertNoHostEngines(
       seen = `HTTP ${response.status}`;
       continue;
     }
-    const body = await response.json();
-    const detection = (body?.data ?? body)?.detection;
+    const { detection } = await response.json();
     if (detection?.status !== 'observed') {
       seen = detection?.reason ?? 'no look was reported';
       continue;
