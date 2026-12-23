@@ -1594,7 +1594,8 @@ state:
 - The held chat's own Agent, or a delegate's, starting work outside its
   chat: `POST /scheduler/jobs`, `PUT /scheduler/jobs/:target`, its `enable`
   and `POST /scheduler/jobs/:target/run` for a job whose runs would not all
-  land in its own chat, and `POST /api/projects/:slug/reviews`. These answer
+  land in its own chat, `POST /scheduler/jobs/:target/monitor/restart`, and
+  `POST /api/projects/:slug/reviews`. These answer
   403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_START_MESSAGE`. A
   later Session a person's turn starts in the conversation acts for that
   person, so this does not rest on the role.
@@ -1992,7 +1993,16 @@ primary Session, dispatched independent Task-room requests, and explicit
 work-chat links. Each association is rechecked against the current Task and
 Project incarnation and the caller's Conversation read authority before
 delivery. It grants no access and does not modify the Task's lead assignment.
-Older servers may omit the field.
+The list includes `hasDispatchedRoomRequest: true` only when the caller can
+read a confirmed independent Agent request's Conversation. A linked chat or
+an unconfirmed request alone leaves the field absent. It gives no indication
+that a turn is running. Older servers may omit both fields.
+
+For an `in_progress` Task without a lead Session, `GET /api/tasks/:taskId/graph`
+can include the same flag on `task`. The graph omits the Conversation ID
+list and uses `private, no-store`. If the progress lookup fails, the caller
+can still read the graph without the flag. A changed principal or replaced
+Task during the lookup returns `404`.
 
 ### Lessons from a done Task
 
@@ -3573,9 +3583,22 @@ operator-only; these scoped routes do not enable member execution.
 | `GET /projects/:slug/agents` | Admin/Owner reads agents authored through this Project surface |
 | `POST /projects/:slug/agents` | Admin/Owner creates a constrained Project agent |
 | `PUT /projects/:slug/agents/:agent` | Admin/Owner edits a bound agent in the same Project incarnation |
+| `GET /projects/:slug/stewardship` | Project Agents the caller may see, with maintainer, offer, hold, history and the caller's allowed actions |
+| `POST /projects/:slug/agents/:agent/stewardship` | `claim`, `offer` (`to`), `accept`, `decline`, `cancel`, `suspend` or `resume` at `expectedRevision` |
+| `GET /projects/:slug/teams` | Saved teams. Hidden members are counted, not named |
+| `POST /projects/:slug/teams` | Admin/Owner saves a team (`name`, `members`, `expectedRevision`, optional `id`) |
+| `DELETE /projects/:slug/teams/:team` | Admin/Owner removes a team at `expectedRevision` |
 | `GET /accounts/:id?project=<slug>` | Own personal account status for a permitted source |
 | `POST /accounts/:id/authorize` | Start own personal account sign-in |
 | `POST /accounts/:id/callback` | Finish own personal account sign-in |
+
+The `agentStewardship` capability flag names the stewardship and team routes.
+New claims, offers, suspensions and teams need the `task-collaboration`
+preview. Accepting, declining, withdrawing and resuming do not. A stale
+revision returns 409 and a refused action 403. A hidden Agent and an unknown
+one return the same refusal. While an Agent is held, its direct turn routes
+return 409 `agent_held`, and the Agent catalog reports it unavailable with the
+reason. See [maintainers](../guides/agent-configuration.md#name-a-maintainer).
 
 Agent drafts accept `name`, optional `description`, `prompt`, `engineId`, and
 `tools` (`mcpServers`, `available`, `autoApprove`, `askBeforeUse`). Unknown fields
@@ -4623,9 +4646,24 @@ Child steering and separately paged instructions are described in the [Session A
 
 `PATCH /agents/:slug/conversations/:conversationId` accepts the supported
 conversation update, such as `{title: "New title"}`, and returns
-`{success: true, data: updated}`. This is the file-memory update path.
-Orchestration-owned titles return 409 here; hosted requests and missing records
-are refused. Use the orchestration operation for its owned history.
+`{success: true, data: updated}`. Hosted requests and missing records are
+refused.
+
+For a chat an engine runs, only the title can change (anything else is `409`).
+Station keeps the name a person gives beside the automatic title, in its own
+store; the engine's record is not touched. The name is one line of 1 to 80
+characters without control or text-reordering characters, or a `400`. It shows
+wherever the chat's title does, over a prompt, a generated title and a
+delegation title, and stays through later turns, a continuation and a switch of
+engine. An empty title clears it: the answer carries the automatic title again.
+
+Conversation lists (`GET /api/conversations`, `GET /agents/:slug/conversations`)
+and the Session read model answer `canRename` for each chat by this route's own
+rule, and `titleSource: 'user'` for a name a person gave. `canRename` is false
+for a read-only outside chat, a chat a paired Station runs, a chat the caller
+cannot command and a device without the operate scope; those requests get `403`.
+A Station that omits it cannot rename the chat. It is separate from `mutable`,
+which also covers deletion.
 
 ### Delete Conversation
 
@@ -8477,6 +8515,16 @@ reading the week that holds today and the week after. An optional
 to each returned job. The display time zone only groups and formats these
 instants. The scheduler's stored time zone continues to govern execution.
 
+For a built-in Project schedule, the read-only `projectHold` field explains
+why runs cannot start (`unavailable`, `paused-or-archived` or `preview-off`).
+During a hold the row keeps its stored `enabled` value, omits `nextRun` and
+returns no occurrences in a requested week.
+
+For a monitor job, the read-only `monitorState.needsResolution` is `true` while
+the Task named by `triggerId` is `indeterminate`, for example after a limit
+stopped it. It is absent otherwise and independent of `usageKnown`: the reported
+totals can be known while restart is still refused.
+
 ### Preview Cron Schedule
 
 ```http
@@ -8512,8 +8560,9 @@ POST /api/runs/output
 Send the **RunOutputRef returned by the run**, with `source`, `providerId`,
 `runId`, `artifactId`, and `kind`; do not send a filesystem path.
 [RunService](../../src-server/services/orchestration/run-service.ts) currently
-reads scheduled output on this path. SchedulerService resolves the reference
-back to the recorded run/artifact and asks that provider to read it. Hosted
+reads scheduled output on this path. The provider, job name and log ID in a
+scheduled run ID must identify the same attempt. A mismatched output reference
+returns 404, even if the log ID exists. Hosted
 scheduled output is unavailable. A readable result is
 `{success: true, data: {content}}`; a missing supported result returns 404,
 while typed storage failure returns 503. Other malformed/unresolvable references
@@ -8932,6 +8981,34 @@ receipt.
 ### Delete Job
 
 `DELETE /scheduler/jobs/:target` returns `{success: true}` after provider removal.
+For delete, edit, enable and disable, pass the original
+`unattendedPrincipal.jobId` as the `jobId` query parameter. If another job
+has taken the name, Station returns 404 and leaves the replacement alone.
+
+### Recover a Monitor
+
+Both routes are admitted against the job's owner like the other job changes.
+A missing job and a Project job get the same 404, `Job not found`.
+
+`POST /scheduler/jobs/:target/monitor/restart` clears the monitor's accounting
+and state so it can start new Tasks. It returns
+`{success: true, data: {output}}`. Pass the `jobId` query parameter as above, so
+a restart meant for a replaced job returns 404 and the replacement keeps its
+accounting. Without `jobId`, the job that has the name when the request is
+admitted is restarted. A monitor with a running Task, unknown usage or an
+unresolved Task (`needsResolution`) is not reset, and the request returns 409.
+
+`POST /scheduler/jobs/:target/monitor/resolve` takes
+`{triggerId, action: "resolve"}` and settles unknown usage, or an unresolved
+Task, from that trigger's Task. Usage already recorded is kept. A missing or
+blank `triggerId`, or any other `action`, returns 400; additional keys are
+ignored. A trigger that does not exist or belongs to another
+job returns 404. When the Task has not finished or has not reported turns,
+tokens and run time, the request returns 409. The monitor stays paused, and you
+can send the same request again once the Task has reported them, including after
+a Station restart. A completed or failed trigger with known usage also returns
+409 and keeps its totals.
+
 Use the [SDK scheduler client](../../packages/sdk/src/client/scheduler.ts),
 `station schedule`, or corresponding station-control tools for supported
 operator operations. SSE and webhook retain their separate HTTP transport roles.

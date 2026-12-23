@@ -193,8 +193,8 @@ export function UsageSharingIncluded(
     >
       {!props.bare && <h3>{heading}</h3>}
       {!daily && props.data.authorDisclosure && (
-        <p>
-          Shared with Kontour at:{' '}
+        <p className="usage-telemetry-disclosure__destination">
+          Kontour destination:{' '}
           {new URL(props.data.authorDisclosure.destination).host}
         </p>
       )}
@@ -348,7 +348,11 @@ export function UsageSharingChoices({
         </p>
       )}
       {!firstRun && <p>Changes wait until you select Save.</p>}
-      {host && <p>Also shared with: {host}</p>}
+      {host && (
+        <p className="usage-telemetry-disclosure__destination">
+          Additional destination: {host}
+        </p>
+      )}
       {dnt && !card && (
         <PageCallout
           calloutId="usage-sharing-dnt"

@@ -640,6 +640,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/work-claims` | A Session's work claim as Station's routes answer it (#3413): information, not a lock. The view shape, its parser and the subject labels the Session-row chip uses |
 | `@kontourai/station-contracts/milestone-feed` | The milestone feed (#5868): the `Milestone` row (`kind`, `sessionId`, `at`; no conversation, turn id, request id or text), its four kinds, the page shape (`milestones`, `cursor`, `more`), the page and follower limits, the id rule (`milestoneId`) and the parsers that drop any field the contract does not name |
 | `@kontourai/station-contracts/tool` | Tool definitions, permissions, connection configs, remote OAuth client selection (`oauthClient`) and an optional personal JSON resource (`appResourceUri`) for [connected app data](sdk.md#connected-app-data). `ToolDef.contentTrust`, `untrustedContentPermissions` (`ask`/`allow`/`deny`, absent means ask; a person's entry wins over a server's read-only hint), `trustReadOnlyHints` and config-writer-owned `untrustedContentChanges` carry the untrusted-content permission ([design](../design/mcp-subregistry-curation.md#untrusted-content-and-outbound-tools)). `ToolMetadata.trustReview` (`IntegrationTrustReview`) lists legacy settings waiting for a person, and `engineCoverage` (`IntegrationEngineCoverage`) says per external engine whether Station gates its calls. `NativeWebReadCoverage` says per engine whether its own web reads mark the conversation |
+| `@kontourai/station-contracts/agent-stewardship` | Agent maintainers, offers, suspension and saved teams: the record, the caller's view, commands and the sentence a refused turn shows; [SDK client](sdk.md#project-tool-library) |
 | `@kontourai/station-contracts/tool-library` | Safe source metadata, Project policy, requests, access summaries and Project agent drafts; [SDK client](sdk.md#project-tool-library) |
 | `@kontourai/station-contracts/conversation-pull-request-links` | Linked pull request observations, identity and title matching shared by Chats and Station search, and status descriptions for each observed link |
 | `@kontourai/station-contracts/unified-search` | Owner-qualified typed search results, provider pages, source states, open intents, and fresh owner-resolved open targets |
@@ -1175,6 +1176,12 @@ The field describes only the current turn and clears on a matching terminal
 or a new turn. The historical event remains. `RunStatus` includes the
 nonterminal `outcome_unknown` for this case. No retry is implied.
 
+For a blocked Session with this receipt, `sessionAttentionDisposition`
+returns `awaiting` via `blocked` even when the engine connection has closed.
+The Session needs inspection whether or not the caller can answer. The
+receipt grants no permission to respond or resend. Ordinary closed Sessions
+still outrank stale review flags.
+
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.
@@ -1287,6 +1294,16 @@ last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
 `SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
 unknown to the reader.
+
+`SchedulerJob.projectHold` is a read-only reason a built-in Project schedule
+cannot run. It is independent of the stored `enabled` choice and is absent
+when there is no hold or the server does not report one.
+
+`ExternalMonitorState.needsResolution` (from
+`@kontourai/station-contracts/external-monitor`) is a read-only flag, set while
+the Task named by `triggerId` has an unconfirmed outcome. Resolve that trigger
+before restarting. It is separate from `usageKnown`, and absent when nothing
+waits or the server does not report it.
 
 `@kontourai/station-contracts/coordinator` owns a person's coordinator Session
 (#3628): `CoordinatorDesignation`, the route bodies
@@ -2618,6 +2635,15 @@ carries no tracker read authority.
 and a monotonic `relationshipRevision`; children are found by reverse lookup.
 These relationships do not roll up status or start execution.
 
+`TaskWorkChatPresentation.hasDispatchedRoomRequest` is an optional,
+reader-specific fact on the Task list. For an `in_progress` Task without a
+lead Session, `TaskGraph.task` can also carry this flag. Conversation IDs
+stay on the list. The `roomRequest` rung of `deriveTaskLane` uses this fact to show
+**In progress** with **Open Task**. The board groups the Task by stored
+status. The request alone leaves activity idle and does not put the Task
+in **Needs you**. An unanswered Task question still takes precedence.
+A linked chat alone leaves the **Not started** activity fallback.
+
 `isTaskSessionIdShape` says whether a Session id has the shape of a Task's
 dispatched Session (`task-<taskId>-<n>`). A client uses it to skip a read
 that only a Task's chat can answer. It grants nothing; the server decides
@@ -2713,8 +2739,17 @@ module's `automationRunPromptName` reads Station's Automation run preamble
 title derived from such a prompt, on the server or the client, is that name,
 and the client reads a legacy chat's stored preamble title the same way. See the
 [helper](../../packages/contracts/src/conversation-title.ts). A runtime
-`ConversationListItem` now carries `titleSource` (`prompt`, `provider` or
-`generated`); rows recorded before #4266 carry none.
+`ConversationListItem` now carries `titleSource` (`prompt`, `provider`,
+`generated`, or `user` for a name a person gave); rows recorded before #4266
+carry none. `OrchestrationSessionSummary.titleSource` is `user` when its
+`displayTitle` is such a name, and absent otherwise.
+
+`canRename` on both says whether the caller can rename that chat, by the rule
+[the rename route](api.md#update-conversation) applies. It is separate from
+`mutable`, which also covers deletion. An older Station omits it: do not offer
+Rename then. After a rename the
+server sends `orchestration:session-projection-updated`, so clients read their
+Session list again.
 
 A runtime `ConversationListItem` that an Automation's dedicated target runs in
 carries `automation: { name, label }`: the job's slug and display name. A

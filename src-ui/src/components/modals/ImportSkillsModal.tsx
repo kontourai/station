@@ -66,8 +66,9 @@ export function ImportSkillsModal({
     setIsReading(true);
     const read: SkillImportFile[] = [];
     for (const file of chosen) {
+      let content: string;
       try {
-        read.push({ filename: file.name, content: await file.text() });
+        content = await file.text();
       } catch {
         if (fileInputRef.current === input) {
           setReadError(`Could not read ${file.name}. Choose your files again.`);
@@ -76,6 +77,16 @@ export function ImportSkillsModal({
         return;
       }
       if (fileInputRef.current !== input) return;
+      // A zero-length file fails validation for the entire request, before
+      // Station can report per-file results. Keep the batch together.
+      if (!content) {
+        setReadError(
+          `${file.name} is empty. Add instructions or choose other files.`,
+        );
+        setIsReading(false);
+        return;
+      }
+      read.push({ filename: file.name, content });
     }
     setFiles(read);
     setIsReading(false);

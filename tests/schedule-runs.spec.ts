@@ -1,8 +1,19 @@
 import { expect } from '@playwright/test';
 import { installE2EMockedStationConnection } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
+import {
+  LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS,
+  waitForLocalUiAccessReadiness,
+} from './helpers/local-ui-access-readiness';
 import { STATUS_READY } from './helpers/orchestration';
+import { captureSchedule } from './helpers/schedule-screenshots';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
+
+type MonitorFixture = Pick<
+  import('@kontourai/station-contracts/scheduler').SchedulerJob,
+  'monitor' | 'monitorState' | 'unattendedPrincipal'
+>;
 
 const runId = 'schedule:built-in:daily-report:log-1';
 const outputRef = {
@@ -10,8 +21,25 @@ const outputRef = {
   providerId: 'built-in',
   runId,
   artifactId: 'log-1',
-  kind: 'text',
+  kind: 'output',
 };
+
+// Each full navigation boots the shell and loads the Automations view.
+// Keep those waits separate from the URL, focus and action assertions.
+async function openScheduleRoute(
+  page: import('@playwright/test').Page,
+  url: string,
+  target: import('@playwright/test').Locator,
+) {
+  test.setTimeout(
+    test.info().timeout +
+      LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS +
+      LAZY_CHUNK_ALLOWANCE_MS,
+  );
+  await page.goto(url);
+  await waitForLocalUiAccessReadiness(page);
+  await expect(target).toBeVisible({ timeout: LAZY_CHUNK_ALLOWANCE_MS });
+}
 
 /**
  * Wait for the Chat dock to finish loading before pressing a control on the
@@ -35,16 +63,23 @@ async function waitForDockToSettle(page: import('@playwright/test').Page) {
 async function mockScheduleRunsApi(
   page: import('@playwright/test').Page,
   runOverrides: Record<string, unknown> = {},
+  monitor: MonitorFixture = {},
 ) {
   await page.route('**/api/**', async (route) => {
     if (await fulfillStationShellRead(route)) return;
     await rejectUnexpectedFixtureRequest(route);
   });
+  // The mocked connection owns these origin-root reads too. Sending its
+  // fixture credential to the real host returned 401 and remounted the
+  // shell just after the reader opened Run output.
   await page.route(
     (url) =>
-      ['/integrations', '/acp/connections', '/acp/registry'].includes(
-        url.pathname,
-      ),
+      [
+        '/notifications',
+        '/integrations',
+        '/acp/connections',
+        '/acp/registry',
+      ].includes(url.pathname),
     (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({ json: { success: true, data: [] } })
@@ -66,13 +101,24 @@ async function mockScheduleRunsApi(
         })
       : rejectUnexpectedFixtureRequest(route),
   );
-  await page.route('**/scheduler/events', (route) =>
-    route.request().method() === 'GET'
-      ? route.fulfill({
-          contentType: 'text/event-stream',
-          body: ': no scheduler events in this history fixture\n\n',
-        })
-      : rejectUnexpectedFixtureRequest(route),
+  await page.route(
+    (url) => url.pathname === '/config/app',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: { success: true, data: { defaultModel: 'test-model' } },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    (url) => ['/events', '/scheduler/events'].includes(url.pathname),
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            contentType: 'text/event-stream',
+            body: ': no live events in this history fixture\n\n',
+          })
+        : rejectUnexpectedFixtureRequest(route),
   );
   const job = {
     name: 'daily-report',
@@ -122,7 +168,7 @@ async function mockScheduleRunsApi(
   await page.route('**/scheduler/jobs', (route) =>
     route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: [job] }),
+      body: JSON.stringify({ success: true, data: [{ ...job, ...monitor }] }),
     }),
   );
   // The automation page's next runs: the schedule preview's answer for its
@@ -144,7 +190,13 @@ async function mockScheduleRunsApi(
       contentType: 'application/json',
       body: JSON.stringify({
         success: true,
-        data: [{ ...job, weekOccurrences: { times: [], truncated: false } }],
+        data: [
+          {
+            ...job,
+            ...monitor,
+            weekOccurrences: { times: [], truncated: false },
+          },
+        ],
       }),
     }),
   );
@@ -210,13 +262,17 @@ async function mockScheduleRunsApi(
 }
 
 test.describe('Schedule run history', () => {
+  // The rows name a time zone only when it is not the viewer's.
+  test.use({ timezoneId: 'America/Denver' });
+
   test('opens the automation page and reads output through the runs API', async ({
     page,
   }) => {
     await mockScheduleRunsApi(page);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/automations');
+      const row = page.getByTestId('job-row-daily-report');
+      await openScheduleRoute(page, '/automations', row);
 
       await expect(
         page.getByRole('heading', {
@@ -224,10 +280,7 @@ test.describe('Schedule run history', () => {
           exact: true,
           level: 1,
         }),
-      ).toBeVisible({
-        timeout: 15_000,
-      });
-      const row = page.getByTestId('job-row-daily-report');
+      ).toBeVisible();
       // The list's own facts: the rule as a sentence, the next run, the run
       // strip and the state word.
       await expect(
@@ -288,6 +341,13 @@ test.describe('Schedule run history', () => {
       const runs = page.getByRole('table');
       await expect(runs).toBeVisible();
       await waitForDockToSettle(page);
+      const attempt = runs.locator(`[data-run-id="${runId}"]`);
+      await attempt.scrollIntoViewIfNeeded();
+      // The sticky Output cell used to hide Type and part of Missed on a
+      // phone, even though the table and the button were both visible.
+      await expect(attempt.getByRole('cell')).toHaveCount(6);
+      await expect(attempt).toBeInViewport({ ratio: 0.99 });
+      await expect(attempt.getByText('manual')).toBeInViewport({ ratio: 0.99 });
       await runs.getByRole('button', { name: 'Output' }).click();
       const output = page.getByRole('dialog', {
         name: 'Run output',
@@ -306,12 +366,15 @@ test.describe('Schedule run history', () => {
 
   test('deep-links to the exact run and opens its output', async ({ page }) => {
     await mockScheduleRunsApi(page);
-    await page.goto(`/schedule?run=${encodeURIComponent(runId)}`);
+    const runs = page.getByRole('table');
+    await openScheduleRoute(
+      page,
+      `/schedule?run=${encodeURIComponent(runId)}`,
+      runs,
+    );
 
     // The link lands on that automation's page, with the run focused.
     await expect(page).toHaveURL(/\/automations\/daily-report\?run=/);
-    const runs = page.getByRole('table');
-    await expect(runs).toBeVisible();
     const focusedRun = runs.locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
     await waitForDockToSettle(page);
@@ -334,18 +397,21 @@ test.describe('Schedule run history', () => {
     page,
   }) => {
     await mockScheduleRunsApi(page);
-    await page.goto('/automations');
-    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    const row = page.getByTestId('job-row-daily-report');
+    await openScheduleRoute(page, '/automations', row);
     // The shape a starter-work receipt links to: the list's URL with a
     // qualified run id, which names the automation's page.
-    await page.goto(`/automations?run=${encodeURIComponent(runId)}`);
+    await openScheduleRoute(
+      page,
+      `/automations?run=${encodeURIComponent(runId)}`,
+      page.getByRole('table'),
+    );
     await expect(page).toHaveURL(/\/automations\/daily-report\?run=/);
-    await expect(page.getByRole('table')).toBeVisible();
     // The redirect replaced the qualified entry: Back leaves, and stays left
     // (a pushed entry would be redirected forward again).
     await page.goBack();
     await expect(page).toHaveURL(/\/automations$/);
-    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    await expect(row).toBeVisible();
     await expect(page).toHaveURL(/\/automations$/);
   });
 
@@ -353,16 +419,158 @@ test.describe('Schedule run history', () => {
     page,
   }) => {
     await mockScheduleRunsApi(page);
-    await page.goto('/automations/daily-report?run=log-1');
-    const focusedRun = page
-      .getByRole('table')
-      .locator(`[data-run-id="${runId}"]`);
+    const runs = page.getByRole('table');
+    await openScheduleRoute(page, '/automations/daily-report?run=log-1', runs);
+    const focusedRun = runs.locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
     await waitForDockToSettle(page);
     await focusedRun.getByRole('button', { name: 'Output' }).click();
     await expect(
       page.getByText('Daily report output from opaque run ref'),
     ).toBeVisible();
+  });
+
+  test('a phone monitor keeps missing usage unknown through a refused resolution, reads the exact Task totals after retry and restarts the observed job once', async ({
+    page,
+  }) => {
+    const fingerprint = 'a'.repeat(64);
+    const taskId = `task-${'b'.repeat(48)}`;
+    const monitor: MonitorFixture = {
+      unattendedPrincipal: { kind: 'scheduled-job', jobId: 'observed-job' },
+      monitor: {
+        kind: 'github-pull-request',
+        objective: 'review-ready',
+        target: `https://github.com/example/${'long-repository-'.repeat(5)}/pull/42`,
+        projectId: 'example',
+        agentId: 'reviewer',
+        budget: {
+          maxTurns: 4,
+          maxTokens: 1000000,
+          maxRuntimeMs: 900000,
+          maxWallRuntimeMs: 1200000,
+        },
+      },
+      monitorState: {
+        lastOutcome: 'terminal',
+        lastTriggeredFingerprint: fingerprint,
+        triggeredTaskId: taskId,
+        triggerId: 'receipt-1',
+        completedTurns: 1,
+        consumedTokens: 0,
+        consumedRuntimeMs: 0,
+        usageKnown: false,
+      },
+    };
+    await mockScheduleRunsApi(page, {}, monitor);
+    let attempts = 0;
+    await page.route(
+      '**/scheduler/jobs/daily-report/monitor/resolve',
+      (route) => {
+        const request = route.request();
+        if (request.method() !== 'POST')
+          return rejectUnexpectedFixtureRequest(route);
+        expect(request.postDataJSON()).toEqual({
+          triggerId: 'receipt-1',
+          action: 'resolve',
+        });
+        attempts++;
+        if (attempts === 1)
+          return route.fulfill({
+            status: 409,
+            json: {
+              success: false,
+              error: 'Monitor Task has no authoritative terminal usage yet',
+            },
+          });
+        monitor.monitorState = {
+          ...monitor.monitorState,
+          usageKnown: true,
+          consumedTokens: 0,
+          consumedRuntimeMs: 375,
+        };
+        return route.fulfill({
+          json: {
+            success: true,
+            data: { output: 'Resolved from Task evidence' },
+          },
+        });
+      },
+    );
+    const restarts: string[] = [];
+    await page.route(
+      (url) => url.pathname === '/scheduler/jobs/daily-report/monitor/restart',
+      (route) => {
+        const request = route.request();
+        if (request.method() !== 'POST')
+          return rejectUnexpectedFixtureRequest(route);
+        restarts.push(new URL(request.url()).search);
+        // The scheduler lists a reset monitor with confirmed zero usage.
+        monitor.monitorState = {
+          completedTurns: 0,
+          consumedTokens: 0,
+          consumedRuntimeMs: 0,
+          usageKnown: true,
+        };
+        return route.fulfill({
+          json: { success: true, data: { output: 'Monitor restarted' } },
+        });
+      },
+    );
+    await page.setViewportSize({ width: 320, height: 640 });
+    const panel = page.getByRole('region', { name: 'Monitor', exact: true });
+    await openScheduleRoute(page, '/automations/daily-report', panel);
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'compact';
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
+    async function captureMonitor(state: string) {
+      if (!process.env.STATION_S4_SHOT_DIR) return;
+      for (const [width, height] of [
+        [320, 640],
+        [390, 844],
+        [1440, 900],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await captureSchedule(test.info(), `monitor-${state}`, panel);
+      }
+      await page.setViewportSize({ width: 320, height: 640 });
+    }
+    await expect(panel).toContainText('Not reported');
+    const details = panel.getByRole('button', { name: 'Probe details' });
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
+    await captureMonitor('unknown');
+    await details.press('Enter');
+    await expect(panel.getByText(fingerprint)).toBeVisible();
+    await expect(details).toBeFocused();
+    expect(
+      await panel.evaluate(
+        (section) => section.scrollWidth - section.clientWidth,
+      ),
+    ).toBe(0);
+    const resolve = panel.getByRole('button', {
+      name: 'Resolve from Task evidence',
+    });
+    await resolve.click();
+    await expect(panel.getByRole('alert')).toContainText('Couldn’t resolve');
+    await expect(panel).toContainText('Not reported');
+    await captureMonitor('refused');
+    await resolve.click();
+    const restart = panel.getByRole('button', { name: 'Restart monitor' });
+    await expect(restart).toBeVisible();
+    await expect(panel.getByRole('alert')).toHaveCount(0);
+    await expect(panel).toContainText('0 of 1,000,000');
+    await expect(panel).toContainText('375 ms');
+    expect(attempts).toBe(2);
+    const task = panel.getByRole('link', { name: taskId, exact: true });
+    await expect(task).toBeVisible();
+    await captureMonitor('resolved');
+    await restart.click();
+    // The page reads the job again: zero usage, no earlier Task and no action.
+    await expect(panel).toContainText('0 of 4');
+    await expect(panel).toContainText('0 ms of 15 min');
+    await expect(task).toHaveCount(0);
+    await expect(restart).toHaveCount(0);
+    expect(restarts).toEqual(['?jobId=observed-job']);
   });
 
   test('renders a failed run reason and keeps Output enabled without an artifact', async ({
@@ -373,9 +581,8 @@ test.describe('Schedule run history', () => {
       outputRef: undefined,
       failureMessage: 'Agent connection was refused',
     });
-    await page.goto('/automations');
-
     const row = page.getByTestId('job-row-daily-report');
+    await openScheduleRoute(page, '/automations', row);
     await expect(
       row.getByRole('img', { name: 'One run: 1 failed' }),
     ).toBeVisible();

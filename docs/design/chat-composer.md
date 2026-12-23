@@ -94,7 +94,9 @@ quiet loading stage: the Station mark and one status line naming the read in
 flight (**Opening conversation**, **Loading messages** or **Catching up**). A
 load that lands within a fraction of a second paints nothing. Past six seconds the stage adds
 **Taking longer than usual. Waiting on** the Station's name. A slow load offers
-no **Start new chat**. If the check fails, **Resync** checks the chat again.
+no **Start new chat**. If the check fails, **Resync** checks the chat again. Until a check succeeds, sending is
+paused and the empty transcript does not invite a message. If no model is
+connected, the offer to connect one still shows.
 The recovery notice offers **Retry** when Resync is unavailable. **Start new chat**
 carries the draft. A separate history failure has its own **Retry**. While the open read is pending, the composer
 stays editable for a draft but runs nothing: Send, Enter and slash commands
@@ -311,7 +313,9 @@ the viewport), so a narrow dock behaves as a phone does: with three tools the
 name shows from about 390px and the marks alone below that. Its accessible
 name and hover title always carry the whole label. A phone shows no hover
 title, so wherever the control does not show the whole name the location line
-says **Uses** and the model's name, with the whole label as its title.
+says **Uses** and the model's name, with the whole label as its title. With
+no workspace choice after it, the folder's help button (No project's **i**)
+moves to a new line together with that name, never onto a line of its own.
 Only what cannot give width up moves the start actions, together, to a second
 row: a removable chip (private memory, a visual skill, an added model), a
 second start action, or **Sign in and start**. At 320px a second engine's mark
@@ -470,8 +474,9 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   draft opened from that button returns focus to it if focus is not already
   elsewhere. Nothing is created until the draft is sent. Dismissing the dock's own draft folds
   the dock to its toolbar, since there is no chat behind it; a draft someone
-  asked for (New chat, a Project or plugin request) dismisses as before, back
-  to the dock's own draft with its text kept. A chat that was picked but
+  asked for (New chat, a Project or plugin request) puts the dock back as it
+  was with its text kept: folded again if the draft unfolded it, else open on
+  the chat behind it or the dock's own draft. A chat that was picked but
   could not be opened keeps its recovery prompt in its place, and a session
   a link names (a notification, or an older Activity link) opens its reader:
   the dock does not open its own draft while that session is on its way in.
@@ -484,7 +489,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   [`ChatDockContentArea`](../../src-ui/src/components/chat-dock/ChatDockContentArea.tsx)).
 - **Leaving.** Escape, Back or **Cancel return** dismisses an explicitly
   opened draft and hands back its text. On a phone this restores the dock size the
-  draft replaced. Start closes it as started before
+  draft replaced; elsewhere it folds a dock the draft unfolded, unless the person
+  has folded and reopened it since. Start closes it as started before
   navigating, opening the chat at the size the dock had, as `focusSession`
   does. Going to another chat (tab, inbox, toast, `?chat=`, history),
   compared by chat identity, leaves the draft and keeps the dock as that
@@ -664,7 +670,9 @@ answering Station's host projection. When the server reports another Station
 this caller may run on, it opens a **Where this work runs** list with
 the current Station marked. The list offers only what the task launcher
 accepts. A failed Station-list read keeps the chooser reachable, with an
-access/version explanation and a Retry action rather than hiding the control.
+access/version explanation and a **Retry** action. A saved SSH route takes
+precedence over a direct peer connection. If the SSH list fails to load,
+the picker withholds paired destinations until it can check their routes.
 The list uses one shared rule set: a verified SSH environment when no
 Project is selected (a Project is never placed over SSH), or a paired Station
 the caller may list whose credential holds `orchestration:operate`. An
@@ -672,10 +680,18 @@ offered Station that cannot take work right now stays listed but disabled,
 with a status chip and the reason when available. A paired Station shows
 **Online** for a matching public handshake, **Recovering**, **Unreachable**,
 **Unconfirmed** or **Identity changed**. An
-SSH environment whose last connection failed stays choosable and reads
-**Disconnected · reconnects when used**, because launching work
-there reconnects it. The
-server keeps each paired Station's last handshake answer and returns it with
+SSH environment with a verified folder stays selectable after **Stop**,
+a lost connection, a failed attempt or a Station restart. Its note reads
+**Disconnected · reconnects when used**. The
+[forwarder](../../src-server/services/remote-stations/remote-station-forwarder.ts)
+reconnects when resolving work there. You can also choose **Resume** on
+the Computers page. Multiple SSH entries for the same Station make the
+destination ambiguous. The picker omits that Station until only one entry
+remains. The [Task launcher](../../src-ui/src/components/chat-dock/useFleetPlacement.ts)
+checks the profile, Station identity, host and verified folder again at
+send time. A changed destination blocks submission and preserves the draft.
+
+The server keeps each paired Station's last handshake answer and returns it with
 `GET /api/environments/peers` without waiting on a probe
 ([peer readiness](../../src-server/services/peers/peer-readiness-service.ts));
 each read refreshes stale answers in the background, and the open list re-reads
@@ -1374,7 +1390,16 @@ once anything follows it, that line folds by height and the row leads with
 the headline instead (**Checking the adapter · 412 words**). Open, it reads
 **Reasoning** and the body says the rest. A settled row keeps each step where
 it streamed, as that one closed line, so the answer does not move when the
-turn settles. A turn that
+turn settles.
+
+If Station accepted a turn but could not record how it ended, Chat keeps any
+partial reply and shows **Station could not record how this turn ended. Check
+the result before sending more work.** The Session stays **Blocked** across
+restart. The notice offers no Continue or Retry because the work may already
+have taken effect. A matching terminal settles the original reply. A new turn
+also clears the current warning.
+
+A turn that
 ended with nothing to draw (no text, tool or file rows, or only reasoning the
 reader hides) keeps its row as one line, **No reply**, or **Canceled** when it
 was stopped, with the turn's actions at the end of that line, so both are the
@@ -1610,7 +1635,9 @@ without the directory retain the explicitly labelled loaded-window map.
   (measured on the column, not the viewport); a hidden rail unmounts its
   preview, so no Escape is spent on a preview nobody can see. A chat switch
   starts the rail over, dropping any hover, focus or dismissed preview.
-- **Markers.** A tick carries at most one marker. An indexed failed outcome,
+- **Markers.** A tick carries at most one marker. A loaded warning for the
+  same Session and turn takes priority and reads **Outcome unknown** in the
+  preview and the accessible name. Otherwise an indexed failed outcome,
   or a loaded reply carrying the projected runtime error (`runtimeError`),
   marks the turn as ended with an error; otherwise a loaded standalone sub-agent row marks
   it as having started a sub-agent. Sub-agents shown inside a reply's tool

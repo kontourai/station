@@ -27,6 +27,7 @@ import type {
   SessionTransitionSource,
 } from './session-lifecycle.js';
 import type { StationControlRefusalView } from './station-control-refusal.js';
+import type { UsageTerminalOutcome } from './usage-export.js';
 import type { PricingSnapshot, UsageReceipt } from './usage-rollup.js';
 import type {
   WorkflowNextActionStatus,
@@ -1271,6 +1272,31 @@ export function isDeferredRetriableTurnError(
     event.provider === PROVIDER_CODEX &&
     event.retriable === true
   );
+}
+
+/**
+ * The one canonical turn-terminal classification (#3460). Live engine-turn
+ * telemetry and the consented operational export both use it: a completed or
+ * aborted turn, or a turn-scoped `runtime.error` that is not codex's deferred
+ * retry arm. A deferred retry is not yet an outcome, so it is never counted as
+ * a failure.
+ */
+export function canonicalTerminalOutcome(event: {
+  method: string;
+  turnId?: string;
+  provider?: string;
+  retriable?: boolean;
+}): UsageTerminalOutcome | undefined {
+  const { method, turnId, provider, retriable } = event;
+  if (method === 'turn.completed') return 'completed';
+  if (method === 'turn.aborted') return 'aborted';
+  if (
+    method === 'runtime.error' &&
+    turnId &&
+    !isDeferredRetriableTurnError({ method, provider, retriable })
+  )
+    return 'failed';
+  return undefined;
 }
 
 /**

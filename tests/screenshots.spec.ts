@@ -46,7 +46,6 @@ import { DIALOG_HISTORY_KEY } from '../src-ui/src/components/dialog-history';
 import { OPEN_CONNECTIONS_MODAL_EVENT } from '../src-ui/src/lib/connectionModalEvents';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { assertGalleryScreenSourcesCover } from './gallery-screen-sources.mjs';
-import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import {
   openDesktopChatInventory,
   phoneChatInventoryControls,
@@ -85,6 +84,7 @@ import {
   createDocumentTracker,
   observeGalleryRequests,
 } from './helpers/gallery-document-tracker';
+import { createAuthenticatedE2ERequest } from './helpers/gallery-request';
 import {
   captureScreens,
   failedScreenFields,
@@ -2224,6 +2224,19 @@ interface Screen {
   expectSkeleton?: boolean;
 }
 
+/**
+ * Put a screen in its theme before its interactions, so their checks run in
+ * that theme. Pair with `expectedTheme`, which fails the capture if the app
+ * reapplied the saved appearance before the photo.
+ */
+async function applyScreenTheme(page: Page, theme: 'dark' | 'light') {
+  await page.evaluate(
+    (mode) => document.documentElement.setAttribute('data-theme', mode),
+    theme,
+  );
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+}
+
 async function assertSharingRowRhythm(surface: Locator) {
   const labels = surface.locator(
     '.usage-telemetry-disclosure__choices > label',
@@ -2560,7 +2573,7 @@ function telemetryConsentScreens(): Screen[] {
               ).toBeVisible();
             if (endpoint)
               await expect(
-                card.getByText('Also shared with: counts.example.test'),
+                card.getByText('Additional destination: counts.example.test'),
               ).toBeVisible();
             if (mode === 'dialog-detailed') {
               await card
@@ -2872,6 +2885,7 @@ function inventoryDrilldownScreens(): Screen[] {
           title: `Chat inventory drill-down — ${state}, ${theme} (${device})`,
           path: `/?dock=open&chat=${INVENTORY_CONVERSATION}`,
           viewport,
+          expectedTheme: theme,
           beforeGoto: async (page) => {
             await clearDockGalleryStorage(page);
             // The live server's event stream does not know this fixture
@@ -2960,10 +2974,7 @@ function inventoryDrilldownScreens(): Screen[] {
             );
           },
           afterGoto: async (page) => {
-            if (theme === 'light')
-              await page.evaluate(() =>
-                document.documentElement.setAttribute('data-theme', 'light'),
-              );
+            await applyScreenTheme(page, theme);
             // The chat behind the reader has read its transcript from the
             // fixture window, so its status is settled and the same every run.
             await expect(
@@ -3056,6 +3067,7 @@ function stationSwitcherScreens(): Screen[] {
       title: `Station menu, ${theme} (${device})`,
       path: '/?gallery=station-switcher',
       viewport,
+      expectedTheme: theme,
       beforeGoto: async (page) => {
         const answer = (route: Route) =>
           new URL(route.request().url()).pathname ===
@@ -3116,10 +3128,7 @@ function stationSwitcherScreens(): Screen[] {
         );
       },
       afterGoto: async (page) => {
-        if (theme === 'light')
-          await page.evaluate(() =>
-            document.documentElement.setAttribute('data-theme', 'light'),
-          );
+        await applyScreenTheme(page, theme);
         await page.getByTestId('app-toolbar-connection').click();
         const menu = page.getByRole('menu', { name: 'Choose Station' });
         await expect(
@@ -8487,6 +8496,17 @@ function projectCoordinationScreens(): Screen[] {
             expect(response.ok()).toBe(true);
             created = true;
             let project = (await response.json()).data;
+            if (settingsSection === 'views') {
+              // Saved for real: the sidebar reads the Project list, not the
+              // detail response staged below. Create refuses `views`.
+              const saved = await request.put(
+                `${resolveE2EApiBase()}/api/projects/${slug}`,
+                { data: { views: { hidden: ['notes'] } } },
+              );
+              expect(saved.ok()).toBe(true);
+              project = (await saved.json()).data;
+              expect(project.views).toEqual({ hidden: ['notes'] });
+            }
             if (section === 'rules-offer') {
               project = {
                 ...project,
@@ -8625,9 +8645,6 @@ function projectCoordinationScreens(): Screen[] {
                     data: {
                       ...project,
                       workingDirectory: '/work/export',
-                      ...(settingsSection === 'views'
-                        ? { views: { hidden: ['notes'] } }
-                        : {}),
                     },
                   },
                 });
@@ -8958,11 +8975,65 @@ function projectCoordinationScreens(): Screen[] {
                   'From your app Release desk · this project only',
                 ),
               ).toBeVisible();
-              await expect(
-                body.getByRole('switch', {
-                  name: 'Show Release notes as a tab',
+              const showNotes = body.getByRole('switch', {
+                name: 'Show Release notes as a tab',
+              });
+              await expect(showNotes).toBeVisible();
+              await expect(showNotes).not.toBeChecked();
+              // Measures the words, so padding inside a tappable title counts.
+              const rows = await body.locator('.page-row').evaluateAll((all) =>
+                all.map((row) => {
+                  const words = document.createRange();
+                  words.selectNodeContents(
+                    row.querySelector('.page-row__label')!,
+                  );
+                  return {
+                    name: words.toString(),
+                    left: Math.round(words.getBoundingClientRect().left),
+                    bottom: row.getBoundingClientRect().bottom,
+                    divider: getComputedStyle(row).borderBottomStyle,
+                  };
                 }),
-              ).not.toBeChecked();
+              );
+              expect(rows.map((row) => row.name)).toEqual([
+                'Overview',
+                'Release notes',
+                'Files',
+              ]);
+              expect(new Set(rows.map((row) => row.left)).size).toBe(1);
+              expect(rows.map((row) => row.divider)).toEqual(
+                rows.map(() => 'solid'),
+              );
+              const addApp = await body
+                .getByRole('button', { name: 'Add one of your apps' })
+                .boundingBox();
+              expect(addApp!.y - rows.at(-1)!.bottom).toBeGreaterThanOrEqual(8);
+              if (size === 'desktop') {
+                // This toolbar replaces its skeleton only once the layouts
+                // read has settled, so Overview proves the list is resolved
+                // before the absence check. A dialog would hide the sidebar.
+                const sidebarViews = page
+                  .getByRole('navigation', {
+                    name: 'Primary navigation',
+                    exact: true,
+                  })
+                  .getByRole('toolbar', {
+                    name: 'Export redesign views in sidebar',
+                    exact: true,
+                  });
+                await expect(
+                  sidebarViews.getByRole('button', {
+                    name: 'Overview',
+                    exact: true,
+                  }),
+                ).toBeVisible();
+                await expect(
+                  sidebarViews.getByRole('button', {
+                    name: 'Release notes',
+                    exact: true,
+                  }),
+                ).toHaveCount(0);
+              }
               if (section === 'views-remove') {
                 if (size === 'mobile') {
                   await body

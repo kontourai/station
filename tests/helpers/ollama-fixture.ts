@@ -10,6 +10,8 @@ export interface OllamaFixtureStream {
   text(content: string): void;
   tool(name: string, args: Record<string, unknown>, id: string): void;
   finish(reason?: 'stop' | 'tool_calls'): void;
+  /** Ends an open stream with an OpenAI-style error frame, not `[DONE]`. */
+  fail(message: string): void;
 }
 
 export function startOllamaFixture(
@@ -101,6 +103,11 @@ export function startOllamaFixture(
                 finish: (reason = 'stop') => {
                   write({}, reason);
                   response.end('data: [DONE]\n\n');
+                },
+                fail: (message) => {
+                  response.end(
+                    `data: ${JSON.stringify({ error: { message } })}\n\n`,
+                  );
                 },
               },
               body,

@@ -40,7 +40,7 @@ export default function ConversationMcpAccess({ local }: { local: boolean }) {
 function McpDisclosure({ origin }: { origin: string }) {
   const [open, setOpen] = useState<boolean>();
   return (
-    <section className="station-access-editor">
+    <section className="station-access-editor station-mcp">
       <DisclosureToggle
         className="station-mcp__toggle"
         expanded={open === true}

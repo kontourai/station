@@ -1,20 +1,13 @@
 import type { RunStatus, RunSummary } from '@kontourai/station-contracts/runs';
 import { Fragment, useMemo, useRef } from 'react';
-import { useNavigation } from '../../contexts/NavigationContext';
-import {
-  useResolveIndeterminateJobMonitor,
-  useRestartJobMonitor,
-  useRunsQuery,
-  useSchedulerJobs,
-} from '../../hooks/useScheduler';
-import { isPlainLeftClick } from '../../utils/attentionOpen';
+import { useIsMobile } from '../../hooks/useIsMobile';
+import { useRunsQuery } from '../../hooks/useScheduler';
 import { relativeTimeAgo } from '../../utils/relativeTime';
 import { durationText, runInstant } from '../../utils/runTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
-import { PageSection } from '../PageSection';
 import { StatusChip } from '../StatusChip';
 import {
   Empty,
@@ -23,7 +16,6 @@ import {
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../state';
-import { jobLabel } from './jobName';
 import { occurrenceOf, runMatchesLink } from './runLink';
 import { useDeepLinkRunFocus } from './useDeepLinkRunFocus';
 import { useRunOutput } from './useRunOutput';
@@ -104,12 +96,14 @@ export function localTime(iso: string | null) {
 
 export function JobDetail({
   name,
+  displayName = name,
   autoOpenRun,
   providerId,
   showHistoryNotice = true,
   linkArrival,
 }: {
   name: string;
+  displayName?: string;
   autoOpenRun?: string | null;
   providerId?: string;
   /**
@@ -121,13 +115,10 @@ export function JobDetail({
   /** The page's `useLinkArrival` for `autoOpenRun`, when the page owns it. */
   linkArrival?: number;
 }) {
-  const { navigate } = useNavigation();
+  const mobile = useIsMobile();
   const runsQuery = useRunsQuery();
   const { data: runs = [] } = runsQuery;
   const historyFailure = useRetainedReadFailure(runsQuery, { held: true });
-  const { data: jobs = [] } = useSchedulerJobs();
-  const restartMonitor = useRestartJobMonitor();
-  const resolveMonitor = useResolveIndeterminateJobMonitor();
   const output = useRunOutput();
   const focusedRunRef = useRef<HTMLTableRowElement>(null);
 
@@ -145,12 +136,6 @@ export function JobDetail({
     () => [...scheduleRuns].reverse(),
     [scheduleRuns],
   );
-  const thisJob = jobs.find((job) => job.name === name);
-  const monitor = thisJob?.monitor;
-  const monitorState = thisJob?.monitorState;
-  const taskHref = monitorState?.triggeredTaskId
-    ? `/tasks/${encodeURIComponent(monitorState.triggeredTaskId)}`
-    : null;
 
   // The run a link names, by its run id, the log id a notification carries,
   // or its output's id: the one row that takes focus.
@@ -185,91 +170,6 @@ export function JobDetail({
     URL.revokeObjectURL(url);
   };
 
-  const monitorDetail = monitor ? (
-    <PageSection
-      region
-      className="schedule__detail-monitor"
-      title="Monitor"
-      headingAs="h3"
-    >
-      <p>
-        {monitor.kind} · {monitor.objective}
-      </p>
-      <p>Target: {monitor.target}</p>
-      <p>
-        Last probe: {monitorState?.lastOutcome ?? 'unavailable'} at{' '}
-        {monitorState?.lastObservedAt ?? 'not observed'}
-      </p>
-      <p>
-        Fingerprint:{' '}
-        {monitorState?.lastTriggeredFingerprint ??
-          monitorState?.lastSuccessfulFingerprint ??
-          'unknown'}
-      </p>
-      <p>
-        Task:{' '}
-        {taskHref ? (
-          <a
-            href={taskHref}
-            onClick={(event) => {
-              if (!isPlainLeftClick(event)) return;
-              event.preventDefault();
-              navigate(taskHref);
-            }}
-          >
-            {monitorState?.triggeredTaskId}
-          </a>
-        ) : (
-          'unavailable'
-        )}{' '}
-        · Usage: {monitorState?.usageKnown === true ? 'observed' : 'unknown'}
-      </p>
-      <p>
-        Used: {monitorState?.completedTurns ?? 0} turns ·{' '}
-        {monitorState?.consumedTokens ?? 0} tokens ·{' '}
-        {monitorState?.consumedRuntimeMs ?? 0}ms
-      </p>
-      <p>
-        Budget: {monitor.budget?.maxTurns ?? '—'} turns ·{' '}
-        {monitor.budget?.maxTokens ?? '—'} tokens ·{' '}
-        {monitor.budget?.maxRuntimeMs ?? '—'}ms
-      </p>
-      <p>
-        Next action:{' '}
-        {monitorState?.nextAction ?? 'Observe the next scheduled probe.'}
-      </p>
-      {monitorState?.usageKnown === false ? (
-        <>
-          <p className="schedule__monitor-resolution" role="status">
-            This run’s usage wasn’t reported, so the monitor is paused. Resolve
-            it from Task evidence to continue.
-          </p>
-          {monitorState.triggerId ? (
-            <Button
-              onClick={() => {
-                const triggerId = monitorState.triggerId;
-                if (triggerId)
-                  resolveMonitor.mutate({ target: name, triggerId });
-              }}
-              disabled={resolveMonitor.isPending}
-            >
-              Resolve from Task evidence
-            </Button>
-          ) : null}
-        </>
-      ) : null}
-      {monitorState?.lastOutcome === 'terminal' &&
-      monitorState.usageKnown !== false ? (
-        <Button
-          onClick={() => restartMonitor.mutate(name)}
-          disabled={restartMonitor.isPending}
-        >
-          Restart monitor
-        </Button>
-      ) : null}
-    </PageSection>
-  ) : null;
-
   // Runs held from an earlier answer keep their place under the one held note
   // ("From 4:52 PM · Refresh", or "Offline · from 4:52 PM"); the failure row is
   // only for a read with nothing to show.
@@ -280,7 +180,7 @@ export function JobDetail({
         failed={Boolean(historyFailure)}
         warning={{
           id: `automation-run-history:${providerId ?? ''}:${name}`,
-          label: `Run history for ${thisJob ? jobLabel(thisJob) : name} could not be refreshed`,
+          label: `Run history for ${displayName} could not be refreshed`,
           facts: [historyFailure?.detail],
         }}
         retrying={historyFailure?.retrying ?? false}
@@ -300,18 +200,12 @@ export function JobDetail({
 
   const notice = showHistoryNotice ? historyNotice : null;
   if (!reversedRuns.length)
-    return (
-      <>
-        {monitorDetail}
-        {notice ?? <Empty variant="compact" label="No run history" />}
-      </>
-    );
+    return notice ?? <Empty variant="compact" label="No run history" />;
 
   return (
     <div className="schedule__detail-logs-wrap">
-      {monitorDetail}
       {notice}
-      <table className="schedule__logs">
+      <table className="schedule__logs" data-mobile={mobile || undefined}>
         <thead>
           <tr>
             <th>Started at</th>
@@ -365,6 +259,9 @@ export function JobDetail({
                     </StatusChip>
                   </td>
                   <td>
+                    <span className="schedule__log-label" aria-hidden="true">
+                      Duration
+                    </span>
                     {durationText(
                       typeof r.metadata?.durationSecs === 'number'
                         ? r.metadata.durationSecs
@@ -372,9 +269,15 @@ export function JobDetail({
                     )}
                   </td>
                   <td>
+                    <span className="schedule__log-label" aria-hidden="true">
+                      Missed
+                    </span>
                     {(r.metadata?.missedCount as number | undefined) || '-'}
                   </td>
                   <td>
+                    <span className="schedule__log-label" aria-hidden="true">
+                      Type
+                    </span>
                     {r.metadata?.manual ? 'manual' : 'cron'}
                     {r.attempt > 1
                       ? ` (retry ${r.attempt - 1}/${(r.maxAttempts ?? 1) - 1})`
@@ -416,7 +319,7 @@ export function JobDetail({
         // gets all three, plus the one dialog chrome (SHELL-02).
         <Dialog
           title="Run output"
-          subtitle={thisJob ? jobLabel(thisJob) : name}
+          subtitle={displayName}
           closeLabel="Close run output"
           onClose={output.close}
           size="lg"
