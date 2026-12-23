@@ -512,7 +512,7 @@ list; Send uses a fresh operation id for each action. The
 links to the selected Review output through canonical navigation. The capture
 picker lists the operator's Project Browser sessions; authenticated content
 fetches own and revoke image object URLs. Inline refusal messages retain drafts.
-See [enabling and using Review](../../user/settings.md#feature-previews).
+See [using Review](../../user/settings.md#task-review).
 
 The capture picker and service resolve the Task's stored Project slug or ID to
 the Browser's opaque Project identity, retaining the original review-store scope.

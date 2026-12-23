@@ -1136,8 +1136,8 @@ limited to an unavailable folder returns 503. See [live folder limits](../guides
 
 `POST /api/knowledge/roots/:rootId/records` accepts `expectedRegistrationId`.
 A mismatch or a registry unable to pin that registration returns 409 before
-creation. Older hosts may ignore the field. Check preview availability
-before relying on this behavior.
+creation. Older hosts may ignore the field. A host from before December 21,
+2026 honors it only while its Scoped recall preview is on.
 
 ## Private memory preview
 

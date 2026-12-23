@@ -144,7 +144,7 @@ or other tools.
 **Project and Task rooms.** Room agents use the Project recorded for the
 session, including in named Project channels. They cannot read your
 personal sources through Knowledge, receive a private memory brief or
-contribute room messages to private memory, even with Scoped recall off.
+contribute room messages to private memory.
 
 When a Task is done, choose **Promote…** on a decision or dead end. Edit
 the lesson, check the Project and destination, then choose **Promote**.
