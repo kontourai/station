@@ -777,6 +777,49 @@ describe('pull request status', () => {
     );
   });
 
+  test.each([
+    [[{ name: 'b', state: 'success' }], 'Show the passed check'],
+    [
+      [
+        { name: 'a', state: 'failure' },
+        { name: 'b', state: 'skipped' },
+      ],
+      'Show the skipped check',
+    ],
+  ])(
+    'one settled check is named as one, not counted (%#)',
+    async (checks, text) => {
+      snapshot.current = base({
+        checks: { state: 'available', partial: false, checks },
+      } as Parameters<typeof base>[0]);
+      mount();
+      const label = await screen.findByText(text);
+      expect(label.closest('summary')).toBeTruthy();
+      expect(screen.queryByText(/Show (the other )?1 /)).toBeNull();
+    },
+  );
+
+  test('a failed check in the readiness line reads as a notice, with its icon', async () => {
+    snapshot.workspacePreview = true;
+    snapshot.current = base({
+      checks: {
+        state: 'available',
+        partial: false,
+        checks: [
+          { name: 'Unit tests', state: 'failure', required: true },
+          { name: 'Lint', state: 'success' },
+        ],
+      },
+    });
+    mount();
+    const alert = (await screen.findByText('Failed · Unit tests')).closest(
+      '.pull-request-review__readiness-alert',
+    );
+    expect(alert).toBeTruthy();
+    expect(alert!.querySelector('svg')).toBeTruthy();
+    expect(alert!.closest('.pull-request-review__readiness')).toBeTruthy();
+  });
+
   test('three settled states read as a list: "passed, neutral or skipped"', async () => {
     snapshot.current = base({
       checks: {
