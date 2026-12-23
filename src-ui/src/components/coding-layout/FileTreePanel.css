@@ -99,13 +99,9 @@
   color: var(--text-primary);
 }
 
-.file-tree-row--file {
-  padding-left: calc(20px + var(--depth, 0) * 12px);
-}
-
 /* A note about a folder starts where the names inside it would. */
 .file-tree-row.file-tree-row--note {
-  padding-left: calc(28px + var(--depth, 0) * 12px);
+  padding-left: calc(8px + var(--k-text-sm) + 4px + var(--depth, 0) * 12px);
 }
 
 .file-tree-row:not(.file-tree-row--note):hover {
@@ -117,9 +113,12 @@
   color: var(--text-primary);
 }
 
+/* One column for both, so names on one level share their left edge. */
 .file-tree-row__chevron,
 .file-tree-row__bullet {
   flex: 0 0 auto;
+  width: 1em;
+  text-align: center;
   font-size: var(--k-text-sm);
   color: var(--text-muted);
 }
