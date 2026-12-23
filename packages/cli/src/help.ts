@@ -1308,8 +1308,15 @@ const VERBS: Record<string, VerbSpec> = {
       'migrate-stored-env',
     ],
     detail: [
-      'Every mutation takes structured --data JSON. Binding material is never printed or accepted as a CLI flag.',
-      '`migrate-stored-env <integration-id>` is keyed by the MCP integration, not a binding id.',
+      'A binding says where to find a secret. Station never takes, stores or prints the secret itself.',
+      'Send the fields as --data=<json>, --file=<path> or piped stdin. "expectedRevision" is the "revision" that `get` prints.',
+      `create: --data='{"id":"demo-token","name":"Demo token","authRef":{"env":"DEMO_TOKEN"}}'`,
+      `  authRef is {"env":"VARIABLE_NAME"}, {"keychain":{"service":"…","account":"…"}} or {"op":"op://vault/item/field"}.`,
+      `replace <binding-id>: --data='{"name":"…","authRef":{…},"expectedRevision":1}'`,
+      `revoke <binding-id>: --data='{"expectedRevision":1}' (can't be undone)`,
+      `bind or unbind <binding-id>: --data='{"integrationId":"github","envName":"GITHUB_TOKEN","expectedRevision":1}'`,
+      `migrate-stored-env <integration-id>: --data='{"executionReview":"…","bindings":{"GITHUB_TOKEN":{"bindingId":"demo-token","expectedRevision":1}}}'`,
+      '  "executionReview" comes from `station integrations get <integration-id>`.',
     ],
   },
   notifications: {

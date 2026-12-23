@@ -1080,6 +1080,30 @@ station export --format=agents-md
 station export --format=claude-desktop --output=~/claude_desktop_config.json
 ```
 
+### `secret-bindings create`, `replace` and `revoke`
+
+A secret binding says where to find a secret; Station never takes, stores or
+prints the secret itself. Send the fields as JSON with `--data=<json>`,
+`--file=<path>` or piped stdin. `expectedRevision` is the `revision` that
+`station secret-bindings get <binding-id>` prints.
+
+| Action | Fields |
+| --- | --- |
+| `create` | `{"id","name","authRef"}` |
+| `replace <binding-id>` | `{"name","authRef","expectedRevision"}` |
+| `revoke <binding-id>` | `{"expectedRevision"}`. It can't be undone, and the id can't be used again |
+
+`authRef` is one of `{"env":"VARIABLE_NAME"}`,
+`{"keychain":{"service":"…","account":"…"}}` and
+`{"op":"op://vault/item/field"}`. A field Station doesn't know is refused, so a
+secret sent by mistake never looks stored; replace that secret all the same,
+because it is in your shell's history.
+
+```bash
+station secret-bindings create --data='{"id":"github-token","name":"GitHub token","authRef":{"env":"GITHUB_TOKEN"}}'
+station secret-bindings bind github-token --data='{"integrationId":"github","envName":"GITHUB_TOKEN","expectedRevision":1}'
+```
+
 ### `secret-bindings migrate-stored-env`
 
 Migrate stored legacy credentials for one saved MCP integration only after its
@@ -1089,7 +1113,8 @@ id**, never a binding id. New clients use
 previous unqualified route remains a compatibility alias.
 
 ```bash
-station secret-bindings migrate-stored-env github --data='{"bindings":{"GITHUB_TOKEN":{"bindingId":"github-token","expectedRevision":2}}}'
+station integrations get github # prints executionReview
+station secret-bindings migrate-stored-env github --data='{"executionReview":"<from the line above>","bindings":{"GITHUB_TOKEN":{"bindingId":"github-token","expectedRevision":2}}}'
 ```
 
 ### `secret-bindings unbind`

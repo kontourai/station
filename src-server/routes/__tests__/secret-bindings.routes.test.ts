@@ -5,9 +5,11 @@ import { expect, test } from 'vitest';
 import { withOperatorPrincipal } from '../../__test-utils__/operator-principal.js';
 import { readJson } from '../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { ConfigLoader } from '../../domain/config-loader.js';
 import {
   FileSecretBindingAdministration,
   SecretBindingConflictError,
+  SecretBindingIntegrationService,
 } from '../../services/secrets/secret-binding-administration.js';
 import { createSecretBindingRoutes } from '../secret-bindings.js';
 
@@ -136,7 +138,8 @@ test('typed conflicts retain their stable public response without leaking a host
   expect(response.status).toBe(409);
   await expect(response.json()).resolves.toEqual({
     success: false,
-    error: 'The secret binding changed before this operation could commit.',
+    error:
+      'The secret binding has changed since you read it. Read it again, then repeat this with its current revision.',
   });
 });
 
@@ -365,4 +368,95 @@ test('an OAuth client secret binds through its own exact consumer, and extra fie
   });
   expect(extra.status).toBe(400);
   expect(calls).toHaveLength(2);
+});
+
+test('each mistake is named in fixed words, changes nothing and repeats nothing that was sent', async () => {
+  const root = makeTempDir('station-secret-binding-refusals-');
+  const loader = new ConfigLoader({ projectHomeDir: root });
+  await loader.saveIntegration('github', {
+    id: 'github',
+    kind: 'mcp',
+    transport: 'stdio',
+    command: 'github-mcp',
+    env: { TOKEN: 'declared' },
+  });
+  const service = new FileSecretBindingAdministration(root, {
+    environment: { TOKEN: 'value' },
+  });
+  const app = withOperatorPrincipal(
+    createSecretBindingRoutes(
+      service,
+      new SecretBindingIntegrationService(service, loader),
+      { migrateStoredEnv: async () => Promise.reject(new Error('reached')) },
+    ),
+  );
+  const send = async (path: string, data: unknown, method = 'POST') => {
+    const response = await app.request(path, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const { error } = await readJson<{ error?: string }>(response);
+    return { status: response.status, error: error ?? '' };
+  };
+  const good = { id: 'demo', name: 'Demo', authRef: { env: 'TOKEN' } };
+  expect((await send('/', good)).status).toBe(201);
+  expect((await send('/', { ...good, id: 'gone' })).status).toBe(201);
+  expect((await send('/gone/revoke', { expectedRevision: 1 })).status).toBe(
+    200,
+  );
+  const before = await service.list();
+
+  const secret = 'SENT-BY-MISTAKE';
+  const bind = { integrationId: 'github', envName: 'TOKEN' };
+  const revision = { expectedRevision: 1 };
+  for (const [path, data, words, method] of [
+    ['/', { ...good, id: 'new', value: secret }, "Station doesn't know"],
+    ['/', { ...good, id: 'new', [secret]: 1 }, "Station doesn't know"],
+    ['/', { ...good, id: secret }, 'lowercase letter'],
+    ['/', { ...good, id: 'new', name: ' ' }, 'name must be'],
+    ['/', { ...good, id: 'new', authRef: { env: `${secret}!` } }, 'authRef'],
+    ['/', good, 'is in use'],
+    ['/', { ...good, id: 'gone' }, 'is in use'],
+    ['/', [], 'one JSON object. The fields are: id, name, authRef.'],
+    ['/demo', { ...good, ...revision }, "Station doesn't know", 'PUT'],
+    ['/demo/revoke', {}, 'expectedRevision must be'],
+    ['/gone/revoke', { expectedRevision: 2 }, 'was withdrawn'],
+    ['/gone/bind', { ...bind, expectedRevision: 2 }, 'was withdrawn'],
+    ['/demo/bind', { ...bind, ...revision, value: secret }, "doesn't know"],
+    ['/demo/bind', bind, 'expectedRevision must be'],
+    [
+      '/demo/bind',
+      { ...bind, ...revision, integrationId: 'absent' },
+      'No saved tool server',
+    ],
+    [
+      '/demo/bind',
+      { ...bind, ...revision, envName: 'OTHER' },
+      'does not list this environment variable',
+    ],
+    [
+      '/demo/bind',
+      { ...bind, ...revision, kind: secret },
+      'kind is missing or',
+    ],
+    [
+      '/integrations/github/migrate-stored-env',
+      { bindings: {} },
+      'executionReview is missing or has the wrong form',
+    ],
+    [
+      '/integrations/github/migrate-stored-env',
+      { executionReview: 'a'.repeat(64), bindings: { TOKEN: secret } },
+      'bindings is missing or has the wrong form',
+    ],
+  ] as [string, unknown, string, string?][]) {
+    const refusal = await send(path, data, method);
+    expect(refusal, `${path} ${words}`).toMatchObject({
+      status: 400,
+      error: expect.stringContaining(words),
+    });
+    expect(refusal.error).not.toContain(secret);
+  }
+  expect(await service.list()).toEqual(before);
 });
