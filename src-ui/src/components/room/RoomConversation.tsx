@@ -593,23 +593,47 @@ export function RoomConversation({
     }
   }, [rows, virtualize, pin, noteProgrammatic]);
 
-  // Late growth (Markdown, images, a live row), or a list that gets shorter (a
-  // notice above the room), keeps the end in view, unless the reader just
-  // pressed something in the list (Show more) and is reading it.
+  // Late growth (Markdown, images, a live row) keeps the end in view, unless
+  // the reader just pressed something in the list (Show more) and is reading it.
   useLayoutEffect(() => {
     const element = content.current;
     const list = scroller.current;
     if (!element || !list || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
+    const follow = () => {
       if (
         following.current &&
         performance.now() - pressedAt.current > READER_INPUT_MS
       )
         pin();
+    };
+    // So does a list that gets shorter: a notice above the room, or the phone
+    // keyboard lifting the composer. It waits for a frame without a change:
+    // scrolling the list during the lift makes Chrome on Android more likely to
+    // scroll the page as well, which leaves the composer high above the keyboard.
+    let height = list.clientHeight;
+    let frame = 0;
+    const whenStill = () => {
+      const next = list.clientHeight;
+      if (next === height) {
+        frame = 0;
+        follow();
+        return;
+      }
+      height = next;
+      frame = requestAnimationFrame(whenStill);
+    };
+    const growth = new ResizeObserver(follow);
+    const room = new ResizeObserver(() => {
+      if (!frame && list.clientHeight !== height)
+        frame = requestAnimationFrame(whenStill);
     });
-    observer.observe(element);
-    observer.observe(list);
-    return () => observer.disconnect();
+    growth.observe(element);
+    room.observe(list);
+    return () => {
+      growth.disconnect();
+      room.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [pin]);
 
   const markReaderInput = useCallback(() => {
