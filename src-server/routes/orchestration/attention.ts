@@ -1,4 +1,7 @@
-import { AttentionSnoozeUntilError } from '@kontourai/station-contracts/attention';
+import {
+  AttentionSnoozeUntilError,
+  OPT_IN_ATTENTION_KINDS,
+} from '@kontourai/station-contracts/attention';
 import {
   automationNeedsPerson,
   type SchedulerJob,
@@ -7,6 +10,7 @@ import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy'
 import { type Context, Hono } from 'hono';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { AttentionProjectionService } from '../../services/projects/attention-projection.js';
+import type { ReadableTask } from '../../services/projects/waiting-tasks.js';
 import type { DueFollowUp } from '../../services/projects/work-follow-up.js';
 import { param } from '../schemas/schemas.js';
 
@@ -81,6 +85,8 @@ export function createAttentionRoutes(
     ) => boolean;
     /** The follow-ups due for this request's person. Absent projects none. */
     dueFollowUps?: (request: Request) => readonly DueFollowUp[];
+    /** The live Tasks this request may read. Absent projects none. */
+    readableTasks?: (request: Request) => Promise<readonly ReadableTask[]>;
     /** The automations this request may read, as the Automations page lists them. */
     visibleAutomations?: (c: Context) => Promise<SchedulerJob[]>;
   } = {},
@@ -102,6 +108,9 @@ export function createAttentionRoutes(
     kinds: new Set((c.req.query('kinds') ?? '').split(',').filter(Boolean)),
     ...(options.dueFollowUps
       ? { dueFollowUps: () => options.dueFollowUps?.(c.req.raw) ?? [] }
+      : {}),
+    ...(options.readableTasks
+      ? { tasks: async () => options.readableTasks?.(c.req.raw) ?? [] }
       : {}),
     ...(options.viewerMayRespondToPeerTask
       ? {
@@ -192,7 +201,8 @@ export function createAttentionRoutes(
         param(c, 'id'),
         until,
         options.readAuthorityForRequest?.(c.req.raw),
-        viewerFor(c),
+        // Whoever names an entry of a later kind has seen it listed.
+        { ...viewerFor(c), kinds: new Set(OPT_IN_ATTENTION_KINDS) },
       );
       if (!snoozedUntil)
         return c.json(

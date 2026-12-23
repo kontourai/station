@@ -1631,7 +1631,9 @@ parts:
 - **Needs you:** approvals and questions first, then what failed or stopped.
   You answer a request right there. A failed chat, an automation that keeps
   failing or a message that was not sent is one row with one button. Several
-  chats stopped by one restart are one row, and **Show** lists them.
+  chats stopped by one restart are one row, and **Show** lists them. Tasks that
+  are blocked, up for review or ask a question stand here too; Tasks with the
+  same name, Project and state share a row.
 - **Working now:** what is running, with **Stop**. On a phone it is one line
   that you can open.
 - **Finished:** what is done and what came of it, such as "6 files changed". A
@@ -1639,7 +1641,9 @@ parts:
 
 The number on the bell is the number of things under **Needs you**. A failed
 chat leaves it when you open it, continue it or mark it done. Chats that failed
-before you updated to this version are listed apart and are not counted.
+before you updated to this version are listed apart and are not counted. A Task
+counts until you answer it, move it on or finish it, and only once if its own
+chat already waits for you.
 
 Right-click a row, or hold it on a touch screen, for **Mark done** and the
 snooze choices. With **Swipe actions** on, a phone also shows them when you

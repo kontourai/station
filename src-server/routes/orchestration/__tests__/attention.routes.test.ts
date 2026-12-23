@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ATTENTION_SNOOZE_MAX_MS } from '@kontourai/station-contracts/attention';
+import {
+  ATTENTION_SNOOZE_MAX_MS,
+  OPT_IN_ATTENTION_KINDS,
+} from '@kontourai/station-contracts/attention';
 import {
   type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
@@ -96,6 +99,22 @@ describe('Attention Routes', () => {
     expect(list.mock.calls.map((call) => [...call[1].kinds])).toEqual([
       ['follow-up-due'],
       [],
+    ]);
+  });
+
+  test('a snooze finds an entry of a later kind without naming the kinds again', async () => {
+    const snooze = vi.fn().mockResolvedValue('2026-12-24T09:00:00.000Z');
+    const response = await createAttentionRoutes({ snooze } as never).request(
+      '/task-waiting:a/snooze',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ until: '2026-12-24T09:00:00.000Z' }),
+      },
+    );
+    expect(response.status).toBe(200);
+    expect([...snooze.mock.calls[0][3].kinds]).toEqual([
+      ...OPT_IN_ATTENTION_KINDS,
     ]);
   });
 

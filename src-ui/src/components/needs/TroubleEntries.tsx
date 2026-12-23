@@ -10,8 +10,14 @@ import type {
 } from '../notifications/inbox-updates';
 import type { RowMenuItem } from '../notifications/RowMenu';
 import { snoozeMenuItems, type useInboxSnooze } from '../notifications/snooze';
+import { NeedGroup } from './NeedGroup';
 import { NeedRow } from './NeedRow';
-import { attentionNeeds, automationNeeds, type Need } from './needs-model';
+import {
+  attentionNeeds,
+  automationNeeds,
+  type Need,
+  taskNeedRows,
+} from './needs-model';
 import { groupTrouble } from './trouble-groups';
 import { useOpenNeed } from './useOpenNeed';
 
@@ -27,6 +33,7 @@ function fitsOneRow(row: InboxUpdate): boolean {
   switch (row.item.kind) {
     case 'needs_input':
     case 'follow-up-due':
+    case 'task-waiting':
       return true;
     case 'session-failed': {
       const { recovery, signInEngine } = explainSessionFailure(row.item);
@@ -115,6 +122,28 @@ export function TroubleEntries({
       </li>
     );
   };
+  const isTask = (row: InboxUpdate) =>
+    row.kind === 'attention' && row.item.kind === 'task-waiting';
+  const taskRow = (need: Need) => {
+    const row = rows.find(
+      (candidate) => `attention:${candidate.id}` === need.key,
+    );
+    return {
+      menuItems: row ? menuFor(row) : [],
+      selected: selected === need.key,
+      onSelect: onSelect && (() => onSelect(need.key)),
+    };
+  };
+  const tasks = taskNeedRows(
+    attentionNeeds(
+      rows.flatMap((row) =>
+        row.kind === 'attention' && isTask(row) ? [row.item] : [],
+      ),
+      NOBODY,
+      projectNames,
+    ),
+    now,
+  );
   return (
     <ul className="needs-list">
       {automationNeeds(jobs, now).map((need) => (
@@ -127,7 +156,7 @@ export function TroubleEntries({
           onSelect={onSelect && (() => onSelect(need.key))}
         />
       ))}
-      {groupTrouble(rows).map((group) => {
+      {groupTrouble(rows.filter((row) => !isTask(row))).map((group) => {
         if (group.kind === 'one') return single(group.row);
         const expanded = open === group.key;
         const eligible = group.rows.filter(completion.eligible);
@@ -164,6 +193,26 @@ export function TroubleEntries({
           </li>
         );
       })}
+      {tasks.map((need) =>
+        'group' in need.target ? (
+          <NeedGroup
+            key={need.key}
+            need={need}
+            now={now}
+            onOpen={openNeed}
+            members={need.target.group}
+            propsOf={taskRow}
+          />
+        ) : (
+          <NeedRow
+            key={need.key}
+            need={need}
+            now={now}
+            onOpen={openNeed}
+            {...taskRow(need)}
+          />
+        ),
+      )}
     </ul>
   );
 }

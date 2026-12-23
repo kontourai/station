@@ -169,6 +169,13 @@ const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
   'session-failed': 'failed',
   'follow-up-due': 'waiting',
 };
+/** An entry's kind; a Task says itself what it waits for. */
+const attentionNeedKind = (item: AttentionItem): NeedKind =>
+  item.kind === 'needs_input' && item.interrupted
+    ? 'failed'
+    : item.kind === 'task-waiting'
+      ? item.waitsFor
+      : (KIND_OF_ATTENTION[item.kind] ?? 'approval');
 
 const threadOf = (item: AttentionItem) =>
   item.sessionId ??
@@ -191,25 +198,27 @@ export function attentionNeeds(
     if (
       !isNeedsYouAttentionItem(item) ||
       (thread && said.has(thread)) ||
+      (item.kind === 'task-waiting' && said.has(item.source.taskId)) ||
       (item.kind === 'device-pairing' && item.viewerCanDecide === false)
     )
       return [];
     const cutOff = item.kind === 'needs_input' && item.interrupted;
-    const kind = cutOff
-      ? 'failed'
-      : (KIND_OF_ATTENTION[item.kind] ?? 'approval');
+    const kind = attentionNeedKind(item);
     const place = item.projectSlug && projectNames.get(item.projectSlug);
     const what = cutOff
       ? 'Cut off before it finished'
       : item.kind === 'session-failed'
         ? explainSessionFailure(item).cause
-        : (ATTENTION_WORDS[item.kind] ?? 'Waiting for you');
+        : item.kind === 'task-waiting'
+          ? item.state
+          : (ATTENTION_WORDS[item.kind] ?? 'Waiting for you');
     return [
       {
         key: `attention:${item.id}`,
         kind,
         title: item.title,
         place: place || what,
+        ...(item.kind === 'task-waiting' ? { by: 'Task' } : {}),
         ...(place ? { what } : {}),
         at: epoch(item.updatedAt),
         action: cutOff ? 'Continue' : ACTIONS[kind],
@@ -217,6 +226,36 @@ export function attentionNeeds(
       },
     ];
   });
+}
+
+const idsOf = (item: HomeLaneItem) =>
+  [
+    item.orchestrationThreadId,
+    item.chatSessionId,
+    item.taskSessionId,
+    item.id,
+  ].filter((id): id is string => Boolean(id));
+
+/**
+ * Whether the person has already looked at the chat whose run broke, so its
+ * Task no longer waits for them either. The Station then lists the Task itself
+ * if it is also blocked or up for review.
+ */
+function failureOpened(
+  item: HomeLaneItem,
+  now: number,
+  workFacts: WorkFactsById | undefined,
+  attention: readonly AttentionItem[],
+): boolean {
+  if (item.kind !== 'task') return false;
+  const { rung } = workStatus(item, now, workFacts?.get(item.id));
+  if (rung !== 'failed' && rung !== 'interrupted') return false;
+  const ids = new Set(idsOf(item));
+  const about = attention.filter((entry) => ids.has(threadOf(entry) ?? ''));
+  return (
+    about.length > 0 &&
+    about.every((entry) => entry.acknowledgedAt || entry.earlier)
+  );
 }
 
 /** Everything that waits for the person, what stops someone first. */
@@ -234,26 +273,65 @@ export function collectNeeds({
   projectNames: ReadonlyMap<string, string>;
 }): Need[] {
   const { now } = lanes;
-  const said = new Set(
-    [...lanes.needsYou, ...lanes.snoozed].flatMap((item) =>
-      [item.orchestrationThreadId, item.chatSessionId, item.id].filter(
-        (id): id is string => Boolean(id),
-      ),
-    ),
+  const work = lanes.needsYou.filter(
+    (item) => !failureOpened(item, now, workFacts, attention),
   );
+  const said = new Set([...work, ...lanes.snoozed].flatMap(idsOf));
   return [
-    ...lanes.needsYou.map((item) => workNeed(item, now, workFacts)),
+    ...work.map((item) => workNeed(item, now, workFacts)),
     ...attentionNeeds(attention, said, projectNames),
     ...automationNeeds(jobs, now),
   ].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
 
 /**
- * The rows of the list: Tasks nobody could tell apart (one rule names every
- * Task it starts alike) are one row at the place of the first, which still
- * stands for each of them. Unfolded, a Task leads with when it was created,
- * the fact that differs.
+ * Several Tasks nobody could tell apart (one rule names every Task it starts
+ * alike) as one row, which still stands for each of them. Unfolded, a Task
+ * leads with when it was created, the fact that differs.
  */
+function taskGroup(
+  key: string,
+  members: readonly Need[],
+  createdAt: (need: Need) => number,
+  now: number,
+): Need {
+  return {
+    ...members[0],
+    key,
+    count: `${members.length} Tasks`,
+    by: undefined,
+    at: Math.max(...members.map(({ at }) => at ?? 0)) || undefined,
+    action: 'Show',
+    target: {
+      group: [...members]
+        .sort((a, b) => createdAt(b) - createdAt(a))
+        .map((member) => {
+          const at = createdAt(member);
+          return at > 0
+            ? { ...member, title: `Created ${messageTime(at, now)}` }
+            : member;
+        }),
+    },
+  };
+}
+
+function foldNeeds(
+  needs: readonly Need[],
+  keyOf: (need: Need) => string,
+  createdAt: (need: Need) => number,
+  now: number,
+): Need[] {
+  const rows = new Map<string, Need[]>();
+  for (const need of needs) {
+    const key = keyOf(need);
+    rows.set(key, [...(rows.get(key) ?? []), need]);
+  }
+  return [...rows].map(([key, members]) =>
+    members.length === 1 ? members[0] : taskGroup(key, members, createdAt, now),
+  );
+}
+
+/** Home's rows: each Task alike is folded at the place of the first. */
 export function needRows({
   needs,
   lanes,
@@ -271,38 +349,35 @@ export function needRows({
       fold.items.map((item) => [item.id, fold.key] as const),
     ),
   );
-  const rows = new Map<string, Need[]>();
-  for (const need of needs) {
-    const key =
-      'work' in need.target
-        ? `work:${foldOf.get(need.target.work.id)}`
-        : need.key;
-    rows.set(key, [...(rows.get(key) ?? []), need]);
-  }
-  const createdAt = ({ target }: Need) =>
-    'work' in target
-      ? (epoch(workFacts?.get(target.work.id)?.taskCreatedAt) ?? 0)
-      : 0;
-  return [...rows].map(([key, members]) => {
-    const [first] = members;
-    if (members.length === 1) return first;
-    return {
-      ...first,
-      key,
-      count: `${members.length} Tasks`,
-      by: undefined,
-      at: Math.max(...members.map(({ at }) => at ?? 0)) || undefined,
-      action: 'Show',
-      target: {
-        group: [...members]
-          .sort((a, b) => createdAt(b) - createdAt(a))
-          .map((member) => {
-            const at = createdAt(member);
-            return at > 0
-              ? { ...member, title: `Created ${messageTime(at, lanes.now)}` }
-              : member;
-          }),
-      },
-    };
-  });
+  return foldNeeds(
+    needs,
+    ({ key, target }) =>
+      'work' in target ? `work:${foldOf.get(target.work.id)}` : key,
+    ({ target }) =>
+      'work' in target
+        ? (epoch(workFacts?.get(target.work.id)?.taskCreatedAt) ?? 0)
+        : 0,
+    lanes.now,
+  );
 }
+
+/**
+ * What makes two waiting Tasks one row in the Inbox and the bell: the same
+ * name, Project and state. Anything else is a row of its own.
+ */
+export function waitingRowKey(item: AttentionItem): string {
+  return item.kind === 'task-waiting'
+    ? `tasks:${JSON.stringify([item.title, item.projectSlug, item.state])}`
+    : `attention:${item.id}`;
+}
+
+/** The Inbox's rows for waiting Tasks, folded as Home folds them. */
+export const taskNeedRows = (needs: readonly Need[], now: number): Need[] =>
+  foldNeeds(
+    needs,
+    ({ key, target }) =>
+      'attention' in target ? waitingRowKey(target.attention) : key,
+    ({ target }) =>
+      'attention' in target ? (epoch(target.attention.createdAt) ?? 0) : 0,
+    now,
+  );

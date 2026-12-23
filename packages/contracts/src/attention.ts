@@ -738,7 +738,33 @@ export interface FollowUpDueAttentionItem extends AttentionItemBase {
   openHref: string;
 }
 
+/**
+ * What a Task waits for a person to do: answer it, decide something, look into
+ * a run that broke, clear what blocks it, or review it.
+ */
+export type TaskWaitsFor =
+  | 'answer'
+  | 'approval'
+  | 'failed'
+  | 'blocked'
+  | 'review';
+
+/**
+ * A Task that needs the person by its own state (`taskWaitsFor`). A Task whose
+ * chat is already listed is not repeated: that is one thing, not two. It
+ * leaves when the Task is answered, moved on or finished.
+ */
+export interface TaskWaitingAttentionItem extends AttentionItemBase {
+  kind: 'task-waiting';
+  source: { taskId: string };
+  waitsFor: TaskWaitsFor;
+  /** The board's own words for it, such as "Marked blocked". */
+  state: string;
+  openHref: string;
+}
+
 export type AttentionItem =
+  | TaskWaitingAttentionItem
   | FollowUpDueAttentionItem
   | ToolRequestAttentionItem
   | ApprovalAttentionItem
@@ -811,6 +837,7 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   'plugin-lifecycle-proposal',
   'tool-request',
   'follow-up-due',
+  'task-waiting',
 ]);
 
 /**
@@ -898,6 +925,7 @@ const ASKS_BY_KIND = {
   'gate-blocked': false,
   'pull-request-feedback': false,
   'follow-up-due': false,
+  'task-waiting': false,
 } satisfies Record<AttentionItem['kind'], boolean>;
 
 /**
@@ -907,6 +935,7 @@ const ASKS_BY_KIND = {
  */
 export const OPT_IN_ATTENTION_KINDS = [
   'follow-up-due',
+  'task-waiting',
 ] as const satisfies readonly AttentionItem['kind'][];
 
 /** Whether this build knows the kind, so a newer Station can't break a list. */

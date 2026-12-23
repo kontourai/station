@@ -3,7 +3,12 @@ import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { describe, expect, test } from 'vitest';
 import type { HomeLaneItem } from '../../../views/home/home-lane-model';
 import type { WorkFactsById } from '../../../views/home/work-facts';
-import { collectNeeds, needRows } from '../needs-model';
+import {
+  attentionNeeds,
+  collectNeeds,
+  needRows,
+  taskNeedRows,
+} from '../needs-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const minutes = (count: number) => NOW - count * 60_000;
@@ -221,5 +226,86 @@ describe('the rows', () => {
     expect(
       'group' in group.target && group.target.group.map(({ title }) => title),
     ).toEqual(Array(2).fill('Retry failed invoices nightly'));
+  });
+});
+
+describe('Tasks the Station lists', () => {
+  const waitingTask = (id: string, extra: Record<string, unknown> = {}) =>
+    attention({
+      id: `task-waiting:${id}`,
+      kind: 'task-waiting',
+      title: 'Retry failed invoices nightly',
+      projectSlug: 'web',
+      source: { taskId: id },
+      waitsFor: 'review',
+      state: 'Marked for review',
+      openHref: `/tasks/${id}`,
+      ...extra,
+    } as Partial<AttentionItem>);
+
+  test('are one row when they read the same, which counts each', () => {
+    const rows = taskNeedRows(
+      attentionNeeds(
+        [
+          waitingTask('t1', { createdAt: '2026-12-22T09:14:00Z' }),
+          waitingTask('t2', { createdAt: '2026-12-22T11:02:00Z' }),
+          waitingTask('t3', { waitsFor: 'blocked', state: 'Marked blocked' }),
+        ],
+        new Set(),
+        names,
+      ),
+      NOW,
+    );
+    expect(rows).toMatchObject([
+      { count: '2 Tasks', place: 'Web', action: 'Show', kind: 'review' },
+      { by: 'Task', what: 'Marked blocked', action: 'Open', kind: 'blocked' },
+    ]);
+    const members = 'group' in rows[0].target ? rows[0].target.group : [];
+    expect(members.map(({ key }) => key)).toEqual([
+      'attention:task-waiting:t2',
+      'attention:task-waiting:t1',
+    ]);
+  });
+
+  test('are not said twice on Home, which lists the Task itself', () => {
+    const needs = collectNeeds({
+      lanes: lanes([
+        waiting('t1', { kind: 'task', kindLabel: 'Task · Marked blocked' }),
+      ]),
+      attention: [waitingTask('t1'), waitingTask('t2')],
+      projectNames: names,
+    });
+    expect(needs.map(({ key }) => key).sort()).toEqual([
+      'attention:task-waiting:t2',
+      't1',
+    ]);
+  });
+
+  test('leave Home once their broken chat was opened, unless they still wait', () => {
+    const broken = waiting('t1', {
+      kind: 'task',
+      kindLabel: 'Task · Failed',
+      lifecycleLabel: 'Failed',
+      taskSessionId: 'chat',
+    });
+    const failure = (extra: Partial<AttentionItem> = {}) =>
+      attention({
+        id: 'session-failed:chat',
+        kind: 'session-failed',
+        source: { threadId: 'chat' },
+        ...extra,
+      } as Partial<AttentionItem>);
+    const keys = (items: AttentionItem[]) =>
+      collectNeeds({
+        lanes: lanes([broken]),
+        attention: items,
+        projectNames: names,
+      }).map(({ key }) => key);
+    expect(keys([])).toEqual(['t1']);
+    expect(keys([failure()])).toEqual(['t1']);
+    expect(keys([failure({ acknowledgedAt: 'x' })])).toEqual([]);
+    expect(keys([failure({ acknowledgedAt: 'x' }), waitingTask('t1')])).toEqual(
+      ['attention:task-waiting:t1'],
+    );
   });
 });

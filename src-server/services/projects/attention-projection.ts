@@ -114,6 +114,7 @@ import {
 import { DEVICE_PAIRING_NOTIFICATION_SOURCE } from '../ssh/device-pairing-notifications.js';
 import type { FileAttentionSnoozeStore } from './attention-snooze-store.js';
 import type { ProposedChangeService } from './proposed-change-service.js';
+import { type ReadableTask, waitingTaskItems } from './waiting-tasks.js';
 import type { DueFollowUp } from './work-follow-up.js';
 
 const ACTIVE_NOTIFICATION_STATUSES = ['delivered', 'pending'];
@@ -446,6 +447,8 @@ export class AttentionProjectionService {
       kinds?: ReadonlySet<string>;
       /** The follow-ups that are due and this person may see. */
       dueFollowUps?: () => readonly DueFollowUp[];
+      /** The live Tasks this person may see. */
+      tasks?: () => Promise<readonly ReadableTask[]>;
       /**
        * Whether the caller passes this Station's HTTP boundary and
        * station-control dispatch scope for `POST /delegations/:taskId/respond`
@@ -568,6 +571,10 @@ export class AttentionProjectionService {
     );
 
     const proposedChangeItems = this.projectProposedChanges(readAuthority);
+    // Tasks come from a store of their own; the rest lists without it.
+    const readableTasks = viewer?.kinds?.has('task-waiting')
+      ? await viewer.tasks?.().catch(() => undefined)
+      : undefined;
     const pluginProposalItems = viewer?.isOperator
       ? this.projectPluginProposals(readAuthority)
       : [];
@@ -614,12 +621,14 @@ export class AttentionProjectionService {
       readAuthority,
       this.acknowledgementStore?.isOwnerDevice,
     );
-    const snoozes = this.snoozeEnabled()
-      ? this.snoozing?.store.getMany(
-          readAuthority.userId,
-          undecorated.map((item) => item.id),
-        )
-      : undefined;
+    const snoozedIn = (items: readonly AttentionItem[]) =>
+      this.snoozeEnabled()
+        ? this.snoozing?.store.getMany(
+            readAuthority.userId,
+            items.map((item) => item.id),
+          )
+        : undefined;
+    const snoozes = snoozedIn(undecorated);
     const now = this.snoozing?.now?.() ?? Date.now();
     const acknowledgements = acknowledgementKey
       ? this.acknowledgementStore?.getMany(
@@ -657,7 +666,6 @@ export class AttentionProjectionService {
         view && Date.parse(view) >= Date.parse(since)
           ? item.updatedAt
           : acknowledgements?.get(item.id);
-      const snooze = snoozes?.get(item.id);
       return {
         ...item,
         ...(failuresSince &&
@@ -668,14 +676,23 @@ export class AttentionProjectionService {
         ...(version && version >= item.updatedAt
           ? { acknowledgedAt: version }
           : {}),
-        ...(snooze &&
-        snooze.version >= item.updatedAt &&
-        Date.parse(snooze.until) > now
-          ? { snoozedUntil: snooze.until }
-          : {}),
+        ...snoozeOf(item, snoozes, now),
       };
     });
-    const items = decorated.sort(compareAttentionItems);
+    // Last, because a chat that is listed above speaks for its Task.
+    const waitingTasks = waitingTaskItems({
+      tasks: readableTasks ?? [],
+      items: decorated,
+      sessionsById,
+    });
+    const taskSnoozes = snoozedIn(waitingTasks);
+    const items = [
+      ...decorated,
+      ...waitingTasks.map((item) => ({
+        ...item,
+        ...snoozeOf(item, taskSnoozes, now),
+      })),
+    ].sort(compareAttentionItems);
     // Acked items stay IN `items` (history, never deleted) but drop out of
     // the actionable count — the whole point of archive#1914's
     // acknowledge-not-dismiss design for a kind with nothing to delete.
@@ -1910,6 +1927,19 @@ function peerOpenRequestForPresentation(
       ? { allowedDecisions: request.allowedDecisions }
       : {}),
   };
+}
+
+function snoozeOf(
+  item: AttentionItem,
+  snoozes: ReadonlyMap<string, { version: string; until: string }> | undefined,
+  now: number,
+): { snoozedUntil?: string } {
+  const snooze = snoozes?.get(item.id);
+  return snooze &&
+    snooze.version >= item.updatedAt &&
+    Date.parse(snooze.until) > now
+    ? { snoozedUntil: snooze.until }
+    : {};
 }
 
 function sessionConversationId(session: OrchestrationSessionSummary): string {

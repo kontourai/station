@@ -1,3 +1,4 @@
+import type { TaskWaitsFor } from './attention.js';
 import type {
   ConversationPullRequestLinkObservation,
   LinkedPullRequestSnapshot,
@@ -522,6 +523,35 @@ export function deriveTaskLane(input: TaskLaneInput): TaskBoardDerivation {
     board: taskBoardPlacement(input.task.status),
     waitingOnYou: WAITING_ON_YOU_RUNGS.has(derivation.rung),
   };
+}
+
+/**
+ * THE rule for whether a Task needs a person, and for what: everything the
+ * board files under Needs you. Home, the Inbox and every "Needs you" number
+ * read it, so none of them counts a Task the others leave out.
+ */
+export function taskWaitsFor({
+  placement,
+  rung,
+}: Pick<TaskLaneDerivation, 'placement' | 'rung'>): TaskWaitsFor | undefined {
+  if (placement.kind !== 'lane' || placement.lane !== 'needs_you')
+    return undefined;
+  switch (rung) {
+    case 'approval':
+      return 'approval';
+    case 'answer':
+    case 'taskQuestion':
+      return 'answer';
+    case 'failed':
+    case 'interrupted':
+      return 'failed';
+    case 'blocked':
+    case 'markedBlocked':
+    case 'fixAttemptsUsed':
+      return 'blocked';
+    default:
+      return 'review';
+  }
 }
 
 function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {

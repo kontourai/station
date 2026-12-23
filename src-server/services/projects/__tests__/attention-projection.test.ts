@@ -1390,6 +1390,69 @@ describe('AttentionProjectionService', () => {
         });
       });
 
+      describe('a Task that needs the person', () => {
+        const blocked = (id: string, extra: Record<string, unknown> = {}) =>
+          ({
+            id,
+            projectId: 'billing-api',
+            projectSlug: 'billing-api',
+            title: 'Retry failed invoices nightly',
+            status: 'blocked',
+            priority: 'normal',
+            createdAt: '2026-12-23T08:00:00.000Z',
+            updatedAt: '2026-12-23T09:00:00.000Z',
+            ...extra,
+          }) as never;
+        const viewer = (...tasks: never[]) => ({
+          kinds: new Set(['task-waiting']),
+          tasks: async () => tasks,
+        });
+
+        test('counts once each, for its Project too, however many share a name', async () => {
+          const { items, needsYouCount, needsYouCountByProject } =
+            await makeService({}).list(
+              undefined,
+              viewer(blocked('a'), blocked('b')),
+            );
+          expect(items.map(({ id }) => id).sort()).toEqual([
+            'task-waiting:a',
+            'task-waiting:b',
+          ]);
+          expect(needsYouCount).toBe(2);
+          expect(needsYouCountByProject).toEqual({ 'billing-api': 2 });
+        });
+
+        test('counts once together with its own chat', async () => {
+          const session = cutOff();
+          const { needsYouCount } = await makeService({
+            sessions: [session],
+          }).list(
+            undefined,
+            viewer(blocked('a', { sessionId: session.threadId })),
+          );
+          expect(needsYouCount).toBe(1);
+        });
+
+        test('is not read for a client that does not know the kind', async () => {
+          const tasks = vi.fn(async () => [blocked('a')]);
+          const { items } = await makeService({}).list(undefined, { tasks });
+          expect(items).toEqual([]);
+          expect(tasks).not.toHaveBeenCalled();
+        });
+
+        test('that cannot be read leaves the other entries listed', async () => {
+          const { needsYouCount } = await makeService({
+            sessions: [cutOff()],
+          }).list(undefined, {
+            kinds: new Set(['task-waiting']),
+            tasks: async () => {
+              throw new Error('unreadable');
+            },
+          });
+          expect(needsYouCount).toBe(1);
+        });
+      });
+
       describe('a failed chat in the number', () => {
         const failed = (overrides: Record<string, unknown> = {}) =>
           cutOff({

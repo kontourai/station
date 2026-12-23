@@ -96,17 +96,21 @@ rest with its result. The bell shows up to three requests, three failures and
 five finished entries; **Open inbox** opens the full list, which can be
 filtered by Project. The top bar's search finds the entries of both.
 
-One rule in the contract, `isNeedsYouAttentionItem`, decides what every
-**Needs you** number counts: the page, the bell, a Project's badge and the app
-icon. It counts requests and also chats that failed or were cut off, one each.
-An entry leaves when it is answered, opened, continued, marked done or snoozed;
-the Station keeps that per person, so it holds on every device. A failed chat
-counts as opened when the person has viewed it after it failed. The Station
-records when it began to count failures (`attention-counting.json`). Older ones
-are listed apart and never enter the number. The Station adds automations that
-need the person in `automationsNeedingYou`, from the automations that reader may
-see. A message a device could not send is counted by the bell on that device
-only, because nothing else knows of it.
+One rule in the contract, `isNeedsYouAttentionItem`, decides what every **Needs
+you** number counts: the page, the bell, a Project's badge and the app icon. It
+counts requests and also chats that failed or were cut off, one each. An entry
+leaves when it is answered, opened, continued, marked done or snoozed; the
+Station keeps that per person, so it holds on every device. A failed chat counts
+as opened when the person has viewed it after it failed. The Station records
+when it began to count failures (`attention-counting.json`). Older ones are
+listed apart and never enter the number. The Station adds automations that need
+the person in `automationsNeedingYou`, from the automations that reader may see.
+A Task counts while the Tasks board files it under Needs you (`taskWaitsFor`),
+read without pull request facts, and only for a reader who may see it. A Task
+whose own chat is already listed, or snoozed, is left out, so the two count
+once. Once a broken run was opened, only the Task's own state still counts. A
+message a device could not send is counted by the bell on that device only,
+because nothing else knows of it.
 
 A Station sends kinds of entries that older apps cannot show only to a client
 that names them in `GET /api/attention?kinds=`, and a client skips a kind it

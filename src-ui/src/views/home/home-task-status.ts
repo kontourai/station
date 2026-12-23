@@ -1,6 +1,7 @@
 import {
   deriveTaskLane,
   type TaskLaneDerivation,
+  taskWaitsFor,
 } from '@kontourai/station-contracts/task-lane';
 import type {
   OrchestrationSessionSummary,
@@ -53,7 +54,7 @@ function taskLifecycleLabel(
     return 'Ready';
   }
   if (derivation.rung === 'failed') return 'Failed';
-  if (placement.lane === 'needs_you') return 'Needs attention';
+  if (taskWaitsFor(derivation)) return 'Needs attention';
   if (placement.lane === 'running') return 'Running';
   return 'Ready';
 }

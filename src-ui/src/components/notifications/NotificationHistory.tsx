@@ -28,6 +28,7 @@ import { UnavailableAttentionSources } from '../attention/AttentionSection';
 import { exactDecisionReceipt } from '../attention/RequestInspectionDialog';
 import { FinishedEntry, finishedUpdate } from '../needs/FinishedEntry';
 import { isUnreadUpdate } from '../needs/finished-result';
+import { waitingRowKey } from '../needs/needs-model';
 import { TroubleEntries } from '../needs/TroubleEntries';
 import {
   ResponsiveDialogCloseButton,
@@ -40,7 +41,7 @@ import {
   readFailureRetryable,
   SkeletonList,
 } from '../state';
-import { inboxLists } from './inbox-lists';
+import { inboxLists, type KeyedRow, type NeedsYouEntry } from './inbox-lists';
 import {
   INBOX_EMPTY_DESCRIPTION,
   useInboxUpdateCompletion,
@@ -124,7 +125,7 @@ function NotificationHistoryPanel({
     item.kind === 'request' ? [item.item] : [],
   );
   const rest = lists.needsYou.filter(({ item }) => item.kind !== 'request');
-  const shownRest = rest.slice(0, TROUBLE_LIMIT);
+  const shownRest = firstRows(rest, TROUBLE_LIMIT);
   const trouble = shownRest.flatMap(({ item }) =>
     item.kind === 'update' && !completion.phase(item.update)
       ? [item.update]
@@ -361,6 +362,19 @@ function NotificationHistoryPanel({
     </div>,
     document.body,
   );
+}
+
+/** The entries of the first `limit` rows: Tasks folded into one take one. */
+function firstRows(
+  entries: readonly KeyedRow<NeedsYouEntry>[],
+  limit: number,
+): KeyedRow<NeedsYouEntry>[] {
+  const rowOf = ({ key, item }: KeyedRow<NeedsYouEntry>) =>
+    item.kind === 'update' && item.update.kind === 'attention'
+      ? waitingRowKey(item.update.item)
+      : key;
+  const rows = new Set([...new Set(entries.map(rowOf))].slice(0, limit));
+  return entries.filter((entry) => rows.has(rowOf(entry)));
 }
 
 function isDialogTarget(target: Node): boolean {

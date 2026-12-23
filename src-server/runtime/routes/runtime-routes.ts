@@ -1452,6 +1452,11 @@ import {
   pullRequestFeedbackTaskBranchPorts,
 } from './runtime-pull-request-feedback.js';
 import {
+  readableTasks,
+  type TaskQuestionCounts,
+  type TaskQuestionPreparation,
+} from './runtime-readable-tasks.js';
+import {
   checkStarterAgentReadiness as checkStarterAgentReadinessFor,
   configureRuntimeSupportServices,
   createRuntimeSystemRouteDeps,
@@ -7253,6 +7258,47 @@ export function configureRuntimeRoutes(
   let readAutomationTask:
     | ((task: TaskRecord) => TaskRecord['automation'])
     | undefined;
+  // One reading of a Task's open questions for the Tasks list and for every
+  // "Needs you" number.
+  const prepareTaskQuestions: TaskQuestionPreparation = async (request) => {
+    if (
+      !projectTaskRoomRuntime ||
+      isHostedTenantExecutionRequired() ||
+      !context.featurePreviews.taskInboxActions.select({
+        enabled: () => true,
+        disabled: () => false,
+      })
+    )
+      return;
+    if (!automationActions || !mayReviewAutomation(request)) return () => false;
+    const reviewer = await automationReviewer(request);
+    const operator = await automationOperator(request).catch(() => undefined);
+    const mayAnswer = automationActions.inboxQuestions({
+      operator: Boolean(operator),
+      ...(reviewer ? { reviewerId: reviewer.principalId } : {}),
+    });
+    return (task, mark) =>
+      (!reviewer || reviewer.current()) &&
+      mayAnswer(task, mark) &&
+      runtimeRequestPrincipalMayAccessHttpRoute(
+        request,
+        context.environmentSecurityService,
+        {
+          method: 'POST',
+          path: `/automations/runs/${mark.runId}/answer`,
+        },
+      );
+  };
+  const countTaskQuestions: TaskQuestionCounts = (tasks, includeAutomation) =>
+    projectTaskRoomRuntime && !isHostedTenantExecutionRequired()
+      ? context.orchestrationEventStore!.taskMemoryStore().countOpenQuestions(
+          tasks.map((task) => ({
+            taskId: task.id,
+            taskCreatedAt: task.createdAt,
+          })),
+          includeAutomation,
+        )
+      : new Map();
   context.app.route(
     '/api/tasks',
     createTaskRoutes(context.taskGraphService, {
@@ -7355,50 +7401,8 @@ export function configureRuntimeRoutes(
       // tenancy composes no Task room, so it reads no Task memory either.
       ...(context.orchestrationEventStore
         ? {
-            prepareQuestionInbox: async (request) => {
-              if (
-                !projectTaskRoomRuntime ||
-                isHostedTenantExecutionRequired() ||
-                !context.featurePreviews.taskInboxActions.select({
-                  enabled: () => true,
-                  disabled: () => false,
-                })
-              )
-                return;
-              if (!automationActions || !mayReviewAutomation(request))
-                return () => false;
-              const reviewer = await automationReviewer(request);
-              const operator = await automationOperator(request).catch(
-                () => undefined,
-              );
-              const mayAnswer = automationActions.inboxQuestions({
-                operator: Boolean(operator),
-                ...(reviewer ? { reviewerId: reviewer.principalId } : {}),
-              });
-              return (task, mark) =>
-                (!reviewer || reviewer.current()) &&
-                mayAnswer(task, mark) &&
-                runtimeRequestPrincipalMayAccessHttpRoute(
-                  request,
-                  context.environmentSecurityService,
-                  {
-                    method: 'POST',
-                    path: `/automations/runs/${mark.runId}/answer`,
-                  },
-                );
-            },
-            openQuestionCounts: (tasks, includeAutomation) =>
-              projectTaskRoomRuntime && !isHostedTenantExecutionRequired()
-                ? context
-                    .orchestrationEventStore!.taskMemoryStore()
-                    .countOpenQuestions(
-                      tasks.map((task) => ({
-                        taskId: task.id,
-                        taskCreatedAt: task.createdAt,
-                      })),
-                      includeAutomation,
-                    )
-                : new Map(),
+            prepareQuestionInbox: prepareTaskQuestions,
+            openQuestionCounts: countTaskQuestions,
             // #5064: the Overview's one-line latest report, from the same
             // store and under the same condition.
             currentSummaries: (tasks: readonly TaskRecord[]) =>
@@ -17737,6 +17741,15 @@ export function configureRuntimeRoutes(
         stationControlDispatchScope,
         pullRequestFeedback,
         workFollowUp,
+        readableTasks: isPersonalHost
+          ? readableTasks({
+              tasks: () => context.taskGraphService.listTasks(),
+              mayRead: canonicalTaskSourceMayRead,
+              projects: () => context.projectService.listProjects(),
+              prepareQuestions: prepareTaskQuestions,
+              countQuestions: countTaskQuestions,
+            })
+          : undefined,
         visibleAutomations: isPersonalHost
           ? createSchedulerReadProjection(schedulerService, {
               mayReadAutomationJob: agentSchedule.mayReadAutomationJob,

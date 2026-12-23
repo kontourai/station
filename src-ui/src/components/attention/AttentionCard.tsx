@@ -470,6 +470,7 @@ function AttentionAction({
     case 'pull-request-feedback':
       return <PullRequestFeedbackActions item={item} />;
     case 'follow-up-due':
+    case 'task-waiting':
       return <OpenSessionLink href={item.openHref} label="Open" />;
   }
 }
