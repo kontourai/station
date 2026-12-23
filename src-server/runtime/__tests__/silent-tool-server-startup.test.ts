@@ -174,6 +174,25 @@ describe('a silent tool server and the running Station', {
       { timeout: 10_000 },
     );
 
+    // Nobody allowed either tool in advance, so with nobody there to ask, the
+    // late one is refused exactly as the other is.
+    const decide = (toolName: string) =>
+      inside.agentHooksMap.get('helper').beforeToolCall(
+        { toolName, toolCallId: toolName, toolArgs: {} },
+        {
+          agentSlug: 'helper',
+          conversationId: 'approval-check',
+          userId: 'fixture',
+          traceId: 'fixture',
+        },
+      );
+    const refused = await decide('healthy_echo');
+    expect(refused).toMatchObject({ reason: expect.any(String) });
+    expect(await decide('slow_late')).toEqual({
+      ...refused,
+      reason: refused.reason.replaceAll('healthy_echo', 'slow_late'),
+    });
+
     // The turn already running on the earlier Agent carries on.
     expect(context.getAgentConfigurationRevision()).toBe(revision);
     expect(context.activeAgents.get('helper')).not.toBe(agent);
