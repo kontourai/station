@@ -1,0 +1,7 @@
+{
+  "revision": "72875f6cb9464f21199e0195f718d9958c4e3ffe",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Re-read the short-dock and touch-target passages after the attachment-only field padding was rewritten as a sibling selector. The rendered layout measured the same at every dock height; no rule described here changed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}
