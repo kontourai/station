@@ -1,0 +1,9 @@
+{
+  "revision": "c53cff788fe15bcb489a187a3aa7a52d14db28d6",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The waiting queue's sentence is now two short ones and its placement uses a shared slot helper. The page describes the line, its buttons and where it appears, and quotes none of the changed words, so it stands.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/QueuedMessages.tsx"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The switching spec changes one expected sentence. The journeys, their time bound, the producers and the observations are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","tests/daily-driver-switching.spec.ts"]}
+  ]
+}
