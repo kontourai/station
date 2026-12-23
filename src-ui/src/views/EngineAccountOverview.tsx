@@ -18,11 +18,11 @@ import {
   useProviderAllowanceMutation,
 } from '@kontourai/station-sdk/engine-accounts';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Select } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AccountWindows } from '../components/AccountWindows';
 import { Button } from '../components/Button';
+import { ChoiceMenu } from '../components/ChoiceMenu';
 import { DisclosureToggle } from '../components/DisclosureToggle';
 import { providerSignInLink } from '../components/engine-sign-in/sign-in-links';
 import { InlineLink } from '../components/InlineLink';
@@ -37,6 +37,7 @@ import {
   useRetainedReadFailure,
 } from '../components/state';
 import { WarningNote } from '../components/state/WarningNote';
+import { Toggle } from '../components/Toggle';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusReconciliation';
 import { useCoarseNow } from '../hooks/useCoarseNow';
@@ -374,36 +375,30 @@ function AccountCard({
           ))}
         {allowance && (
           <div className="engine-account-card__allowance">
-            <label>
-              <input
-                type="checkbox"
-                role="switch"
-                aria-checked={allowance.enabled}
-                checked={allowance.enabled}
-                disabled={
-                  !canChangeProviderAllowance ||
-                  providerAllowanceMutation.isPending
-                }
-                aria-describedby={allowanceNoticeId}
-                onChange={(event) => {
-                  providerAllowanceMutation.mutate(
-                    {
-                      accountKey: allowance.accountKey,
-                      noticeRevision: event.target.checked
-                        ? allowance.noticeRevision
-                        : null,
+            <Toggle
+              checked={allowance.enabled}
+              disabled={
+                !canChangeProviderAllowance ||
+                providerAllowanceMutation.isPending
+              }
+              describedBy={allowanceNoticeId}
+              onChange={(enabled) => {
+                providerAllowanceMutation.mutate(
+                  {
+                    accountKey: allowance.accountKey,
+                    noticeRevision: enabled ? allowance.noticeRevision : null,
+                  },
+                  {
+                    onSuccess: () => {
+                      void accounts.refetch();
+                      if (engineOn) void usage.refetch();
                     },
-                    {
-                      onSuccess: () => {
-                        void accounts.refetch();
-                        if (engineOn) void usage.refetch();
-                      },
-                    },
-                  );
-                }}
-              />
+                  },
+                );
+              }}
+            >
               Show allowance from {allowance.provider}
-            </label>
+            </Toggle>
             <p id={allowanceNoticeId}>{allowance.notice}</p>
             {providerAllowanceMutation.isError && (
               <p role="alert">
@@ -590,7 +585,6 @@ function ActivitySection({
   const [days, setDays] = useState<7 | 30>(7);
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyId = useId();
-  const scopeId = useId();
   const now = useCoarseNow(undefined, {
     intervalMs: 60_000,
     enabled: canManage,
@@ -636,23 +630,16 @@ function ActivitySection({
       }
     >
       <div className="engine-account-overview">
-        <div>
-          <label className="editor-label" htmlFor={scopeId}>
-            Activity for
-          </label>
-          <Select
-            id={scopeId}
-            value={activityScope}
-            onChange={(event) =>
-              setActivityScope(
-                event.target.value === 'engine' ? 'engine' : 'account',
-              )
-            }
-          >
-            <option value="account">Selected account</option>
-            <option value="engine">All engine accounts</option>
-          </Select>
-        </div>
+        <ChoiceMenu<'account' | 'engine'>
+          label="Activity for"
+          showLabel
+          value={activityScope}
+          onChange={setActivityScope}
+          options={[
+            { id: 'account', label: 'Selected account' },
+            { id: 'engine', label: 'All engine accounts' },
+          ]}
+        />
         <small>
           {activityScope === 'engine'
             ? 'This Station · this engine · all accounts'
@@ -1129,20 +1116,14 @@ function AllowanceHistory({
   }));
   return (
     <div className="engine-account-overview__history">
-      {windows.size > 0 && (
-        <label>
-          Limit
-          <select
-            value={id}
-            onChange={(event) => setSelected(event.target.value)}
-          >
-            {[...labels].map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+      {id !== undefined && (
+        <ChoiceMenu
+          label="Limit"
+          showLabel
+          value={id}
+          onChange={setSelected}
+          options={[...labels].map(([id, label]) => ({ id, label }))}
+        />
       )}
       {history.status === 'unavailable' ? (
         <p role="status">
@@ -1415,19 +1396,13 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
           ))}
       </fieldset>
       {costAvailable && currencies.length > 1 && (
-        <label>
-          Currency
-          <select
-            value={chartCurrency}
-            onChange={(event) => setCurrency(event.target.value)}
-          >
-            {currencies.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ChoiceMenu
+          label="Currency"
+          showLabel
+          value={chartCurrency}
+          onChange={setCurrency}
+          options={currencies.map((id) => ({ id, label: id }))}
+        />
       )}
       {costAvailable && !chartCosts.length && (
         <small>No {costSource} cost observations in this period.</small>
