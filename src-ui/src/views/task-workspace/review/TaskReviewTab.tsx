@@ -154,7 +154,11 @@ function ThreadDetails({
     );
   return (
     <ReviewThreadCard
-      thread={{ ...detail.data.thread, deliveryStatus: summary.deliveryStatus }}
+      thread={{
+        ...detail.data.thread,
+        deliveryStatus: summary.deliveryStatus,
+        leadTurn: summary.leadTurn,
+      }}
       {...actions}
     />
   );
@@ -593,6 +597,7 @@ export function TaskReviewTab({
   const actions: ReviewThreadActions = {
     draftScope,
     resolveAuthor,
+    lead: review.data?.lead,
     onReply: async (threadId, body) => {
       await mutate(`reply:${threadId}`, body, (operationId) =>
         reply.mutateAsync({
