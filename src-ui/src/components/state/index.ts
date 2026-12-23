@@ -9,6 +9,8 @@
 //   `Empty` with a fixed error affordance (icon + retry `action` slot). It is
 //   OWNED by `@kontourai/station-sdk` (published component set, archive#4201)
 //   and re-exported here; shell code keeps importing it from this barrel.
+// - `AttachedNotice` — a message that appears on one field, row or box after an
+//   action or event, without moving anything around it.
 // - `Skeleton`/`SkeletonList`/`SkeletonBlock` — re-exported from the existing
 //   `../Skeleton` module (itself already a thin Console Kit `Skeleton`
 //   wrapper) so loading state lives under the same barrel. `SkeletonList` is
@@ -37,9 +39,14 @@ export {
   type SkeletonListProps,
   type SkeletonProps,
 } from '../Skeleton';
+export {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from './AttachedNotice';
 export { Empty, type EmptyProps } from './Empty';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { FilteredEmpty } from './FilteredEmpty';
+export { LastingState } from './LastingState';
 export { HeldReadNote, ReadFailure } from './ReadFailure';
 export {
   readFailureRetryable,

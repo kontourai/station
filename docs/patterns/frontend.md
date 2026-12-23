@@ -254,6 +254,16 @@ with its feature. A new rule should have real consumers and one style owner.
   put it between blocks as body text. Compare positions before and after: a
   screen that shifts when a message arrives is not done. Permanent help, hints
   and empty states are not messages.
+  [`AttachedNotice`](../../src-ui/src/components/state/AttachedNotice.tsx) shows
+  it on a field, row or box: it takes over a line that is always there, or lies
+  over an edge where there is none. The result of a write beside its button is
+  `WriteOutcome`. A toast is for a message whose place is gone or elsewhere,
+  never a second copy. `npm run lint:component-style` refuses a new message
+  outside these pieces; a state that is there when the page opens goes inside
+  `LastingState`. The check reads structure and names, so it misses a text
+  chosen inside one permanent element.
+  [`expectNothingMoves`](../../tests/helpers/no-movement.ts) proves in a browser
+  test that a screen holds still, whatever the message is made of.
 - **Show what changes.** Use previews for spacing, proportions and appearance.
   For a short list, show the value and an icon on a choice trigger. Use a
   labelled switch for an immediate setting. Reserve the shared `Checkbox`

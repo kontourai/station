@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript-api';
+import { appearingMessage } from './lib/appearing-message.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { packageDialogRole } from './lib/literal-dialog-ratchet.mjs';
 import { reportLiteralStyles } from './lib/literal-style-advisory.mjs';
@@ -80,6 +81,10 @@ const REMEDIES = Object.freeze({
     'the kit Select renders a native select. Use a shared choice menu, visual options or a searchable picker.',
   'alert-with-action':
     'use ErrorState with an action (variant="compact" inline). If the action is not a recovery (dismiss, conflict choice, navigation), baseline it with a reason in the PR.',
+  'loose-message':
+    'a message that appears after an action or event uses AttachedNotice on its control, WriteOutcome beside its button, or a toast. If it is there when the page opens and stays, put it inside <LastingState>.',
+  'inserted-notice':
+    'this block pushes the page when it appears. Use AttachedNotice on its control, or let it replace the content that failed (a list or its error). If it is there when the page opens and stays, put it inside <LastingState>.',
   'literal-alert': 'use ErrorState for errors or ReadFailure for failed reads.',
 });
 
@@ -752,6 +757,8 @@ export function inspectComponentStyle(file, source) {
   function visit(node, alert = undefined) {
     const write = countAlerts && alertRoleWrite(node);
     if (write) findings.push({ kind: 'literal-alert', key: write });
+    const message = appearingMessage(node, file);
+    if (message) findings.push(message);
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       if (countAlerts && hasAlertRole(node))
         findings.push({
@@ -1001,20 +1008,28 @@ if (invokedDirectly(import.meta.url)) {
     );
   }
   console.log(`Component/style hygiene: ${added.length} new finding(s).`);
-  const countAlerts = (files) =>
+  const countKind = (files, kinds) =>
     Object.values(files).reduce(
       (total, counts) =>
         total +
         Object.entries(counts).reduce(
           (count, [key, value]) =>
-            key.startsWith('literal-alert:') ? count + value : count,
+            kinds.includes(key.split(':', 1)[0]) ? count + value : count,
           0,
         ),
       0,
     );
-  console.log(
-    `Literal alerts outside state owners: ${countAlerts(current)} (baseline ${countAlerts(baseline.files)}).`,
-  );
+  for (const [label, ...kinds] of [
+    ['Literal alerts outside state owners', 'literal-alert'],
+    [
+      'Appearing messages outside shared pieces',
+      'loose-message',
+      'inserted-notice',
+    ],
+  ])
+    console.log(
+      `${label}: ${countKind(current, kinds)} (baseline ${countKind(baseline.files, kinds)}).`,
+    );
   if (added.length) process.exitCode = 1;
   try {
     reportLiteralStyles();

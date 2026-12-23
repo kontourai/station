@@ -1731,6 +1731,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/appearing-messages.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A message that appears after an action moves nothing outside its control, at 1440px and 390px: a setting that is refused, a form that is refused and a chat message over the limit. The Station and screens are real and only the refused writes are answered by the test. Screens that still push their page are asserted to do so, so fixing one turns its case red until it is held to the rule.',
+    exceptions: [],
+  },
+  {
     path: 'tests/server-older-banner.spec.ts',
     bucket: 'product',
     surface: 'Shell',
