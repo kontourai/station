@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
@@ -339,6 +340,30 @@ test('a dropped connection shows reconnecting and an explicit reconnect starts a
   expect(store.attach.mock.calls[1]).toEqual([target, terminalId]);
   // Reattaching never replays typed input.
   expect(FakeSession.instances[1]!.write).not.toHaveBeenCalled();
+});
+
+test('a refused connection says what is wrong in the shared error state, with the way to try again', async () => {
+  renderTerminal();
+  const { session } = await connectTerminal();
+  act(() =>
+    session.emit({
+      state: 'failed',
+      error: new TerminalSessionError('raw-egress-unavailable'),
+    }),
+  );
+  const failure = screen.getByRole('alert');
+  // The shared error state: a title, the reason, one action.
+  expect(failure.closest('.coding-terminal-connection')).not.toBeNull();
+  expect(within(failure).getByText('Terminal unavailable')).toBeTruthy();
+  expect(
+    within(failure).getByText(
+      'Terminals need a direct Station connection. Select a direct connection and try again.',
+    ),
+  ).toBeTruthy();
+  fireEvent.click(
+    within(failure).getByRole('button', { name: 'Reconnect terminal' }),
+  );
+  await waitFor(() => expect(store.attach).toHaveBeenCalledTimes(2));
 });
 
 test('a missing PTY backend swaps to the command executor with the server reason', async () => {
