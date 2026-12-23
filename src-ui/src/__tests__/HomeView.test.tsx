@@ -141,6 +141,17 @@ async function renderHomeView(
   return rendered;
 }
 
+/** Another computer set up over SSH, and not connected. */
+const BUILD_BOX = {
+  profile: {
+    environmentId: 'build-box',
+    name: 'Build box',
+    hostAlias: 'build-box',
+    remoteProjectPath: '/srv/work',
+  },
+  state: { status: 'disconnected' },
+};
+
 const fixtures = vi.hoisted(() => ({
   setupError: null as unknown,
   refreshSetup: vi.fn(async () => undefined),
@@ -2355,14 +2366,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     async (hasLocalWork) => {
       fixtures.projects = [];
       fixtures.continueDecoy = hasLocalWork;
-      fixtures.sshEnvironments = [
-        {
-          id: 'build-box',
-          name: 'Build box',
-          host: 'build-box',
-          status: 'disconnected',
-        },
-      ];
+      fixtures.sshEnvironments = [BUILD_BOX];
       if (hasLocalWork) fixtures.sessions = [REMOTE_SESSION];
       fixtures.remoteSessionsError = new StationHttpError(403, undefined, {
         code: 'insufficient_scope',
@@ -2438,14 +2442,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
       ).toBeNull();
       unmount();
 
-      fixtures.sshEnvironments = [
-        {
-          id: 'build-box',
-          name: 'Build box',
-          host: 'build-box',
-          status: 'disconnected',
-        },
-      ];
+      fixtures.sshEnvironments = [BUILD_BOX];
       fixtures.remoteSessionsError = new StationHttpError(403, undefined, {
         code: 'insufficient_scope',
       });

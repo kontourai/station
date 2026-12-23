@@ -45,21 +45,27 @@ export function LazyNotificationContainer() {
       pending={null}
       componentProps={{ openRequest }}
       unavailable={(onRetry) => (
-        <NotificationsUnavailable key={openRequest} onRetry={onRetry} />
+        <NotificationsUnavailable request={openRequest} onRetry={onRetry} />
       )}
     />
   );
 }
 
-/** Closed until the next ask for the queue, which brings a new `key`. */
-function NotificationsUnavailable({ onRetry }: { onRetry: () => void }) {
-  const [closed, setClosed] = useState(false);
+/** Close lasts until the next ask for the queue. */
+function NotificationsUnavailable({
+  request,
+  onRetry,
+}: {
+  request: number;
+  onRetry: () => void;
+}) {
+  const [closedAt, setClosedAt] = useState<number>();
   const own = useOwnFailure(true);
-  if (closed || !own) return null;
+  if (closedAt === request || !own) return null;
   return (
     <LazyBoundaryError
       onRetry={onRetry}
-      onClose={() => setClosed(true)}
+      onClose={() => setClosedAt(request)}
       surface={{ id: 'notifications', label: 'notifications' }}
     />
   );
