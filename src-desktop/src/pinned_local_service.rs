@@ -1009,22 +1009,23 @@ mod tests {
             .map(|response| response.status().as_u16())
     }
 
-    /// Another program on the address this Station last used, then the
+    /// Another program on the address a crashed Station left behind, then the
     /// restart the message asks for, against a real Station.
     #[test]
     fn a_taken_address_is_named_and_a_restart_moves_the_station_off_it() {
         let home = station_home();
         let station = Station::start(home.path());
         let before = pinned_host::resolve(home.path(), None).unwrap().tls_port;
-        station.stop();
+        // Killed, not stopped: a Station that shuts down removes its address.
+        drop(station);
 
         let listener = std::net::TcpListener::bind(("127.0.0.1", before))
             .expect("the Station released its address");
         std::thread::spawn(move || {
             for mut socket in listener.incoming().flatten() {
-                let mut hello = [0u8; 512];
-                let _ = socket.read(&mut hello);
                 let _ = socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+                // Closing with the hello unread would reset the connection.
+                let _ = std::io::copy(&mut socket, &mut std::io::sink());
             }
         });
 
