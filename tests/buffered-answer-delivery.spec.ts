@@ -227,14 +227,21 @@ test.describe('buffered answer delivery (#585)', () => {
     await settleBrowserFrames(page);
     await expect(transcript).not.toContainText('Visible at approval boundary.');
     await page.setViewportSize({ width: 1280, height: 720 });
-    // Back on a wide screen the Coding layout's centre takes Chat and the
-    // phone's dock unmounts (#928 coding stack): let that settle, or
-    // `openChatRegion` reads the dock that is about to vanish.
-    await expect(page.locator('#chat-workspace-pane')).toBeVisible();
-    await expect(page.locator('#chat-dock')).toHaveCount(0);
-    await openChatRegion(page);
-    await expect(transcript).toBeVisible();
-
+    // The saved Coding link opens Chat in the Project dock, which stays the
+    // only Chat across the resize. Its desktop header has settled once Hide
+    // Chat replaces the phone's Collapse chat.
+    const dock = page.getByRole('region', { name: 'Dock', exact: true });
+    await expect(
+      dock.getByRole('button', { name: 'Hide Chat', exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('#chat-workspace-pane')).toHaveCount(0);
+    const dockTranscript = dock.getByRole('log', {
+      name: 'Conversation transcript',
+      exact: true,
+    });
+    await expect(dockTranscript).toBeVisible();
+    // The revealed prefix proves this is the same answer, still held after it.
+    await expect(dockTranscript).toContainText('Visible at tool boundary.');
     await expect(transcript).not.toContainText('Visible at approval boundary.');
     await emit(page, 'request.opened', {
       requestId: 'approval-1',

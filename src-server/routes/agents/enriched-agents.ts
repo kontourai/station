@@ -203,6 +203,8 @@ export interface EnrichedAgentDeps {
   resolveAvailability?: (
     spec: AgentSpec,
   ) => ManagedAvailabilityDiagnosis | null;
+  /** #6397: why a suspended or unmaintained Agent takes no work. */
+  holdReason?: (slug: string) => string | undefined;
   /** Why a repeatedly-failed activation was abandoned, per slug. */
   getActivationFailure?: (
     slug: string,
@@ -735,6 +737,14 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     ) {
       return payload;
     }
+    const held = deps.holdReason?.(metadata.slug);
+    if (held)
+      return {
+        ...payload,
+        available: false,
+        unavailableReason: held,
+        unavailableFix: { kind: 'agent-configuration' },
+      };
     if (sessionAgentUnavailableReason) {
       // The missing-authored-Agent refusal is independent of connection
       // health, but its repair is not: a ready engine can be materialized,

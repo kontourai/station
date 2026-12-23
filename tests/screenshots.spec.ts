@@ -46,7 +46,6 @@ import { DIALOG_HISTORY_KEY } from '../src-ui/src/components/dialog-history';
 import { OPEN_CONNECTIONS_MODAL_EVENT } from '../src-ui/src/lib/connectionModalEvents';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { assertGalleryScreenSourcesCover } from './gallery-screen-sources.mjs';
-import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import {
   openDesktopChatInventory,
   phoneChatInventoryControls,
@@ -85,6 +84,7 @@ import {
   createDocumentTracker,
   observeGalleryRequests,
 } from './helpers/gallery-document-tracker';
+import { createAuthenticatedE2ERequest } from './helpers/gallery-request';
 import {
   captureScreens,
   failedScreenFields,
@@ -1768,6 +1768,60 @@ function projectDetailFixture(
     });
 }
 
+/**
+ * `GET /api/projects/:slug/layouts` fixture for a project with no stored
+ * layouts (`layoutCount: 0` above counts stored ones). The route still lists
+ * the built-in Tasks view for it, so an empty list is not one of its answers.
+ */
+function projectLayoutsFixture(
+  project: GalleryProjectFixture,
+): (route: Route) => Promise<void> {
+  const { slug, name, type, icon, description } = BUILTIN_TASKS_LAYOUT;
+  return (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      json: {
+        success: true,
+        data: [
+          {
+            id: `p-${project.slug}:${slug}`,
+            projectSlug: project.slug,
+            slug,
+            name,
+            type,
+            icon,
+            description,
+            origin: 'builtin',
+            presentation: 'tabs',
+          },
+        ],
+      },
+    });
+  };
+}
+
+/**
+ * Home offers "Last project" only once it has resolved the first project from
+ * that project's layouts, so the card proves the workspace loaded: a loading,
+ * failed or empty Home has none. A phone's full-screen dock hides Home but
+ * keeps it mounted, so only a wider screen can show the card.
+ */
+async function expectGalleryHomeResolved(
+  page: Page,
+  project: GalleryProjectFixture,
+): Promise<void> {
+  const lastProject = page
+    .locator('#station-main .home-view__action')
+    .filter({ hasText: 'Last project' })
+    .filter({ hasText: project.name });
+  if ((page.viewportSize()?.width ?? 0) > 600)
+    await expect(lastProject).toBeVisible();
+  else await expect(lastProject).toBeAttached();
+  // Absent from the document, not only covered by a dialog or the dock.
+  await expect(page.getByText("Couldn't load your workspace")).toHaveCount(0);
+}
+
 /** Keep the selected Project fixture available through both captures. */
 function overlayDockProjectMismatchHooks(
   resyncOnly = false,
@@ -2006,7 +2060,7 @@ async function chooseGalleryNewChatProject(
   ).toBeVisible();
 }
 
-/** Keep selected Project list/detail fixtures alive until the capture finishes. */
+/** Keep selected Project list/detail/layouts fixtures alive until the capture finishes. */
 function withGalleryProjectsList(
   projects: GalleryProjectFixture[],
   assertions: (page: Page) => Promise<void>,
@@ -2106,10 +2160,19 @@ function withGalleryProjectsList(
             `**/api/projects/${project.slug}`,
             projectDetailFixture(project),
           ),
+          await withRoute(
+            page,
+            `**/api/projects/${project.slug}/layouts`,
+            projectLayoutsFixture(project),
+          ),
         );
       }
     },
-    afterGoto: assertions,
+    afterGoto: async (page) => {
+      await assertions(page);
+      // After the scene's own steps: this is the state being photographed.
+      if (projects[0]) await expectGalleryHomeResolved(page, projects[0]);
+    },
     cleanup: async () => {
       for (const cleanup of cleanups) await cleanup();
       cleanups = [];
@@ -2159,6 +2222,19 @@ interface Screen {
    * `assertNoLoadingSkeleton` wait below.
    */
   expectSkeleton?: boolean;
+}
+
+/**
+ * Put a screen in its theme before its interactions, so their checks run in
+ * that theme. Pair with `expectedTheme`, which fails the capture if the app
+ * reapplied the saved appearance before the photo.
+ */
+async function applyScreenTheme(page: Page, theme: 'dark' | 'light') {
+  await page.evaluate(
+    (mode) => document.documentElement.setAttribute('data-theme', mode),
+    theme,
+  );
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
 async function assertSharingRowRhythm(surface: Locator) {
@@ -2497,7 +2573,7 @@ function telemetryConsentScreens(): Screen[] {
               ).toBeVisible();
             if (endpoint)
               await expect(
-                card.getByText('Also shared with: counts.example.test'),
+                card.getByText('Additional destination: counts.example.test'),
               ).toBeVisible();
             if (mode === 'dialog-detailed') {
               await card
@@ -2809,6 +2885,7 @@ function inventoryDrilldownScreens(): Screen[] {
           title: `Chat inventory drill-down — ${state}, ${theme} (${device})`,
           path: `/?dock=open&chat=${INVENTORY_CONVERSATION}`,
           viewport,
+          expectedTheme: theme,
           beforeGoto: async (page) => {
             await clearDockGalleryStorage(page);
             // The live server's event stream does not know this fixture
@@ -2897,10 +2974,7 @@ function inventoryDrilldownScreens(): Screen[] {
             );
           },
           afterGoto: async (page) => {
-            if (theme === 'light')
-              await page.evaluate(() =>
-                document.documentElement.setAttribute('data-theme', 'light'),
-              );
+            await applyScreenTheme(page, theme);
             // The chat behind the reader has read its transcript from the
             // fixture window, so its status is settled and the same every run.
             await expect(
@@ -2993,6 +3067,7 @@ function stationSwitcherScreens(): Screen[] {
       title: `Station menu, ${theme} (${device})`,
       path: '/?gallery=station-switcher',
       viewport,
+      expectedTheme: theme,
       beforeGoto: async (page) => {
         const answer = (route: Route) =>
           new URL(route.request().url()).pathname ===
@@ -3053,10 +3128,7 @@ function stationSwitcherScreens(): Screen[] {
         );
       },
       afterGoto: async (page) => {
-        if (theme === 'light')
-          await page.evaluate(() =>
-            document.documentElement.setAttribute('data-theme', 'light'),
-          );
+        await applyScreenTheme(page, theme);
         await page.getByTestId('app-toolbar-connection').click();
         const menu = page.getByRole('menu', { name: 'Choose Station' });
         await expect(
@@ -7820,7 +7892,7 @@ function personMentionScreens(): Screen[] {
           path: `/projects/gallery-onboarding?section=room&message=${id}`,
         },
         interrupt: 'default',
-        ...(read ? { readAt: createdAt, readBy: 'web:gallery' } : {}),
+        ...(read ? { readAt: createdAt, readBy: 'local:gallery' } : {}),
       },
     },
     createdAt,
@@ -7869,6 +7941,11 @@ function personMentionScreens(): Screen[] {
               name: /Priya Natarajan mentioned you in #general\s*, unread/,
             }),
           ).toBeVisible();
+          const read = section.getByRole('button', {
+            name: /^Jonas Berg mentioned you in #design/,
+          });
+          await expect(read).toBeVisible();
+          await expect(read).not.toHaveAccessibleName(/unread/);
           if (viewport.width === MOBILE.width)
             await expectTouchTarget(
               section.getByRole('button').first(),

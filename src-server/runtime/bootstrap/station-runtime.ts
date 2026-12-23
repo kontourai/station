@@ -17,6 +17,7 @@ import { OpenCodeSessionSource } from '../../providers/sessions/opencode-session
 import { createConversationMessageReader } from '../../routes/chat/conversation-message-reader.js';
 import { agentTerminalsFor } from '../../services/acp/acp-session-terminals.js';
 import { engineSignIn } from '../../services/acp/engine-sign-in.js';
+import { AgentStewardshipStore } from '../../services/agents/agent-stewardship-store.js';
 import type { ChatAppCore } from '../../services/chat-apps/chat-app-core.js';
 import type { HostConfiguredChatChannelAdapter } from '../../services/chat-apps/chat-channel-adapter-registry.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
@@ -1955,6 +1956,7 @@ export class StationRuntime {
           invocation.sessionId ?? invocation.conversationId ?? '',
         ) === true,
       projectToolPolicy: () => {
+        this.assertAgentMayWork(input.agent!.slug);
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
@@ -4511,6 +4513,16 @@ export class StationRuntime {
     }
   }
 
+  /**
+   * #6397: throws while the Agent is held. Read for each start and tool call,
+   * as the tool policy beside it is.
+   */
+  private assertAgentMayWork(slug: string): void {
+    new AgentStewardshipStore(
+      this.configLoader.getProjectHomeDir(),
+    ).assertMayWork(slug);
+  }
+
   private assertAgentConfigurationRevisions(
     expected: {
       provider: number;
@@ -5357,6 +5369,7 @@ export class StationRuntime {
           storageAdapter: this.storageAdapter,
           repositoryAcquisitions: this.repositoryAcquisitions,
           validateProjectTools: async (slug, spec, input) => {
+            this.assertAgentMayWork(slug);
             const policy = new ToolLibraryService(
               this.configLoader.getProjectHomeDir(),
             );
@@ -6784,6 +6797,9 @@ export class StationRuntime {
         invocation?: import('../types.js').InvocationContext,
         additions: readonly string[] = [],
       ) => {
+        // Only a call made during a turn. This also runs while Station builds
+        // its agents, and a held Agent must still load so it can be resumed.
+        if (invocation) this.assertAgentMayWork(slug);
         const foreground = currentNativeForegroundRelay()?.project;
         const sessionProject = invocation?.sessionId
           ? this.orchestrationEventStore.readConversationProjectSlug(

@@ -1,0 +1,7 @@
+{
+  "revision": "1b9597ff930d40bbffe0753fdba795f95494bd2f",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the pull request list and return path, the legacy Review pane and the preview tabs, the Checks disclosure and earlier output, then traced refused and uncertain writes to their different recovery controls. Documented the refresh required after refusal and retained drafts. The focused review suites and local Chromium fixtures cover a changed revision, explicit refresh without duplicate submission, and the next confirmation. Live provider actions and guide generation were outside this check.","inputs":["docs/user/pull-request-guides.md","src-ui/src/components/coding-layout/PullRequestChecks.tsx","src-ui/src/components/coding-layout/PullRequestReviewPanel.tsx","src-ui/src/components/coding-layout/PullRequestsPanel.tsx","tests/conversation-pull-request-links.spec.ts","tests/pull-request-review.spec.ts"]}
+  ]
+}

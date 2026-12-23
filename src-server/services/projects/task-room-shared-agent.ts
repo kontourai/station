@@ -169,7 +169,10 @@ export async function inspectSharedAgentConfiguration(
 // a reservation, readiness response, or a member-visible capability.
 export async function resolveSharedAgentConfiguration(
   sources: {
-    agents: Pick<AgentService, 'findAgent' | 'isPluginOwnedAgent'>;
+    agents: Pick<
+      AgentService,
+      'findAgent' | 'isPluginOwnedAgent' | 'assertMayWork'
+    >;
     providers: Pick<IStorageAdapter, 'listProviderConnections'>;
     generations: Pick<SharedComputeGenerations, 'capture' | 'current'>;
   },
@@ -183,6 +186,8 @@ export async function resolveSharedAgentConfiguration(
     const slug = agentId(selection.agentId);
     if (isStationAgentIdentity(slug) || sources.agents.isPluginOwnedAgent(slug))
       return;
+    // A held Agent offers no shared answers. The throw reads as unavailable.
+    sources.agents.assertMayWork(slug);
     const spec = await sources.agents.findAgent(slug);
     const member = currentMember();
     if (

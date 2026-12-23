@@ -256,18 +256,12 @@ export {
 export {
   applyProjectLayout,
   bindProjectResource,
-  closeProjectTerminal,
-  closeProjectTerminalSession,
   getProjectChatDefaults,
   getProjectCheckoutFreshness,
   getProjectResolution,
   getProjectView,
   listProjectRunLocations,
-  listProjectTerminalScripts,
   listProjectViews,
-  openOrAdoptProjectShell,
-  type ProjectTerminalScript,
-  runProjectTerminalScript,
 } from './client/projects';
 export {
   getReviewReceipt,
@@ -303,8 +297,14 @@ export {
 } from './client/task-outputs';
 export {
   approveTerminalRun,
+  closeProjectTerminal,
+  closeProjectTerminalSession,
   declineTerminalRun,
   listConversationTerminalRuns,
+  listProjectTerminalScripts,
+  openOrAdoptProjectShell,
+  type ProjectTerminalScript,
+  runProjectTerminalScript,
   type TerminalRun,
   type TerminalRunState,
 } from './client/terminal-runs';

@@ -1,0 +1,27 @@
+{
+  "revision": "b3a610330061c0c63c8882a9da371b163253b979",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Traced Create library, Refresh and Retry to ProjectKnowledgeSources, and Browse to ProjectKnowledgeStores, which now renders only with a connected library. Checked the new index storage section against KnowledgeConnectionView: testing sends the saved connection ID, a save clears the earlier result and a refused save keeps the draft.","inputs":["docs/guides/knowledge.md","src-ui/src/views/KnowledgeConnectionView.tsx","src-ui/src/views/project-page/ProjectKnowledgeStores.tsx","src-ui/src/views/project-page/__tests__/ProjectKnowledgeStores.test.tsx","src-ui/src/views/project-settings/ProjectDocumentImport.tsx","src-ui/src/views/project-settings/ProjectKnowledgeSources.tsx"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked section ownership: Knowledge libraries now owns creation and registry recovery as well as registration, attachment and import. The import service, lease and recovery-pointer claims do not depend on the import panel's empty-state condition.","inputs":["docs/architecture/modules/knowledge.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Replaced the retired library error with Couldn't load knowledge libraries and its Retry libraries action. The Could not load records Retry remains in ProjectKnowledgeStores.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectKnowledgeStores.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked every citing document. The page is still one status page with no navigable list; only the storage form's test, save and draft states changed.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked every citing document. The page is still one status page with no navigable list; only the storage form's test, save and draft states changed.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked every citing document. Record browsing, authority scoping and Project identity matching are unchanged; library creation and registry errors moved to Knowledge libraries.","inputs":["src-ui/src/views/project-page/ProjectKnowledgeStores.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked every citing document. Record browsing, authority scoping and Project identity matching are unchanged; library creation and registry errors moved to Knowledge libraries.","inputs":["src-ui/src/views/project-page/ProjectKnowledgeStores.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked every citing document. The import section now stays silent with no library at all; selection, receipts, recovery and permission claims are unchanged.","inputs":["src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked every citing document. The import section now stays silent with no library at all; selection, receipts, recovery and permission claims are unchanged.","inputs":["src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked every citing document. The guide's edits cover the Create library location, Retry libraries and the saved vector store form; storage, indexing and rollout claims elsewhere are unaffected.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Checked every citing document. The guide's edits cover the Create library location, Retry libraries and the saved vector store form; storage, indexing and rollout claims elsewhere are unaffected.","inputs":["docs/guides/knowledge.md"]}
+  ]
+}

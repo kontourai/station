@@ -1,0 +1,11 @@
+{
+  "revision": "5b50ac907c11dc385175ca6a87a4c384a410152f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the mutation runner claims in the verification module (clean baseline, owned processes, exact restoration, named caught failure) and found no other statement about this script in the module map or development guide. Only the telemetry-decline-pending-full case changed: it now injects into the live UsageSharingPrompt save path and names the current decline test. Baseline green, named failure caught, restored green.","inputs":["scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Checked the mutation runner claims in the verification module (clean baseline, owned processes, exact restoration, named caught failure) and found no other statement about this script in the module map or development guide. Only the telemetry-decline-pending-full case changed: it now injects into the live UsageSharingPrompt save path and names the current decline test. Baseline green, named failure caught, restored green.","inputs":["scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the mutation runner claims in the verification module (clean baseline, owned processes, exact restoration, named caught failure) and found no other statement about this script in the module map or development guide. Only the telemetry-decline-pending-full case changed: it now injects into the live UsageSharingPrompt save path and names the current decline test. Baseline green, named failure caught, restored green.","inputs":["scripts/run-test-mutations.mjs"]}
+  ]
+}

@@ -1,25 +1,9 @@
-import { expect, type Page, test } from '@playwright/test';
-import { selectCodingPane } from './helpers/coding-stack';
+import { expect } from '@playwright/test';
 import { seedDeveloperPreview } from './helpers/developer-previews';
+import { test } from './helpers/fixture-audit';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
-
-// Seed Flow as not-configured, then open the code layout's Trust pane tab.
-async function seedFlowNotConfigured(page: Page) {
-  await page.route('**/api/projects/*/flow/definitions**', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        success: true,
-        data: { initialized: false, definitions: [] },
-      }),
-    }),
-  );
-}
-
-async function openTrustTab(page: Page) {
-  await selectCodingPane(page, 'Trust');
-}
+import { openProjectPane } from './helpers/project-pane';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const BUNDLES = [
   {
@@ -96,26 +80,10 @@ const REPORT_RESULT = {
   },
 };
 
-const NOT_CONFIGURED_READINESS = {
-  configured: false,
-  reason: 'no-veritas-dir',
-};
-
-test.describe('Surface trust panel in the coding layout', () => {
+test.describe('Surface trust panel in Project Files', () => {
   test.beforeEach(async ({ page }) => {
     await seedOrchestrationRoutes(page);
     await seedDeveloperPreview(page, 'experimentalTrustEnabled');
-    await seedFlowNotConfigured(page);
-    await page.route('**/api/projects/dev/readiness*', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: NOT_CONFIGURED_READINESS,
-        }),
-      }),
-    );
   });
 
   test('renders the trust report with claim summary, evidence drill-down, and gaps', async ({
@@ -136,8 +104,7 @@ test.describe('Surface trust panel in the coding layout', () => {
       }),
     );
 
-    await page.goto('/projects/dev/layouts/code');
-    await openTrustTab(page);
+    await openProjectPane(page, 'dev', 'Trust');
 
     const panel = page.getByRole('region', { name: 'Trust bundles' });
     await expect(panel).toBeVisible();
@@ -161,7 +128,21 @@ test.describe('Surface trust panel in the coding layout', () => {
 
     // Claims list with evidence drill-down.
     await expect(panel.getByText('survey.review-outcome')).toHaveCount(2);
-    await panel.getByRole('button', { name: 'Evidence' }).first().click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const evidence = panel.getByRole('button', {
+      name: 'Evidence for candidate-12',
+    });
+    for (const control of [
+      selector,
+      evidence,
+      panel.getByRole('button', { name: 'Hide' }),
+    ]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+    }
+    await evidence.press('Enter');
+    await expect(evidence).toBeFocused();
     await expect(
       panel.getByText('Reviewer accepted the proposed value'),
     ).toBeVisible();
@@ -171,6 +152,30 @@ test.describe('Surface trust panel in the coding layout', () => {
     await expect(
       panel.getByText('No corroborating evidence for the proposed value.'),
     ).toBeVisible();
+  });
+
+  test('a refused inventory read explains the denial and retries on request', async ({
+    page,
+  }) => {
+    let denied = true;
+    await page.route('**/api/projects/dev/trust-bundles', (route) =>
+      denied
+        ? route.fulfill({
+            status: 403,
+            json: { success: false, error: 'Access denied' },
+          })
+        : route.fulfill({ json: { success: true, data: [] } }),
+    );
+    await openProjectPane(page, 'dev', 'Trust');
+    const panel = page.getByRole('region', { name: 'Trust bundles' });
+    await panel.getByRole('button', { name: 'Show' }).click();
+    const refusal = panel.getByText('Station refused this device access.');
+    await expect(refusal).toBeVisible();
+    await expect(panel.getByText('No trust bundles yet')).toHaveCount(0);
+    denied = false;
+    await panel.getByRole('button', { name: 'Retry' }).click();
+    await expect(panel.getByText('No trust bundles yet')).toBeVisible();
+    await expect(refusal).toHaveCount(0);
   });
 
   test('shows the empty state when the project has no trust bundles', async ({
@@ -184,8 +189,7 @@ test.describe('Surface trust panel in the coding layout', () => {
       }),
     );
 
-    await page.goto('/projects/dev/layouts/code');
-    await openTrustTab(page);
+    await openProjectPane(page, 'dev', 'Trust');
 
     const panel = page.getByRole('region', { name: 'Trust bundles' });
     await panel.getByRole('button', { name: 'Show' }).click();
@@ -221,8 +225,7 @@ test.describe('Surface trust panel in the coding layout', () => {
       }),
     );
 
-    await page.goto('/projects/dev/layouts/code');
-    await openTrustTab(page);
+    await openProjectPane(page, 'dev', 'Trust');
 
     const panel = page.getByRole('region', { name: 'Trust bundles' });
     await panel.getByRole('button', { name: 'Show' }).click();

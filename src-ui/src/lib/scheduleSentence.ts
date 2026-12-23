@@ -1,14 +1,14 @@
 import type { SchedulerSchedule } from '@kontourai/station-contracts/scheduler';
 import { formatSchedule } from '../components/scheduler/scheduleValue';
 
-const WEEKDAYS = [
-  'Sundays',
-  'Mondays',
-  'Tuesdays',
-  'Wednesdays',
-  'Thursdays',
-  'Fridays',
-  'Saturdays',
+const DAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
 ];
 
 /** "8:00 AM" for an hour and minute of the wall clock, in the reader's locale. */
@@ -65,8 +65,8 @@ export function scheduleSentence(
             ? 'Weekdays'
             : dow === '0,6' || dow === '6,0'
               ? 'Weekends'
-              : /^[0-6]$/.test(dow ?? '')
-                ? WEEKDAYS[Number(dow)]
+              : /^[0-7]$/.test(dow ?? '')
+                ? `${DAYS[Number(dow) % 7]}s`
                 : null;
     if (days) return `${days} at ${time}${zoneSuffix(zone, readerZone)}`;
   }
@@ -98,15 +98,16 @@ function describeCron(cron: string, zoneLabel?: string): string | null {
   if (parts.some((p) => !/^[\d*,\-/]+$/.test(p))) return null;
   const [min, hour, dom, mon, dow] = parts;
 
-  const DAYS = [
-    'Sunday',
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-  ];
+  // Describe only rules we can state in full. Restricted day-of-month and
+  // weekday fields match either day, and steps reset at field boundaries.
+  if (
+    (dom !== '*' && dow !== '*') ||
+    (dow !== '*' && !/^[0-7](?:-[0-7])?(?:,[0-7](?:-[0-7])?)*$/.test(dow)) ||
+    (mon !== '*' && !/^\d+(?:,\d+)*$/.test(mon)) ||
+    (min === '*' && hour !== '*')
+  )
+    return null;
+
   const MONTHS = [
     '',
     'January',
@@ -140,9 +141,9 @@ function describeCron(cron: string, zoneLabel?: string): string | null {
       .map((v) => {
         if (v.includes('-')) {
           const [a, b] = v.split('-').map(Number);
-          return `${DAYS[a]} through ${DAYS[b]}`;
+          return `${DAYS[a % 7]} through ${DAYS[b % 7]}`;
         }
-        return DAYS[parseInt(v, 10)] || v;
+        return DAYS[Number(v) % 7];
       })
       .join(', ');
   };
@@ -156,37 +157,37 @@ function describeCron(cron: string, zoneLabel?: string): string | null {
           .map((v) => MONTHS[parseInt(v, 10)] || v)
           .join(', ')}`;
 
-  const parseStep = (field: string) => {
-    if (!field.includes('/')) return null;
-    const [, step] = field.split('/');
-    return { step: parseInt(step, 10) };
+  const uniformStep = (field: string, period: number) => {
+    const step = Number(/^\*\/(\d+)$/.exec(field)?.[1]);
+    return period % step === 0 ? step : null;
   };
 
   try {
-    const minStep = parseStep(min);
-    const hourStep = parseStep(hour);
+    const minStep = uniformStep(min, 60);
+    const hourStep = uniformStep(hour, 24);
 
     if (minStep && hour === '*' && dom === '*' && mon === '*' && dow === '*')
-      return `Every ${minStep.step} minutes`;
+      return minStep === 1 ? 'Every minute' : `Every ${minStep} minutes`;
 
-    if (minStep && hour.includes('-') && !hourStep) {
+    if (minStep && /^\d+-\d+$/.test(hour) && dom === '*' && mon === '*') {
       const [hStart, hEnd] = hour.split('-');
       const start = fmtTime(hStart, '0').replace(/:00\s/, ' ');
-      const end = fmtTime(hEnd, '0').replace(/:00\s/, ' ');
+      const end = fmtTime(hEnd, String(60 - minStep)).replace(/:00\s/, ' ');
       const dowStr = fmtDow(dow);
-      const base = `Every ${minStep.step} min, ${start}–${end}`;
+      const base = `Every ${minStep} min, ${start}–${end}`;
       return dowStr ? `${base}, ${dowStr}` : base;
     }
 
     if (
       hourStep &&
       /^\d+$/.test(min) &&
-      hour.startsWith('*/') &&
       dom === '*' &&
       mon === '*' &&
       dow === '*'
-    )
-      return `Every ${hourStep.step} hours at :${min.padStart(2, '0')}`;
+    ) {
+      const interval = hourStep === 1 ? 'hour' : `${hourStep} hours`;
+      return `Every ${interval} at :${min.padStart(2, '0')}`;
+    }
 
     if (
       hour.includes(',') &&
@@ -214,13 +215,11 @@ function describeCron(cron: string, zoneLabel?: string): string | null {
     if (!/^(?:\*|\d+)$/.test(hour) || !/^(?:\*|\d+)$/.test(min)) return null;
 
     const time =
-      hour !== '*' && min !== '*'
+      hour !== '*'
         ? fmtTime(hour, min)
-        : hour === '*' && min === '*'
+        : min === '*'
           ? 'every minute'
-          : hour === '*' && min !== '*'
-            ? `every hour at :${/^\d+$/.test(min) ? min.padStart(2, '0') : min}`
-            : `at minute ${min} of every hour`;
+          : `every hour at :${min.padStart(2, '0')}`;
     const dowStr = fmtDow(dow);
     const domStr = fmtDom(dom);
     const monStr = fmtMon(mon);

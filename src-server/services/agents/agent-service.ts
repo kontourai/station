@@ -56,6 +56,7 @@ import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { validator } from '../../domain/validator.js';
 import { isExternalEngineBoundAgent } from '../../runtime/agents/agent-engine-classification.js';
 import { agentOps } from '../../telemetry/metrics.js';
+import { AgentStewardshipStore } from './agent-stewardship-store.js';
 
 export interface AgentMetadata {
   slug: string;
@@ -299,6 +300,17 @@ export class AgentService {
       connectionId: EngineConnectionId,
     ) => Promise<{ available: boolean; reason?: string }>,
   ) {}
+
+  private stewardship(): AgentStewardshipStore | undefined {
+    return typeof this.configLoader.getProjectHomeDir === 'function'
+      ? new AgentStewardshipStore(this.configLoader.getProjectHomeDir())
+      : undefined;
+  }
+
+  /** #6397: throws while this Agent is suspended or needs a maintainer. */
+  assertMayWork(slug: string): void {
+    this.stewardship()?.assertMayWork(slug);
+  }
 
   /**
    * Names a command-backed engine connection the way its owner named it.
@@ -1004,6 +1016,7 @@ export class AgentService {
 
     beginMutation();
     await this.configLoader.deleteAgent(slug);
+    await this.stewardship()?.forget(slug);
     agentOps.add(1, { operation: 'delete', agent: slug });
     return { success: true };
   }

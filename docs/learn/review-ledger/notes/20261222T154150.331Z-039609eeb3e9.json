@@ -1,0 +1,27 @@
+{
+  "revision": "9f1ae7efb55ed0d96f65ce60366cd3345cf478db",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Index page: links and module purposes are unchanged. The cited changes are mutation case targets and two terminal ticket tests.","inputs":["docs/architecture/module-map.md","scripts/run-test-mutations.mjs","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked the mounted owner/access evidence link. runtime-routes-station-control-read-scope.test.ts adds two terminal ticket rows only. Knowledge tests are untouched.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Added that ordinary focused tests apply every registered mutation edit in memory and look up its named test. Checked against scripts/__tests__/test-mutations.test.ts, including a real moved landmark that failed by case name and passed when restored.","inputs":["docs/architecture/modules/verification-and-evidence.md","scripts/__tests__/test-mutations.test.ts","scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the operator-device and ticket admission claims against the new route tests: a member-bound and a delegated device are refused by the ticket route, the operator's own paired device is admitted.","inputs":["docs/design/terminal.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"No statement describes the mutation runner cases. Only case targets and comments changed.","inputs":["docs/guides/development.md","scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the citation. runtime-routes-station-control-read-scope.test.ts adds two terminal ticket rows only. Knowledge behavior is unchanged.","inputs":["docs/guides/knowledge.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Checked the mounted routes evidence row. runtime-routes-station-control-read-scope.test.ts adds two terminal ticket rows only. The listed Knowledge checks are untouched.","inputs":["docs/plans/memory-and-sources.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the terminal ticket contract (operator or own paired device, account-bound and personal tokens refused, 403 on refusal, eight unredeemed per identity) against the route, ticket code and new tests.","inputs":["docs/reference/api.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked that headless starts with an outstanding choice print how to confirm. The restored test shows it prints once per process with stdout logs off and not when an interface is attached.","inputs":["docs/reference/usage-telemetry.md","src-server/services/__tests__/telemetry-publishers.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the terminal socket section: own device rule, member and delegation refusal and admission before upgrade match authorizeTerminalRequest, isOperatorsOwnDevice and the new route tests.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Added that the catch tests apply every registered edit in memory and check the named test exists, and that a repaired case must still be run. Checked against scripts/__tests__/test-mutations.test.ts.","inputs":["docs/guides/testing.md"]}
+  ]
+}

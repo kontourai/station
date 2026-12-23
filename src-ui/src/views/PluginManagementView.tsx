@@ -393,10 +393,7 @@ export function PluginManagementView() {
         quickProjectName={quickProjectName}
         selectedProjects={selectedProjects}
         assigningLayout={assigningLayout}
-        onChangeSource={(value) => {
-          setInstallSourceAndReset(value);
-          setInstallMessage(null);
-        }}
+        onChangeSource={setInstallSourceAndReset}
         onBrowse={() => setShowFolderPicker(true)}
         onInstall={() => install()}
         onCloseInstall={closeInstallModal}
