@@ -619,6 +619,23 @@
   padding-bottom: max(var(--k-space-2), var(--safe-bottom, 0px));
 }
 
+/* The menu's own action under its list: Create project, Manage fleet. */
+.start-menu__panel > .start-menu__actions {
+  display: flex;
+  padding: var(--k-space-2) var(--start-menu-inset)
+    max(var(--k-space-2), var(--safe-bottom, 0px));
+  border-top: var(--k-border-thin) solid var(--k-line);
+}
+
+.start-menu__actions > button {
+  width: 100%;
+  min-height: 44px;
+}
+/* The filter's text shares the rows' edge. */
+.start-menu__list .new-chat-modal__dropdown-search {
+  padding-inline: var(--start-menu-inset);
+}
+
 .start-composer__box--file-drag {
   border-color: var(--k-focus);
   outline: 2px dashed var(--k-focus);

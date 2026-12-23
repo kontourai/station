@@ -1006,7 +1006,13 @@
 
     "packages/sdk/src/query-domains/coding-write-response.ts",
 
-    "packages/sdk/src/query-domains/gitStatus.ts"
+    "packages/sdk/src/query-domains/gitStatus.ts",
+
+    "packages/sdk/src/query-domains/plugin-home-role.ts",
+
+    "packages/sdk/src/query-domains/plugins.ts",
+
+    "packages/sdk/src/__tests__/analytics-refresh.test.tsx"
   ],
 
   "checks": [

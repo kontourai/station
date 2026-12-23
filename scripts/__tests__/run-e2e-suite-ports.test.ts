@@ -2159,12 +2159,14 @@ describe('suiteStationE2EEnv', () => {
       STATION_USAGE_TELEMETRY_KEY: '',
       OTEL_EXPORTER_OTLP_ENDPOINT: '',
       STATION_TELEMETRY_API_KEY: '',
+      STATION_E2E_SUPPRESS_NATIVE_ENGINE_ADOPTION: '1',
     });
   });
 
   test('does not weaken ordinary or existing first-run suite setup', () => {
     expect(suiteStationE2EEnv('first-run')).toEqual({
       STATION_E2E_FIRST_RUN: '1',
+      STATION_E2E_SUPPRESS_NATIVE_ENGINE_ADOPTION: '1',
     });
     expect(suiteStationE2EEnv('product')).toEqual({
       STATION_E2E_SYSTEM_STATUS_READY: '1',

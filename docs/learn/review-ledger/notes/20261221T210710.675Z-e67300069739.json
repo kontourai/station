@@ -1,0 +1,11 @@
+{
+  "revision": "810e327f4807eae0a881b421c78783899f2e34c1",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Traced the UX-07 Library keyboard path through the shared PathAutocomplete and dialog Escape handler. The new test requires a visible local suggestion, verifies its dismissal with focus on the input, then closes the dialog and checks focus on Install plugin. The coverage map and INT-03 handoff still distinguish plugin consent and placement from Workspace recovery. No new installation, permission or platform capability.","inputs":["tests/plugin-preview.spec.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the 320px Compact 125% proxy read with the reported-cost guidance. The shorter Last 7 days label gives the values room. The seven-day scope, partial attribution notice and unreported, unavailable and measured values keep the reviewed behavior.","inputs":["src-ui/src/views/providers/ProviderUsage.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The provider page fixture checks the shortened period label on a proxy and its absence on a direct key provider. It retains the query, authority, mixed currency, measured zero, partial and unavailable assertions. No change to the documented provider setup or authentication flow.","inputs":["src-ui/src/__tests__/ProviderPage.test.tsx"]}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "revision": "5c2e180c567bafdcb260af6701675f686c2c60fd",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the PackageMcpAdmissionJournal link and ownership against PluginInstallationService.withdraw and the local adapter. The existing journal still owns selection and retirement.","inputs":["docs/architecture/module-map.md","src-server/services/plugins/plugin-installation-service.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Traced withdrawal through the local adapter and journal. The service checks the selected revision and physical pointer before cancelling its own retirement. No reclamation or process termination guarantee changes.","inputs":["docs/architecture/modules/plugins.md","src-server/services/plugins/plugin-installation-service.ts"]},
+
+    {"path":"docs/contexts/extension-ecosystem/CONTEXT.md","note":"Checked managed removal through the installer, journal and runtime capture. Restoring contributions still requires a fresh admission generation. The distinction between installed, approved and ready remains accurate.","inputs":["docs/contexts/extension-ecosystem/CONTEXT.md","src-server/services/plugins/plugin-installation-service.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Traced uninstall through withdrawal, pointer publication and compensation. Reviewed the two failure boundaries, the original handle becoming stale, Skill discovery, retained data and fresh-process reconciliation in the integration test. This is local installation custody, with no hosted or native qualification.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/services/plugins/__tests__/plugin-installation.integration.test.ts","src-server/services/plugins/plugin-installation-service.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked the pointer comparison against the selected revision and retained activation plan. Recovery still requires the existing policy and acquisition checks. A matching pointer grants no independent execution authority.","inputs":["docs/design/registry-trust-policy.md","src-server/services/plugins/plugin-installation-service.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the successful removal and retained-data guidance against the Library and Discover callers and the managed uninstall transaction. Retry after failed pointer removal changes neither the confirmation nor the successful removal contract.","inputs":["docs/guides/plugins.md","src-server/services/plugins/plugin-installation-service.ts"]}
+  ]
+}

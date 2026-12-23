@@ -93,6 +93,9 @@ describe('verification policy gate', () => {
         'node scripts/test-temp-dir-ratchet.mjs',
         'node scripts/windows-hide-ratchet.mjs',
         'node scripts/conversation-boundary-gate.mjs',
+        // A guarded file can break this proof without touching its script, so
+        // only a run on every pull request sees it.
+        'node scripts/proof-repo-guardrails.mjs',
         'npm run test:fixtures:guard',
       ]),
     );
