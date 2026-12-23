@@ -1,6 +1,6 @@
 # Station agent instructions
 
-Lead with outcomes. Prefer hierarchy, familiar action icons and useful charts to verbose UI, docs and reports.
+Lead with outcomes, hierarchy, icons and charts. Review full screens against a polished sibling before handoff.
 
 ## Start here
 

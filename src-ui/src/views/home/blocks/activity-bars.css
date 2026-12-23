@@ -8,7 +8,6 @@
   padding-left: calc(min(152px, 24%) + 12px);
   font-size: var(--k-text-xs);
   color: var(--text-muted);
-  opacity: 0.7;
 }
 .home-heat__rows {
   list-style: none;
