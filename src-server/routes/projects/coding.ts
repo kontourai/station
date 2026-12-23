@@ -29,6 +29,7 @@ import {
 import {
   FilePreviewError,
   type FileTreeService,
+  isAccessRefusal,
 } from '../../services/projects/file-tree-service.js';
 import {
   type LiveRepository,
@@ -74,7 +75,7 @@ const fileTreeQuerySchema = z.object({
     .string()
     .regex(/^\d+$/)
     .transform(Number)
-    .pipe(z.number().int().min(1).max(5000))
+    .pipe(z.number().int().min(1).max(50_000))
     .optional(),
 });
 
@@ -799,13 +800,30 @@ export function createCodingRoutes(
           {
             success: false,
             error:
-              'depth must be an integer from 0 to 10; maxEntries must be an integer from 1 to 5000.',
+              'depth must be an integer from 0 to 10; maxEntries must be an integer from 1 to 50000.',
           },
           400,
         );
-      const data = await fileTreeService.listDirectory(dir, options.data);
-      return c.json({ success: true, data });
+      const { entries, truncated, total } = await fileTreeService.listDirectory(
+        dir,
+        options.data,
+      );
+      return c.json({
+        success: true,
+        data: entries,
+        total,
+        ...(truncated && { truncated }),
+      });
     } catch (e: unknown) {
+      if (isAccessRefusal(e))
+        return c.json(
+          {
+            success: false,
+            error: 'Station may not read this folder',
+            code: 'folder-unreadable',
+          },
+          409,
+        );
       return c.json({ success: false, error: errorMessage(e) }, 400);
     }
   });
@@ -827,7 +845,12 @@ export function createCodingRoutes(
       const maxResults = Number.isInteger(requestedMax)
         ? Math.min(Math.max(requestedMax, 1), 201)
         : 50;
-      const result = await fileTreeService.searchFiles(dir, query, maxResults);
+      const result = await fileTreeService.searchFiles(
+        dir,
+        query,
+        maxResults,
+        c.req.query('match') === 'name' ? 'name' : 'mention',
+      );
       return c.json({
         success: true,
         data: result.entries,

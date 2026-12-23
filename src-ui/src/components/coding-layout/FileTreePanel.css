@@ -51,9 +51,18 @@
 }
 
 .file-tree-panel__hint,
-.file-tree-panel__error {
-  padding: 8px;
-  font-size: var(--st-meta);
+/* Takes no room: what an action could not do lies over the list. */
+.file-tree-panel__answer {
+  position: relative;
+  z-index: var(--layer-sticky);
+  flex: none;
+  height: 0;
+}
+
+.file-tree-row--note {
+  color: var(--k-text-muted);
+  cursor: default;
+  white-space: normal;
 }
 
 .file-tree-panel__hint {
@@ -94,7 +103,12 @@
   padding-left: calc(20px + var(--depth, 0) * 12px);
 }
 
-.file-tree-row:hover {
+/* A note about a folder starts where the names inside it would. */
+.file-tree-row.file-tree-row--note {
+  padding-left: calc(28px + var(--depth, 0) * 12px);
+}
+
+.file-tree-row:not(.file-tree-row--note):hover {
   background: var(--bg-hover);
 }
 
