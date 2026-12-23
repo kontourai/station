@@ -99,6 +99,8 @@ mod ssh_launcher;
 mod startup_readiness;
 #[cfg(not(mobile))]
 mod tray;
+#[cfg(not(mobile))]
+mod update_recovery;
 #[cfg(target_os = "windows")]
 mod windows_frame;
 mod windows_path_trust;
@@ -10347,6 +10349,8 @@ struct PrepareRuntimeBridgeResponse {
 enum RegistryBridgeFailure {
     Untrusted,
     HomeSchema,
+    /// A failed update's earlier data was not put back; a person chooses.
+    HomeUpdate,
     SupervisorIdentity,
     Protocol,
     Invocation,
@@ -10426,6 +10430,7 @@ fn registry_bridge_error(response: &RegistryBridgeReadResponse) -> RegistryBridg
     match response.error.as_ref().map(|error| error.code.as_str()) {
         Some("REGISTRY_UNTRUSTED") => RegistryBridgeFailure::Untrusted,
         Some("HOME_SCHEMA_INCOMPATIBLE") => RegistryBridgeFailure::HomeSchema,
+        Some("HOME_UPDATE_UNFINISHED") => RegistryBridgeFailure::HomeUpdate,
         Some("SUPERVISOR_IDENTITY_UNAVAILABLE") => RegistryBridgeFailure::SupervisorIdentity,
         _ => RegistryBridgeFailure::Protocol,
     }
@@ -10598,6 +10603,9 @@ fn execute_registry_bridge_command(
             "profileLockIdentity" | "supervisorIdentity" | "ensureHomeSchemaAndIdentity"
         ) {
         Duration::from_secs(35)
+    } else if operation == update_recovery::SETTLE_OPERATION {
+        // Stops a service and copies a whole home; nothing else waits on it.
+        update_recovery::SETTLE_TIMEOUT
     } else {
         Duration::from_secs(10)
     };
@@ -13977,6 +13985,7 @@ fn runtime_bridge_failure_detail(error: &RegistryBridgeFailure) -> &'static str 
         RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT,
         RegistryBridgeFailure::Untrusted => "Station refused an unsafe legacy service record before starting a backend.",
         RegistryBridgeFailure::HomeSchema => "The selected Station home has an incompatible schema.",
+        RegistryBridgeFailure::HomeUpdate => update_recovery::UNSETTLED,
         RegistryBridgeFailure::SupervisorIdentity => "Station could not verify its desktop process identity. Review the desktop logs, then relaunch Station.",
         RegistryBridgeFailure::Protocol => "Station’s local helper returned an invalid response. Review the desktop logs before changing data.",
     }
@@ -16622,6 +16631,7 @@ If a stable instance is running, this launch will focus its window and exit.",
                                         "The local process helper could not establish this desktop process's birth identity. Check the desktop logs and relaunch Station.".to_string()
                                     },
                                     RegistryBridgeFailure::HomeSchema => "This folder contains data without a compatible Station schema. Keep it intact and select a new empty folder or restore a compatible Station home.".to_string(),
+                                    RegistryBridgeFailure::HomeUpdate => update_recovery::UNSETTLED.to_string(),
                                     RegistryBridgeFailure::Invocation => NODE_RUNTIME_FAILURE.to_string(),
                                     RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT.to_string(),
                                     _ => "The local storage helper did not return a valid result. Check the desktop logs before changing this folder.".to_string(),
@@ -16631,6 +16641,10 @@ If a stable instance is running, this launch will focus its window and exit.",
                     );
                     let station_home = match prepared_home {
                         Ok(home) => home,
+                        Err(error) if error.contains(update_recovery::UNSETTLED) => {
+                            update_recovery::offer(app, resource_dir, station_home);
+                            return Ok(());
+                        }
                         Err(error) => {
                             if error.starts_with("saved Station metadata is missing from an initialized or in-progress shared root") {
                                 offer_legacy_profile_store_recovery(app, station_root.clone());
@@ -16652,6 +16666,10 @@ If a stable instance is running, this launch will focus its window and exit.",
                         &station_home,
                     ) {
                         Ok(kind) => kind,
+                        Err(RegistryBridgeFailure::HomeUpdate) => {
+                            update_recovery::offer(app, resource_dir, station_home);
+                            return Ok(());
+                        }
                         Err(error) => {
                             let detail = runtime_bridge_failure_detail(&error);
                             let (title, message) = desktop_home_preparation_failure_copy(detail);
