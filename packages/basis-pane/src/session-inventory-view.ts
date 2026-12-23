@@ -181,8 +181,10 @@ function stateCopy(
 function itemLabel(row: SessionInventoryV2Row): string {
   switch (row.kind) {
     case 'thread-authored-input':
+      // A file sent with a message is named, so a list of them reads as one.
       return row.inputKind === 'attachment'
-        ? 'Attachment'
+        ? row.attachmentDescriptors.map(({ name }) => name).join(', ') ||
+            'Attachment'
         : row.inputKind === 'steer'
           ? 'Steer'
           : 'Authored message';

@@ -295,7 +295,7 @@
 
 .session-context-card__section-summary {
   flex: none;
-  max-inline-size: 60%;
+  max-inline-size: 72%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -369,7 +369,7 @@
     .session-context-card__section,
     .session-context-card__usage,
     .session-context-card__rows,
-    [data-chat-details-section] > div,
+    .session-context-card__section-body,
     .chat-inspector__details
   ) {
   padding-inline: 0;
@@ -381,7 +381,7 @@
   justify-items: end;
   gap: var(--k-space-1);
   color: var(--k-text-muted);
-  font-size: var(--k-text-xs);
+  font-size: var(--k-text-sm);
   text-align: end;
 }
 
@@ -414,21 +414,21 @@
 }
 
 .chat-inspector__details.session-context-card:has(> [data-chat-details-section])
-  > section
-  + section {
+  > [data-chat-details-section]
+  + [data-chat-details-section] {
   border-block-start: 0;
   padding-block-start: 0;
 }
 
 .chat-inspector__details.session-context-card:has(> [data-chat-details-section])
-  > section {
+  > [data-chat-details-section] {
   gap: 0;
 }
 
 /* Customize closes the scroll, set apart from Work. */
 .session-context-card:has(> [data-chat-details-section])
   > [data-chat-details-section="work"]
-  + * {
+  + .chat-inspector__customization {
   margin-block-start: var(--k-space-2);
 }
 
@@ -450,7 +450,7 @@
 /* Customize is a full-width 44px target, like Details' other rows. */
 .session-context-card:has(> [data-chat-details-section])
   .chat-inspector__customization
-  > :is(button, .disclosure-toggle) {
+  > .disclosure-toggle {
   min-block-size: 44px;
 }
 
@@ -497,4 +497,21 @@ button.session-context-card__line {
 .session-context-card__line-chevron {
   grid-column: 4;
   color: var(--k-text-muted);
+}
+
+/* A folded figure that needs the reader: notice ink and icon on the
+   section's own line, which is always there, so it moves nothing. */
+.session-context-card__summary-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  font-weight: 600;
+}
+
+.session-context-card__summary-alert[data-tone="negative"] {
+  color: var(--st-danger-ink);
+}
+
+.session-context-card__summary-alert[data-tone="caution"] {
+  color: var(--st-warning-ink, var(--k-caution));
 }

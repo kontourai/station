@@ -359,7 +359,12 @@ function DetailsSection({
           </span>
         )}
       </h3>
-      <div id={id} ref={ref} hidden={!expanded}>
+      <div
+        id={id}
+        ref={ref}
+        hidden={!expanded}
+        className="session-context-card__section-body"
+      >
         {(expanded || opened) && children}
       </div>
     </section>

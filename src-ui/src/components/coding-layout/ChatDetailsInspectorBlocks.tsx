@@ -13,7 +13,6 @@ import { useChatAccountUsage } from '../conversation-stats/ChatUsageAccount';
 import { useSharedChatUsage } from '../conversation-stats/sharedChatUsage';
 import { WarningGlyph } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
-import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import {
   ChatInspectorCustomization,
@@ -198,9 +197,9 @@ function SummaryAlert({
   children: ReactNode;
 }) {
   return (
-    <StatusChip tone={tone}>
+    <span className="session-context-card__summary-alert" data-tone={tone}>
       <WarningGlyph /> {children}
-    </StatusChip>
+    </span>
   );
 }
 
