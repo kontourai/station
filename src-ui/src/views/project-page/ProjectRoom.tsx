@@ -8,7 +8,10 @@ import {
   type ProjectRoomAttachment,
 } from '@kontourai/station-contracts/project-room';
 import type { ProjectRoomAgentActivity } from '@kontourai/station-contracts/project-room-browser';
-import { StationHttpError } from '@kontourai/station-sdk/client';
+import {
+  isStationTransportFailure,
+  StationHttpError,
+} from '@kontourai/station-sdk/client';
 import {
   type ApiRequestScope,
   fetchProjectRoomAttachment,
@@ -123,6 +126,12 @@ import { useProjectSearch } from './project-room-navigation';
 import { RoomFollow } from './RoomFollow';
 import { RoomStandbySetup } from './RoomStandbySetup';
 import { useFillPageHeight } from './useFillPageHeight';
+
+/** No answer about the room: the server failed or could not be reached. */
+const isRoomOutage = (error: unknown) =>
+  error instanceof StationHttpError
+    ? error.status >= 500
+    : isStationTransportFailure(error);
 
 export interface ProjectRoomProps {
   slug: string;
@@ -1323,7 +1332,10 @@ function ProjectRoomSession({
       }
     />
   );
-  if (room.discovery.isError)
+  // A room already on screen stays there, draft and all, through an outage.
+  // Only an answer about the room itself (gone, or no longer readable) ends it.
+  const outage = !!view && isRoomOutage(room.discovery.error);
+  if (room.discovery.isError && !outage)
     return (
       <section className={roomClass} aria-label="Project room">
         {phone && channelHeader()}
@@ -2008,7 +2020,7 @@ function ProjectRoomSession({
       )}
       {standbySetup}
       {followControl}
-      {room.streamError && (
+      {(room.streamError || outage) && (
         <p role="status" className="project-room__notice">
           Live updates are interrupted.{' '}
           <Button
