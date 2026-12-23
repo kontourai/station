@@ -233,6 +233,7 @@ import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-
 import {
   TURN_COMPLETED_AFTER_INTERRUPTION_CODE,
   TURN_ENGINE_ENDED_MESSAGE,
+  TURN_OBSERVATION_LOST_MESSAGE,
   withoutCompletedTurnRecovery,
 } from '@kontourai/station-shared/runtime-event-projection';
 import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
@@ -20620,8 +20621,7 @@ export class OrchestrationService {
           sessionState: 'blocked',
           transitionSource: 'system_recovery',
           transitionReason: 'unknown',
-          reason:
-            'Station could not record how this turn ended. Check the result before sending more work.',
+          reason: TURN_OBSERVATION_LOST_MESSAGE,
           turnObservationLost: target,
         },
         () => {
