@@ -48,7 +48,9 @@ the navigation drawer first; on the collapsed rail, expand the sidebar first).
 watch asks you to choose an available Project first.
 
 If the Project list cannot load, choose **Retry Projects**. Retrying keeps your
-Board draft and its selected Project filters.
+Board draft and its selected Project filters. If a saved Project is no longer
+available, its filter shows **Selected Project unavailable**. Choose another
+Project or **All available Projects** to change the filter.
 
 In the sidebar, a failed **Apps** read shows one row with **Retry**. The
 collapsed rail shows a warning mark instead; select it to retry. The row
@@ -60,7 +62,9 @@ a refresh fails after the Apps were already listed, the list stays and a quiet
 note offers **Refresh**.
 
 Use **Edit Board** to change its name and description, add or remove sections,
-move sections up or down, and choose half or full width. Live sections can show
+and choose half or full width. Under **Sections**, each row previews its
+width. Select a title to open its fields. Drag a grip to move a section, tap it and choose a position, or focus it
+and use the arrow keys. Live sections can show
 Tasks, items that need you, recent Station work, or available Projects. New
 attention sections start with the title **Needs you**. You can edit the title.
 Task, attention and recent-work sections can filter by Project; list sections have an
