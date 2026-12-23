@@ -157,6 +157,10 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
+      # GitHub's Windows image has a default toolchain; other hosts' may not.
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+        if: ${{ steps.rust_relevance.outputs.relevant != 'false' }}
+
       - name: Compile desktop Rust tests
         if: ${{ steps.rust_relevance.outputs.relevant != 'false' }}
         shell: pwsh

@@ -992,7 +992,9 @@ first attempt is requested and when a re-run attempt starts (`in_progress`
 with `run_attempt` above 1, because GitHub sends no `requested` event for a
 re-run), and publishes the verdict on completion. A first attempt's
 `in_progress` event is skipped at job level, since `requested` already
-published pending. Metadata request and start events allocate no publisher,
+published pending. A merge group's `requested` event is skipped too: the queue
+already waits for a missing status, and that run would share the lock its
+`Merge-queue regression` job publishes under. Metadata request and start events allocate no publisher,
 while metadata completion can reconcile existing proof. The per-head
 concurrency group sits on the publishing job, not the workflow, so a run whose
 job is skipped never enters it: GitHub keeps one pending run per group, and a

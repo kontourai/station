@@ -1,0 +1,25 @@
+{
+  "revision": "cf03becb0a998f7680afbe71e348cd60a6c106c4",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Scoped review, not a full reread. The testing guide changed one passage: the source policy publisher recovers a merge group after its run ends and does not run when it starts. This page links to the guide for test selection and full regression and says nothing about that publisher.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Scoped review, not a full reread. The testing guide changed one passage: the source policy publisher recovers a merge group after its run ends and does not run when it starts. This page says an unarmed PR's deferral leaves the policy status pending and that fast-checks is reconciled by it. Both are PR behavior and still hold.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Scoped review, not a full reread. The testing guide changed one passage: the source policy publisher recovers a merge group after its run ends and does not run when it starts. This page cites the combined-preview journey and busy server scenario, which did not change.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Scoped review, not a full reread. The testing guide changed one passage: the source policy publisher recovers a merge group after its run ends and does not run when it starts. This page cites the verification schedule and the fixture, profile and mutation commands, which did not change.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Scoped review, not a full reread. The testing guide changed one passage: the source policy publisher recovers a merge group after its run ends and does not run when it starts. This page points to the guide for what runs and makes no claim about that publisher.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Scoped review, not a full reread. The testing guide changed one passage: the source policy publisher recovers a merge group after its run ends and does not run when it starts. This page cites other sections of the guide and makes no claim about that publisher.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Scoped review, not a full reread. The testing guide changed one passage: the source policy publisher recovers a merge group after its run ends and does not run when it starts. This page cites fixture fidelity, combined previews and Gallery measurements, which did not change.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Scoped review, not a full reread. The testing guide changed one passage: the source policy publisher recovers a merge group after its run ends and does not run when it starts. This page cites fixture fidelity and test effectiveness, which did not change.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Scoped review of the source policy publication section against the workflow. It said a pending status is published whenever a first attempt is requested, which is no longer true for merge groups; added that exception and its reason. The permissions, checkout and recovery statements still match.","inputs":["docs/guides/dependency-security.md",".github/workflows/source-verification-policy.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Scoped review of the source admission rollout and evidence sections against the workflow. They say the publisher reconciles CI lifecycle events for recovery and that metadata starts allocate no publisher. Both still hold when a merge group's start is skipped.","inputs":["docs/guides/releasing.md",".github/workflows/source-verification-policy.yml"]}
+  ]
+}
