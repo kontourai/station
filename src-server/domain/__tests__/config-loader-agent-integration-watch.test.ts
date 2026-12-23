@@ -30,6 +30,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { waitForNextFileTime } from '../../__test-utils__/file-clock.js';
 
 class ScriptedWatcher extends EventEmitter {
   readonly added: string[] = [];
@@ -206,6 +207,8 @@ describe('ConfigLoader agent/integration watch events (station#983 scoped advanc
       'integration.json',
     );
     const before = statSync(path, { bigint: true }).mtimeNs;
+    // Otherwise a rewrite in the same clock tick would look like none.
+    waitForNextFileTime(path, join(tempDir, 'clock-probe'));
 
     // The runtime re-saves this identical definition on every agents reload;
     // a rewrite here is what the watcher re-observed as an external edit,

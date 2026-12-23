@@ -229,3 +229,81 @@ test.each([
   );
   expect(screen.queryByText(text)).toBeNull();
 });
+
+test('Retry keeps keyboard focus through another failure and then recovery', async () => {
+  const answers: Array<(response: Response) => void> = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>((resolve) => answers.push(resolve))),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <ProjectKnowledgeSources
+        slug="acme"
+        projectId="project-acme"
+        authority={authority}
+      />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(answers).toHaveLength(1));
+  await act(async () => answers[0]!(new Response('', { status: 503 })));
+  const retry = await screen.findByRole('button', { name: 'Retry libraries' });
+  retry.focus();
+  fireEvent.click(retry);
+  await waitFor(() => expect(answers).toHaveLength(2));
+  await waitFor(() => expect(retry.getAttribute('aria-disabled')).toBe('true'));
+  // Still focusable while it reads, and a second press sends nothing.
+  expect(retry).toHaveProperty('disabled', false);
+  fireEvent.click(retry);
+  await act(async () => answers[1]!(new Response('', { status: 503 })));
+  await screen.findByText("Couldn't load knowledge libraries");
+  expect(answers).toHaveLength(2);
+  expect(document.activeElement).toBe(retry);
+  expect(retry.textContent).toBe('Retry libraries');
+
+  fireEvent.click(retry);
+  await waitFor(() => expect(answers).toHaveLength(3));
+  await act(async () =>
+    answers[2]!(new Response(JSON.stringify({ success: true, data: [root] }))),
+  );
+  await screen.findByText(root.displayName, { selector: 'strong' });
+  expect(document.activeElement).toBe(retry);
+  expect(retry.textContent).toBe('Refresh libraries');
+  expect(screen.queryByText("Couldn't load knowledge libraries")).toBeNull();
+});
+
+test('creating a library moves focus from the withdrawn button to its confirmation', async () => {
+  let roots: unknown[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST')
+        return new Response(JSON.stringify({ success: true, data: roots }));
+      roots = [root];
+      return new Response(JSON.stringify({ success: true, data: root }));
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <ProjectKnowledgeSources
+        slug="acme"
+        projectId="project-acme"
+        authority={authority}
+      />
+    </QueryClientProvider>,
+  );
+  const create = await screen.findByRole('button', { name: 'Create library' });
+  create.focus();
+  fireEvent.click(create);
+  const notice = await screen.findByText('Created Notes.');
+  await waitFor(() => expect(create.isConnected).toBe(false));
+  expect(document.activeElement).toBe(notice);
+});
