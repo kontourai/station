@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
 import {
+  type ConversationInboxEntry,
   CONVERSATION_HANDOFF_CARRIED_FIELDS,
   CONVERSATION_HANDOFF_DISCLOSURE_LABELS,
   CONVERSATION_HANDOFF_RESET_FIELDS,
@@ -463,13 +464,126 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       );
       await openChat(page, SWITCH_CONVERSATION);
       const gone = page.getByText(
-        'Opus 4.1 is no longer offered. Using Sonnet 5.6.',
+        'Opus 4.1 is no longer offered. Your next message uses Sonnet 5.6.',
       );
       await expect(gone).toBeVisible({ timeout: 15_000 });
       await picture(page, testInfo, 'gone');
       await page.reload();
       await expect(gone).toBeVisible({ timeout: 15_000 });
     });
+  });
+
+  test('a queue held on a gone model says so, keeps new messages behind it, and goes on with one pick', async ({
+    page,
+  }, testInfo) => {
+    const entry = (
+      key: string,
+      message: string,
+      patch: Partial<ConversationInboxEntry>,
+    ): ConversationInboxEntry => ({
+      conversationId: SWITCH_CONVERSATION,
+      clientTurnId: key,
+      kind: 'follow-up',
+      ownedByCaller: true,
+      state: 'queued',
+      message,
+      createdAt: '2026-08-18T12:00:02.000Z',
+      updatedAt: '2026-08-18T12:00:02.000Z',
+      ...patch,
+    });
+    const gone = 'claude-opus-4-1';
+    let queue = [
+      entry('one', 'List the tide times for Friday.', {
+        position: 1,
+        model: gone,
+        heldModel: gone,
+      }),
+      entry('two', 'Then compare them with Saturday.', {
+        position: 2,
+        model: gone,
+      }),
+      entry('three', 'Write both up for the harbour notice.', {
+        position: 3,
+        model: 'claude-haiku-5-5',
+      }),
+    ];
+    const answers: unknown[] = [];
+    await seedDailyDriverShell(page, {
+      agents: [
+        {
+          ...SHELL_AGENTS[0]!,
+          defaultModel: 'claude-sonnet-5-6',
+          models: [
+            { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6' },
+            { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
+          ],
+        },
+        SHELL_AGENTS[1]!,
+      ],
+      conversations: SHELL_CONVERSATIONS,
+      queued: (id) => (id === SWITCH_CONVERSATION ? queue : []),
+      extraRoutes: async (path, route) => {
+        if (
+          route.request().method() !== 'POST' ||
+          !path.endsWith(`/conversations/${SWITCH_CONVERSATION}/inbox`)
+        )
+          return false;
+        answers.push(route.request().postDataJSON());
+        queue = [];
+        await route.fulfill({ json: { success: true } });
+        return true;
+      },
+    });
+    await seedDailyDriverChats(page, [
+      {
+        conversationId: SWITCH_CONVERSATION,
+        agentSlug: 'claude',
+        connectionId: 'claude',
+        title: 'Harbour tides',
+      },
+    ]);
+    await openChat(page, SWITCH_CONVERSATION);
+    const said = page.getByText(
+      'Opus 4.1 is no longer offered, so 3 messages are waiting.',
+    );
+    await expect(said).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByText('New messages wait until you choose a model.'),
+    ).toBeVisible();
+    const picker = page.getByLabel('Model to use instead');
+    const directory = process.env.STATION_UI_EVIDENCE_DIR;
+    if (directory) mkdirSync(directory, { recursive: true });
+    for (const width of [1440, 390])
+      for (const theme of ['dark', 'light'] as const) {
+        await page.setViewportSize({ width, height: width < 769 ? 844 : 900 });
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(said).toBeInViewport();
+        await expect(picker).toBeInViewport();
+        const file = `held-${width}-${theme}.png`;
+        const image = await page.screenshot({
+          path: testInfo.outputPath(file),
+          animations: 'disabled',
+        });
+        if (directory) writeFileSync(join(directory, file), image);
+      }
+    const all = page.getByRole('button', { name: 'Use for all 3' });
+    // The phone layout: every part of the answer is a full touch target.
+    for (const control of [picker, all])
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.reload();
+    await expect(said).toBeVisible({ timeout: 15_000 });
+    await picker.selectOption('claude-haiku-5-5');
+    await all.click();
+    await expect(said).toHaveCount(0);
+    expect(answers).toEqual([
+      {
+        kind: 'choose-model',
+        key: 'one',
+        held: gone,
+        model: 'claude-haiku-5-5',
+        all: true,
+      },
+    ]);
   });
 
   test.describe('first-use Fork', () => {

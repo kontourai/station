@@ -3626,7 +3626,11 @@ function LiveConversationBody({
             sendFailureNotice={sendFailureNotice}
             composerNotice={
               unavailableWorktreeNotice ??
-              (settled ? SETTLED_COMPOSER_NOTICE : chatInput.modelNotice)
+              (settled
+                ? SETTLED_COMPOSER_NOTICE
+                : activeOrchestrationSession?.heldQueue
+                  ? 'New messages wait until you choose a model.'
+                  : chatInput.modelNotice)
             }
             stagedAgentNotice={
               stagedAgentChange
