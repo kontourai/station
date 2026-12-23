@@ -4965,6 +4965,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     showSurface,
     showToast,
     navigate,
+    openChat: selectChatsRouteChat,
   };
   const sessionContextActionsRef = useRef(sessionContextActions);
   sessionContextActionsRef.current = sessionContextActions;
@@ -5008,6 +5009,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionOriginLabel = activeOrchestrationSession?.inputOrigin
     ? delegatedTaskLabel(activeOrchestrationSession.inputOrigin)
     : undefined;
+  // Two strings for the same reason. Opened by the Chats page, which reads
+  // this Station's own chats.
+  const askingChat = hostConversation
+    ? activeOrchestrationSession?.inputOrigin?.askingChat
+    : undefined;
+  const askingChatId = askingChat?.conversationId;
+  const askingChatTitle = askingChat?.title || 'Another chat';
   // #6067: the chat's Station tools, only while their preview is on. Keyed
   // by value, so the memoised card is not rebuilt on every session read.
   const sessionStationToolsKey =
@@ -5091,7 +5099,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             },
           }
         : undefined,
-      origin: sessionOriginLabel,
+      origin: askingChatId ? askingChatTitle : sessionOriginLabel,
+      onOpenOrigin: askingChatId
+        ? () => {
+            actions().collapseDockForNavigation();
+            actions().openChat(askingChatId);
+          }
+        : undefined,
       copyActions,
       stationTools: sessionStationToolsKey
         ? {
@@ -5107,6 +5121,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }, [
     sessionStationToolsKey,
     sessionOriginLabel,
+    askingChatId,
+    askingChatTitle,
     copyActions,
     sessionContextAvailable,
     sessionContextProjectSlug,
@@ -5781,16 +5797,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         onOpenTools: hostConversation
           ? () => navigate('/customize/tools')
           : undefined,
-        lineage: activeFork
-          ? {
-              parent: activeFork.forkedFrom?.sourceConversationId,
-              children: (activeFork.forkedTo ?? [])
-                .filter(({ relation }) => relation === 'side-chat')
-                .map(({ targetConversationId }) => targetConversationId),
-              inventory: inventoryById,
-              onOpen: selectChatsRouteChat,
-            }
-          : undefined,
+        lineage:
+          activeFork || askingChatId
+            ? {
+                ...(askingChatId
+                  ? { askingChat: { id: askingChatId, title: askingChatTitle } }
+                  : {}),
+                parent: activeFork?.forkedFrom?.sourceConversationId,
+                children: (activeFork?.forkedTo ?? [])
+                  .filter(({ relation }) => relation === 'side-chat')
+                  .map(({ targetConversationId }) => targetConversationId),
+                inventory: inventoryById,
+                onOpen: selectChatsRouteChat,
+              }
+            : undefined,
         onOpenModel: conversationCanMutate ? openReplyModelPicker : undefined,
         modelBlockedReason: conversationCanMutate
           ? undefined

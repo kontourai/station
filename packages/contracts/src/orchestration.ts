@@ -1013,6 +1013,11 @@ export type OrchestrationInputOrigin = {
   kind: 'delegation';
   taskId: string;
   title?: string;
+  /**
+   * The chat that asked for this one, on this Station. Absent when Station did
+   * not record it itself, and for a reader who cannot open that chat.
+   */
+  askingChat?: { conversationId: string; title?: string };
 };
 
 /**

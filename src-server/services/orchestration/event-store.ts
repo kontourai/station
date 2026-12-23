@@ -81,6 +81,7 @@ import {
   type SteerTurnResult,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  DELEGATION_PROVENANCE_METADATA_KEY,
   type ProviderSession,
   SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
   SESSION_AGENT_DISPLAY_NAME_METADATA_KEY,
@@ -10244,6 +10245,50 @@ export class EventStore extends SessionListingReader {
         )
         .get(threadId) !== undefined
     );
+  }
+
+  /**
+   * The conversation that asked for each of these Sessions, from the first
+   * start whose delegation Station derived or attested. A later start in place
+   * carries no such record.
+   */
+  askingConversations(threadIds: readonly string[]): Map<string, string> {
+    const asked = new Map<string, string>();
+    if (threadIds.length === 0) return asked;
+    const rows = this.cachedStatement(
+      `SELECT started.thread_id AS thread_id,
+              COALESCE(
+                json_extract(started.payload, '$.metadata.delegation.parentConversationId'),
+                json_extract(started.payload, '$.metadata.parentConversationId')
+              ) AS asked
+         FROM orchestration_events started
+         WHERE started.thread_id IN (SELECT value FROM json_each(?))
+           AND started.method = 'session.started'
+           AND CASE WHEN json_valid(started.payload) THEN
+                 json_extract(started.payload, '$.metadata.${DELEGATION_PROVENANCE_METADATA_KEY}')
+               END IN ('caller-derived', 'runtime-attested')
+         ORDER BY started.thread_id, started.sequence ASC`,
+    ).all(JSON.stringify(threadIds));
+    for (const row of rows) {
+      const threadId = String(row.thread_id);
+      if (typeof row.asked === 'string' && row.asked && !asked.has(threadId))
+        asked.set(threadId, row.asked);
+    }
+    return asked;
+  }
+
+  /** Which of these IDs name a conversation or Session of this Station. */
+  namedChats(ids: readonly string[]): Set<string> {
+    if (ids.length === 0) return new Set();
+    const rows = this.cachedStatement(
+      `SELECT named.value AS id FROM json_each(?) named
+         WHERE EXISTS (SELECT 1 FROM provider_session_state
+                       WHERE thread_id = named.value)
+            OR EXISTS (SELECT 1 FROM orchestration_conversation_sessions
+                       WHERE conversation_id = named.value
+                          OR session_id = named.value)`,
+    ).all(JSON.stringify(ids));
+    return new Set(rows.map((row) => String(row.id)));
   }
 
   firstEventByMethod(

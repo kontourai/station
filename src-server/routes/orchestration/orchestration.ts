@@ -124,6 +124,7 @@ import {
 } from '@kontourai/station-contracts/task-room-work';
 import {
   type HostedTenantRegistry,
+  type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { PARALLEL_WRITER_REFUSED_CODE } from '@kontourai/station-contracts/workspace-isolation';
@@ -184,6 +185,7 @@ import {
   approvalEventForViewer,
   approvalMessagesForViewer,
 } from '../../services/orchestration/approval-choices.js';
+import { namesAskingChat } from '../../services/orchestration/asking-chat.js';
 import {
   type CliSessionGroupDispatchAdmission,
   type CliSessionGroupHost,
@@ -2861,6 +2863,8 @@ export function createOrchestrationRoutes(
     threadId?: string;
     isAuthorized?: () => boolean;
     nonOwnerData?: string;
+    /** Serialized for each reader instead of `data`; starts only. */
+    dataFor?: (authority: SessionReadAuthority) => string;
   };
   const canAnswerLogInChat = (c: Context) =>
     mayAnswerServerLogRequest(
@@ -2892,6 +2896,15 @@ export function createOrchestrationRoutes(
       event: SERVER_EVENTS.ORCHESTRATION_EVENT,
       ...serialize(event),
       ...(readerEvent !== event ? { reader: serialize(readerEvent) } : {}),
+      ...(namesAskingChat(event)
+        ? {
+            dataFor: (authority: SessionReadAuthority) =>
+              JSON.stringify({
+                ...payload,
+                event: orchestrationService.eventForReader(event, authority),
+              }),
+          }
+        : {}),
       threadId: event.threadId,
       ...(globalSequence !== undefined ? { id: String(globalSequence) } : {}),
     };
@@ -3056,7 +3069,10 @@ export function createOrchestrationRoutes(
     c.header('Cache-Control', 'private, no-store');
     const allowedBySession = new Map<string, boolean>();
     let canAnswerLog: boolean | undefined;
-    return (event: CanonicalRuntimeEvent): CanonicalRuntimeEvent => {
+    return (recorded: CanonicalRuntimeEvent): CanonicalRuntimeEvent => {
+      const event = namesAskingChat(recorded)
+        ? orchestrationService.eventForReader(recorded, readAuthorityFor(c))
+        : recorded;
       const nonOwnerEvent = approvalEventForViewer(event, false);
       if (nonOwnerEvent !== event) canAnswerLog ??= canAnswerLogInChat(c);
       const visible = canAnswerLog === false ? nonOwnerEvent : event;
@@ -10240,6 +10256,7 @@ export function createOrchestrationRoutes(
               isAuthorized: _isAuthorized,
               reader,
               nonOwnerData,
+              dataFor,
               ...wire
             } = frame;
             const audience =
@@ -10247,8 +10264,9 @@ export function createOrchestrationRoutes(
               (!frameThreadId || !mayAnswerInputRequest(c, frameThreadId))
                 ? reader
                 : { data: wire.data, nonOwnerData };
-            const data =
-              audience.nonOwnerData !== undefined && !canAnswerLogInChat(c)
+            const data = dataFor
+              ? dataFor(authority)
+              : audience.nonOwnerData !== undefined && !canAnswerLogInChat(c)
                 ? audience.nonOwnerData
                 : audience.data;
             await stream.writeSSE({ ...wire, data });

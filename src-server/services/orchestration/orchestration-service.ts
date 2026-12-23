@@ -460,6 +460,12 @@ import {
   approvalKnobSupported,
 } from './approval-posture.js';
 import {
+  namesAskingChat,
+  type ReaderChats,
+  startEventForReader,
+  withAskingChat,
+} from './asking-chat.js';
+import {
   type AdoptionConfinement,
   AttachedSessionAdoption,
 } from './attached-session-adoption.js';
@@ -3924,6 +3930,8 @@ export class OrchestrationService {
         this.sessionAuthz.canReadSession(threadId, authority),
       canUserReadSession: (threadId, authority) =>
         this.canUserReadSession(threadId, authority),
+      summaryForReader: (summary, authority) =>
+        this.summaryForReader(summary, authority),
       readTurnProgress: (threadId) => this.turnProgress.read(threadId),
       readEngineStartWait: (threadId) =>
         this.engineStartWaits.get(threadId)?.observation,
@@ -6654,7 +6662,7 @@ export class OrchestrationService {
       (classifyChatFolder ??= stationChatFolderClassifier(resolveHomeDir()))(
         cwd,
       );
-    return readableThreadIds
+    const rows = readableThreadIds
       .map((threadId) => {
         // archive#1867: summary facts are queried by their load-bearing
         // methods, never by a recent tail. A Flow/policy binding can be older
@@ -6723,6 +6731,116 @@ export class OrchestrationService {
         };
       })
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    // A whole list holds every chat this reader may open.
+    return this.withAskingChats(
+      rows,
+      canRead,
+      !only && options.newestLimit === undefined,
+    );
+  }
+
+  /**
+   * Adds the chat that asked for each delegated one, for this reader. One
+   * query for the whole list, and one to tell which other IDs name a chat; an
+   * asking chat outside the list is looked up only when the list is not
+   * `complete`.
+   */
+  private withAskingChats(
+    rows: OrchestrationSessionSummary[],
+    canRead: (threadId: string) => boolean,
+    complete: boolean,
+  ): OrchestrationSessionSummary[] {
+    const store = this.options.eventStore;
+    const delegated = rows.filter((row) => row.delegation);
+    if (!store || delegated.length === 0) return rows;
+    const asked = store.askingConversations(
+      delegated.map((row) => row.threadId),
+    );
+    const listed = new Map<string, OrchestrationSessionSummary>();
+    // Oldest first, so a conversation is left with its newest Session.
+    for (const row of rows) {
+      listed.set(row.threadId, row);
+      if (row.conversationId) listed.set(row.conversationId, row);
+    }
+    const missing = [
+      ...new Set(
+        delegated.flatMap((row) =>
+          [asked.get(row.threadId), row.delegation?.parentTaskId].filter(
+            (id): id is string => id !== undefined && !listed.has(id),
+          ),
+        ),
+      ),
+    ];
+    const chatIds = store.namedChats(missing);
+    const looked = new Map(
+      complete
+        ? []
+        : [...chatIds].map((id) => [id, this.chatForReader(id, canRead)]),
+    );
+    const chats: ReaderChats = {
+      open: (id) => {
+        const row = listed.get(id);
+        if (!row) return looked.get(id);
+        return row.displayTitle ? { title: row.displayTitle } : {};
+      },
+      isChat: (id) => listed.has(id) || chatIds.has(id),
+    };
+    return rows.map((row) =>
+      withAskingChat(row, asked.get(row.threadId), chats),
+    );
+  }
+
+  /** A chat this reader may open, by its conversation or a Session of it. */
+  private chatForReader(
+    chatId: string,
+    canRead: (threadId: string) => boolean,
+  ): { title?: string } | undefined {
+    const store = this.options.eventStore;
+    if (!store) return undefined;
+    const members = store.conversationSessionIds(chatId);
+    const current = this.currentConversationSessionId(chatId);
+    // A reserved next Session has no row yet; the one before it answers.
+    const session = [current, chatId, ...members]
+      .map((id) => store.readSessionByThread(id))
+      .find((candidate) => candidate !== undefined);
+    if (!session) return undefined;
+    this.sessionAuthz.hydratePersistedTenantContexts([session]);
+    if (
+      session.ephemeral ||
+      this.hasLiveEphemeralMarker(session.threadId) ||
+      !canRead(session.threadId)
+    )
+      return undefined;
+    const title = store.conversationTitle([chatId, ...members]);
+    return title ? { title } : {};
+  }
+
+  /** One recorded event as this reader may see it; see `asking-chat.ts`. */
+  eventForReader(
+    event: CanonicalRuntimeEvent,
+    authority: SessionReadScope,
+  ): CanonicalRuntimeEvent {
+    if (!namesAskingChat(event)) return event;
+    this.initialize();
+    return startEventForReader(event, {
+      open: (chatId) =>
+        this.chatForReader(chatId, (id) =>
+          this.sessionAuthz.canReadSession(id, authority),
+        ),
+      isChat: (chatId) =>
+        (this.options.eventStore?.namedChats([chatId]).size ?? 0) > 0,
+    });
+  }
+
+  private summaryForReader(
+    summary: OrchestrationSessionSummary,
+    authority: SessionReadScope,
+  ): OrchestrationSessionSummary {
+    return this.withAskingChats(
+      [summary],
+      (id) => this.sessionAuthz.canReadSession(id, authority),
+      false,
+    )[0]!;
   }
 
   async listLoadedSessionReadModel(
@@ -7577,8 +7695,18 @@ export class OrchestrationService {
       threadId,
       authority,
       !options,
-      (_base, loaded, persisted) =>
-        this.readSessionDetail(threadId, loaded, persisted, options),
+      async (_base, loaded, persisted) => {
+        const detail = await this.readSessionDetail(
+          threadId,
+          loaded,
+          persisted,
+          options,
+        );
+        return {
+          ...detail,
+          session: this.summaryForReader(detail.session, authority),
+        };
+      },
     );
   }
 

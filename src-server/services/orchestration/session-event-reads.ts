@@ -78,6 +78,11 @@ interface SessionEventReadsDeps {
     threadId: string,
     authority: SessionReadScope,
   ) => boolean;
+  /** The summary as this reader may see it (`asking-chat.ts`). */
+  summaryForReader: (
+    summary: OrchestrationSessionSummary,
+    authority: SessionReadScope,
+  ) => OrchestrationSessionSummary;
   readTurnProgress: TurnProgressTracker['read'];
   /** #4568: a person's engine start queued behind another, by thread. */
   readEngineStartWait?: (
@@ -113,6 +118,15 @@ interface SessionEventReadsDeps {
  */
 export class SessionEventReads {
   constructor(private readonly deps: SessionEventReadsDeps) {}
+
+  private publicSummary(
+    authority: SessionReadScope,
+    summary: OrchestrationSessionSummary,
+  ): OrchestrationSessionSummary {
+    return eventWindowSessionSummary(
+      this.deps.summaryForReader(summary, authority),
+    );
+  }
 
   private conversationActivityOption(threadId: string): {
     conversationActivity?: ConversationTurnActivity;
@@ -223,7 +237,8 @@ export class SessionEventReads {
       highWaterSequence: 0,
     };
     return {
-      session: eventWindowSessionSummary(
+      session: this.publicSummary(
+        options.authority,
         buildOrchestrationSessionSummary({
           readDurabilityProfile: this.deps.readDurabilityProfile,
           persisted,
@@ -372,7 +387,7 @@ export class SessionEventReads {
     // Keep opaque provider state out of this bounded recovery response.
     return {
       protocolVersion: 1,
-      session: eventWindowSessionSummary(fullSession),
+      session: this.publicSummary(options.authority, fullSession),
       latestTool:
         this.deps.eventStore?.readCurrentTurnLatestTool(
           threadId,

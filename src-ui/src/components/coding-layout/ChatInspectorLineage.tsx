@@ -50,6 +50,8 @@ export function InspectorLineage({
 }: {
   label: string;
   lineage?: {
+    /** The chat that asked for this one. */
+    askingChat?: { id: string; title: string };
     parent?: string;
     children: readonly string[];
     inventory: ReadonlyMap<string, Pick<ConversationListItem, 'title'>>;
@@ -80,6 +82,7 @@ export function InspectorLineage({
   if (
     !history.isLoading &&
     !history.isError &&
+    !lineage?.askingChat &&
     !lineage?.parent &&
     !lineage?.children.length &&
     !hasSessions &&
@@ -91,6 +94,18 @@ export function InspectorLineage({
   return (
     <section aria-label={label}>
       <h3>{label}</h3>
+      {lineage?.askingChat && (
+        <div>
+          <span>Started from </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => lineage.onOpen(lineage.askingChat!.id)}
+          >
+            {lineage.askingChat.title}
+          </Button>
+        </div>
+      )}
       {lineage?.parent && (
         <div>
           <span>Forked from </span>
