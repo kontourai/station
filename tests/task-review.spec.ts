@@ -392,14 +392,14 @@ async function timelineShots(page: Page, testInfo: TestInfo, empty = false) {
 }
 
 /** The review as a person sees it at desktop and phone width. */
-async function reviewShots(page: Page, info: TestInfo, name: string) {
+async function reviewShots(page: Page, testInfo: TestInfo, name: string) {
   const desktop = page.viewportSize();
-  await page.screenshot({ path: info.outputPath(`${name}-1440.png`) });
+  await page.screenshot({ path: testInfo.outputPath(`${name}-1440.png`) });
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .getByRole('article', { name: 'Thread 1', exact: true })
     .scrollIntoViewIfNeeded();
-  await page.screenshot({ path: info.outputPath(`${name}-390.png`) });
+  await page.screenshot({ path: testInfo.outputPath(`${name}-390.png`) });
   if (desktop) await page.setViewportSize(desktop);
 }
 
@@ -717,8 +717,8 @@ syncBuiltinESMExports();
     test('an ordinary lead answers in Chat, and the comment says so and opens that answer', async ({
       browser,
       page,
-    }, info) => {
-      info.setTimeout(240_000);
+    }, testInfo) => {
+      testInfo.setTimeout(240_000);
       await pairBrowser(page, {
         root: process.cwd(),
         instance: live.instance,
@@ -811,7 +811,7 @@ syncBuiltinESMExports();
         'Is this the count for the Team plan?',
       );
       await expect(page.getByText(before, { exact: true })).toBeVisible();
-      await reviewShots(page, info, 'before-send');
+      await reviewShots(page, testInfo, 'before-send');
       await send.click();
       await expect(page.getByText(before, { exact: true })).toHaveCount(0);
       await expect(card(1).getByText(after)).toBeVisible({ timeout: 60_000 });
@@ -847,7 +847,7 @@ syncBuiltinESMExports();
       await page.reload();
       for (const number of [1, 2, 3])
         await expect(card(number).getByText(after)).toBeVisible();
-      await reviewShots(page, info, 'finished');
+      await reviewShots(page, testInfo, 'finished');
 
       // Newer answers follow it, so only an exact link shows the first one.
       const opensFirstAnswer = async (view: Page) => {
@@ -866,7 +866,7 @@ syncBuiltinESMExports();
         ).not.toBeInViewport();
       };
       await opensFirstAnswer(page);
-      await page.screenshot({ path: info.outputPath('answer-1440.png') });
+      await page.screenshot({ path: testInfo.outputPath('answer-1440.png') });
 
       // A paired phone reads the same facts and reaches the same answer.
       const { credential } = await pairBrowserDevice(
@@ -897,9 +897,13 @@ syncBuiltinESMExports();
       });
       await expect(phoneCard.getByText(after)).toBeVisible({ timeout: 30_000 });
       await phoneCard.scrollIntoViewIfNeeded();
-      await device.screenshot({ path: info.outputPath('finished-phone.png') });
+      await device.screenshot({
+        path: testInfo.outputPath('finished-phone.png'),
+      });
       await opensFirstAnswer(device);
-      await device.screenshot({ path: info.outputPath('answer-phone.png') });
+      await device.screenshot({
+        path: testInfo.outputPath('answer-phone.png'),
+      });
 
       // Having read it, the person closes the comment.
       await device.goto(reviewUrl);
