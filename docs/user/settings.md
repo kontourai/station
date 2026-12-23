@@ -378,8 +378,10 @@ always offered:
     messages in the Project's channels, also those other people wrote.
   - Stays: Tasks, chats, agents, registered knowledge libraries, the checkout,
     pushed branches and pull requests. Find the Tasks with Search. A chat that
-    began when an agent was asked in a channel keeps what was said there. A
-    copy of the channels on another Station also stays there.
+    began when an agent was asked in a channel keeps what was said there. Every
+    chat also keeps what it started with: the Project's instructions and the
+    titles of its memory notes at that time. A copy of the channels on another
+    Station also stays there.
   - Stops: running chats, and other people's access to the Project.
 
   If a chat is still running after 10 seconds, Station keeps the Project and
