@@ -2405,18 +2405,22 @@ test('a failed read over rows already shown is a notice, and moves nothing', () 
   expect(screen.getByText('Build approval one')).toBeTruthy();
   expect(screen.queryByText("Couldn't load the inbox")).toBeNull();
   const notice = screen
-    .getByText("Can't reach Station. This list may be out of date.")
+    .getByText(
+      "Can't reach Station. This list updates by itself when it's back.",
+    )
     .closest('.attached-notice');
   expect(notice?.classList.contains('attached-notice--over')).toBe(true);
   fireEvent.click(
-    within(notice as HTMLElement).getByRole('button', { name: 'Retry' }),
+    within(notice as HTMLElement).getByRole('button', { name: 'Try now' }),
   );
   expect(view.invalidate).toHaveBeenCalled();
   noticeError = undefined;
   noticesReadable = true;
   view.refresh();
   expect(
-    screen.queryByText("Can't reach Station. This list may be out of date."),
+    screen.queryByText(
+      "Can't reach Station. This list updates by itself when it's back.",
+    ),
   ).toBeNull();
 });
 
@@ -2460,6 +2464,25 @@ test('work a restart cut off is named, and offers Continue and Mark done', async
   expect(
     within(request).queryByRole('button', { name: 'More actions' }),
   ).toBeNull();
+});
+
+test('a request answered from the keyboard hands focus to the next one', async () => {
+  attention.items = [approval('one'), approval('two')];
+  const view = mount();
+  const row = (name: string) =>
+    screen
+      .getByText(name)
+      .closest<HTMLElement>('[data-testid="attention-item"]')!;
+  const control = (name: string) =>
+    row(name).querySelector<HTMLElement>('button:not(:disabled), a[href]')!;
+  control('Build approval one').focus();
+  expect(row('Build approval one').contains(document.activeElement)).toBe(true);
+  attention = { items: [approval('two')], pendingCount: 1 };
+  view.refresh();
+  expect(screen.queryByText('Build approval one')).toBeNull();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(control('Build approval two')),
+  );
 });
 
 test('Mark done by keyboard moves on to the next row, and is not echoed as a message', async () => {
