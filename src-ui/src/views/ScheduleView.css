@@ -251,6 +251,9 @@ fieldset.schedule-mode-editor__presets {
   );
 }
 
+.schedule-mode-editor .picker-field--time {
+  inline-size: 12rem;
+}
 .schedule-mode-editor__time-row input[type="number"] {
   inline-size: 6rem;
 }
@@ -391,6 +394,11 @@ fieldset.schedule-mode-editor__presets {
 
   label.schedule-mode-editor__time-row {
     min-height: var(--st-touch);
+  }
+
+  /* A field on a phone is as wide as the fields around it. */
+  .schedule__field > .picker-field--time {
+    inline-size: 100%;
   }
 }
 

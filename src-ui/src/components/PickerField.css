@@ -10,9 +10,6 @@
   min-inline-size: 0;
   padding-inline-end: calc(var(--k-space-6) + var(--k-space-3));
 }
-.picker-field--time {
-  max-inline-size: 12rem;
-}
 .picker-field__icon {
   position: absolute;
   inset-block: 0;
@@ -21,6 +18,10 @@
   place-items: center;
   color: var(--k-text-muted);
   pointer-events: none;
+}
+.picker-field__icon > svg {
+  inline-size: var(--k-space-4);
+  block-size: var(--k-space-4);
 }
 /* The browser's calendar and a phone's wheel follow Station's theme. */
 [data-theme="dark"] .picker-field > input {
@@ -58,13 +59,33 @@
   display: flex;
   align-items: center;
 }
+.picker-field__face[data-empty] {
+  color: var(--k-text-muted);
+}
+/* An iPhone gives a date its own width and centres its text, whatever the
+   field says, until its own look is switched off. */
+.picker-field > :is([type="date"], [type="datetime-local"]) {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.picker-field > .control::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: start;
+}
+/* The browser insets each part of a date by a pixel; this lines its text up
+   with the fields around it. */
+.picker-field > .control::-webkit-datetime-edit {
+  margin-inline-start: -1px;
+  padding: 0;
+}
 .picker-field__times {
   max-block-size: 15rem;
   padding: var(--k-space-1);
 }
+/* With the panel's own padding, a time starts under the field's text. */
 .picker-field__time,
 .picker-field__hint {
-  padding: var(--k-space-1) var(--k-space-3);
+  padding: var(--k-space-1) var(--k-space-2);
   border-radius: var(--k-radius-sm);
   color: var(--k-text);
   font-size: var(--st-prose);

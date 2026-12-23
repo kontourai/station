@@ -331,7 +331,13 @@ export function SchedulePresets({
               title="Choose at least one day."
             />
           )}
-          <div className="schedule-mode-editor__time-row">
+          <div
+            className={
+              preset === 'Every few hours'
+                ? 'schedule-mode-editor__time-row'
+                : 'schedule__field'
+            }
+          >
             {preset === 'Every few hours' && (
               <>
                 <label htmlFor="schedule-hours">Every</label>
@@ -351,8 +357,15 @@ export function SchedulePresets({
                 </Select>
               </>
             )}
-            <label htmlFor="schedule-time">
-              {preset === 'Every few hours' ? 'hours, starting at' : 'At'}
+            <label
+              htmlFor="schedule-time"
+              className={
+                preset === 'Every few hours'
+                  ? undefined
+                  : 'schedule__field-label'
+              }
+            >
+              {preset === 'Every few hours' ? 'hours, starting at' : 'Time'}
             </label>
             <TimeField
               id="schedule-time"

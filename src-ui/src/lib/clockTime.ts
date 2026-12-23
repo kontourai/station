@@ -21,6 +21,11 @@ export const HALF_HOURS: readonly string[] = Array.from(
 
 const squash = (text: string) => text.toLowerCase().replace(/[\s.\u202f]/g, '');
 
+/** On the way to a time: "8:" or "8:1". Nothing is wrong with it yet. */
+export function startsClock(text: string): boolean {
+  return /^\d{1,2}[:.h]\d?$/.test(text.trim().toLowerCase());
+}
+
 /**
  * What someone typed as a stored "HH:MM": "8", "815", "8:15 pm", "14:00", or a
  * time as this reader's locale writes it. Undefined when it is not a time.

@@ -1,19 +1,22 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
-import { HALF_HOURS, parseClock, readClock } from '../lib/clockTime';
+import {
+  HALF_HOURS,
+  parseClock,
+  readClock,
+  startsClock,
+} from '../lib/clockTime';
 import { AnchoredMenu } from './AnchoredMenu';
 import { ClockGlyph } from './icons/Glyph';
 import './PickerField.css';
 
 const EMPTY = 'Choose a time';
 
-const minutes = (value: string) =>
-  Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
-
-/** The listed time closest to a value, so an odd one still opens in place. */
-function nearest(value: string | undefined) {
-  if (!value) return 0;
-  return Math.min(HALF_HOURS.length - 1, Math.round(minutes(value) / 30));
+/** The half hours, with an odd time in its place among them. */
+function listed(time: string | undefined): readonly string[] {
+  return !time || HALF_HOURS.includes(time)
+    ? HALF_HOURS
+    : [...HALF_HOURS, time].sort();
 }
 
 /**
@@ -44,9 +47,12 @@ export function TimeField({
   const [open, setOpen] = useState(false);
   /** The text being typed; undefined while the field shows its value. */
   const [draft, setDraft] = useState<string>();
-  const [active, setActive] = useState(0);
   const typed = draft === undefined ? undefined : parseClock(draft);
   const refusal = typed && refuse?.(typed);
+  const shown = typed ?? (/^\d{2}:\d{2}$/.test(value) ? value : undefined);
+  const times = listed(shown);
+  /** What Enter takes: the typed time, else the one the field holds. */
+  const active = shown ? times.indexOf(shown) : -1;
 
   useEffect(() => {
     if (open)
@@ -58,6 +64,7 @@ export function TimeField({
       <span className="picker-field picker-field--time">
         <span
           className="control control--input picker-field__face"
+          data-empty={readClock(value) ? undefined : ''}
           aria-hidden="true"
         >
           {readClock(value) || EMPTY}
@@ -80,10 +87,6 @@ export function TimeField({
       </span>
     );
 
-  function show() {
-    setActive(nearest(typed ?? value));
-    setOpen(true);
-  }
   function close() {
     setOpen(false);
     setDraft(undefined);
@@ -95,16 +98,16 @@ export function TimeField({
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (!open) return show();
+      if (!open) return setOpen(true);
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      const next = Math.max(0, Math.min(HALF_HOURS.length - 1, active + step));
-      setActive(next);
-      setDraft(readClock(HALF_HOURS[next]!));
+      const next =
+        times[Math.max(0, Math.min(times.length - 1, active + step))];
+      if (next) setDraft(readClock(next));
     } else if (event.key === 'Enter' && open) {
       // Take the time; a second Enter may send the form.
       event.preventDefault();
       if (draft !== undefined && (!typed || refusal)) return;
-      commit(typed ?? HALF_HOURS[active]);
+      commit(typed);
     } else if (event.key === 'Escape' && open) {
       // Only the list closes, not the dialog the field is in.
       event.preventDefault();
@@ -113,7 +116,7 @@ export function TimeField({
     }
   }
 
-  const invalid = draft !== undefined && draft !== '' && (!typed || !!refusal);
+  const invalid = !!refusal || (!!draft && !typed && !startsClock(draft));
   return (
     <span className="picker-field picker-field--time">
       <input
@@ -126,7 +129,9 @@ export function TimeField({
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-autocomplete="list"
-        aria-activedescendant={open ? `${listId}-${active}` : undefined}
+        aria-activedescendant={
+          open && active >= 0 ? `${listId}-${active}` : undefined
+        }
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `${listId}-hint` : undefined}
         autoComplete="off"
@@ -135,13 +140,11 @@ export function TimeField({
         disabled={disabled}
         value={draft ?? readClock(value)}
         onClick={() => {
-          if (!open) show();
+          setOpen(true);
           field.current?.select();
         }}
         onChange={(event) => {
           setDraft(event.target.value);
-          const next = parseClock(event.target.value);
-          if (next) setActive(nearest(next));
           setOpen(true);
         }}
         onBlur={() => commit(typed)}
@@ -172,7 +175,7 @@ export function TimeField({
           </div>
         ) : (
           <div ref={list} id={listId} role="listbox" aria-label="Times">
-            {HALF_HOURS.map((time, index) => (
+            {times.map((time, index) => (
               // biome-ignore lint/a11y/useKeyWithClickEvents: the field keeps focus and owns the keys.
               <div
                 key={time}

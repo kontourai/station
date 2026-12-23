@@ -56,8 +56,17 @@ test('a time can be typed or picked, and only a real time is kept', async () => 
       )
       .toBe(true);
 
-    await page.keyboard.type('8:15');
+    // Key by key: an unfinished time is not called a mistake on the way.
+    for (const key of ['8', ':', '1', '5']) {
+      await page.keyboard.press(key === ':' ? 'Shift+Semicolon' : key);
+      expect(await field.getAttribute('aria-invalid')).toBeNull();
+    }
+    expect(await field.inputValue()).toBe('8:15');
     expect(await saved()).toBe('22:00');
+    // The list shows the typed time itself, not a neighbour Enter won't take.
+    expect(
+      await page.locator('[role="option"][aria-selected="true"]').textContent(),
+    ).toBe('8:15 AM');
     await page.keyboard.press('Enter');
     expect(await saved()).toBe('08:15');
     expect(await field.inputValue()).toBe('8:15 AM');
