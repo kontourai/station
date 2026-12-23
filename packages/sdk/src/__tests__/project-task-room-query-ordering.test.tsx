@@ -74,6 +74,7 @@ vi.mock('../client/project-task-rooms', () => ({
   submitProjectTaskRoomBatch: vi.fn(),
 }));
 
+import { StationHttpError } from '../client/api-error-message';
 import {
   adoptCommittedProjectTaskRoomDocument,
   commandProjectTaskRoomLive,
@@ -1122,3 +1123,42 @@ test('feedback loses delivery authority without adopting an old connection settl
   hook.unmount();
   client.clear();
 });
+
+test.each([
+  { status: 503, reads: 2 },
+  { status: 404, reads: 1 },
+])(
+  'after a $status, the plan is read $reads time(s) in ten seconds',
+  async ({ status, reads }) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    try {
+      const rendered = renderHook(() => useProjectTaskRoomDocumentQuery('t'), {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      });
+      await waitFor(() => expect(documentRequests).toHaveLength(1));
+      documentRequests[0]!.resolve(
+        Promise.reject(new StationHttpError(status, 'Room unavailable')),
+      );
+      await waitFor(() => expect(rendered.result.current.isError).toBe(true));
+      await act(() => vi.advanceTimersByTimeAsync(10_500));
+      expect(documentRequests).toHaveLength(reads);
+      if (reads === 1) return;
+      documentRequests[1]!.resolve({ kind: 'snapshot', text: 'back' });
+      await waitFor(() =>
+        expect(rendered.result.current.data).toMatchObject({ text: 'back' }),
+      );
+      // Read again only while it is failing.
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(documentRequests).toHaveLength(2);
+      rendered.unmount();
+    } finally {
+      client.clear();
+      vi.useRealTimers();
+    }
+  },
+);

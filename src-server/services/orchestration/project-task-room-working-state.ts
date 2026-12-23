@@ -297,7 +297,7 @@ export function createProjectTaskRoomWorkingState(
    */
   let ending: Promise<unknown> | undefined;
   const afterEnding = (next: () => void) => {
-    if (ending) void ending.then(next);
+    if (ending) void ending.then(() => afterEnding(next));
     else next();
   };
   /** Detached first, so its exit is a retirement rather than a failure. */

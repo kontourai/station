@@ -15,6 +15,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { _getApiBase } from '../api';
+import { StationHttpError } from '../client/api-error-message';
 import type { ApiRequestScope } from '../client/http';
 import {
   appendProjectTaskRoomHumanMessage,
@@ -239,6 +240,7 @@ export function useProjectTaskRoomHistoryQuery(
     staleTime: 0,
   });
 }
+const DOCUMENT_RECOVERY_READ_MS = 10_000;
 export function useProjectTaskRoomDocumentQuery(taskId: string) {
   return useQuery({
     queryKey: projectTaskRoomQueries.document(taskId).queryKey,
@@ -248,6 +250,11 @@ export function useProjectTaskRoomDocumentQuery(taskId: string) {
         signal,
       }),
     staleTime: 0,
+    // 503: Station couldn't read the plan just now, and can again by itself.
+    refetchInterval: ({ state: { error } }) =>
+      error instanceof StationHttpError && error.status === 503
+        ? DOCUMENT_RECOVERY_READ_MS
+        : false,
   });
 }
 export function useAppendProjectTaskRoomHumanMessageMutation(

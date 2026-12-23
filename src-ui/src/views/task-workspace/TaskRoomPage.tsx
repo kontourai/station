@@ -36,7 +36,12 @@ import { LazyTaskMarkdown } from '../../components/LazyTaskMarkdown';
 import { PageSection } from '../../components/PageSection';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
-import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
+import {
+  Empty,
+  ErrorState,
+  SkeletonBlock,
+  SkeletonList,
+} from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -614,7 +619,7 @@ export function TaskRoomRail({
           </div>
         ) : document.isLoading ? (
           <SkeletonBlock label="Loading brief" />
-        ) : (
+        ) : document.isError ? null : (
           <p>Add the goal to the plan.</p>
         )}
       </section>
@@ -650,6 +655,20 @@ export function TaskRoomRail({
           >
             {doneSection.lines.join('\n')}
           </PlanMarkdown>
+        ) : document.isError ? (
+          <ErrorState
+            variant="compact"
+            title="Couldn't load the plan"
+            action={
+              <Button
+                size="sm"
+                disabled={document.isFetching}
+                onClick={() => void document.refetch()}
+              >
+                Retry
+              </Button>
+            }
+          />
         ) : (
           <p>Add a checklist in the plan.</p>
         )}

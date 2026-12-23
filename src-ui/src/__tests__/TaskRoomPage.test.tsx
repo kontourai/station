@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   commit: vi.fn(),
   refresh: vi.fn(),
   scopeCurrent: vi.fn(() => true),
+  briefError: false,
+  rereadBrief: vi.fn(),
   brief:
     '# Goal\nShip a calm chat room.\n\n## Done when\n- [x] Chat comes first\n- [ ] Answers return here',
 }));
@@ -33,13 +35,10 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
   refetchAuthoritativeProjectTaskRoomDocument: mocks.refresh,
   usePlanProjectTaskRoomEditMutation: () => ({ mutateAsync: mocks.plan }),
   useSubmitProjectTaskRoomBatchMutation: () => ({ mutateAsync: mocks.commit }),
-  useProjectTaskRoomDocumentQuery: () => ({
-    data: {
-      kind: 'snapshot',
-      text: mocks.brief,
-      revision: 'r1',
-    },
-  }),
+  useProjectTaskRoomDocumentQuery: () =>
+    mocks.briefError
+      ? { isError: true, refetch: mocks.rereadBrief }
+      : { data: { kind: 'snapshot', text: mocks.brief, revision: 'r1' } },
 }));
 vi.mock('@kontourai/station-sdk/task-outputs', async (actual) => ({
   ...(await actual<typeof import('@kontourai/station-sdk/task-outputs')>()),
@@ -99,6 +98,8 @@ function mount(children: React.ReactNode) {
   );
 }
 beforeEach(() => {
+  mocks.briefError = false;
+  mocks.rereadBrief.mockReset();
   mocks.brief =
     '# Goal\nShip a calm chat room.\n\n## Done when\n- [x] Chat comes first\n- [ ] Answers return here';
   mocks.rename
@@ -484,4 +485,13 @@ test('a linked Task renders the imported plan without loading external images', 
   expect((await screen.findByText('safely')).tagName).toBe('STRONG');
   expect(screen.getByText('logs').tagName).toBe('CODE');
   expect(document.querySelector('img')).toBeNull();
+});
+
+test('a plan that could not be read says so instead of asking for a checklist', () => {
+  mocks.briefError = true;
+  mount(<TaskRoomRail task={task} onBrief={() => {}} />);
+  expect(screen.getByText("Couldn't load the plan")).toBeTruthy();
+  expect(screen.queryByText(/^Add /)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(mocks.rereadBrief).toHaveBeenCalledOnce();
 });

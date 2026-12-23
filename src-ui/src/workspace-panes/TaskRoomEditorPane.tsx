@@ -21,7 +21,7 @@ import {
 } from 'react';
 import { Button } from '../components/Button';
 import { LazyMarkdown } from '../components/chat/LazyMarkdown';
-import { SkeletonBlock } from '../components/state';
+import { ErrorState, SkeletonBlock } from '../components/state';
 import { navigationStore } from '../contexts/navigation-store';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
 import {
@@ -801,7 +801,22 @@ export function TaskRoomEditorPane({
         </p>
       ) : null}
       {document.isError ? (
-        <p role="alert">Couldn't load the latest brief</p>
+        <ErrorState
+          variant="compact"
+          title="Couldn't load the latest brief"
+          action={
+            // While editing, Reload brief below does this.
+            editing ? undefined : (
+              <Button
+                size="sm"
+                disabled={document.isFetching}
+                onClick={() => void document.refetch()}
+              >
+                Retry
+              </Button>
+            )
+          }
+        />
       ) : null}
       {!editing && (
         <div className="task-room-brief-rendered">
@@ -812,7 +827,7 @@ export function TaskRoomEditorPane({
             >
               {text}
             </BriefMarkdown>
-          ) : (
+          ) : document.isError ? null : (
             <p>
               Add a goal and a Done when checklist to give this Task direction.
             </p>
