@@ -314,12 +314,13 @@ commit or external effect; record the actual membership/grant revision used.
 The service's `withProjectAction` leases the exact Project incarnation,
 checks the expected actor and requested action, and supplies a synchronous
 currentness check to the domain mutation. `currentActionAdmission` repeats
-that admission for delayed responses and stream delivery. These helpers do
-not grant device, source, or compute access. Their caller must compose those
+that admission for delayed responses and stream delivery. It answers yes or
+no, and throws when access could not be checked, which allows nothing and is
+not a refusal either. These helpers do not grant device, source, or compute access. Their caller must compose those
 independent checks; the Room access adapter does so through its runtime ports.
 The focused access test exercises contributor writes, viewer reads with writes
-refused, stale-actor refusal, and revoked transport. It does not establish a
-production two-person browser journey.
+refused, stale-actor refusal, revoked transport, and storage that cannot
+answer. It does not establish a production two-person browser journey.
 
 ## Project agent authoring and tool acquisition
 
