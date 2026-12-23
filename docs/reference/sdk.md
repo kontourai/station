@@ -257,7 +257,8 @@ the inset, so scrollback appearing never takes columns from the grid. Handing
 a mounted view a different session object (including a fresh attachment of the
 same terminal) first resets its emulator to a fresh terminal,
 because the new attachment replays its terminal from the oldest retained
-output; the history is drawn once. A session `reset` does the same.
+output; the history is drawn once. A session `reset` does the same, and the
+view briefly says "Some earlier output is no longer kept."
 
 `toTerminalViewSession(session)` adapts a `TerminalSession` from the
 [terminal session store](#terminal-sessions). Output the store hands a
@@ -287,7 +288,8 @@ Escape then Tab moves focus out of the terminal (Shift+Tab backwards);
 Shift+F10 opens the context menu (Copy, Paste, Select all, Add to chat, Find,
 Jump to latest, Clear) at the caret, and a right-click at the pointer; the
 menu flips above or left of that point when it would leave the viewport.
-Copy and paste outcomes show briefly on the terminal and are announced.
+Copy and paste outcomes, and output the host no longer keeps, show briefly on
+the terminal and are announced.
 
 A focused view keeps Copy, Paste, Find and Select all: ⌘C, ⌘V, ⌘F and ⌘A on a
 Mac, Ctrl+Shift+C, V, F and A elsewhere, where plain Ctrl+C copies only while
@@ -7493,14 +7495,16 @@ or credential data is exposed.
 
 After a child changes, the composer refreshes this execution identity and drops
 predecessor model controls and local approval state. Draft text remains; queued
-messages require review. A same-child unsent model choice waits for current
-capability evidence and is retained only when supported. If an older server
+messages require review. A same-child unsent model choice waits for the
+model list being read, and a confirmed list that lacks the model drops it. When
+that read fails, or the list cannot say which connection is meant, the choice is
+kept unconfirmed and the engine decides at Send. If an older server
 cannot establish a changed child's execution binding, the transcript remains
 available while sending stays unavailable. Open-chat labels prefer the exact
 current Session's reported/retained model rather than a persisted predecessor.
 
 For native chats, the engine observation is separate from the LLM provider
-selection. A retained unsent choice must match its own currently available model
+selection. A confirmed unsent choice must match its own currently available model
 connection, not an engine-connection identifier or another provider's identical
 model name. The initial accepted Session launch plan is not presented as proof
 of the connection used by a later turn. Unknown current-provider provenance
