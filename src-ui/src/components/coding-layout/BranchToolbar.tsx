@@ -666,8 +666,11 @@ export function BranchToolbar({
         />
       )}
 
-      {showCommit && committed?.root === repoRoot && (
-        <CommitResultNotice result={committed} onClose={clearCommitted} />
+      {showCommit && (
+        <CommitResultNotice
+          result={committed?.root === repoRoot ? committed : null}
+          onClose={clearCommitted}
+        />
       )}
 
       {error && (

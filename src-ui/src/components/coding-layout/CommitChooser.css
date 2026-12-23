@@ -2,7 +2,7 @@
 .commit-chooser {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--k-space-2);
   min-width: 0;
 }
 
@@ -10,7 +10,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--k-space-2);
 }
 
 /* It sits in the row that is already there, so it moves nothing. */
@@ -21,7 +21,7 @@
 
 .commit-chooser__title {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
   font-size: var(--st-body);
   font-weight: 600;
 }
@@ -55,13 +55,13 @@
   display: flex;
   flex: 1;
   align-items: baseline;
-  gap: var(--space-3);
+  gap: var(--k-space-2);
   min-width: 0;
 }
 
 .commit-chooser__change {
   flex: 0 0 4rem;
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
 }
 
 .commit-chooser__path {
@@ -77,24 +77,24 @@
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  gap: 0 var(--space-3);
+  gap: 0 var(--k-space-2);
   margin-inline-start: auto;
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
 
 .commit-chooser__tag--look {
-  color: var(--warning-text);
+  color: var(--st-warning-ink);
 }
 
 .commit-chooser__row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--k-space-2);
   min-height: 30px;
-  /* Its words line up with the rows that have a box. */
-  padding-inline-start: 26px;
-  color: var(--text-secondary);
+  /* Its words line up with the rows that have an 18px box. */
+  padding-inline-start: calc(18px + var(--k-space-2));
+  color: var(--k-text-muted);
   font-size: var(--st-body);
 }
 
@@ -105,36 +105,18 @@
 }
 
 .commit-chooser__notice {
-  position: absolute;
-  z-index: 3;
-  inset-inline: 0;
-  top: calc(100% + var(--space-2));
-  background:
-    linear-gradient(var(--tone-fill), var(--tone-fill)), var(--bg-primary);
-  box-shadow: var(--shadow-menu);
-  animation: commit-notice-in var(--motion-fast) var(--ease-standard);
+  z-index: var(--layer-sticky);
+  margin-block-start: var(--k-space-1);
 }
 
 /* That a commit worked takes the same place, from the toolbar, because the row
    leaves when nothing is left to commit. */
 .commit-result {
   position: absolute;
-  z-index: 3;
-  inset-inline: 12px;
-  bottom: var(--space-4);
+  z-index: var(--layer-sticky);
+  inset-inline: var(--k-space-3);
+  bottom: var(--k-space-2);
   height: 0;
-}
-
-@keyframes commit-notice-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .commit-chooser__notice {
-    animation: none;
-  }
 }
 
 .commit-chooser__filter {
@@ -154,16 +136,16 @@
   }
 
   .commit-chooser__path {
-    flex: 1 1 calc(100% - 4rem - var(--space-3));
+    flex: 1 1 calc(100% - 4rem - var(--k-space-2));
   }
 
   .commit-chooser__tags {
     flex: 1 1 100%;
-    margin-inline-start: calc(4rem + var(--space-3));
+    margin-inline-start: calc(4rem + var(--k-space-2));
   }
 
   .commit-chooser__filter {
     min-height: 44px;
-    font-size: 16px;
+    font-size: var(--st-field-floor);
   }
 }

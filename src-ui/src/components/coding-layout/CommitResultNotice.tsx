@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Button } from '../Button';
-import { PageCallout } from '../PageCallout';
+import { AttachedNotice } from '../state/AttachedNotice';
 import type { CommitResult } from './CommitChooser';
 
 /** Long enough to read one line; the patch it lies over is wanted next. */
@@ -14,12 +13,12 @@ export function CommitResultNotice({
   result,
   onClose,
 }: {
-  result: CommitResult;
+  result: CommitResult | null;
   onClose: () => void;
 }) {
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (result.body) return;
+    if (!result || result.body) return;
     const timer = setInterval(() => {
       // Never from under the keyboard's focus. A pointer does not hold it: it
       // rests here after every commit, where the button was.
@@ -29,21 +28,18 @@ export function CommitResultNotice({
   }, [result, onClose]);
   return (
     <div ref={place} className="commit-result">
-      <PageCallout
-        calloutId="commit-result"
+      <AttachedNotice
+        place="over"
         className="commit-chooser__notice"
-        tone="positive"
-        role="alert"
-        ariaLabel="Commit"
-        title={result.title}
-        action={
-          <Button size="sm" variant="ghost" onClick={onClose}>
-            Close
-          </Button>
+        notice={
+          result && {
+            tone: 'success',
+            text: result.title,
+            detail: result.body,
+            onDismiss: onClose,
+          }
         }
-      >
-        {result.body}
-      </PageCallout>
+      />
     </div>
   );
 }

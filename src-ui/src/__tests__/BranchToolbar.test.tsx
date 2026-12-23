@@ -175,6 +175,11 @@ const MULTI_REPO: ReposResultLike = {
   ],
 };
 
+/** The notice on screen: its strip has a tone only while it says something. */
+const notice = () =>
+  document.querySelector<HTMLElement>('.attached-notice__strip[data-tone]');
+const said = () => notice()?.textContent ?? null;
+
 beforeEach(() => {
   forgetCommitChoices();
   state.commitError = null;
@@ -287,7 +292,7 @@ describe('BranchToolbar', () => {
       },
     );
     view.rerender(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
-    expect(screen.getByRole('alert').textContent).toContain(
+    expect(said()).toContain(
       'Resolve and stage the conflicting files in Git, then commit again',
     );
     expect(screen.getByDisplayValue('merge')).toBe(input);
@@ -366,7 +371,7 @@ describe('BranchToolbar', () => {
       screen.getByRole('button', { name: /Current branch: main/ }),
     );
     // The answer stays when the row that gave it has gone.
-    expect(screen.getByRole('alert').textContent).toContain('Committed 1 file');
+    expect(said()).toContain('Committed 1 file');
   });
 
   test.each([
@@ -387,18 +392,18 @@ describe('BranchToolbar', () => {
       const input = screen.getByLabelText('Commit message');
       fireEvent.change(input, { target: { value: 'Ship it' } });
       fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
-      expect(screen.getByRole('alert')).toBeTruthy();
-      // Not while the keyboard is on its Close button.
-      const close = screen.getByRole('button', { name: 'Close' });
+      expect(notice()).not.toBeNull();
+      // Not while the keyboard is on its Dismiss button.
+      const close = screen.getByRole('button', { name: 'Dismiss' });
       close.focus();
       act(() => void vi.advanceTimersByTime(60_000));
-      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(notice()).not.toBeNull();
       close.blur();
       act(() => void vi.advanceTimersByTime(60_000));
-      expect(screen.queryByRole('alert') !== null).toBe(stays);
+      expect(notice() !== null).toBe(stays);
       // The next commit starts: the last answer is over.
       fireEvent.change(input, { target: { value: 'Next' } });
-      expect(screen.queryByRole('alert')).toBeNull();
+      expect(notice()).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -435,9 +440,7 @@ describe('BranchToolbar', () => {
     // It asks for a message, whatever the unresolved status.
     expect(button.disabled).toBe(false);
     fireEvent.click(button);
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Write a message first',
-    );
+    expect(said()).toContain('Write a message first');
     expect(commitMutate).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: 'wip' } });
     expect(

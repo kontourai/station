@@ -65,6 +65,10 @@ const write = (value: string) =>
   fireEvent.change(screen.getByLabelText('Commit message'), {
     target: { value },
   });
+/** The notice on screen: its strip has a tone only while it says something. */
+const notice = () =>
+  document.querySelector<HTMLElement>('.attached-notice__strip[data-tone]');
+const said = () => notice()?.textContent ?? null;
 const commitButton = () =>
   screen.getByRole('button', { name: /^Commit/ }) as HTMLButtonElement;
 
@@ -123,18 +127,16 @@ describe('CommitChooser', () => {
   test('a press that cannot commit says why in a notice with the next step, again on every press', () => {
     show();
     fireEvent.click(commitButton());
-    const first = screen.getByRole('alert');
-    expect(first.textContent).toContain('Write a message first');
+    expect(said()).toBe('Write a message first');
+    expect(within(notice()!).getByRole('status')).toBeTruthy();
     expect(document.activeElement).toBe(
       screen.getByLabelText('Commit message'),
     );
     fireEvent.click(commitButton());
-    // A new answer, so it appears and is read out again.
-    expect(screen.getByRole('alert')).not.toBe(first);
-    fireEvent.click(
-      within(screen.getByRole('alert')).getByRole('button', { name: 'Close' }),
-    );
-    expect(screen.queryByRole('alert')).toBeNull();
+    // A new answer, so it changes and is read out again.
+    expect(said()).toBe('Write a message first Tried 2 times.');
+    fireEvent.click(within(notice()!).getByRole('button', { name: 'Dismiss' }));
+    expect(notice()).toBeNull();
 
     write('Something');
     fireEvent.click(screen.getByRole('button', { name: 'Choose all' }));
@@ -142,11 +144,13 @@ describe('CommitChooser', () => {
     fireEvent.keyDown(screen.getByLabelText('Commit message'), {
       key: 'Enter',
     });
-    const notice = screen.getByRole('alert');
-    expect(notice.textContent).toContain('Choose at least one file');
-    fireEvent.click(within(notice).getByRole('button', { name: 'Choose all' }));
+    // Another cause starts counting afresh.
+    expect(said()).toBe('Choose at least one fileChoose all');
+    fireEvent.click(
+      within(notice()!).getByRole('button', { name: 'Choose all' }),
+    );
     expect(screen.getByText('4 of 4 files chosen')).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(notice()).toBeNull();
     expect(mocks.mutate).not.toHaveBeenCalled();
   });
 
@@ -196,9 +200,7 @@ describe('CommitChooser', () => {
       },
     };
     again();
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Nothing was committed: the files changed',
-    );
+    expect(said()).toContain('Nothing was committed: the files changed');
     expect(screen.getByDisplayValue('Keep me')).toBeTruthy();
     expect(box(/bookings/).checked).toBe(false);
     expect(box(/late\.ts/).checked).toBe(true);
@@ -238,10 +240,8 @@ describe('CommitChooser', () => {
     fireEvent.click(commitButton());
     mocks.commit = { error: new StationHttpError(409, 'raw', { code }) };
     again();
-    fireEvent.click(
-      within(screen.getByRole('alert')).getByRole('button', { name: action }),
-    );
-    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(within(notice()!).getByRole('button', { name: action }));
+    expect(notice()).toBeNull();
     after?.();
     expect(props.onChooseBranch).toHaveBeenCalledTimes(
       code === 'detached-head' ? 1 : 0,
@@ -252,20 +252,18 @@ describe('CommitChooser', () => {
     const { again } = show();
     fireEvent.click(commitButton());
     fireEvent.click(box(/bookings/));
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Write a message first',
-    );
+    expect(said()).toContain('Write a message first');
     write('Now there is one');
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(notice()).toBeNull();
 
     fireEvent.click(commitButton());
     mocks.commit = {
       error: new StationHttpError(409, 'moved', { code: 'changes-moved' }),
     };
     again();
-    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(notice()).not.toBeNull();
     fireEvent.click(box(/bookings/));
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(notice()).toBeNull();
   });
 
   test('a secret can be left out from the refusal itself', () => {
@@ -280,9 +278,7 @@ describe('CommitChooser', () => {
       }),
     };
     again();
-    expect(screen.getByRole('alert').textContent).toContain(
-      '.env looks like a secret.',
-    );
+    expect(said()).toContain('.env looks like a secret.');
     fireEvent.click(screen.getByRole('button', { name: 'Leave it out' }));
     expect(box(/\.env/).checked).toBe(false);
   });
@@ -368,7 +364,7 @@ describe('CommitChooser', () => {
     again();
     const copy = () => screen.getByRole('button', { name: /^Copy/ });
     fireEvent.click(copy());
-    expect(await screen.findByText(/Station could not copy/)).toBeTruthy();
+    expect(await screen.findByText(/^Couldn’t copy\./)).toBeTruthy();
     fireEvent.click(copy());
     expect(await screen.findByText(/^Copied\. Put in your name/)).toBeTruthy();
   });

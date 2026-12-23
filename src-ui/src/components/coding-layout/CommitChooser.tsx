@@ -13,6 +13,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { PageCallout } from '../PageCallout';
+import { AttachedNotice } from '../state/AttachedNotice';
 import { useCommitChoices } from './commit-choices';
 import './CommitChooser.css';
 
@@ -128,6 +129,8 @@ export function CommitChooser({
   const [asked, setAsked] = useState<'files' | 'message' | null>(null);
   /** Each press is its own answer: a repeated one appears and is read again. */
   const [attempt, setAttempt] = useState(0);
+  /** Presses the notice on screen has answered. */
+  const [tries, setTries] = useState(1);
   const [dismissed, setDismissed] = useState(-1);
   /** What copying the commands came to, for the press it was offered by. */
   const [copied, setCopied] = useState<{ attempt: number; ok: boolean }>();
@@ -160,7 +163,7 @@ export function CommitChooser({
           body: answer?.ok
             ? 'Copied. Put in your name and email, then run them in Terminal.'
             : answer
-              ? 'Station could not copy. In Terminal, set user.name and user.email with git config --global.'
+              ? 'Couldn’t copy. Run git config --global user.name, then user.email, in Terminal.'
               : 'Git on the computer Station runs on does not know your name and email yet.',
           action: {
             label: answer?.ok ? 'Copy again' : 'Copy the commands',
@@ -230,6 +233,7 @@ export function CommitChooser({
   const save = () => {
     if (locked || !revision) return;
     setAttempt((count) => count + 1);
+    setTries((count) => (notice ? count + 1 : 1));
     onStart();
     if (chosen.length === 0) {
       setAsked('files');
@@ -401,41 +405,26 @@ export function CommitChooser({
               ? `Commit ${files(chosen.length)}`
               : 'Commit'}
         </Button>
-        {notice && (
-          <PageCallout
-            key={attempt}
-            calloutId="commit-notice"
-            className="commit-chooser__notice"
-            tone="warning"
-            role="alert"
-            ariaLabel="Commit"
-            title={notice.title}
-            action={
-              <>
-                {notice.action && (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      if (!notice.action?.keep) setDismissed(attempt);
-                      notice.action?.run();
-                    }}
-                  >
-                    {notice.action.label}
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setDismissed(attempt)}
-                >
-                  Close
-                </Button>
-              </>
+        <AttachedNotice
+          place="over"
+          className="commit-chooser__notice"
+          notice={
+            notice && {
+              tone: 'warning',
+              text: notice.title,
+              detail: notice.body,
+              attempt: tries,
+              action: notice.action && {
+                label: notice.action.label,
+                onClick: () => {
+                  if (!notice.action?.keep) setDismissed(attempt);
+                  notice.action?.run();
+                },
+              },
+              onDismiss: () => setDismissed(attempt),
             }
-          >
-            {notice.body}
-          </PageCallout>
-        )}
+          }
+        />
       </div>
       {changes.data && revision === null && (
         <PageCallout calloutId="commit-station-old" ariaLabel="Commit">
