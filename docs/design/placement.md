@@ -756,9 +756,11 @@ layout binding", the `ChatPane` rule; the working directory falls back from
 the layout's to the project's).
 
 The Project pane picker uses the Coding layout when one exists. Without
-one, the built-in Files entry can open the Project's folder in the dock
-after the layout read settles and the Project binding matches. This leaves
-hidden views alone. A direct Files URL still requires its layout identity.
+one, the built-in Files, Changes and Terminal entries open in the dock after
+the layout read settles and the Project binding matches; an entry chosen
+sooner opens then. **Browse files** on the Files tab and the command palette
+follow the same rule. This leaves hidden views alone. A direct Files URL still
+requires its layout identity.
 Docked and direct Files each reuse a [related preview](pane-relationships.md).
 When the preview replaces the docked tree, **Up to Files** restores the row
 from that tree's transient preview. A direct route keeps the tree mounted
