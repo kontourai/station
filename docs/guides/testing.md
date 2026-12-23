@@ -2321,6 +2321,8 @@ so; Nightly covers what the other inputs reach. A shell, unmapped or deleted UI
 file, no changed UI file, or a selection over 500 screens captures nothing on
 the PR; Nightly covers it. The `full-checks` label, or a selector that fails,
 uses all screens.
+When none of the selected screens has a reference picture, the comparison passes
+and names them for inspection; an empty baseline still fails.
 Attribution requires the exact requested set of screens and their capture
 records, including on a targeted run. Nightly captures all screens. A computed
 import the graph cannot follow can leave an affected screen out until Nightly.
