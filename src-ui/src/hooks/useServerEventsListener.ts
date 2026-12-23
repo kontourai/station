@@ -338,10 +338,29 @@ export function invalidateQueriesForServerEvent(
 }
 
 /**
- * General events are not replayed, so a stream that re-opens after a failure
- * may have missed any of them. This makes every invalidation in
- * `EVENT_HANDLERS` once, plus the server update state the stream otherwise
- * writes directly: the queries those events keep current, and no others. A
+ * Every key a `DATA_CHANGED` event can name: the server's table is
+ * `getInvalidationKeysForRequest` (`runtime-http.ts`), and a test fails when a
+ * key of it is missing here.
+ */
+const DATA_CHANGED_KEYS = [
+  'agents',
+  'config',
+  'integrations',
+  'knowledge',
+  'projects',
+  'providers',
+  'registry',
+  'scheduler-jobs',
+  'skills',
+  'tasks',
+];
+
+/**
+ * General events are not replayed, so a stream that re-opens after a failure,
+ * or in a tab that was hidden, may have missed any of them. This makes every
+ * invalidation in `EVENT_HANDLERS` and `DATA_CHANGED_KEYS` once, plus the
+ * server update state the stream otherwise writes directly: the queries those
+ * events keep current, and no others. A
  * blanket `invalidateQueries()` here would refetch every mounted query on each
  * reconnect, which is what overloads a slow Station (see
  * `useInvalidateCachesOnConnectionSwitch.ts`).
@@ -365,6 +384,8 @@ export function invalidateQueriesForMissedServerEvents(
     ) => queryClient.invalidateQueries(filters, { cancelRefetch: false }),
   };
   for (const handler of Object.values(EVENT_HANDLERS)) handler(keepInFlight);
+  for (const key of DATA_CHANGED_KEYS)
+    keepInFlight.invalidateQueries({ queryKey: [key] });
   keepInFlight.invalidateQueries({
     queryKey: serverUpdateStateQueryKey(apiBase),
   });
