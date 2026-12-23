@@ -244,7 +244,10 @@ owed.
 - `task_thread_list {state?}` to read the bound Task's review threads,
   `task_thread_reply {threadId, deliveryKey, body, evidence?}` to answer a sent thread, and
   `task_thread_resolve {threadId, reason}` to resolve it. Only the Task's lead
-  Session can use these tools. Copy `deliveryKey` from the owner message or list:
+  Session can use these tools, and only when it holds Station Control: the
+  built-in Station Agent does, and so does an ACP connection given
+  `station-control`. Other Agents have none of the three. Their review message
+  asks for an answer in the chat instead, by comment number. Copy `deliveryKey` from the owner message or list:
   a stale delivery cannot claim a newer follow-up. A reply to an automatically
   resolved delivery keeps it resolved. They never change Task status. Commit before
   claiming a commit: Station checks that the exact object exists and has type
@@ -342,8 +345,8 @@ which a later agent rename or any person's rename replaces. A title a person set
 (`titleSource: 'user'`) is never replaced: the tool answers `person_title`, and
 the check is made in the same step as the write, so a person's rename racing
 the agent's still wins. A native Claude or Codex conversation answers
-`runtime_title_unsupported`: the runtime owns that title, and the person's own
-rename refuses it too. Unless the caller is a bound operator, it reaches only a
+`runtime_title_unsupported`: only a person can name a chat an engine runs.
+Unless the caller is a bound operator, it reaches only a
 conversation its Session's owner owns (another person's reads as not found); a
 bound operator caller is not limited to one owner's conversations, as with
 `delete_conversation`, and the `person_title` guard still applies to it. A

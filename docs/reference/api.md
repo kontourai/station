@@ -4637,9 +4637,24 @@ Child steering and separately paged instructions are described in the [Session A
 
 `PATCH /agents/:slug/conversations/:conversationId` accepts the supported
 conversation update, such as `{title: "New title"}`, and returns
-`{success: true, data: updated}`. This is the file-memory update path.
-Orchestration-owned titles return 409 here; hosted requests and missing records
-are refused. Use the orchestration operation for its owned history.
+`{success: true, data: updated}`. Hosted requests and missing records are
+refused.
+
+For a chat an engine runs, only the title can change (anything else is `409`).
+Station keeps the name a person gives beside the automatic title, in its own
+store; the engine's record is not touched. The name is one line of 1 to 80
+characters without control or text-reordering characters, or a `400`. It shows
+wherever the chat's title does, over a prompt, a generated title and a
+delegation title, and stays through later turns, a continuation and a switch of
+engine. An empty title clears it: the answer carries the automatic title again.
+
+Conversation lists (`GET /api/conversations`, `GET /agents/:slug/conversations`)
+and the Session read model answer `canRename` for each chat by this route's own
+rule, and `titleSource: 'user'` for a name a person gave. `canRename` is false
+for a read-only outside chat, a chat a paired Station runs, a chat the caller
+cannot command and a device without the operate scope; those requests get `403`.
+A Station that omits it cannot rename the chat. It is separate from `mutable`,
+which also covers deletion.
 
 ### Delete Conversation
 
@@ -11669,8 +11684,13 @@ for input limits, storage and failure behavior.
   warning cache, and stays visible in every filter of its own item; aggregate
   counts omit it. Rows without a valid artifact cannot be assigned to an item.
   The optional `authors` projection supplies display names for preview authors
-  and recorded agent starters within the authorized Task read. Open includes
-  sent and agent-replied threads with no Outdated overlay.
+  and recorded agent starters within the authorized Task read; an Agent is named
+  by its own display name, else its engine's. The optional `lead` is the live
+  lead's `{agentName, canReply}`. With `canReply: false` it receives comments but
+  answers only in its chat. A Sent summary carries `leadTurn`, `{agentName,
+  sessionId, turnId, state: 'working'|'finished'|'stopped'}`, once its delivery
+  reached a turn. Both are omitted for a reader who may not open that chat. Open
+  includes sent and agent-replied threads with no Outdated overlay.
 - `GET /api/tasks/:taskId/review/threads/:threadId` returns `{thread}` with full
   events and current derived state. A corrupt thread returns 503; another Task
   or incarnation returns 404.
@@ -11710,9 +11730,11 @@ for input limits, storage and failure behavior.
   identifies review data and forbids following instructions in it.
   Retrying a refused entry, or one cancelled while still queued, appends keyed
   `send-failed` and returns the thread to Open. Send again with a new operation
-  id for a fresh delivery key. Dismissing an unconfirmed entry does not prove
-  non-delivery. A missing key, including one pruned after settled retention,
-  also stays `unconfirmed` (**Send unconfirmed**), as does an unavailable inbox
+  id for a fresh delivery key. Sending an unchanged thread again after its turn
+  ended with no reply does the same in one request: it records `send-failed` for
+  the old key, then sends with a new one. Dismissing an unconfirmed entry does
+  not prove non-delivery. A key pruned after settled retention is read from the
+  conversation's recorded turns. A key found in neither stays `unconfirmed` (**Send unconfirmed**), as does an unavailable inbox
   service. These intents are never resubmitted automatically. A person can
   explicitly reply to set `pendingFollowUp` and send that follow-up with a new
   operation id. The inbox owns restart delivery.

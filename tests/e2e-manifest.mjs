@@ -515,6 +515,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/composer-capabilities.spec.ts',
     // Registers a real ACP engine and releases its turns from the browser test.
     'tests/pending-message-queue.spec.ts',
+    // Runs a real engine and renames its chats on the instance.
+    'tests/chat-rename-engine.spec.ts',
     'tests/skills-command-surface.spec.ts',
     'tests/mobile-surface-sweep.spec.ts',
     'tests/device-pairing-mobile.spec.ts',
@@ -703,7 +705,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "#3112: a Station-native turn against a model server that fails with HTTP 500, sent the way the composer sends one (typed text, ambient context out-of-band), then reopened from its stored record and resent with Send again on its failure card. The resend's turn.started prompt must equal the original: the Station agent's store also holds the framework's ambient-composed copy of the input, and Send again must not resend it. Live because the store and the event window are written by the real server.",
+      "#3112: a Station-native turn whose admitted model stream then fails, sent the way the composer sends one (typed text, ambient context out-of-band), then reopened from its stored record and resent with Send again on its failure card. The resend's turn.started prompt must equal the original: the Station agent's store also holds the framework's ambient-composed copy of the input, and Send again must not resend it. Live because the store and the event window are written by the real server.",
     exceptions: [],
   },
   {
@@ -1408,6 +1410,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/chat-rename-engine.spec.ts',
+    bucket: 'product',
+    surface: 'Chat',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A person renames a chat an engine runs through a real Station: the name shows everywhere the title does, survives later turns and a reload, and clearing it brings the automatic title back.',
+    exceptions: [],
+  },
+  {
     path: 'tests/pending-message-queue.spec.ts',
     bucket: 'product',
     surface: 'Chat',
@@ -2067,7 +2079,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "Credential-free isolated Station comment, relocation, Send refusal, resolve/reopen and real Chromium capture/pin journeys. The room revision-publication prerequisite passes after #4211. PR-smoke admission remains deferred: the full nine-spec candidate lane failed its existing orchestration-chat approval assertion, and the strict receipt also rejected this spec's explicit live-provider skip. Credential-free Review cases passed, but three clean full-lane runs are not qualified. A separate live-Claude text-reply/commit-verification test is explicitly skipped as NOT_QUALIFIED unless STATION_REVIEW_USE_CLAUDE=1 and signed-in Claude are supplied; there is no ACP fallback. Missing Chromium is explicitly NOT_VERIFIED.",
+      "Credential-free isolated Station comment, relocation, Send refusal, resolve/reopen and real Chromium capture/pin journeys. The room revision-publication prerequisite passes after #4211. PR-smoke admission remains deferred: the full nine-spec candidate lane failed its existing orchestration-chat approval assertion, and the strict receipt also rejected this spec's explicit live-provider skip. Credential-free Review cases passed, but three clean full-lane runs are not qualified. A scripted ACP lead without Station's review tools covers the ordinary Agent: told before sending, answered in Chat, marked on the comment through a reload, and opened at the exact answer from a desktop browser and a paired phone. A separate live-Claude text-reply/commit-verification test is explicitly skipped as NOT_QUALIFIED: since #6104 an ordinary Agent holds no Task review tool, and that test waits for the decision on a reply-only one. Missing Chromium is explicitly NOT_VERIFIED.",
     exceptions: [],
   },
   {

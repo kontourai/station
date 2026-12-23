@@ -165,7 +165,11 @@ function ThreadDetails({
     <ReviewThreadCard
       // Its own card: the summary's folding state must not carry over.
       key="detail"
-      thread={{ ...detail.data.thread, deliveryStatus: summary.deliveryStatus }}
+      thread={{
+        ...detail.data.thread,
+        deliveryStatus: summary.deliveryStatus,
+        leadTurn: summary.leadTurn,
+      }}
       {...actions}
       startOpen={openedAt === summary.eventCount}
     />
@@ -605,6 +609,7 @@ export function TaskReviewTab({
   const actions: ReviewThreadActions = {
     draftScope,
     resolveAuthor,
+    lead: review.data?.lead,
     onReply: async (threadId, body) => {
       await mutate(`reply:${threadId}`, body, (operationId) =>
         reply.mutateAsync({

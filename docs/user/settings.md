@@ -981,6 +981,13 @@ thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
 quoted text can no longer be relocated; a changed revision alone is separate.
 
+Most Agents get your comments but can't reply inside them. Review says so before
+you send, and the Agent answers in its chat, naming the comment by number. When
+its turn ends, the comment says it finished without replying there. Choose
+**Open chat** to go to that answer, then **Resolve** the comment yourself. An
+Agent that can reply in the comment also gets **Retry** if it finishes without
+doing so.
+
 With **Shared Task agents** also enabled, open a shared Task in a
 participating browser and choose **Ask agent**. Select a published answer
 and expand **Answer details** to check the requester, model and revision.
