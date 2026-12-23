@@ -336,7 +336,8 @@ The React-free `@kontourai/station-sdk/client` exports
 `downloadMediaTools(apiBase, { consent: true, components? }, options?)` and
 `transcribeAudio(apiBase, blob, options?)`. The first two accept ordinary
 `ClientRequestOptions`. The upload uses the host credential resolver and
-accepts `signal`, `headers` and `timeoutMs`; it defaults to 16 minutes and
+accepts `signal`, `headers`, `timeoutMs` and `requestScope`, which refuses
+the upload once that Station authority is replaced. It defaults to 16 minutes and
 refuses empty or over-32-MiB Blobs. Results use `MediaToolsStatus` and
 `LocalTranscriptionResult`. A caller must distinguish `unavailable`, `failed`
 and `transcribed` before reading segments. Queue overflow throws `StationHttpError`
@@ -5396,10 +5397,10 @@ arbitrary ID is not evidence of plugin ownership.
 ## Voice
 
 Registries and interfaces for client-side STT/TTS provider objects. Registration
-is explicit; Station's built-in provider module calls it during import and
-`VoiceProviderContext` subscribes to registry changes. Registering a browser
-object is not server-side provider registration, credential configuration or
-proof that microphone/playback works.
+is explicit. Station loads its voice runtime after the first view; that runtime
+registers the built-in providers and passes registry changes to
+`VoiceProviderContext`. Registering a browser object is not server-side provider
+registration, credential configuration or proof that microphone/playback works.
 
 ### `voiceRegistry`
 

@@ -338,7 +338,7 @@ function EngineChoices({
         {!requestScope ? (
           <ErrorState
             variant="compact"
-            title="Reconnect to Station to choose an engine"
+            title="Reconnect to this Station to choose an engine"
           />
         ) : failedRead ? (
           <ErrorState
