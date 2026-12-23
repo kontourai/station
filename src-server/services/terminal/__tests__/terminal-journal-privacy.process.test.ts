@@ -174,6 +174,17 @@ describe.runIf(windows)('terminal journal privacy on Windows', () => {
       expect(sids).not.toContain(AUTHENTICATED_USERS);
       expect(sids).not.toContain(USERS);
     }
+
+    // The check itself can fail: once another account really has access to
+    // this history, the same reads name it.
+    const journal = join(root, opened.terminalId);
+    shareWithAuthenticatedUsers(journal);
+    const added = join(journal, 'added.txt');
+    await writeFile(added, 'added');
+    for (const path of [journal, added]) {
+      expect(allowedSids(path), path).not.toEqual([user]);
+      expect(allowedSids(path), path).toContain(AUTHENTICATED_USERS);
+    }
   }, 180_000);
 });
 
