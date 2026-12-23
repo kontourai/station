@@ -8,6 +8,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { markHomeStartPainted } from '../../app-shell/after-home-paint';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -220,14 +221,19 @@ export function HomeStartComposer({
 }) {
   const { namespace, status } = useAuthorityPersistence();
   const currentStationKey = useHomeAutopilotStation();
-  const { setDockState, isDockOpen, activeChat } = useNavigation();
+  const { setDockState, isDockOpen, isDockMaximized, dockMode, activeChat } =
+    useNavigation();
+  const { foldLeft, foldRight } = useChatWorkspacePreview();
   const dockDraftOpen = useDockNewChatDraftOpen();
   const [homePainted, setHomePainted] = useState(false);
   // An open dock showing a chat or its New chat draft has a composer of its
-  // own, so Home's steps aside. An open dock with neither offers none, so
-  // Home keeps its own.
+  // own, so Home's steps aside. An open dock with neither offers none, and one
+  // folded to a strip for want of room shows none, so Home keeps its own.
+  const dockFolded =
+    !isDockMaximized &&
+    ((dockMode === 'left' && foldLeft) || (dockMode === 'right' && foldRight));
   const dockHoldsComposer =
-    isDockOpen && (Boolean(activeChat) || dockDraftOpen);
+    isDockOpen && !dockFolded && (Boolean(activeChat) || dockDraftOpen);
   useEffect(() => {
     if (projectSlug) return;
     // The first callback runs before the browser paints the mounted form.
