@@ -179,7 +179,9 @@ test.each(SIZES)(
       };
       await setRows(page, { offline: true, update: true, station: STATION });
       await expectWhole('three rows', true);
-      await setRows(page, { station: `${STATION} `.repeat(2).trim() });
+      // Long enough to wrap at this width.
+      const wraps = size === PHONE ? 2 : 6;
+      await setRows(page, { station: `${STATION} `.repeat(wraps).trim() });
       await expectWhole('a longer sentence', true);
       await act(page, 'text', 1.5);
       await settle(page);
