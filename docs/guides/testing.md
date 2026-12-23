@@ -856,8 +856,9 @@ separate identities.
 ### Investigate repeated CI failures
 
 When several unrelated PRs fail the same source scan, compare the offending
-file on the PR head and current main. The advisory `Repository source scans`
-job reads the PR head. Reproduce the named test on the composed candidate
+file on the PR head and current main. On a PR the `Repository source scans`
+job reads the PR head and is advisory; the merge queue runs it on the queued
+candidate and requires it. Reproduce the named test on the composed candidate
 in an isolated worktree. If main already contains the fix and the composed
 test passes, avoid pushing a main-only refresh that restarts every PR check.
 Keep genuine regressions and required failures blocking.
@@ -1354,8 +1355,8 @@ continues verification. A stopped job cannot supply a passing receipt.
 Only shards that started upload receipts. Any missing required receipt
 still fails verification. Independent workflows keep their own verdicts.
 
-On a merge group, `Merge-queue regression` checks the diff, integration plan
-and aggregate, then uses the trusted queue base to publish source status on
+On a merge group, `Merge-queue regression` checks the diff, integration plan,
+source scans and aggregate, then uses the trusted queue base to publish source status on
 the same runner. The separate workflow-run reconciler can recover a missed
 publication after the run ends; it does not run when a merge group starts, because
 it shares that job's lock and could hold a finished merge while waiting for a

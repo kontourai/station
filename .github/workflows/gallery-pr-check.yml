@@ -87,8 +87,8 @@ name: "PR: Gallery"
 # results to the PR author. Nightly: Gallery captures main once a day
 # (requested 07:30 UTC, observed hours late) and fails on a capture that
 # does not complete or an invalid comparison, with pixel differences
-# advisory. It does not run this job's product assertions
-# (gallery-ui-findings.mjs).
+# advisory. This job's product assertions (gallery-ui-findings.mjs) do not
+# decide its result.
 #
 # The merge_group trigger stays, with the capture skipped at job level, so the
 # workflow still reports its contexts on every candidate: making Gallery a
