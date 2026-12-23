@@ -44,6 +44,32 @@ export const failedLazyBoundaries = new Set<{
   readonly props: { load: LazyBoundaryLoad; retry: () => void };
 }>();
 
+/** Station's own stylesheets that did not download. */
+export const failedStylesheets = new Set<HTMLLinkElement>();
+// A failed resource reports to its element only, so this listens on the way
+// down. The build asks for a stylesheet once: without this, a retried surface
+// loads its code and draws unstyled.
+globalThis.document?.addEventListener(
+  'error',
+  ({ target }) => {
+    if (
+      target instanceof HTMLLinkElement &&
+      target.rel === 'stylesheet' &&
+      target.getAttribute('href')?.startsWith('/assets/')
+    )
+      failedStylesheets.add(target);
+  },
+  true,
+);
+
+/** Runs a surface's loader, after bringing back any stylesheet that failed. */
+export function loadSurface(load: LazyBoundaryLoad): ReturnType<AnyLoad> {
+  if (!failedStylesheets.size) return load();
+  return import('./recoverLazyBoundaries')
+    .then(({ restoreStylesheets }) => restoreStylesheets())
+    .then(() => load());
+}
+
 /** Tells an import that failed from a loaded surface that threw. */
 const importErrors = new WeakSet<object>();
 
@@ -53,7 +79,7 @@ const importErrors = new WeakSet<object>();
  */
 function traced(load: AnyLoad, onReject?: () => void): AnyLazy {
   return lazy(() =>
-    load().then(
+    loadSurface(load).then(
       (module) => {
         // A production build minifies `load.name`; it names the loader only
         // in development.

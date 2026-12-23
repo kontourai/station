@@ -282,7 +282,7 @@ test.describe('compatibility-aware reconnect', () => {
 
   test('fills in parts that could not load while the Station was away', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await seedConnection(page);
     const state = {
       healthy: true,
@@ -291,11 +291,14 @@ test.describe('compatibility-aware reconnect', () => {
       maxInFlight: 0,
     };
     await installTransport(page, state);
-    // The Station serves its own code, so an outage takes that away too.
+    // The Station serves its own code and styles, so an outage takes those
+    // away too.
     let inboxMissing = true;
     let inboxRequests = 0;
-    await page.route('**/assets/*.js*', (route) => {
-      const inbox = /\/NotificationHistory-/.test(route.request().url());
+    await page.route('**/assets/**', (route) => {
+      const inbox = /\/NotificationHistory-[^/]+\.js/.test(
+        route.request().url(),
+      );
       if (inbox) inboxRequests += 1;
       return !state.healthy || (inbox && inboxMissing)
         ? route.abort('connectionrefused')
@@ -336,7 +339,7 @@ test.describe('compatibility-aware reconnect', () => {
         await retry(failure).click({ trial: true });
       }
       await page.screenshot({
-        path: test.info().outputPath(`both-failed-${width}.png`),
+        path: testInfo.outputPath(`both-failed-${width}.png`),
       });
     }
 
@@ -349,7 +352,7 @@ test.describe('compatibility-aware reconnect', () => {
     await expect(inboxFailure).toBeVisible();
     await retry(inboxFailure).click({ trial: true });
     await page.screenshot({
-      path: test.info().outputPath('inbox-failed-twice.png'),
+      path: testInfo.outputPath('inbox-failed-twice.png'),
     });
 
     // Typing elsewhere puts the failed panel away. The next reconnect loads
@@ -368,6 +371,11 @@ test.describe('compatibility-aware reconnect', () => {
     await expect(message).toHaveValue('Half a thought');
     await inbox.click();
     await expect(opened).toBeVisible();
+    // With its styles: the build does not ask for a failed stylesheet twice.
+    await expect(page.locator('.notification-history')).toHaveCSS(
+      'position',
+      'fixed',
+    );
     expect(inboxRequests).toBe(before + 2);
   });
 

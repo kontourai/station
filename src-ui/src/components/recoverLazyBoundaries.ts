@@ -1,4 +1,37 @@
-import { failedLazyBoundaries, type LazyBoundaryLoad } from './LazyBoundary';
+import {
+  failedLazyBoundaries,
+  failedStylesheets,
+  type LazyBoundaryLoad,
+  loadSurface,
+} from './LazyBoundary';
+
+/** A new element in the same place asks again, and keeps the cascade order. */
+function reloadStylesheet(link: HTMLLinkElement): Promise<void> {
+  failedStylesheets.delete(link);
+  return new Promise((resolve, reject) => {
+    const next = link.cloneNode() as HTMLLinkElement;
+    next.addEventListener('load', () => resolve());
+    next.addEventListener('error', () =>
+      reject(new TypeError(`Failed to load the stylesheet ${next.href}`)),
+    );
+    link.replaceWith(next);
+  });
+}
+
+let restoring: Promise<void> | undefined;
+
+/** Rejects if one fails again: a surface without its styles is not usable. */
+export function restoreStylesheets(): Promise<void> {
+  restoring ??= Promise.allSettled([...failedStylesheets].map(reloadStylesheet))
+    .then((results) => {
+      for (const result of results)
+        if (result.status === 'rejected') throw result.reason;
+    })
+    .finally(() => {
+      restoring = undefined;
+    });
+  return restoring;
+}
 
 /** Long enough for a loaded surface to mount and run its effects. */
 const MOUNT_WINDOW_MS = 500;
@@ -46,12 +79,14 @@ let latest = 0;
 export async function recoverLazyBoundaries(): Promise<void> {
   const pass = ++latest;
   const failedAgain = new Set<LazyBoundaryLoad>();
+  // Also for surfaces not opened yet: the build will not ask for these again.
+  if (failedStylesheets.size) await restoreStylesheets().catch(() => {});
   for (const boundary of [...failedLazyBoundaries]) {
     if (pass !== latest) return;
     const { load, retry } = boundary.props;
     if (failedAgain.has(load)) continue;
     try {
-      await load();
+      await loadSurface(load);
     } catch {
       failedAgain.add(load);
       continue;

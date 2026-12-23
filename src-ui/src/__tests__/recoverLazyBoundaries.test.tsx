@@ -6,10 +6,15 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { type ComponentType, useEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { failedLazyBoundaries, LazyBoundary } from '../components/LazyBoundary';
+import {
+  failedLazyBoundaries,
+  failedStylesheets,
+  LazyBoundary,
+} from '../components/LazyBoundary';
 import { recoverLazyBoundaries } from '../components/recoverLazyBoundaries';
 import { retryableUiChunk } from '../lib/retryableUiChunk';
 
@@ -58,13 +63,17 @@ afterEach(() => {
 describe('recoverLazyBoundaries', () => {
   test('fills in every part that failed, one import at a time', async () => {
     const state = { active: 0, most: 0, up: false };
+    // A browser keeps a module it has loaded, so count only the downloads.
+    const arrived = new Set<string>();
     const loads = ['inbox', 'notices', 'help'].map((name) =>
       vi.fn(async (): Promise<Module> => {
         if (!state.up) throw new TypeError('offline');
+        if (arrived.has(name)) return { default: () => <p>{name} is here</p> };
         state.active += 1;
         state.most = Math.max(state.most, state.active);
         await new Promise((resolve) => setTimeout(resolve, 5));
         state.active -= 1;
+        arrived.add(name);
         return { default: () => <p>{name} is here</p> };
       }),
     );
@@ -202,6 +211,64 @@ describe('recoverLazyBoundaries', () => {
       await first;
     });
     expect(next.load).toHaveBeenCalledTimes(calls);
+  });
+});
+
+describe('a stylesheet that did not download', () => {
+  const HREF = '/assets/inbox-abcd1234.css';
+  const sheets = () =>
+    document.head.querySelectorAll<HTMLLinkElement>(`link[href="${HREF}"]`);
+  /** What the build leaves behind when a surface's stylesheet fails. */
+  function failedSheet() {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.setAttribute('href', HREF);
+    document.head.append(link);
+    link.dispatchEvent(new Event('error'));
+    return link;
+  }
+  afterEach(() => {
+    for (const link of sheets()) link.remove();
+    failedStylesheets.clear();
+  });
+
+  test.each(['a reconnect', 'pressing Retry'])(
+    'is fetched again before the surface draws, after %s',
+    async (how) => {
+      const inbox = chunk('inbox', () => <p>Inbox</p>);
+      const first = failedSheet();
+      expect(failedStylesheets.has(first)).toBe(true);
+      const failing = render(<Failed name="inbox" load={inbox.load} />);
+      // The first attempt already asks again; it fails with the Station down.
+      await waitFor(() => expect(sheets()[0]).not.toBe(first));
+      act(() => void sheets()[0]!.dispatchEvent(new Event('error')));
+      await failure('inbox');
+      expect(inbox.load).not.toHaveBeenCalled();
+
+      inbox.state.up = true;
+      const second = sheets()[0];
+      let pass: Promise<void> | undefined;
+      if (how === 'a reconnect') pass = recoverLazyBoundaries();
+      else fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await waitFor(() => expect(sheets()[0]).not.toBe(second));
+      expect(sheets()).toHaveLength(1);
+      expect(inbox.load).not.toHaveBeenCalled();
+      act(() => void sheets()[0]!.dispatchEvent(new Event('load')));
+      expect(await screen.findByText('Inbox')).toBeTruthy();
+      await act(async () => pass);
+      expect(failedStylesheets.size).toBe(0);
+      failing.unmount();
+    },
+  );
+
+  test('leaves stylesheets that are not Station code alone', () => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.setAttribute('href', '/api/plugins/demo/style.css');
+    document.head.append(link);
+    link.dispatchEvent(new Event('error'));
+    expect(failedStylesheets.size).toBe(0);
+    link.remove();
   });
 });
 

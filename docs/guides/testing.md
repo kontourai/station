@@ -2558,7 +2558,9 @@ When the Station answers again after an outage or a restart, each failed import
 is requested once more, one at a time
 ([recoverLazyBoundaries](../../src-ui/src/components/recoverLazyBoundaries.ts)).
 The failure row stays until its import succeeds, and one that fails again keeps
-Retry. A surface that loaded and then threw is not retried. The
+Retry. A surface that loaded and then threw is not retried. The build asks for
+a stylesheet only once, so every retry, by hand or automatic, first fetches the
+ones that failed. The
 [reconnect spec](../../tests/connect-reconnect-banner.spec.ts) covers this with
 text half typed in another field.
 
