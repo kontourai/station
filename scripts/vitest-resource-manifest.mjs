@@ -1845,6 +1845,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Owns Chromium to render the approval pickers under a managed ceiling (#4518).
   'src-ui/src/__tests__/approval-ceiling-pickers.browser.test.tsx',
   'src-ui/src/__tests__/agent-model-picker.browser.test.tsx',
+  // Owns Chromium: jsdom keeps focus on a button that becomes disabled.
+  'src-ui/src/__tests__/action-control-focus.browser.test.tsx',
   // Owns Chromium to render the composer approval sheet under a managed ceiling (#4518).
   'src-ui/src/__tests__/composer-mode-sheet-managed.browser.test.tsx',
   // Mounted Coding tool navigation and sticky controls own a Chromium instance.
