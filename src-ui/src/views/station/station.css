@@ -217,6 +217,11 @@
   justify-content: flex-end;
 }
 
+/* "Remove" and "Sign out" take the same room, so Change lines up. */
+.station-devices__table .station-device-actions__remove {
+  min-width: 5.5rem;
+}
+
 /* The menu's own width, where a row has none. */
 .station-device-actions__none {
   flex: none;
@@ -248,7 +253,7 @@
 .station-devices__stack {
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-3);
+  gap: var(--k-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -306,10 +311,6 @@
 /* A note that is a direct child of the page's flex column already has that
    column's gap above it; take it down to the same distance a note inside a
    group sits from its card. */
-.station-devices__main > .station-devices__footnote {
-  margin-top: calc(var(--k-space-3) - var(--k-space-5));
-}
-
 .station-devices__error {
   margin: 0;
   color: var(--k-negative);
@@ -404,6 +405,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--k-space-4);
+}
+
+.station-access-editor__now {
+  margin: 0;
 }
 
 .station-access-editor__options {

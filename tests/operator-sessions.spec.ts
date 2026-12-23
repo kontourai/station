@@ -356,7 +356,7 @@ test('paired browser signs in and changes access only after consent-origin passk
         for (const text of [
           pairingReview,
           deviceName,
-          pairingPage.getByText('Never used', { exact: true }),
+          pairingPage.getByText('Just added', { exact: true }),
         ]) {
           await expect(text).toBeVisible();
           expect(await contrastRatio(text), name).toBeGreaterThanOrEqual(4.5);

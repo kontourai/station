@@ -1,7 +1,7 @@
 import {
+  briefDeviceAccess,
   describeDeviceActivity,
   describeDeviceScope,
-  listDevicePowers,
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { PairedDevice } from '@kontourai/station-contracts';
@@ -13,6 +13,7 @@ import { PhoneGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { Tag } from '../../components/Tag';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -47,7 +48,7 @@ function DeviceSummaryRow({
     <PageRow
       label={device.name}
       tag={thisDevice ? <Tag>This device</Tag> : undefined}
-      description={`${activity.lastUsedLabel} · ${listDevicePowers(device.effectiveScope ?? device.scope, device.ownerStanding === true) ?? describeDeviceScope(device.effectiveScope ?? device.scope)}`}
+      description={`${activity.lastUsedLabel} · ${briefDeviceAccess(device.effectiveScope ?? device.scope) ?? describeDeviceScope(device.effectiveScope ?? device.scope)}`}
       to={stationSectionPath('devices')}
     />
   );
@@ -97,7 +98,9 @@ export function StationOverview({
   const counts = useStationCounts();
   const { observation } = useAuthorityPersistence();
   const flags = useSurfaceVisibilityFlags();
-  const { devices } = useDevicesWithAccess();
+  const { devices } = useDevicesWithAccess(
+    useHostRequestAuthorityScope() ?? undefined,
+  );
   const thisDeviceId = useThisDeviceId();
   return (
     <div className="station-overview">

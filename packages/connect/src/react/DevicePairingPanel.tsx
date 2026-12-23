@@ -2231,15 +2231,22 @@ export function HostDevicePairingPanel({
       request.numberEntry !== 'passkey-page' &&
       (request.status === 'pending' || request.status === 'confirmed'),
   );
+  // Requests somebody said are another phone's: still waiting, but no longer
+  // in the way of the code.
+  const [passedOver, setPassedOver] = useState<ReadonlySet<string>>(new Set());
+  const [turnedAway, setTurnedAway] = useState<string | null>(null);
+  const nearbyRequests = ordinaryRequests.filter(
+    (request) => !passedOver.has(request.requestId),
+  );
   const addingRequest =
     focusRequestId || !quickPair
       ? undefined
       : (ordinaryRequests.find(
           (request) => offer !== null && request.offerId === offer.offerId,
         ) ??
-        (ordinaryRequests.length === 1 &&
-        ordinaryRequests[0]?.source === 'same-origin'
-          ? ordinaryRequests[0]
+        (nearbyRequests.length === 1 &&
+        nearbyRequests[0]?.source === 'same-origin'
+          ? nearbyRequests[0]
           : undefined));
   const visibleRequests = focusRequestId
     ? requests.filter((request) => request.requestId === focusRequestId)
@@ -4082,6 +4089,7 @@ export function HostDevicePairingPanel({
         />
       ) : addingRequest ? (
         <AddPhoneConfirm
+          key={addingRequest.requestId}
           request={addingRequest}
           value={entryFor(addingRequest).value}
           error={entryFor(addingRequest).error}
@@ -4103,10 +4111,16 @@ export function HostDevicePairingPanel({
           nothingChosen={keptScopeOf(addingRequest).size === 0}
           onConnect={() => void actOnRequest(addingRequest, 'approve')}
           onNotMine={() => {
-            const { requestId, deviceName } = addingRequest;
+            const { requestId, deviceName, offerId } = addingRequest;
             void actOnRequest(addingRequest, 'deny').then((denied) => {
               if (!denied) return;
               expectDeviceUntil.current = 0;
+              // It asked without this code, so the code is still the way in
+              // for the phone somebody meant to add.
+              if (offerId !== offer?.offerId) {
+                setTurnedAway(deviceName);
+                return;
+              }
               cancelOffer();
               setError({
                 title: `${deviceName} was turned down`,
@@ -4119,6 +4133,17 @@ export function HostDevicePairingPanel({
               return next;
             });
           }}
+          onAnother={
+            addingRequest.offerId === offer?.offerId
+              ? undefined
+              : () => {
+                  // Its approval elsewhere must not read as this phone's.
+                  expectDeviceUntil.current = 0;
+                  setPassedOver((current) =>
+                    new Set(current).add(addingRequest.requestId),
+                  );
+                }
+          }
           powers={
             <DevicePowers
               sentence={
@@ -4668,6 +4693,11 @@ export function HostDevicePairingPanel({
         </small>
       )}
       {/* The last two steps have their own way out. */}
+      {quickPair && turnedAway && !adding && !addedDevice && (
+        <p role="status" className="add-phone__quiet" style={{ margin: 0 }}>
+          {turnedAway} was turned down.
+        </p>
+      )}
       {elsewhereRequests.length > 0 && (
         <p className="add-phone__quiet" style={{ margin: 0 }}>
           {elsewhereRequests.length === 1

@@ -61,11 +61,11 @@ export {
   connectionRouteRemovable,
 } from './core/connectionRoutes';
 export {
+  briefDeviceAccess,
   DEVICE_ACCESS_LEVELS,
   describeConnectedAccess,
   describeDevicePowers,
   describeRequestedPowers,
-  listDevicePowers,
 } from './core/deviceAccessLevels';
 export {
   describeDeviceAccountBinding,

@@ -1,11 +1,12 @@
 import {
+  briefDeviceAccess,
   COLLABORATOR_MANAGEMENT_CHOICE,
   closestBasePreset,
   DEVICE_ACCESS_LEVELS,
   describeDeviceAccountBinding,
   describeDeviceActivity,
+  describeDevicePowers,
   describeDeviceScope,
-  listDevicePowers,
   type ScopeBaseChoice,
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
@@ -215,6 +216,7 @@ interface AccessDraft {
 
 function AccessEditor({
   device,
+  thisDevice,
   draft,
   onChoose,
   capNote,
@@ -225,6 +227,7 @@ function AccessEditor({
   onCancel,
 }: {
   device: PairedDevice;
+  thisDevice: boolean;
   draft: AccessDraft;
   onChoose: (choice: ScopeBaseChoice) => void;
   onCancel: () => void;
@@ -247,7 +250,9 @@ function AccessEditor({
   const removalLabel =
     device.kind === 'delegation'
       ? 'Revoke access'
-      : PAIRING_LABELS.removeDevice;
+      : thisDevice
+        ? 'Sign out this device'
+        : PAIRING_LABELS.removeDevice;
   const { openedScope } = draft;
   const choice =
     draft.choice ??
@@ -329,7 +334,9 @@ function AccessEditor({
           aria-label={
             device.kind === 'delegation'
               ? `Revoke access for ${device.name}`
-              : `${removalLabel} ${device.name}`
+              : thisDevice
+                ? removalLabel
+                : `${removalLabel} ${device.name}`
           }
         >
           {removalLabel}
@@ -486,10 +493,7 @@ function DeviceEntry({
     <>
       {device.kind === 'delegation' && 'Incoming Station · '}
       {(isOwn(device, person)
-        ? listDevicePowers(
-            effective ?? device.scope,
-            device.ownerStanding === true,
-          )
+        ? briefDeviceAccess(effective ?? device.scope)
         : null) ?? accessLabel(device, effective ?? device.scope)}
       {!mobile && shareLoad && (
         <div className="station-devices__share">
@@ -520,7 +524,15 @@ function DeviceEntry({
   const removeLabel =
     device.kind === 'delegation'
       ? 'Revoke access'
-      : PAIRING_LABELS.removeDevice;
+      : thisDevice
+        ? 'Sign out'
+        : PAIRING_LABELS.removeDevice;
+  const removeName =
+    device.kind === 'delegation'
+      ? `Revoke access for ${device.name}`
+      : thisDevice
+        ? 'Sign out this device'
+        : `${removeLabel} ${device.name}`;
   const renameAction = {
     key: 'rename',
     label: 'Rename',
@@ -543,11 +555,8 @@ function DeviceEntry({
           </Button>
           <Button
             variant="ghost"
-            aria-label={
-              device.kind === 'delegation'
-                ? `Revoke access for ${device.name}`
-                : `${removeLabel} ${device.name}`
-            }
+            className="station-device-actions__remove"
+            aria-label={removeName}
             disabled={busy}
             onClick={onRemove}
           >
@@ -578,7 +587,7 @@ function DeviceEntry({
               ? [
                   {
                     key: 'remove',
-                    label: removeLabel,
+                    label: thisDevice ? removeName : removeLabel,
                     tone: 'danger' as const,
                     disabled: busy,
                     onSelect: onRemove,
@@ -590,9 +599,12 @@ function DeviceEntry({
       )}
     </div>
   );
+  const nowCan = describeDevicePowers(effective ?? device.scope, {
+    managesDevices: device.ownerStanding === true,
+  });
   const editor = !editing ? null : isOwn(device, person) ? (
     <div className="station-access-editor">
-      {capNote ? <p className="station-devices__note">{capNote}</p> : null}
+      {nowCan ? <p className="station-access-editor__now">{nowCan}</p> : null}
       <DeviceAccessChoice
         scope={editing.openedScope}
         draft={editing.scope}
@@ -612,6 +624,7 @@ function DeviceEntry({
   ) : (
     <AccessEditor
       device={device}
+      thisDevice={thisDevice}
       draft={editing}
       onChoose={(choice) => onChoose({ ...editing, choice })}
       capNote={capNote}
@@ -657,7 +670,7 @@ function DeviceEntry({
             <dd>{lastUsed}</dd>
           </div>
           <div>
-            <dt>It can</dt>
+            <dt>Access</dt>
             <dd>{accessText}</dd>
           </div>
           {shareLoad && (
@@ -1006,7 +1019,7 @@ function DeviceInventory({
               <th scope="col" className="station-devices__last-used">
                 Last used
               </th>
-              <th scope="col">It can</th>
+              <th scope="col">Access</th>
               <th scope="col">
                 <span className="sr-only">Actions</span>
               </th>
@@ -1055,11 +1068,6 @@ function DeviceInventory({
         <div className="station-devices__main">
           <PendingAccessRequests focusRequest={request} />
           {body}
-          {!loading && !query.isError && devices && devices.length > 0 ? (
-            <p className="station-devices__footnote">
-              If prompted, confirm the access change with your passkey.
-            </p>
-          ) : null}
         </div>
         <div className="station-devices__side">
           <AllowedAddresses stationName={stationName} admin={admin} />
@@ -1079,9 +1087,11 @@ function DeviceInventory({
         title={
           confirmRemove?.kind === 'delegation'
             ? `Revoke access for ${confirmRemove.name}?`
-            : confirmRemove
-              ? `Remove ${confirmRemove.name}?`
-              : 'Remove?'
+            : removingThisDevice
+              ? 'Sign out this device?'
+              : confirmRemove
+                ? `Remove ${confirmRemove.name}?`
+                : 'Remove?'
         }
         message={
           confirmRemove?.kind === 'delegation'
@@ -1095,7 +1105,9 @@ function DeviceInventory({
         confirmLabel={
           confirmRemove?.kind === 'delegation'
             ? 'Revoke access'
-            : PAIRING_LABELS.removeDevice
+            : removingThisDevice
+              ? 'Sign out'
+              : PAIRING_LABELS.removeDevice
         }
         variant="danger"
         // The same bottom sheet "Confirm it's you" uses on a phone.

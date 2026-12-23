@@ -4987,6 +4987,81 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       expect(screen.getByText('CODE2')).toBeTruthy();
     });
 
+    test('a stranger already asking never keeps somebody from their own code', async () => {
+      const rig = quickPairRequest();
+      rig.host.devices = [device()];
+      const stranger = asking({
+        requestId: 'stranger',
+        offerId: 'offer-elsewhere',
+        deviceName: 'Someone’s tablet',
+        source: 'same-origin',
+      });
+      rig.host.requests = [stranger];
+      await open(rig);
+      await nextLook();
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Type the number Someone’s tablet shows.',
+        }),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'It’s another phone: show a code',
+        }),
+      );
+      // Not decided, only out of the way, and named.
+      expect(rig.decided).toEqual([]);
+      expect(rig.deleted).toEqual([]);
+      expect(screen.getByText('CODE1')).toBeTruthy();
+      expect(
+        screen.getByText(/^Someone’s tablet is asking too\./),
+      ).toBeTruthy();
+
+      // Approved somewhere else, it is still not the phone being added.
+      rig.host.requests = [];
+      rig.host.devices = [
+        device(),
+        device({ id: 'tablet', name: 'Someone’s tablet' }),
+      ];
+      await nextLook();
+      expect(
+        screen.queryByRole('heading', { name: 'Your phone is connected' }),
+      ).toBeNull();
+
+      // The phone that scans the code takes its place, with an empty number.
+      rig.host.requests = [stranger, asking()];
+      await nextLook();
+      const field = screen.getByRole('textbox', {
+        name: 'Type the number iPhone 15 shows.',
+      });
+      expect(field).toHaveProperty('value', '');
+      expect(
+        screen.queryByRole('button', { name: /another phone/ }),
+      ).toBeNull();
+    });
+
+    test('turning a stranger down keeps the code for one’s own phone', async () => {
+      const rig = quickPairRequest();
+      rig.host.requests = [
+        asking({
+          offerId: 'offer-elsewhere',
+          deviceName: 'Someone’s tablet',
+          source: 'same-origin',
+        }),
+      ];
+      await open(rig);
+      await nextLook();
+      fireEvent.click(screen.getByRole('button', { name: 'Not mine' }));
+      rig.host.requests = [];
+      await nextLook();
+      expect(rig.decided).toHaveLength(1);
+      expect(rig.deleted).toEqual([]);
+      expect(screen.getByText('CODE1')).toBeTruthy();
+      expect(
+        screen.getByText('Someone’s tablet was turned down.'),
+      ).toBeTruthy();
+    });
+
     test('asks for nothing until elevated-only access is chosen', async () => {
       const rig = quickPairRequest();
       await open(rig);

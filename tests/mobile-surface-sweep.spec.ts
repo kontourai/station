@@ -194,7 +194,9 @@ test.describe('Mobile surface sweep', () => {
       .getByRole('button', { name: /^More for / })
       .first()
       .tap();
-    await page.getByRole('menuitem', { name: 'Remove', exact: true }).tap();
+    await page
+      .getByRole('menuitem', { name: /^(Remove|Sign out this device)$/ })
+      .tap();
     const removal = page.getByRole('alertdialog');
     await expect(removal).toBeVisible();
     await expect(

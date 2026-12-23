@@ -82,6 +82,7 @@ vi.mock('../useThisDevice', () => ({
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://studio.example.test' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),

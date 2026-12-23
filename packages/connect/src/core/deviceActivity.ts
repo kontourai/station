@@ -235,13 +235,16 @@ export function formatElapsed(timestamp: number, now: number): string {
 export interface DeviceActivity {
   /** Recent request activity — not a liveness check. See the module docblock. */
   recentlyActive: boolean;
-  /** "Active recently", "Last used 8 minutes ago", "Never used". */
+  /** "Active recently", "Last used 8 minutes ago", "Just added", "Never used". */
   lastUsedLabel: string;
   /** "Issued 3 days ago", when the registry recorded an issue timestamp. */
   pairedLabel: string;
   /** "Removed 2 hours ago", or null while the device still has access. */
   revokedLabel: string | null;
 }
+
+/** How long a device nobody has used yet still counts as new. */
+const DEVICE_JUST_ADDED_MS = 60 * 60_000;
 
 export function describeDeviceActivity(
   device: PairedDevice,
@@ -258,7 +261,9 @@ export function describeDeviceActivity(
       device.activityTracking === 'unobserved-before-activity-tracking'
         ? 'Activity before tracking is unavailable'
         : device.lastUsedAt == null
-          ? 'Never used'
+          ? now - (device.issuedAt ?? device.createdAt) < DEVICE_JUST_ADDED_MS
+            ? 'Just added'
+            : 'Never used'
           : recentlyActive
             ? 'Active recently'
             : `Last used ${formatElapsed(device.lastUsedAt, now)}`,

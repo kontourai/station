@@ -3544,7 +3544,9 @@ a time, and each follows the last by itself:
    [`pairingAppChannel`](../../src-ui/src/components/OnboardingGate.tsx)).
 2. **Is this your phone?** replaces the code once a device asks with it. Type
    the six digits the phone shows and choose **Connect**. **Not mine** turns
-   the request down and ends the code at once.
+   the request down and ends the code at once. A single device that is already
+   asking from this Station's own address appears here too; **It's another
+   phone: show a code** leaves it waiting and shows the code.
 3. **Your phone is connected.** Name it, and see the same sentence the phone
    shows about itself.
 

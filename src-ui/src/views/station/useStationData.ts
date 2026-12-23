@@ -90,8 +90,11 @@ export function usePendingDeviceRequests(): DevicePairingAttentionItem[] {
  * has no count rather than a zero that claims there is nothing.
  */
 export function useStationCounts() {
-  const { peers, canRead } = useStationPeers();
-  const devices = usePairedDevicesQuery();
+  const { peers, canRead, scope } = useStationPeers();
+  // The page's own list, so the count and the rows never disagree.
+  const devices = usePairedDevicesQuery(scope?.apiBase, {
+    requestScope: scope ?? undefined,
+  });
   useFreshDevicesAfterDialog();
   const people = useStationPeopleQuery();
   const { connections } = useConnections();

@@ -291,13 +291,20 @@ const EXTRA_PHRASES: Partial<Record<PairingScope, string>> = {
   [PAIRING_SCOPE_APPROVAL_FULL_ACCESS]: 'skip approvals',
 };
 
-/** The same powers as a short line for a list: "Chat, start work, …". */
-export function listDevicePowers(
-  scope: string,
-  managesDevices = false,
-): string | null {
-  const line = devicePowers(scope, managesDevices)?.can.join(', ');
-  return line ? line.charAt(0).toUpperCase() + line.slice(1) : null;
+/**
+ * The access in a list: only what differs from the normal one, so a row that
+ * says more stands out. The whole sentence is {@link describeDevicePowers}'s.
+ */
+export function briefDeviceAccess(scope: string): string | null {
+  const powers = devicePowers(scope, false);
+  if (!powers) return null;
+  if (powers.readOnly) return 'Can only look';
+  const tokens = parsePairingScope(scope) ?? [];
+  const extras = tokens.flatMap((token) => EXTRA_PHRASES[token] ?? []);
+  const base = tokens.includes(PAIRING_SCOPE_TERMINAL_OPERATE)
+    ? 'Normal access'
+    : 'Normal access without a terminal';
+  return extras.length ? `${base}, and can ${joined(extras)}` : base;
 }
 
 const SENTENCE_SCOPES: ReadonlySet<string> = new Set([

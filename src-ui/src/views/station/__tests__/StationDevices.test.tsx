@@ -430,13 +430,13 @@ describe('Your devices', () => {
     expect(screen.queryByTestId('nearby-discovery')).toBeNull();
   });
 
-  it('lists your own devices first, and what each can do in plain words', () => {
+  it('lists your own devices first, and says more only where access differs', () => {
     state.people = [person('member', 'd2', READ_ONLY)];
     renderDevices();
     const own = within(screen.getByRole('table', { name: 'Your devices' }));
     expect(own.getAllByRole('row')).toHaveLength(2);
     expect(own.getByText('Windows · Chrome')).toBeTruthy();
-    expect(own.getByText('Chat, start work, open a terminal')).toBeTruthy();
+    expect(own.getByText('Normal access')).toBeTruthy();
     // Your own devices need no column that says whose they are.
     expect(own.queryByRole('columnheader', { name: 'Person' })).toBeNull();
 
@@ -456,16 +456,53 @@ describe('Your devices', () => {
     expect(change.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('says a device manages others only when the Station says so', () => {
+  it('says the whole of what a device can do under Change, and that it manages others only when the Station says so', () => {
     state.devices = [
       device({ ownerStanding: true }),
       device({ id: 'd2', name: 'Phone · Safari' }),
     ];
     renderDevices();
-    const rows = within(screen.getByRole('table')).getAllByRole('row');
-    expect(rows[1]!.textContent).toContain('add or remove devices');
-    expect(rows[2]!.textContent).not.toContain('add or remove devices');
+    expect(screen.queryByText(/add or remove devices/)).toBeNull();
+    openAccess('Windows · Chrome');
+    expect(
+      screen.getByText(
+        'It can chat, start work, open a terminal, and add or remove devices. It can’t skip approvals.',
+      ),
+    ).toBeTruthy();
+    openAccess('Phone · Safari');
+    expect(
+      screen.getByText(
+        'It can chat, start work, and open a terminal. It can’t skip approvals.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/add or remove devices/)).toBeNull();
   });
+
+  it('never asks for a passkey before one is needed', () => {
+    renderDevices();
+    expect(screen.queryByText(/passkey/i)).toBeNull();
+  });
+
+  it.each([false, true])(
+    'offers to sign out this device instead of removing it (phone %s)',
+    (isMobile) => {
+      state.isMobile = isMobile;
+      state.thisDeviceId = 'd1';
+      renderDevices();
+      if (isMobile) fromMenu('Windows · Chrome', 'Sign out this device');
+      else
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Sign out this device' }),
+        );
+      const confirm = screen.getByRole('alertdialog', {
+        name: 'Sign out this device?',
+      });
+      expect(
+        within(confirm).getByRole('button', { name: 'Sign out' }),
+      ).toBeTruthy();
+      expect(state.fetch).not.toHaveBeenCalled();
+    },
+  );
 
   it('shows one plain list to somebody who is alone', () => {
     renderDevices();
@@ -1010,7 +1047,7 @@ describe('Your devices', () => {
           expect(screen.getAllByText('This device')).toHaveLength(1),
         );
         fireEvent.click(
-          screen.getByRole('button', { name: 'Remove Windows · Chrome' }),
+          screen.getByRole('button', { name: 'Sign out this device' }),
         );
         const confirm = await screen.findByRole('alertdialog');
         expect(
@@ -1020,7 +1057,7 @@ describe('Your devices', () => {
         ).toBeTruthy();
         expect(state.removed).not.toHaveBeenCalled();
         fireEvent.click(
-          within(confirm).getByRole('button', { name: 'Remove' }),
+          within(confirm).getByRole('button', { name: 'Sign out' }),
         );
         await waitFor(() =>
           expect(screen.queryByRole('alertdialog')).toBeNull(),

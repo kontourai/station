@@ -103,6 +103,7 @@ export function AddPhoneConfirm({
   onChange,
   onConnect,
   onNotMine,
+  onAnother,
   nothingChosen = false,
   powers,
 }: {
@@ -114,6 +115,8 @@ export function AddPhoneConfirm({
   onChange: (raw: string) => void;
   onConnect: () => void;
   onNotMine: () => void;
+  /** Leaves this request waiting and goes on to the code. */
+  onAnother?: () => void;
   /** It asked only for elevated access, and none is allowed yet. */
   nothingChosen?: boolean;
   powers: ReactNode;
@@ -199,6 +202,18 @@ export function AddPhoneConfirm({
           {approved ? 'Cancel' : 'Not mine'}
         </button>
       </div>
+      {!approved && onAnother && (
+        <p className="add-phone__quiet">
+          <button
+            type="button"
+            className="pairing-link-btn"
+            disabled={busy}
+            onClick={onAnother}
+          >
+            It’s another phone: show a code
+          </button>
+        </p>
+      )}
     </form>
   );
 }

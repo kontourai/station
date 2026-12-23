@@ -88,7 +88,7 @@ authority.
 4. Choose **Sign out**, then confirm on the consent-origin page to end the
    session. Closing the browser window alone does not sign out.
 
-If you remove **This device** in the browser connected directly to Station,
+If you sign out **This device** in the browser connected directly to Station,
 confirmation closes the workspace and opens **Connect to your Station**.
 Use a new sign-in link or code to reconnect. Removing another device keeps
 your browser connected. When a saved Station refuses access in that other
