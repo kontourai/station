@@ -722,16 +722,18 @@ for (const preview of [false, true]) {
       }),
     );
     await page.goto('/projects/my-project?dock=open');
+    // The page load has its own allowance.
+    await expect(startComposer(page)).toBeVisible({ timeout: 30_000 });
     const dock = page.locator('#chat-dock');
     if (preview)
       await expect(
         dock.getByRole('complementary', { name: 'Chats' }),
-      ).toBeVisible({ timeout: 30_000 });
+      ).toBeVisible();
     const dockToggle = page.getByRole('button', {
       name: 'Bottom region',
       exact: true,
     });
-    await expect(startComposer(page)).toBeVisible({ timeout: 30_000 });
+    await expect(startComposer(page)).toBeVisible();
     const projectChip = startComposer(page).getByRole('button', {
       name: /^Project: /,
     });
