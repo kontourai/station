@@ -512,7 +512,9 @@ describe('ProjectSidebar Home affordances reveal the Home surface (#928 C2a)', (
 
       fireEvent.click(screen.getByRole('button', { name }));
       // No region named: the dock is revealed where it is.
-      expect(showSurfaceStub.mock.calls).toEqual([['chat']]);
+      await waitFor(() =>
+        expect(showSurfaceStub.mock.calls).toEqual([['chat']]),
+      );
       expect(deviceSettingsStore.getSnapshot().inboxOpen).toBe(showsList);
       // The open chat stays open.
       expect(setActiveChat).not.toHaveBeenCalled();
@@ -532,7 +534,7 @@ describe('ProjectSidebar Home affordances reveal the Home surface (#928 C2a)', (
     },
   );
 
-  test('a phone asks its dock for the list, and leaves the chat only with no dock mounted', () => {
+  test('a phone asks its dock for the list, and leaves the chat only with no dock mounted', async () => {
     resetState();
     presentation.isMobile = true;
     deviceSettingsStore.set('inboxOpen', false);
@@ -546,11 +548,11 @@ describe('ProjectSidebar Home affordances reveal the Home surface (#928 C2a)', (
     const showList = vi.fn();
     const unsubscribe = subscribeChatListRequests(showList);
     fireEvent.click(row);
-    expect(showList).toHaveBeenCalledOnce();
+    await waitFor(() => expect(showList).toHaveBeenCalledOnce());
     expect(setActiveChat).not.toHaveBeenCalled();
     unsubscribe();
     fireEvent.click(row);
-    expect(setActiveChat.mock.calls).toEqual([[null]]);
+    await waitFor(() => expect(setActiveChat.mock.calls).toEqual([[null]]));
     expect(showSurfaceStub.mock.calls).toEqual([['chat'], ['chat']]);
     // The desktop's list setting is not a phone's to change.
     expect(deviceSettingsStore.getSnapshot().inboxOpen).toBe(false);
