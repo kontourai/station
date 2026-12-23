@@ -62,17 +62,19 @@
 }
 
 /* Rows inside a pane that are this family too: the Diff pane's git row, the
-   pull request list's bar and a review's bar. Their own sheets give them the
-   row, the type and a 28px control with a 44px hit area wherever they are;
-   here, as for the head, a phone or touch screen makes the controls 44px
-   instead, so they take the head's 4px gap and no hit area past their box. */
+   pull request list's bar and a review's bar. On their own the bars' icons
+   are 44px boxes side by side (PullRequestsPanel.css,
+   PullRequestReviewPanel.css). In the workbench they take the head's
+   controls and its 4px gap: 28px on a computer, as the head's are, and 44px
+   on a phone or touch screen. */
 .coding-workbench:is([data-mobile], [data-touch]) .branch-toolbar {
   --branch-toolbar-hit: 44px;
 }
 
-.coding-workbench:is([data-mobile], [data-touch])
-  :is(.pull-requests-panel__bar, .pull-request-review__bar) {
-  --icon-button-size: 44px;
+.coding-workbench:not([data-mobile], [data-touch])
+  :is(.pull-requests-panel__bar, .pull-request-review__bar)
+  .icon-button {
+  --icon-button-size: 28px;
 }
 
 .coding-workbench
@@ -82,11 +84,6 @@
     .pull-request-review__bar-actions
   ) {
   gap: var(--k-space-1);
-}
-
-.coding-workbench
-  :is(.pull-requests-panel__icon, .pull-request-review__icon)::before {
-  content: none;
 }
 
 .coding-workbench[data-mobile]
@@ -643,7 +640,7 @@
   flex: 0 1 auto;
 }
 
-.coding-workbench__bar-spacer {
+.coding-workbench:not([data-mobile]) .coding-workbench__bar-spacer {
   flex: 1 1 auto;
 }
 

@@ -1172,9 +1172,10 @@ with a line pointing to the preview. The preview grants nothing: with it on,
 Station still refuses a program or environment change from a device that cannot
 run commands.
 
-**Continue after restart**: when Station
-restarts while an agent is working, the chat marks the cut-off turn ("Station
-restarted mid-turn" or the restart notice). That marker
+**Continue after restart** applies to turns that were still open when Station
+restarted. If the chat says the response ended early, Station already
+recorded the turn as stopped. Check the work before sending another message.
+When Station recovers an open turn, the restart notice
 offers **Continue** while it is still the chat's latest message, the chat has
 caught up, and no turn is running. Continue sends the agent a fixed note, as your message, asking it to
 first check its working directory (`git status`, `git log`), the Task's pull request and
@@ -1379,6 +1380,9 @@ of rows listed under it. A delivery held by a limit shows `suppressed` with the
 reason. An exhausted episode offers **Retry episode**, which allows exactly one
 more attempt under the rule as it is now.
 
+Each rule names its action, **Start a Task** or **Isolated repair**, beside its
+mode. An `observe` rule only records what matched; it does not run that action.
+
 With **Automation steps** on, expand **Steps** to inspect a rule. For
 [team rules](automations.md#assign-recurring-triage-to-a-team), expand **Team and steps**
 to see the owner, reviewer and limits. Only the assigned reviewer can
@@ -1538,6 +1542,12 @@ server address and install facts for a support request, and **Update
 settings** takes you directly to the app or server update controls in **System**.
 To find them yourself, go to **Settings → Advanced → System**.
 The circle around the sidebar update icon fills as a download progresses.
+
+**Station in the desktop app.** The desktop app updates its built-in Station
+with itself, so there is nothing else to run. `station upgrade` updates a
+Station you installed separately with the installer or from source. It never
+updates the app.
+
 The source update check belongs to the selected Station. When you switch
 Stations or reconnect with different credentials, the earlier check cannot
 supply the new connection's result.

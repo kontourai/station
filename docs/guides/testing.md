@@ -513,7 +513,8 @@ The mutation suite is deliberately focused and opt-in. Its runner safety and pol
 ## Actions workflow inventory
 
 Dependency advisory scans are not part of PR, merge-queue or Nightly feature
-verification. The central scheduled scan retains one assigned actionable tracker;
+verification. Nightly publishers check a
+[separate decision](dependency-security.md#nightly-publication). The central scheduled scan retains one assigned actionable tracker;
 Stable RC/final publication runs a fresh exact-source audit using trusted policy.
 This does not remove secret scanning, dependency review, signatures, integrity or
 functional checks. See [dependency security](dependency-security.md#where-the-scan-runs).
@@ -803,7 +804,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`qualification-after-repair.yml`](../../.github/workflows/qualification-after-repair.yml) | Qualify landed repair | **Main: Qualify landed repair** | after `PR: CI` runs on `main`. |
 | [`qualification-repair.yml`](../../.github/workflows/qualification-repair.yml) | Qualification repair | **Main: Qualification repair** | after `Main: Qualification`; manual dispatch. |
 | [`recover-terminal-capacity-owner.yml`](../../.github/workflows/recover-terminal-capacity-owner.yml) | Recover terminal physical-host capacity owner | **Tool: Recover terminal capacity owner** | manual dispatch. |
-| [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by tagged staging, protected release publication, manual npm publication and Stable TestFlight. |
+| [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by `Nightly`, tagged staging, protected release publication, manual npm publication and TestFlight. |
 | [`release.yml`](../../.github/workflows/release.yml) | Stage Station release | **Release: Stage** | `v*` tag pushes. |
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
 | [`secret-scan-controls.yml`](../../.github/workflows/secret-scan-controls.yml) | — | **Tool: Secret scan controls** | manual dispatch. |
@@ -2315,9 +2316,12 @@ fork PR the artifact is produced by the fork's code. A capture that did not
 complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
 of screens loading the changed UI components, runtime TypeScript helpers and styles using the
 `gate:for` import graph. Capture, comparison and product assertions share
-the selection. Shell, unmapped, deleted or other Gallery inputs and an empty
-selection capture nothing on the PR; Nightly covers them. The `full-checks`
-label, or a selector that fails, uses all screens.
+the selection. A PR that also changes other Gallery inputs, such as contracts
+or server code, captures only the screens its UI files load, and the job says
+so; Nightly covers what the other inputs reach. A shell, unmapped or deleted UI
+file, no changed UI file, or a selection over 500 screens captures nothing on
+the PR; Nightly covers it. The `full-checks` label, or a selector that fails,
+uses all screens.
 Attribution requires the exact requested set of screens and their capture
 records, including on a targeted run. Nightly captures all screens. A computed
 import the graph cannot follow can leave an affected screen out until Nightly.

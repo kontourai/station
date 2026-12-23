@@ -10,8 +10,12 @@ import { previewProjectWorkspaceFile } from '@kontourai/station-sdk/workspace-fi
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { copyToClipboard } from '../../lib/clipboard';
+import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
 import { useCodingFilesContext } from '../../providers/context/CodingFilesContextProvider';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { PlusGlyph } from '../icons/Glyph';
@@ -34,7 +38,16 @@ import {
   contextMenuAnchor,
 } from '../ContextMenu';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
-import { Empty, ErrorState, SkeletonList } from '../state';
+import {
+  describeReadFailureDetail,
+  describeWriteFailure,
+  Empty,
+  ErrorState,
+  HeldReadNote,
+  ReadFailure,
+  SkeletonList,
+  useRetainedReadFailure,
+} from '../state';
 import { filterTree } from './fileTreeFilter';
 
 const EMPTY_TREE: FileEntry[] = [];
@@ -47,7 +60,7 @@ function fileMutationMessage(error: Error | null) {
     error.code === 'file-exists'
   )
     return 'That name is already in use. Choose another name.';
-  return describeStationFailure(error).body;
+  return describeWriteFailure(error);
 }
 
 /** Parent directory of a workspace-relative path ('' for a top-level entry). */
@@ -102,14 +115,22 @@ const FileTreeNode = memo(function FileTreeNodeView({
   // Right-click, the keyboard's menu key, or a hold on touch. The hook also
   // swallows the click a hold ends in, which used to open the file (or fold
   // the folder) under the menu the hold had just opened.
-  const gesture = useContextMenuGesture({
-    onOpen: (row, point) => {
-      onContextMenu(entry, contextMenuAnchor(row, point), row);
-    },
-  });
+  const openActions = (row: HTMLElement, point: ContextMenuPoint | null) => {
+    onContextMenu(entry, contextMenuAnchor(row, point), row);
+    return true;
+  };
+  const gesture = useContextMenuGesture({ onOpen: openActions });
 
   const rowProps = {
     ...gesture,
+    'aria-keyshortcuts': 'Shift+F10',
+    onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+      // macOS does not synthesize a contextmenu event for Shift+F10.
+      if (event.key !== 'F10' || !event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      openActions(event.currentTarget, null);
+    },
     style: { '--depth': depth } as React.CSSProperties,
   };
 
@@ -119,6 +140,7 @@ const FileTreeNode = memo(function FileTreeNodeView({
         <button
           type="button"
           className="file-tree-row file-tree-row--dir"
+          aria-expanded={isOpen}
           onClick={() => setOpen((v) => !v)}
           {...rowProps}
         >
@@ -168,7 +190,9 @@ const FileTreeNode = memo(function FileTreeNodeView({
       }}
       {...rowProps}
     >
-      <span className="file-tree-row__bullet">·</span>
+      <span className="file-tree-row__bullet" aria-hidden="true">
+        ·
+      </span>
       <span className="file-tree-row__name" title={entry.name}>
         {entry.name}
       </span>
@@ -203,13 +227,14 @@ export function FileTreePanel({
     () => ({ projectSlug, workingDir }),
     [projectSlug, workingDir],
   );
-  const {
-    data: tree = EMPTY_TREE,
-    isLoading: loading,
-    isFetching: refreshing,
-    error: queryError,
-    refetch,
-  } = useCodingFilesQuery(location, apiBase);
+  const files = useCodingFilesQuery(
+    location,
+    apiBase,
+    stationViewReadQueryOptions,
+  );
+  const tree = files.data ?? EMPTY_TREE;
+  const loadError = useRetainedReadFailure(files, { held: true });
+  const loading = files.isLoading && !loadError;
 
   const createMut = useCreateCodingFileMutation(location, apiBase);
   const renameMut = useRenameCodingFileMutation(location, apiBase);
@@ -243,7 +268,6 @@ export function FileTreePanel({
     [tree, deferredSearch],
   );
 
-  const loadError = queryError ? describeStationFailure(queryError).body : null;
   const opError =
     actionError ??
     fileMutationMessage(createMut.error ?? renameMut.error ?? deleteMut.error);
@@ -275,7 +299,18 @@ export function FileTreePanel({
         );
       }
     } catch (e) {
-      setActionError(describeStationFailure(e).body);
+      const failure = describeStationFailure(
+        e,
+        undefined,
+        undefined,
+        undefined,
+        {
+          kind: 'read',
+        },
+      );
+      setActionError(
+        describeFailedAction("Couldn't add the file to chat.", failure),
+      );
     }
   };
 
@@ -418,6 +453,25 @@ export function FileTreePanel({
   // side panel), the title is the host's and the one control goes into its
   // row; the panel then draws no title row of its own (#3046 round).
   const headSlots = usePaneHeadSlots();
+  // A refused refresh can still carry cached rows. Drop pending choices
+  // so a later successful read can't reopen a stale menu or confirmation.
+  if (loadError && !loadError.retryable) {
+    if (menu) setMenu(null);
+    if (prompt) setPrompt(null);
+    if (deleteTarget) setDeleteTarget(null);
+    const { error } = loadError;
+    return (
+      <ErrorState
+        title="Couldn't load files"
+        variant="compact"
+        description={
+          error instanceof StationHttpError && error.code === 'outside-project'
+            ? 'Choose a folder in this Project or one of its worktrees.'
+            : describeReadFailureDetail(error)
+        }
+      />
+    );
+  }
   const addAction = (
     <IconButton
       aria-label="New file or folder"
@@ -487,20 +541,11 @@ export function FileTreePanel({
         {loading && (
           <SkeletonList count={5} withIcon={false} label="Loading files" />
         )}
-        {loadError && (
-          <ErrorState
-            title="Couldn't load files"
-            description={loadError}
-            variant="compact"
-            action={
-              <Button
-                variant="secondary"
-                disabled={refreshing}
-                onClick={() => void refetch()}
-              >
-                Retry
-              </Button>
-            }
+        {loadError && !loadError.held && (
+          <ReadFailure
+            thing="files"
+            failure={loadError}
+            onRetry={() => void files.refetch()}
           />
         )}
         {!loading && !loadError && tree.length === 0 && (
@@ -562,6 +607,14 @@ export function FileTreePanel({
             onContextMenu={openMenu}
           />
         ))}
+        {loadError?.held && (
+          <HeldReadNote
+            since={files.dataUpdatedAt}
+            failed
+            retrying={loadError.retrying}
+            onRefresh={() => void files.refetch()}
+          />
+        )}
       </section>
 
       {menu && (

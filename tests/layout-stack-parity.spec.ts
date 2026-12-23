@@ -1,24 +1,18 @@
 /**
  * #2995 — the layout contract fields are honoured generically.
  *
- * One set of assertions, run against built-in Coding and against a test-only
- * plugin layout (`tests/fixtures/layout-stack-parity`, installed through the
- * real preview, consent and install API) that declares `primary: 'chat'`,
- * `presentation: 'stack'` and two drill-ins. Both must behave the same: the
- * dock's Chat is suspended, ⌘D focuses the layout's Chat, the breadcrumb and
- * the icon rail drill in, and Back pops the stack.
+ * A test-only plugin layout (`tests/fixtures/layout-stack-parity`, installed
+ * through the real preview, consent and install API) declares
+ * `primary: 'chat'`, `presentation: 'stack'` and two drill-ins. The dock's
+ * Chat is suspended, ⌘D focuses the layout's Chat, the breadcrumb and the icon
+ * rail drill in, and Back pops the stack. Built-in Coding declared the same
+ * fields until its address moved to Chats (`routing.legacy-project.test.ts`).
  *
  * Nothing is intercepted: a real Station, a real installed plugin, the real
  * layout read that states the declaration, the real pane catalog.
  */
 
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import type { WorkspacePaneInstance } from '@kontourai/station-contracts/workspace-pane';
@@ -41,36 +35,15 @@ const evidenceRoot = join(
   basename(process.env.STATION_E2E_OUTPUT_DIR ?? 'manual'),
 );
 
-interface Subject {
-  name: string;
-  layoutSlug: string;
+const subject = {
   /** The stack's navigation landmark. */
-  navigation: string;
+  navigation: 'Stack Parity navigation',
   /** Two of its drill-ins, by their rail names. */
-  first: string;
-  second: string;
+  first: 'Parity notes',
+  second: 'Parity checks',
   /** Text the first drill-in renders once it is the page. */
-  firstContent: string;
-}
-
-const subjects: Subject[] = [
-  {
-    name: 'built-in Coding',
-    layoutSlug: 'coding',
-    navigation: 'Coding navigation',
-    first: 'Files',
-    second: 'Diff',
-    firstContent: 'PARITY-README.md',
-  },
-  {
-    name: 'the fixture plugin layout',
-    layoutSlug: PLUGIN_LAYOUT,
-    navigation: 'Stack Parity navigation',
-    first: 'Parity notes',
-    second: 'Parity checks',
-    firstContent: 'Parity notes drill-in',
-  },
-];
+  firstContent: 'Parity notes drill-in',
+};
 
 let workspaceDir = '';
 
@@ -118,12 +91,12 @@ const chatPage = (page: Page) => page.locator('.coding-workbench__page--chat');
 const drillInPage = (page: Page) =>
   page.locator('.coding-workbench__page--drill-in');
 const centreChat = (page: Page) => page.locator('#chat-workspace-pane');
-const crumbs = (page: Page, subject: Subject) =>
+const crumbs = (page: Page) =>
   page
     .getByRole('navigation', { name: subject.navigation })
     .getByRole('list', { name: 'Breadcrumb' });
 
-test.describe('layout contract fields: built-in Coding and a plugin layout behave alike (#2995)', () => {
+test.describe('layout contract fields a plugin layout declares (#2995)', () => {
   test.describe.configure({ mode: 'serial', timeout: 180_000 });
   test.use({ viewport: { width: 1180, height: 800 } });
 
@@ -138,10 +111,6 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
     expect(installed.success, JSON.stringify(installed)).toBe(true);
 
     workspaceDir = mkdtempSync(join(tmpdir(), 'station-layout-stack-parity-'));
-    writeFileSync(
-      join(workspaceDir, 'PARITY-README.md'),
-      '# Parity\nThe workspace the built-in Coding Files pane lists.\n',
-    );
     const project = await authenticatedE2EFetch(`${api}/api/projects`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -152,21 +121,18 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
       }),
     });
     expect(project.status, await project.clone().text()).toBe(201);
-    await applyLayout('builtin:coding');
     await applyLayout(`plugin:${PLUGIN}:${PLUGIN_LAYOUT}`);
 
-    // The read states the declaration each host is chosen by; the fixture's
+    // The read states the declaration the host is chosen by; the fixture's
     // claim stands because its plugin was granted `layout.primaryChat`.
-    for (const subject of subjects) {
-      const read = await authenticatedE2EFetch(
-        `${api}/api/projects/${projectSlug}/layouts/${subject.layoutSlug}`,
-      );
-      expect(read.ok).toBe(true);
-      expect((await read.json()).data).toMatchObject({
-        primary: 'chat',
-        presentation: 'stack',
-      });
-    }
+    const read = await authenticatedE2EFetch(
+      `${api}/api/projects/${projectSlug}/layouts/${PLUGIN_LAYOUT}`,
+    );
+    expect(read.ok).toBe(true);
+    expect((await read.json()).data).toMatchObject({
+      primary: 'chat',
+      presentation: 'stack',
+    });
   });
 
   test.afterAll(async () => {
@@ -184,100 +150,94 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
     if (workspaceDir) rmSync(workspaceDir, { recursive: true, force: true });
   });
 
-  for (const subject of subjects) {
-    test(`${subject.name}: Chat is the centre, the dock's Chat is suspended, and the stack drills in and pops`, async ({
-      page,
-    }, testInfo) => {
-      const mac = process.platform === 'darwin';
-      const primary = mac ? 'Meta' : 'Control';
+  test(`Chat is the centre, the dock's Chat is suspended, and the stack drills in and pops`, async ({
+    page,
+  }, testInfo) => {
+    const mac = process.platform === 'darwin';
+    const primary = mac ? 'Meta' : 'Control';
 
-      // Control: off the layout, the dock's Chat is the ambient one.
-      await page.goto(`/projects/${projectSlug}`);
-      await expect(page.locator('#chat-dock')).toHaveCount(1, {
-        timeout: 30_000,
-      });
-
-      await page.goto(`/projects/${projectSlug}/layouts/${subject.layoutSlug}`);
-      await expect(chatPage(page)).toHaveAttribute('data-active', 'true', {
-        timeout: 30_000,
-      });
-      await expect(centreChat(page)).toBeVisible();
-      // One Chat controller: the layout's centre, and no dock Chat.
-      await expect(page.locator('#chat-workspace-pane')).toHaveCount(1);
-      await expect(page.locator('#chat-dock')).toHaveCount(0);
-      await expect(
-        page.getByRole('navigation', { name: subject.navigation }),
-      ).toBeVisible();
-      await expect(railItem(page, subject.first)).toBeVisible({
-        timeout: 30_000,
-      });
-      await expect(railItem(page, subject.second)).toBeVisible();
-      await expect(rail(page).locator('[aria-current="page"]')).toHaveCount(0);
-
-      mkdirSync(evidenceRoot, { recursive: true });
-      const landing = `${subject.layoutSlug}-chat.png`;
-      await page.screenshot({
-        path: testInfo.outputPath(landing),
-        animations: 'disabled',
-      });
-      copyFileSync(testInfo.outputPath(landing), join(evidenceRoot, landing));
-
-      // The rail drills in: the pane is the page, named in the breadcrumb.
-      await railItem(page, subject.first).click();
-      await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
-      await expect(railItem(page, subject.first)).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-      await expect(page).toHaveURL(/[?&]pane=/);
-      await expect(
-        crumbs(page, subject).getByRole('listitem').last(),
-      ).toHaveText(subject.first);
-      await expect(
-        drillInPage(page).getByText(subject.firstContent).first(),
-      ).toBeVisible({ timeout: 30_000 });
-      await expect(centreChat(page)).toBeHidden();
-      const drilled = `${subject.layoutSlug}-drill-in.png`;
-      await page.screenshot({
-        path: testInfo.outputPath(drilled),
-        animations: 'disabled',
-      });
-      copyFileSync(testInfo.outputPath(drilled), join(evidenceRoot, drilled));
-
-      // Back pops the stack to Chat — the browser's Back…
-      await page.goBack();
-      await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
-      await expect(centreChat(page)).toBeVisible();
-      await expect(page).not.toHaveURL(/[?&]pane=/);
-      // …and the stack's own chord.
-      await railItem(page, subject.second).click();
-      await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
-      await expect(
-        crumbs(page, subject).getByRole('listitem').last(),
-      ).toHaveText(subject.second);
-      await page.evaluate(() =>
-        (document.activeElement as HTMLElement)?.blur(),
-      );
-      await page.keyboard.press(mac ? 'Meta+BracketLeft' : 'Alt+ArrowLeft');
-      await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
-
-      // ⌘D from a drill-in returns to the layout's Chat page and never opens
-      // the dock's Chat.
-      await railItem(page, subject.first).click();
-      await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
-      await page.evaluate(() =>
-        (document.activeElement as HTMLElement)?.blur(),
-      );
-      await page.keyboard.press(`${primary}+KeyD`);
-      await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
-      // The chord went to the layout's Chat (`requestCenterChatPage`), not
-      // to the dock: no dock Chat appeared. A fresh Project has no open
-      // conversation, so there is no composer to focus here; composer focus
-      // is pinned with a seeded conversation in coding-stack-navigation.
-      await expect(centreChat(page)).toBeVisible();
-      await expect(page.locator('#chat-dock')).toHaveCount(0);
+    // Control: off the layout, the dock's Chat is the ambient one.
+    await page.goto(`/projects/${projectSlug}`);
+    await expect(page.locator('#chat-dock')).toHaveCount(1, {
+      timeout: 30_000,
     });
-  }
+
+    await page.goto(`/projects/${projectSlug}/layouts/${PLUGIN_LAYOUT}`);
+    await expect(chatPage(page)).toHaveAttribute('data-active', 'true', {
+      timeout: 30_000,
+    });
+    await expect(centreChat(page)).toBeVisible();
+    // One Chat controller: the layout's centre, and no dock Chat.
+    await expect(page.locator('#chat-workspace-pane')).toHaveCount(1);
+    await expect(page.locator('#chat-dock')).toHaveCount(0);
+    await expect(
+      page.getByRole('navigation', { name: subject.navigation }),
+    ).toBeVisible();
+    await expect(railItem(page, subject.first)).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(railItem(page, subject.second)).toBeVisible();
+    await expect(rail(page).locator('[aria-current="page"]')).toHaveCount(0);
+
+    mkdirSync(evidenceRoot, { recursive: true });
+    const landing = `${PLUGIN_LAYOUT}-chat.png`;
+    await page.screenshot({
+      path: testInfo.outputPath(landing),
+      animations: 'disabled',
+    });
+    copyFileSync(testInfo.outputPath(landing), join(evidenceRoot, landing));
+
+    // The rail drills in: the pane is the page, named in the breadcrumb.
+    await railItem(page, subject.first).click();
+    await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
+    await expect(railItem(page, subject.first)).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page).toHaveURL(/[?&]pane=/);
+    await expect(crumbs(page).getByRole('listitem').last()).toHaveText(
+      subject.first,
+    );
+    await expect(
+      drillInPage(page).getByText(subject.firstContent).first(),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(centreChat(page)).toBeHidden();
+    const drilled = `${PLUGIN_LAYOUT}-drill-in.png`;
+    await page.screenshot({
+      path: testInfo.outputPath(drilled),
+      animations: 'disabled',
+    });
+    copyFileSync(testInfo.outputPath(drilled), join(evidenceRoot, drilled));
+
+    // Back pops the stack to Chat — the browser's Back…
+    await page.goBack();
+    await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
+    await expect(centreChat(page)).toBeVisible();
+    await expect(page).not.toHaveURL(/[?&]pane=/);
+    // …and the stack's own chord.
+    await railItem(page, subject.second).click();
+    await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
+    await expect(crumbs(page).getByRole('listitem').last()).toHaveText(
+      subject.second,
+    );
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await page.keyboard.press(mac ? 'Meta+BracketLeft' : 'Alt+ArrowLeft');
+    await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
+
+    // ⌘D from a drill-in returns to the layout's Chat page and never opens
+    // the dock's Chat.
+    await railItem(page, subject.first).click();
+    await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await page.keyboard.press(`${primary}+KeyD`);
+    await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
+    // The chord went to the layout's Chat (`requestCenterChatPage`), not
+    // to the dock: no dock Chat appeared. A fresh Project has no open
+    // conversation, so there is no composer to focus here; composer focus
+    // is pinned with a seeded conversation in coding-stack-navigation.
+    await expect(centreChat(page)).toBeVisible();
+    await expect(page.locator('#chat-dock')).toHaveCount(0);
+  });
 
   test('Ops Cockpit gates the work rail and keeps Chat available on desktop and phone', async ({
     page,
