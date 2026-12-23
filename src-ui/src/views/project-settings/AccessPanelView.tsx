@@ -170,7 +170,7 @@ export function AccessPanelView({
                       : 'Restore Project access?',
                   message:
                     member.status === 'active'
-                      ? `${member.principal.display} can no longer open this Project. Their account and devices stay.`
+                      ? `${member.principal.display} won’t be able to open this Project. Their account and devices stay.`
                       : `${member.principal.display} can open this Project again as ${ROLE_NAMES[member.role]}.`,
                   confirmLabel:
                     member.status === 'active'

@@ -184,7 +184,7 @@ describe('Project access administration UI through SDK queries and mutations', (
     // The question says what the person loses, and the button what it does.
     expect(
       screen.getByText(
-        'Collaborator can no longer open this Project. Their account and devices stay.',
+        'Collaborator won’t be able to open this Project. Their account and devices stay.',
       ),
     ).toBeTruthy();
     const confirm = screen.getByRole('button', { name: 'Confirm change' });
