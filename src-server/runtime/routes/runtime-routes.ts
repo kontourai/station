@@ -17,7 +17,6 @@ import type {
   McpAppPreviewReference,
   RecordedMcpAppPreview,
 } from '@kontourai/station-contracts/board';
-import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import {
   HTML_REPLY_CHOICES_PREVIEW_ID,
@@ -38,7 +37,10 @@ import {
   READ_MARKER_MARK_PATH,
   READ_MARKER_SUMMARY_PATH,
 } from '@kontourai/station-contracts/read-markers';
-import { sessionLifecycleOutcome } from '@kontourai/station-contracts/session-lifecycle';
+import {
+  isSessionLifecycleStateStopped,
+  sessionLifecycleOutcome,
+} from '@kontourai/station-contracts/session-lifecycle';
 import {
   parseTaskGateEvaluationReference,
   taskStatusLabel,
@@ -1102,12 +1104,14 @@ import {
   type TaskQuestionWakePorts,
   taskLeadPlacementCurrent,
 } from '../../services/orchestration/task-question-wake.js';
+import { TaskReviewLeadReader } from '../../services/orchestration/task-review-lead.js';
 import { TaskReviewSend } from '../../services/orchestration/task-review-send.js';
 import { ThreadInboxDelivery } from '../../services/orchestration/thread-inbox.js';
 import { resolveWorkspaceIdentity } from '../../services/orchestration/workspace-identity.js';
 import { pairedStationImportCaller } from '../../services/peers/peer-conversation-handoff.js';
 import { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import { PeerEnrollmentService } from '../../services/peers/peer-enrollment-service.js';
+import { PeerMachineFactsService } from '../../services/peers/peer-machine-facts-service.js';
 import { PeerReadinessService } from '../../services/peers/peer-readiness-service.js';
 import { agentPluginServerId } from '../../services/plugins/agent-plugin-loader.js';
 import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
@@ -7732,16 +7736,41 @@ export function configureRuntimeRoutes(
       logger: context.logger,
     });
     durableTaskQuestionWake = taskQuestionWake;
+    const taskReviewLead = new TaskReviewLeadReader({
+      eventStore: roomEventStore,
+      startedEngine: (sessionId) =>
+        context.orchestrationService.firstStartedEngineOfThread(sessionId),
+      startedMetadata: (sessionId) =>
+        context.orchestrationService.firstStartedMetadataOfThread(sessionId),
+      callerRecord: resolveStationControlCallerRecord,
+      target: (threadId) =>
+        stationControlDispatchScope.target({
+          kind: 'thread',
+          threadId,
+          remote: false,
+        }),
+      isOperatorPrincipal: (id) => id === LOCAL_OPERATOR_PRINCIPAL_ID,
+    });
+    const readTaskReviewLead = createTaskLeadReader({
+      eventStore: roomEventStore,
+      service: context.orchestrationService,
+    });
     const taskReviewSend = new TaskReviewSend({
       store: roomEventStore.taskReviewStore(),
+      leadCanReply: (conversationId) =>
+        taskReviewLead.canReply(
+          context.orchestrationService.currentConversationSessionId(
+            conversationId,
+          ),
+        ),
+      readTurn: (sessionId, turnId) => taskReviewLead.turn(sessionId, turnId),
+      startedTurn: (conversationId, deliveryKey) =>
+        taskReviewLead.startedTurn(conversationId, deliveryKey),
       readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
       conversationOf: (sessionId) =>
         roomEventStore.conversationForSession(sessionId)?.conversationId ??
         sessionId,
-      readLead: createTaskLeadReader({
-        eventStore: roomEventStore,
-        service: context.orchestrationService,
-      }),
+      readLead: readTaskReviewLead,
       get inbox() {
         return threadInbox;
       },
@@ -8182,24 +8211,56 @@ export function configureRuntimeRoutes(
             )
           )
             return { author, name: 'Agent' };
-          const provider =
-            context.orchestrationService.firstStartedEngineOfThread(
-              author.sessionId,
-            );
           const owner = context.orchestrationService.sessionRecordedOwnerId(
             author.sessionId,
           );
           return {
             author,
-            name: provider
-              ? (engineDisplayLabel(provider) ?? 'Agent')
-              : 'Agent',
+            name: taskReviewLead.agentName(author.sessionId),
             ...(owner ? { startedBy: { name: person(owner) } } : {}),
           };
         });
       },
       deliveryStatusFor: (threadId, deliveryKey) =>
         taskReviewSend.deliveryStatusFor(threadId, deliveryKey),
+      readLead: async (taskId, request) => {
+        const task = context.taskGraphService.readTaskView(taskId);
+        if (
+          !task?.sessionId ||
+          task.status === 'done' ||
+          task.status === 'canceled'
+        )
+          return undefined;
+        const lead = await readTaskReviewLead(task.sessionId);
+        if (
+          !lead?.lifecycleState ||
+          isSessionLifecycleStateStopped(lead.lifecycleState)
+        )
+          return undefined;
+        const sessionId =
+          context.orchestrationService.currentConversationSessionId(
+            lead.conversationId,
+          );
+        return context.orchestrationService.canUserReadSession(
+          sessionId,
+          conversationReadAuthorityForRequest(request),
+        )
+          ? {
+              agentName: taskReviewLead.agentName(sessionId),
+              canReply: taskReviewLead.canReply(sessionId),
+            }
+          : undefined;
+      },
+      readLeadTurn: (threadId, deliveryKey, request) => {
+        const turn = taskReviewSend.leadTurn(threadId, deliveryKey);
+        return turn &&
+          context.orchestrationService.canUserReadSession(
+            turn.sessionId,
+            conversationReadAuthorityForRequest(request),
+          )
+          ? turn
+          : undefined;
+      },
       memory: roomEventStore.taskMemoryStore(),
       outputs: taskOutputs,
       freezePlan: (input) => roomRuntime.freezeDocumentRevision(input),
@@ -9193,7 +9254,7 @@ export function configureRuntimeRoutes(
         ),
       // Opt-in resolution: a delegation result reports the exact reply,
       // even one EventStore stored out of line (event-content-spill).
-      turnEvents: (threadId, turnId, methods, limit, invocationId) =>
+      turnEvents: (threadId, turnId, methods, limit, invocationId, window) =>
         eventStore
           .resolveEventContent(
             eventStore.listTurnEventsByMethods(
@@ -9202,6 +9263,8 @@ export function configureRuntimeRoutes(
               methods,
               limit,
               invocationId,
+              undefined,
+              window,
             ),
           )
           .map((stored) => ({
@@ -14401,6 +14464,10 @@ export function configureRuntimeRoutes(
             hostname(),
           )
         : undefined,
+      new PeerMachineFactsService({
+        peers: peerCredentialStore,
+        readiness: peerReadiness,
+      }),
     ),
   );
   context.app.route(

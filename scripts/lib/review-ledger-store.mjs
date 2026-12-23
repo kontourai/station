@@ -443,25 +443,34 @@ function parseNotesFile(file, text) {
  */
 export function parseReviewLedgerFiles(
   files,
-  { recordLayout = 'canonical', enforcePathBudget = true } = {},
+  {
+    recordLayout = 'canonical',
+    enforcePathBudget = true,
+    preparsed = undefined,
+    onParsed = undefined,
+  } = {},
 ) {
-  const indexText = files.get(REVIEW_LEDGER_INDEX);
-  if (indexText === undefined)
-    throw reviewError(
-      'missing-index',
-      `Missing review ledger index: ${REVIEW_LEDGER_INDEX}`,
+  let index = preparsed?.get(REVIEW_LEDGER_INDEX)?.data;
+  if (index === undefined) {
+    const indexText = files.get(REVIEW_LEDGER_INDEX);
+    if (indexText === undefined)
+      throw reviewError(
+        'missing-index',
+        `Missing review ledger index: ${REVIEW_LEDGER_INDEX}`,
+      );
+    index = parseCanonical(
+      REVIEW_LEDGER_INDEX,
+      indexText,
+      INDEX_KEYS,
+      serializeLedgerIndex,
     );
-  const index = parseCanonical(
-    REVIEW_LEDGER_INDEX,
-    indexText,
-    INDEX_KEYS,
-    serializeLedgerIndex,
-  );
-  if (![2, 3].includes(index.version))
-    throw reviewError(
-      'unsupported-version',
-      `Documentation review ledger requires version ${REVIEW_LEDGER_VERSION}.`,
-    );
+    if (![2, 3].includes(index.version))
+      throw reviewError(
+        'unsupported-version',
+        `Documentation review ledger requires version ${REVIEW_LEDGER_VERSION}.`,
+      );
+    onParsed?.(REVIEW_LEDGER_INDEX, { kind: 'index', data: index });
+  }
   /** @type {Map<string, { file: string, data: any }>} */
   const records = new Map();
   /** @type {Map<string, { file: string, data: any }>} */
@@ -471,7 +480,7 @@ export function parseReviewLedgerFiles(
   const archives = new Map();
   /** @type {Map<string, string>} note file -> where it is stored */
   const stored = new Map();
-  const addNote = (file, text, archive) => {
+  const pushValidatedNote = (file, data, archive) => {
     if (stored.has(file))
       throw reviewError(
         'duplicate-note',
@@ -481,33 +490,65 @@ export function parseReviewLedgerFiles(
     stored.set(file, archive ?? file);
     notes.push({
       file,
-      data: parseNotesFile(file, text),
+      data,
       ...(archive === undefined ? {} : { archive }),
     });
   };
-  for (const file of files.keys())
+  const addNote = (file, text, archive) => {
+    const data = parseNotesFile(file, text);
+    pushValidatedNote(file, data, archive);
+    return data;
+  };
+  const allFiles = new Set([
+    ...files.keys(),
+    ...(preparsed ? preparsed.keys() : []),
+  ]);
+  for (const file of allFiles)
     if (enforcePathBudget && file.length > REVIEW_LEDGER_PATH_BUDGET)
       throw reviewError(
         'path-too-long',
         `Review ledger path is ${file.length} characters, over the ${REVIEW_LEDGER_PATH_BUDGET} budget that keeps checkouts under the Windows 260-character limit: ${file}; shorten or move the document`,
         { file },
       );
-  for (const [file, text] of [...files].sort(([a], [b]) =>
+  for (const file of [...allFiles].sort((a, b) =>
     a < b ? -1 : a > b ? 1 : 0,
   )) {
     if (file === REVIEW_LEDGER_INDEX) continue;
+    const cached = preparsed?.get(file);
+    if (cached) {
+      if (cached.kind === 'record') {
+        records.set(cached.data.path, { file, data: cached.data });
+      } else if (cached.kind === 'capture') {
+        captures.set(cached.data.path, { file, data: cached.data });
+      } else if (cached.kind === 'archive') {
+        archives.set(file, cached.text);
+        for (const item of cached.entries)
+          pushValidatedNote(item.file, item.data, file);
+      } else if (cached.kind === 'note') {
+        pushValidatedNote(file, cached.data);
+      }
+      continue;
+    }
+    const text = files.get(file);
     if (file.startsWith(RECORDS)) {
       const data = parseRecordFile(file, text, recordLayout);
       records.set(data.path, { file, data });
+      onParsed?.(file, { kind: 'record', data });
     } else if (file.startsWith(CAPTURES)) {
       const data = parseCaptureFile(file, text);
       captures.set(data.path, { file, data });
+      onParsed?.(file, { kind: 'capture', data });
     } else if (file.startsWith(ARCHIVES)) {
       archives.set(file, text);
-      for (const [note, bytes] of parseNoteArchive(file, text))
-        addNote(note, bytes, file);
+      const entries = [];
+      for (const [note, bytes] of parseNoteArchive(file, text)) {
+        const data = addNote(note, bytes, file);
+        entries.push({ file: note, data });
+      }
+      onParsed?.(file, { kind: 'archive', text, entries });
     } else if (file.startsWith(NOTES)) {
-      addNote(file, text);
+      const data = addNote(file, text);
+      onParsed?.(file, { kind: 'note', data });
     } else
       throw reviewError(
         'unexpected-file',
@@ -736,7 +777,7 @@ export function listReviewNoteFilesAt(root, ref) {
  * @param {string} root
  * @param {string} ref
  */
-export function listNoteArchiveFilesAt(root, ref) {
+function listNoteArchiveFilesAt(root, ref) {
   return lsTree(root, ref, ARCHIVES);
 }
 
@@ -845,42 +886,119 @@ export function planNoteCompaction(root, parsed) {
   return { archive, archived, after };
 }
 
+function listWorkingLedgerCandidates(root, pathspecs = [REVIEW_LEDGER_DIR]) {
+  return [
+    ...new Set(
+      git(root, [
+        'ls-files',
+        '--cached',
+        '--others',
+        '--exclude-standard',
+        '-z',
+        '--',
+        ...pathspecs,
+      ])
+        .toString('utf8')
+        .split('\0')
+        .filter(Boolean),
+    ),
+  ];
+}
+
 /** Working-tree ledger files, tracked or not yet added. */
 export function listReviewLedgerFiles(root) {
   const reader = createLearningSourceReader(root);
-  return git(root, [
-    'ls-files',
-    '--cached',
-    '--others',
-    '--exclude-standard',
-    '-z',
-    '--',
-    REVIEW_LEDGER_DIR,
-  ])
+  return listWorkingLedgerCandidates(root).filter((file) =>
+    reader.exists(file),
+  );
+}
+
+export function gitBlobOid(bytes, hashLength = 40) {
+  const algorithm = hashLength === 64 ? 'sha256' : 'sha1';
+  return createHash(algorithm)
+    .update(`blob ${bytes.length}\0`)
+    .update(bytes)
+    .digest('hex');
+}
+
+/**
+ * Per-check cache keyed strictly by `(layout, path, git blob OID)` so a single
+ * freshness check does not dump and re-parse unchanged 130+ MiB ledger blobs
+ * across working tree, merge-base, and base reads. Never persisted across runs.
+ */
+export function createReviewBlobCache() {
+  return {
+    /** Working-tree files already read & validated via createLearningSourceReader. */
+    workingTree: new Map(),
+    /** `${layout}\0${file}\0${oid}` -> validated parsed entry. */
+    byOid: new Map(),
+  };
+}
+
+/** Working-tree note archive files, tracked or untracked. */
+export function listWorkingNoteArchiveFiles(root) {
+  const reader = createLearningSourceReader(root);
+  return listWorkingLedgerCandidates(root, [NOTE_ARCHIVES_DIR]).filter(
+    (file) => isNoteArchiveFile(file) && reader.exists(file),
+  );
+}
+
+/** Note archive file -> git blob OID at a commit. */
+export function listNoteArchiveOidsAt(root, ref) {
+  const entries = new Map();
+  for (const entry of git(root, ['ls-tree', '-r', '-z', ref, '--', ARCHIVES])
     .toString('utf8')
     .split('\0')
-    .filter(Boolean)
-    .filter((file, index, all) => all.indexOf(file) === index)
-    .filter((file) => reader.exists(file));
+    .filter(Boolean)) {
+    const match = /^\d{6} \S+ ([a-f0-9]{40,64})\t([\s\S]+)$/.exec(entry);
+    if (!match) throw new Error('Invalid Git review ledger tree entry');
+    entries.set(match[2], match[1]);
+  }
+  return entries;
 }
 
 /**
  * The raw ledger files and capture manifest in a working tree, parsed.
+ * `includeNotes: false` reads only the index and record files for callers
+ * (such as dependency impact) that never consult notes or capture metadata.
  * @param {string} root
+ * @param {{ includeNotes?: boolean, blobCache?: ReturnType<typeof createReviewBlobCache> }} [options]
  */
-export function readReviewFiles(root) {
+export function readReviewFiles(root, { includeNotes = true, blobCache } = {}) {
   const reader = createLearningSourceReader(root);
-  const text = new Map(
-    listReviewLedgerFiles(root).map((file) => [
-      file,
-      reader.read(file).toString('utf8'),
-    ]),
-  );
-  const mediaText = reader.exists(LEARNING_MEDIA_MANIFEST)
-    ? reader.read(LEARNING_MEDIA_MANIFEST).toString('utf8')
-    : undefined;
+  const candidates = includeNotes
+    ? listWorkingLedgerCandidates(root)
+    : listWorkingLedgerCandidates(root, [REVIEW_LEDGER_INDEX, RECORDS]);
+  const text = new Map();
+  const rawBuffers = blobCache ? new Map() : undefined;
+  for (const file of candidates) {
+    try {
+      const buffer = reader.read(file);
+      if (rawBuffers) rawBuffers.set(file, buffer);
+      text.set(file, buffer.toString('utf8'));
+    } catch (error) {
+      if (error?.code === 'ENOENT') continue;
+      throw error;
+    }
+  }
+  const mediaText =
+    includeNotes && reader.exists(LEARNING_MEDIA_MANIFEST)
+      ? reader.read(LEARNING_MEDIA_MANIFEST).toString('utf8')
+      : undefined;
+  const parsed = parseReviewLedgerFiles(text, {
+    onParsed: blobCache
+      ? (file, entry) => {
+          blobCache.workingTree.set(file, {
+            rawBuffer: rawBuffers.get(file),
+            oid40: undefined,
+            oid64: undefined,
+            entry,
+          });
+        }
+      : undefined,
+  });
   return {
-    parsed: parseReviewLedgerFiles(text),
+    parsed,
     manifest: mediaText === undefined ? undefined : JSON.parse(mediaText),
   };
 }
@@ -888,9 +1006,16 @@ export function readReviewFiles(root) {
 /**
  * The compiled ledger and capture manifest of a working tree.
  * @param {string} root
+ * @param {{ history?: boolean, includeNotes?: boolean, blobCache?: ReturnType<typeof createReviewBlobCache> }} [options]
  */
-export function readReviewState(root, { history = true } = {}) {
-  const { parsed, manifest } = readReviewFiles(root);
+export function readReviewState(
+  root,
+  { history = true, includeNotes = true, blobCache } = {},
+) {
+  const { parsed, manifest } = readReviewFiles(root, {
+    includeNotes,
+    blobCache,
+  });
   const state = compileReviewState(parsed, manifest);
   return history ? withReviewHistory(root, state) : state;
 }
@@ -914,8 +1039,8 @@ export function withReviewHistory(root, state) {
  * @param {string} root
  * @param {string} ref
  */
-export function readReviewStateAt(root, ref, { purpose } = {}) {
-  return compileTree(root, ref, reviewTree(root, ref), purpose);
+export function readReviewStateAt(root, ref, { purpose, blobCache } = {}) {
+  return compileTree(root, ref, reviewTree(root, ref), purpose, blobCache);
 }
 
 function reviewTree(root, ref) {
@@ -980,11 +1105,45 @@ export function createDependencyHistoryReader(root) {
   };
 }
 
-function compileTree(root, ref, tree, purpose) {
-  const files = tree.map(({ file }) => file);
-  const paths = [...files, LEGACY_REVIEW_LEDGER, LEARNING_MEDIA_MANIFEST];
+function lookupCachedBlob(blobCache, layout, file, oid) {
+  if (!blobCache) return undefined;
+  const key = `${layout}\0${file}\0${oid}`;
+  const hit = blobCache.byOid.get(key);
+  if (hit) return hit;
+  if (layout === 'canonical') {
+    const wt = blobCache.workingTree.get(file);
+    if (wt) {
+      const oidField = oid.length === 64 ? 'oid64' : 'oid40';
+      if (wt[oidField] === undefined) {
+        wt[oidField] = gitBlobOid(wt.rawBuffer, oid.length);
+        blobCache.byOid.set(`canonical\0${file}\0${wt[oidField]}`, wt.entry);
+      }
+      if (wt[oidField] === oid) return wt.entry;
+    }
+  }
+  return undefined;
+}
+
+function compileTree(root, ref, tree, purpose, blobCache) {
+  const layout =
+    purpose === 'advisory-dependency-history'
+      ? 'advisory-dependency-history'
+      : 'canonical';
+  const preparsed = blobCache ? new Map() : undefined;
+  const uncached = [];
+  for (const item of tree) {
+    const cached = lookupCachedBlob(blobCache, layout, item.file, item.oid);
+    if (cached) preparsed.set(item.file, cached);
+    else uncached.push(item);
+  }
+  const uncachedFiles = uncached.map(({ file }) => file);
+  const paths = [
+    ...uncachedFiles,
+    LEGACY_REVIEW_LEDGER,
+    LEARNING_MEDIA_MANIFEST,
+  ];
   const objects = readGitObjects(root, [
-    ...tree.map(({ oid }) => oid),
+    ...uncached.map(({ oid }) => oid),
     `${ref}:${LEGACY_REVIEW_LEDGER}`,
     `${ref}:${LEARNING_MEDIA_MANIFEST}`,
   ]);
@@ -996,19 +1155,29 @@ function compileTree(root, ref, tree, purpose) {
   const json = (path) =>
     blobs.has(path) ? JSON.parse(blobs.get(path).toString('utf8')) : undefined;
   const manifest = json(LEARNING_MEDIA_MANIFEST);
-  if (files.length) {
+  if (tree.length) {
+    const oidByFile = blobCache
+      ? new Map(uncached.map(({ file, oid }) => [file, oid]))
+      : undefined;
     const compiled = compileReviewState(
       parseReviewLedgerFiles(
-        new Map(files.map((file) => [file, blobs.get(file).toString('utf8')])),
+        new Map(
+          uncachedFiles.map((file) => [file, blobs.get(file).toString('utf8')]),
+        ),
         {
           // History and base reads must still parse a ledger that carries an
           // over-budget path, or no PR could delete it. The budget guards the
           // working tree (readReviewFiles) and what the record command writes.
           enforcePathBudget: false,
-          recordLayout:
-            purpose === 'advisory-dependency-history'
-              ? 'advisory-dependency-history'
-              : 'canonical',
+          recordLayout: layout,
+          preparsed,
+          onParsed: blobCache
+            ? (file, entry) => {
+                const oid = oidByFile.get(file);
+                if (oid)
+                  blobCache.byOid.set(`${layout}\0${file}\0${oid}`, entry);
+              }
+            : undefined,
         },
       ),
       manifest,

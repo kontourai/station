@@ -790,9 +790,12 @@ had scrolled; the view therefore parses replayed output at its recorded size
 and then returns to its own. Journals written before resize records replay as
 before, at the view's size. An older Station cannot read a journal with
 resize records. Resize metadata counts against the pending-write, memory and
-read budgets. With history off, the tail evicts whole older replay windows
-and restates the effective size before retained output, so replay keeps its
-recorded grid even after the original resize has been evicted. An incremental
+read budgets. With history off, the tail drops its oldest records one at a
+time, so it stays near its limit of 5,000 lines or 2 MiB. The size in effect
+takes the place of the last record dropped, so replay keeps its recorded grid
+even after the original resize has been evicted. A reader that had not reached
+that record is reset, and the view says "Some earlier output is no longer
+kept." An incremental
 reconnect resumes after the last applied sequence, which may omit the size
 record effective there. The view retains that size across the disconnect and
 applies it before replay output, including when the program exited or failed

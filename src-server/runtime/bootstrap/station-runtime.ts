@@ -401,6 +401,10 @@ export { loadStablePreToolPolicySpec } from '../agents/pre-tool-policy-generatio
 const EXTERNAL_CONNECTION_REVOKED = Symbol('external-connection-revoked');
 
 import { recordAdoptedBuiltinEngine } from './builtin-engine-adoption.js';
+import {
+  BuiltinEngineRecheck,
+  builtinEngineAwaitsCheck,
+} from './builtin-engine-recheck.js';
 import { primeEnginePrerequisites } from './engine-prerequisite-priming.js';
 import { adoptDetectedNativeEngines } from './native-engine-adoption.js';
 import {
@@ -418,6 +422,14 @@ class RuntimeConfigurationChangedError extends Error {
 
 /** Reloads one plugin activation may use when settings change under it. */
 const PLUGIN_ACTIVATION_RELOAD_PASSES = 3;
+
+/** More than the engines a Station has, so a silent one never makes another wait. */
+const ENGINE_BINDING_CHECK_CONCURRENCY = 32;
+/**
+ * A reload has `AGENT_CONFIGURATION_ACTIVATION_DEADLINE_MS` for everything, and
+ * one that overruns it never activates. Half of that leaves room for the rest.
+ */
+const RELOAD_ENGINE_CHECK_TIMEOUT_MS = 5_000;
 
 const CONFIGURATION_RECONCILIATION_DELAYS_MS = [250, 1_000, 5_000] as const;
 /**
@@ -730,6 +742,10 @@ export interface StationRuntimeOptions {
 /** How long session recovery may take before update readiness warns. */
 const SESSION_RECOVERY_WARNING_MS = 5 * 60_000;
 
+type EngineConnections = Awaited<
+  ReturnType<StationRuntime['listEngineConnections']>
+>;
+
 /**
  * Main runtime for Station system
  * Manages VoltAgent instances with dynamic agent loading
@@ -868,6 +884,22 @@ export class StationRuntime {
   private agentConfigurationShutdownDrainGraceMs =
     AGENT_CONFIGURATION_SHUTDOWN_DRAIN_GRACE_MS;
   private agentConfigurationMutationsClosed = false;
+  /** The external engine the built-in Agent last bound to, if any. */
+  private boundBuiltinEngine: BuiltinAgentEngineBinding | null = null;
+  private readonly builtinEngineRecheck = new BuiltinEngineRecheck({
+    awaitsCheck: async () =>
+      this.builtinEngineAwaitsCheck(
+        await this.configLoader.loadAppConfig(),
+        await this.listEngineConnections(),
+      ),
+    reload: () => this.reloadDefaultAgent(),
+    stopped: () => this.agentConfigurationMutationsClosed,
+    onError: (error) =>
+      this.logger.warn('Built-in agent engine could not be rechecked', {
+        error: errorMessage(error),
+      }),
+    timers: () => this.timers,
+  });
   private loadedProviderLaunchabilityRevision: number | null = null;
   private loadedAppConfigLaunchabilityRevision: number | null = null;
   private loadedSelectedPackageFingerprint: string | null = null;
@@ -2987,7 +3019,7 @@ export class StationRuntime {
   }
 
   /** Plain-data engine connections used to resolve the built-in binding. */
-  private async listEngineConnections(): Promise<
+  private async listEngineConnections(checkTimeoutMs?: number): Promise<
     Array<{
       id: EngineConnectionId;
       type: string;
@@ -2997,14 +3029,21 @@ export class StationRuntime {
       engineId?: EngineId;
       capabilities: string[];
       controlPlaneObservation?: ControlPlaneObservation;
+      unverified: boolean;
     }>
   > {
     // Readiness comes from prerequisites, so the binding asks for neither
     // model discovery nor commands: both can start an engine at every boot.
+    // Nor does it ask the model connections: they decide only Station's own
+    // engine, which the binding reads from saved settings. Startup waits for
+    // this read, so every engine is asked at once, under its one limit.
     return (
       await this.connectionService.listRuntimeConnections({
         includeModelCatalog: false,
         includeCommands: false,
+        includeModelConnections: false,
+        concurrency: ENGINE_BINDING_CHECK_CONCURRENCY,
+        checkTimeoutMs,
       })
     ).map((connection) => ({
       id: engineConnectionId(connection.id),
@@ -3018,6 +3057,7 @@ export class StationRuntime {
       // reads — so the bootstrap binding and the picker derive the same
       // capability from the same evidence.
       controlPlaneObservation: connection.controlPlaneObservation,
+      unverified: connection.config.inspectionPartial === true,
     }));
   }
 
@@ -3030,11 +3070,12 @@ export class StationRuntime {
    */
   private async resolveBuiltinEngineBinding(
     appConfig: AppConfig,
+    connections?: EngineConnections,
   ): Promise<BuiltinAgentEngineBinding | null> {
     const explicitConnectionId = appConfig.builtinAgentEngineConnectionId;
-    const binding = await this.computeBuiltinEngineBinding(
+    const binding = await this.bindBuiltinEngine(
       appConfig,
-      await this.listEngineConnections(),
+      connections ?? (await this.listEngineConnections()),
     );
     // Record an adoption so the choice stops being a per-boot guess. Reading
     // readiness again must never take back an engine that is already the
@@ -3055,10 +3096,35 @@ export class StationRuntime {
    * itself. An engine that becomes ready after this runs is used by the reload
    * and recorded by the next one.
    */
-  private async settleBuiltinEngineAdoption(): Promise<void> {
+  private async settleBuiltinEngineAdoption(): Promise<
+    EngineConnections | undefined
+  > {
     const appConfig = await this.configLoader.loadAppConfig();
-    if (appConfig.builtinAgentEngineConnectionId === undefined)
-      await this.resolveBuiltinEngineBinding(appConfig);
+    if (appConfig.builtinAgentEngineConnectionId !== undefined) return;
+    const connections = await this.listEngineConnections(
+      RELOAD_ENGINE_CHECK_TIMEOUT_MS,
+    );
+    await this.resolveBuiltinEngineBinding(appConfig, connections);
+    // An engine just waited for in vain is not waited for again in this reload.
+    return connections.some(({ unverified }) => unverified)
+      ? connections
+      : undefined;
+  }
+
+  /** Resolves the binding for use, and asks again later if it must wait. */
+  private async bindBuiltinEngine(
+    appConfig: AppConfig,
+    connections: EngineConnections,
+  ): Promise<BuiltinAgentEngineBinding | null> {
+    const binding = await this.computeBuiltinEngineBinding(
+      appConfig,
+      connections,
+    );
+    this.boundBuiltinEngine = binding;
+    this.builtinEngineRecheck?.update(
+      this.builtinEngineAwaitsCheck(appConfig, connections),
+    );
+    return binding;
   }
 
   /**
@@ -3094,7 +3160,7 @@ export class StationRuntime {
 
   private async computeBuiltinEngineBinding(
     appConfig: AppConfig,
-    connections: Awaited<ReturnType<StationRuntime['listEngineConnections']>>,
+    connections: EngineConnections,
   ): Promise<BuiltinAgentEngineBinding | null> {
     const readyExternalEngines = connections
       .filter(
@@ -3113,17 +3179,42 @@ export class StationRuntime {
       }))
       .filter((engine) => engine.matrix.engineId !== 'station');
 
-    const stationChatReady =
-      resolveDefaultManagedModelHint(
-        appConfig,
-        this.providerService.listProviderConnections(),
-      ) !== null;
+    // An unchosen default is decided only once every engine it could be has
+    // answered; until then Station's own engine runs, and nothing is recorded.
+    // A chosen engine already in use stays in use: a check that did not answer
+    // is no reason to move the person to another one.
+    if (this.builtinEngineAwaitsCheck(appConfig, connections))
+      return appConfig.builtinAgentEngineConnectionId !== undefined &&
+        this.boundBuiltinEngine?.connectionId ===
+          appConfig.builtinAgentEngineConnectionId
+        ? this.boundBuiltinEngine
+        : null;
 
     return resolveBuiltinAgentEngineBinding({
       explicitConnectionId: appConfig.builtinAgentEngineConnectionId,
-      stationChatReady,
+      stationChatReady: this.stationChatReady(appConfig),
       readyExternalEngines,
     });
+  }
+
+  private stationChatReady(appConfig: AppConfig): boolean {
+    return (
+      resolveDefaultManagedModelHint(
+        appConfig,
+        this.providerService.listProviderConnections(),
+      ) !== null
+    );
+  }
+
+  private builtinEngineAwaitsCheck(
+    appConfig: AppConfig,
+    connections: EngineConnections,
+  ): boolean {
+    return builtinEngineAwaitsCheck(
+      appConfig.builtinAgentEngineConnectionId,
+      this.stationChatReady(appConfig),
+      connections,
+    );
   }
 
   /**
@@ -3875,7 +3966,7 @@ export class StationRuntime {
   private async reloadAgentsFromDisk(
     composition?: PluginActivationComposition,
   ): Promise<void> {
-    await this.settleBuiltinEngineAdoption();
+    const settledConnections = await this.settleBuiltinEngineAdoption();
     const configurationBefore =
       this.captureAgentConfigurationRevisions(composition);
     const registryPolicyApplication =
@@ -4011,7 +4102,11 @@ export class StationRuntime {
         return stagedAppConfig;
       },
     });
-    await this.reloadDefaultAgentFromConfig(appConfig, composition);
+    await this.reloadDefaultAgentFromConfig(
+      appConfig,
+      composition,
+      settledConnections,
+    );
     this.rebuildGlobalToolRegistry();
     this.assertAgentConfigurationRevisions(configurationBefore, composition);
     this.appConfig = appConfig;
@@ -4609,13 +4704,17 @@ export class StationRuntime {
    */
   async reloadDefaultAgent(): Promise<void> {
     await this.mutateAgentConfiguration(async () => {
-      await this.settleBuiltinEngineAdoption();
+      const settledConnections = await this.settleBuiltinEngineAdoption();
       const appConfig = await this.configLoader.loadAppConfig();
       this.applyPersistedNetworkConfiguration(appConfig);
       const configurationBefore = this.captureAgentConfigurationRevisions();
       this.loadedProviderLaunchabilityRevision = null;
       this.loadedAppConfigLaunchabilityRevision = null;
-      await this.reloadDefaultAgentFromConfig(appConfig);
+      await this.reloadDefaultAgentFromConfig(
+        appConfig,
+        undefined,
+        settledConnections,
+      );
       this.rebuildGlobalToolRegistry();
       this.assertAgentConfigurationRevisions(configurationBefore);
       this.appConfig = appConfig;
@@ -4741,10 +4840,12 @@ export class StationRuntime {
   private async reloadDefaultAgentFromConfig(
     appConfig: AppConfig,
     composition?: PluginActivationComposition,
+    settledConnections?: EngineConnections,
   ): Promise<void> {
-    const builtinEngineBinding = await this.computeBuiltinEngineBinding(
+    const builtinEngineBinding = await this.bindBuiltinEngine(
       appConfig,
-      await this.listEngineConnections(),
+      settledConnections ??
+        (await this.listEngineConnections(RELOAD_ENGINE_CHECK_TIMEOUT_MS)),
     );
     await bootstrapRuntimeDefaultAgent({
       observeModelContext: (
