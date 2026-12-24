@@ -65,8 +65,7 @@ vi.mock('../client/project-task-rooms', () => ({
         ? value
         : undefined,
   parseProjectTaskRoomDocumentResponse: (value: any) => value,
-  parseProjectTaskRoomBrowserLiveSnapshot: (value: any) =>
-    value?.scope ? value : undefined,
+  parseProjectTaskRoomBrowserLiveSnapshot: () => undefined,
   appendProjectTaskRoomHumanMessage: vi.fn(),
   appendProjectTaskRoomOutputFeedback: feedbackAppend,
   commandProjectTaskRoomLive: vi.fn(),
@@ -1213,7 +1212,19 @@ test.each([
 test('only the first state of a connection says that the room was opened', async () => {
   const client = new QueryClient();
   const onRoom = vi.fn();
-  const live = { scope: { taskId: 'task-1' } };
+  const live = {
+    generation: 'generation-1',
+    viewerActorId: 'actor-1',
+    scope: { projectId: 'project-1', taskId: 'task-1' },
+    state: 'active',
+    participants: [],
+    panes: [],
+    cursors: [],
+  };
+  const room = {
+    generation: live.generation,
+    viewerActorId: live.viewerActorId,
+  };
   callbacks = undefined;
   const hook = renderHook(
     () => useProjectTaskRoomStream('task-1', { onRoom }),
@@ -1225,8 +1236,20 @@ test('only the first state of a connection says that the room was opened', async
   );
   await waitFor(() => expect(callbacks).toBeDefined());
   act(() => {
-    callbacks!.onEvent({ kind: 'snapshot', value: live });
-    callbacks!.onEvent({ kind: 'room', value: live });
+    callbacks!.onEvent({
+      kind: 'snapshot',
+      value: { type: 'snapshot', ...room, live, document: {} },
+    });
+    callbacks!.onEvent({
+      kind: 'room',
+      value: {
+        type: 'live',
+        kind: 'available',
+        ...room,
+        result: { outcome: 'updated' },
+        snapshot: { ...live, result: { outcome: 'updated' } },
+      },
+    });
   });
   expect(onRoom.mock.calls.map(([, opened]) => opened)).toEqual([
     true,
