@@ -800,6 +800,20 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     ) {
       return payload;
     }
+    // What kept it from loading comes first: what follows looks at the
+    // engine and the model only.
+    if (payload.activationFailure)
+      return {
+        ...payload,
+        available: false,
+        unavailableReason: payload.activationFailure.reason,
+        unavailableFix: {
+          kind:
+            metadata.slug === 'station'
+              ? 'model-connection'
+              : 'agent-configuration',
+        },
+      };
     const externalConnectionUnavailable =
       runtimeConnectionAttributionAvailable &&
       spec.execution?.agentConnectionId &&

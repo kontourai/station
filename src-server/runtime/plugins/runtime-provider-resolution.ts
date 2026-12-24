@@ -52,8 +52,9 @@ export class ManagedModelUnavailableError extends Error {
   constructor(
     message: string,
     readonly code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE,
+    cause?: unknown,
   ) {
-    super(message);
+    super(message, cause === undefined ? undefined : { cause });
     this.name = 'ManagedModelUnavailableError';
   }
 }
@@ -61,7 +62,11 @@ export class ManagedModelUnavailableError extends Error {
 interface BedrockModelResolver {
   resolveModelId(modelId: string): Promise<string>;
   forRegion?(region: string): BedrockModelResolver;
+  answerWithinMs?: number;
 }
+
+/** Catalogs of one connection whose request goes on, for the next try. */
+const unansweredCatalogs = new Map<string, BedrockModelCatalog>();
 
 /**
  * archive#1557 review fix: this was a second copy of the region chain, with
@@ -167,7 +172,11 @@ export async function resolveManagedModelBinding(
     });
   } catch (error) {
     if (error instanceof ManagedModelUnavailableError) throw error;
-    throw new ManagedModelUnavailableError(errorMessage(error));
+    throw new ManagedModelUnavailableError(
+      errorMessage(error),
+      undefined,
+      error,
+    );
   }
 
   return {
@@ -623,14 +632,22 @@ async function resolveManagedModelId(
     // A non-chain connection gets its own freshly bound catalog instead of
     // sharing (or being cached alongside) the global one.
     if (auth.authMode && auth.authMode !== 'chain') {
-      const perConnectionCatalog = new BedrockModelCatalog(region, auth);
+      const key = JSON.stringify([region, auth]);
+      const perConnectionCatalog =
+        unansweredCatalogs.get(key) ?? new BedrockModelCatalog(region, auth);
+      unansweredCatalogs.delete(key);
+      perConnectionCatalog.answerWithinMs =
+        options.modelCatalog?.answerWithinMs ??
+        perConnectionCatalog.answerWithinMs;
       try {
         return await resolveBedrockModelId(
           preferredModel,
           perConnectionCatalog,
         );
       } finally {
-        perConnectionCatalog.dispose();
+        if (perConnectionCatalog.answerPending && !unansweredCatalogs.has(key))
+          unansweredCatalogs.set(key, perConnectionCatalog);
+        else perConnectionCatalog.dispose();
       }
     }
     const regionalCatalog =
