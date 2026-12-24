@@ -215,13 +215,22 @@ test('what was in use is tried again without waiting for a start', async () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await tried(2, 1);
     expect(f.notes()).toMatchObject([pier]);
+    // In use for hours: it doesn't give up.
+    for (const [times, minutes] of [
+      [3, 10],
+      [4, 60],
+      [5, 60],
+    ] as const) {
+      await vi.advanceTimersByTimeAsync(minutes * 60_000);
+      await tried(times, 1);
+    }
     inUse = false;
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
-    await tried(3, 0);
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    await tried(6, 0);
     await vi.waitFor(() => expect(f.notes()).toEqual([]));
     // Done means done.
     await vi.advanceTimersByTimeAsync(24 * 60 * 60_000);
-    expect(f.step).toHaveBeenCalledTimes(3);
+    expect(f.step).toHaveBeenCalledTimes(6);
   } finally {
     vi.useRealTimers();
   }

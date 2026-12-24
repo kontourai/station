@@ -124,7 +124,7 @@ lists the steps.
   nothing is removed. The note goes once every step is complete, so a start
   after a crash finishes what is left. If something is in use, such as a
   browser that won't end, Station tries again after a minute, ten minutes and
-  an hour, and at the next start.
+  then every hour, and at the next start.
 - **Gone means its ID is gone.** The steps can't be undone. They run only when
   no readable Project has the ID, whatever its folder is called. If Station
   stopped before it noted the removal, a missing folder alone isn't enough:

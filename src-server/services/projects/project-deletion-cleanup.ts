@@ -58,7 +58,7 @@ export async function livingProjects(
   return ids;
 }
 
-/** A computer can stay on for weeks, so nothing waits for a start alone. */
+/** Then every hour: a computer can stay on for weeks without a new start. */
 const RETRY_AFTER_MS = [60_000, 10 * 60_000, 60 * 60_000];
 
 /**
@@ -177,8 +177,7 @@ export class ProjectDeletionCleanup {
   /** Something was in use, such as a browser that wouldn't end. */
   private retryLater(id: string): void {
     const tried = this.retries.get(id) ?? 0;
-    const delay = RETRY_AFTER_MS[tried];
-    if (delay === undefined) return;
+    const delay = RETRY_AFTER_MS[Math.min(tried, RETRY_AFTER_MS.length - 1)];
     this.retries.set(id, tried + 1);
     setTimeout(() => {
       void (async () => {
