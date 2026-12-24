@@ -27,8 +27,6 @@ interface ActiveWorkContextFrameProps {
   gitStatus: GitStatusResult | null | undefined;
   /** The conversation whose files these are, as its transcript links open. */
   link: MarkdownLinkContextValue;
-  /** `gitStatus` was read in the session's directory, not the checkout. */
-  readsSessionDirectory: boolean;
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
   onOpenProjectContext: () => void;
@@ -88,19 +86,16 @@ function collectAttachedContext(session: ChatSession): FileAttachment[] {
  */
 function useChangedFileOpener(
   link: MarkdownLinkContextValue,
-  readsSessionDirectory: boolean,
 ): ((path: string) => void) | null {
   const model = useRegionModelOptional();
   const relations = usePaneRelations();
   const owner = useContext(UnsavedGuardOwnerContext);
   const modelRef = useRef(model);
   modelRef.current = model;
-  const outsideCheckout =
-    readsSessionDirectory &&
-    !sessionRunsInProjectDirectory(
-      link.sessionDirectory,
-      link.projectRoots?.[0],
-    );
+  const outsideCheckout = !sessionRunsInProjectDirectory(
+    link.sessionDirectory,
+    link.projectRoots?.[0],
+  );
   const thread = outsideCheckout ? (link.threadId ?? undefined) : undefined;
   if (outsideCheckout && !thread) return null;
   if (
@@ -126,12 +121,11 @@ export function ActiveWorkContextFrame({
   session,
   gitStatus,
   link,
-  readsSessionDirectory,
   returnFocusTarget,
   onClose,
   onOpenProjectContext,
 }: ActiveWorkContextFrameProps) {
-  const openFile = useChangedFileOpener(link, readsSessionDirectory);
+  const openFile = useChangedFileOpener(link);
   const attachments = collectAttachedContext(session);
   const panelContent = (
     <aside

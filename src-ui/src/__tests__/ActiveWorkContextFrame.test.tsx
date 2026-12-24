@@ -100,7 +100,6 @@ describe('ActiveWorkContextFrame', () => {
         session={withRepeatedAttachment}
         gitStatus={gitStatus}
         link={link}
-        readsSessionDirectory={false}
         onClose={vi.fn()}
         onOpenProjectContext={onOpenProjectContext}
       />,
@@ -132,7 +131,6 @@ describe('ActiveWorkContextFrame', () => {
         session={session}
         gitStatus={null}
         link={openable}
-        readsSessionDirectory={false}
         onClose={vi.fn()}
         onOpenProjectContext={vi.fn()}
       />,
@@ -150,7 +148,6 @@ describe('ActiveWorkContextFrame', () => {
         session={session}
         gitStatus={{ isRepo: false }}
         link={openable}
-        readsSessionDirectory={false}
         onClose={vi.fn()}
         onOpenProjectContext={vi.fn()}
       />,
@@ -176,7 +173,6 @@ describe('ActiveWorkContextFrame', () => {
           ],
         }}
         link={openable}
-        readsSessionDirectory={false}
         onClose={vi.fn()}
         onOpenProjectContext={vi.fn()}
       />,
@@ -210,34 +206,29 @@ describe('ActiveWorkContextFrame', () => {
   });
 
   test.each([
-    ['no dock and no layout', { openPathInMain: null }, false],
+    ['no dock and no layout', { openPathInMain: null }],
     [
       'a session folder outside the checkout, which the layout cannot read',
       { sessionDirectory: '/worktrees/chat-1' },
-      true,
     ],
-  ] as const)(
-    'lists files without offering to open them: %s',
-    (_, change, readsSessionDirectory) => {
-      render(
-        <ActiveWorkContextFrame
-          panel="files"
-          isMobile={false}
-          session={session}
-          gitStatus={gitStatus}
-          link={{ ...link, ...change }}
-          readsSessionDirectory={readsSessionDirectory}
-          onClose={vi.fn()}
-          onOpenProjectContext={vi.fn()}
-        />,
-      );
-      const row = screen.getByRole('button', {
-        name: 'Changed file src-ui/src/App.tsx',
-      }) as HTMLButtonElement;
-      expect(row.disabled).toBe(true);
-      expect(row.title).toBe('This chat’s files cannot open here');
-    },
-  );
+  ] as const)('lists files without offering to open them: %s', (_, change) => {
+    render(
+      <ActiveWorkContextFrame
+        panel="files"
+        isMobile={false}
+        session={session}
+        gitStatus={gitStatus}
+        link={{ ...link, ...change }}
+        onClose={vi.fn()}
+        onOpenProjectContext={vi.fn()}
+      />,
+    );
+    const row = screen.getByRole('button', {
+      name: 'Changed file src-ui/src/App.tsx',
+    }) as HTMLButtonElement;
+    expect(row.disabled).toBe(true);
+    expect(row.title).toBe('This chat’s files cannot open here');
+  });
 
   test('uses the canonical empty state for a clean working tree', () => {
     const cleanStatus = { ...gitStatus, changes: [] };
@@ -248,7 +239,6 @@ describe('ActiveWorkContextFrame', () => {
         session={session}
         gitStatus={cleanStatus}
         link={link}
-        readsSessionDirectory={false}
         onClose={vi.fn()}
         onOpenProjectContext={vi.fn()}
       />,
@@ -280,7 +270,6 @@ describe('ActiveWorkContextFrame', () => {
         session={session}
         gitStatus={gitStatus}
         link={link}
-        readsSessionDirectory={false}
         onClose={onClose}
         onOpenProjectContext={vi.fn()}
       />,
@@ -323,7 +312,6 @@ describe('ActiveWorkContextFrame', () => {
         session={session}
         gitStatus={gitStatus}
         link={link}
-        readsSessionDirectory={false}
         onClose={onClose}
         onOpenProjectContext={vi.fn()}
       />,
@@ -368,7 +356,6 @@ describe('ActiveWorkContextFrame', () => {
         session={session}
         gitStatus={gitStatus}
         link={link}
-        readsSessionDirectory={false}
         onClose={vi.fn()}
         onOpenProjectContext={vi.fn()}
       />,
@@ -400,7 +387,6 @@ describe('ActiveWorkContextFrame', () => {
           session={session}
           gitStatus={gitStatus}
           link={link}
-          readsSessionDirectory={false}
           onClose={vi.fn()}
           onOpenProjectContext={vi.fn()}
         />

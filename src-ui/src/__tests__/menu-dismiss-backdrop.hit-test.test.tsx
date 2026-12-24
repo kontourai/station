@@ -1275,7 +1275,6 @@ function DockFixture() {
           session={session}
           gitStatus={null}
           link={{ projectSlug: null, projectId: null, dockProjectSlug: null, openPathInMain: null }}
-          readsSessionDirectory={false}
           returnFocusTarget={opener.current}
           onClose={close}
           onOpenProjectContext={() => {}}
