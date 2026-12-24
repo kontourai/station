@@ -756,6 +756,25 @@ jobs:
         name: Record that the release is public
         run: echo 'released=true' >> "$GITHUB_OUTPUT"
 
+      # The addresses the website and the guide link to: the installers of
+      # this release under names without a version, on the rolling desktop
+      # release (scripts/lib/stable-desktop-downloads.mjs). After the pointer
+      # and the record above, so a failed copy holds nothing else back; a
+      # pointer repair run repeats it.
+      - name: Refresh the fixed desktop download names
+        if: needs.resolve.outputs.mode != 'rc' && !inputs.repair_app_store_feed_only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node release-policy/scripts/lib/stable-desktop-downloads.mjs stage --tag "$RELEASE_TAG" --assets release-assets --out desktop-downloads
+          gh release upload "$DESKTOP_UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --clobber desktop-downloads/*
+          mkdir desktop-downloads-published
+          gh release download "$DESKTOP_UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --dir desktop-downloads-published --pattern 'station-desktop-*'
+          for download in desktop-downloads/*; do
+            cmp "$download" "desktop-downloads-published/$(basename "$download")"
+          done
+
       # Deploy ledger (station#4572). Deliberately HERE, not in release.yml:
       # release.yml assembles a DRAFT; this job is the moment a stable
       # release actually ships (release published, GHCR tags promoted, mobile

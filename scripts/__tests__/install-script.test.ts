@@ -26,7 +26,6 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
-import { canonicalJson } from '../lib/canonical-json.mjs';
 import {
   buildPrebuiltArchive,
   hostTarget,
@@ -66,254 +65,78 @@ function executable(path: string, contents: string): void {
   chmodSync(path, 0o755);
 }
 
+type InstallerFixture = {
+  harness: ArchiveHarness;
+  manifest: string;
+  version: string;
+};
+
+/** A signed Stable archive; a later `id` is a newer version. */
 function makeFixtureArchive(
   root: string,
   id = 'a',
-  failStart = false,
-  failStop = false,
-  releaseChannel: 'stable' | 'preview' = 'stable',
-  provenanceSchema: 2 | 3 = 2,
-  releaseTag = releaseChannel === 'preview' ? 'v0.1.0-preview.1' : 'v0.1.0',
-): {
-  archive: string;
-  checksum: string;
-  log: string;
-  fakeBin: string;
-  manifest: string;
-  ghLog: string;
-} {
-  const source = join(root, 'source', 'station');
-  const fakeBin = join(root, 'fake-bin');
-  const log = join(root, 'station.log');
-  mkdirSync(source, { recursive: true });
-  writeFileSync(
-    join(source, 'package.json'),
-    JSON.stringify({
-      name: 'station-installer-fixture',
-      version: '0.1.0',
-      packageManager: 'pnpm@11.25.0',
-      scripts: {
-        'dependencies:ci': 'node scripts/dependency-lifecycle.mjs ci',
-      },
-    }),
-  );
-  writeFileSync(join(source, 'pnpm-lock.yaml'), '{}\n');
-  writeFileSync(join(source, 'pnpm-workspace.yaml'), 'packages: []\n');
-  writeFileSync(
-    join(source, '.station-release.json'),
-    `${JSON.stringify({
-      schemaVersion: provenanceSchema,
-      sha: id.repeat(40),
-      ...(provenanceSchema === 3
-        ? { version: releaseTag.slice(1).replace(/-rc\.[1-9][0-9]*$/, '') }
-        : { ref: releaseTag }),
-      createdAt: '2026-07-22T00:00:00.000Z',
-      channel:
-        provenanceSchema === 2 && releaseChannel === 'preview'
-          ? 'beta'
-          : releaseChannel,
-      releaseChannel,
-      prerelease: releaseChannel === 'preview',
-    })}\n`,
-  );
-  executable(
-    join(source, 'station'),
-    `#!/bin/sh
-if [ "\${STATION_TEST_REQUIRE_NO_GITHUB_TOKEN:-0}" = 1 ] &&
-  [ -n "\${GH_TOKEN:-}\${GITHUB_TOKEN:-}" ]; then exit 92; fi
-if [ "\${STATION_TEST_REQUIRE_NO_GITHUB_TOKEN:-0}" = 1 ] &&
-  gh auth token >/dev/null 2>&1; then exit 94; fi
-if [ -n "\${STATION_TEST_AUTH_CONFIG_PATH:-}" ] &&
-  [ -e "$(cat "$STATION_TEST_AUTH_CONFIG_PATH")" ]; then exit 93; fi
-if [ -n "\${STATION_TEST_ENV_LOG:-}" ]; then
-  printf '%s|%s|%s\\n' "\${STATION_ROOT:-}" "\${STATION_HOME:-}" "\${STATION_INSTALL_ROOT:-}" > "$STATION_TEST_ENV_LOG"
-fi
-if [ -n "\${STATION_TEST_IDENTITY_LOG:-}" ]; then
-  # The real launcher runs the CLI from its physical directory (cd -P), and
-  # that directory is part of the lifecycle instance id.
-  printf '%s|%s\\n' "$(cd -P "$(dirname "$0")" && pwd)" "$*" >> "$STATION_TEST_IDENTITY_LOG"
-fi
-if [ "$1" = build ] && [ "\${STATION_TEST_BUILD_FAIL:-0}" = 1 ]; then exit 1; fi
-if [ "$1" = start ] && [ -f "$STATION_TEST_RUNNING" ]; then exit 0; fi
-printf "%s\\n" "$*" >> "$STATION_TEST_LOG"
-${failStart ? 'if [ "$1" = start ]; then exit 1; fi' : ''}
-${failStop ? 'if [ "$1" = stop ]; then exit 1; fi' : ''}
-if [ "$1" = start ]; then touch "$STATION_TEST_RUNNING"; fi
-if [ "$1" = stop ]; then rm -f "$STATION_TEST_RUNNING"; fi
-`,
-  );
-  executable(
-    join(fakeBin, 'npm'),
-    `#!/bin/sh
-if [ "\${STATION_TEST_REQUIRE_NO_GITHUB_TOKEN:-0}" = 1 ] &&
-  [ -n "\${GH_TOKEN:-}\${GITHUB_TOKEN:-}" ]; then exit 92; fi
-if [ "\${STATION_TEST_REQUIRE_NO_GITHUB_TOKEN:-0}" = 1 ] &&
-  gh auth token >/dev/null 2>&1; then exit 94; fi
-if [ -n "\${STATION_TEST_AUTH_CONFIG_PATH:-}" ] &&
-  [ -e "$(cat "$STATION_TEST_AUTH_CONFIG_PATH")" ]; then exit 93; fi
-if [ "\${STATION_TEST_NPM_FAIL:-0}" = 1 ]; then exit 95; fi
-touch "$PWD/.npm-ci-complete"
-`,
-  );
-  const fakeNode = join(fakeBin, 'node');
-  if (!existsSync(fakeNode)) {
-    executable(
-      fakeNode,
-      `#!/bin/sh
-if [ "$1" = -p ] && [ "$2" = 'process.versions.node.split(".")[0]' ]; then
-  printf '24\n'
-  exit 0
-fi
-exec "${process.execPath}" "$@"
-`,
-    );
-  }
-
-  const archive = join(root, 'station-portable.tar.gz');
-  execFileSync('tar', ['-czf', archive, '-C', join(root, 'source'), 'station']);
-  const digest = createHash('sha256')
-    .update(readFileSync(archive))
-    .digest('hex');
-  const checksum = `${archive}.sha256`;
-  writeFileSync(checksum, `${digest}  station-portable.tar.gz\n`);
-  const manifest = join(root, `station-release-ring-${id}.json`);
-  const ghLog = join(root, `gh-${id}.log`);
-  writeFileSync(
-    manifest,
-    `${JSON.stringify({
-      schemaVersion: 1,
-      channel: releaseChannel,
-      prerelease: releaseChannel === 'preview',
-      ref: releaseTag,
-      sha: id.repeat(40),
-      createdAt: '2026-07-22T00:00:00.000Z',
-      archive: { name: 'station-portable.tar.gz', sha256: digest },
-      checksum: {
-        name: 'station-portable.tar.gz.sha256',
-        sha256: createHash('sha256')
-          .update(readFileSync(checksum))
-          .digest('hex'),
-      },
-    })}\n`,
-  );
-  executable(
-    join(fakeBin, 'gh'),
-    `#!/bin/sh
-printf '%s\\n' "$*" >> "$STATION_TEST_GH_LOG"
-if [ "$1" = auth ] && [ "$2" = token ]; then
-  [ -n "\${GH_TOKEN:-\${GITHUB_TOKEN:-}}" ] || exit 87
-  printf '%s\\n' "\${GH_TOKEN:-$GITHUB_TOKEN}"
-  exit 0
-fi
-if [ "$1" = auth ]; then
-  [ -n "\${GH_TOKEN:-\${GITHUB_TOKEN:-}}" ] || exit 87
-  exit 0
-fi
-if [ "$1" = attestation ]; then
-  [ "$3" = --help ] && exit 0
-  [ "\${STATION_TEST_GH_FAIL_ATTEST:-0}" = 1 ] && exit 88
-  case "$3" in *station-release-promotion.json) [ "\${STATION_TEST_GH_FAIL_PROMOTION_ATTEST:-0}" != 1 ] || exit 88 ;; esac
-  exit 0
-fi
-if [ "$1" = api ]; then
-  endpoint="$2"
-  for argument do endpoint="$argument"; done
-  case "$endpoint" in
-    *releases/assets/999001) cat "$STATION_TEST_PROMOTION_RECEIPT_FILE" ;;
-    *compare/*...main) revision="\${endpoint##*/compare/}"; revision="\${revision%%...main}"; printf '{"status":"ahead","base_commit":{"sha":"%s"}}' "$revision" ;;
-    *releases\\?*) printf '[%s]' "$STATION_TEST_RELEASE_METADATA" ;;
-    *releases/tags/*) printf '%s' "$STATION_TEST_RELEASE_METADATA" ;;
-    *git/ref/tags/*) printf '{"object":{"type":"commit","sha":"%s"}}' "$STATION_TEST_RELEASE_SHA" ;;
-    *) exit 91 ;;
-  esac
-  exit 0
-fi
-exit 91
-`,
-  );
-  return { archive, checksum, log, fakeBin, manifest, ghLog };
+  options: { failStart?: boolean; failStop?: boolean } = {},
+): InstallerFixture {
+  const harness = archiveHarness(root);
+  const version = `0.1.${id.charCodeAt(0)}`;
+  const archive = buildPrebuiltArchive(root, version, options);
+  return { harness, manifest: archiveManifest(harness, archive), version };
 }
 
-function refreshFixtureDigests(
-  fixture: ReturnType<typeof makeFixtureArchive>,
-): void {
-  const archiveDigest = createHash('sha256')
-    .update(readFileSync(fixture.archive))
-    .digest('hex');
-  writeFileSync(
-    fixture.checksum,
-    `${archiveDigest}  station-portable.tar.gz\n`,
+/** Publishes other bytes as the fixture's archive, validly signed. */
+function resignFixture(fixture: InstallerFixture, archive: string): void {
+  const bytes = readFileSync(archive);
+  fixture.manifest = archiveManifest(fixture.harness, {
+    archive,
+    name: `station-server-${hostTarget().id}.tar.gz`,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    size: bytes.length,
+    version: fixture.version,
+  });
+}
+
+/** The fixture CLI's calls, without the version directory that made them. */
+function fixtureCalls(fixture: InstallerFixture): string[] {
+  return cliCalls(fixture.harness).map((call) =>
+    call.slice(call.lastIndexOf('|') + 1),
   );
-  const manifest = JSON.parse(readFileSync(fixture.manifest, 'utf8'));
-  manifest.archive.sha256 = archiveDigest;
-  manifest.checksum.sha256 = createHash('sha256')
-    .update(readFileSync(fixture.checksum))
-    .digest('hex');
-  writeFileSync(fixture.manifest, `${JSON.stringify(manifest)}\n`);
 }
 
 function runInstaller(
   root: string,
-  fixture: ReturnType<typeof makeFixtureArchive>,
+  fixture: InstallerFixture,
   args: string[] = [],
   envOverrides: Record<string, string> = {},
 ) {
-  const { STATION_TEST_CWD: cwd, ...installerOverrides } = envOverrides;
+  const { STATION_TEST_CWD: cwd, ...env } = envOverrides;
   const home = join(root, 'home');
-  const stationRoot = installerOverrides.STATION_ROOT ?? join(home, '.station');
-  const runtimeChannel = installerOverrides.STATION_CHANNEL ?? 'stable';
+  const stationRoot = env.STATION_ROOT ?? join(home, '.station');
+  const runtimeChannel = env.STATION_CHANNEL ?? 'stable';
   const installRoot =
-    installerOverrides.STATION_INSTALL_ROOT ??
-    join(stationRoot, 'installs', runtimeChannel);
-  const binDir = join(home, '.local', 'bin');
+    env.STATION_INSTALL_ROOT ?? join(stationRoot, 'installs', runtimeChannel);
   const stationHome =
-    installerOverrides.STATION_HOME ??
-    join(stationRoot, 'instances', runtimeChannel);
-  const useDefaultInstallRoot =
-    installerOverrides.STATION_TEST_USE_DEFAULT_ROOT === '1';
-  const useDefaultRuntimePaths =
-    installerOverrides.STATION_TEST_USE_DEFAULT_PATHS === '1';
-  mkdirSync(home, { recursive: true });
-  const result = spawnSync('sh', [installScript, ...args], {
-    encoding: 'utf8',
-    timeout: INSTALLER_RUN_TIMEOUT_MS,
-    windowsHide: true,
-    ...(cwd ? { cwd } : {}),
-    env: {
-      ...process.env,
-      HOME: home,
-      GH_TOKEN: 'fixture-token',
-      PATH: `${fixture.fakeBin}:${process.env.PATH ?? ''}`,
-      STATION_BIN_DIR: binDir,
-      ...(useDefaultRuntimePaths ? {} : { STATION_HOME: stationHome }),
+    env.STATION_HOME ?? join(stationRoot, 'instances', runtimeChannel);
+  const result = runArchiveInstaller(
+    fixture.harness,
+    fixture.manifest,
+    args,
+    {
       STATION_ROOT: stationRoot,
-      STATION_INSTALL_ASSET_URL: `file://${fixture.archive}`,
-      STATION_INSTALL_CHECKSUM_URL: `file://${fixture.checksum}`,
-      STATION_INSTALL_MANIFEST_URL: `file://${fixture.manifest}`,
-      ...(useDefaultInstallRoot || useDefaultRuntimePaths
-        ? {}
-        : { STATION_INSTALL_ROOT: installRoot }),
-      STATION_TEST_RELEASE_SHA:
-        readFileSync(
-          join(root, 'source', 'station', '.station-release.json'),
-          'utf8',
-        ).match(/"sha":\s*"([0-9a-f]+)"/)?.[1] ?? '',
-      STATION_TEST_GH_LOG: fixture.ghLog,
-      STATION_TEST_RELEASE_METADATA: JSON.stringify({
-        tag_name: JSON.parse(readFileSync(fixture.manifest, 'utf8')).ref,
-        target_commitish: 'main',
-        draft: false,
-        prerelease: JSON.parse(
-          readFileSync(fixture.manifest, 'utf8'),
-        ).ref.includes('-'),
-        assets: [],
-      }),
-      STATION_TEST_LOG: fixture.log,
-      STATION_TEST_RUNNING: `${fixture.log}.running`,
-      ...installerOverrides,
+      STATION_HOME: stationHome,
+      STATION_INSTALL_ROOT: installRoot,
+      ...env,
     },
-  });
-  return { result, home, stationRoot, installRoot, binDir, stationHome };
+    installScript,
+    cwd,
+  );
+  return {
+    result,
+    home,
+    stationRoot,
+    installRoot,
+    binDir: env.STATION_BIN_DIR ?? join(home, '.local', 'bin'),
+    stationHome,
+  };
 }
 
 function createLegacyStableInstall(root: string) {
@@ -346,59 +169,6 @@ function createLegacyStableInstall(root: string) {
   return { legacyHome, legacyRoot, launcher };
 }
 
-const privateCurlScript = `#!/bin/sh
-output=
-config=
-url=
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    -o) output="$2"; shift 2 ;;
-    --config) config="$2"; shift 2 ;;
-    -H) shift 2 ;;
-    -*) shift ;;
-    *) url="$1"; shift ;;
-  esac
-done
-case "$url" in
-  https://api.github.com/*)
-    grep -q 'Authorization: Bearer test_private_token' "$config" || exit 90
-    node -e 'if ((require("node:fs").statSync(process.argv[1]).mode & 0o077) !== 0) process.exit(1)' "$config" || exit 92
-    printf '%s' "$config" > "$STATION_TEST_AUTH_CONFIG_PATH"
-    auth=auth
-    ;;
-  *) auth=anonymous ;;
-esac
-printf '%s %s\n' "$auth" "$url" >> "$STATION_TEST_CURL_LOG"
-case "$url" in
-  */releases/latest|*/releases/tags/v0.1.0)
-    printf '%s\n' '{"assets":[{"name":"station-portable.tar.gz","url":"https://api.github.com/repos/kontourai/station/releases/assets/1"},{"name":"station-portable.tar.gz.sha256","url":"https://api.github.com/repos/kontourai/station/releases/assets/2"}]}'
-    ;;
-  */assets/1) cp "$STATION_TEST_ARCHIVE" "$output" ;;
-  */assets/2) cp "$STATION_TEST_CHECKSUM" "$output" ;;
-  file://*) cp "\${url#file://}" "$output" ;;
-  */station-portable.tar.gz) cp "$STATION_TEST_ARCHIVE" "$output" ;;
-  */station-portable.tar.gz.sha256) cp "$STATION_TEST_CHECKSUM" "$output" ;;
-  *) exit 91 ;;
-esac
-`;
-
-function privateDownloadFixture(
-  root: string,
-  fixture: ReturnType<typeof makeFixtureArchive>,
-) {
-  const curlLog = join(root, 'curl-auth.log');
-  executable(join(fixture.fakeBin, 'curl'), privateCurlScript);
-  return {
-    curlLog,
-    env: {
-      STATION_TEST_ARCHIVE: fixture.archive,
-      STATION_TEST_CHECKSUM: fixture.checksum,
-      STATION_TEST_CURL_LOG: curlLog,
-      STATION_TEST_AUTH_CONFIG_PATH: join(root, 'auth-config-path'),
-    },
-  };
-}
-
 // These integration-style cases intentionally execute the real shell installer
 // multiple times. Give each case enough headroom for loaded local/CI runners;
 // product subprocesses still retain their own tighter failure boundaries.
@@ -406,202 +176,54 @@ describe('one-line Station installer', {
   timeout: MAX_INSTALLER_RUNS_PER_TEST * INSTALLER_RUN_TIMEOUT_MS,
 }, () => {
   const tempDir = trackTempDirs();
-  it.each([
-    {
-      name: 'missing pnpm lock with an npm fallback',
-      remove: 'pnpm-lock.yaml',
-      npmLock: true,
-      error: 'missing pnpm-lock.yaml',
-    },
-    {
-      name: 'missing pnpm workspace',
-      remove: 'pnpm-workspace.yaml',
-      error: 'missing pnpm-workspace.yaml',
-    },
-    {
-      name: 'mixed dependency locks',
-      npmLock: true,
-      error: 'ambiguous dependency lockfiles',
-    },
-    {
-      name: 'unpinned pnpm',
-      manager: 'pnpm@11',
-      error: 'must pin supported pnpm 11',
-    },
-    {
-      name: 'unsupported pnpm major',
-      manager: 'pnpm@10.0.0',
-      error: 'must pin supported pnpm 11',
-    },
-    {
-      name: 'unsupported manager',
-      manager: 'yarn@4.0.0',
-      error: 'must pin supported pnpm 11',
-    },
-    {
-      name: 'undeclared pnpm configuration',
-      manager: null,
-      npmLock: true,
-      error: 'undeclared pnpm dependency configuration',
-    },
-    {
-      name: 'missing package metadata',
-      remove: 'package.json',
-      error: 'missing package.json',
-    },
-    {
-      name: 'missing managed runner',
-      missingRunner: true,
-      error: 'missing its managed dependencies:ci runner',
-    },
-    {
-      name: 'conflicting manager declarations',
-      conflictingManager: true,
-      error: 'conflicting package-manager declarations',
-    },
-  ])('refuses $name before dependency execution', (scenario) => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-contract-'));
-    roots.push(root);
+  it('installs and starts Stable without GitHub’s tool, an account or a build, and then has nothing to do', () => {
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
-    const source = join(root, 'source', 'station');
-    const manifestPath = join(source, 'package.json');
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-    if ('manager' in scenario) {
-      if (scenario.manager === null) delete manifest.packageManager;
-      else manifest.packageManager = scenario.manager;
-    }
-    if ('missingRunner' in scenario) manifest.scripts = {};
-    if ('conflictingManager' in scenario)
-      manifest.devEngines = {
-        packageManager: { name: 'npm', version: '11.0.0' },
-      };
-    writeFileSync(manifestPath, JSON.stringify(manifest));
-    if ('remove' in scenario && scenario.remove)
-      rmSync(join(source, scenario.remove));
-    if ('npmLock' in scenario)
-      writeFileSync(join(source, 'package-lock.json'), '{}\n');
-    execFileSync(
-      'tar',
-      ['-czf', fixture.archive, '-C', join(root, 'source'), 'station'],
-      { windowsHide: true },
-    );
-    refreshFixtureDigests(fixture);
-    const installed = runInstaller(root, fixture, [], {
-      STATION_TEST_NPM_FAIL: '1',
-    });
-    expect(installed.result.status).not.toBe(0);
-    expect(installed.result.status).not.toBe(95);
-    expect(installed.result.stderr).toContain(scenario.error);
-    expect(installed.result.stdout).not.toContain(
-      'Installing Station dependencies',
-    );
-    expect(existsSync(join(installed.installRoot, 'current'))).toBe(false);
-  });
-
-  it('delegates an explicitly npm-pinned legacy release to its archived managed runner', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-npm-'));
-    roots.push(root);
-    const fixture = makeFixtureArchive(root);
-    const source = join(root, 'source', 'station');
-    const manifest = JSON.parse(
-      readFileSync(join(source, 'package.json'), 'utf8'),
-    );
-    manifest.packageManager = 'npm@11.10.0';
-    writeFileSync(join(source, 'package.json'), JSON.stringify(manifest));
-    rmSync(join(source, 'pnpm-lock.yaml'));
-    rmSync(join(source, 'pnpm-workspace.yaml'));
-    writeFileSync(join(source, 'package-lock.json'), '{}\n');
-    execFileSync(
-      'tar',
-      ['-czf', fixture.archive, '-C', join(root, 'source'), 'station'],
-      { windowsHide: true },
-    );
-    refreshFixtureDigests(fixture);
-    executable(
-      join(fixture.fakeBin, 'npm'),
-      '#!/bin/sh\n[ "$*" = "run dependencies:ci" ] || exit 96\n[ -f "$PWD/package-lock.json" ] || exit 97\ntouch "$PWD/.npm-ci-complete"\n',
-    );
-    const installed = runInstaller(root, fixture);
-    expect(installed.result.status, installed.result.stderr).toBe(0);
-    expect(
-      existsSync(join(installed.installRoot, 'current', '.npm-ci-complete')),
-    ).toBe(true);
-  });
-
-  it('installs, starts, and reuses the same checksum-addressed release', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
-    const fixture = makeFixtureArchive(root);
+    // Neither may run: Stable needs only curl and tar.
+    const forbidden = join(root, 'forbidden');
+    const forbiddenLog = join(root, 'forbidden.log');
+    for (const tool of ['gh', 'npm', 'pnpm', 'git'])
+      executable(
+        join(forbidden, tool),
+        `#!/bin/sh\necho "${tool} $*" >>'${forbiddenLog}'\nexit 99\n`,
+      );
+    fixture.harness.guardedPath = `${forbidden}:${fixture.harness.guardedPath}`;
+    const envFile = join(root, 'start-env.json');
 
     const first = runInstaller(root, fixture, [], {
-      GH_TOKEN: 'test_private_token',
-      STATION_TEST_REQUIRE_NO_GITHUB_TOKEN: '1',
+      GH_CONFIG_DIR: join(root, 'my-gh'),
+      STATION_FIXTURE_ENV_FILE: envFile,
     });
     expect(first.result.status, first.result.stderr).toBe(0);
-    const current = join(first.installRoot, 'current');
-    const launcher = join(first.binDir, 'station');
-    expect(existsSync(join(current, '.npm-ci-complete'))).toBe(true);
-    expect(readFileSync(launcher, 'utf8')).toContain(
-      '# station-owned-launcher-v1',
+    expect(existsSync(forbiddenLog)).toBe(false);
+    // The Station it starts keeps the person's own GitHub configuration.
+    expect(JSON.parse(readFileSync(envFile, 'utf8')).GH_CONFIG_DIR).toBe(
+      join(root, 'my-gh'),
     );
-    expect(readFileSync(launcher, 'utf8')).toContain(
+    const launcher = readFileSync(join(first.binDir, 'station'), 'utf8');
+    expect(launcher).toContain(
       `export STATION_CHANNEL=${posixShellLiteral('stable')}`,
     );
-    expect(readFileSync(launcher, 'utf8')).toContain(
+    expect(launcher).toContain(
       `export STATION_HOME=${posixShellLiteral(realpathSync(first.stationHome))}`,
     );
-    expect(readFileSync(launcher, 'utf8')).toContain(
-      `exec ${posixShellLiteral(`${realpathSync(first.installRoot)}/current/station`)} "$@"`,
+    expect(launcher).toContain(
+      `exec ${posixShellLiteral(`${realpathSync(first.installRoot)}/current/bin/station`)} "$@"`,
     );
-    expect(readFileSync(fixture.log, 'utf8')).toContain('build');
-    expect(readFileSync(fixture.log, 'utf8')).toContain('start --base=');
-    expect(readFileSync(fixture.log, 'utf8')).toContain('--port=18141');
-    expect(readFileSync(fixture.log, 'utf8')).toContain('--ui-port=18000');
+    const started = [
+      `start --base=${realpathSync(first.stationHome)} --port=18141 --ui-port=18000`,
+    ];
+    expect(fixtureCalls(fixture)).toEqual(started);
     expect(first.result.stdout).toContain('http://localhost:18000');
-    expect(first.result.stdout).not.toContain('test_private_token');
-    expect(first.result.stderr).not.toContain('test_private_token');
-    const attestationCalls = readFileSync(fixture.ghLog, 'utf8');
-    expect(attestationCalls).toContain('verify --help');
-    expect(attestationCalls).toContain('attestation verify ');
-    expect(attestationCalls).toContain(
-      '--repo kontourai/station --signer-workflow kontourai/station/.github/workflows/release.yml --source-ref refs/tags/v0.1.0',
-    );
-    expect(attestationCalls).toContain(
-      '--cert-oidc-issuer https://token.actions.githubusercontent.com --deny-self-hosted-runners',
-    );
+    const statePath = join(first.installRoot, '.station-release-state.json');
+    expect(statSync(statePath).mode & 0o777).toBe(0o600);
 
     const second = runInstaller(root, fixture);
     expect(second.result.status, second.result.stderr).toBe(0);
-    expect(second.result.stdout).toContain('already installed');
-    const calls = readFileSync(fixture.log, 'utf8').trim().split('\n');
-    expect(calls.filter((line) => line.startsWith('build '))).toHaveLength(1);
-    // Reuse re-starts the release, and must stop the still-running instance
-    // first — starting over a live instance races it for its own ports.
-    const startIndices = calls.flatMap((line, index) =>
-      line.startsWith('start ') ? [index] : [],
+    expect(second.result.stdout).toContain(
+      `Station v${fixture.version} is already installed; nothing to do.`,
     );
-    const stopIndices = calls.flatMap((line, index) =>
-      line.startsWith('stop ') ? [index] : [],
-    );
-    expect(startIndices).toHaveLength(2);
-    expect(stopIndices).toHaveLength(1);
-    expect(stopIndices[0]).toBeGreaterThan(startIndices[0]);
-    expect(stopIndices[0]).toBeLessThan(startIndices[1]);
-    expect(readlinkSync(current)).toMatch(/\/releases\/[0-9a-f]{64}$/);
-    const statePath = join(first.installRoot, '.station-release-state.json');
-    expect(JSON.parse(readFileSync(statePath, 'utf8'))).toEqual({
-      // The authenticated GitHub-release path has no public manifest, so it
-      // keeps the schema released installers and CLIs read.
-      schemaVersion: 3,
-      channel: 'stable',
-      releaseChannel: 'stable',
-      installRoot: realpathSync(first.installRoot),
-      stationRoot: realpathSync(join(first.home, '.station')),
-      stationHome: realpathSync(first.stationHome),
-      serverPort: 18141,
-      uiPort: 18000,
-    });
-    expect(statSync(statePath).mode & 0o777).toBe(0o600);
+    expect(fixtureCalls(fixture)).toEqual(started);
   });
 
   it('keeps hostile launcher paths literal through install, ownership, upgrade, rollback, and uninstall', () => {
@@ -636,12 +258,15 @@ describe('one-line Station installer', {
       `export STATION_INSTALL_ROOT=${posixShellLiteral(realpathSync(installRoot))}`,
     );
     expect(readFileSync(launcher, 'utf8')).toContain(
-      `exec ${posixShellLiteral(`${realpathSync(installRoot)}/current/station`)} "$@"`,
+      `exec ${posixShellLiteral(`${realpathSync(installRoot)}/current/bin/station`)} "$@"`,
     );
 
     const throughLauncher = spawnSync(launcher, ['doctor'], {
       encoding: 'utf8',
-      env: { ...process.env, STATION_TEST_LOG: firstFixture.log },
+      env: {
+        ...process.env,
+        STATION_FIXTURE_CLI_LOG: firstFixture.harness.cliLog,
+      },
     });
     expect(throughLauncher.status, throughLauncher.stderr).toBe(0);
     markersRemainAbsent();
@@ -657,7 +282,7 @@ describe('one-line Station installer', {
     const upgradedRelease = readlinkSync(current);
     markersRemainAbsent();
 
-    const brokenFixture = makeFixtureArchive(root, '3', true);
+    const brokenFixture = makeFixtureArchive(root, '3', { failStart: true });
     const rollback = runInstaller(root, brokenFixture, [], overrides);
     expect(rollback.result.status).not.toBe(0);
     expect(rollback.result.stderr).toContain('previous release was restored');
@@ -677,186 +302,179 @@ describe('one-line Station installer', {
     markersRemainAbsent();
   }, 60_000);
 
-  function promotedSourceFixture(root: string, schema: 2 | 3 = 3) {
-    const fixture = makeFixtureArchive(
-      root,
-      'a',
-      false,
-      false,
-      'stable',
-      schema,
-      'v0.1.0-rc.1',
+  /** A curl that records what it is asked for and fails as told. */
+  function failingCurl(
+    fixture: InstallerFixture,
+    exit: number,
+    httpStatus: string,
+  ): () => string[] {
+    const bin = join(fixture.harness.root, 'failing-curl');
+    const log = join(fixture.harness.root, 'curl.log');
+    executable(
+      join(bin, 'curl'),
+      `#!/bin/sh\nfor argument do url="$argument"; done\necho "$url" >>'${log}'\nprintf '${httpStatus}'\nexit ${exit}\n`,
     );
-    const subjects = [fixture.archive, fixture.checksum, fixture.manifest]
-      .map((path) => ({
-        name:
-          path === fixture.manifest
-            ? 'station-release-ring-stable.json'
-            : path.endsWith('.sha256')
-              ? 'station-portable.tar.gz.sha256'
-              : 'station-portable.tar.gz',
-        sha256: createHash('sha256').update(readFileSync(path)).digest('hex'),
-        size: statSync(path).size,
-      }))
-      .sort((left, right) => left.name.localeCompare(right.name));
-    subjects.push({
-      name: 'station-release-store-authority.json',
-      sha256: 'd'.repeat(64),
-      size: 1,
-    });
-    const transfer = {
-      producerTag: 'v0.1.0-rc.1',
-      publicationTag: 'v0.1.0',
-      sourceSha: 'a'.repeat(40),
-      version: '0.1.0',
-      assets: subjects,
-    };
-    const receipt = {
-      kind: 'station.release-promotion/v1',
-      state: 'assets-verified',
-      ...transfer,
-      policySha: 'b'.repeat(40),
-      workflowSha: 'c'.repeat(40),
-      transferDigest: createHash('sha256')
-        .update(canonicalJson(transfer))
-        .digest('hex'),
-      storeAuthoritySha256: 'd'.repeat(64),
-    };
-    const receiptPath = join(root, 'promotion.json');
-    writeFileSync(receiptPath, JSON.stringify(receipt));
-    const env = {
-      STATION_TEST_PROMOTION_RECEIPT_FILE: receiptPath,
-      STATION_VERSION: 'v0.1.0',
-      STATION_TEST_RELEASE_METADATA: JSON.stringify({
-        tag_name: 'v0.1.0',
-        target_commitish: 'main',
-        draft: false,
-        prerelease: false,
-        assets: [
-          {
-            name: 'station-release-promotion.json',
-            url: 'https://api.github.com/repos/kontourai/station/releases/assets/999001',
-          },
-        ],
-      }),
-    };
-    return { fixture, receipt, receiptPath, env };
+    fixture.harness.guardedPath = `${bin}:${fixture.harness.guardedPath}`;
+    return () =>
+      existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [];
   }
-
-  it('installs a promoted source using authenticated main lineage and original RC attestations', () => {
-    const root = tempDir('station-installer-promoted-');
-    const f = promotedSourceFixture(root);
-    const result = runInstaller(root, f.fixture, [], f.env);
-    expect(result.result.status, result.result.stderr).toBe(0);
-    const calls = readFileSync(f.fixture.ghLog, 'utf8');
-    expect(calls).toContain(
-      '--signer-workflow kontourai/station/.github/workflows/publish-release.yml --source-ref refs/heads/main --source-digest ' +
-        'c'.repeat(40),
-    );
-    expect(calls).toContain(
-      '--source-ref refs/tags/v0.1.0-rc.1 --source-digest ' + 'a'.repeat(40),
-    );
-    const installed = JSON.parse(
-      readFileSync(
-        join(
-          realpathSync(join(result.installRoot, 'current')),
-          '.station-release.json',
-        ),
-        'utf8',
-      ),
-    );
-    expect(installed).toMatchObject({
-      schemaVersion: 3,
-      version: '0.1.0',
-      sha: 'a'.repeat(40),
-    });
-    expect(installed).not.toHaveProperty('ref');
-  });
+  const releaseTree = 'https://github.com/kontourai/station/releases/download';
 
   it.each([
-    'another-source',
-    'another-final',
-    'bad-transfer',
-    'unattested',
-    'wrong-asset',
-  ])('refuses promoted source with %s before installation', (fault) => {
-    const root = tempDir('station-installer-bad-promotion-');
-    const f = promotedSourceFixture(root);
-    if (fault === 'another-source') f.receipt.sourceSha = 'e'.repeat(40);
-    if (fault === 'another-final') f.receipt.publicationTag = 'v0.1.1';
-    if (fault === 'bad-transfer') f.receipt.transferDigest = 'e'.repeat(64);
-    if (fault === 'wrong-asset') {
-      const subject = f.receipt.assets.find(
-        (asset) => asset.name === 'station-portable.tar.gz',
+    {
+      name: 'no Stable release yet',
+      exit: 22,
+      http: '404',
+      url: `${releaseTree}/portable-stable/station-portable-stable-manifest.json`,
+      says: 'there is no Stable release of Station yet, so nothing was installed; watch https://github.com/kontourai/station/releases and run this command again once it is out',
+    },
+    {
+      name: 'no Nightly release right now',
+      env: { STATION_CHANNEL: 'nightly' },
+      exit: 22,
+      http: '404',
+      url: `${releaseTree}/portable-nightly/station-portable-nightly-manifest.json`,
+      says: 'there is no signed Station release for STATION_CHANNEL=nightly right now; look at https://github.com/kontourai/station/releases and run this command again later',
+    },
+    {
+      name: 'an exact version that does not exist',
+      env: { STATION_VERSION: 'v9.9.9' },
+      exit: 22,
+      http: '404',
+      url: `${releaseTree}/v9.9.9/station-portable-stable-manifest.json`,
+      says: 'there is no signed Station release v9.9.9; look up the version at https://github.com/kontourai/station/releases and run this command again',
+    },
+    {
+      name: 'a candidate that does not exist',
+      env: { STATION_VERSION: 'v9.9.9-rc.2' },
+      exit: 22,
+      http: '404',
+      url: `${releaseTree}/v9.9.9-rc.2/station-portable-stable-manifest.json`,
+      says: 'there is no signed Station release v9.9.9-rc.2; look up',
+    },
+    {
+      name: 'no network',
+      exit: 6,
+      http: '000',
+      url: `${releaseTree}/portable-stable/station-portable-stable-manifest.json`,
+      says: "Station's signed release manifest could not be downloaded because the connection failed; check your internet connection and run this command again",
+    },
+    {
+      name: 'an untrusted certificate',
+      exit: 60,
+      http: '000',
+      url: `${releaseTree}/portable-stable/station-portable-stable-manifest.json`,
+      says: "could not be downloaded because this computer does not trust the server's certificate; check the computer's clock",
+    },
+    {
+      name: 'a server fault',
+      exit: 22,
+      http: '503',
+      url: `${releaseTree}/portable-stable/station-portable-stable-manifest.json`,
+      says: 'could not be downloaded (curl exit 22, HTTP status 503); wait a few minutes and run this command again',
+    },
+  ])(
+    'says in one sentence what to do about $name, and asks for nothing else',
+    ({ env, exit, http, url, says }) => {
+      const root = tempDir('station-installer-says-');
+      const fixture = makeFixtureArchive(root);
+      const asked = failingCurl(fixture, exit, http);
+      const { result, installRoot, stationHome } = runInstaller(
+        root,
+        fixture,
+        [],
+        {
+          STATION_INSTALL_PUBLIC_MANIFEST_URL: '',
+          STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL: '',
+          STATION_INSTALL_ALLOW_INSECURE_TEST_URLS: '',
+          ...env,
+        },
       );
-      if (!subject) throw new Error('missing archive fixture subject');
-      subject.sha256 = 'e'.repeat(64);
-      const { producerTag, publicationTag, sourceSha, version, assets } =
-        f.receipt;
-      f.receipt.transferDigest = createHash('sha256')
-        .update(
-          canonicalJson({
-            producerTag,
-            publicationTag,
-            sourceSha,
-            version,
-            assets,
-          }),
-        )
-        .digest('hex');
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(says);
+      expect(result.stderr.trim().split('\n')).toHaveLength(1);
+      // One address, of the channel asked for: never another one instead.
+      expect(asked()).toEqual([url]);
+      expect(existsSync(installRoot)).toBe(false);
+      expect(existsSync(stationHome)).toBe(false);
+    },
+  );
+
+  it.each([
+    ['FreeBSD', 'amd64', 'Station does not run on FreeBSD; install it on a'],
+    ['MINGW64_NT-10.0', 'x86_64', 'install Station from PowerShell instead'],
+    ['Linux', 'riscv64', 'Station does not run on this processor (riscv64)'],
+  ])(
+    'refuses %s on %s in one sentence before downloading anything',
+    (system, machine, says) => {
+      const root = tempDir('station-installer-system-');
+      const fixture = makeFixtureArchive(root);
+      const asked = failingCurl(fixture, 6, '000');
+      const bin = join(root, 'other-system');
+      executable(
+        join(bin, 'uname'),
+        `#!/bin/sh\n[ "$1" = -m ] && echo '${machine}' || echo '${system}'\n`,
+      );
+      fixture.harness.guardedPath = `${bin}:${fixture.harness.guardedPath}`;
+      const { result, installRoot } = runInstaller(root, fixture);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(says);
+      expect(result.stderr.trim().split('\n')).toHaveLength(1);
+      expect(asked()).toEqual([]);
+      expect(existsSync(installRoot)).toBe(false);
+    },
+  );
+
+  it('installs an exact version or candidate from its own signed manifest, and later moves on with the channel', () => {
+    const root = tempDir('station-installer-pin-');
+    const harness = archiveHarness(root);
+    const name = 'station-portable-stable-manifest.json';
+    const publish = (tag: string, version: string) => {
+      const archive = buildPrebuiltArchive(root, version, {
+        provenance: { schemaVersion: 3, ref: undefined, version },
+      });
+      mkdirSync(join(root, 'tree', tag), { recursive: true });
+      return archiveManifest(harness, archive, {
+        name: join('tree', tag, name),
+      });
+    };
+    publish('v1.2.3-rc.1', '1.2.3');
+    publish('v1.2.4', '1.2.4');
+    const rolling = publish('portable-stable', '1.2.5');
+    const installed = () =>
+      readlinkSync(join(harness.installRoot, 'current')).split('/').at(-1);
+    const recorded = () =>
+      JSON.parse(
+        readFileSync(
+          join(harness.installRoot, '.station-release-state.json'),
+          'utf8',
+        ),
+      ).manifestUrl;
+
+    for (const [env, version] of [
+      [{ STATION_VERSION: 'v1.2.3-rc.1' }, '1.2.3'],
+      [{ STATION_VERSION: 'v1.2.4' }, '1.2.4'],
+      [{}, '1.2.5'],
+      [
+        { STATION_VERSION: 'v1.2.4', STATION_INSTALL_ALLOW_ROLLBACK: '1' },
+        '1.2.4',
+      ],
+    ] as const) {
+      const result = runArchiveInstaller(harness, rolling, [], env);
+      expect(result.status, result.stderr).toBe(0);
+      expect(installed()).toBe(version);
+      expect(recorded()).toBe(pathToFileURL(rolling).href);
     }
-    writeFileSync(f.receiptPath, JSON.stringify(f.receipt));
-    const result = runInstaller(root, f.fixture, [], {
-      ...f.env,
-      ...(fault === 'unattested'
-        ? { STATION_TEST_GH_FAIL_PROMOTION_ATTEST: '1' }
-        : {}),
+    // Without the explicit wish, an exact older version stays refused.
+    const refused = runArchiveInstaller(harness, rolling, [], {
+      STATION_VERSION: 'v1.2.3-rc.1',
     });
-    expect(result.result.status).not.toBe(0);
-    expect(result.result.stderr).toContain(
-      fault === 'unattested'
-        ? 'promotion receipt attestation verification failed'
-        : fault === 'wrong-asset'
-          ? 'promoted asset bytes differ'
-          : 'promotion receipt does not bind',
-    );
-    expect(existsSync(join(result.installRoot, 'current'))).toBe(false);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain('refusing to downgrade Station');
+    expect(installed()).toBe('1.2.4');
   });
 
-  it('does not borrow legacy tag-bound source provenance into a final promotion', () => {
-    const root = tempDir('station-installer-legacy-promotion-');
-    const f = promotedSourceFixture(root, 2);
-    const result = runInstaller(root, f.fixture, [], f.env);
-    expect(result.result.status).not.toBe(0);
-    expect(result.result.stderr).toContain('release provenance is invalid');
-    expect(existsSync(join(result.installRoot, 'current'))).toBe(false);
-  });
-
-  it('installs an exact RC pin as Stable and verifies its producer tag and digest', () => {
-    const root = tempDir('station-installer-rc-');
-    const fixture = makeFixtureArchive(
-      root,
-      'a',
-      false,
-      false,
-      'stable',
-      2,
-      'v0.1.0-rc.1',
-    );
-    const installed = runInstaller(root, fixture, [], {
-      STATION_VERSION: 'v0.1.0-rc.1',
-    });
-    expect(installed.result.status, installed.result.stderr).toBe(0);
-    expect(readFileSync(join(installed.binDir, 'station'), 'utf8')).toContain(
-      "export STATION_CHANNEL='stable'",
-    );
-    expect(readFileSync(fixture.ghLog, 'utf8')).toContain(
-      '--source-ref refs/tags/v0.1.0-rc.1 --source-digest ' + 'a'.repeat(40),
-    );
-    expect(existsSync(join(installed.binDir, 'station-beta'))).toBe(false);
-  });
-
-  it.each(['v0.1.0-rc.0', 'v0.1.0-rc.99'])(
+  it.each(['v0.1.0-rc.0', 'v0.1.0-rc.99', 'v1/../../x'])(
     'refuses invalid candidate pin %s before installation',
     (tag) => {
       const root = tempDir('station-installer-invalid-rc-');
@@ -868,20 +486,17 @@ describe('one-line Station installer', {
     },
   );
 
-  it.each(['beta', 'preview'])(
-    'refuses the retired %s channel without installing its old signed source',
-    (channel) => {
-      const root = tempDir('station-installer-retired-');
-      const fixture = makeFixtureArchive(root, 'b', false, false, 'preview', 2);
-      const result = runInstaller(root, fixture, [], {
-        STATION_CHANNEL: channel,
-      });
-      expect(result.result.status).not.toBe(0);
-      expect(result.result.stderr).toContain('Beta/preview is retired');
-      expect(existsSync(result.installRoot)).toBe(false);
-      expect(existsSync(join(result.binDir, 'station-beta'))).toBe(false);
-    },
-  );
+  it.each(['beta', 'preview'])('refuses the retired %s channel', (channel) => {
+    const root = tempDir('station-installer-retired-');
+    const fixture = makeFixtureArchive(root, 'b');
+    const result = runInstaller(root, fixture, [], {
+      STATION_CHANNEL: channel,
+    });
+    expect(result.result.status).not.toBe(0);
+    expect(result.result.stderr).toContain('Beta/preview is retired');
+    expect(existsSync(result.installRoot)).toBe(false);
+    expect(existsSync(join(result.binDir, 'station-beta'))).toBe(false);
+  });
 
   it('leaves an obsolete unqualified install and its data untouched', () => {
     const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
@@ -891,7 +506,7 @@ describe('one-line Station installer', {
       createLegacyStableInstall(root);
 
     const installed = runInstaller(root, fixture, [], {
-      STATION_TEST_USE_DEFAULT_ROOT: '1',
+      STATION_INSTALL_ROOT: '',
       STATION_BIN_DIR: join(root, 'new-bin'),
     });
     expect(installed.result.status, installed.result.stderr).toBe(0);
@@ -900,60 +515,50 @@ describe('one-line Station installer', {
       'preserve me',
     );
     expect(readlinkSync(launcher)).toContain('/current/station');
-    expect(installed.installRoot).toMatch(/\.station\/installs\/stable$/);
     expect(
       JSON.parse(
         readFileSync(
-          join(installed.installRoot, '.station-release-state.json'),
+          join(
+            installed.stationRoot,
+            'installs/stable/.station-release-state.json',
+          ),
           'utf8',
         ),
       ),
     ).toMatchObject({
-      schemaVersion: 3,
+      schemaVersion: 4,
       channel: 'stable',
       releaseChannel: 'stable',
       stationHome: realpathSync(installed.stationHome),
     });
   });
 
-  it.each([
-    ['build', { STATION_TEST_NPM_FAIL: '1' }],
-    ['start', { STATION_TEST_FAIL_START: '1' }],
-  ] as const)(
-    'restores the untouched legacy stable root and launcher when adoption %s fails',
-    (phase, overrides) => {
-      const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-      roots.push(root);
-      const fixture = makeFixtureArchive(
-        root,
-        phase === 'build' ? 'g' : 'h',
-        phase === 'start',
-      );
-      const { legacyHome, legacyRoot, launcher } =
-        createLegacyStableInstall(root);
-      const originalState = readFileSync(
-        join(legacyRoot, '.station-release-state.json'),
-        'utf8',
-      );
+  it('leaves an unrelated launcher and its install untouched when it is in the way', () => {
+    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
+    roots.push(root);
+    const fixture = makeFixtureArchive(root, 'h');
+    const { legacyHome, legacyRoot, launcher } =
+      createLegacyStableInstall(root);
+    const originalState = readFileSync(
+      join(legacyRoot, '.station-release-state.json'),
+      'utf8',
+    );
 
-      const result = runInstaller(root, fixture, [], {
-        STATION_TEST_USE_DEFAULT_ROOT: '1',
-        ...overrides,
-      });
-      expect(result.result.status).not.toBe(0);
-      expect(existsSync(legacyRoot)).toBe(true);
-      expect(readlinkSync(join(legacyRoot, 'current'))).toBe('./releases/old');
-      expect(readlinkSync(launcher)).toBe(
-        join(legacyRoot, 'current', 'station'),
-      );
-      expect(
-        readFileSync(join(legacyRoot, '.station-release-state.json'), 'utf8'),
-      ).toBe(originalState);
-      expect(readFileSync(join(legacyHome, 'legacy-data'), 'utf8')).toBe(
-        'preserve me',
-      );
-    },
-  );
+    const result = runInstaller(root, fixture, [], {
+      STATION_INSTALL_ROOT: '',
+    });
+    expect(result.result.status).not.toBe(0);
+    expect(result.result.stderr).toContain('refusing to replace a launcher');
+    expect(existsSync(legacyRoot)).toBe(true);
+    expect(readlinkSync(join(legacyRoot, 'current'))).toBe('./releases/old');
+    expect(readlinkSync(launcher)).toBe(join(legacyRoot, 'current', 'station'));
+    expect(
+      readFileSync(join(legacyRoot, '.station-release-state.json'), 'utf8'),
+    ).toBe(originalState);
+    expect(readFileSync(join(legacyHome, 'legacy-data'), 'utf8')).toBe(
+      'preserve me',
+    );
+  });
 
   it('rejects the legacy unqualified preview runtime name with a remediation', () => {
     const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
@@ -995,59 +600,10 @@ describe('one-line Station installer', {
     expect(deferred.result.stdout).toContain(
       `Start it with: ${realpathSync(join(deferred.binDir, 'station'))} start`,
     );
-    expect(existsSync(`${fixture.log}.running`)).toBe(false);
-    expect(readFileSync(fixture.log, 'utf8')).toContain('--port=18141');
-    expect(readFileSync(fixture.log, 'utf8')).toContain('--ui-port=18000');
+    expect(fixtureCalls(fixture)).toEqual([]);
   });
 
-  it('builds the release under the lifecycle identity its start uses (#2703)', () => {
-    const root = tempDir('station-installer-');
-    const fixture = makeFixtureArchive(root);
-    const identityLog = join(root, 'identity.log');
-    const installed = runInstaller(root, fixture, [], {
-      STATION_TEST_IDENTITY_LOG: identityLog,
-    });
-    expect(installed.result.status, installed.result.stderr).toBe(0);
-    // Without --instance, the lifecycle id hashes the CLI's code root with
-    // the home and ports; a build under any other id is rebuilt at start.
-    const identity = (verb: string) => {
-      const lines = readFileSync(identityLog, 'utf8')
-        .trim()
-        .split('\n')
-        .filter((line) => line.split('|')[1]?.startsWith(`${verb} `));
-      expect(lines, verb).toHaveLength(1);
-      const [codeRoot, argv] = lines[0].split('|');
-      const flag = (name: string) =>
-        argv.split(' ').find((arg) => arg.startsWith(`--${name}=`));
-      return {
-        codeRoot,
-        instance: flag('instance'),
-        home: flag('base'),
-        port: flag('port'),
-        uiPort: flag('ui-port'),
-      };
-    };
-    const build = identity('build');
-    expect(build).toEqual(identity('start'));
-    expect(build.codeRoot).toBe(
-      realpathSync(join(installed.installRoot, 'current')),
-    );
-  });
-
-  it('discards a release whose build fails instead of leaving it half-built', () => {
-    const root = tempDir('station-installer-');
-    const fixture = makeFixtureArchive(root);
-    const installed = runInstaller(root, fixture, [], {
-      STATION_TEST_BUILD_FAIL: '1',
-    });
-    expect(installed.result.status).not.toBe(0);
-    expect(installed.result.stderr).toContain('the release build failed');
-    expect(existsSync(join(installed.installRoot, 'current'))).toBe(false);
-    const releases = join(installed.installRoot, 'releases');
-    expect(existsSync(releases) ? readdirSync(releases) : []).toEqual([]);
-  });
-
-  it('uses installer overrides ahead of lifecycle environment values for build and start', () => {
+  it('uses installer overrides ahead of lifecycle environment values for the start', () => {
     const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
     roots.push(root);
     const fixture = makeFixtureArchive(root, 'f');
@@ -1058,151 +614,9 @@ describe('one-line Station installer', {
       STATION_INSTALL_UI_PORT: '19100',
     });
     expect(installed.result.status, installed.result.stderr).toBe(0);
-    const calls = readFileSync(fixture.log, 'utf8');
-    expect(calls).toContain('--port=19101');
-    expect(calls).toContain('--ui-port=19100');
-  });
-
-  it('rejects an unsigned release source instead of using a private curl fallback', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
-    const fixture = makeFixtureArchive(root);
-    const download = privateDownloadFixture(root, fixture);
-
-    const installed = runInstaller(root, fixture, [], {
-      ...download.env,
-      GH_TOKEN: 'test_private_token',
-      GITHUB_TOKEN: '',
-      STATION_INSTALL_ASSET_URL: '',
-      STATION_INSTALL_CHECKSUM_URL: '',
-      STATION_TEST_REQUIRE_NO_GITHUB_TOKEN: '1',
-    });
-
-    expect(installed.result.status).not.toBe(0);
-    expect(installed.result.stderr).toContain('release is missing');
-  });
-
-  it('rejects an exact version whose release metadata cannot prove its ring', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
-    const fixture = makeFixtureArchive(root);
-    const download = privateDownloadFixture(root, fixture);
-
-    const pinned = runInstaller(root, fixture, [], {
-      ...download.env,
-      GH_TOKEN: 'test_private_token',
-      GITHUB_TOKEN: '',
-      STATION_VERSION: 'v0.1.0',
-      STATION_INSTALL_ASSET_URL: `file://${fixture.archive}`,
-      STATION_INSTALL_CHECKSUM_URL: '',
-      STATION_TEST_REQUIRE_NO_GITHUB_TOKEN: '1',
-    });
-    expect(pinned.result.status).not.toBe(0);
-    expect(pinned.result.stderr).toContain('release is missing');
-  });
-
-  it('does not retain an anonymous public release fallback', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
-    const fixture = makeFixtureArchive(root);
-    const download = privateDownloadFixture(root, fixture);
-
-    const anonymous = runInstaller(root, fixture, [], {
-      ...download.env,
-      GH_TOKEN: '',
-      GITHUB_TOKEN: '',
-      STATION_INSTALL_ASSET_URL: '',
-      STATION_INSTALL_CHECKSUM_URL: '',
-    });
-    expect(anonymous.result.status).not.toBe(0);
-    expect(anonymous.result.stderr).toContain(
-      'GH_TOKEN or GITHUB_TOKEN is required',
+    expect(fixtureCalls(fixture).join('\n')).toContain(
+      '--port=19101 --ui-port=19100',
     );
-  });
-
-  it('makes the documented private bootstrap fail when GitHub cannot fetch the script', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
-    const fakeBin = join(root, 'fake-bin');
-    executable(
-      join(fakeBin, 'gh'),
-      '#!/bin/sh\nif [ "$1 $2" = "auth token" ]; then echo test_private_token; exit 0; fi\nexit 42\n',
-    );
-    executable(join(fakeBin, 'curl'), '#!/bin/sh\nexit 42\n');
-    // Getting started owns the install steps; the README links to this section.
-    const guide = readFileSync(
-      join(repoRoot, 'docs/user/getting-started.md'),
-      'utf8',
-    );
-    const command =
-      /^## Install Or Upgrade[^\n]*\n[\s\S]*?```bash\n([^\n]+)\n```/m.exec(
-        guide,
-      )?.[1];
-    expect(command).toBeTruthy();
-
-    const result = spawnSync('sh', ['-c', command ?? 'exit 99'], {
-      encoding: 'utf8',
-      windowsHide: true,
-      env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH ?? ''}` },
-    });
-    expect(result.status).toBe(42);
-  });
-
-  it('rejects a checksum mismatch before creating the install root', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
-    const fixture = makeFixtureArchive(root);
-    writeFileSync(
-      fixture.checksum,
-      `${'0'.repeat(64)}  station-portable.tar.gz\n`,
-    );
-
-    const { result, installRoot } = runInstaller(root, fixture);
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain(
-      'checksum bytes do not match signed manifest',
-    );
-    expect(existsSync(installRoot)).toBe(false);
-  });
-
-  it('fails attestation before parsing a manifest or claiming an install root', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
-    const fixture = makeFixtureArchive(root);
-    const { result, installRoot } = runInstaller(root, fixture, [], {
-      STATION_TEST_GH_FAIL_ATTEST: '1',
-    });
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('attestation verification failed');
-    expect(existsSync(installRoot)).toBe(false);
-  });
-
-  it('replaces an incomplete unpublished checksum cache before promotion', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
-    const fixture = makeFixtureArchive(root);
-    const digest = createHash('sha256')
-      .update(readFileSync(fixture.archive))
-      .digest('hex');
-    const installRoot = join(root, 'home', '.station', 'installs', 'stable');
-    const incomplete = join(installRoot, 'releases', digest);
-    mkdirSync(incomplete, { recursive: true });
-    writeFileSync(
-      join(installRoot, '.station-portable-install-root'),
-      'station-portable-install-root-v1\n',
-    );
-    chmodSync(join(installRoot, '.station-portable-install-root'), 0o600);
-    writeFileSync(join(incomplete, 'partial'), 'interrupted copy');
-
-    const installed = runInstaller(root, fixture);
-    expect(installed.result.status, installed.result.stderr).toBe(0);
-    expect(existsSync(join(incomplete, 'partial'))).toBe(false);
-    expect(
-      readFileSync(
-        join(incomplete, '.station-install-complete'),
-        'utf8',
-      ).trim(),
-    ).toBe(digest);
   });
 
   it('restores and restarts the previous release when an upgrade cannot start', () => {
@@ -1214,24 +628,19 @@ describe('one-line Station installer', {
     const current = join(first.installRoot, 'current');
     const previousRelease = readlinkSync(current);
 
-    const brokenFixture = makeFixtureArchive(root, 'b', true);
-    expect(
-      execFileSync('tar', ['-xOzf', brokenFixture.archive, 'station/station'], {
-        encoding: 'utf8',
-      }),
-    ).toContain('then exit 1');
+    const brokenFixture = makeFixtureArchive(root, 'b', { failStart: true });
     const upgrade = runInstaller(root, brokenFixture);
     expect(
       upgrade.result.status,
       JSON.stringify({
         stdout: upgrade.result.stdout,
         stderr: upgrade.result.stderr,
-        log: readFileSync(firstFixture.log, 'utf8'),
+        calls: fixtureCalls(firstFixture),
       }),
     ).not.toBe(0);
     expect(upgrade.result.stderr).toContain('previous release was restored');
     expect(readlinkSync(current)).toBe(previousRelease);
-    const calls = readFileSync(firstFixture.log, 'utf8').trim().split('\n');
+    const calls = fixtureCalls(firstFixture);
     expect(calls.filter((line) => line.startsWith('stop '))).toHaveLength(1);
     expect(calls.filter((line) => line.startsWith('start '))).toHaveLength(3);
   });
@@ -1255,7 +664,7 @@ describe('one-line Station installer', {
       'could not stage the channel launcher',
     );
     expect(readlinkSync(current)).toBe(previousRelease);
-    const calls = readFileSync(firstFixture.log, 'utf8').trim().split('\n');
+    const calls = fixtureCalls(firstFixture);
     expect(calls.filter((line) => line.startsWith('stop '))).toHaveLength(0);
     expect(calls.filter((line) => line.startsWith('start '))).toHaveLength(1);
   });
@@ -1264,12 +673,13 @@ describe('one-line Station installer', {
     const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
     roots.push(root);
     const fixture = makeFixtureArchive(root);
+    const unsafe = join(root, 'unsafe.tar.gz');
     execFileSync('python3', [
       '-c',
       'import io,tarfile,sys; t=tarfile.open(sys.argv[1],"w:gz"); i=tarfile.TarInfo("station/../../escape"); b=b"bad"; i.size=len(b); t.addfile(i,io.BytesIO(b)); t.close()',
-      fixture.archive,
+      unsafe,
     ]);
-    refreshFixtureDigests(fixture);
+    resignFixture(fixture, unsafe);
 
     const { result, installRoot } = runInstaller(root, fixture);
     expect(result.status).not.toBe(0);
@@ -1281,12 +691,13 @@ describe('one-line Station installer', {
     const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
     roots.push(root);
     const fixture = makeFixtureArchive(root);
+    const unsafe = join(root, 'unsafe.tar.gz');
     execFileSync('python3', [
       '-c',
       'import tarfile,sys; t=tarfile.open(sys.argv[1],"w:gz"); i=tarfile.TarInfo("station/link"); i.type=tarfile.SYMTYPE; i.linkname="/tmp/escape"; t.addfile(i); t.close()',
-      fixture.archive,
+      unsafe,
     ]);
-    refreshFixtureDigests(fixture);
+    resignFixture(fixture, unsafe);
 
     const { result, installRoot } = runInstaller(root, fixture);
     expect(result.status).not.toBe(0);
@@ -1629,7 +1040,7 @@ describe('one-line Station installer', {
     const stationRoot = join(root, 'station-root');
     const stationHome = join(stationRoot, 'instances', 'stable');
     const installRoot = join(stationRoot, 'installs', 'stable');
-    const envLog = join(root, 'launcher-env.log');
+    const envLog = join(root, 'launcher-env.json');
     mkdirSync(invoke, { recursive: true });
     mkdirSync(launchFrom, { recursive: true });
 
@@ -1638,7 +1049,7 @@ describe('one-line Station installer', {
       STATION_ROOT: '../station-root',
       STATION_HOME: '../station-root/instances/stable',
       STATION_INSTALL_ROOT: '../station-root/installs/stable',
-      STATION_TEST_ENV_LOG: envLog,
+      STATION_FIXTURE_ENV_FILE: envLog,
     });
     expect(installed.result.status, installed.result.stderr).toBe(0);
 
@@ -1646,12 +1057,14 @@ describe('one-line Station installer', {
       cwd: launchFrom,
       encoding: 'utf8',
       windowsHide: true,
-      env: { ...process.env, STATION_TEST_ENV_LOG: envLog },
+      env: { ...process.env, STATION_FIXTURE_ENV_FILE: envLog },
     });
     expect(launched.status, launched.stderr).toBe(0);
-    expect(readFileSync(envLog, 'utf8')).toBe(
-      `${realpathSync(stationRoot)}|${realpathSync(stationHome)}|${realpathSync(installRoot)}\n`,
-    );
+    expect(JSON.parse(readFileSync(envLog, 'utf8'))).toMatchObject({
+      STATION_ROOT: realpathSync(stationRoot),
+      STATION_HOME: realpathSync(stationHome),
+      STATION_INSTALL_ROOT: realpathSync(installRoot),
+    });
   });
 
   it.each([
@@ -1668,24 +1081,22 @@ describe('one-line Station installer', {
         realpathSync(root),
         ...expectedRootSuffix.split('/'),
       );
-      const envLog = join(root, 'launcher-env.log');
+      const envLog = join(root, 'launcher-env.json');
       mkdirSync(invoke, { recursive: true });
 
       const installed = runInstaller(root, fixture, [], {
         STATION_TEST_CWD: invoke,
         STATION_ROOT: rootInput,
-        STATION_TEST_USE_DEFAULT_PATHS: '1',
         STATION_HOME: '',
         STATION_INSTALL_ROOT: '',
-        STATION_TEST_ENV_LOG: envLog,
+        STATION_FIXTURE_ENV_FILE: envLog,
       });
       expect(installed.result.status, installed.result.stderr).toBe(0);
-      const [canonicalRoot, canonicalHome, canonicalInstall] = readFileSync(
-        envLog,
-        'utf8',
-      )
-        .trim()
-        .split('|');
+      const {
+        STATION_ROOT: canonicalRoot,
+        STATION_HOME: canonicalHome,
+        STATION_INSTALL_ROOT: canonicalInstall,
+      } = JSON.parse(readFileSync(envLog, 'utf8'));
       expect(canonicalRoot).toBe(expectedRoot);
       expect(canonicalHome).toBe(join(expectedRoot, 'instances', 'stable'));
       expect(canonicalInstall).toBe(join(expectedRoot, 'installs', 'stable'));
@@ -1795,7 +1206,7 @@ describe('one-line Station installer', {
   it('fails closed when the installed Station cannot be stopped', () => {
     const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
     roots.push(root);
-    const fixture = makeFixtureArchive(root, 'a', false, true);
+    const fixture = makeFixtureArchive(root, 'a', { failStop: true });
     const installed = runInstaller(root, fixture);
     expect(installed.result.status, installed.result.stderr).toBe(0);
 
@@ -1863,9 +1274,11 @@ function runArchiveInstaller(
   args: string[] = [],
   env: Record<string, string> = {},
   script = installScript,
+  cwd?: string,
 ) {
   const { STATION_CHANNEL: _channel, ...inherited } = process.env;
   return spawnSync('sh', [script, ...args], {
+    cwd,
     encoding: 'utf8',
     timeout: INSTALLER_RUN_TIMEOUT_MS,
     windowsHide: true,
@@ -1892,9 +1305,6 @@ function runArchiveInstaller(
       STATION_INSTALL_UI_PORT: '',
       STATION_SERVER_PORT: '',
       STATION_UI_PORT: '',
-      // A source release installed through the GitHub path logs here.
-      STATION_TEST_LOG: join(harness.root, 'station.log'),
-      STATION_TEST_RUNNING: join(harness.root, 'station.log.running'),
       ...env,
     },
   });
@@ -2208,7 +1618,7 @@ esac
     {
       name: 'a digest the manifest does not sign',
       manifest: () => ({ artifact: { sha256: '0'.repeat(64) } }),
-      error: 'release checksum did not match',
+      error: 'the download does not match the signed release',
     },
     {
       name: 'no archive for this host',
@@ -2226,12 +1636,12 @@ esac
                 name: 'station-server-darwin-arm64.tar.gz',
               },
       }),
-      error: `publishes no server archive for this host (${hostTarget().id})`,
+      error: `this release has no download for this computer (${hostTarget().id})`,
     },
     {
       name: 'a launcher protocol this installer does not write',
       manifest: () => ({ payload: { launcherProtocol: { min: 2, max: 3 } } }),
-      error: 'the release needs a newer installer',
+      error: 'this release needs a newer installer',
     },
     {
       name: 'a missing marker',
@@ -2290,55 +1700,6 @@ esac
     );
     expect(existsSync(harness.launcher)).toBe(false);
     expect(cliCalls(harness)).toEqual([]);
-  });
-
-  it('upgrades a source release to an archive, keeps it as the rollback target, and prunes it after the next upgrade', () => {
-    const root = tempDir('station-archive-upgrade-');
-    const fixture = makeFixtureArchive(root);
-    const source = runInstaller(root, fixture);
-    expect(source.result.status, source.result.stderr).toBe(0);
-    const installRoot = realpathSync(source.installRoot);
-    const sourceRelease = readlinkSync(join(installRoot, 'current'));
-    expect(sourceRelease).toMatch(/\/releases\/[0-9a-f]{64}$/);
-    expect(readFileSync(join(source.binDir, 'station'), 'utf8')).toContain(
-      '# station-owned-launcher-v1\n',
-    );
-
-    const harness = archiveHarness(root);
-    const first = buildPrebuiltArchive(root, '1.2.3');
-    const upgraded = runArchiveInstaller(
-      harness,
-      archiveManifest(harness, first),
-    );
-    expect(upgraded.status, upgraded.stderr).toBe(0);
-    const firstVersion = join(installRoot, 'versions', '1.2.3');
-    expect(readlinkSync(join(installRoot, 'current'))).toBe(firstVersion);
-    // The v1 launcher was this install's own, so it was replaced, not refused.
-    expect(readFileSync(harness.launcher, 'utf8')).toContain(
-      '# station-owned-launcher-v2\n',
-    );
-    // The source release was stopped before the switch and is kept.
-    expect(readFileSync(fixture.log, 'utf8')).toContain(
-      `stop --base=${realpathSync(harness.stationHome)}`,
-    );
-    expect(existsSync(sourceRelease)).toBe(true);
-
-    const second = buildPrebuiltArchive(root, '1.2.4');
-    const next = runArchiveInstaller(harness, archiveManifest(harness, second));
-    expect(next.status, next.stderr).toBe(0);
-    expect(readlinkSync(join(installRoot, 'current'))).toBe(
-      join(installRoot, 'versions', '1.2.4'),
-    );
-    // Active and previous are kept; the older source release is gone.
-    expect(readdirSync(join(installRoot, 'versions')).sort()).toEqual([
-      '1.2.3',
-      '1.2.4',
-    ]);
-    expect(readdirSync(join(installRoot, 'releases'))).toEqual([]);
-    // The stop before the switch ran the previous version's own CLI.
-    expect(cliCalls(harness)).toContain(
-      `${firstVersion}|stop --base=${realpathSync(harness.stationHome)}`,
-    );
   });
 
   it('keeps the accepted release raised when its install fails, and a retry of that release is allowed (#187)', () => {
@@ -2413,34 +1774,6 @@ esac
       'Station v1.2.3 is already installed; nothing to do.',
     );
     expect(JSON.parse(readFileSync(mark, 'utf8')).version).toBe('1.2.3');
-  });
-
-  it('restores the source release, its launcher and state when the archive does not start', () => {
-    const root = tempDir('station-archive-rollback-');
-    const fixture = makeFixtureArchive(root);
-    const source = runInstaller(root, fixture);
-    expect(source.result.status, source.result.stderr).toBe(0);
-    const installRoot = realpathSync(source.installRoot);
-    const sourceRelease = readlinkSync(join(installRoot, 'current'));
-    const launcherBefore = readFileSync(join(source.binDir, 'station'), 'utf8');
-    const statePath = join(installRoot, '.station-release-state.json');
-    const stateBefore = readFileSync(statePath, 'utf8');
-
-    const harness = archiveHarness(root);
-    const archive = buildPrebuiltArchive(root, '1.2.3', { failStart: true });
-    const failed = runArchiveInstaller(
-      harness,
-      archiveManifest(harness, archive),
-    );
-    expect(failed.stderr).toContain(
-      'the new release did not start; the previous release was restored',
-    );
-    expect(failed.status).toBe(1);
-    expect(readlinkSync(join(installRoot, 'current'))).toBe(sourceRelease);
-    expect(readFileSync(harness.launcher, 'utf8')).toBe(launcherBefore);
-    expect(readFileSync(statePath, 'utf8')).toBe(stateBefore);
-    // The restored release was started again.
-    expect(existsSync(`${fixture.log}.running`)).toBe(true);
   });
 
   it('puts the running version back when an explicit same-version replacement does not start', () => {
@@ -2596,36 +1929,6 @@ esac
     expect(aside).toHaveLength(1);
     expect(existsSync(join(dirname(version), aside[0], 'variant-A'))).toBe(
       true,
-    );
-  });
-
-  it('moves a source release to the archive of the same version without a replacement flag', () => {
-    const root = tempDir('station-archive-same-version-');
-    const fixture = makeFixtureArchive(root);
-    const source = runInstaller(root, fixture);
-    expect(source.result.status, source.result.stderr).toBe(0);
-    const harness = archiveHarness(root);
-    // The source fixture is v0.1.0 of commit a*40, as is this archive.
-    const archive = buildPrebuiltArchive(root, '0.1.0');
-    const moved = runArchiveInstaller(
-      harness,
-      archiveManifest(harness, archive),
-    );
-    expect(moved.status, moved.stderr).toBe(0);
-    expect(moved.stdout).toContain(
-      'Moving Station v0.1.0 from its source release to the prebuilt archive of the same version.',
-    );
-    expect(readlinkSync(join(harness.installRoot, 'current'))).toBe(
-      join(realpathSync(harness.installRoot), 'versions', '0.1.0'),
-    );
-    // Reinstalling the same archive is then a no-op.
-    const again = runArchiveInstaller(
-      harness,
-      archiveManifest(harness, archive),
-    );
-    expect(again.status, again.stderr).toBe(0);
-    expect(again.stdout).toContain(
-      'Station v0.1.0 is already installed; nothing to do.',
     );
   });
 

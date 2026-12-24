@@ -269,188 +269,6 @@ describe('ecosystem manifest', () => {
   // the machine is busy and names their branch as the cause (station#3124).
   // Nothing here asserts latency; a latency-derived failure is noise by
   // construction. The bound stays finite so a genuine hang still fails.
-  it.each(['npm', 'pnpm'] as const)(
-    'installs a signed %s portable artifact without gh or a GitHub credential',
-    {
-      timeout: 60_000,
-    },
-    (manager) => {
-      const dir = mkdtempSync(join(tmpdir(), 'station-public-install-'));
-      roots.push(dir);
-      const artifacts = join(dir, 'artifacts');
-      const manifests = join(dir, 'manifests');
-      const keys = join(dir, 'keys');
-      const fakeBin = join(dir, 'bin');
-      const source = join(dir, 'source', 'station');
-      for (const path of [artifacts, manifests, keys, fakeBin, source]) {
-        mkdirSync(path, { recursive: true });
-      }
-      writeFileSync(
-        join(source, 'package.json'),
-        JSON.stringify({
-          name: 'station-portable-fixture',
-          version: '1.2.3',
-          ...(manager === 'pnpm' ? { packageManager: 'pnpm@11.25.0' } : {}),
-          scripts: {
-            'dependencies:ci': 'node scripts/dependency-lifecycle.mjs ci',
-          },
-        }),
-      );
-      if (manager === 'pnpm') {
-        writeFileSync(join(source, 'pnpm-lock.yaml'), '{}\n');
-        writeFileSync(join(source, 'pnpm-workspace.yaml'), 'packages: []\n');
-      } else {
-        writeFileSync(join(source, 'package-lock.json'), '{}\n');
-      }
-      writeFileSync(
-        join(source, '.station-release.json'),
-        `${JSON.stringify({ schemaVersion: 2, sha: 'a'.repeat(40), ref: 'v1.2.3', createdAt: '2026-08-16T00:00:00.000Z', channel: 'stable', releaseChannel: 'stable', prerelease: false })}\n`,
-      );
-      writeFileSync(
-        join(source, 'station'),
-        `#!/bin/sh
-if [ "\${1:-}" = start ]; then touch "$(dirname "$0")/.launched"; fi
-exit 0
-`,
-      );
-      chmodSync(join(source, 'station'), 0o755);
-      const archive = join(artifacts, 'station-portable.tar.gz');
-      expect(
-        spawnSync('tar', [
-          '-czf',
-          archive,
-          '-C',
-          join(dir, 'source'),
-          'station',
-        ]).status,
-      ).toBe(0);
-      const macos = join(artifacts, 'station-1.2.3-macos-universal.dmg');
-      writeFileSync(macos, 'fixture dmg\n');
-      const { privateKey, publicKey } = generateKeyPairSync('ed25519');
-      const privatePath = join(dir, 'private.pem');
-      const publicPath = join(keys, 'public.pem');
-      writeFileSync(
-        privatePath,
-        privateKey.export({ format: 'pem', type: 'pkcs8' }),
-      );
-      writeFileSync(
-        publicPath,
-        publicKey.export({ format: 'pem', type: 'spki' }),
-      );
-      const payloadPath = join(dir, 'payload.json');
-      const manifestPath = join(manifests, 'stable.json');
-      writeFileSync(
-        payloadPath,
-        `${JSON.stringify({
-          schemaVersion: 1,
-          channel: 'stable',
-          version: '1.2.3',
-          releaseTag: 'v1.2.3',
-          sourceSha: 'a'.repeat(40),
-          publishedAt: '2026-08-16T00:00:00.000Z',
-          artifacts: {
-            macos: {
-              name: 'station-1.2.3-macos-universal.dmg',
-              url: pathToFileURL(macos).href,
-              sha256: digest(macos),
-            },
-            portable: {
-              name: 'station-portable.tar.gz',
-              url: pathToFileURL(archive).href,
-              sha256: digest(archive),
-            },
-          },
-        })}\n`,
-      );
-      expect(
-        run(
-          [
-            'create',
-            '--payload',
-            payloadPath,
-            '--private-key',
-            privatePath,
-            '--test-public-key',
-            publicPath,
-            '--key-id',
-            RELEASE_KEY_ID,
-            '--output',
-            manifestPath,
-          ],
-          { STATION_ECOSYSTEM_ALLOW_INSECURE_TEST_URLS: '1' },
-        ).status,
-      ).toBe(0);
-      writeFileSync(
-        join(fakeBin, 'npm'),
-        '#!/bin/sh\ntouch "$PWD/.npm-ci-complete"\n',
-      );
-      writeFileSync(
-        join(fakeBin, 'gh'),
-        '#!/bin/sh\necho gh-must-not-run >&2\nexit 99\n',
-      );
-      writeFileSync(
-        join(fakeBin, 'node'),
-        `#!/bin/sh\nif [ "$1" = -p ]; then printf '24\\n'; exit 0; fi\nexec "${process.execPath}" "$@"\n`,
-      );
-      chmodSync(join(fakeBin, 'npm'), 0o755);
-      chmodSync(join(fakeBin, 'gh'), 0o755);
-      chmodSync(join(fakeBin, 'node'), 0o755);
-      const result = spawnSync('sh', [installer], {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          HOME: join(dir, 'home'),
-          PATH: `${fakeBin}:${process.env.PATH ?? ''}`,
-          GH_TOKEN: '',
-          GITHUB_TOKEN: '',
-          STATION_ROOT: '',
-          STATION_HOME: '',
-          STATION_INSTALL_ROOT: '',
-          STATION_BIN_DIR: '',
-          STATION_INSTALL_PUBLIC_MANIFEST_URL: pathToFileURL(manifestPath).href,
-          STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL:
-            pathToFileURL(publicPath).href,
-          STATION_INSTALL_ALLOW_INSECURE_TEST_URLS: '1',
-        },
-      });
-      expect(result.status, result.stderr).toBe(0);
-      const installedRelease = realpathSync(
-        join(dir, 'home', '.station', 'installs', 'stable', 'current'),
-      );
-      expect(existsSync(join(installedRelease, '.launched'))).toBe(true);
-
-      writeFileSync(join(source, 'checksum-mismatch-marker'), 'mutated\n');
-      expect(
-        spawnSync('tar', [
-          '-czf',
-          archive,
-          '-C',
-          join(dir, 'source'),
-          'station',
-        ]).status,
-      ).toBe(0);
-      const rejected = spawnSync('sh', [installer], {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          HOME: join(dir, 'other-home'),
-          PATH: `${fakeBin}:${process.env.PATH ?? ''}`,
-          GH_TOKEN: '',
-          GITHUB_TOKEN: '',
-          STATION_ROOT: '',
-          STATION_HOME: '',
-          STATION_INSTALL_ROOT: '',
-          STATION_BIN_DIR: '',
-          STATION_INSTALL_PUBLIC_MANIFEST_URL: pathToFileURL(manifestPath).href,
-          STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL:
-            pathToFileURL(publicPath).href,
-          STATION_INSTALL_ALLOW_INSECURE_TEST_URLS: '1',
-        },
-      });
-      expect(rejected.stderr).toContain('release checksum did not match');
-      expect(rejected.status).toBe(1);
-    },
-  );
 });
 
 type InstallFixture = {
@@ -730,9 +548,7 @@ describe('install.sh public manifest verification', () => {
     envelope.payload.sourceSha = 'b'.repeat(40);
     writeFileSync(manifestPath, JSON.stringify(envelope));
     const result = runInstaller(fixture, manifestPath);
-    expect(result.stderr).toContain(
-      'public ecosystem manifest signature did not verify',
-    );
+    expect(result.stderr).toContain("the release's signature is not valid");
     expect(result.status).toBe(1);
     expect(existsSync(join(fixture.dir, 'home', '.station', 'installs'))).toBe(
       false,
@@ -751,7 +567,7 @@ describe('install.sh public manifest verification', () => {
       }),
     );
     expect(result.stderr).toContain(
-      'public ecosystem manifest is signed by a key this installer does not pin',
+      'this release is signed with a key this installer does not know',
     );
     expect(result.status).toBe(1);
   });
@@ -765,9 +581,7 @@ describe('install.sh public manifest verification', () => {
       fixture,
       signManifest(fixture, '1.2.3', archive, { keyId: NIGHTLY_KEY_ID }),
     );
-    expect(result.stderr).toContain(
-      'public ecosystem manifest signing key is not authorized for the manifest channel',
-    );
+    expect(result.stderr).toContain("the release's signature is not valid");
     expect(result.status).toBe(1);
   });
 
@@ -792,9 +606,7 @@ describe('install.sh public manifest verification', () => {
 
     // The real pinned key rejects the fixture signature...
     const result = runInstaller(fixture, manifestPath, noOverride);
-    expect(result.stderr).toContain(
-      'public ecosystem manifest signature did not verify',
-    );
+    expect(result.stderr).toContain("the release's signature is not valid");
     expect(result.status).toBe(1);
 
     // ...and the key it used is the embedded one: a copy of install.sh whose
@@ -1059,7 +871,7 @@ describe('install.sh public manifest verification', () => {
         signManifest(fixture, '1.2.3', archive, { url }),
       );
       expect(result.stderr, JSON.stringify(url)).toContain(
-        'public ecosystem manifest artifact URL is not in canonical form',
+        "the release's signed manifest is damaged",
       );
       expect(result.status).toBe(1);
     }
@@ -1273,9 +1085,7 @@ describe('install.sh nightly channel (#2675)', () => {
       ),
       noStart,
     );
-    expect(result.stderr).toContain(
-      'public ecosystem manifest signing key is not authorized for the manifest channel',
-    );
+    expect(result.stderr).toContain("the release's signature is not valid");
     expect(result.status).toBe(1);
     expect(existsSync(nightlyPaths(fixture).installRoot)).toBe(false);
   });
@@ -1293,7 +1103,7 @@ describe('install.sh nightly channel (#2675)', () => {
       expect(result.stderr).toContain(
         version.includes('-preview.')
           ? 'signing key is not authorized for the manifest channel'
-          : 'requested channel does not match public ecosystem manifest',
+          : 'the release offered is not a stable release',
       );
       expect(result.status).toBe(1);
       expect(existsSync(nightlyPaths(fixture).installRoot)).toBe(false);
@@ -1390,9 +1200,7 @@ exec '${realCurl}' "$@"
       STATION_INSTALL_ALLOW_INSECURE_TEST_URLS: '',
     });
     expect(requests()).toEqual([NIGHTLY_ROLLING_MANIFEST_URL]);
-    expect(result.stderr).toContain(
-      'public ecosystem manifest signature did not verify',
-    );
+    expect(result.stderr).toContain("the release's signature is not valid");
     expect(result.status).toBe(1);
     expect(existsSync(nightlyPaths(fixture).installRoot)).toBe(false);
   });
