@@ -111,6 +111,9 @@ interface HomeWorkData {
   workLoading: boolean;
   /** Reads still out, for a page that keeps its rows' room until then. */
   projectsPending: boolean;
+  /** They could not be read, which is not that there are none. */
+  projectsFailed: boolean;
+  retryProjects: () => void;
   sessionsPending: boolean;
   /** The inventory, which knows the chats the person has opened, is out. */
   unreadPending: boolean;
@@ -329,6 +332,8 @@ function useHomeWorkData(): HomeWorkData {
     workFacts,
     workLoading,
     projectsPending: !projectsQuery.data && !projectsQuery.isError,
+    projectsFailed: !projectsQuery.data && projectsQuery.isError,
+    retryProjects: () => void projectsQuery.refetch(),
     sessionsPending: !sessions.data && !sessions.isError,
     unreadPending:
       (!sessions.data && !sessions.isError) ||

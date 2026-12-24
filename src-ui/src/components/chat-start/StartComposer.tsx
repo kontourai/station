@@ -601,6 +601,8 @@ export function StartComposer({
       });
     });
     observer.observe(name);
+    // It can move to another line and keep its width; the label's changes.
+    if (name.parentElement) observer.observe(name.parentElement);
     return () => {
       observer.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);

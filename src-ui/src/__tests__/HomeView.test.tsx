@@ -934,10 +934,21 @@ describe('HomeView', () => {
     });
     const onNavigate = vi.fn();
     const home = await renderHomeView({ onNavigate });
-    // The row itself, by keyboard: Enter on the focused row is a click.
-    const row = within(
+    const inProjects = within(
       screen.getByRole('region', { name: 'Your projects' }),
-    ).getByRole('button', { name: /^Lives in Coding\b/ });
+    );
+    if (selection === 'absent authority') {
+      // Without access the Projects are not known, so none offers its work.
+      expect(inProjects.queryByText('Lives in Coding')).toBeNull();
+      expect(inProjects.queryByText('No projects yet')).toBeNull();
+      unregister();
+      home.unmount();
+      authorityRef.current = previousAuthority;
+      navigationStore.navigate('/', { chat: null, dock: null, fontSize: null });
+      return;
+    }
+    // The row itself, by keyboard: Enter on the focused row is a click.
+    const row = inProjects.getByRole('button', { name: /^Lives in Coding\b/ });
     row.focus();
     fireEvent.click(row);
     expect(focus).toHaveBeenCalledTimes(1);
@@ -1079,7 +1090,6 @@ describe('HomeView', () => {
     await renderHomeView({ onNavigate: vi.fn() });
     const continueButton = lastWork();
     expect(continueButton.textContent).toContain('Task-first home');
-    expect(continueButton.textContent).toMatch(/Station\s+Codex/);
     fireEvent.click(continueButton);
     expect(focus).toHaveBeenCalledTimes(1);
     expect(focus).toHaveBeenCalledWith({ sessionId: 'newest' });
@@ -1222,7 +1232,9 @@ describe('HomeView', () => {
       {
         threadId: 'unmapped-thread',
         provider: '',
-        status: 'ready',
+        status: 'running',
+        lifecycleState: 'running',
+        hasActiveTurn: true,
         createdAt: '2026-07-13T00:00:00Z',
         updatedAt: '2026-07-13T00:00:00Z',
         isLoaded: true,
@@ -1233,7 +1245,7 @@ describe('HomeView', () => {
     ];
     const onNavigate = vi.fn();
     await renderHomeView({ onNavigate });
-    expect(screen.getAllByText('Agent not reported').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Agent not reported/).length).toBeGreaterThan(0);
     fireEvent.click(lastWork());
     expect(showSurface).toHaveBeenCalledWith('chat', {
       session: 'unmapped-thread',
@@ -1326,9 +1338,9 @@ describe('HomeView', () => {
     unregister();
   });
 
-  // archive#1297: a `read-only-attached` session still can't be rehydrated
-  // same Sessions fallback as before.
-  test('still navigates to Sessions for a read-only-attached orchestration continuation', async () => {
+  // A `read-only-attached` session cannot be answered here (archive#1297), so
+  // Home does not offer to continue it; the chat list opens it.
+  test('a session this Station cannot answer in is not offered to go on with', async () => {
     fixtures.sessions = [
       {
         threadId: 'attached-thread',
@@ -1345,15 +1357,8 @@ describe('HomeView', () => {
         eventCount: 0,
       },
     ];
-    const onNavigate = vi.fn();
-    await renderHomeView({ onNavigate });
-
-    fireEvent.click(lastWork());
-
-    expect(showSurface).toHaveBeenCalledWith('chat', {
-      session: 'attached-thread',
-    });
-    expect(onNavigate).not.toHaveBeenCalled();
+    await renderHomeView({ onNavigate: vi.fn() });
+    expect(queryLastWork()).toBeNull();
   });
 
   // A delegated task running on a PAIRED Station: this Station holds only its

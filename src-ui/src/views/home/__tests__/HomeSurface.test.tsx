@@ -1,5 +1,11 @@
 /** @vitest-environment jsdom */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { HomeWorkItem } from '../home-view-model';
@@ -335,14 +341,20 @@ describe('HomeSurface composition', () => {
     expect(welcome()).not.toBeNull();
   });
 
-  test('a chat marked done or put off is not listed', async () => {
-    const done = item('a', 'Tidy the notes', 'Station', 2, 'Needs attention');
-    const waits = item('b', 'Pick a region', 'Station', 3, 'Needs attention');
+  test('a finished chat marked done is not listed as Finished', async () => {
+    const done = item('a', 'Tidy the notes', 'Station', 2, 'Ready', {
+      unread: true,
+    });
+    const next = item('b', 'Write the guide', 'Station', 3, 'Ready', {
+      unread: true,
+    });
     dismissInboxItem(done);
     try {
-      await renderHome({ workItems: [done, waits] });
-      expect(screen.getByRole('heading', { name: 'Needs you 1' })).toBeTruthy();
-      expect(screen.getAllByText('Pick a region')).not.toHaveLength(0);
+      await renderHome({ workItems: [done, next] });
+      const finished = within(
+        screen.getByRole('region', { name: 'Finished 1' }),
+      );
+      expect(finished.getByText('Write the guide')).toBeTruthy();
     } finally {
       restoreInboxItems([done]);
     }

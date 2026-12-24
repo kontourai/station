@@ -301,11 +301,7 @@ function renderHome(overrides: Record<string, unknown> = {}) {
   clients.push(client);
   const view = render(
     <QueryClientProvider client={client}>
-      <HomeSurface
-        model={model(overrides)}
-        continuation={null}
-        onNavigate={onNavigate}
-      />
+      <HomeSurface model={model(overrides)} onNavigate={onNavigate} />
     </QueryClientProvider>,
   );
   return { ...view, onNavigate };
@@ -562,7 +558,7 @@ describe('Home with nothing installed', () => {
     view.unmount();
     render(
       <QueryClientProvider client={clients[0] as QueryClient}>
-        <HomeSurface model={model()} continuation={null} onNavigate={vi.fn()} />
+        <HomeSurface model={model()} onNavigate={vi.fn()} />
       </QueryClientProvider>,
     );
     expect(
@@ -598,7 +594,7 @@ describe('Home with nothing installed', () => {
     view.unmount();
     render(
       <QueryClientProvider client={clients[0] as QueryClient}>
-        <HomeSurface model={model()} continuation={null} onNavigate={vi.fn()} />
+        <HomeSurface model={model()} onNavigate={vi.fn()} />
       </QueryClientProvider>,
     );
     expect(
@@ -819,7 +815,7 @@ describe('Home with nothing installed', () => {
     });
     view.rerender(
       <QueryClientProvider client={clients[0] as QueryClient}>
-        <HomeSurface model={model()} continuation={null} onNavigate={vi.fn()} />
+        <HomeSurface model={model()} onNavigate={vi.fn()} />
       </QueryClientProvider>,
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -922,11 +918,7 @@ describe('a first Home that cannot yet tell whether this is a first run', () => 
     clients.push(client);
     const surface = (next: Record<string, unknown>) => (
       <QueryClientProvider client={client}>
-        <HomeSurface
-          model={model(next)}
-          continuation={null}
-          onNavigate={vi.fn()}
-        />
+        <HomeSurface model={model(next)} onNavigate={vi.fn()} />
       </QueryClientProvider>
     );
     const view = render(surface(overrides));

@@ -152,7 +152,7 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
     />
   ) : null;
   const showWork = hasWork || !showWelcome;
-  // Work of no Project has a row of its own among them.
+  // Work of no Project, or of one that is gone, has a row of its own.
   const loose = [
     ...lanes.needsYou,
     ...lanes.running,
@@ -160,7 +160,11 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
     ...lanes.recentlyFinished,
     ...lanes.settled,
     ...(lanes.done ?? []),
-  ].some((item) => !item.projectSlug && !item.environmentId);
+  ].some(
+    (item) =>
+      !item.environmentId &&
+      model.projects.every(({ slug }) => slug !== item.projectSlug),
+  );
   const frame = (
     <HomeBoardFrame
       needs={Math.max(
@@ -172,7 +176,9 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
         model.unreadPending ? held.finished : finishedChats(lanes).length
       }
       projects={model.projectsPending ? held.projects : model.projects.length}
-      loose={model.sessionsPending ? held.loose > 0 : loose}
+      loose={
+        model.sessionsPending || model.projectsPending ? held.loose > 0 : loose
+      }
       charts={held.charts}
     />
   );

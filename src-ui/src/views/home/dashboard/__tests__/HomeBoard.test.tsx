@@ -439,6 +439,33 @@ describe('Your projects', () => {
     ).toBeNull();
   });
 
+  test('Projects that could not be read are not called none, and are asked for again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const retryProjects = vi.fn();
+    mount(
+      {
+        idle: [
+          work('Fix the total'),
+          work('Loose', { projectSlug: undefined }),
+        ],
+      },
+      { projects: [], projectsFailed: true, retryProjects },
+    );
+    const projects = part('Your projects');
+    expect(projects.getByText('Projects not loaded')).toBeTruthy();
+    expect(projects.queryByText('No projects yet')).toBeNull();
+    // Whether its Project is gone is not known.
+    expect(projects.queryByText('Fix the total')).toBeNull();
+    expect(projects.getByText('Loose')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    expect(retryProjects).toHaveBeenCalled();
+  });
+
+  test('Projects still being read are not called none', () => {
+    mount({}, { projects: [], projectsPending: true });
+    expect(part('Your projects').queryByText('No projects yet')).toBeNull();
+  });
+
   test('without a Project there is a way to make one', () => {
     mount({}, { projects: [] });
     const projects = part('Your projects');
@@ -537,7 +564,7 @@ describe('The last 14 days', () => {
     ).toBeTruthy();
     expect(within(table).getAllByText('No record')).toHaveLength(12);
     expect(screen.getByRole('table', { name: 'Automation runs' })).toBeTruthy();
-    expect(screen.getByText('Last 12 runs: 8 worked, 4 failed')).toBeTruthy();
+    expect(screen.getByText('All 12 runs: 8 worked, 4 failed')).toBeTruthy();
     expect(screen.queryByRole('slider')).toBeNull();
   });
 

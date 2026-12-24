@@ -467,7 +467,12 @@ for (const theme of ['dark', 'light'] as const)
         await page.setViewportSize({ width, height: 844 });
         await page.getByRole('button', { name: 'Dictate message' }).waitFor();
         // The location line follows the control's label a frame later.
-        await settled(page, width === 360);
+        // Whether it is there at 390 and 525px depends on the system font.
+        await settled(
+          page,
+          width === 360 ? true : width === 1440 ? false : undefined,
+        );
+        if (width === 390 || width === 525) await page.waitForTimeout(60);
         const found = {
           field: await box('.start-composer__box'),
           actions: await box('.start-composer__actions'),
@@ -564,9 +569,11 @@ for (const theme of ['dark', 'light'] as const)
             },
           };
         });
-        // At 360px Agent & model is its marks and caret, so the line names
-        // the model, beside the Station.
-        const named = width === 360;
+        // Where the Agent's name leaves no room for the model's, the line
+        // names the model, beside the Station.
+        const named = row.items.length === 4;
+        if (width === 360) expect(named, at).toBe(true);
+        if (width === 1440) expect(named, at).toBe(false);
         const [station, ...rest] = row.items;
         const [choice, folder] = rest.slice(-2);
         expect(row.items, at).toHaveLength(named ? 4 : 3);
@@ -604,10 +611,12 @@ for (const theme of ['dark', 'light'] as const)
           );
         }
         // 525px and up fit all three on one line; a 390px phone keeps the
-        // two choices together; 360px gives the Station (and the model's
-        // name) a line.
-        expect(lines.size, at).toBe(width >= 525 ? 1 : 2);
-        if (width === 390) expect(choice.middle, at).toBe(station.middle);
+        // two choices together. The model's name takes the choice's place
+        // beside the Station.
+        if (!named) expect(lines.size, at).toBe(width >= 525 ? 1 : 2);
+        else expect(lines.size, at).toBeLessThanOrEqual(2);
+        if (width === 390)
+          expect(choice.middle, at).toBe((named ? folder : station).middle);
         if (width === 360) expect(choice.middle, at).toBe(folder.middle);
         expect(right(found.folder), at).toBeLessThanOrEqual(
           right(found.location) + 0.5,

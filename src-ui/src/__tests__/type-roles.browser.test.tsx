@@ -597,7 +597,7 @@ for (const [width, viewport] of WIDTHS) {
     );
     try {
       await withEntryCss(page);
-      await page.getByText('Plan the next release').waitFor();
+      await page.getByText('Tidy the chat inbox').waitFor();
       await settle(page);
       add(width, await read(page, 'Home'));
       expect(errors).toEqual([]);

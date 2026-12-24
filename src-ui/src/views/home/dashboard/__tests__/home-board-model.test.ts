@@ -44,6 +44,7 @@ describe('the Projects', () => {
         { slug: 'app', name: 'App' },
         { slug: 'web', name: 'Web' },
       ],
+      known: true,
       lanes: all,
       tasks: [],
       canContinue: () => true,
@@ -73,6 +74,7 @@ describe('the Projects', () => {
   test('pass over work that cannot be gone on with', () => {
     const [web] = homeProjects({
       projects: [{ slug: 'web', name: 'Web' }],
+      known: true,
       lanes: all,
       tasks: [],
       canContinue: (item) => item.id !== 'asks',
@@ -81,9 +83,28 @@ describe('the Projects', () => {
     expect(web?.at).toBe(minutes(1));
   });
 
+  test('chats of a Project that is gone keep a row, once the Projects are known', () => {
+    const names = (known: boolean) =>
+      homeProjects({
+        projects: [],
+        known,
+        lanes: {
+          ...all,
+          idle: [work('kept', { projectSlug: 'gone' })],
+          needsYou: [],
+          running: [],
+        },
+        tasks: [],
+        canContinue: () => true,
+      }).map(({ name, last }) => [name, last?.id]);
+    expect(names(true)).toEqual([['No project', 'kept']]);
+    expect(names(false)).toEqual([]);
+  });
+
   test('have no row for chats without a Project when there are none', () => {
     const rows = homeProjects({
       projects: [],
+      known: true,
       lanes: { ...all, idle: [], needsYou: [], running: [] },
       tasks: [],
       canContinue: () => true,

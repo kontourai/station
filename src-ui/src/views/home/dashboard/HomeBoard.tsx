@@ -62,6 +62,7 @@ export function HomeBoard({
   const finished = finishedChats(lanes);
   const rows = homeProjects({
     projects,
+    known: !model.projectsPending && !model.projectsFailed,
     lanes,
     tasks: taskRows,
     canContinue: (item) => canContinue(item, workFacts?.get(item.id)),

@@ -8,6 +8,7 @@ import { ProjectIcon } from '../../../components/icons/ProjectIcon';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
 import {
   HeldReadNote,
+  SkeletonBlock,
   useRetainedReadFailure,
 } from '../../../components/state';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
@@ -91,6 +92,7 @@ export function HomeProjects({
   const tasksFailure = useRetainedReadFailure(tasks, { held: true });
   useKeepTrying(tasksFailure?.retryable === true, () => void tasks.refetch());
   useKeepTrying(turns.isError, () => void turns.refetch());
+  useKeepTrying(model.projectsFailed, model.retryProjects);
   return (
     <section
       className="home-board__projects"
@@ -100,7 +102,9 @@ export function HomeProjects({
         id="home-projects-heading"
         title="Your projects"
         notice={
-          tasksFailure ? (
+          model.projectsFailed ? (
+            <CardNotice text="Couldn't load projects" inRows />
+          ) : tasksFailure ? (
             tasks.data ? (
               <HeldReadNote since={tasks.dataUpdatedAt} failed />
             ) : (
@@ -133,12 +137,16 @@ export function HomeProjects({
             ))}
           </div>
         )}
-        {model.projects.length === 0 && (
+        {model.projects.length > 0 ? null : model.projectsPending ? (
+          <SkeletonBlock count={1} label="Loading your projects" />
+        ) : (
           <div className="home-board__calm">
-            No projects yet
-            <Button size="sm" onClick={onNewProject}>
-              New project
-            </Button>
+            {model.projectsFailed ? 'Projects not loaded' : 'No projects yet'}
+            {!model.projectsFailed && (
+              <Button size="sm" onClick={onNewProject}>
+                New project
+              </Button>
+            )}
           </div>
         )}
         <HomeRows rows={rows} all={(total) => `Show all ${total}`}>
@@ -190,9 +198,11 @@ export function HomeProjects({
                 >
                   <span className="home-projects__work">
                     <span>{row.last.title}</span>{' '}
-                    <span className="need-row__time">
-                      {relativeTime(row.last.updatedAt, now)}
-                    </span>
+                    {row.last.updatedAt > 0 && (
+                      <span className="need-row__time">
+                        {relativeTime(row.last.updatedAt, now)}
+                      </span>
+                    )}
                   </span>
                   <span className="home-projects__go">
                     Continue
@@ -201,7 +211,7 @@ export function HomeProjects({
                 </WorkEntry>
               ) : (
                 <span className="home-projects__none">
-                  {row.at > 0 ? 'Nothing to continue' : 'Nothing yet'}
+                  {row.at === undefined ? 'Nothing yet' : 'Nothing to continue'}
                 </span>
               )}
             </li>
