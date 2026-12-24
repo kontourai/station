@@ -1,0 +1,13 @@
+{
+  "revision": "740f6b8ef9645bdcf3791ee159fd2706c9c698b0",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Text search, not a full read: searched this page for Orbit routines, Private memory, brief out and keeps it off once. It cites docs/user/settings.md but does not repeat the graduation holds paragraph, so removing the Orbit and Private memory claims there leaves it accurate.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Text search, not a full read: searched this page for Orbit routines, Private memory, brief out and keeps it off once. It cites docs/user/settings.md but does not repeat the graduation holds paragraph, so removing the Orbit and Private memory claims there leaves it accurate.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Text search, not a full read: searched this page for Orbit routines, Private memory, brief out and keeps it off once. It cites docs/user/settings.md but does not repeat the graduation holds paragraph, so removing the Orbit and Private memory claims there leaves it accurate.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/user/settings.md","note":"Read the graduation holds paragraph: it now names Wi-Fi connections, Installation analytics, provider fallbacks and followed plugin updates, each checked against a settleRetiredPreviewChoice caller (lan-listener and provider-failover in retired-preview-choices.ts, installation-analytics in station-runtime.ts, plugin-updates in plugin-rollout.ts). Orbit and Private memory stay previews and have no settle.","inputs":["docs/user/settings.md"]}
+  ]
+}
