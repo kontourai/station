@@ -20,7 +20,7 @@ async function station(options: { writeFiles: boolean; index?: string }) {
   const home = temp('station-text-');
   const folder = join(temp('station-chosen-'), 'field');
   const storage = new FileStorageAdapter(home);
-  const useFolder = (storageDir: string) =>
+  const keepIn = (storageDir: string) =>
     putProject(storage, {
       id: `id-${home}`,
       slug: 'pier',
@@ -37,7 +37,7 @@ async function station(options: { writeFiles: boolean; index?: string }) {
         },
       ],
     });
-  await useFolder(folder);
+  await keepIn(folder);
   /** A Station that has just started, so its first search looks for lost text. */
   const start = () => {
     vi.stubEnv('STATION_HOME', home);
@@ -58,7 +58,7 @@ async function station(options: { writeFiles: boolean; index?: string }) {
     (await start().searchDocuments('pier', 'harbour', 5, 'field')).map(
       ({ text }) => text,
     );
-  return { folder, useFolder, start, found };
+  return { folder, keepIn, start, found };
 }
 
 test.each([
@@ -80,13 +80,13 @@ test.each([
 );
 
 test('text that is only in the index survives another folder in Settings', async () => {
-  const { folder, useFolder, start, found } = await station({
+  const { folder, keepIn, start, found } = await station({
     writeFiles: false,
   });
   await start().uploadDocument('pier', 'opening.md', TEXT, 'upload', 'field');
-  await useFolder(`${folder}-new`);
+  await keepIn(`${folder}-new`);
   await found();
-  await useFolder(folder);
+  await keepIn(folder);
   expect(await found()).toEqual([TEXT]);
 });
 
