@@ -135,10 +135,9 @@ Scout is your agent, and you offer it as **Ask me first**.
 
 1. Maya writes "@Scout, can you check the prices?" in the channel. **Her
    message is there at once, for everybody.** Only the agent waits.
-2. You see her whole question and **accept or
-   decline** it. If you accept, the request counts as yours and names Maya as
-   its author. If you decline, a short automatic reply says so, without using a
-   model.
+2. You see her whole question and **accept or decline** it. If you accept, the
+   request counts as yours and names Maya as its author. If you decline, a short
+   automatic reply says so, without using a model.
 3. The answer appears in the channel **once, for everybody**. What is worth
    keeping goes into the Project, with who asked and whose agent answered.
 4. If you like, you open Scout to Maya for a while, so that she can ask it
