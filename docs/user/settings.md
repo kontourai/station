@@ -103,10 +103,9 @@ prompts while keeping workspace confinement. It ends at its time limit or on
 restart, and you can revoke it anytime. Automations, other users, managed
 policy ceilings, enforce-mode guardian denials and hard security blocks still
 apply. A delegation grant can give children an additional checkout, network
-access or full host access. **Delegation** shows in Permissions once this
-Station has a grant, or with **Developer tools** on (**Settings → Advanced**),
-which is where you add the first one; one person who never delegates sees
-none of it.
+access or full host access. With no grant, Permissions shows one line about
+it with **Add a grant**, which opens the form. Once a grant exists, the full
+**Delegation** section and its status row show.
 
 A saved **Rules by agent** entry matches a tool by name. For a single shell
 command, review the command and its arguments in the approval request.

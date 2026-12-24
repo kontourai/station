@@ -2,13 +2,13 @@ import './DelegationGrantSettings.css';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { Empty, Field, Input, Select, Textarea } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { InfoTip } from '../../components/InfoTip';
+import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
-import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import {
   type GrantAccess,
   type GrantAuthority,
@@ -49,18 +49,19 @@ export function useDelegationStatus(canRead: boolean) {
 }
 
 /**
- * Whether Permissions shows Delegation at all (2026-12-24): once this
- * Station has a delegation grant, or with Developer tools on, which is how
- * the first grant is made. One person who never delegates sees none of it.
- * Reads the same cached grant list as {@link useDelegationStatus}.
+ * Whether this Station has a delegation grant, so the Safety status lists
+ * Delegation (2026-12-24). Grants give a Station's own child agents extra
+ * checkout, network or full host access, so they matter on one Station too;
+ * with none, Permissions offers one quiet line instead
+ * ({@link DelegationGrantSettings}). Reads the same cached grant list as
+ * {@link useDelegationStatus}.
  */
 export function useDelegationGrantsShown(canRead: boolean): boolean {
-  const { developerToolsEnabled } = useDeviceSettings();
   const authority = useGrantAuthority();
   const grants = useQuery(
     grantListQuery<GrantRow>('delegation', canRead ? authority : undefined),
   );
-  return developerToolsEnabled || (grants.data?.data.length ?? 0) > 0;
+  return (grants.data?.data.length ?? 0) > 0;
 }
 
 export function DelegationGrantSettings() {
@@ -73,8 +74,15 @@ export function DelegationGrantSettings() {
   ) : null;
 }
 
+/**
+ * Delegation grants in Permissions. With none, one quiet line offers Add a
+ * grant, which opens this section's add form; once a grant exists the full
+ * section shows (2026-12-24).
+ */
 function GrantControls({ authority }: { authority: GrantAuthority }) {
   const id = useId();
+  const [adding, setAdding] = useState(false);
+  const addForm = useRef<HTMLDetailsElement>(null);
   const [invalidPaths, setInvalidPaths] = useState(false);
   const [scope, setScope] = useState('project');
   const [expiry, setExpiry] = useState('parent-session');
@@ -86,6 +94,13 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
     ...list,
     refetchInterval: 10_000,
   });
+  // Add a grant on the quiet line opens the form and moves focus into it.
+  useEffect(() => {
+    const disclosure = addForm.current;
+    if (!adding || !disclosure) return;
+    disclosure.open = true;
+    disclosure.querySelector<HTMLElement>('select, input')?.focus();
+  }, [adding]);
   const save = useMutation({
     mutationFn: async (
       change:
@@ -123,6 +138,21 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
     onSuccess: () => client.invalidateQueries({ queryKey: list.queryKey }),
   });
 
+  // Nothing flashes in while the list loads: the line or the section follows.
+  if (grants.isPending) return null;
+  if (!adding && grants.data?.data.length === 0 && !grants.data.ignoredEntries)
+    return (
+      <PageRow
+        label="Delegation"
+        description="Give a delegated agent extra checkout, network or host access."
+        control={
+          <Button size="sm" onClick={() => setAdding(true)}>
+            Add a grant
+          </Button>
+        }
+      />
+    );
+
   return (
     <PageSection
       headingAs="h5"
@@ -138,7 +168,6 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
         </>
       }
     >
-      {grants.isPending && <SkeletonBlock />}
       {grants.isError && (
         <ErrorState
           title="Couldn't load delegation grants"
@@ -224,7 +253,7 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
         </section>
       ))}
       {grants.isSuccess && (
-        <details className="settings__subsection">
+        <details ref={addForm} className="settings__subsection">
           <summary>Add a grant</summary>
           <form
             onSubmit={(event) => {

@@ -2,16 +2,9 @@
 
 import type { ProjectMetadata } from '@kontourai/station-contracts/project';
 import * as ruleSupport from '@kontourai/station-contracts/tool-rule-support';
-import { getJson } from '@kontourai/station-sdk/client';
+import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Suspense } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ApprovalModeChip } from '../../../components/badges/ApprovalModeChip';
@@ -103,6 +96,10 @@ vi.mock('@kontourai/station-sdk/client', async (load) => {
   const actual = await load<typeof import('@kontourai/station-sdk/client')>();
   return {
     ...actual,
+    // A grant write; each test that adds one says what it answers.
+    authenticatedFetch: vi.fn(async () => {
+      throw new Error('No grant write expected.');
+    }),
     getJson: vi.fn(async (url: string, init?: object) =>
       String(url).endsWith('/config/delegation-grants')
         ? Response.json({ success: true, data: fixture.delegationGrants })
@@ -173,6 +170,9 @@ async function setup({ withComposer = false, readOnly = false } = {}) {
 beforeEach(() => {
   fixture.authority = undefined;
   fixture.delegationGrants = [];
+  vi.mocked(authenticatedFetch).mockImplementation(async () => {
+    throw new Error('No grant write expected.');
+  });
   deviceSettingsStore.importEnvelope({ version: 1, values: {} });
   fixture.codexPreview = false;
   fixture.chatLogRequests = undefined;
@@ -370,50 +370,85 @@ test.each([false, true])(
   },
 );
 
-// Delegation shows once this Station has a grant, or with Developer tools
-// on, which is how the first one is made (2026-12-24).
-test('one person with no delegation grant sees no Delegation row or section', async () => {
-  fixture.authority = {
-    apiBase: 'http://station.test',
-    authorityKey: 'operator',
-  };
-  await setup();
-  // The delegation list was read and answered with no grant.
-  await waitFor(() =>
-    expect(vi.mocked(getJson)).toHaveBeenCalledWith(
-      'http://station.test/config/delegation-grants',
-      expect.anything(),
-    ),
-  );
-  await act(async () => {});
-  expect(
-    screen.queryByRole('button', { name: 'More about Delegation' }),
-  ).toBeNull();
-  expect(screen.queryByRole('heading', { name: /Delegation/ })).toBeNull();
-});
+// Delegation grants give this Station's own child agents extra access, so
+// they matter on one Station too. With none, one quiet line offers Add a
+// grant; once one exists the full section shows (2026-12-24).
+const QUIET_LINE =
+  'Give a delegated agent extra checkout, network or host access.';
+const operator = {
+  apiBase: 'http://station.test',
+  authorityKey: 'operator',
+};
+const GRANT = {
+  id: 'grant-1',
+  scope: { kind: 'project' },
+  access: 'confined',
+  agents: ['writer'],
+  models: ['local'],
+  projects: ['demo'],
+  network: { mode: 'default' },
+  expiry: { kind: 'parent-session' },
+  extraGitWritePaths: {},
+  createdBy: 'operator',
+  createdAt: 1,
+  children: [],
+  ownWorktree: true,
+};
 
-test('a delegation grant makes the Delegation row and section appear', async () => {
-  fixture.authority = {
-    apiBase: 'http://station.test',
-    authorityKey: 'operator',
-  };
-  fixture.delegationGrants = [
-    {
-      id: 'grant-1',
-      scope: { kind: 'project' },
+test('with no delegation grant, one quiet line stands in for the section, and Add a grant makes the first one', async () => {
+  fixture.authority = operator;
+  vi.mocked(authenticatedFetch).mockImplementation(async (url, init) => {
+    expect(String(url)).toBe('http://station.test/config/delegation-grants');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toMatchObject({
       access: 'confined',
+      scope: { kind: 'project' },
       agents: ['writer'],
       models: ['local'],
       projects: ['demo'],
-      network: { mode: 'default' },
-      expiry: { kind: 'parent-session' },
-      extraGitWritePaths: {},
-      createdBy: 'operator',
-      createdAt: 1,
-      children: [],
-      ownWorktree: true,
-    },
-  ];
+    });
+    fixture.delegationGrants = [GRANT];
+    return Response.json({ success: true });
+  });
+  await setup();
+  expect(await screen.findByText(QUIET_LINE)).toBeTruthy();
+  // No section, no status row and no form until the person asks.
+  expect(screen.queryByRole('heading', { name: /Delegation/ })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'More about Delegation' }),
+  ).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Add a grant' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add a grant' }));
+
+  const form = await screen.findByRole('group', { name: 'Add a grant' });
+  expect(form.closest('details')?.open).toBe(true);
+  expect(form.contains(document.activeElement)).toBe(true);
+  expect(screen.queryByText(QUIET_LINE)).toBeNull();
+  for (const [label, value] of [
+    ['Agents', 'writer'],
+    ['Models', 'local'],
+    ['Projects', 'demo'],
+  ] as const)
+    fireEvent.change(within(form).getByLabelText(new RegExp(label)), {
+      target: { value },
+    });
+  fireEvent.click(within(form).getByRole('button', { name: 'Add grant' }));
+
+  expect(
+    await screen.findByRole('heading', { name: 'Confined coding · project' }),
+  ).toBeTruthy();
+  expect(vi.mocked(authenticatedFetch)).toHaveBeenCalledTimes(1);
+  expect(
+    await within(screen.getByLabelText('Safety status')).findByText(
+      '1 active grant',
+    ),
+  ).toBeTruthy();
+});
+
+test('a delegation grant shows the full Delegation section and status row', async () => {
+  fixture.authority = operator;
+  fixture.delegationGrants = [GRANT];
   await setup();
   expect(
     await within(screen.getByLabelText('Safety status')).findByText(
@@ -432,24 +467,18 @@ test('a delegation grant makes the Delegation row and section appear', async () 
   expect(
     await screen.findByRole('heading', { name: /Delegation/ }),
   ).toBeTruthy();
+  expect(screen.queryByText(QUIET_LINE)).toBeNull();
 });
 
-test('with Developer tools on and no grant, Delegation is offered so the first grant can be made', async () => {
-  fixture.authority = {
-    apiBase: 'http://station.test',
-    authorityKey: 'operator',
-  };
+test('Developer tools do not change it: with no grant the quiet line still stands in', async () => {
+  fixture.authority = operator;
   deviceSettingsStore.importEnvelope({
     version: 1,
     values: { developerToolsEnabled: true },
   });
   await setup();
-  expect(
-    await screen.findByText('Add a grant', { selector: 'summary' }),
-  ).toBeTruthy();
-  expect(
-    within(screen.getByLabelText('Safety status')).getByText('0 active grants'),
-  ).toBeTruthy();
+  expect(await screen.findByText(QUIET_LINE)).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: /Delegation/ })).toBeNull();
 });
 
 test('a Member with previews off sees no empty grant headings', async () => {

@@ -383,7 +383,7 @@ export function PermissionsSettings({
           {!readOnly && (
             <>
               <AutopilotGrantSettings />
-              {delegationShown && <DelegationGrantSettings />}
+              <DelegationGrantSettings />
             </>
           )}
         </PageSection>
