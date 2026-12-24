@@ -893,13 +893,14 @@ async function openDrawer() {
 
 const footer = () =>
   document.querySelector('.sidebar__footer--quiet') as HTMLElement;
+/** Customize and Settings are there from the first paint; the rest loads. */
 const account = () =>
-  within(footer()).getByRole('button', { name: /^Profile and settings:/ });
+  within(footer()).findByRole('button', { name: /^Profile and settings:/ });
 
 describe('the quiet sidebar footer', () => {
   test('places Customize and Settings before icon-only Updates and the account, with no build identity', async () => {
     renderSidebar();
-    await settingsRow();
+    const accountButton = await account();
     const names = within(footer())
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label'));
@@ -912,13 +913,13 @@ describe('the quiet sidebar footer', () => {
     const updates = within(footer()).getByRole('button', { name: 'Updates' });
     expect(updates.textContent).toBe('');
     expect(updates.classList.contains('updates-control--collapsed')).toBe(true);
-    expect(account().textContent).toBe('AL');
+    expect(accountButton.textContent).toBe('AL');
     expect(footer().textContent).not.toMatch(/v\d+\.\d+\.\d+/);
   });
 
   test('every footer control is a focusable button in the tab order', async () => {
     renderSidebar();
-    await settingsRow();
+    await account();
     const buttons = within(footer()).getAllByRole('button');
     for (const button of buttons) {
       expect(button.tagName).toBe('BUTTON');
@@ -933,8 +934,7 @@ describe('the quiet sidebar footer', () => {
   test('the account menu opens above its trigger, and its rows navigate and close the drawer', async () => {
     const { nav, dispose } = await openDrawer();
     try {
-      await within(nav).findByRole('button', { name: 'Settings' });
-      const trigger = account();
+      const trigger = await account();
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
       fireEvent.click(trigger);
       expect(trigger.getAttribute('aria-expanded')).toBe('true');
@@ -961,8 +961,7 @@ describe('the quiet sidebar footer', () => {
     const unsubscribe = subscribeHelpMenuRequests(helpRequests);
     const { nav, dispose } = await openDrawer();
     try {
-      await within(nav).findByRole('button', { name: 'Settings' });
-      fireEvent.click(account());
+      fireEvent.click(await account());
       fireEvent.click(
         await screen.findByRole('menuitem', { name: 'Ask Station for help' }),
       );
@@ -978,8 +977,7 @@ describe('the quiet sidebar footer', () => {
   test('on Settings the account menu names Settings as the current page, and the account is not pressed', async () => {
     state.pathname = '/settings';
     renderSidebar();
-    await settingsRow();
-    const trigger = account();
+    const trigger = await account();
     expect(trigger.className).not.toContain('sidebar__footer-action--active');
     fireEvent.click(trigger);
     expect(
@@ -1010,8 +1008,7 @@ describe('the quiet sidebar footer', () => {
         act(() => {
           window.dispatchEvent(new CustomEvent('toggle-sidebar'));
         });
-      await settingsRow();
-      const trigger = account();
+      const trigger = await account();
       trigger.focus();
       fireEvent.click(trigger);
       const menu = await screen.findByRole('menu', {

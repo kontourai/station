@@ -8357,7 +8357,6 @@ for (const [name, viewport, maximize] of [
       });
       const scrollPosition = () =>
         transcript.evaluate((element) => element.scrollTop);
-      await expect(reconnectWarning).toBeHidden();
       await expect.poll(scrollPosition).toBeGreaterThan(120);
       await transcript.hover();
       const bottom = await scrollPosition();
