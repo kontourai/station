@@ -1,0 +1,13 @@
+{
+  "revision": "61325101ed1f275d2bd0a13835363edff5ebaf3f",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Read the inventory section against the list and the ratchet: a new action row is registered with its strategy and evidence. EphemeralMessage.tsx is added as an exception because no committed 390px fixture renders it. The described process is unchanged.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Searched the page for action rows, notices and the inventory; it cites the list as a source but makes no claim about its entries. One entry was added for EphemeralMessage.tsx.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Searched the page for the action inventory; it cites the list as a source but makes no claim about its entries. One entry was added for EphemeralMessage.tsx.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Searched the page for action rows, notices and the inventory; no claim depends on which surfaces are listed. One entry was added for EphemeralMessage.tsx.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

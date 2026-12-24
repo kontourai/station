@@ -1537,6 +1537,9 @@ export function delegatedTaskReason(
   // turn's terminal (or a still-running turn) must not reuse the old code.
   const terminal = reversed.find((event) => {
     if (!isDelegationTerminalEvent(event)) return false;
+    // Closes a refused start; its cause is the error recorded just before.
+    if (event.method === 'session.exited' && event.reason === 'start-refused')
+      return false;
     if (session.lifecycleState !== 'failed') return true;
     if (event.method === 'turn.aborted') return false;
     return (
@@ -9103,6 +9106,12 @@ export async function matchFollowUpTargetBinding(
     (await orchestrationService.readPreparingContinuationPredecessor?.(
       conversationId,
       currentSessionId,
+      readAuthority,
+    )) ??
+    // A Session only reserved so far (a reset, a chat started again): with
+    // messages already waiting for it, this one waits behind them.
+    (await orchestrationService.readCurrentConversationSession?.(
+      conversationId,
       readAuthority,
     ));
   if (!currentDetail) return undefined;

@@ -79,6 +79,7 @@ import {
   type ProviderSessionStartInput,
   type ProviderTurnStartResult,
   SendTurnRefusedError,
+  settleUnlaunchedStart,
 } from '../adapter-shape.js';
 import { augmentedSpawnEnv, findCliBinaryAsync } from '../auth/cli-auth.js';
 import {
@@ -797,8 +798,16 @@ export class OpenCodeAdapter implements ProviderAdapterShape {
     this.keepPreflightLease(input.threadId, plan, lease, input.signal);
   }
 
-  async startSession(
+  startSession(input: ProviderSessionStartInput): Promise<ProviderSession> {
+    // Over ACP, the ACP adapter says for itself what its failure left behind.
+    return settleUnlaunchedStart((launching) =>
+      this.startOnTransport(input, launching),
+    );
+  }
+
+  private async startOnTransport(
     input: ProviderSessionStartInput,
+    launching: () => void,
   ): Promise<ProviderSession> {
     assertAcpStartConfinement(input);
     if (
@@ -852,6 +861,7 @@ export class OpenCodeAdapter implements ProviderAdapterShape {
         throw error;
       }
     }
+    launching();
     const lease =
       plan && mcp
         ? await this.startLease(input.threadId, plan, mcp)

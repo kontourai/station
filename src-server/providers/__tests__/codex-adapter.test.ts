@@ -1629,6 +1629,65 @@ describe('CodexAdapter', () => {
     ).resolves.toEqual({ kind: 'unavailable', reason: 'provider-error' });
   });
 
+  describe('a start that fails with nothing left running is settled', () => {
+    const input = {
+      provider: 'codex' as const,
+      threadId: 'failed-start',
+      cwd: '/tmp/project',
+      modelId: 'gpt-5-codex',
+    };
+    const settledStart = {
+      name: 'SessionStartRefusedError',
+      code: 'provider_session_start_failed',
+    };
+
+    test('before any process exists', async () => {
+      const adapter = new CodexAdapter({
+        processFactory: () => {
+          throw new Error('spawn codex ENOENT');
+        },
+      });
+      await expect(adapter.startSession(input)).rejects.toMatchObject({
+        ...settledStart,
+        message: expect.stringContaining('spawn codex ENOENT'),
+      });
+    });
+
+    test('once the process it started is confirmed gone', async () => {
+      const process = new FakeCodexProcess();
+      const adapter = new CodexAdapter({ processFactory: () => process });
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      const start = adapter.startSession(input);
+      const failure = expect(start).rejects.toMatchObject({
+        ...settledStart,
+        message: expect.stringContaining('not logged in'),
+      });
+      await flushIo();
+      process.stdout.write(
+        `${JSON.stringify({ id: '1', error: { code: -32000, message: 'not logged in' } })}\n`,
+      );
+      await failure;
+      expect(process.killed).toBe(true);
+      // No session was announced, so none ends.
+      expect(await nextEventOrNull(iterator)).toBeNull();
+      await expect(adapter.hasSession(input.threadId)).resolves.toBe(false);
+    });
+
+    test('but not while the process may still be running', async () => {
+      const process = new DeferredExitCodexProcess();
+      const adapter = new CodexAdapter({ processFactory: () => process });
+      const start = adapter.startSession(input).catch((error) => error);
+      await flushIo();
+      process.stdout.write(
+        `${JSON.stringify({ id: '1', error: { code: -32000, message: 'not logged in' } })}\n`,
+      );
+      const failure = await start;
+      expect(failure).toBeInstanceOf(AggregateError);
+      expect(failure.name).not.toBe('SessionStartRefusedError');
+      process.confirmExit();
+    });
+  });
+
   test('rejects a duplicate session before creating a second process', async () => {
     processHandle = new FakeCodexProcess();
     const processFactory = vi.fn(() => processHandle!);
@@ -5137,6 +5196,14 @@ describe('CodexAdapter', () => {
       kind: 'permission_denied',
       retryable: false,
     });
+    // Announced and ended around the cause, never a cause alone.
+    expect(events.map((event) => [event.method, event.reason ?? null])).toEqual(
+      [
+        ['session.started', null],
+        ['runtime.error', null],
+        ['session.exited', 'start-refused'],
+      ],
+    );
     const snapshot = snapshotFor({
       target: {
         apiBase: 'http://current.invalid',
@@ -7433,7 +7500,11 @@ describe('CodexAdapter', () => {
             cwd: '/tmp/project',
             modelId: 'gpt-5-codex',
           }),
-        ).rejects.toBeInstanceOf(CredentialProfileEnvironmentError);
+        ).rejects.toMatchObject({
+          // Nothing was launched, so the start is settled.
+          name: 'SessionStartRefusedError',
+          cause: expect.any(CredentialProfileEnvironmentError),
+        });
         await expect(
           adapter.readQuotaSnapshot({ connectionId: 'codex' }),
         ).rejects.toBeInstanceOf(CredentialProfileEnvironmentError);

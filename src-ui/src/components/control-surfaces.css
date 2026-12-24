@@ -2798,14 +2798,19 @@ div.chat-input
   display: none;
 }
 
+/* Rows above the draft take the bar's first line. The send-failure line is
+   one only while it shows, in a dock too short for the notice in the chat;
+   counting its hidden copy made the bar jump on every failed send. */
 .chat-input[data-phone-compact]
   .chat-input__capsule:has(
     .composer-attachments,
     .chat-input__attachment-error,
     .chat-input__attachment-notice,
-    .chat-input__send-failure,
     .composer-mentions
-  ) {
+  ),
+.chat-dock__body[data-composer-priority]
+  .chat-input[data-phone-compact]
+  .chat-input__capsule:has(.chat-input__send-failure) {
   grid-template-columns: auto minmax(0, 1fr);
   row-gap: var(--k-space-1);
 }
@@ -2815,9 +2820,12 @@ div.chat-input
     .composer-attachments,
     .chat-input__attachment-error,
     .chat-input__attachment-notice,
-    .chat-input__send-failure,
     .composer-mentions
   )
+  > .chat-input__textarea-wrapper,
+.chat-dock__body[data-composer-priority]
+  .chat-input[data-phone-compact]
+  .chat-input__capsule:has(.chat-input__send-failure)
   > .chat-input__textarea-wrapper {
   grid-column: 1 / -1;
   order: -1;
@@ -2828,9 +2836,12 @@ div.chat-input
     .composer-attachments,
     .chat-input__attachment-error,
     .chat-input__attachment-notice,
-    .chat-input__send-failure,
     .composer-mentions
   )
+  > .chat-controls-row,
+.chat-dock__body[data-composer-priority]
+  .chat-input[data-phone-compact]
+  .chat-input__capsule:has(.chat-input__send-failure)
   > .chat-controls-row {
   justify-content: flex-end;
 }
@@ -2863,7 +2874,8 @@ div.chat-input
 .chat-dock__body[data-composer-priority]
   .chat-input[data-phone-compact]
   .chat-input__textarea-wrapper
-  > .chat-input__send-failure
+  > .composer-attachments
+  ~ .chat-input__send-failure
   ~ textarea {
   padding-block: var(--k-space-2);
 }

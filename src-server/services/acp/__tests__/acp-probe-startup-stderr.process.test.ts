@@ -1,9 +1,13 @@
 import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
-import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
+import {
+  ENGINE_SIGN_IN_REQUIRED_CODE,
+  PROVIDER_SESSION_START_FAILED_CODE,
+} from '@kontourai/station-contracts/provider';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { SessionStartRefusedError } from '../../../providers/adapter-shape.js';
 import { AcpAdapter } from '../../../providers/adapters/acp-adapter.js';
 import { BUILTIN_ACP_ENGINES } from '../../../providers/llm/builtin-acp-engines.js';
 import {
@@ -198,7 +202,11 @@ describe('an engine that stops during startup', () => {
       expect((failure as Error).message).toBe(
         'Kiro CLI stopped before it finished starting. It said: fatal: config file is invalid',
       );
-      expect((failure as { code?: unknown }).code).toBeUndefined();
+      // Its whole process tree is gone, so the chat may simply start it again.
+      expect(failure).toBeInstanceOf(SessionStartRefusedError);
+      expect((failure as { code?: unknown }).code).toBe(
+        PROVIDER_SESSION_START_FAILED_CODE,
+      );
     } finally {
       await adapter.stopAll();
     }

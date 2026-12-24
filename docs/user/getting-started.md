@@ -1052,7 +1052,8 @@ On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
 
 Open **Details** to see what's running, the chat's lineage, usage with children,
-and linked changes. **Checks** shows GitHub pull requests and GitLab merge
+and linked changes. For a chat another chat started, **Lineage** links to the
+one that started it. **Checks** shows GitHub pull requests and GitLab merge
 requests with their reported CI status. Open a title to visit the change.
 Empty Checks and Lineage sections stay out of the way. **Customize** lets
 you hide or reorder these sections on this device. Drag a section by its grip, tap the grip and choose a

@@ -81,6 +81,7 @@ import {
   type SteerTurnResult,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  DELEGATION_PROVENANCE_METADATA_KEY,
   type ProviderSession,
   SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
   SESSION_AGENT_DISPLAY_NAME_METADATA_KEY,
@@ -450,6 +451,8 @@ import {
   bindRoomWithContentionRetry,
   initializeProjectTaskRoomSourceSeals,
   isSharedTaskRoomSession,
+  type ProjectTaskRoomExecutionBind,
+  readProjectTaskRoomSourceSeal,
 } from './project-task-room-source-seal.js';
 import {
   createProjectTaskRoomWorkingState,
@@ -4488,12 +4491,23 @@ export class EventStore extends SessionListingReader {
       : undefined;
   }
 
-  async bindProjectTaskRoomExecution(input: {
+  async bindProjectTaskRoomExecution(
+    input: ProjectTaskRoomExecutionBind,
+  ): Promise<{ kind: 'bound' | 'conflict' | 'unavailable' }> {
+    return bindRoomWithContentionRetry(this.db, SQLITE_BUSY_TIMEOUT_MS, input);
+  }
+
+  /** The Session belongs to a shared Task room, which binds it per turn. */
+  isSharedTaskRoomSession(sessionId: string): boolean {
+    return isSharedTaskRoomSession(this.db, sessionId);
+  }
+
+  /** The Task's room is closed for its move to another Station. */
+  isProjectTaskRoomSealed(scope: {
     projectId: string;
     taskId: string;
-    sessionId: string;
-  }): Promise<{ kind: 'bound' | 'conflict' | 'unavailable' }> {
-    return bindRoomWithContentionRetry(this.db, SQLITE_BUSY_TIMEOUT_MS, input);
+  }): boolean {
+    return Boolean(readProjectTaskRoomSourceSeal(this.db, scope));
   }
 
   async bindSharedTaskRoomTurn(
@@ -10233,6 +10247,50 @@ export class EventStore extends SessionListingReader {
     );
   }
 
+  /**
+   * The conversation that asked for each of these Sessions, from the first
+   * start whose delegation Station derived or attested. A later start in place
+   * carries no such record.
+   */
+  askingConversations(threadIds: readonly string[]): Map<string, string> {
+    const asked = new Map<string, string>();
+    if (threadIds.length === 0) return asked;
+    const rows = this.cachedStatement(
+      `SELECT started.thread_id AS thread_id,
+              COALESCE(
+                json_extract(started.payload, '$.metadata.delegation.parentConversationId'),
+                json_extract(started.payload, '$.metadata.parentConversationId')
+              ) AS asked
+         FROM orchestration_events started
+         WHERE started.thread_id IN (SELECT value FROM json_each(?))
+           AND started.method = 'session.started'
+           AND CASE WHEN json_valid(started.payload) THEN
+                 json_extract(started.payload, '$.metadata.${DELEGATION_PROVENANCE_METADATA_KEY}')
+               END IN ('caller-derived', 'runtime-attested')
+         ORDER BY started.thread_id, started.sequence ASC`,
+    ).all(JSON.stringify(threadIds));
+    for (const row of rows) {
+      const threadId = String(row.thread_id);
+      if (typeof row.asked === 'string' && row.asked && !asked.has(threadId))
+        asked.set(threadId, row.asked);
+    }
+    return asked;
+  }
+
+  /** Which of these IDs name a conversation or Session of this Station. */
+  namedChats(ids: readonly string[]): Set<string> {
+    if (ids.length === 0) return new Set();
+    const rows = this.cachedStatement(
+      `SELECT named.value AS id FROM json_each(?) named
+         WHERE EXISTS (SELECT 1 FROM provider_session_state
+                       WHERE thread_id = named.value)
+            OR EXISTS (SELECT 1 FROM orchestration_conversation_sessions
+                       WHERE conversation_id = named.value
+                          OR session_id = named.value)`,
+    ).all(JSON.stringify(ids));
+    return new Set(rows.map((row) => String(row.id)));
+  }
+
   firstEventByMethod(
     threadId: string,
     method: string,
@@ -14638,6 +14696,82 @@ export class EventStore extends SessionListingReader {
       reserved.lineage.sessionId,
     );
     return reserved;
+  }
+
+  /**
+   * Gives up the place a reserved Session holds in its conversation, for a
+   * Session whose start failed before it existed. What was reserved for it (a
+   * reset, a handoff) moves to `replacementSessionId`, as if that start had
+   * not been tried. With nothing to move, the reservation is removed and the
+   * conversation's current Session is its predecessor again.
+   */
+  releaseUnstartedReservation(
+    sessionId: string,
+    replacementSessionId: string,
+  ): 'moved' | 'removed' | 'kept' {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const reservation = this.db
+        .prepare(
+          `SELECT conversation_id FROM orchestration_conversation_sessions
+            WHERE session_id = ? AND predecessor_session_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM provider_session_state WHERE thread_id = ?)
+              AND NOT EXISTS (SELECT 1 FROM orchestration_conversation_sessions
+                               WHERE predecessor_session_id = ?)`,
+        )
+        .get(sessionId, sessionId, sessionId) as
+        | { conversation_id: string }
+        | undefined;
+      if (!reservation) {
+        this.db.exec('ROLLBACK');
+        return 'kept';
+      }
+      const moved =
+        Number(
+          (
+            this.db
+              .prepare(
+                `UPDATE orchestration_conversation_context_boundaries
+                  SET successor_session_id = ?, status = 'reserved',
+                      claimed_at = NULL, start_command_id = NULL
+                WHERE successor_session_id = ? AND status != 'consumed'`,
+              )
+              .run(replacementSessionId, sessionId) as {
+              changes: number | bigint;
+            }
+          ).changes,
+        ) +
+        Number(
+          (
+            this.db
+              .prepare(
+                'UPDATE orchestration_conversation_handoffs SET session_id = ? WHERE session_id = ?',
+              )
+              .run(replacementSessionId, sessionId) as {
+              changes: number | bigint;
+            }
+          ).changes,
+        );
+      this.db
+        .prepare(
+          moved
+            ? 'UPDATE orchestration_conversation_sessions SET session_id = ? WHERE session_id = ?'
+            : 'DELETE FROM orchestration_conversation_sessions WHERE ? != session_id AND session_id = ?',
+        )
+        .run(replacementSessionId, sessionId);
+      if (moved)
+        this.db
+          .prepare(
+            'UPDATE orchestration_conversation_start_context SET session_id = ? WHERE session_id = ?',
+          )
+          .run(replacementSessionId, sessionId);
+      this.db.exec('COMMIT');
+      this.notifyLineageChanged(reservation.conversation_id, sessionId);
+      return moved ? 'moved' : 'removed';
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   isCoordinatorToolsRestart(sessionId: string): boolean {

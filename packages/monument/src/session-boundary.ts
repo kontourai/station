@@ -332,7 +332,12 @@ export interface SessionTurnBoundaryAuthority<C extends BoundaryCapture, T, E> {
     threadId: string,
     now: string,
   ):
-    | { kind: 'owner'; release(): SessionTurnBoundaryTransition }
+    | {
+        kind: 'owner';
+        /** This claim's own row, for a check that must not count it. */
+        boundaryId: string;
+        release(): SessionTurnBoundaryTransition;
+      }
     | { kind: 'active-turn' }
     | { kind: 'busy' }
     | { kind: 'unavailable' };
@@ -354,6 +359,14 @@ export interface SessionTurnBoundaryAuthority<C extends BoundaryCapture, T, E> {
   ):
     | { kind: 'available'; records: SessionTurnBoundaryRecord[] }
     | { kind: 'unavailable' };
+  /**
+   * Whether a start of this Session is over and left `indeterminate`: it
+   * failed and what it launched may still be running. False while a start is
+   * under way. Read-only, and true whichever process left it.
+   */
+  heldSessionStart?(
+    threadId: string,
+  ): { kind: 'available'; held: boolean } | { kind: 'unavailable' };
   readInputlessTurnDisposition(threadId: string): InputlessTurnDisposition;
   retryPendingTransitions(): void;
   readInvocationTerminal(
@@ -1070,6 +1083,7 @@ export function createSessionTurnBoundaryAuthority<
       let released = false;
       return {
         kind: 'owner',
+        boundaryId,
         release() {
           if (released) return { kind: 'applied' };
           const result = options.coordinator.remove({
@@ -1088,6 +1102,23 @@ export function createSessionTurnBoundaryAuthority<
         return {
           kind: 'available',
           active: options.coordinator.hasPossibleEffect(threadId),
+        };
+      } catch {
+        return { kind: 'unavailable' };
+      }
+    },
+    heldSessionStart(threadId) {
+      try {
+        return {
+          kind: 'available',
+          held: options.coordinator
+            .active()
+            .some(
+              (record) =>
+                record.threadId === threadId &&
+                record.state === 'indeterminate' &&
+                record.boundaryId.startsWith('session-start-boundary:'),
+            ),
         };
       } catch {
         return { kind: 'unavailable' };

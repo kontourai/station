@@ -1179,7 +1179,9 @@ just above that control, so both targets stay whole and the way back stays
 offered, and it settles once that control has scrolled clear. Only when rising
 would cover another control, or take it more than two of its own heights up,
 does it step aside instead. A row-wide control that loses only a corner of its
-target keeps it. A phone's status,
+target keeps it. When the last row is a send that failed, the same control reads
+**Not sent** with a warning icon, however near the end is; pressing it brings
+that notice into view, and a reader who is away is not moved. A phone's status,
 which has no surface at the end, takes
 one while the reader is away and it floats over messages.
 The reader’s position stays in place,
@@ -1707,11 +1709,22 @@ names nothing:
 | Nothing waits to send (`retry-settled`) | The queued-retry notice | "Send wasn't confirmed — queued to retry automatically" |
 | Dismissal (`dismissed`) | A failure to read and act on, or text kept nowhere else | Send failures, a full-access refusal, a dropped queued message with its text, background task results, Station's session-posture warnings, an MCP sign-in link |
 
+A send that failed (`sendFailure`) is a warning card: the caution tint, a
+warning icon and one filled action. It comes into view whole for a reader at the
+end, and the composer keeps its place and its size. When an engine fails to
+start, the card names the engine and the cause, and says the message is still in
+the box. **Retry** sends the same message again when nothing of that start is
+left. **Start again**
+([Start a blocked chat again](../reference/session-api.md#start-a-blocked-chat-again))
+moves a blocked chat to a new Session from its history and sends the message.
+A card offers one of them, never both.
+
 The chat store removes `turn-idle` and `turn-started` notices on the update
 that ends their condition. A send the person makes removes `next-send`
 notices; an outbox replay is not their send and removes none. Every slash
 command's output is `next-send`. A send failure stays readable after a later
-send, without its Retry (#4400).
+send, without its Retry (#4400). One whose card says the text is still in the
+box ends with the next send instead.
 
 Kiro's v2 engine reports a compaction twice on `_kiro.dev/compaction/status`:
 `status: {type: "started"}`, then `{type: "completed"}` with the engine's

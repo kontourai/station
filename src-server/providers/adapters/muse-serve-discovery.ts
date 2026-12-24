@@ -37,7 +37,7 @@ import {
 export interface MuseDiscoveryDeps {
   /** Spawns one sandboxed `muse serve` host (the posture never matters here). */
   spawnHost: () => MuseServeSpawnResult;
-  terminateHost: (spawned: MuseServeSpawnResult) => Promise<void>;
+  terminateHost: (spawned: MuseServeSpawnResult) => Promise<unknown>;
   /** Bound on the whole read, handshake included. */
   timeoutMs: number;
   /** Judges the host's schema as a session would; absent: verified only. */

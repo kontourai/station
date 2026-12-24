@@ -9,6 +9,7 @@ import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/mode
 import {
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   type InterruptTurnResult,
+  SESSION_START_HELD_CODE,
   TURN_START_BUSY_CODE,
   TURN_START_HELD_CODE,
   TURN_START_HELD_UNTIL_RESTART_CODE,
@@ -19,6 +20,7 @@ import {
   errorCodeOf,
   isSteerConflictCode,
   MODEL_NOT_ADVERTISED_CODE,
+  PROVIDER_SESSION_START_FAILED_CODE,
 } from '@kontourai/station-contracts/provider';
 import {
   type ChatHttpError,
@@ -61,6 +63,7 @@ import {
   activeChatsStore,
   type ChatUIState,
 } from '../contexts/active-chats-store';
+import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useManagedApprovalCeiling } from '../contexts/ManagedPolicyContext';
 import { useNavigationOptional } from '../contexts/NavigationContext';
@@ -95,6 +98,7 @@ import {
   type ChatErrorTranslation,
   chatErrorHintFor,
   SESSION_START_INDETERMINATE_CODE,
+  translateChatError,
 } from '../utils/chatErrorTranslation';
 import { liveTurnTarget } from '../utils/conversation-activity';
 import { userFacingErrorMessage } from '../utils/errorText';
@@ -462,6 +466,8 @@ export function useSendMessage(
         onDurable?: () => void;
         /** Retire recovery actions whose originating submission was superseded. */
         claimRetry?: () => boolean;
+        /** Start again: continue the chat past an engine start that is held. */
+        startAgain?: true;
         skipPersonalApprovalDefault?: boolean;
         /**
          * State-bound capability supplied only by OutboundDispatchModule. A
@@ -488,6 +494,12 @@ export function useSendMessage(
       if (isReplayThread(sessionId))
         throw new Error('Replay conversations are read-only.');
       let queueBusyFollowUp = false;
+      // A resend from this message's refusal: once it is held for sending,
+      // the draft the refusal put back must not outlive a reload beside it.
+      const releaseRestoredDraft = () => {
+        if (chatDraftsStore.get(sessionId).trim() === content.trim())
+          chatDraftsStore.clear(sessionId);
+      };
       const updateChat = (key: string, updates: Partial<ChatUIState>) => {
         if (!queueBusyFollowUp || key !== sessionId) {
           updateChatState(key, updates);
@@ -1478,6 +1490,7 @@ export function useSendMessage(
             : currentState?.attachmentStages,
           ambientContext,
           clientTurnId: resolvedTurnId,
+          ...(options?.startAgain ? { startAgain: true as const } : {}),
           ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
           // The outbox admits this restricted row only after the person chose Retry.
           automaticBackground: Boolean(
@@ -1979,6 +1992,7 @@ export function useSendMessage(
                               queueOnBusy: options?.queueOnBusy,
                               onAdmission,
                               claimRetry: options?.claimRetry,
+                              onDurable: releaseRestoredDraft,
                               skipPersonalApprovalDefault: true,
                               ...(preserveComposer
                                 ? { preserveComposer: true }
@@ -2284,7 +2298,30 @@ export function useSendMessage(
         // the two raw-error surfaces produced it.
         const translated =
           foreground?.translation ??
-          describeStationFailure(err, connection, resolvedTurnId);
+          (err.code === SESSION_START_HELD_CODE ||
+          err.code === PROVIDER_SESSION_START_FAILED_CODE
+            ? {
+                ...describeStationFailure(err, connection, resolvedTurnId),
+                ...translateChatError({
+                  code: err.code,
+                  message: err.message,
+                  // Blank in a chat rebuilt from its unsent messages.
+                  agentName:
+                    latestState?.agentName ||
+                    queryClient
+                      .getQueryData<ObservedAgentCatalog>(
+                        connection
+                          ? [
+                              'agents',
+                              apiBase,
+                              connection.requestScope.authorityKey,
+                            ]
+                          : ['agents'],
+                      )
+                      ?.agents?.find((agent) => agent.slug === agentSlug)?.name,
+                }),
+              }
+            : describeStationFailure(err, connection, resolvedTurnId));
         const terminalSession = foregroundIndeterminate
           ? false
           : (translated as ChatErrorTranslation).terminalSession;
@@ -2292,12 +2329,15 @@ export function useSendMessage(
         // was sent and nothing failed (that turn may still be running). The
         // chat is not marked failed, and there is no blind Retry; the notice
         // says what clears it, and the text is back in the composer.
+        const startHeld =
+          !foregroundIndeterminate && err.code === SESSION_START_HELD_CODE;
         const turnStartBlocked =
-          !foregroundIndeterminate &&
-          (err.code === TURN_START_HELD_CODE ||
-            err.code === TURN_START_HELD_UNTIL_RESTART_CODE ||
-            err.code === TURN_START_BUSY_CODE ||
-            err.code === CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE);
+          startHeld ||
+          (!foregroundIndeterminate &&
+            (err.code === TURN_START_HELD_CODE ||
+              err.code === TURN_START_HELD_UNTIL_RESTART_CODE ||
+              err.code === TURN_START_BUSY_CODE ||
+              err.code === CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE));
         const dispatchClaim = options?.dispatch;
         if (dispatchClaim && !providerAmbiguityRefused) {
           // Once the foreground call has begun, neither an abort, a network
@@ -2375,9 +2415,20 @@ export function useSendMessage(
           ),
         );
         if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
+        // Said only when the rollback put the draft back: a user who typed
+        // during the send keeps what they typed instead.
+        const textIsInBox =
+          (err.code === SESSION_START_INDETERMINATE_CODE ||
+            err.code === PROVIDER_SESSION_START_FAILED_CODE ||
+            turnStartBlocked) &&
+          'input' in rollbackComposer;
         const failureMessage = {
           role: 'system' as const,
-          endsWhen: 'dismissed' as const,
+          // With the text back in the box the card holds nothing of its own,
+          // and once the person sends again it is no longer true.
+          endsWhen: textIsInBox
+            ? ('next-send' as const)
+            : ('dismissed' as const),
           sendFailure: true,
           ...(!foregroundIndeterminate &&
           !terminalSession &&
@@ -2410,12 +2461,8 @@ export function useSendMessage(
           content: `**${translated.title}**\n\n${translated.body}${
             failureHint ? `\n\n${failureHint}` : ''
           }${
-            // Said only when the rollback put the draft back: a user who
-            // typed during the send keeps what they typed instead.
-            (
-              err.code === SESSION_START_INDETERMINATE_CODE || turnStartBlocked
-            ) && 'input' in rollbackComposer
-              ? ' Your message is back in the composer.'
+            textIsInBox
+              ? ' It’s still in the box below.'
               : // An outbox send: its row was kept above (`indeterminate`)
                 // and the composer was not touched, so the message waits in
                 // the pending list.
@@ -2440,35 +2487,29 @@ export function useSendMessage(
                   handler: () =>
                     removeRefusedAttachments(apiBase, sessionId, requestScope),
                 }
-              : terminalSession ||
-                  foregroundIndeterminate ||
-                  turnStartBlocked ||
-                  dispatchClaim ||
-                  err.code === SESSION_START_INDETERMINATE_CODE ||
-                  // #3290: refused again until the configuration or mode
-                  // changes; the hint names that step.
-                  err.code === ACP_APPROVAL_GOVERNANCE_REFUSED_CODE ||
-                  // The chips changed under the user; a blind resend would run
-                  // on the new engine without them having looked.
-                  err.code === EXECUTION_ENGINE_CHANGED_CODE ||
-                  // The account is not the one signed in to: a blind resend
-                  // would run on whichever it is now.
-                  err.code === EXECUTION_CREDENTIAL_CHANGED_CODE ||
-                  // Refused for the same model every time; the user has to
-                  // choose another, so a blind Retry only repeats the refusal.
-                  err.code === MODEL_NOT_ADVERTISED_CODE ||
-                  providerAmbiguityRefused
-                ? undefined
-                : {
-                    label: 'Retry',
+              : startHeld && !dispatchClaim
+                ? {
+                    label: 'Start again',
+                    note: 'Continues from this chat’s history',
                     handler: () => {
                       if (options?.claimRetry && !options.claimRetry()) return;
+                      const now = activeChatsStore.getSnapshot()[sessionId];
+                      // The draft the rollback restored is this message:
+                      // sending it empties the composer as a send would.
+                      if (!preserveComposer && now?.input === content)
+                        updateChat(sessionId, { input: '' });
                       return observeSendAdmission(
                         (onAdmission) =>
+                          // The same key: Station sends this message once,
+                          // however often this is pressed.
                           sendMessage(
                             sessionId,
                             agentSlug,
-                            latestState?.conversationId ?? conversationId,
+                            // A chat that never began has nothing on Station to
+                            // continue: its message begins another.
+                            now?.conversationId ??
+                              conversationId ??
+                              `${agentSlug}:${Date.now()}`,
                             content,
                             attachments,
                             ambientContext,
@@ -2478,12 +2519,63 @@ export function useSendMessage(
                               queueOnBusy: options?.queueOnBusy,
                               onAdmission,
                               claimRetry: options?.claimRetry,
+                              onDurable: releaseRestoredDraft,
+                              startAgain: true,
+                              ...(preserveComposer
+                                ? { preserveComposer: true }
+                                : {}),
                             },
                           ),
                         options?.onAdmission,
                       );
                     },
-                  },
+                  }
+                : terminalSession ||
+                    foregroundIndeterminate ||
+                    turnStartBlocked ||
+                    dispatchClaim ||
+                    err.code === SESSION_START_INDETERMINATE_CODE ||
+                    // #3290: refused again until the configuration or mode
+                    // changes; the hint names that step.
+                    err.code === ACP_APPROVAL_GOVERNANCE_REFUSED_CODE ||
+                    // The chips changed under the user; a blind resend would run
+                    // on the new engine without them having looked.
+                    err.code === EXECUTION_ENGINE_CHANGED_CODE ||
+                    // The account is not the one signed in to: a blind resend
+                    // would run on whichever it is now.
+                    err.code === EXECUTION_CREDENTIAL_CHANGED_CODE ||
+                    // Refused for the same model every time; the user has to
+                    // choose another, so a blind Retry only repeats the refusal.
+                    err.code === MODEL_NOT_ADVERTISED_CODE ||
+                    providerAmbiguityRefused
+                  ? undefined
+                  : {
+                      label: 'Retry',
+                      handler: () => {
+                        if (options?.claimRetry && !options.claimRetry())
+                          return;
+                        return observeSendAdmission(
+                          (onAdmission) =>
+                            sendMessage(
+                              sessionId,
+                              agentSlug,
+                              latestState?.conversationId ?? conversationId,
+                              content,
+                              attachments,
+                              ambientContext,
+                              resolvedTurnId,
+                              {
+                                connection,
+                                queueOnBusy: options?.queueOnBusy,
+                                onAdmission,
+                                claimRetry: options?.claimRetry,
+                                onDurable: releaseRestoredDraft,
+                              },
+                            ),
+                          options?.onAdmission,
+                        );
+                      },
+                    },
         };
 
         if (failureMessage.deliveryNotice) {

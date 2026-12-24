@@ -37,6 +37,7 @@ import {
 import { validateInputRequestContent } from '@kontourai/station-shared/input-request';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { museInitialize } from '../../provider-handshakes.js';
+import { confirmedTreeGone } from '../../services/infra/process-utils.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { isRecord } from '../../utils/is-record.js';
 import type { Logger } from '../../utils/logger.js';
@@ -340,7 +341,7 @@ export interface MuseServeSessionDeps {
    * its start attached is gone and is not sent again.
    */
   onSessionMcpLost?: () => void;
-  terminateHost: (spawned: MuseServeSpawnResult) => Promise<void>;
+  terminateHost: (spawned: MuseServeSpawnResult) => Promise<unknown>;
   /**
    * Judges a host's reported schema (`muse-serve-schema.ts`). Absent: only a
    * verified fingerprint is accepted.
@@ -827,6 +828,9 @@ export class MuseServeSession {
    * host without a sandbox refuses a posture that relies on one
    * ({@link MuseSandboxUnavailableError}) before any session is started.
    */
+  /** The newest host process this session launched. */
+  private launchedHost?: MuseServeSpawnResult;
+
   async start(input: MuseServeStartInput): Promise<MuseServeStarted> {
     this.workspaceCwd = input.cwd;
     this.sessionMcpRequest = input.sessionMcp;
@@ -1615,6 +1619,7 @@ export class MuseServeSession {
         `could not start muse serve: ${errorMessage(error)}`,
       );
     }
+    this.launchedHost = spawned;
     const epoch = ++this.hostEpoch;
     const host: ServeHost = {
       spawned,
@@ -1854,6 +1859,22 @@ export class MuseServeSession {
    * Close the transport and ask its owner to terminate the host. A Stop
    * retains unconfirmed custody; leader exit alone cannot settle that stop.
    */
+  /**
+   * After a failed start: whether the host it launched is known to be gone
+   * with everything the host started. A host that exited by itself says
+   * nothing about its children, so its tree is checked here too.
+   */
+  async confirmStartEnded(): Promise<boolean> {
+    if (!this.launchedHost) return true;
+    try {
+      return confirmedTreeGone(
+        await this.deps.terminateHost(this.launchedHost),
+      );
+    } catch {
+      return false;
+    }
+  }
+
   private async closeHost(retainUnconfirmed = false): Promise<boolean> {
     const host = this.host;
     if (!host) return true;

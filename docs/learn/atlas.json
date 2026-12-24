@@ -54,6 +54,7 @@
         "SessionGoalModule",
         "MuseCodeAdapter",
         "ConversationSessionLineage",
+        "TaskLeadBinding",
         "SessionCommandModule",
         "SkillExperienceRuntime",
         "SessionLifecycleModule",

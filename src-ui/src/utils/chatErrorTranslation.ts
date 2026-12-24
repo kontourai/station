@@ -12,6 +12,7 @@ import {
   APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   SESSION_CONFIGURATION_REPLACED_CODE,
+  SESSION_START_HELD_CODE,
   TURN_START_BUSY_CODE,
   TURN_START_HELD_CODE,
   TURN_START_HELD_UNTIL_RESTART_CODE,
@@ -27,6 +28,7 @@ import {
   MODEL_NOT_ADVERTISED_CODE,
   MUSE_TURN_IDLE_TIMEOUT_CODE,
   MUSE_TURN_TOTAL_TIMEOUT_CODE,
+  PROVIDER_SESSION_START_FAILED_CODE,
 } from '@kontourai/station-contracts/provider';
 import {
   MCP_SIGN_IN_REQUIRED_CODE,
@@ -111,6 +113,8 @@ interface ChatErrorInput {
    * `errorText` / `error` / `message` the wire shape actually populated.
    */
   message: string;
+  /** The chat's agent, where the copy can name it. */
+  agentName?: string;
   /**
    * archive#1827: the originating `RuntimeErrorEvent.code`, when the caller
    * has one (the live orchestration event path does; the persisted
@@ -354,6 +358,27 @@ const CONTINUATION_WORKSPACE_CODES: ReadonlySet<string> = new Set(
 /** `SessionStartIndeterminateError`'s code (src-server session-turn-boundary). */
 export { SESSION_START_INDETERMINATE_CODE };
 
+/**
+ * What an engine or Station said about a failed start, as one sentence a
+ * person can read. Anything longer or shaped like output stays in Details.
+ */
+function startFailureCause(message: string): string {
+  const cause = message
+    // The card's title already says it could not start.
+    .replace(
+      /^.{1,80}? stopped before it finished starting\. (?=It said: )/,
+      '',
+    )
+    .replace(/[\s.]+$/, '')
+    .trim();
+  return cause && cause.length <= 240 && !/[\n{}]/.test(cause)
+    ? `${cause}.`
+    : '';
+}
+
+const SESSION_START_HELD_SUFFIX =
+  /\s*Station couldn't confirm that this chat's agent stopped after it failed to start\. Your message wasn't sent\.\s*$/;
+
 const SESSION_START_INDETERMINATE_SUFFIX =
   /\s*Provider session creation may have completed\. Inspect the session before retrying\.\s*$/;
 
@@ -409,6 +434,35 @@ export function translateChatError(
         noSend: 'Station may already have started this session.',
         neither: 'Station may already have started this session.',
       },
+    };
+  }
+
+  // The chat's engine failed to start. With nothing of it left, sending again
+  // starts it afresh. Otherwise the chat is blocked until the person starts it
+  // again, which the card's own action does.
+  const held = code === SESSION_START_HELD_CODE;
+  if (held || code === PROVIDER_SESSION_START_FAILED_CODE) {
+    const cause = startFailureCause(
+      text
+        .replace(SESSION_START_HELD_SUFFIX, '')
+        .replace(/^The agent's session couldn't start: /, ''),
+    );
+    const signIn = cause ? engineAuthTranslation(cause) : undefined;
+    return {
+      title:
+        signIn?.title ??
+        `${input.agentName?.trim() || 'The agent'} couldn’t start`,
+      body: [
+        signIn?.body ?? cause,
+        ...(held ? ['Part of it may still be running.'] : []),
+        ...(held || !cause ? ['Your message wasn’t sent.'] : []),
+      ]
+        .filter(Boolean)
+        .join(' '),
+      ...(held
+        ? { retryable: false }
+        : { hint: signIn?.hint ?? 'Once that’s fixed, send it again.' }),
+      ...(cause || held ? {} : { disclosureRaw: true }),
     };
   }
 

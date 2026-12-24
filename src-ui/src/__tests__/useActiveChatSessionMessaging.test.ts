@@ -2658,7 +2658,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       const last = chat?.ephemeralMessages?.at(-1);
       expect(last?.content).toMatch(notice);
       expect(last?.content).toContain('Check it before sending again');
-      expect(last?.content).toContain('Your message is back in the composer.');
+      expect(last?.content).toContain('It’s still in the box below.');
       expect(last?.content).not.toContain('Retrying may help');
       expect(last?.content).not.toContain('Provider session creation');
       expect(last?.action).toBeUndefined();
@@ -2666,6 +2666,82 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       expect(chat?.orchestrationSessionStarted).not.toBe(true);
     },
   );
+
+  it('a chat blocked by a failed start names the cause and starts again with the same message, once', async () => {
+    const held = () =>
+      new CodedOrchestrationError(
+        409,
+        "Kiro is not installed. Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.",
+        'session_start_held',
+      );
+    // Rebuilt from its unsent messages after a reload, a chat has no name yet.
+    activeChatsStore.updateChat(sessionId, { agentName: '' });
+    cachedAgentCatalog = { agents: [{ slug: 'codex', name: 'Build helper' }] };
+    sendExecutionMessageMock.mockRejectedValueOnce(held());
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'continue');
+    });
+
+    const blocked = activeChatsStore.getSnapshot()[sessionId];
+    const notice = blocked?.ephemeralMessages?.at(-1);
+    expect(notice?.content).toContain('**Build helper couldn’t start**');
+    expect(notice?.content).toContain('Kiro is not installed.');
+    expect(notice?.content).toContain('Your message wasn’t sent.');
+    expect(notice?.content).toContain('It’s still in the box below.');
+    expect(notice?.action).toMatchObject({
+      label: 'Start again',
+      note: 'Continues from this chat’s history',
+    });
+    expect(blocked?.input).toBe('continue');
+    expect(blocked?.status).not.toBe('error');
+    const first = sendExecutionMessageMock.mock.calls.at(-1)![1];
+    expect(first).not.toHaveProperty('startAgain');
+
+    await act(async () => {
+      await notice!.action!.handler();
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+    expect(sendExecutionMessageMock.mock.calls.at(-1)![1]).toMatchObject({
+      startAgain: true,
+      message: 'continue',
+      clientTurnId: first.clientTurnId,
+    });
+    // This chat never began, so nothing on Station knows it.
+    expect(
+      sendExecutionMessageMock.mock.calls.at(-1)![1].conversationId,
+    ).not.toBe(first.conversationId);
+    expect(activeChatsStore.getSnapshot()[sessionId]?.input).toBe('');
+    expect(
+      activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages,
+    ).toEqual([]);
+  });
+
+  it('a failed start’s card goes once the person sends again', async () => {
+    sendExecutionMessageMock.mockRejectedValueOnce(
+      new CodedOrchestrationError(
+        400,
+        'Kiro is not installed.',
+        'provider_session_start_failed',
+      ),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'continue');
+    });
+    const card = activeChatsStore
+      .getSnapshot()
+      [sessionId]?.ephemeralMessages?.at(-1);
+    expect(card?.content).toContain('It’s still in the box below.');
+
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'continue');
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+    expect(
+      activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages,
+    ).toEqual([]);
+  });
 
   // archive#3690: the queue path stopped attributing a
   // Station-side refusal to the agent, but the direct composer path still
@@ -3288,9 +3364,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       expect(notice?.content).toMatch(
         /Your earlier message may still be running|Another start is still in progress|The previous agent is still stopping/,
       );
-      expect(notice?.content).toContain(
-        'Your message is back in the composer.',
-      );
+      expect(notice?.content).toContain('It’s still in the box below.');
       expect(notice?.action).toBeUndefined();
     },
   );

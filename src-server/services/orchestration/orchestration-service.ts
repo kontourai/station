@@ -185,6 +185,7 @@ import type {
 } from '@kontourai/station-contracts/runtime-events';
 import {
   isProviderTriggeredTurn,
+  turnDispatchOrigin as recordedTurnDispatchOrigin,
   SERVER_EVENTS,
 } from '@kontourai/station-contracts/runtime-events';
 import type { SessionLifecycleState } from '@kontourai/station-contracts/session-lifecycle';
@@ -458,6 +459,12 @@ import {
   type ApprovalPostureDecision,
   approvalKnobSupported,
 } from './approval-posture.js';
+import {
+  namesAskingChat,
+  type ReaderChats,
+  startEventForReader,
+  withAskingChat,
+} from './asking-chat.js';
 import {
   type AdoptionConfinement,
   AttachedSessionAdoption,
@@ -739,6 +746,7 @@ import { SessionTranscriptReads } from './session-transcript-reads.js';
 import {
   createInMemorySessionTurnBoundaryAuthority,
   runSessionStartWithBoundary,
+  SessionStartHeldError,
   SessionStartIndeterminateError,
   type SessionTurnBoundaryAuthority,
 } from './session-turn-boundary-binding.js';
@@ -755,6 +763,13 @@ import {
   type StationControlPullRequestIdentity,
   StationControlPullRequestUnavailableError,
 } from './station-control-pull-request-declarations.js';
+import {
+  bindConversationAsTaskLead,
+  type TaskLeadBindInput,
+  type TaskLeadBindResult,
+  TaskLeadWishes,
+  type TaskLeadWishPorts,
+} from './task-lead-binding.js';
 import {
   readThreadUsageTree,
   type ThreadUsageTreeReadOutcome,
@@ -3915,6 +3930,8 @@ export class OrchestrationService {
         this.sessionAuthz.canReadSession(threadId, authority),
       canUserReadSession: (threadId, authority) =>
         this.canUserReadSession(threadId, authority),
+      summaryForReader: (summary, authority) =>
+        this.summaryForReader(summary, authority),
       readTurnProgress: (threadId) => this.turnProgress.read(threadId),
       readEngineStartWait: (threadId) =>
         this.engineStartWaits.get(threadId)?.observation,
@@ -6645,7 +6662,7 @@ export class OrchestrationService {
       (classifyChatFolder ??= stationChatFolderClassifier(resolveHomeDir()))(
         cwd,
       );
-    return readableThreadIds
+    const rows = readableThreadIds
       .map((threadId) => {
         // archive#1867: summary facts are queried by their load-bearing
         // methods, never by a recent tail. A Flow/policy binding can be older
@@ -6714,6 +6731,116 @@ export class OrchestrationService {
         };
       })
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    // A whole list holds every chat this reader may open.
+    return this.withAskingChats(
+      rows,
+      canRead,
+      !only && options.newestLimit === undefined,
+    );
+  }
+
+  /**
+   * Adds the chat that asked for each delegated one, for this reader. One
+   * query for the whole list, and one to tell which other IDs name a chat; an
+   * asking chat outside the list is looked up only when the list is not
+   * `complete`.
+   */
+  private withAskingChats(
+    rows: OrchestrationSessionSummary[],
+    canRead: (threadId: string) => boolean,
+    complete: boolean,
+  ): OrchestrationSessionSummary[] {
+    const store = this.options.eventStore;
+    const delegated = rows.filter((row) => row.delegation);
+    if (!store || delegated.length === 0) return rows;
+    const asked = store.askingConversations(
+      delegated.map((row) => row.threadId),
+    );
+    const listed = new Map<string, OrchestrationSessionSummary>();
+    // Oldest first, so a conversation is left with its newest Session.
+    for (const row of rows) {
+      listed.set(row.threadId, row);
+      if (row.conversationId) listed.set(row.conversationId, row);
+    }
+    const missing = [
+      ...new Set(
+        delegated.flatMap((row) =>
+          [asked.get(row.threadId), row.delegation?.parentTaskId].filter(
+            (id): id is string => id !== undefined && !listed.has(id),
+          ),
+        ),
+      ),
+    ];
+    const chatIds = store.namedChats(missing);
+    const looked = new Map(
+      complete
+        ? []
+        : [...chatIds].map((id) => [id, this.chatForReader(id, canRead)]),
+    );
+    const chats: ReaderChats = {
+      open: (id) => {
+        const row = listed.get(id);
+        if (!row) return looked.get(id);
+        return row.displayTitle ? { title: row.displayTitle } : {};
+      },
+      isChat: (id) => listed.has(id) || chatIds.has(id),
+    };
+    return rows.map((row) =>
+      withAskingChat(row, asked.get(row.threadId), chats),
+    );
+  }
+
+  /** A chat this reader may open, by its conversation or a Session of it. */
+  private chatForReader(
+    chatId: string,
+    canRead: (threadId: string) => boolean,
+  ): { title?: string } | undefined {
+    const store = this.options.eventStore;
+    if (!store) return undefined;
+    const members = store.conversationSessionIds(chatId);
+    const current = this.currentConversationSessionId(chatId);
+    // A reserved next Session has no row yet; the one before it answers.
+    const session = [current, chatId, ...members]
+      .map((id) => store.readSessionByThread(id))
+      .find((candidate) => candidate !== undefined);
+    if (!session) return undefined;
+    this.sessionAuthz.hydratePersistedTenantContexts([session]);
+    if (
+      session.ephemeral ||
+      this.hasLiveEphemeralMarker(session.threadId) ||
+      !canRead(session.threadId)
+    )
+      return undefined;
+    const title = store.conversationTitle([chatId, ...members]);
+    return title ? { title } : {};
+  }
+
+  /** One recorded event as this reader may see it; see `asking-chat.ts`. */
+  eventForReader(
+    event: CanonicalRuntimeEvent,
+    authority: SessionReadScope,
+  ): CanonicalRuntimeEvent {
+    if (!namesAskingChat(event)) return event;
+    this.initialize();
+    return startEventForReader(event, {
+      open: (chatId) =>
+        this.chatForReader(chatId, (id) =>
+          this.sessionAuthz.canReadSession(id, authority),
+        ),
+      isChat: (chatId) =>
+        (this.options.eventStore?.namedChats([chatId]).size ?? 0) > 0,
+    });
+  }
+
+  private summaryForReader(
+    summary: OrchestrationSessionSummary,
+    authority: SessionReadScope,
+  ): OrchestrationSessionSummary {
+    return this.withAskingChats(
+      [summary],
+      (id) => this.sessionAuthz.canReadSession(id, authority),
+      false,
+    )[0]!;
   }
 
   async listLoadedSessionReadModel(
@@ -7449,6 +7576,109 @@ export class OrchestrationService {
     );
   }
 
+  /**
+   * A chat a person started becomes the lead of a Task: its current Session
+   * is bound to the Task, between two turns (`task-lead-binding.ts`). Starts
+   * and stops nothing, and may be asked again: a chat bound to this Task
+   * answers `bound`.
+   */
+  async bindConversationAsTaskLead(
+    input: TaskLeadBindInput,
+  ): Promise<TaskLeadBindResult> {
+    this.initialize();
+    const store = this.options.eventStore;
+    if (!store) return { kind: 'refused', reason: 'chat-unavailable' };
+    const boundaries = store.sessionTurnBoundaryAuthority();
+    return bindConversationAsTaskLead(
+      {
+        hosted: () => this.options.requireTenantExecutionContext?.() === true,
+        currentSessionId: (id) => this.currentConversationSessionId(id),
+        sessionIds: (id) => store.conversationSessionIds(id),
+        stationOwned: (id) => {
+          const session = store.readSessionByThread(id);
+          return (
+            session &&
+            (session.controlMode ?? 'station-owned') === 'station-owned'
+          );
+        },
+        personsOwn: (id) => {
+          const facts = this.sessionDispatchFacts(id);
+          return (
+            !facts.delegatedChild &&
+            this.firstStartedMetadataOfThread(id)?.delegation === undefined &&
+            !store
+              .conversationSessionIds(id)
+              .some((member) => store.readAutomationRuleSessionStart(member)) &&
+            recordedTurnDispatchOrigin(
+              (store.firstEventByMethod(id, 'turn.started')?.payload ?? {}) as {
+                dispatchOrigin?: unknown;
+              },
+            ) !== 'automation' &&
+            this.readConversationForkProvenance(id).forkedFrom?.relation !==
+              'side-chat'
+          );
+        },
+        binding: (id) => store.readProjectTaskRoomExecutionBinding(id),
+        sharedRoom: (id) => store.isSharedTaskRoomSession(id),
+        taskMoving: (scope) => store.isProjectTaskRoomSealed(scope),
+        starting: (id) => this.isSessionStartUnderway(id),
+        startHeld: (id) => {
+          const start = boundaries.heldSessionStart?.(id);
+          return start?.kind === 'available' && start.held;
+        },
+        turnUnconfirmed: (id) => {
+          const turns = boundaries.heldTurnStarts?.(id);
+          return turns?.kind === 'available' && turns.records.length > 0;
+        },
+        whenIdle: async (id, operation) => {
+          try {
+            return {
+              value:
+                await this.sessionExecutionCoordinator.runLifecycleTransition(
+                  id,
+                  operation,
+                ),
+            };
+          } catch (error) {
+            if (error instanceof SessionLifecycleClaimRefusedError)
+              return undefined;
+            throw error;
+          }
+        },
+        bind: (bind) => store.bindProjectTaskRoomExecution(bind),
+      },
+      input,
+    );
+  }
+
+  private taskLeadWishes?: TaskLeadWishes;
+
+  /**
+   * Connects the Task store's wishes ("this chat will lead"). Each is tried
+   * when its chat's reply ends, before the chat's next turn, and once this
+   * Station has settled the turns a restart interrupted.
+   */
+  bindTaskLeadWishes(ports: TaskLeadWishPorts): void {
+    const wishes = new TaskLeadWishes(
+      ports,
+      (input) => this.bindConversationAsTaskLead(input),
+      this.options.logger,
+    );
+    this.taskLeadWishes = wishes;
+    void this.whenInterruptedTurnsRecovered()
+      .then(() => wishes.start())
+      .catch((error: unknown) =>
+        this.options.logger.warn('Waiting Task leads could not be read', {
+          error: errorMessage(error),
+        }),
+      );
+  }
+
+  /** Try the chat's wish to lead a Task now, if it has one. */
+  settleTaskLeadWish(conversationId: string): Promise<void> {
+    return this.taskLeadWishes?.attempt(conversationId) ?? Promise.resolve();
+  }
+
   readDelegatedStallEpisode(threadId: string): string | undefined {
     const progress = this.turnProgress.read(threadId);
     return progress?.progressSilence
@@ -7465,8 +7695,18 @@ export class OrchestrationService {
       threadId,
       authority,
       !options,
-      (_base, loaded, persisted) =>
-        this.readSessionDetail(threadId, loaded, persisted, options),
+      async (_base, loaded, persisted) => {
+        const detail = await this.readSessionDetail(
+          threadId,
+          loaded,
+          persisted,
+          options,
+        );
+        return {
+          ...detail,
+          session: this.summaryForReader(detail.session, authority),
+        };
+      },
     );
   }
 
@@ -7851,6 +8091,62 @@ export class OrchestrationService {
   currentConversationSessionId(conversationId: string): string {
     return this.conversationLineage.currentConversationSessionId(
       conversationId,
+    );
+  }
+
+  /** Whether a failed engine start blocks this chat's next send. */
+  async chatStartIsHeld(
+    conversationId: string,
+    authority: SessionReadScope,
+  ): Promise<boolean> {
+    return (
+      (await this.conversationLineage.heldStartOf(
+        conversationId,
+        authority,
+      )) !== undefined
+    );
+  }
+
+  /**
+   * Sessions a chat moved past in {@link startChatAgain}. Kept in memory: a
+   * restarted Station has no stream from an engine an earlier one launched.
+   */
+  private readonly abandonedStarts = new Set<string>();
+
+  /**
+   * A person's "Start again" on a chat whose engine failed to start and may
+   * still be running: its next send starts a new Session from Station's own
+   * history. An engine Station can still reach is stopped first. Does nothing
+   * to a chat that is not blocked this way, or that Station has no record of:
+   * nothing says whose that is, and it has no history to go on from.
+   */
+  async startChatAgain(
+    conversationId: string,
+    authority: SessionReadScope,
+    request: { actorId: string; clientOrigin?: string },
+  ): Promise<void> {
+    this.initialize();
+    if (!this.conversationLineage.isRecorded(conversationId)) return;
+    const held = await this.conversationLineage.heldStartOf(
+      conversationId,
+      authority,
+    );
+    if (!held) return;
+    this.abandonedStarts.add(held);
+    for (const adapter of this.options.adapterRegistry.list())
+      try {
+        if (await adapter.hasSession(held)) await adapter.stopSession(held);
+      } catch (error) {
+        this.options.logger.warn(
+          'The engine of a failed start could not be stopped before starting again',
+          { threadId: held, error: errorMessage(error) },
+        );
+      }
+    await this.conversationLineage.continuePastHeldStart(
+      conversationId,
+      held,
+      authority,
+      request,
     );
   }
 
@@ -11241,6 +11537,7 @@ export class OrchestrationService {
         // The adapter settled the start itself: the engine refused it and
         // nothing of it is left to inspect.
         error instanceof SessionStartRefusedError ||
+        error instanceof SessionStartHeldError ||
         error instanceof SessionReattachConflictError ||
         error instanceof ConcurrentEngineStartCapacityError ||
         // #4568: the person's Stop cancelled the start before it ran.
@@ -12555,6 +12852,14 @@ export class OrchestrationService {
                 await adapter.whenSessionReady?.(turnInput.threadId, {
                   signal: turnInput.signal,
                 });
+                // A chat with messages waiting is never idle for long: this is
+                // the one moment it surely has no turn.
+                if (this.taskLeadWishes)
+                  await this.settleTaskLeadWish(
+                    this.options.eventStore?.conversationForSession(
+                      turnInput.threadId,
+                    )?.conversationId ?? turnInput.threadId,
+                  );
                 throwIfAborted(turnInput.signal);
                 return this.sessionExecutionCoordinator.runTurnStart(
                   turnInput.threadId,
@@ -15007,7 +15312,8 @@ export class OrchestrationService {
           // #4518: so did any start the adapter settled as refused (the
           // managed approval ceiling, a model the engine did not offer),
           // reached here when a send lazily starts a dormant session.
-          error instanceof SessionStartRefusedError
+          error instanceof SessionStartRefusedError ||
+          error instanceof SessionStartHeldError
             ? ('rejected' as const)
             : ('failed' as const),
       };
@@ -15067,7 +15373,11 @@ export class OrchestrationService {
           // #4518: every start refusal's code is a closed
           // `ProviderFailureCode`, which the start route already forwards;
           // a send that starts the session lazily forwards it the same way.
-          error instanceof SessionStartRefusedError
+          error instanceof SessionStartRefusedError ||
+          error instanceof SessionStartHeldError ||
+          // A send that starts the engine of a reopened chat: the chat route
+          // tells the person how to go on from it.
+          error instanceof SessionStartIndeterminateError
           ? error.code
           : error instanceof SendTurnRefusedError &&
               'code' in error &&
@@ -16768,6 +17078,9 @@ export class OrchestrationService {
             : undefined;
         try {
           if (!this.isAdapterCurrent(adapter)) continue;
+          // The chat went on without this engine (`startChatAgain`). It was
+          // never given a message, so nothing it says now belongs there.
+          if (this.abandonedStarts.has(event.threadId)) continue;
           this.observeStartedSessionEvent(adapter, event);
           if (event.method === ('content.host-images' as string)) {
             // Station derives this from files it read itself; an engine's
@@ -20478,6 +20791,14 @@ export class OrchestrationService {
     if (projectedEvent.method === 'turn.started')
       setWorkloadTurnActive(projectedEvent.threadId, true);
     else if (turnSettled) setWorkloadTurnActive(projectedEvent.threadId, false);
+    if (
+      this.taskLeadWishes &&
+      (turnSettled || projectedEvent.method === 'session.exited')
+    )
+      void this.settleTaskLeadWish(
+        this.options.eventStore?.conversationForSession(projectedEvent.threadId)
+          ?.conversationId ?? projectedEvent.threadId,
+      );
     // The event-store append is the retirement boundary. Do not use an
     // adapter's cleared activeTurnId or a queue-drain edge: a bound native
     // scope remains valid until its ordered durable terminal is committed.

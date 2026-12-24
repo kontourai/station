@@ -197,6 +197,28 @@ function reservedTailRefusal(
   return undefined;
 }
 
+/**
+ * A reset whose new Session has not started and still can: it waits, or its
+ * start failed. One that ended without Station knowing how takes no send
+ * (`reservedTailRefusal`), so it counts only while its failed start is held:
+ * then the person can start the chat again.
+ */
+function resetCanStillStart(
+  store: EventStore,
+  reset: { readonly status: string; readonly successorSessionId: string },
+): boolean {
+  if (reset.status === 'indeterminate') {
+    const start = store
+      .sessionTurnBoundaryAuthority()
+      .heldSessionStart?.(reset.successorSessionId);
+    return start?.kind === 'available' && start.held;
+  }
+  return ['reserved', 'claimed', 'failed'].includes(reset.status);
+}
+
+/** The reset a person's "Start again" records, so a repeat finds it. */
+const START_AGAIN_KEY_PREFIX = 'start-again:';
+
 /** A handoff refusal carrying its machine code, as the busy refusal does. */
 function handoffRefusal(
   message: string,
@@ -845,9 +867,11 @@ export class ConversationLineage {
         // boundary's policy is the user's choice a plain successor would
         // not reproduce, so a failed boundary seed stays refused.
         // So is one whose engine refused the start: no turn ever carried it.
+        const reset = store.conversationContextBoundaryForSuccessor(sessionId);
         if (
           seedTurn &&
-          !store.conversationContextBoundaryForSuccessor(sessionId) &&
+          // A start again was Station's own way on, not a choice of context.
+          (!reset || reset.idempotencyKey.startsWith(START_AGAIN_KEY_PREFIX)) &&
           (startRefusedBeforeAnyTurn(detail.events) ||
             (
               await observeConversationSeedTurn({
@@ -913,6 +937,78 @@ export class ConversationLineage {
       }
     }
     return undefined;
+  }
+
+  /** Whether Station has a record of this chat, and so of whose it is. */
+  isRecorded(conversationId: string): boolean {
+    const store = this.deps.eventStore;
+    return (
+      store !== undefined &&
+      (store.conversationSessions(conversationId).length > 0 ||
+        store.readSessionByThread(conversationId) !== undefined)
+    );
+  }
+
+  /**
+   * The Session whose failed start blocks this conversation's next send, or
+   * undefined: nothing is held, a start is still under way, or the caller may
+   * not read the conversation. A first start that failed left no conversation
+   * to read or continue, only its id.
+   */
+  async heldStartOf(
+    conversationId: string,
+    authority: SessionReadScope,
+  ): Promise<string | undefined> {
+    const store = this.deps.eventStore;
+    if (!store) return undefined;
+    const tail = this.currentConversationSessionId(conversationId);
+    const start = store.sessionTurnBoundaryAuthority().heldSessionStart?.(tail);
+    if (start?.kind !== 'available' || !start.held) return undefined;
+    return !this.isRecorded(conversationId) ||
+      (await this.readCurrentConversationSession(conversationId, authority))
+      ? tail
+      : undefined;
+  }
+
+  /**
+   * A person's "Start again" past a held start: the conversation continues
+   * from its history in a new Session, never from an engine's saved
+   * conversation, which the old engine may still have open. A reset or handoff
+   * the failed Session was reserved for is kept as it was chosen.
+   */
+  async continuePastHeldStart(
+    conversationId: string,
+    heldSessionId: string,
+    authority: SessionReadScope,
+    request: { actorId: string; clientOrigin?: string },
+  ): Promise<void> {
+    const store = this.deps.eventStore;
+    if (!store?.conversationSessions(conversationId).length) return;
+    if (
+      store.releaseUnstartedReservation(
+        heldSessionId,
+        `${conversationId}:session:${crypto.randomUUID()}`,
+      ) === 'moved'
+    )
+      return;
+    try {
+      await this.reserveConversationContextBoundary(conversationId, authority, {
+        policy: 'continue-from-history',
+        idempotencyKey: `${START_AGAIN_KEY_PREFIX}${heldSessionId}`,
+        expectedCurrentSessionId:
+          this.currentConversationSessionId(conversationId),
+        ...request,
+      });
+    } catch (error) {
+      // Pressed twice: the first press already continued it.
+      if (
+        !store.conversationContextBoundaryByKey(
+          conversationId,
+          `${START_AGAIN_KEY_PREFIX}${heldSessionId}`,
+        )
+      )
+        throw error;
+    }
   }
 
   /** Current replaceable Session for a durable conversation; legacy falls back to its id. */
@@ -995,9 +1091,16 @@ export class ConversationLineage {
     const store = this.deps.eventStore;
     const tail = store?.conversationSessions(conversationId).at(-1);
     if (!store || !tail?.predecessorSessionId) return undefined;
+    if (store.conversationHandoffForSession(tail.sessionId)) return undefined;
+    // A reset that carries the chat's history (or a summary of it) reads as
+    // the chat did until it starts, and also when that start failed. Only an
+    // empty one is told apart (`freshContextReservationPredecessor`).
+    const reset = store.conversationContextBoundaryForSuccessor(tail.sessionId);
     if (
-      store.conversationHandoffForSession(tail.sessionId) ||
-      store.conversationContextBoundaryForSuccessor(tail.sessionId)
+      reset &&
+      (reset.policy === 'empty-next-cold-start' ||
+        !resetCanStillStart(store, reset) ||
+        store.readSessionByThread(tail.sessionId))
     )
       return undefined;
     return tail.predecessorSessionId;
@@ -1045,11 +1148,12 @@ export class ConversationLineage {
     const boundary =
       store.conversationContextBoundaryForSuccessor(reservedSessionId);
     if (
-      boundary?.status !== 'reserved' ||
+      !boundary ||
       boundary.policy !== 'empty-next-cold-start' ||
       boundary.conversationId !== conversationId ||
       boundary.successorSessionId !== reservedSessionId ||
-      boundary.predecessorSessionId !== tail.predecessorSessionId
+      boundary.predecessorSessionId !== tail.predecessorSessionId ||
+      !resetCanStillStart(store, boundary)
     )
       return undefined;
     return tail.predecessorSessionId;

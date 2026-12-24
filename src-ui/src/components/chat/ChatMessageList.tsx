@@ -413,6 +413,36 @@ const ROW_CONTROL_SELECTOR =
 // The end is checked again once the reader's input is over; a press that
 // never ends stops being waited for after this many looks.
 const SETTLE_AFTER_INPUT_MAX_CHECKS = 60;
+/**
+ * Where the transcript's end is read from: the bottom, or in a dock too short
+ * to show a failed send's card whole from there, the top of that card.
+ */
+function latestScrollTop(element: HTMLElement): number {
+  const cards = element.querySelectorAll<HTMLElement>(
+    '.ephemeral-message--failure',
+  );
+  const card = cards[cards.length - 1];
+  if (!card) return element.scrollHeight;
+  // The card slides in: where it is going, not where its entrance has it.
+  const entrance = Number(
+    /matrix\(.*, ([-\d.]+)\)$/.exec(getComputedStyle(card).transform)?.[1] ?? 0,
+  );
+  const top =
+    element.scrollTop +
+    card.getBoundingClientRect().top -
+    entrance -
+    element.getBoundingClientRect().top;
+  const below = element.scrollHeight - top - card.offsetHeight;
+  // Something newer follows it: that is the end now.
+  if (below > element.clientHeight / 2) return element.scrollHeight;
+  return Math.min(
+    element.scrollHeight - element.clientHeight,
+    Math.max(0, top - CARD_TOP_GAP_PX),
+  );
+}
+
+const CARD_TOP_GAP_PX = 8;
+
 // A turn jump lets the virtualizer settle its reveal (measurement passes can
 // move it for a few frames) before retaining the revealed row as the reader's.
 const TURN_REVEAL_STABLE_FRAMES = 3;
@@ -843,7 +873,8 @@ function ChatMessageListComponent({
   }, []);
   const writeProgrammaticScroll = useCallback(
     (el: HTMLDivElement, top: number) => {
-      el.scrollTop = top;
+      // Every way to the end goes through here.
+      el.scrollTop = top === el.scrollHeight ? latestScrollTop(el) : top;
       noteProgrammaticScroll(el);
     },
     [noteProgrammaticScroll],
@@ -1723,6 +1754,10 @@ function ChatMessageListComponent({
   // before paint so there is no visible jump; rAF covers late layout (images,
   // markdown reflow) without fighting the browser via a 0ms timeout.
   const lastMessage = messages[messages.length - 1];
+  // Someone reading further up is not moved; the arrow says it is there.
+  const sendFailedBelow = Boolean(
+    lastMessage && 'sendFailure' in lastMessage && lastMessage.sendFailure,
+  );
   // A projected open turn grows without a shell flush or message-count change.
   const tailContentLength = lastMessage?.content?.length ?? 0;
   const tailPartsLength = lastMessage?.contentParts?.length ?? 0;
@@ -3830,7 +3865,10 @@ function ChatMessageListComponent({
                 </span>
               )}
               <ScrollToBottomButton
-                shown={readingAwayFromLatest && endFarBelowView}
+                shown={
+                  readingAwayFromLatest && (endFarBelowView || sendFailedBelow)
+                }
+                notice={sendFailedBelow}
                 onClick={handleScrollToBottom}
                 corner={!externalScrollContainerRef}
               />

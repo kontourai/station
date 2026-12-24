@@ -11,6 +11,7 @@
 | [SessionMessageDelivery](#sessionmessagedelivery) | Put one message into another Session once: start a turn, steer the running one, or answer busy. | `packages/monument/src/session-message-delivery.ts` |
 | [SessionDigest](#sessiondigest) | Account for a Session's turns from recorded events alone, in pages that never exceed a byte cap. | `src-server/services/orchestration/session-digest.ts` |
 | [MilestoneFeed](#milestonefeed) | Answer, at once from the durable event record, which of the Station's operator's own chats ended a turn or need a person, for that one reader. | `src-server/services/orchestration/milestone-feed.ts` |
+| [TaskLeadBinding](#taskleadbinding) | Bind a chat a person already started to the Task it will lead, between two turns. | `src-server/services/orchestration/task-lead-binding.ts` |
 | [ConversationSessionLineage](#conversationsessionlineage) | Establish and inspect durable conversation-to-execution-session lineage. | `src-server/services/orchestration/conversation-session-lineage.ts` |
 | [SessionCommandModule](#sessioncommandmodule) | Execute the closed session-command vocabulary and return an outcome with explicit receipt certainty. | `src-server/services/orchestration/session-command-module.ts` |
 | [SessionLifecycleModule](#sessionlifecyclemodule) | Mutate one session lifecycle without racing provider turn startup. | `src-server/services/orchestration/session-lifecycle-module.ts` |
@@ -979,6 +980,33 @@ pin expiry, renewal, release, the bound and the Task scope. See
 [agent configuration](../../guides/self-configuring-agent.md#work-claims) for the
 tool-level behavior.
 
+## TaskLeadBinding
+
+A Task's own start binds its Session to the Task before the engine runs. This
+owner writes the same room execution binding for a chat a person already
+started, so the chat can lead the Task.
+
+**Interface.** `OrchestrationService.bindConversationAsTaskLead` answers
+`bound` with the Session, `waiting`, or `refused` with a reason. The Task store
+records which chat will lead and passes those records in through
+`bindTaskLeadWishes`; `settled` reports the outcome back and can be called again
+after a crash.
+
+**Invariants.** The binding is permanent, so a chat leads one Task at most, and
+every check is repeated under the chat's lifecycle lock just before the write.
+Nothing starts, stops or interrupts an engine. A running reply is waited for:
+the record is tried again when the reply ends, before the chat's next turn, and
+after a restart once interrupted turns are settled. What cannot end by itself
+is refused: a failed start that may have left an engine running, a turn whose
+outcome is unknown, or a next Session that never started. A subagent's, an
+automation's or a side chat cannot lead, and Hosted has no such binding. A
+failed attempt never fails the chat's turn.
+
+**Evidence.** The [module](../../../src-server/services/orchestration/task-lead-binding.ts)
+has [unit and store tests](../../../src-server/services/orchestration/__tests__/task-lead-binding.test.ts)
+and [service tests](../../../src-server/services/orchestration/__tests__/task-lead-wish.service.test.ts)
+for a chat at rest, a running reply, the next message and a restart.
+
 ## ConversationSessionLineage
 
 History listing, execution-provider presentation and accepted-model lookup use
@@ -1056,7 +1084,30 @@ conversation, never the failed Session's native cursor, and a stopped
 redelivery is redelivered the same way. So is either one whose start the
 engine refused (`session.exited` with `start-refused`, not started since, and no
 turn): nothing carried its seed. An open or uncertain seed turn, a
-failed boundary seed and a failed fork seed stay refused. These refusals carry the closed
+failed boundary seed and a failed fork seed stay refused, except the reset a
+person's **Start again** records, which is redelivered like a plain
+continuation.
+
+A start that failed and may have left its engine running holds the chat
+(`heldSessionStart`): every send is refused with `session_start_held`, before
+the inbox, so waiting messages stay in order and the person learns why.
+`ConversationLineage.continuePastHeldStart` is the only way on. A Session that
+never existed gives up its place in the lineage (`releaseUnstartedReservation`),
+taking any reset or handoff reserved for it along, and the chat then continues
+through the ordinary `continue-from-history` reset: a new Session, never the
+engine's saved conversation. `OrchestrationService.startChatAgain` first stops
+the old engine if its adapter still has it, and drops whatever it reports later.
+Start again works only for a chat Station has a record of. One whose first start
+failed has none, and its message begins another chat instead.
+An unstarted reset opens as the chat did, also when its start failed. One left
+`indeterminate` takes no send, so it opens only while Start again can move past
+it.
+
+A plain continuation's reserved Session has no marker. The transcript reads
+through its predecessor only while that Session has recorded no start,
+configuration or turn. One that did needs its own authorization.
+
+The context-delivery refusals above carry the closed
 `conversation-context-unavailable` code. Deliberate empty context and the
 framework's native memory companion retain their separate contracts.
 

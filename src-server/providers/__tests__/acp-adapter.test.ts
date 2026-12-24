@@ -70,7 +70,10 @@ const GENUINE_STATION_CONTROL_TOOLSERVER = {
 };
 
 import { validateSessionLifecycleTransition } from '@kontourai/station-contracts/session-lifecycle';
-import { ACPProcess } from '../../services/acp/acp-process.js';
+import {
+  ACPCommandNotFoundError,
+  ACPProcess,
+} from '../../services/acp/acp-process.js';
 import { normalizeCanonicalRuntimeEventLifecycle } from '../../services/orchestration/session-lifecycle-service.js';
 import type { CanonicalRuntimeEvent } from '../adapter-shape.js';
 import {
@@ -6955,10 +6958,11 @@ describe('station#1182: runtime-reported model', () => {
 
   // -32000 opens JSON-RPC's server-error range (-32000..-32099); only the
   // ACP SDK's own authRequired shape means "sign in".
-  test('a generic -32000 on session/new is not labelled a sign-in failure', async () => {
-    const { adapter } = createAdapter({
+  test('a generic -32000 on session/new is a settled start, not a sign-in failure', async () => {
+    const { adapter, processes } = createAdapter({
       newSessionError: new RequestError(-32000, 'turn failed'),
     });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
 
     const start = adapter.startSession({
       provider: 'acp',
@@ -6968,7 +6972,44 @@ describe('station#1182: runtime-reported model', () => {
     });
 
     await expect(start).rejects.toThrow('turn failed');
-    await expect(start).rejects.not.toBeInstanceOf(SessionStartRefusedError);
+    // The engine process is confirmed gone, so the chat may start another.
+    await expect(start).rejects.toMatchObject({
+      name: 'SessionStartRefusedError',
+      code: 'provider_session_start_failed',
+    });
+    expect(processes[0].destroyCalls).toBe(1);
+    await nextEvent(iterator, 'session.started');
+    await expect(nextEvent(iterator, 'runtime.error')).resolves.toMatchObject({
+      code: 'provider_session_start_failed',
+      message: 'turn failed',
+    });
+    await expect(nextEvent(iterator, 'session.exited')).resolves.toMatchObject({
+      reason: 'start-refused',
+    });
+  });
+
+  test('a start whose engine command cannot run is settled', async () => {
+    const adapter = new AcpAdapter({
+      getConnections: async () => createConnections(),
+      logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      processFactory: (options) => {
+        const process = new FakeAcpProcess(options);
+        process.startError = new ACPCommandNotFoundError('kiro-cli');
+        return process as unknown as ACPProcess;
+      },
+    });
+    await expect(
+      adapter.startSession({
+        provider: 'acp',
+        threadId: 'thread-command-missing',
+        cwd: '/tmp/project',
+        metadata: { connectionId: 'kiro' },
+      }),
+    ).rejects.toMatchObject({
+      name: 'SessionStartRefusedError',
+      code: 'provider_session_start_failed',
+      message: expect.stringContaining('it is not installed'),
+    });
   });
 
   test('a generic -32000 on a prompt stays a provider error', async () => {
@@ -7549,9 +7590,12 @@ describe('station#1182: runtime-reported model', () => {
     expect(String((failure as Error).message)).toContain(
       'ACP model application unverified',
     );
-    // The engine was asked to apply it and answered something else: not a
-    // definitive refusal, so the start stays an uncertain one.
-    expect(failure).not.toBeInstanceOf(SessionStartRefusedError);
+    // Not started on a model nobody confirmed. Its process is gone, so the
+    // start is settled and the chat may start another.
+    expect(failure).toMatchObject({
+      name: 'SessionStartRefusedError',
+      code: 'provider_session_start_failed',
+    });
     expect(processes[0].setConfigOptionCalls).toHaveLength(1);
     expect(processes[0].destroyCalls).toBe(1);
   });

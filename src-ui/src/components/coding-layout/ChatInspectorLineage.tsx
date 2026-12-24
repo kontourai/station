@@ -10,6 +10,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import '../InlineLink.css';
 import { Button } from '../Button';
 import { ChoiceMenu } from '../ChoiceMenu';
 import { foldTranscriptChildren } from '../chat/transcriptChildProjection';
@@ -43,6 +44,26 @@ export function useChatInspectorLineage(
   });
 }
 
+/** Another chat, named in Details. It keeps the button's touch size. */
+function ChatLink({
+  onClick,
+  children,
+}: {
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="inline-link chat-inspector__chat-link"
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  );
+}
+
 export function InspectorLineage({
   label,
   lineage,
@@ -50,6 +71,8 @@ export function InspectorLineage({
 }: {
   label: string;
   lineage?: {
+    /** The chat that asked for this one. */
+    askingChat?: { id: string; title: string };
     parent?: string;
     children: readonly string[];
     inventory: ReadonlyMap<string, Pick<ConversationListItem, 'title'>>;
@@ -80,6 +103,7 @@ export function InspectorLineage({
   if (
     !history.isLoading &&
     !history.isError &&
+    !lineage?.askingChat &&
     !lineage?.parent &&
     !lineage?.children.length &&
     !hasSessions &&
@@ -91,16 +115,20 @@ export function InspectorLineage({
   return (
     <section aria-label={label}>
       <h3>{label}</h3>
+      {lineage?.askingChat && (
+        <div>
+          <span>Started from </span>
+          <ChatLink onClick={() => lineage.onOpen(lineage.askingChat!.id)}>
+            {lineage.askingChat.title}
+          </ChatLink>
+        </div>
+      )}
       {lineage?.parent && (
         <div>
           <span>Forked from </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => lineage.onOpen(lineage.parent!)}
-          >
+          <ChatLink onClick={() => lineage.onOpen(lineage.parent!)}>
             {lineage.inventory.get(lineage.parent)?.title || 'Parent chat'}
-          </Button>
+          </ChatLink>
         </div>
       )}
       <EngineHistory history={history} />
@@ -117,13 +145,9 @@ export function InspectorLineage({
         ))}
         {lineage?.children.map((id) => (
           <li key={id}>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => lineage.onOpen(id)}
-            >
+            <ChatLink onClick={() => lineage.onOpen(id)}>
               {lineage.inventory.get(id)?.title || 'Side chat'}
-            </Button>
+            </ChatLink>
             {' · Side chat'}
           </li>
         ))}
