@@ -3718,8 +3718,9 @@ with unknown retained-only coverage. Independent source populations stay separat
 (`ProjectLibraryPage`, version `project-library/v1`): uploads (`kind: upload`,
 named by `relativePath`) and kept Task outputs (`kind: task-output`, named by
 `outputId`, with `task.state` `present` or `orphaned`). `projectLibraryUploadPath`
-is the one path rule: it refuses absolute paths, `..`, control characters and
-Windows-reserved names, and skips hidden segments and `node_modules`.
+is the one path rule: it refuses absolute paths, `..`, control characters,
+Windows-reserved names and names ending in ` (deleted)` (Linux's mark for an
+unlinked open file), and skips hidden segments and `node_modules`.
 `filterProjectLibraryItems`, `projectLibraryTasks` and `sortProjectLibraryItems`
 are the page's pure filters. The `projectLibrary` handshake flag says the host
 serves the routes; hosted deployments withdraw it.

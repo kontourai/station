@@ -685,10 +685,14 @@ If a chat is still running at the deadline, Delete returns 409 and leaves the
 Project and schedules on hold. Retry once the chat stops. Station reads the
 Project's jobs before removing the exact revision it put on hold. A Resume,
 edit or replacement while chats stop or jobs are read returns 409 without
-deleting jobs or Library uploads. After removal, Station attempts to clear
-the retired Library folder, remove each listed job by its recorded ID and
-end the Project's terminals. A Library cleanup failure does not skip the
-other steps. A folder that changed identity is left untouched.
+deleting jobs or Library uploads. If the Project's Library folder changes while
+Delete moves it aside, Delete returns 409 and deletes nothing. A host that cannot
+resolve Library folders safely, or a folder Station may not move, returns 503
+and deletes nothing. After removal, Station attempts to clear the retired
+Library folder, remove each listed job by its recorded ID and end the Project's
+terminals. A Library cleanup failure does not skip the other steps: it is logged
+and an unfinished removal finishes in a later cleanup. A folder that changed
+identity is left untouched.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard
@@ -12125,7 +12129,14 @@ Older hosts or disabled previews return unavailable/preview guidance.
 A personal Station advertises the `projectLibrary` capability flag. A hosted
 Station leaves the Library routes unmounted. Each Project accepts up to 2,000
 uploads and 2 GiB of uploaded data. An upload that crosses either limit returns
-413 `library-full` with `persisted: false`.
+413 `library-full` with `persisted: false`. An upload or removal the host refuses
+Station (a file permission) returns 503 `library-permission-denied`. A host
+where the Library cannot verify files returns 503 with `library-filesystem-unsupported`
+(with `fsType`, such as `0x6969` for NFS or `hfs`), `library-proc-unavailable`
+(Linux without `/proc`) or `library-coarse-timestamps` (a volume whose
+timestamps are too coarse, such as HFS+ or FAT). Station logs a warning with
+the reason. Supported filesystems are listed under the Library in the user
+concepts guide.
 
 Set `publishToProject: true` on both a standing Task proposal and its
 `activate` intent to publish the reviewed title and body. An audience mismatch
