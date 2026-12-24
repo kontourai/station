@@ -32,7 +32,8 @@ import type { AppConfig } from '@kontourai/station-contracts/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigLoader } from '../config-loader.js';
 import {
-  appConfigFileSignature,
+  AppConfigConflictError,
+  appConfigSourceSignature,
   DEFAULT_MODEL,
   DEFAULT_SYSTEM_PROMPT,
   loadAppConfigFile,
@@ -344,7 +345,7 @@ describe('config-loader-app', () => {
   it('does not rewrite or advance revisions for a semantic no-op mutation', async () => {
     const loader = new ConfigLoader({ projectHomeDir: tempDir });
     const existing = await loader.loadAppConfig();
-    const signatureBefore = await appConfigFileSignature(tempDir);
+    const signatureBefore = appConfigSourceSignature(tempDir);
     const revisionBefore = loader.getLaunchabilityRevision();
 
     await expect(
@@ -353,7 +354,7 @@ describe('config-loader-app', () => {
       })),
     ).resolves.toEqual(existing);
 
-    expect(await appConfigFileSignature(tempDir)).toBe(signatureBefore);
+    expect(appConfigSourceSignature(tempDir)).toBe(signatureBefore);
     expect(loader.getLaunchabilityRevision()).toBe(revisionBefore);
   });
 
@@ -368,7 +369,9 @@ describe('config-loader-app', () => {
     });
 
     await functionalUpdate;
-    await expect(staleReplacement).rejects.toThrow('App configuration changed');
+    await expect(staleReplacement).rejects.toBeInstanceOf(
+      AppConfigConflictError,
+    );
     await expect(loader.loadAppConfig()).resolves.toEqual(
       expect.objectContaining({ region: 'eu-west-1' }),
     );
@@ -436,7 +439,7 @@ describe('config-loader-app', () => {
         derived = true;
         return { defaultModel: 'station-model' };
       }),
-    ).rejects.toThrow('App configuration changed');
+    ).rejects.toBeInstanceOf(AppConfigConflictError);
     expect(derived).toBe(false);
     expect((await loadAppConfigFile(tempDir)).defaultModel).toBe(
       `external-model-${'x'.repeat(externalGeneration)}`,
@@ -449,7 +452,7 @@ describe('config-loader-app', () => {
 
   it('rejects a save with a stale source signature', async () => {
     const current = await loadAppConfigFile(tempDir);
-    const expectedSourceSignature = await appConfigFileSignature(tempDir);
+    const expectedSourceSignature = appConfigSourceSignature(tempDir);
     const appPath = join(tempDir, 'config', 'app.json');
     writeFileSync(
       appPath,
@@ -463,7 +466,7 @@ describe('config-loader-app', () => {
         { ...current, defaultModel: 'station-model' },
         { expectedSourceSignature },
       ),
-    ).rejects.toThrow('App configuration changed');
+    ).rejects.toBeInstanceOf(AppConfigConflictError);
     expect((await loadAppConfigFile(tempDir)).defaultModel).toBe(
       'external-model',
     );
