@@ -6,9 +6,9 @@
   min-width: 0;
   margin: 0;
   padding: var(--k-space-1) var(--k-space-2);
-  border-bottom: 1px solid var(--border-primary);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
+  border-bottom: 1px solid var(--k-line);
+  background: var(--k-panel);
+  color: var(--k-text-muted);
   font-size: var(--st-meta);
 }
 
@@ -23,7 +23,7 @@
   flex-shrink: 0;
   max-width: 100%;
   overflow: hidden;
-  color: var(--text-primary);
+  color: var(--k-text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
