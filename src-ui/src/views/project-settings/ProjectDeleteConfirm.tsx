@@ -129,11 +129,6 @@ function ProjectDeletionSummary({
   );
 }
 
-export function ProjectDeletionPreviewDetails({ slug }: { slug: string }) {
-  const preview = useDeletionCounts(slug, true);
-  return <ProjectDeletionSummary preview={preview} />;
-}
-
 export function ProjectDeleteConfirm({
   slug,
   name,

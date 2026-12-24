@@ -370,8 +370,8 @@ always offered:
 - **Archive** does what Pause does and hides the Project from the sidebar.
   **Archived (n)** at the end of the Project list shows archived Projects;
   **Unarchive** returns one, active.
-- **Delete** first lists what is gone for good, what stays and what stops,
-  with a count for each. This can't be undone, so when more than the settings
+- **Delete…** first asks. The question lists what is gone for good, what
+  stays and what stops, with a count for each. This can't be undone, so when more than the settings
   goes you first tick **Delete all of this for good**.
   - Gone: knowledge documents, memory notes, recordings, Library files,
     Project skills, the data of the Project's Browser with its website logins

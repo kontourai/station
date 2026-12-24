@@ -230,14 +230,13 @@ describe('copy helpers', () => {
       />,
     );
     const why = 'This is the safety copy for the Project on Home.';
-    // The page doesn't list what goes while nothing can go.
-    expect(screen.getByText(why, { exact: false })).toBeTruthy();
-    expect(screen.queryByText('Gone for good')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     const dialog = await screen.findByRole('alertdialog', {
       name: '“Atlas” can’t be deleted now',
     });
     expect(dialog.textContent).toContain(why);
+    // It doesn't list what goes while nothing can go.
+    expect(screen.queryByText('Gone for good')).toBeNull();
     expect(dialog.querySelector('input')).toBeNull();
     expect(
       [...dialog.querySelectorAll('.button')].map((b) => b.textContent),
