@@ -34,6 +34,29 @@
 .task-room-composer > .button {
   align-self: flex-start;
 }
+/* Stands on the message box's upper edge, over the end of the messages, and
+   takes no room of its own, so neither moves when it comes or goes. */
+.task-room-composer__note {
+  position: relative;
+  z-index: 1;
+  height: 0;
+}
+.task-room-composer__note > .warning-note {
+  position: absolute;
+  inset: auto var(--k-space-4) var(--k-space-1);
+  background: color-mix(in oklab, var(--k-caution) 14%, var(--k-panel));
+  animation: task-room-composer-note 160ms ease-out;
+}
+@keyframes task-room-composer-note {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-room-composer__note > .warning-note {
+    animation: none;
+  }
+}
 .task-room-composer .room-composer__chip,
 .task-room-composer fieldset.room-composer__chip {
   margin: 0;

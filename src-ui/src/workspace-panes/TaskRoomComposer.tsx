@@ -802,8 +802,9 @@ export function TaskRoomComposer({
             setNotSent({ kind: 'refused', reason: 'not-started' });
           } else if (outcome.kind === 'refused' && wasNotSent(outcome)) {
             setUnconfirmed(undefined);
-            // The agent is chosen now, so the text no longer names it.
-            setDraft((current) => (current === draft ? selectedDraft : current));
+            // Back to what the person had: their text, and the agent only if
+            // they had picked one.
+            setRecipient(recipient);
             setNotSent(outcome);
           } else if (outcome.kind === 'recorded') {
             setDraft((current) => (current === draft ? '' : current));
@@ -1039,9 +1040,11 @@ export function TaskRoomComposer({
         </p>
       )}
       {notSent && (
-        <WarningNote>
-          <AgentRequestNotSent refusal={notSent} />
-        </WarningNote>
+        <div className="task-room-composer__note">
+          <WarningNote>
+            <AgentRequestNotSent refusal={notSent} />
+          </WarningNote>
+        </div>
       )}
       <RoomComposer
         id={`${id}-message`}

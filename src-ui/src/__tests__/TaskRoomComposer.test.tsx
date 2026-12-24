@@ -1385,11 +1385,13 @@ test('a busy folder names its Task, keeps the text and sends again as a new requ
     'Another agent is working in this Project’s folder: Fix the checkout total. Nothing was sent.',
   );
   expect(document.body.textContent).not.toMatch(/unknown outcome|confirm/i);
+  // As it was before sending: the text as typed, and no agent label.
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
-    'Check the crane times',
+    '@researcher Check the crane times',
   );
+  expect(screen.queryByRole('button', { name: 'Ask Researcher' })).toBeNull();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
   await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
   const [first, second] = mocks.agent.mock.calls.map(([input]) => input);
   expect(second.prompt).toBe(first.prompt);
