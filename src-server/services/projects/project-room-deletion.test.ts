@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -178,8 +178,16 @@ describe('deleting a Project deletes its channels', () => {
 
   it('leaves none of its words, files or requests, and the other Project as it was', async () => {
     const mine = await fill(gone, SECRET);
-    // Uploaded by a member who never wrote anything.
-    await attach(gone, mine.roomId, 'lena', 'unsent.txt');
+    // Added and never sent, by somebody who wrote nothing and is no member:
+    // the Station's owner on a phone, for example.
+    await attach(gone, mine.roomId, 'a-phone-nobody-lists', 'unsent.txt');
+    // The same by a member, from before a file said whose it is.
+    await attach(gone, mine.roomId, 'lena', 'unsent-older.txt');
+    for (const path of holding(home, 'unsent-older.txt'))
+      writeFileSync(
+        path,
+        readFileSync(path, 'utf8').replace(/,"binding":\[[^\]]*\]/, ''),
+      );
     const other = await fill(kept, 'wombat-harbour');
     // The same bytes in both Projects: the other one still needs them.
     const history = rooms.store.history(kept, 0, 50, other.channelId);
@@ -213,7 +221,7 @@ describe('deleting a Project deletes its channels', () => {
     const left = holding(home, SECRET);
     expect(left.every((path) => path.includes('/blobs/'))).toBe(true);
     expect(left).toHaveLength(1);
-    expect(holding(home, 'unsent.txt')).toEqual([]);
+    expect(holding(home, 'unsent')).toEqual([]);
     expect(rooms.store.lookupRoom(gone)).toBeNull();
 
     expect(rooms.store.history(kept, 0, 50, other.channelId)).toEqual(history);
@@ -277,13 +285,13 @@ describe('deleting a Project deletes its channels', () => {
 
   it('keeps the messages while their files cannot be deleted, and finishes later', async () => {
     const { channelId } = await fill(gone, SECRET);
-    const release = files.clear.bind(files);
-    files.clear = () => 'blocked';
+    const release = files.clearUnder.bind(files);
+    files.clearUnder = () => ['blocked'];
     expect((await deleteProject()).complete).toBe(false);
     expect(
       rooms.store.history(gone, 0, 50, channelId).messages.length,
     ).toBeGreaterThan(0);
-    files.clear = release;
+    files.clearUnder = release;
     expect((await deleteProject()).complete).toBe(true);
     eraseLeftovers();
     expect(holding(home, SECRET)).toEqual([]);

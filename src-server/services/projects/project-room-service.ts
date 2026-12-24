@@ -121,8 +121,11 @@ export interface ProjectRoomAttachmentPort {
    * when the store could not prove its references and nothing changed.
    */
   release(binding: readonly string[], ids: readonly string[]): ReclaimOutcome;
-  /** Gives up every file of this binding (`ProjectRoomAttachments.clear`). */
-  clear(binding: readonly string[]): ReclaimOutcome;
+  /** Gives up every file under `prefix` (`ProjectRoomAttachments.clearUnder`). */
+  clearUnder(
+    prefix: readonly string[],
+    named: readonly (readonly string[])[],
+  ): ReclaimOutcome[];
   /** Releases files no standing message needs (`ProjectRoomAttachments.sweep`). */
   sweep(
     binding: readonly string[],
@@ -215,9 +218,10 @@ export class ProjectRoomService {
     const found = { roomIds, sessionIds: remains.sessionIds };
     if (this.attachments && remains.rooms.length) {
       const released = await this.underFileLock(async () => {
-        const outcomes = remains.rooms.flatMap((room) =>
-          [...room.people, ...(outside.members ?? [])].map((person) =>
-            this.attachments!.clear([
+        const outcomes = this.attachments!.clearUnder(
+          [project.stationId, project.localProjectId],
+          remains.rooms.flatMap((room) =>
+            [...room.people, ...(outside.members ?? [])].map((person) => [
               project.stationId,
               project.localProjectId,
               room.portableProjectId,

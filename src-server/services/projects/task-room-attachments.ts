@@ -205,7 +205,9 @@ export class RoomAttachments {
         mkdirSync(staging, { recursive: true });
         publishThroughOwnedFile(
           join(staging, `${attachment.id}.json`),
-          JSON.stringify({ attachment, blobRef }),
+          // The directory's name is a digest. This says whose file it is, so
+          // that a Project's files are found without knowing every person.
+          JSON.stringify({ attachment, blobRef, binding }),
           (pending) =>
             renameSync(pending, join(directory, `${attachment.id}.json`)),
         );
@@ -241,6 +243,32 @@ export class RoomAttachments {
       bytes,
       dataUrl: `data:${attachment.mimeType};base64,${bytes.toString('base64')}`,
     };
+  }
+  /** The bindings with files that begin with `prefix`, as their records say. */
+  bindingsUnder(prefix: readonly string[]): string[][] {
+    const top = join(this.root, 'bindings');
+    if (storeDirectory(top) !== 'directory') return [];
+    return readdirSync(top).flatMap((key) => {
+      const directory = join(top, key);
+      if (storeDirectory(directory) !== 'directory') return [];
+      for (const name of readdirSync(directory)) {
+        let binding: unknown;
+        try {
+          ({ binding } = JSON.parse(
+            readFileSync(join(directory, name), 'utf8'),
+          ));
+        } catch {
+          // Damaged: the release that follows reports it and removes nothing.
+          continue;
+        }
+        // A record from before they said so: the next one may.
+        if (!Array.isArray(binding)) continue;
+        return prefix.every((part, index) => binding[index] === part)
+          ? [binding as string[]]
+          : [];
+      }
+      return [];
+    });
   }
   /**
    * Every record's blob references, read before anything changes. A record
@@ -568,9 +596,20 @@ export class ProjectRoomAttachments {
     this.held();
     return this.settle(this.files.reclaim(binding, ids));
   }
-  /** Gives up every file of this binding, sent or not. */
-  clear(binding: readonly string[]): ReclaimOutcome {
+  /**
+   * Gives up every file whose binding begins with `prefix`, sent or not.
+   * `named` are bindings whose files may be older than the note in them.
+   */
+  clearUnder(
+    prefix: readonly string[],
+    named: readonly (readonly string[])[],
+  ): ReclaimOutcome[] {
     this.held();
+    return [...named, ...this.files.bindingsUnder(prefix)].map((binding) =>
+      this.clear(binding),
+    );
+  }
+  private clear(binding: readonly string[]): ReclaimOutcome {
     const all = this.files.stale(binding, Number.POSITIVE_INFINITY, () => ({
       standing: new Set(),
       linked: new Set(),
