@@ -705,7 +705,7 @@ function ChatTool({
         // Never the main folder instead: it is not where this chat worked.
         <Empty
           variant="compact"
-          label="This chat’s separate copy is gone"
+          label="This chat’s own copy is gone"
           description="Its folder was removed, so there are no files or changes to show."
         />
       ) : (

@@ -563,7 +563,7 @@ describe('beside a chat', () => {
       expect.objectContaining({ path: 'src/a.ts', thread: 'c1:session' }),
     );
     fireEvent.blur(files);
-    expect(screen.getByText('This chat’s separate copy is gone')).toBeTruthy();
+    expect(screen.getByText('This chat’s own copy is gone')).toBeTruthy();
     expect(screen.queryByTestId('files')).toBeNull();
   });
 });
