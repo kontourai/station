@@ -1263,7 +1263,7 @@ function refusalOf(error: unknown): PlacementOutcome {
     return {
       reasonCode: code,
       reason:
-        'This Station’s limit for files is reached, so this message with its file wasn’t sent. Raise STATION_ATTACHMENT_MAX_BYTES or delete chats you no longer need.',
+        'A limit for files is reached, so this message with its file wasn’t sent. Start a new chat for more files, or raise this Station’s own limit.',
     };
   return {
     reasonCode: code && START_REFUSAL_CODES.has(code) ? code : 'start_refused',

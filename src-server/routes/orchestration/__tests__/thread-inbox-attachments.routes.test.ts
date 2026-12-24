@@ -232,6 +232,35 @@ describe('a busy follow-up holds its files (followUpAttachments)', () => {
     }
   });
 
+  test('a send refused for its file says why, through the real dispatch', async () => {
+    const world = station({ queuedFiles: true });
+    const refusal = vi
+      .spyOn(AttachmentBlobStore.prototype, 'diskRefusal')
+      .mockReturnValue(
+        new AttachmentRefusedError('attachment_disk_low', 'It is full.'),
+      );
+    try {
+      const refused = await world.send('no-room-now', 'look at this', {
+        attachments: [NOTE],
+      });
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({
+        success: false,
+        error: 'It is full.',
+        code: 'attachment_disk_low',
+        kind: 'conflict',
+        retryable: false,
+        failurePhase: 'refused',
+      });
+      expect(world.prompts()).toEqual([]);
+    } finally {
+      refusal.mockRestore();
+    }
+    // Nothing of it is held against the next try, or against its text alone.
+    const sent = await world.send('text-only', 'look at this');
+    expect(sent.status, await sent.clone().text()).toBe(200);
+  });
+
   test('a staged retry cannot acknowledge an older queued entry with no submission proof', async () => {
     const world = station({ queuedFiles: true, stagedAttachments: true });
     await world.busy();

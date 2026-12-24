@@ -296,6 +296,7 @@ import {
 import { publishApprovalDecisions } from './approval-choices.js';
 import {
   AttachmentBlobStore,
+  AttachmentRefusedError,
   attachmentBlobRefFor,
   isAttachmentBlobRef,
 } from './attachment-blob-store.js';
@@ -7890,7 +7891,8 @@ export class EventStore extends SessionListingReader {
         sessionBytes + incomingEncodedBytes >
         CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES
       ) {
-        throw new Error(
+        throw new AttachmentRefusedError(
+          ATTACHMENT_LIMIT_REACHED_CODE,
           'This chat has reached its attachment history limit. Start a new chat to attach more files.',
         );
       }

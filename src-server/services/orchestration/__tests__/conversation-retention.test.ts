@@ -357,6 +357,7 @@ describe('conversation database retention', () => {
         ...eventBase('with-picture', 'picture'),
         method: 'turn.started',
         turnId: 'turn-picture',
+        invocationId: 'invocation-picture',
         prompt: 'what is this?',
         attachments: [
           {
@@ -372,6 +373,7 @@ describe('conversation database retention', () => {
         ...eventBase('with-picture', 'picture-done'),
         method: 'turn.completed',
         turnId: 'turn-picture',
+        invocationId: 'invocation-picture',
         outputText: 'A screenshot.',
       });
       // Sixty days on: nobody opened it, and it went to the archive.

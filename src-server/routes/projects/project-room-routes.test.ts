@@ -1541,7 +1541,12 @@ test('message files: on an almost full computer a channel takes no new file, and
     .spyOn(AttachmentBlobStore.prototype, 'diskRefusal')
     .mockReturnValue(new AttachmentRefusedError('attachment_disk_low', 'full'));
   try {
-    expect(await f.upload(pngVariant('new.png', 'new'))).toMatchObject({
+    const refused = await h.request('alice', '/attachments', 'POST', {
+      ...guard(f.a),
+      attachments: [pngVariant('new.png', 'new')],
+    });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({
       error: { code: PROJECT_ROOM_DISK_LOW_CODE },
     });
     expect((await h.request('bob', `/attachments/${file!.id}`)).status).toBe(

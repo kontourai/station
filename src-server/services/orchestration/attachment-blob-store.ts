@@ -17,6 +17,7 @@ import {
   ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_LIMIT_REACHED_CODE,
 } from '@kontourai/station-contracts/provider';
+import { SendTurnRefusedError } from '../../providers/adapter-shape.js';
 import {
   attachmentBlobBytesReclaimed,
   attachmentBlobBytesStored,
@@ -89,15 +90,18 @@ interface AttachmentBlobStoreOptions {
   ) => { totalBytes: number; freeBytes: number } | undefined;
 }
 
-/** A new file is refused before anything of it is stored. */
-export class AttachmentRefusedError extends Error {
+/**
+ * A new file is refused before anything of it is stored. As a refused send its
+ * code reaches the person who sent it; any other error only says it failed.
+ */
+export class AttachmentRefusedError extends SendTurnRefusedError {
   constructor(
     readonly code:
       | typeof ATTACHMENT_DISK_LOW_CODE
       | typeof ATTACHMENT_LIMIT_REACHED_CODE,
     message: string,
   ) {
-    super(message);
+    super(message, 'conflict');
     this.name = 'AttachmentRefusedError';
   }
 }
