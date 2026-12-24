@@ -348,6 +348,9 @@ a.home-stats__row:hover .home-stats__bar-name {
 
 /* Narrower than this a name beside its strip is only its first word. */
 @container home-chart (inline-size < 22rem) {
+  .home-stats__heading p {
+    white-space: normal;
+  }
   .home-stats__bars--runs {
     grid-template-columns: minmax(0, 1fr) auto;
   }

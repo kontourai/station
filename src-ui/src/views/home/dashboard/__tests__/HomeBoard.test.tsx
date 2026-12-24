@@ -418,7 +418,7 @@ describe('Your projects', () => {
     expect(
       await projects.findByText('2 turns in the last 14 days'),
     ).toBeTruthy();
-    fireEvent.click(projects.getByRole('link', { name: '1 open' }));
+    fireEvent.click(projects.getByRole('link', { name: /1 Task open/ }));
     expect(navigate).toHaveBeenLastCalledWith('/projects/web/layouts/tasks');
     fireEvent.click(projects.getByRole('button', { name: /Fix the total/ }));
     expect(continueWork).toHaveBeenCalledWith(last);

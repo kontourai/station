@@ -16,6 +16,7 @@ import type {
   TaskListRecord,
 } from '@kontourai/station-sdk';
 import { isDeclaredUsageProvider } from '@kontourai/station-shared/usage-fold';
+import { usageRowTokens } from '../../../lib/usage-cost';
 import { currentExecution } from '../../project-page/task-run-session';
 
 /** The period every usage figure on Home covers: the Usage page's default. */
@@ -23,55 +24,14 @@ export const DASHBOARD_DAYS = 14;
 /** Engines drawn as their own series; more become "Other engines". */
 export const MAX_ENGINE_SERIES = 5;
 
-/** Input plus output, or `undefined` when neither was reported. */
-function rowTokens(row: UsageRollupRow): number | undefined {
-  if (row.inputTokens === undefined && row.outputTokens === undefined)
-    return undefined;
-  return (row.inputTokens ?? 0) + (row.outputTokens ?? 0);
-}
-
 /** The window's tokens; nothing reported stays absent, never zero. */
 export function usageTokens(
   rows: readonly UsageRollupRow[],
 ): number | undefined {
-  const reported = rows.flatMap((row) => rowTokens(row) ?? []);
+  const reported = rows.flatMap((row) => usageRowTokens(row) ?? []);
   return reported.length
     ? reported.reduce((sum, tokens) => sum + tokens, 0)
     : undefined;
-}
-
-/**
- * One cost for the window, per currency, and the engines with tokens it says
- * nothing about. An engine's own figure and Station's estimate can describe
- * the same turns, so a day takes the engine's and else the estimate.
- */
-export function usageCost(
-  split: readonly { provider: string; rows: readonly UsageRollupRow[] }[],
-  showEstimates: boolean,
-): { costs: { currency: string; amount: number }[]; without: string[] } {
-  const totals = new Map<string, number>();
-  const priced = new Set<string>();
-  const used = new Set<string>();
-  for (const { provider, rows } of split) {
-    const series = engineSeries(provider);
-    for (const row of rows) {
-      if (rowTokens(row)) used.add(series);
-      const reported =
-        row.reportedCostBuckets ?? (row.reportedCost ? [row.reportedCost] : []);
-      const estimated =
-        row.estimatedCostBuckets ??
-        (row.estimatedCost ? [row.estimatedCost] : []);
-      const known = reported.length || !showEstimates ? reported : estimated;
-      for (const { currency, amount } of known) {
-        priced.add(series);
-        totals.set(currency, (totals.get(currency) ?? 0) + amount);
-      }
-    }
-  }
-  return {
-    costs: [...totals].map(([currency, amount]) => ({ currency, amount })),
-    without: [...used].filter((series) => !priced.has(series)),
-  };
 }
 
 /** What the usage figures leave out, or `null` when the read was complete. */
@@ -157,11 +117,11 @@ export function tokenDays(
   ) {
     const date = new Date(time).toISOString().slice(0, 10);
     const row = totals.get(date);
-    const total = row && rowTokens(row);
+    const total = row && usageRowTokens(row);
     const parts: TokenDay['parts'] = [];
     for (const { provider, rows } of engines) {
       const engineRow = rows.get(date);
-      const tokens = engineRow && rowTokens(engineRow);
+      const tokens = engineRow && usageRowTokens(engineRow);
       if (!tokens) continue;
       const series = engineSeries(provider);
       const part = parts.find((one) => one.series === series);

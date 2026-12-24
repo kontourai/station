@@ -254,6 +254,21 @@ function Turns({
   );
 }
 
+/** The column's title says what is open; a phone has no such title. */
+function OpenCount({ open }: { open: number }) {
+  const count = open.toLocaleString();
+  return (
+    <>
+      <span data-titled>{open ? `${count} open` : 'None open'}</span>
+      <span data-untitled>
+        {open
+          ? `${count} ${open === 1 ? 'Task' : 'Tasks'} open`
+          : 'No Tasks open'}
+      </span>
+    </>
+  );
+}
+
 function OpenTasks({
   row,
   read,
@@ -270,13 +285,15 @@ function OpenTasks({
       <InlineLink
         to={`/projects/${encodeURIComponent(row.slug)}/layouts/tasks`}
       >
-        {!read
-          ? failed
-            ? 'Tasks not loaded'
-            : 'Tasks'
-          : open
-            ? `${open.toLocaleString()} open`
-            : 'None open'}
+        {!read ? (
+          failed ? (
+            'Tasks not loaded'
+          ) : (
+            'Tasks'
+          )
+        ) : (
+          <OpenCount open={open} />
+        )}
       </InlineLink>
     </div>
   );

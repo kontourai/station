@@ -91,8 +91,10 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.need-row__do {
+/* The size of the other rows' buttons, not the kit's smaller one. */
+.need-row > .need-row__do {
   flex: none;
+  font-size: var(--st-body);
   min-inline-size: 5rem;
   justify-content: center;
 }

@@ -1,4 +1,3 @@
-import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useApiQuery, useSchedulerJobs } from '@kontourai/station-sdk';
 import {
   fetchUsageRollup,
@@ -22,6 +21,12 @@ import { useActiveStationName } from '../../../hooks/useActiveStationName';
 import { useKeepTrying } from '../../../hooks/useKeepTrying';
 import { useOnline } from '../../../hooks/useOnline';
 import { useShowEstimatedCosts } from '../../../lib/cost-formatting';
+import {
+  aboutCost,
+  engineName,
+  type UsageCost,
+  usageCost,
+} from '../../../lib/usage-cost';
 import { formatTokenCount } from '../../../utils/formatTokenCount';
 import { outcomesSummary } from '../../schedule/automationRow';
 import { OutcomeCells, OutcomeLegend } from '../../schedule/OutcomeStrip';
@@ -43,7 +48,6 @@ import {
   type TokenDay,
   tokenDays,
   UNSPLIT_SERIES,
-  usageCost,
   usageTokens,
 } from './home-dashboard-model';
 import './HomeStats.css';
@@ -70,7 +74,7 @@ const seriesLabel = (series: string) =>
     ? 'Other engines'
     : series === 'station'
       ? 'Station'
-      : (engineDisplayLabel(series) ?? series);
+      : engineName(series);
 
 function useHomeUsage() {
   const scope = useHostRequestAuthorityScope();
@@ -215,32 +219,16 @@ export function HomeStats({
   );
 }
 
-/** "about $78 without Codex": what the engines and Station's prices add up to. */
+/** "about $78 without Codex": the sum, and the engines it says nothing of. */
 function costWords(
-  split: Parameters<typeof usageCost>[0],
-  showEstimates: boolean,
+  { costs, without }: UsageCost,
   /** There are engines beyond the ones read one by one. */
   more: boolean,
 ): string | undefined {
-  const { costs, without } = usageCost(split, showEstimates);
-  if (costs.length === 0) return undefined;
-  const digits = (amount: number) => (amount >= 10 ? 0 : 2);
-  const sum = costs
-    .map(({ currency, amount }) =>
-      /^[A-Z]{3}$/.test(currency)
-        ? new Intl.NumberFormat(undefined, {
-            style: 'currency',
-            currency,
-            minimumFractionDigits: digits(amount),
-            maximumFractionDigits: digits(amount),
-          }).format(amount)
-        : `${amount.toFixed(digits(amount))} ${currency}`,
-    )
-    .join(' and ');
-  const missing = without.map(seriesLabel);
-  if (more) missing.push('others');
-  if (missing.length === 0) return `about ${sum}`;
-  return `about ${sum} without ${
+  const about = aboutCost(costs);
+  const missing = more ? [...without, 'others'] : without;
+  if (!about || missing.length === 0) return about;
+  return `${about} without ${
     missing.length > 2 ? 'some engines' : missing.join(' and ')
   }`;
 }
@@ -260,8 +248,7 @@ function TokensPane({
     data &&
     split.data &&
     costWords(
-      split.data,
-      showEstimates,
+      usageCost(split.data, showEstimates),
       observedEngines(data.coverage).length > split.data.length,
     );
   const note = data ? coverageNote(data.coverage) : null;
@@ -271,7 +258,14 @@ function TokensPane({
       title="Tokens"
       figure={tokens ? formatTokenCount(tokens) : undefined}
       about={['tokens', cost].filter(Boolean).join(' · ')}
-      period={[note, 'By engine, each UTC day'].filter(Boolean).join(' · ')}
+      period={[
+        note,
+        // Nobody with a subscription pays this sum.
+        cost ? 'Cost at API prices, by engine' : 'By engine',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+        .concat(', each UTC day')}
       full={full}
       says={
         !data || tokens

@@ -250,6 +250,9 @@ span.home-projects__days {
 }
 /* Under the name, not under its icon. */
 @container home-board (inline-size < 46rem) {
+  .home-projects__tasks [data-titled] {
+    display: none;
+  }
   .home-projects__row
     > :is(.home-projects__tasks, .home-projects__last, .home-projects__none) {
     padding-inline-start: calc(2rem + var(--k-space-3));
@@ -273,6 +276,9 @@ span.home-projects__days {
   }
   .home-projects__row > * {
     grid-area: auto;
+  }
+  .home-projects__tasks [data-untitled] {
+    display: none;
   }
   .home-projects__go {
     justify-content: center;

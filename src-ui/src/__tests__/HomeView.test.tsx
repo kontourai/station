@@ -1465,7 +1465,11 @@ describe('HomeView', () => {
     ];
     const onNavigate = vi.fn();
     await renderHomeView({ onNavigate });
-    expect(screen.getAllByText('Durable local work')).toHaveLength(1);
+    expect(
+      within(screen.getByRole('region', { name: 'Needs you 1' })).getAllByText(
+        'Durable local work',
+      ),
+    ).toHaveLength(1);
     fireEvent.click(
       screen.getByRole('button', { name: 'Open: Durable local work' }),
     );
