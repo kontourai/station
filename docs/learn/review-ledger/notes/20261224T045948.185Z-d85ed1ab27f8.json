@@ -1,0 +1,15 @@
+{
+  "revision": "dde26527c2bd47f5abd24e237c0d7b3f782b31bf",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Edited: added the Retired previews section (the retired list, a table of the three replacements, the rule that new code reads no preview id for a setting or a capability, and what the check fails on), and Promote or remove now points to it. Read the new section in full against feature-preview-docs-check.mjs (retiredReplacement, retiredSettingKeys, the five failure messages), RETIRED_PREVIEW_SETTINGS and settingDisabledRefusal in retired-preview-choices.ts, station-capability-flags.ts and the hasCapability rule in src-server/AGENTS.md.","inputs":["docs/guides/feature-previews.md","scripts/__tests__/feature-preview-docs-check.test.ts","scripts/feature-preview-docs-check.mjs"]},
+
+    {"path":"docs/user/settings.md","note":"Changed: the docs check's failure messages now name the replacement. Method: a text search of this page for the check; it only links the guide's lifecycle anchor, which is unchanged, so no claim is affected.","inputs":["docs/user/settings.md","scripts/__tests__/feature-preview-docs-check.test.ts","scripts/feature-preview-docs-check.mjs"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Changed: the feature-preview guide gained a Retired previews section, and its check paragraph moved there. Method: a text search of this page's links to the guide; they point to the page and to #desktop-shell-preview, both unchanged.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Changed: the feature-preview guide gained a Retired previews section, and its check paragraph moved there. Method: a text search of this page's links to the guide; they point to #lifecycle-review-by-and-outcomes and #preview-budget, both unchanged.","inputs":["docs/plans/feature-preview-review.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Changed: the feature-preview guide gained a Retired previews section. Method: a text search of this page's links to the guide; it cites the guide only for preview ownership, which is unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/feature-previews.md"]}
+  ]
+}
