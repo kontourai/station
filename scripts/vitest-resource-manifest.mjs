@@ -1815,6 +1815,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Real source process crash and paired loopback standby promotion.
   'src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-launch-bootstrap.test.ts',
+  // A second process keeps replacing the identity record while this one reads.
+  'src-server/services/ssh/__tests__/environment-record-replaced.process.test.ts',
   // #2675: runs the Windows identity probe (System32 PowerShell) against a
   // real child node.exe; it runs only on win32, in the Windows PR job.
   'packages/cli/src/__tests__/windows-process-identity.process.test.ts',
