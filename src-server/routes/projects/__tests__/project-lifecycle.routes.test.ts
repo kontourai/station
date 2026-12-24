@@ -12,7 +12,10 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { ProjectDeletionCleanup } from '../../../services/projects/project-deletion-cleanup.js';
-import { ProjectLibraryUploads } from '../../../services/projects/project-library-uploads.js';
+import {
+  ProjectLibraryPathError,
+  ProjectLibraryUploads,
+} from '../../../services/projects/project-library-uploads.js';
 import { ProjectLifecycleService } from '../../../services/projects/project-lifecycle-service.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { createProjectRoutes } from '../projects.js';
@@ -435,6 +438,25 @@ describe('Delete', () => {
     expect(response.status).toBe(409);
     expect(storage.getProject('atlas').lifecycle).toBeUndefined();
     expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+  });
+
+  test('a Library folder that cannot be moved refuses Delete, and leaves no order behind', async () => {
+    const { app, home, storage, library, jobs } = await harness({
+      library: true,
+    });
+    vi.spyOn(library!, 'removeProject').mockRejectedValue(
+      new ProjectLibraryPathError('Library path changed'),
+    );
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect((await json(response)).error).toContain('nothing was deleted');
+    expect(storage.getProject('atlas').id).toBe('id-atlas');
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+    expect(
+      JSON.parse(
+        await readFile(join(home, 'config', 'project-deletions.json'), 'utf8'),
+      ),
+    ).toEqual([]);
   });
 
   test('a failed cleanup leaves Delete committed, and is written down for the next start', async () => {

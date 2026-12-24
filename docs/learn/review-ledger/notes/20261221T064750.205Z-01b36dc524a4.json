@@ -1,0 +1,7 @@
+{
+  "revision": "a266625a0e1805da48882aa361fc01132a467b5a",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Project Library section: checked the read sentences against readHeldFile and assertOnlyName (name looked up again before and after the read, same inode, one link, unchanged ctime, final checks after SETTLE_MS), the listing sentence against confirmListed, and the restore sentences against restoreLeftover (re-asks projectExists) and renameFolderToFreeByPath (releases an unused claim).","inputs":["docs/architecture/modules/work-and-projects.md"]}
+  ]
+}

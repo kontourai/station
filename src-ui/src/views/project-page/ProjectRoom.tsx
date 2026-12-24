@@ -1186,8 +1186,11 @@ function ProjectRoomSession({
       return;
     }
     if (!retry) {
-      // The message now lives in the conversation as a pending row.
-      setText('');
+      // The message now lives in the conversation as a pending row. What was
+      // typed while its files uploaded is the next one's.
+      setText((current) =>
+        current.startsWith(text) ? current.slice(text.length) : current,
+      );
       setPeople(undefined);
       setReplyTo(undefined);
       room.notifyTyping(false);

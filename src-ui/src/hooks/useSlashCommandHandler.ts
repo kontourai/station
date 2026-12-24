@@ -28,9 +28,20 @@ export function useSlashCommandHandler() {
     ) => {
       const chatState = activeChatsStore.getSnapshot()[sessionId];
       if (!chatState) return false;
+      // Only the command's own line: what was typed after it stays. One picked
+      // while half typed ("/he" for "/help") leaves nothing.
+      const takeLine = () => {
+        const typed = activeChatsStore.getSnapshot()[sessionId]?.input ?? '';
+        const after = typed.startsWith(command)
+          ? typed.slice(command.length)
+          : typed;
+        updateChat(sessionId, {
+          input: command.startsWith(typed) ? '' : after,
+        });
+      };
       const usagePath = usageCommandPath(command, chatState.conversationId);
       if (usagePath) {
-        updateChat(sessionId, { input: '' });
+        takeLine();
         context.autocomplete.closeAll();
         navigationStore.navigate(usagePath, { chat: null });
         return true;
@@ -38,7 +49,7 @@ export function useSlashCommandHandler() {
 
       const agent = agents.find((item) => item.slug === chatState.agentSlug);
       if (agent?.engineConnectionType === 'acp') {
-        updateChat(sessionId, { input: '' });
+        takeLine();
         context.autocomplete.closeAll();
         return command;
       }
@@ -50,6 +61,7 @@ export function useSlashCommandHandler() {
           apiBase,
           chatState,
           agents,
+          takeLine,
           updateChat,
           addEphemeralMessage,
           queryClient,

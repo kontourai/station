@@ -1,0 +1,7 @@
+{
+  "revision": "128e9a45d57e3e146d52ad73dc964107d143a445",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Project delete paragraph: checked the 409 (folder changed) and 503 (Library unavailable or permission) refusals against projectMutationStatus/projectMutationMessage and removeProject; the cleanup sentence against sweepRetiredFolders. Layout route claims unchanged.","inputs":["docs/reference/api.md","src-server/routes/projects/projects.ts"]}
+  ]
+}

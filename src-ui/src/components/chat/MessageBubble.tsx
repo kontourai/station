@@ -353,9 +353,16 @@ function MessageBubbleComponent({
     [ownReply, textContent],
   );
   // Copy gives the words with each quote inline, not the model's block.
+  // Text on either side of a command, or before the line that says the reply
+  // was stopped, is its own paragraph here, so it is one in the copy too.
+  const paragraphs = (msg.contentParts ?? []).flatMap((part) =>
+    part.type === 'text' && part.content?.trim() ? [part.content.trim()] : [],
+  );
   const copyText = sentCitations.length
     ? sentCitationsToPlainText(textContent)
-    : textContent;
+    : msg.role === 'assistant' && paragraphs.length > 1
+      ? paragraphs.join('\n\n')
+      : textContent;
   // The user's own message until the agent has it (`messageDeliveryState`).
   // Hoisted above the early returns below: hooks run unconditionally.
   const observedDeliveryState = useMessageDeliveryState(activeSession.id, msg);

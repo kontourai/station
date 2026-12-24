@@ -101,13 +101,69 @@ Recovery preserves quarantined bytes under a visible recovered name when the
 original name is unavailable. A path change during the operation returns a
 Library path refusal.
 
-During Project deletion the Library moves the upload folder aside before
-the [route](../../../src-server/routes/projects/projects.ts) removes the held
-Project revision. A refused removal restores the folder if its identity and
-destination are still safe. Once removal commits, the Library checks the
-retired folder again before clearing it. A cleanup failure can leave files
-on disk. Station logs the retired folder name and continues schedule and
-terminal cleanup without asking the operator to delete the Project again.
+Reads, listings, new upload folders and Project deletion use the same
+[held walk](../../../src-server/services/projects/project-library-directory.ts):
+each directory opens from its already open parent without following links.
+A missing folder is created one level at a time inside that parent and reopened
+before the walk descends. A read opens the file from its held parent and checks
+the open handle. It refuses a file that has another name, such as a hard link,
+because Library bytes must not be shared with a file elsewhere. A handle's link
+count cannot tell whether the Library name is still one of the file's names, so
+the read binds the open file to the name before reading and after. On Linux,
+after the folder's in-progress changes settle, `/proc/self/fd` must still show
+the descriptor as that entry (it reads "(deleted)" once the entry is unlinked)
+while the file has one link. Only local Linux filesystems (such as ext4, xfs,
+btrfs, tmpfs and overlayfs) are accepted; NFS, SMB, 9p, FUSE (including
+virtiofs) and others are refused as unavailable, with a reason code. Names ending in " (deleted)" are never Library names. On macOS (APFS) and Windows (NTFS) the name is looked
+up again: the same file with one link and an unchanged ctime, which every link
+and unlink changes. Windows waits one 15.6 ms clock tick first. A volume with
+coarser timestamps and no descriptor path, such as HFS+ or FAT, is refused as
+unavailable. No name earns a
+second link: on macOS a write publishes its staged file with one no-replace
+rename, so the file never has two names. Linux and Windows publish with a
+no-replace link, and only the inode this process created for that write may
+have a second name until its staging name is cleared. Station holds that inode
+open for as long as it is recorded, so its number cannot be reused by another
+file meanwhile. The first read or listing
+after startup sweeps staging names that a stopped write left. Every read failure
+is a typed Library refusal.
+
+A listing checks each candidate name on its held parent without opening it and
+lists only what it finds there. It then confirms every listed file the same way
+(on Linux through a descriptor opened without read access) and leaves out any
+that changed. It never reports a name, size or time from
+outside the Library, and an entry it cannot check (a socket, say) is not listed.
+On macOS the candidate names are read by path, so a folder moved during the
+listing can only hide entries. The upload quota credits a replaced file only
+when the listing counted it.
+
+An overwrite keeps its quarantine and no-replace publish, so it never discards a
+file it did not check. A read while the name is briefly absent gets a typed "not
+found"; a read after the write completes returns the new bytes.
+
+Deleting a Project first moves its folder aside to
+`.retiring-<projectId>-<uuid>` in the held Library root, and moves it back if the
+record delete fails. Once the record is gone, the folder is renamed for cleanup
+and removed through held folders: a link is removed, never followed. A removal
+that cannot finish is left for the next cleanup sweep and does not fail the
+delete, because the Project is gone: Station logs the retired folder name and
+continues schedule and terminal cleanup without asking the operator to delete
+the Project again. A folder that replaced the retired one fails its identity
+check and is left alone, so a cleanup failure can leave files on disk. If
+Station stops while a folder is
+retiring, cleanup restores it when its Project still exists and its name is
+free, and removes it when the Project is gone. It asks again when the restore
+runs, since a delete queued ahead of it may have removed the Project. A restore
+never replaces what is at the name, and a claim it could not use is removed. A Project id too long for that folder name is hashed instead, and
+cleanup keeps such a folder because it cannot ask about its Project. Cleanup
+never fails the operation that runs it: what it cannot finish is logged and
+retried by the next sweep. An upload, removal or delete that the host refuses
+Station (a file permission) is reported as a permission problem.
+
+macOS walks with directory-relative system calls. Linux walks through
+`/proc/self/fd`; each walk checks that path against the held root, and without
+it the Library refuses with an "unavailable" error rather than resolve paths by
+name. Windows holds each ancestor open and refuses reparse points.
 
 ## What a deleted Project leaves
 
