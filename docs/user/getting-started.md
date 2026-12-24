@@ -687,7 +687,8 @@ draft, like an empty chat: the dock opens if it was collapsed, a quiet line
 names where the chat will start (for example **Start a chat in Pulse on
 studio-mac**) until you write something, and the composer sits where a reply
 would. Write what you want done
-and choose **Start**. You do not need to choose anything first; the controls
+and choose **Start**. What you type while the chat opens goes into its message
+box. You do not need to choose anything first; the controls
 show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
@@ -2101,7 +2102,10 @@ After reload, an accepted card offers **Open Task**. The Task description is the
 The Task opens on **Overview**, where you can read its goal, checklist and
 Activity. Choose **Chat** to open the Task room. Press Enter to send, or
 Shift+Enter for a new line. On a phone, Return adds a line and the round send
-button sends.
+button sends. You can write the next message while one is being sent. If Station
+doesn't take a message, its text comes back into the box with the reason.
+If Station doesn't answer, it keeps trying for ten minutes, and never posts a
+message twice.
 An unsent draft is kept for each room and thread in this tab. Losing the
 connection does not clear it. Messages from one person within a few minutes share one name and avatar, a divider marks each day,
 and agents have square avatars where people have round ones. New messages
@@ -2111,8 +2115,8 @@ returns you to the latest. **Load earlier messages** appears above the visible
 history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
-with **Retry** and **Open run**. The latest saved brief is included by default.
-Clear **Include brief** to leave it out of a new request. Saved answers appear under **Ready to review** on Overview. Open
+with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
+Clear **Include brief** to leave it out of the request. Saved answers appear under **Ready to review** on Overview. Open
 **Answer details** in Details for their source and evidence. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.

@@ -1,0 +1,7 @@
+{
+  "revision": "bc73bc3647f09e5baca31673d02c4c4de598bc4c",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Read what this page says about plugins and their agents: a helper that finds out whether an agent left chats is now private to its module. This page names neither the helper nor what a removal leaves behind.","inputs":["docs/design/extensibility-audit.md","src-server/domain/plugin-agent-ownership.ts"]}
+  ]
+}
