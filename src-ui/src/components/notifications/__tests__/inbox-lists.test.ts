@@ -50,9 +50,10 @@ const update = (
 });
 
 const needs = (lists: ReturnType<typeof inboxLists>) =>
-  lists.needsYou.map(({ item }) =>
-    item.kind === 'request' ? item.item.id : item.update.id,
-  );
+  lists.needsYou.map(({ key, item }) => {
+    if (item.kind === 'request') return item.item.id;
+    return item.kind === 'update' ? item.update.id : key;
+  });
 
 test('requests lead, then what failed; finished work is apart', () => {
   const lists = inboxLists(
