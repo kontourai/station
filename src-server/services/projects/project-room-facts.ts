@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS project_room_answer_facts_room ON project_room_answer
 CREATE TABLE IF NOT EXISTS project_room_audiences (room_id TEXT PRIMARY KEY, audience TEXT NOT NULL) STRICT;`;
 
 /** Everybody in the Project. The only audience there is so far. */
-export const PROJECT_AUDIENCE = 'project';
+const PROJECT_AUDIENCE = 'project';
 
 /**
  * A person as they were named at that moment, with the Station that issued the
