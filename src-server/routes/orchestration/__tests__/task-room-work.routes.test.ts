@@ -662,6 +662,7 @@ test('a busy folder names its Task only to someone who could open that Task', as
         }
       : undefined,
   );
+  const onRecorded = vi.fn();
   const app = createOrchestrationRoutes(service, {
     delegationAttemptClaimStore: new FileDelegationAttemptClaimStore(directory),
     eventBus,
@@ -679,6 +680,7 @@ test('a busy folder names its Task only to someone who could open that Task', as
         log: vi.fn(),
       }),
       authorize,
+      onRecorded,
       busyTask: busyTaskReader({
         taskOfSession: (sessionId) =>
           sessionId === 'task:working-in-a' ? 'task-a' : undefined,
@@ -729,6 +731,8 @@ test('a busy folder names its Task only to someone who could open that Task', as
       reason: 'folder-busy',
       task: { id: 'task-a', title: 'Prepare the secret launch' },
     });
+    // Nothing was sent, so nothing is posted and the Task does not move on.
+    expect(onRecorded).not.toHaveBeenCalled();
   } finally {
     await service.shutdown();
     eventStore.close();

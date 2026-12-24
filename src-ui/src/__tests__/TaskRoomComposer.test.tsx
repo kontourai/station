@@ -2260,7 +2260,7 @@ test('a request the closing page dropped comes back as text, and keeps its id wh
   // Only the person sends it. Under its old id, so that a request which did
   // arrive after all runs once.
   expect(mocks.agent).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole('button', { name: /^(Ask|Send)/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
   await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
   expect(mocks.agent.mock.calls[1][0]).toMatchObject({
     operationId: input.operationId,
