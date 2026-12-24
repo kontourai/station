@@ -166,11 +166,11 @@
   padding-block-start: 0;
   border-top: 0;
 }
-/* A part's name is never larger than the card's title, and a name inside a part
-   is a step smaller again. */
+/* A part's name is as large as any group heading in a card, never larger than
+   the card's title; a name inside a part is body size. */
 .project-sources :is(h3, h4) {
   margin: 0;
-  font-size: var(--st-prose);
+  font-size: var(--st-heading);
   font-weight: var(--st-w-strong);
 }
 .project-sources h4 {
