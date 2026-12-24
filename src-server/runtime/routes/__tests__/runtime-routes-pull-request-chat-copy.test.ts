@@ -173,8 +173,8 @@ describe('configureRuntimeRoutes — pull requests beside a chat in its own copy
     const outside = 'Requested repository is outside the project checkout';
 
     const own = await ask('chat-1');
-    // The folder was accepted: what is missing here is only a forge provider.
-    expect(own).toContain('Provider unavailable');
+    expect(own).toContain('"available":true');
+    expect(own).toContain('booking');
     expect(await ask()).toContain(outside);
 
     readable = false;
