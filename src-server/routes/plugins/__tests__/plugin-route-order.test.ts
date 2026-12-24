@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import type { Logger } from '../../../utils/logger.js';
 import { workspaceHomeRoleEventFrame } from '../plugin-identity-enumeration.js';
 import { createPluginRoutes } from '../plugins.js';
@@ -42,9 +43,12 @@ describe('composed plugin route order', () => {
     mkdirSync(join(home, 'plugins'), { recursive: true });
     mkdirSync(join(home, 'agents'), { recursive: true });
     const emit = vi.fn();
-    const app = createPluginRoutes(home, makeLogger(), {
-      emit,
-    } as never);
+    // Withdrawing the Home role is the operator's, so the operator asks.
+    const app = withOperatorPrincipal(
+      createPluginRoutes(home, makeLogger(), {
+        emit,
+      } as never),
+    );
 
     const response = await app.request('/home-role', { method: 'DELETE' });
 
@@ -72,7 +76,9 @@ describe('composed plugin route order', () => {
     cleanup.push(home);
     mkdirSync(join(home, 'plugins'), { recursive: true });
     mkdirSync(join(home, 'agents'), { recursive: true });
-    const app = createPluginRoutes(home, makeLogger());
+    // Removal is the operator's, so the operator asks: the catch-all must
+    // still reach the lookup and answer 404.
+    const app = withOperatorPrincipal(createPluginRoutes(home, makeLogger()));
 
     const response = await app.request('/no-such-plugin', { method: 'DELETE' });
 

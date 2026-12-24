@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PluginManifest } from '@kontourai/station-contracts/plugin';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { isContextSafetyError } from '../../services/orchestration/context-safety.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { parseExperienceIdentity } from '../../services/orchestration/skill-experience-model.js';
@@ -59,6 +59,7 @@ import {
   validate,
 } from '../schemas/schemas.js';
 import { readPluginBundle } from './plugin-bundles.js';
+import { stationPluginOperatorOnly } from './plugin-operator-authority.js';
 
 interface PluginPublicRouteDeps {
   browserRecovery?: PluginBrowserRecovery;
@@ -68,6 +69,15 @@ interface PluginPublicRouteDeps {
   logger: Logger;
   eventBus?: EventBus;
   grantReconciliation?: PluginGrantReconciliationService;
+  /**
+   * Whether this request's principal may see the named plugin: the same
+   * per-principal projection `GET /api/plugins` applies (#2067). Bundle
+   * delivery goes through it (authority model E-6), so a plugin outside the
+   * caller's projection answers exactly as a plugin nobody installed.
+   * Present in the type on purpose: `undefined` is a composition with no
+   * visibility, and it serves no bundle rather than every bundle.
+   */
+  canSeePlugin: ((c: Context, name: string) => boolean) | undefined;
 }
 
 export function registerPluginPublicRoutes(
@@ -75,6 +85,14 @@ export function registerPluginPublicRoutes(
   deps: PluginPublicRouteDeps,
 ): void {
   const { logger, pluginsDir, projectHomeDir } = deps;
+  const callerMaySeePlugin = (c: Context, name: string): boolean => {
+    try {
+      return deps.canSeePlugin?.(c, name) === true;
+    } catch {
+      // An unresolved principal sees no plugin, as in the plugin list.
+      return false;
+    }
+  };
   const browserBundleDisabled = (name: string) =>
     deps.browserRecovery?.isBootRequested() ||
     deps.browserRecovery?.isDisabled(name);
@@ -103,6 +121,10 @@ export function registerPluginPublicRoutes(
     } catch (error) {
       return c.text(errorMessage(error), 400);
     }
+    // E-6: checked before the disabled marker or the tree is read, and
+    // answered exactly as a missing bundle, so a hidden plugin is
+    // indistinguishable from an absent one.
+    if (!callerMaySeePlugin(c, name)) return c.text('Bundle not found', 404);
     if (browserBundleDisabled(name)) return c.text('Bundle disabled', 404);
     const claimed = c.req.query('experienceIdentity');
     let expected: ReturnType<typeof parseExperienceIdentity>;
@@ -137,7 +159,11 @@ export function registerPluginPublicRoutes(
     } catch (error) {
       return c.text(errorMessage(error), 400);
     }
-    if (browserBundleDisabled(name)) return c.text('Bundle disabled', 404);
+    // E-6: a plugin outside the caller's projection answers as an absent
+    // one does here, with an empty stylesheet.
+    const visible = callerMaySeePlugin(c, name);
+    if (visible && browserBundleDisabled(name))
+      return c.text('Bundle disabled', 404);
     const claimed = c.req.query('experienceIdentity');
     let expected: ReturnType<typeof parseExperienceIdentity>;
     try {
@@ -149,14 +175,17 @@ export function registerPluginPublicRoutes(
       return c.text('Invalid experience identity', 400);
     }
     if (claimed && !expected) return c.text('Invalid experience identity', 400);
-    const css = await readPluginBundle(
-      pluginsDir,
-      name,
-      'bundle.css',
-      deps.packageMcpJournal,
-      expected,
-    );
-    if (browserBundleDisabled(name)) return c.text('Bundle disabled', 404);
+    const css = visible
+      ? await readPluginBundle(
+          pluginsDir,
+          name,
+          'bundle.css',
+          deps.packageMcpJournal,
+          expected,
+        )
+      : null;
+    if (visible && browserBundleDisabled(name))
+      return c.text('Bundle disabled', 404);
     c.header('Content-Type', 'text/css');
     c.header('Cache-Control', 'no-cache');
     c.header('Access-Control-Allow-Origin', '*');
@@ -170,6 +199,9 @@ export function registerPluginPublicRoutes(
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
     }
+    // Hidden equals absent, before the installation or its grants are read.
+    if (!callerMaySeePlugin(c, name))
+      return c.json({ success: false, error: 'Plugin unavailable' }, 404);
     try {
       const artifact = await capturePluginRuntimeArtifactAsync(
         pluginsDir,
@@ -215,6 +247,15 @@ export function registerPluginPublicRoutes(
     }
   });
 
+  // Authority model E-5: granting a Station plugin a permission changes what
+  // its code may do in every window it loads in, and withdrawing one is an
+  // outage for everyone who uses it. Both are the operator's, refused before
+  // the installation is read or the body is validated.
+  app.on(
+    ['POST', 'DELETE'],
+    '/:name/grant',
+    stationPluginOperatorOnly('change plugin permissions'),
+  );
   app.post('/:name/grant', validate(pluginGrantSchema), async (c) => {
     const name = param(c, 'name');
     try {
@@ -447,6 +488,15 @@ export function registerPluginPublicRoutes(
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
     }
+    // Hidden equals absent: a plugin nobody installed holds no grant.
+    if (!callerMaySeePlugin(c, name))
+      return c.json(
+        {
+          success: false,
+          error: `Plugin '${name}' does not have network.fetch permission`,
+        },
+        403,
+      );
     try {
       if (!hasGrantOrThrow(projectHomeDir, name, 'network.fetch')) {
         return c.json(
@@ -498,6 +548,10 @@ export function registerPluginPublicRoutes(
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
     }
+    // Hidden equals absent: a plugin outside the caller's projection has no
+    // server mount for them, and nothing of it is read or run.
+    if (!callerMaySeePlugin(c, name))
+      return c.json({ success: false, error: 'Plugin route not found' }, 404);
     const requestContext = buildPluginRequestContext(c, name);
     let manifest: PluginManifest | null;
     let artifact: PluginRuntimeArtifact | null;

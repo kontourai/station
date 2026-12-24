@@ -8,6 +8,7 @@ vi.mock('../api', () => ({
   _getApiBase: vi.fn().mockResolvedValue('http://example.test'),
 }));
 
+import { useAskToAddPluginMutation } from '../query-domains/plugin-ask-to-add';
 import {
   useDismissPluginLifecycleProposalMutation,
   usePluginInstallMutation,
@@ -102,5 +103,84 @@ test('install, update and remove carry the proposal id; the plain forms do not',
   } finally {
     unmount();
     client.clear();
+  }
+});
+
+/**
+ * "Ask to add": a person who is not the operator files the same install
+ * proposal an agent files, by git URL, and the inbox is refreshed.
+ */
+test('Ask to add files an install proposal and refreshes the inbox', async () => {
+  const fetchMock = vi.fn(async () =>
+    Response.json(
+      { success: true, proposal: { id: 'p-1', status: 'open' } },
+      { status: 201 },
+    ),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false } },
+  });
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  const { result, unmount } = renderHook(() => useAskToAddPluginMutation(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  try {
+    await act(async () => {
+      await result.current.mutateAsync({
+        source: 'https://github.com/org/app.git',
+        rationale: 'For our board.',
+      });
+    });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe('http://example.test/api/plugin-proposals');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({
+      kind: 'install',
+      source: 'https://github.com/org/app.git',
+      rationale: 'For our board.',
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['attention'] });
+  } finally {
+    unmount();
+  }
+});
+
+test('Ask to add reports the refusal instead of succeeding', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json(
+        {
+          success: false,
+          code: 'plugin-source-host-folder',
+          error:
+            "Only this Station's operator can name a folder on its computer.",
+        },
+        { status: 403 },
+      ),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false } },
+  });
+  const { result, unmount } = renderHook(() => useAskToAddPluginMutation(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  try {
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ source: '/host/folder', rationale: 'r' }),
+      ).rejects.toThrow(/operator can name a folder/);
+    });
+  } finally {
+    unmount();
   }
 });

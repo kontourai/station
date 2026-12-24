@@ -74,8 +74,9 @@ observed package and readiness state. Overrides live separately in
 applying a layout resolves it again through the live owner.
 
 When you disable a layout, connected Projects refresh without a reload. An open pane
-made from one of that layout's tabs says it is turned off and offers to turn the layout
-on again, which restores the pane at its saved address if the plugin is still ready. A
+made from one of that layout's tabs says it is turned off. For the operator, or one of
+their own devices, it also offers to turn the layout on again (the layout catalog is
+theirs), which restores the pane at its saved address if the plugin is still ready. A
 plugin layout already saved in a Project stays there and its tabs still open. It loses
 only the arrangement its plugin declares, such as Chat in the centre, until you enable
 it again.

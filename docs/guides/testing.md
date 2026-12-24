@@ -1808,7 +1808,9 @@ durability suite is here because torn-tail repair truncates through a
 non-append descriptor, which Windows requires. The probe test is the one test
 of that PowerShell probe that does not fake it (skipped off Windows). It also
 compiles the archive's process-birth helper and proves the helper prints the
-probe's birth (#2805). The registry suite kills a real owner and proves the
+probe's birth (#2805). The PowerShell module suite starts Station's permission
+program with the module path PowerShell 7 leaves and with broken modules, and
+checks that a real failure is still refused. The registry suite kills a real owner and proves the
 startup sweep reaps its orphaned engine and grandchild (#3873). The
 supervisor's terminal workload tests run there too: the workload host with
 real ConPTY shells, and a journey whose shell keeps its pid and journal across
@@ -1817,7 +1819,8 @@ suite runs there as well: output caps, exits and ACP engine terminals without a
 PTY (its PTY restart cases are POSIX-only). So do the terminal session,
 real-socket and retention suites, typing into cmd.exe on ConPTY, their cases
 built on POSIX job control POSIX-only; the history file privacy suite, which
-reads the permissions Windows reports; and the agent-run and script-runner
+reads the permissions Windows reports; the saved history suite, which trims
+while another program holds a history file open; and the agent-run and script-runner
 suite with the launch builder's cases: package managers' batch shims run
 through cmd.exe, and an approved command reaches cmd with its quotes as shown
 (#3994). The floor also runs `release.yml`'s Windows Authenticode observation

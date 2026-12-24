@@ -1,0 +1,9 @@
+{
+  "revision": "fd61f2b3b7b76302c95cb770e84b88d0570ab8df",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"Rewrote the native value picker section: new shell controls use a shared choice menu, and a form gives ChoiceMenu a fieldId. Checked against ChoiceMenu.tsx, ActionOverflowMenu.tsx and the field-size rule in index.css.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Cites the theming guide for theme and token ownership; the edited picker section does not change that.","inputs":["docs/design/shell-plugins-distributions.md","docs/guides/theming.md"]}
+  ]
+}

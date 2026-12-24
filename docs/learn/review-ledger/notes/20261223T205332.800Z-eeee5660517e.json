@@ -1,0 +1,7 @@
+{
+  "revision": "cfa75a7c9588512bab43afcc4a3524241c3ba306",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"validate_plugin still takes the plugin.json text as manifest and reads nothing from disk; only its tool wording got shorter and its size cap moved to the route request schema. plugin-validate-routes.ts only made internal names module-local. The station_docs reference and its validate_plugin guidance remain accurate.","inputs":["docs/reference/station-docs.md","src-server/routes/plugins/plugin-validate-routes.ts","src-server/tools/station-control-platform-tools.ts"]}
+  ]
+}

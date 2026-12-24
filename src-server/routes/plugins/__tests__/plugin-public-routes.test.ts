@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
@@ -60,6 +61,8 @@ function createApp(
 ) {
   const app = new Hono();
   registerPluginPublicRoutes(app, {
+    // The operator sees every plugin (visibility has its own route test).
+    canSeePlugin: () => true,
     eventBus: { emit } as any,
     logger: {
       debug: vi.fn(),
@@ -71,7 +74,8 @@ function createApp(
     projectHomeDir,
     grantReconciliation: grantReconciliation as any,
   });
-  return app;
+  // Granting and withdrawing are the operator's; this file's caller is them.
+  return withOperatorPrincipal(app);
 }
 
 // Async since archive#2646: a non-async helper would DISCARD the grant promise, so

@@ -1,0 +1,7 @@
+{
+  "revision": "4d328734e99b22bcc7425acdfe963564adb6708a",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Scoped review, not a full reread. RoomConversation.tsx follows the newest message once the message list stops changing height. This page only says the room on the computer shows a message sent from the phone, which is still true.","inputs":["docs/user/getting-started.md","src-ui/src/components/room/RoomConversation.tsx"]}
+  ]
+}

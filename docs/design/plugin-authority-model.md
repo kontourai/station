@@ -147,10 +147,12 @@ from `POST /api/plugins/preview`, so a caller can preview, echo the digest and
 the permission set into `/install`, and install with no operator in the loop.
 That is not only browser-resident plugin code — a server-side agent with a
 shell tool, a paired device, and an exported CLI credential all qualify, and
-none of them needs a browser. (A paired device additionally needs the
-operator's `coding:exec` grant since the install, update and recover routes took
-the command-authority check; the operator's own credential and a shell are
-unchanged.) Nothing in an HTTP request can attest that a person answered. What the gate is worth is that the product's own path is now
+none of them needs a browser. (Since the authority model's first-release cut,
+those routes, with preview, removal, settings, grants and Turn off, are the
+operator's alone: a paired device other than the operator's own is refused even
+with `coding:exec`, and so is every agent caller. See
+[the plugins guide](../guides/plugins.md). The operator's own credential and a
+shell are unchanged.) Nothing in an HTTP request can attest that a person answered. What the gate is worth is that the product's own path is now
 honest, and that an install which skipped the question is distinguishable from
 one that did not.
 

@@ -1,0 +1,7 @@
+{
+  "revision": "752e6decccce7bb2437e92f602718f37006626e6",
+
+  "notes": [
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"projects.ts change only reorders the Library permission refusal ahead of the path refusal and rewords its message; this page's claims about Project routes are unchanged.","inputs":["docs/strategy/station-delivery-retirement.md","src-server/routes/projects/projects.ts"]}
+  ]
+}

@@ -4,6 +4,7 @@ import { REQUIRED_SLOT_DEFAULTS } from '@kontourai/station-contracts/required-sl
 import { Hono } from 'hono';
 import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import {
   LOCAL_OPERATOR_PRINCIPAL_ID,
   PrincipalUnresolvedError,
@@ -32,6 +33,24 @@ test('only an operator can resume bundle delivery or change a plugin’s browser
 
   function boot(bootRequested: boolean) {
     const app = new Hono();
+    // What the auth boundary binds: the operator's own credential, or another
+    // person's paired device. The plugin lifecycle check reads this.
+    app.use('*', async (c, next) => {
+      const id = c.req.header('x-test-principal');
+      if (id)
+        setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+          credential: `credential-${id}`,
+          source: 'bearer',
+          ...(id === LOCAL_OPERATOR_PRINCIPAL_ID
+            ? { authority: 'operator-credential' as const }
+            : {
+                authority: 'device-credential' as const,
+                deviceId: id,
+                deviceKind: 'device' as const,
+              }),
+        });
+      await next();
+    });
     const recovery = new PluginBrowserRecovery(home, bootRequested);
     registerPluginSafeModeRoutes(app, {
       recovery,
@@ -43,6 +62,8 @@ test('only an operator can resume bundle delivery or change a plugin’s browser
       },
     });
     registerPluginPublicRoutes(app, {
+      // The operator sees every plugin; visibility is not under test here.
+      canSeePlugin: () => true,
       browserRecovery: recovery,
       projectHomeDir: home,
       pluginsDir,

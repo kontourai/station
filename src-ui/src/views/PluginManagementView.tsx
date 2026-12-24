@@ -15,11 +15,13 @@ import './editor-layout.css';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { describePermission } from '../core/permission-vocabulary';
 import { APPS_SUBTITLE } from './apps/appsCopy';
+import { loadAskToAddPluginModal } from './plugin-management/loadAskToAddPluginModal';
 import { NewPluginModal } from './plugin-management/NewPluginModal';
 import { PluginDetailPanel } from './plugin-management/PluginDetailPanel';
 import { PluginEmptyState } from './plugin-management/PluginEmptyState';
 import { PluginModalStack } from './plugin-management/PluginModalStack';
 import { isRejectedPlugin } from './plugin-management/types';
+import { usePluginManagementAuthority } from './plugin-management/usePluginManagementAuthority';
 import { usePluginManagementViewModel } from './plugin-management/usePluginManagementViewModel';
 import { soleLayoutTargetProject } from './plugin-management/view-utils';
 
@@ -109,6 +111,10 @@ export function PluginManagementView() {
     updates,
   } = usePluginManagementViewModel();
   const [showNewPlugin, setShowNewPlugin] = useState(false);
+  // Only the operator installs, updates, removes or configures an app. Anyone
+  // else gets "Ask to add", which the operator sees as a request.
+  const canManage = usePluginManagementAuthority();
+  const [askToAdd, setAskToAdd] = useState(false);
   const [appForProject, setAppForProject] = useState<InstalledApp>();
   const removeReturnFocus = useRef<HTMLElement | null>(null);
   const pickerAnchor = useRef<HTMLButtonElement>(null);
@@ -157,13 +163,26 @@ export function PluginManagementView() {
         listFilteredEmptyNoun="plugins"
         collectionEmpty={plugins.length === 0}
         searchPlaceholder="Search plugins..."
-        onAdd={() => {
-          setInstallMessage(null);
-          setShowInstallModal(true);
-        }}
-        addLabel="Install plugin"
+        // While the operator answer is unknown, offer neither action.
+        onAdd={
+          canManage === undefined
+            ? undefined
+            : () => {
+                if (!canManage) {
+                  setAskToAdd(true);
+                  return;
+                }
+                setInstallMessage(null);
+                setShowInstallModal(true);
+              }
+        }
+        addLabel={canManage ? 'Install plugin' : 'Ask to add'}
         listEmptyTitle="No plugins installed yet"
-        listEmptyDescription="Find apps in Discover, or install a plugin from a folder or Git URL."
+        listEmptyDescription={
+          canManage === false
+            ? "This Station's operator adds apps. Ask to add one you'd like."
+            : 'Find apps in Discover, or install a plugin from a folder or Git URL.'
+        }
         headerActions={
           <>
             {/* Beside Install plugin: someone looking to add a plugin is
@@ -179,6 +198,7 @@ export function PluginManagementView() {
           </>
         }
         listIntro={
+          canManage &&
           checkMessage && (
             <div className="plugins__update-check">
               <span role="status">{checkMessage}</span>
@@ -209,6 +229,7 @@ export function PluginManagementView() {
       >
         {selected && (
           <PluginDetailPanel
+            canManage={canManage ?? null}
             selected={selected}
             apps={apps}
             projectViews={projectViews}
@@ -326,6 +347,17 @@ export function PluginManagementView() {
 
       {showNewPlugin && (
         <NewPluginModal onClose={() => setShowNewPlugin(false)} />
+      )}
+
+      {askToAdd && (
+        <LazyBoundary
+          load={loadAskToAddPluginModal}
+          componentProps={{
+            onClose: () => setAskToAdd(false),
+            onSent: (text: string) => setMessage({ type: 'success', text }),
+          }}
+          pending={null}
+        />
       )}
 
       {appForProject && (

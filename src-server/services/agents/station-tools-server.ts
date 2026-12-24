@@ -36,7 +36,7 @@ import {
   STATION_ORCHESTRATION_SERVER_LABEL,
   type StationToolsUnavailableReason,
 } from '@kontourai/station-contracts/agent';
-import { STATION_AGENT_DISPLAY_NAME } from '@kontourai/station-contracts/agent-identity';
+import { stationToolsReasonMessage } from '@kontourai/station-contracts/chat-station-tools';
 import {
   type ControlPlaneObservation,
   ENGINE_CAPABILITY_MATRICES,
@@ -353,6 +353,11 @@ export interface StationToolsSubject {
   observation?: ControlPlaneObservation;
 }
 
+/**
+ * The reasons with no engine in their words. The words are the ones a chat
+ * shows for the same reason (`stationToolsReasonMessage`), so an Agent's
+ * row and its chats read alike.
+ */
 const UNAVAILABLE: Record<
   Exclude<
     StationToolsUnavailableReason,
@@ -362,30 +367,30 @@ const UNAVAILABLE: Record<
 > = {
   'station-agent': {
     reason: 'station-agent',
-    message: `${STATION_AGENT_DISPLAY_NAME} already has every Station tool.`,
+    message: stationToolsReasonMessage('station-agent', ''),
   },
   removed: {
     reason: 'removed',
-    message: 'Removed from this agent.',
+    message: stationToolsReasonMessage('removed', ''),
     action: { kind: 'add', label: 'Add' },
   },
   hosted: {
     reason: 'hosted',
-    message: 'A hosted Station does not add these tools to chats.',
+    message: stationToolsReasonMessage('hosted', ''),
   },
   'switch-off': {
     reason: 'switch-off',
-    message: 'Station tools in chats is off for this Station.',
+    message: stationToolsReasonMessage('switch-off', ''),
     action: { kind: 'feature-previews', label: 'Open Feature previews' },
   },
   'no-tools': {
     reason: 'no-tools',
-    message: 'No tools chosen.',
+    message: stationToolsReasonMessage('no-tools', ''),
     action: { kind: 'choose-tools', label: 'Choose tools' },
   },
   unavailable: {
     reason: 'unavailable',
-    message: 'Station tools are not available right now.',
+    message: stationToolsReasonMessage('unavailable', ''),
   },
 };
 
@@ -401,7 +406,10 @@ function unavailableFor(
   if (!stationToolsDeliverable(subject.provider))
     return {
       reason: 'engine-unsupported',
-      message: `${subject.engineName} can’t receive Station tools.`,
+      message: stationToolsReasonMessage(
+        'engine-unsupported',
+        subject.engineName,
+      ),
     };
   if (
     isAcpFamilyEngine(subject.provider) &&
@@ -409,7 +417,7 @@ function unavailableFor(
   )
     return {
       reason: 'engine-outdated',
-      message: `This ${subject.engineName} can’t take tool servers. Update it, then check the connection.`,
+      message: stationToolsReasonMessage('engine-outdated', subject.engineName),
     };
   if (config.tools.length === 0) return UNAVAILABLE['no-tools'];
   return undefined;

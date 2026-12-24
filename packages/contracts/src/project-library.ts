@@ -60,6 +60,9 @@ export interface ProjectLibraryPage {
   truncated: boolean;
 }
 
+/** What Linux appends to an open file's `/proc/self/fd` path once it is unlinked. */
+const DELETED_MARK = ' (deleted)';
+
 /** Why a path in a picked folder is not uploaded. */
 export type ProjectLibrarySkipReason = 'hidden' | 'node_modules' | 'invalid';
 
@@ -97,6 +100,9 @@ export function projectLibraryUploadPath(
     // Library portable between Stations.
     if (/[<>:"|?*]/.test(segment) || /[ .]$/.test(segment))
       return { ok: false, reason: 'invalid' };
+    // Linux marks an unlinked open file's path with this suffix; a name that
+    // already ends with it could impersonate that mark.
+    if (segment.endsWith(DELETED_MARK)) return { ok: false, reason: 'invalid' };
   }
   return { ok: true, path: segments.join('/') };
 }

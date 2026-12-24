@@ -1,0 +1,7 @@
+{
+  "revision": "12eb04d855931e2876f0bcd2cb811faa3621c45b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Project delete paragraph: checked the new 409 and 503 refusals against projectMutationStatus and projectMutationMessage in projects.ts and removeProject's retire step, and the cleanup claim against removeProject and sweepRetiredFolders. The rest of the page's projects.ts claims (layout routes and reads) are unchanged.","inputs":["docs/reference/api.md","src-server/routes/projects/projects.ts"]}
+  ]
+}

@@ -1024,6 +1024,7 @@ export {
   useApplyIntegrationToolsMutation,
   useApplyProjectLayoutMutation,
   useApproveProposedChangeMutation,
+  useAskToAddPluginMutation,
   useAttachKnowledgeRootProjectMutation,
   useAuthStatusQuery,
   useAutomationDeliveries,

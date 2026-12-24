@@ -21,11 +21,14 @@
 }
 
 /* Changes | Pull requests: a two-way choice, drawn as one pill with the
-   pressed half filled. A choice, not two actions. */
+   pressed half filled. A choice, not two actions. 28px, the head's control
+   size; each half's hit area is 44px tall. 8px above and below makes its
+   line of the git row the head's 44px, so those hit areas stay in the row
+   when the branch wraps below it. */
 .coding-diff-pane__switch {
   display: inline-flex;
   flex: none;
-  margin: 0;
+  margin: var(--k-space-2) 0;
   border: 0;
   padding: 2px;
   border-radius: var(--radius-pill);
@@ -35,13 +38,15 @@
 .coding-diff-pane__segment {
   position: relative;
   min-height: 24px;
-  padding: 0 var(--space-5);
+  padding: 0 var(--k-space-3);
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-secondary);
-  font-size: var(--st-body);
-  font-weight: 600;
+  /* The pane head's type. One weight in both states, so the pressed half
+     does not change width. */
+  font-size: var(--st-prose);
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }

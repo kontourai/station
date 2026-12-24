@@ -554,10 +554,7 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
       <IndependentReviewRunModal
         isOpen={reviewRunOpen}
         onClose={() => setReviewRunOpen(false)}
-        // This layout is owned by one project, so the form's project picker
-        // would be a second, contradictable answer to a question the host has
-        // already answered.
-        lockedProjectSlug={projectSlug}
+        projectSlug={projectSlug}
         onCompleted={(receiptId) => {
           setReviewRunOpen(false);
           setSelectedId(reviewEvidenceItemId(receiptId));

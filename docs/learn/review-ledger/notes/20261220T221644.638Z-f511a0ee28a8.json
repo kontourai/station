@@ -1,0 +1,7 @@
+{
+  "revision": "d53541b56849ed9d57edf6d8c00c9bb65d3be27b",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"api.md change only adds the Project delete Library refusals and cleanup sentence; this page's shared-task agent request decision link and claims are unchanged.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]}
+  ]
+}

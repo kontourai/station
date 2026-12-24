@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { scanPluginPromptFileSafety } from '../../../services/plugins/plugin-command-skill-source.js';
 import {
@@ -223,8 +224,11 @@ function createApp(home: string) {
     } as any,
     pluginsDir: join(home, 'plugins'),
     projectHomeDir: home,
+    // The operator sees every installed plugin, so conflicts are named.
+    canSeeInstalledPlugins: () => true,
   });
-  return app;
+  // Reading a host folder is the operator's; this file's caller is them.
+  return withOperatorPrincipal(app);
 }
 
 function paneDescriptor(pluginName: string, paneId: string) {

@@ -1,0 +1,7 @@
+{
+  "revision": "7f23815fe944f183ee0f697922ba9c607485a58d",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Merged #6764 into the Project Library section: checked the combined deletion paragraph against removeProject (retire to .retiring-<projectId>-<uuid>, restore on a failed record delete, then nextSweep cleared before a held-walk removal whose failure is logged with the folder name and never fails the delete; a replaced folder fails assertDirectoryFile and is kept) and #6764's lifecycle route test.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/services/projects/project-library-uploads.ts"]}
+  ]
+}

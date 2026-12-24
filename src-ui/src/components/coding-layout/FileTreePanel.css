@@ -22,31 +22,6 @@
   flex: 1 1 auto;
 }
 
-.file-tree-panel__actions {
-  display: flex;
-  gap: 2px;
-}
-
-.file-tree-panel__action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 4px;
-  font-size: var(--st-meta);
-  color: var(--text-muted);
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.file-tree-panel__action:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
 .file-tree-panel__search {
   padding: 2px 8px 6px;
 }
@@ -153,10 +128,8 @@
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse),
   (hover: none) {
-  .file-tree-panel__action,
-  .coding-workbench__panel-head button.file-tree-panel__action {
-    min-width: 44px;
-    height: 44px;
+  .file-tree-panel__header {
+    --icon-button-size: 44px;
   }
 
   .file-tree-panel__search-input,

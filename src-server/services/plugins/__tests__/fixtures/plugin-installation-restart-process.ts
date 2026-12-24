@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Hono } from 'hono';
+import { withOperatorPrincipal } from '../../../../__test-utils__/operator-principal.js';
 import { JsonManifestRegistryProvider } from '../../../../providers/registries/json-manifest-registry.js';
 import { replacePluginProvidersForSource } from '../../../../providers/registries/registry.js';
 import { registerPluginInstallRoutes } from '../../../../routes/plugins/plugin-install-routes.js';
@@ -114,7 +115,7 @@ try {
       ...deps,
       projectVisiblePlugins: () => (installed) => installed,
     });
-    const response = await app.request('/preview', {
+    const response = await withOperatorPrincipal(app).request('/preview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source }),

@@ -299,6 +299,11 @@ An action is allowed only when all applicable conditions hold:
 5. An extension action has the current installation/contribution grant.
 6. Execution uses a receiver-approved contribution, workspace and budget.
 
+A member is never the operator for Station plugins: installing, updating,
+removing, configuring, granting and turning off a plugin are the operator's, and
+a member asks instead ("Ask to add", a plugin proposal by git URL). Project
+plugins, managed by `manage-extensions`, are later work.
+
 An agent records its own identity and the person/standing grant authorizing
 its action. It never acquires the owner's broader permissions by executing on
 the owner's computer. A member may start work without receiving terminal
