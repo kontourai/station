@@ -51,23 +51,23 @@ test('an expired viewer rejoins and announces before and after a runtime restart
   try {
     await owner.runtime.discover({ taskId: task.id, request });
     // Someone back within a working day never left; after that they join anew.
-    for (const [away, outcome] of [
-      [0, 'joined'],
-      [LAPSED_MS, 'refreshed'],
-      [13 * 60 * 60 * 1000, 'joined'],
+    for (const [away, joined, announced] of [
+      [0, 'joined', 'updated'],
+      [LAPSED_MS, 'refreshed', 'refreshed'],
+      [13 * 60 * 60 * 1000, 'joined', 'updated'],
     ] as const) {
       now += away;
       await expect(
         owner.runtime.live({ taskId: task.id, request, command: 'join' }),
       ).resolves.toMatchObject({
         kind: 'available',
-        result: { outcome },
+        result: { outcome: joined },
       });
       await expect(
         owner.runtime.live({ taskId: task.id, request, command: 'announce' }),
       ).resolves.toMatchObject({
         kind: 'available',
-        result: { outcome: 'updated' },
+        result: { outcome: announced },
       });
     }
     now += LAPSED_MS;
