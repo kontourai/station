@@ -201,7 +201,9 @@ One slow, broken or ended worker does not leave every Task's brief unavailable.
 What it was doing is answered `unavailable`, and the next request starts another
 worker, but only once the last one has ended: until then it could still be
 inside a commit. Nothing is replayed. A caller that sends the same intent again
-reads its receipt, so a save whose answer was lost is not written twice. A
+reads its receipt, so a save whose answer was lost is not written twice. The
+editor does that by itself, and after about three seconds says on the brief
+that the change is not saved yet and that Station keeps trying. A
 worker that has yet to answer gets three times the usual five seconds, because
 starting is the slow part on a busy computer. After a second failure in a row,
 requests are refused for five seconds before the next start. While someone has a
