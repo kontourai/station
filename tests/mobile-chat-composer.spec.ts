@@ -8296,16 +8296,10 @@ for (const [name, viewport, maximize] of [
       withHistory: !maximize,
     });
     // Short enough that the transcript cannot show its own Discard, so the
-    // composer carries it. The reconnect toast is dismissed first: it is
-    // unrelated to the queued send and covers the top of the transcript.
-    const reconnectWarning = page.getByTestId('toast-card').filter({
-      hasText: /lost\. Reconnecting/,
-    });
+    // composer carries it. The Station button alone says that Station is away,
+    // so no notice covers the top of the transcript.
     if (!maximize) {
-      await reconnectWarning
-        .getByRole('button', { name: 'Dismiss notification' })
-        .click();
-      await expect(reconnectWarning).toBeHidden();
+      await expect(page.getByTestId('toast-card')).toHaveCount(0);
       await setVisualViewport(page, HALF_DOCK_KEYBOARD_VIEWPORT);
     }
     await expect

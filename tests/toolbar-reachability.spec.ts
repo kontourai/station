@@ -23,7 +23,8 @@
  *
  * The fixture uses a long Station name and 101 pending approvals. The phone
  * chip announces the full name while the bell renders its widest badge (9+)
- * and announces the real count.
+ * and announces the real count. A Station that cannot be reached is said in
+ * words, and on a narrow phone the logo gives the words its place.
  * Each case confirms the connection state and the complete control inventory
  * before hit-testing every center and the toolbar's right gutter.
  *
@@ -212,12 +213,17 @@ async function applyProductName(page: Page, name: string): Promise<void> {
 
 const CHIP_MIN_WIDTH = 44;
 
+/** Up to here a said state takes the logo's place (control-surfaces.css). */
+const SAID_STATE_TAKES_LOGO_WIDTH = 480;
+
 /** Each drive exercises the health coordinator and asserts its exact state. */
 const NEWS_STATES: ReadonlyArray<{
   id: string;
   /** The `app-toolbar__conn--*` modifier this drive must produce, exactly. */
   modifier: string;
   accessibleName: string;
+  /** The words a phone shows for this state; `null` when it shows its dot. */
+  said: string | null;
   drive: (page: Page) => Promise<void>;
 }> = [
   {
@@ -226,6 +232,7 @@ const NEWS_STATES: ReadonlyArray<{
     id: 'connected',
     modifier: 'app-toolbar__conn--connected',
     accessibleName: `${STATION_NAME}, Station menu`,
+    said: null,
     drive: async () => {},
   },
   {
@@ -240,6 +247,7 @@ const NEWS_STATES: ReadonlyArray<{
     id: 'error (unreachable host)',
     modifier: 'app-toolbar__conn--error',
     accessibleName: `${STATION_NAME}, Can't connect, Station menu`,
+    said: "Can't connect",
     drive: async (page) => {
       await page.route(`**${PUBLIC_STATION_HANDSHAKE_PATH}*`, (route) =>
         route.abort('connectionrefused'),
@@ -250,6 +258,7 @@ const NEWS_STATES: ReadonlyArray<{
     id: 'needs-repair (identity mismatch)',
     modifier: 'app-toolbar__conn--needs-repair',
     accessibleName: `${STATION_NAME}, Station changed, Station menu`,
+    said: null,
     // The REAL handshake, with only the identity field removed, so every other
     // check in `probeServerConnection` passes on the server's own live answer
     // (schema version, auth scheme, transports, and the compatibility verdict,
@@ -567,6 +576,7 @@ function renderInventory(measurement: ToolbarMeasurement): string {
 function assertToolbarPreconditions(
   measurement: ToolbarMeasurement,
   expectedModifier: string,
+  said: string | null,
 ): void {
   const context = renderInventory(measurement);
 
@@ -609,11 +619,19 @@ function assertToolbarPreconditions(
 
   // (b) The phone chip retains its touch target after #5862 moved the
   // visible Station name into a tooltip shown on hold.
-  expect(
-    measurement.connectionStateWidth ?? 0,
-    `the ${expectedModifier} chip lays out state text on a phone - the ` +
-      `state lives in the dot and the accessible name\n${context}`,
-  ).toBe(0);
+  if (said === null) {
+    expect(
+      measurement.connectionStateWidth ?? 0,
+      `the ${expectedModifier} chip lays out state text on a phone - the ` +
+        `state lives in the dot and the accessible name\n${context}`,
+    ).toBe(0);
+  } else {
+    expect(measurement.connectionStateText, context).toBe(said);
+    expect(
+      measurement.connectionStateWidth ?? 0,
+      `the ${expectedModifier} chip is colour alone on a phone\n${context}`,
+    ).toBeGreaterThan(20);
+  }
   const chipWidth = measurement.connectionChipWidth ?? Number.POSITIVE_INFINITY;
   expect(
     chipWidth,
@@ -626,7 +644,16 @@ function assertToolbarPreconditions(
   //     is the "S…" defect, and the name must be whole wherever it can fit.
   const brand = measurement.brand;
   expect(brand, `no app-name lockup rendered\n${context}`).not.toBeNull();
-  if (brand) {
+  if (
+    brand &&
+    said !== null &&
+    measurement.viewportWidth <= SAID_STATE_TAKES_LOGO_WIDTH
+  ) {
+    expect(
+      brand.lockupRect.width,
+      `the logo keeps its place beside a said state\n${context}`,
+    ).toBe(0);
+  } else if (brand) {
     expect(
       brand.textOverflow,
       `the app name must not truncate with an ellipsis\n${context}`,
@@ -818,7 +845,7 @@ for (const width of TOOLBAR_WIDTHS) {
             contentType: 'application/json',
           });
           expect(measurement.notificationBadgeWidth).toBeGreaterThan(0);
-          assertToolbarPreconditions(measurement, state.modifier);
+          assertToolbarPreconditions(measurement, state.modifier, state.said);
           assertReachability(measurement);
           if (
             width === 600 &&

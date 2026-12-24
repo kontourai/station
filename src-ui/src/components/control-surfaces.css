@@ -1438,6 +1438,17 @@
     display: none;
   }
 
+  /* A Station chip that says its state needs the place of the logo and of
+     the page's name, which would be cut to a letter or two. Home stays in
+     the menu beside them. */
+  .app-toolbar:has(.app-toolbar__conn-state--said)
+    :is(
+      .app-toolbar__lockup,
+      .app-toolbar__breadcrumb.app-toolbar__breadcrumb
+    ) {
+    display: none;
+  }
+
   .app-toolbar
     .app-toolbar__breadcrumb--pane
     > .app-toolbar__breadcrumb-current {
@@ -2269,14 +2280,10 @@
   .app-toolbar__conn-state:not(.app-toolbar__conn-state--said) {
     display: none;
   }
-  /* A Station that is away or stays busy is said in words. The row keeps its
-     height: the wordmark gives up its place, and the words shorten last. */
-  .app-toolbar:has(.app-toolbar__conn-state--said) .app-toolbar__brand {
-    display: none;
-  }
-  .app-toolbar__conn:has(.app-toolbar__conn-state--said) {
-    flex: 0 1 auto;
-    max-width: 100%;
+  /* The state is said in words. The row keeps its height: the wordmark gives
+     up its place, then the words shorten, and no button leaves the screen. */
+  .app-toolbar__actions:has(.app-toolbar__conn-state--said) {
+    flex-shrink: 1;
   }
   .app-toolbar__conn .app-toolbar__conn-state--said {
     display: block;
