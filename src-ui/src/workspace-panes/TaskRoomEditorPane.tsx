@@ -92,6 +92,8 @@ export function TaskRoomEditorPane({
     intentDigest: string;
     observedDocument: object;
     submittedText: string;
+    /** Tries of this exact edit that ended without a clear answer. */
+    unanswered: number;
   }>();
   const [settlement, setSettlement] = useState<
     'unchanged' | 'committed' | 'duplicate'
@@ -179,6 +181,12 @@ export function TaskRoomEditorPane({
   const applyAuthoritativeDocumentRef = useRef(applyAuthoritativeDocument);
   applyAuthoritativeDocumentRef.current = applyAuthoritativeDocument;
   const dirty = text !== authoritativeText;
+  // Station repeats an exact edit by itself; the person is only told once
+  // that did not help either.
+  const settling =
+    possibleEffect !== undefined &&
+    authorizationCurrent &&
+    possibleEffect.unanswered <= QUIET_EDIT_RETRIES;
   const savingGeneration = useRef<number | undefined>(undefined);
   const pendingNavigation = useRef<(() => void) | undefined>(undefined);
   const navigationIdentity = useRef(Symbol('brief-save-navigation'));
@@ -532,6 +540,13 @@ export function TaskRoomEditorPane({
     setAuthoritativeText(adopted.text);
     setText((current) => (current === submittedText ? adopted.text : current));
   }
+  function countUnanswered(intentId: string) {
+    setPossibleEffect((current) =>
+      current?.intentId === intentId
+        ? { ...current, unanswered: current.unanswered + 1 }
+        : current,
+    );
+  }
   async function save() {
     const generation = operationGeneration.current;
     if (
@@ -579,6 +594,7 @@ export function TaskRoomEditorPane({
           intentDigest: string;
           observedDocument: object;
           submittedText: string;
+          unanswered: number;
         }
       | undefined;
     try {
@@ -614,6 +630,7 @@ export function TaskRoomEditorPane({
         intentDigest: planned.digest,
         observedDocument,
         submittedText,
+        unanswered: 0,
       };
       setPossibleEffect(intent);
       if (!isCurrentOperation(generation)) return;
@@ -644,6 +661,7 @@ export function TaskRoomEditorPane({
     } finally {
       if (savingGeneration.current === generation)
         savingGeneration.current = undefined;
+      if (intent) countUnanswered(intent.intentId);
     }
   }
   async function retry() {
@@ -669,7 +687,9 @@ export function TaskRoomEditorPane({
         rejectSettlement(settled.reason);
       }
     } catch {
-      /* Keep the identical receipt visible; its effect remains unknown. */
+      /* Keep the identical receipt; its effect remains unknown. */
+    } finally {
+      countUnanswered(possibleEffect.intentId);
     }
   }
   function rejectSettlement(reason: string | undefined) {
@@ -683,6 +703,18 @@ export function TaskRoomEditorPane({
   }
   const saveLatest = useRef(save);
   saveLatest.current = save;
+  const retryLatest = useRef(retry);
+  retryLatest.current = retry;
+  const unanswered = possibleEffect?.unanswered ?? 0;
+  useEffect(() => {
+    if (!unanswered || !authorizationCurrent) return;
+    // The same edit under the same id is stored once, however often it is sent.
+    const timer = window.setTimeout(
+      () => void retryLatest.current(),
+      Math.min(450 * 2 ** (unanswered - 1), 15_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [unanswered, authorizationCurrent]);
   useEffect(() => {
     if (
       !rejection ||
@@ -744,33 +776,35 @@ export function TaskRoomEditorPane({
       ? 'Loading brief…'
       : !authorizationCurrent
         ? 'You no longer have access to this Task. The document is read-only.'
-        : possibleEffect
-          ? 'This edit may already be saved. Retry it or reload the brief before editing again.'
-          : document.isError
-            ? 'This brief is read-only until it refreshes.'
-            : document.data?.kind === 'gap'
-              ? 'The brief is out of date. Reload it before editing.'
-              : document.data?.kind === 'unavailable'
-                ? 'The brief is unavailable. Editing is disabled.'
-                : !roomAvailable
-                  ? 'The Task room is unavailable. This document is read-only.'
-                  : !readable
-                    ? 'You don’t have access to read this document.'
-                    : !writable
-                      ? 'This document is read-only.'
-                      : settlement === 'unchanged'
-                        ? 'Your draft matches the saved brief.'
-                        : settlement === 'committed'
-                          ? 'Saved'
-                          : settlement === 'duplicate'
+        : settling
+          ? 'Saving brief…'
+          : possibleEffect
+            ? 'This edit may already be saved. Retry it or reload the brief before editing again.'
+            : document.isError
+              ? 'This brief is read-only until it refreshes.'
+              : document.data?.kind === 'gap'
+                ? 'The brief is out of date. Reload it before editing.'
+                : document.data?.kind === 'unavailable'
+                  ? 'The brief is unavailable. Editing is disabled.'
+                  : !roomAvailable
+                    ? 'The Task room is unavailable. This document is read-only.'
+                    : !readable
+                      ? 'You don’t have access to read this document.'
+                      : !writable
+                        ? 'This document is read-only.'
+                        : settlement === 'unchanged'
+                          ? 'Your draft matches the saved brief.'
+                          : settlement === 'committed'
                             ? 'Saved'
-                            : capacityRefusal
-                              ? 'Not saved.'
-                              : rejection
-                                ? 'Save refused. Your draft is retained for retry.'
-                                : dirty
-                                  ? 'Saving brief…'
-                                  : '';
+                            : settlement === 'duplicate'
+                              ? 'Saved'
+                              : capacityRefusal
+                                ? 'Not saved.'
+                                : rejection
+                                  ? 'Save refused. Your draft is retained for retry.'
+                                  : dirty
+                                    ? 'Saving brief…'
+                                    : '';
   return (
     <section className="task-room-editor" aria-label="Task room editor">
       <div className="task-room-brief-heading">
@@ -906,7 +940,7 @@ export function TaskRoomEditorPane({
           ) : null}
         </aside>
         {(document.isError ||
-          possibleEffect ||
+          (possibleEffect && !settling) ||
           rejection ||
           document.data?.kind === 'gap') && (
           <button
@@ -927,7 +961,7 @@ export function TaskRoomEditorPane({
           Retry autosave
         </button>
       ) : null}
-      {possibleEffect ? (
+      {possibleEffect && !settling ? (
         <button
           type="button"
           onClick={() => void retry()}
@@ -939,6 +973,9 @@ export function TaskRoomEditorPane({
     </section>
   );
 }
+
+/** After this many tries, about three seconds, the person hears about it. */
+const QUIET_EDIT_RETRIES = 3;
 
 type RoomCapacityRefusal = 'document-full' | 'evidence-ledger-full';
 
