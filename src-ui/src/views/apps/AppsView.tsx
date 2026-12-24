@@ -1,3 +1,4 @@
+import { Button } from '../../components/Button';
 import { usePageHeader } from '../../components/page-frame';
 import {
   StationExtensionsAccess,
@@ -6,10 +7,16 @@ import {
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { PluginManagementView } from '../PluginManagementView';
+import { AskToAddDiscover } from '../plugin-management/AskToAddDiscover';
+import {
+  usePluginManagementAuthority,
+  usePluginManagementAuthorityRetry,
+} from '../plugin-management/usePluginManagementAuthority';
 import { AppsLoadFailure } from './AppsLoadFailure';
 import { APPS_SUBTITLE } from './appsCopy';
 import { DiscoverView } from './DiscoverView';
 import './AppsView.css';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 
 const TABS_ID = 'apps';
 const TABS = [
@@ -51,7 +58,24 @@ const DISCOVER_HEADER = { title: 'Apps', subtitle: APPS_SUBTITLE };
 
 function DiscoverPanel() {
   usePageHeader(DISCOVER_HEADER);
-  return <DiscoverView />;
+  // The catalogue and its Add buttons are the operator's; anyone else asks.
+  const canManage = usePluginManagementAuthority();
+  const retry = usePluginManagementAuthorityRetry();
+  if (canManage === undefined)
+    return retry ? (
+      <ErrorState
+        title="Couldn't check who adds apps here"
+        description="Station did not answer the check."
+        action={
+          <Button size="sm" onClick={retry}>
+            Retry
+          </Button>
+        }
+      />
+    ) : (
+      <SkeletonBlock count={3} label="Loading apps to add" />
+    );
+  return canManage ? <DiscoverView /> : <AskToAddDiscover />;
 }
 
 /**

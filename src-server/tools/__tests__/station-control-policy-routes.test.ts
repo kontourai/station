@@ -433,7 +433,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   delete_integration: { id: 'i' },
   install_plugin: { source: '/tmp/p' },
   propose_plugin_install: { source: '/tmp/p', rationale: 'r' },
-  validate_plugin: { source: '/tmp/p' },
+  validate_plugin: { manifest: '{"name":"p","version":"1.0.0"}' },
   update_plugin: { name: 'p' },
   remove_plugin: { name: 'p' },
   get_basis: { scope: 'answer', sessionId: 'session-1', turnId: 'turn-1' },
