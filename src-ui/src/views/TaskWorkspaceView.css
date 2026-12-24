@@ -2157,13 +2157,20 @@
   background: var(--k-active);
 }
 
-.task-room-status:is(
-    [data-status-group="blocked"],
-    [data-now="attention"],
-    [data-now="caution"]
-  )
-  .task-room-status-pill::before {
+.task-room-status[data-now="caution"] .task-room-status-pill::before {
   background: var(--k-caution);
+}
+
+/* What needs the person: the chat lists' "!" in the accent colour. */
+.task-room-status:is([data-status-group="blocked"], [data-now="attention"])
+  .task-room-status-pill::before {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  color: var(--accent-primary);
+  font-weight: var(--st-w-strong);
+  content: "!";
 }
 
 .task-room-status[data-now="broken"] .task-room-status-pill::before {

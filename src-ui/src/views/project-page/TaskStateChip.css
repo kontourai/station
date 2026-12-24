@@ -1,0 +1,10 @@
+/* An outline, not a fill: a filled accent is a button, a green fill is "fine". */
+.task-state-chip--needs-you {
+  border: var(--k-border-thin) solid
+    color-mix(in srgb, var(--accent-primary) 45%, var(--k-line));
+  background: transparent;
+  color: var(--k-text);
+}
+.task-state-chip--needs-you .live-status-glyph {
+  color: var(--accent-primary);
+}

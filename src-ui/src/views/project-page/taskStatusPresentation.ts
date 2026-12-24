@@ -35,7 +35,6 @@ const TASK_RUN_WORDS: Partial<Record<TaskLaneDerivation['rung'], string>> = {
   approval: WORK_STATUS_WORDS.needsYou,
   answer: WORK_STATUS_WORDS.needsYou,
   waiting: WORK_STATUS_WORDS.needsYou,
-  taskQuestion: WORK_STATUS_WORDS.needsYou,
 };
 
 /** A Task's one status, as every view of the Tasks section prints it. */
@@ -129,12 +128,3 @@ export function taskStatusPresentation(
     ...(reason ? { reason } : {}),
   };
 }
-
-export const TASK_TONE = {
-  attention: { badge: 'caution' },
-  caution: { badge: 'caution' },
-  active: { badge: 'active' },
-  positive: { badge: 'positive' },
-  broken: { badge: 'negative' },
-  neutral: { badge: 'neutral' },
-} as const satisfies Record<TaskLaneTone, { badge: string }>;

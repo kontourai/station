@@ -29,7 +29,7 @@ import { ProjectFolderCard } from './ProjectFolderCard';
 import { ProjectOverviewComposer } from './ProjectOverviewComposer';
 import { ProjectViewsCard } from './ProjectViewsCard';
 import { projectOverviewGroups } from './project-overview-model';
-import { TASK_TONE } from './taskStatusPresentation';
+import { TaskStateChip } from './TaskStateChip';
 import { useTaskBoardModel } from './useTaskBoardModel';
 import './ProjectOverviewSection.css';
 
@@ -130,9 +130,7 @@ export function ProjectOverviewSection({
         <button type="button" className="project-overview__open" onClick={open}>
           {task.title}
         </button>
-        <StatusChip tone={TASK_TONE[tone].badge}>
-          {word ?? placement.word}
-        </StatusChip>
+        <TaskStateChip tone={tone}>{word ?? placement.word}</TaskStateChip>
       </li>
     );
   }
