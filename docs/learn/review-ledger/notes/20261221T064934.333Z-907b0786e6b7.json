@@ -1,0 +1,7 @@
+{
+  "revision": "d401f25e8fb903757f6e1fc76a5efd78eb074b18",
+
+  "notes": [
+    {"path":"scripts/AGENTS.md","note":"The manifest change classifies a new child-process test, which is exactly what this guide requires; no rule changed.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

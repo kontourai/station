@@ -5,6 +5,7 @@
 import { type Dirent, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { splitSelectorList } from './helpers/css-rules';
 
 /**
  * archive#883 — a package stylesheet and a src-ui stylesheet must not both
@@ -78,7 +79,7 @@ function topLevelSelectors(css: string): Set<string> {
           // Entering an at-rule block; everything inside is layered, not forked.
           atRuleDepth = depth;
         } else {
-          for (const sel of head.split(',')) {
+          for (const sel of splitSelectorList(head)) {
             const s = sel.trim().replace(/\s+/g, ' ');
             if (s) out.add(s);
           }
@@ -100,6 +101,14 @@ function topLevelSelectors(css: string): Set<string> {
 }
 
 describe('package CSS is not forked into src-ui stylesheets (station#883)', () => {
+  test('a selector is compared whole, commas inside parentheses included', () => {
+    expect([
+      ...topLevelSelectors(
+        '.a:is(:disabled, .b:not(.c, .d)),\n.e { color: red } @media print { .f { color: red } }',
+      ),
+    ]).toEqual(['.a:is(:disabled, .b:not(.c, .d))', '.e']);
+  });
+
   test('no selector is defined at top level in both a package and a src-ui stylesheet', () => {
     const packageSelectors = new Map<string, string>();
     const packageCss = packageSrcDirs().flatMap(cssFilesUnder);
