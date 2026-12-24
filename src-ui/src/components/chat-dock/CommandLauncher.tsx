@@ -7,6 +7,7 @@ import {
   COMMAND_LAUNCHER_SUGGESTIONS,
   type CommandLauncherContext,
 } from './command-launcher-model';
+import './CommandLauncher.css';
 
 interface CommandLauncherProps {
   context: CommandLauncherContext;

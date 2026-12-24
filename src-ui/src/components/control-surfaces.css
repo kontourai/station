@@ -772,51 +772,6 @@
 }
 
 /* ── ChatInputArea ── */
-/* archive#3344: attached files, shown in the composer rather than only behind
-   the paperclip popover, so a pasted screenshot is visibly attached. The row
-   scrolls instead of wrapping — wrapping grows the composer upward and pushes
-   Send off a phone screen. */
-.composer-attachments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-  padding: 0;
-  list-style: none;
-  /* Chips wrap rather than scroll: a sideways scroller hid the second chip's
-     × off a phone's right edge with no cue that more was there. Two rows
-     show; a longer list scrolls vertically inside them. */
-  max-height: calc(2 * 50px + var(--space-2));
-  overflow-y: auto;
-}
-
-.composer-attachments__chip {
-  display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
-  gap: var(--space-1);
-  align-items: center;
-  max-width: min(260px, 80vw);
-  padding: 2px 2px 2px var(--space-1);
-  color: var(--text-secondary);
-  font-size: var(--k-text-sm);
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--st-radius-control);
-}
-
-.composer-attachments__chip--blocked {
-  border-color: var(--error-text);
-}
-
-/* Name over status, so a long status line never wraps the chip into a
-   four-line column around the thumbnail. */
-.composer-attachments__text {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-}
 
 .composer-mentions {
   display: flex;
@@ -883,129 +838,6 @@
 
 .pull-request-reference-menu__meta {
   color: var(--k-text-muted);
-}
-
-.composer-attachments__thumb {
-  flex: 0 0 28px;
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  object-fit: cover;
-  border-radius: var(--st-radius-control);
-}
-
-.composer-attachments__thumb-button {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: var(--st-radius-control);
-  cursor: zoom-in;
-}
-
-.composer-attachments__thumb-button:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-
-.composer-attachments__glyph {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-}
-
-.composer-attachments__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* archive#3375: the chip says the bytes changed. It is a label, not a control
-   — nothing here is clickable, so it carries no target-size obligation. */
-.composer-attachments__resized {
-  flex: 0 0 auto;
-  padding: 0 var(--space-1);
-  color: var(--text-tertiary);
-  font-size: var(--k-text-sm);
-  white-space: nowrap;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--st-radius-control);
-}
-
-.composer-attachments__remove {
-  flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  color: var(--text-secondary);
-  font-size: var(--k-text-sm);
-  line-height: 1;
-  background: none;
-  border: none;
-  border-radius: var(--st-radius-control);
-  cursor: pointer;
-}
-
-.composer-attachments__remove:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
-.composer-attachments__stage {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  overflow: hidden;
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.composer-attachments__chip--blocked .composer-attachments__stage {
-  color: var(--error-text);
-}
-
-.composer-attachments__stage progress {
-  inline-size: 4rem;
-  block-size: 0.4rem;
-}
-
-.composer-attachments__action {
-  flex: 0 0 auto;
-  border: 0;
-  border-radius: var(--st-radius-control);
-  background: transparent;
-  /* --accent-primary, not a --accent no theme root defines: the unresolvable
-     name rendered as inherited text color, so the stage button was not
-     accent-colored in either palette (station#3050 class). */
-  color: var(--accent-primary);
-  cursor: pointer;
-  font: inherit;
-  white-space: nowrap;
-  padding: 0.1rem 0.2rem;
-}
-
-.composer-attachments__choose {
-  color: var(--accent-primary);
-  cursor: pointer;
-  font: inherit;
-}
-
-.composer-attachments__choose input {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 
 /* archive#3344: on a touch device this control has to meet
@@ -1104,22 +936,6 @@
     ) {
     min-width: 44px;
     min-height: 44px;
-  }
-  .composer-attachments__chip {
-    min-height: 44px;
-  }
-  .composer-attachments__remove,
-  .composer-attachments__thumb-button {
-    min-width: 44px;
-    height: 44px;
-  }
-  .composer-attachments__action {
-    min-height: 44px;
-    padding-inline: var(--space-2);
-  }
-  /* Two chips per row on a phone, so two screenshots take one row. */
-  .composer-attachments__chip {
-    max-width: calc(50% - var(--space-1));
   }
 
   .menu-row.menu-row {
@@ -2340,8 +2156,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .chat-dock__title > .chat-dock__icon-btn,
-  .chat-dock__counter {
+  .chat-dock__title > .chat-dock__icon-btn {
     display: none;
   }
   .chat-dock__header-actions {

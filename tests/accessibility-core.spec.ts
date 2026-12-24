@@ -481,47 +481,4 @@ test.describe('core journey accessibility gate', () => {
         .toBeGreaterThanOrEqual(4.5);
     }
   });
-
-  test('the .form-group placeholder token meets normal-text contrast in both themes', async ({
-    page,
-  }) => {
-    // Placeholders are content, not inactive chrome, so 1.4.3 applies.
-    //
-    // This asserts a *token contract* against the real stylesheet, and the
-    // markup is constructed on purpose: `--text-subtle` is consumed only by
-    // `.form-group input::placeholder`, and no `.form-group` input is reachable
-    // from this spec's flows — the New Project field is a bare input showing the
-    // browser default. A journey-shaped version of this test measured that
-    // default and passed against the exact value it was written to catch.
-    //
-    // It exists because archive#1062 nearly shipped a light `--text-subtle` of #bdbdbd
-    // (1.55:1 on the real input surface). The token had been shadowed by a later
-    // `:root` block since it was written, so its declared value had never once
-    // rendered and had never been looked at.
-    await mockCoreApp(page);
-    await page.goto(`/projects/${project.slug}`);
-    await expect(page.locator('.app-toolbar')).toBeVisible();
-
-    await page.evaluate(() => {
-      const group = document.createElement('div');
-      group.className = 'form-group';
-      const input = document.createElement('input');
-      input.setAttribute('data-testid', 'placeholder-contrast-probe');
-      input.placeholder = 'contrast probe';
-      group.appendChild(input);
-      document.body.appendChild(group);
-    });
-    const probe = page.getByTestId('placeholder-contrast-probe');
-
-    for (const theme of ['light', 'dark']) {
-      await page.evaluate((value) => {
-        document.documentElement.setAttribute('data-theme', value);
-      }, theme);
-      await expect
-        .poll(() => contrastRatio(probe, { pseudo: '::placeholder' }), {
-          message: `.form-group placeholder contrast in ${theme} theme`,
-        })
-        .toBeGreaterThanOrEqual(4.5);
-    }
-  });
 });

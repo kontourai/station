@@ -6,6 +6,7 @@ import type {
 import type { RefusedAttachment } from '../../utils/chatAttachments';
 import { formatBytes } from '../../utils/formatBytes';
 import { DocumentGlyph } from '../icons/Glyph';
+import './ComposerAttachmentStrip.css';
 
 interface ComposerAttachmentStripProps {
   attachments: FileAttachment[];
