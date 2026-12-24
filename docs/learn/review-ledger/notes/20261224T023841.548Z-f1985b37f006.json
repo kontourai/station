@@ -1,0 +1,9 @@
+{
+  "revision": "897d3f128b4513fa973d0f225537f7e5ba22db32",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Only how the engine page's Activity for choice is made changed, from a native select to Station's menu. Both citing pages name this spec for connection, recovery and engine setup coverage; the same cases still cover it, so no claim changes.","inputs":["tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only how the engine page's Activity for choice is made changed, from a native select to Station's menu. Both citing pages name this spec for connection, recovery and engine setup coverage; the same cases still cover it, so no claim changes.","inputs":["tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

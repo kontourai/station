@@ -8,35 +8,70 @@ interface FilteredTree {
 }
 
 /**
- * Filter a file tree by a case-insensitive substring query. A directory is
- * kept if it matches by name or contains a descendant that matches; matching
- * directories are recorded in `expanded` so the view can reveal the hits
- * without the user expanding every level. An empty query is a no-op.
+ * The listed entries, at any depth, whose name holds `query`, or whose path
+ * does when it has a `/`: what the whole-project search matches too.
  */
-export function filterTree(
-  tree: CodingFileEntry[],
+export function listedMatches(
+  entries: CodingFileEntry[],
   query: string,
-): FilteredTree {
-  const q = query.trim().toLowerCase();
-  if (!q) return { tree, expanded: new Set() };
-
-  const expanded = new Set<string>();
-  const prune = (entries: CodingFileEntry[]): CodingFileEntry[] => {
-    const out: CodingFileEntry[] = [];
-    for (const entry of entries) {
-      const selfMatch = entry.name.toLowerCase().includes(q);
-      if (entry.type === 'directory') {
-        const children = prune(entry.children ?? []);
-        if (children.length > 0 || selfMatch) {
-          out.push({ ...entry, children });
-          expanded.add(entry.path);
-        }
-      } else if (selfMatch) {
-        out.push(entry);
-      }
+): CodingFileEntry[] {
+  const wanted = query.toLowerCase();
+  const by = wanted.includes('/') ? 'path' : 'name';
+  const matches: CodingFileEntry[] = [];
+  const visit = (level: CodingFileEntry[]) => {
+    for (const entry of level) {
+      if (entry[by].toLowerCase().includes(wanted)) matches.push(entry);
+      if (entry.children) visit(entry.children);
     }
-    return out;
   };
+  visit(entries);
+  return matches;
+}
 
-  return { tree: prune(tree), expanded };
+/**
+ * Matches, each once and under its folders, in the order of the tree. A found
+ * folder is read when it is opened.
+ */
+export function treeOfMatches(matches: CodingFileEntry[]): FilteredTree {
+  const tree: CodingFileEntry[] = [];
+  const expanded = new Set<string>();
+  const folders = new Map<string, CodingFileEntry>();
+  const levelOf = (path: string): CodingFileEntry[] => {
+    const cut = path.lastIndexOf('/');
+    if (cut < 0) return tree;
+    const parent = path.slice(0, cut);
+    let folder = folders.get(parent);
+    if (!folder) {
+      folder = {
+        name: parent.slice(parent.lastIndexOf('/') + 1),
+        path: parent,
+        type: 'directory',
+        children: [],
+      };
+      folders.set(parent, folder);
+      levelOf(parent).push(folder);
+    }
+    // It has a match inside, so it shows that instead of everything.
+    delete folder.contents;
+    expanded.add(parent);
+    folder.children ??= [];
+    return folder.children;
+  };
+  // Shorter paths first, so a found folder exists before what is in it.
+  const byPath = [
+    ...new Map(matches.map((match) => [match.path, match])).values(),
+  ].sort((a, b) => a.path.localeCompare(b.path, 'en', { numeric: true }));
+  for (const match of byPath) {
+    if (match.type === 'file') levelOf(match.path).push(match);
+    else if (!folders.has(match.path)) {
+      const folder: CodingFileEntry = {
+        ...match,
+        children: [],
+        contents: 'not-loaded',
+      };
+      folders.set(match.path, folder);
+      levelOf(match.path).push(folder);
+    }
+  }
+  return { tree, expanded };
 }

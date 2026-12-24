@@ -12,7 +12,10 @@ import { join } from 'node:path';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { afterEach, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { AttachmentBlobStore } from '../orchestration/attachment-blob-store.js';
+import {
+  AttachmentBlobStore,
+  AttachmentRefusedError,
+} from '../orchestration/attachment-blob-store.js';
 import {
   type ProjectRoomAccessPort,
   ProjectRoomService,
@@ -20,7 +23,6 @@ import {
 import { createProjectRoomRuntime } from './project-room-store.js';
 import {
   ProjectRoomAttachments,
-  TaskRoomAttachmentCapacityError,
   TaskRoomAttachments,
 } from './task-room-attachments.js';
 
@@ -515,7 +517,7 @@ it('Task-room uploads cannot bypass another process’s store lock or its commit
     child.send('release');
     expect(await finished).toEqual([0, null]);
     await expect(store.store(scope, [other])).rejects.toBeInstanceOf(
-      TaskRoomAttachmentCapacityError,
+      AttachmentRefusedError,
     );
     await expect(store.store(scope, [first])).resolves.toHaveLength(1);
   } finally {
