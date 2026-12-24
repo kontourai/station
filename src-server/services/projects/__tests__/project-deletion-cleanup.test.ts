@@ -195,6 +195,32 @@ test('a deletion under way is left to itself, also by a second Station', async (
   expect(f.notes()).toEqual([]);
 });
 
+test('what was in use is tried again without waiting for a start', async () => {
+  vi.useFakeTimers();
+  try {
+    let inUse = true;
+    const f = setup(() => !inUse);
+    const station = f.start();
+    await station.begin(pier);
+    f.remove();
+    f.put('birch', 'id-birch');
+    await station.removed(pier.id);
+    await station.finish(pier.id);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(f.step).toHaveBeenCalledTimes(2);
+    expect(f.notes()).toMatchObject([pier]);
+    inUse = false;
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(f.step).toHaveBeenCalledTimes(3);
+    expect(f.notes()).toEqual([]);
+    // Done means done.
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60_000);
+    expect(f.step).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('a refused Delete removes nothing, now or later', async () => {
   const f = setup();
   const station = f.start();

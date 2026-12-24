@@ -58,6 +58,9 @@ export async function livingProjects(
   return ids;
 }
 
+/** A computer can stay on for weeks, so nothing waits for a start alone. */
+const RETRY_AFTER_MS = [60_000, 10 * 60_000, 60 * 60_000];
+
 /**
  * Finishes what Delete began. Delete writes a note before it removes anything,
  * and the note goes once every step is complete. What the steps remove can't
@@ -73,6 +76,7 @@ export class ProjectDeletionCleanup {
    * from here: another process may have dropped the stored note meanwhile.
    */
   private readonly active = new Map<string, StoredNote>();
+  private readonly retries = new Map<string, number>();
 
   constructor(
     private readonly homeDir: string,
@@ -157,13 +161,36 @@ export class ProjectDeletionCleanup {
         report('A deleted Project could not be checked', { error });
         return;
       }
-      // Written again: another process may have dropped it meanwhile.
-      if (!(await this.run(steps, note))) return await this.put(note);
+      if (!(await this.run(steps, note))) {
+        // Written again: another process may have dropped it meanwhile.
+        await this.put(note);
+        return this.retryLater(note.id);
+      }
+      this.retries.delete(note.id);
     }
     if (atNextStart.length && !starting)
       return await this.put({ ...note, erase: true });
     if (await this.run(atNextStart, note)) await this.settle(note);
     else if (!note.erase) await this.put({ ...note, erase: true });
+  }
+
+  /** Something was in use, such as a browser that wouldn't end. */
+  private retryLater(id: string): void {
+    const tried = this.retries.get(id) ?? 0;
+    const delay = RETRY_AFTER_MS[tried];
+    if (delay === undefined) return;
+    this.retries.set(id, tried + 1);
+    setTimeout(() => {
+      void (async () => {
+        const note = this.notes.read().find((stored) => stored.id === id);
+        if (note && !note.erase && !this.active.has(id))
+          await this.finishOne(note, false);
+      })().catch((error: unknown) =>
+        this.work.report('A deleted Project could not be cleaned up again', {
+          error,
+        }),
+      );
+    }, delay).unref();
   }
 
   /**

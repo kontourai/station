@@ -705,7 +705,7 @@ of the Project's channels (`blocked: 'standby'`), while the channels are being
 moved (`'moving'`), and when they can't be read. Before it removes anything,
 Delete writes down the Project. Mentions in notifications, channels with their
 files, and members with their invitations are removed after the Project itself,
-and again at the next start until nothing is left.
+and again after a while and at the next start until nothing is left.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard

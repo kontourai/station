@@ -9,7 +9,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { readdir, readlink, rm } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import {
   BROWSER_PANE_TAB_LIMIT,
@@ -485,6 +485,38 @@ export function redactBrowserUrl(url: string): string {
   } catch {
     return url;
   }
+}
+
+/** Every person's profile in a Project. */
+export function browserProjectProfilesDir(
+  stationHome: string,
+  projectId: string,
+): string {
+  return join(stationHome, 'browser', 'profiles', digest(projectId));
+}
+
+/**
+ * Whether a browser this process didn't start has one of these profiles open:
+ * one that outlived a crash of Station, or a second Station on this home. Its
+ * lock names host and pid. Windows keeps an open file instead, and removing
+ * that fails by itself.
+ */
+async function profileOpenElsewhere(profiles: string): Promise<boolean> {
+  const people = await readdir(profiles).catch(() => []);
+  for (const person of people) {
+    const lock = await readlink(join(profiles, person, 'SingletonLock')).catch(
+      () => '',
+    );
+    const pid = Number(lock.slice(lock.lastIndexOf('-') + 1));
+    if (!lock || !Number.isInteger(pid) || pid <= 0) continue;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EPERM') return true;
+    }
+  }
+  return false;
 }
 
 export function browserProfileDir(
@@ -1504,15 +1536,18 @@ export class BrowserSessionRegistry {
         if (owner !== projectId) continue;
         await ended.catch(() => this.stopHost(projectId, host));
       }
-      await rm(
-        join(
-          this.options.stationHome,
-          'browser',
-          'profiles',
-          digest(projectId),
-        ),
-        { recursive: true, force: true, maxRetries: 5, retryDelay: 100 },
+      const profiles = browserProjectProfilesDir(
+        this.options.stationHome,
+        projectId,
       );
+      if (await profileOpenElsewhere(profiles))
+        throw new Error('Another process still has a Browser profile open.');
+      await rm(profiles, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100,
+      });
       for (const record of inProject(this.sessions.values())) {
         this.sessions.delete(record.browserSessionId);
         this.lastInput.delete(record.browserSessionId);
