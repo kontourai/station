@@ -642,6 +642,10 @@ const SESSION_NEEDS_LABEL = {
   interrupted: 'Resume…',
 } as const;
 
+/** What a person does next for a run that waits for them: "Approve…". */
+export const sessionNeedsLabel = (run: TaskSessionFact) =>
+  SESSION_NEEDS_LABEL[sessionAttentionKind(run)];
+
 /**
  * One Task's lane, rung, words and next action. First match wins, in the
  * numbered order below. Pure, and reads no clock: nothing here ages.

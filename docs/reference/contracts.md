@@ -2664,8 +2664,9 @@ returned only for an In progress Task whose chats were all read
 Task by that run; the Task's own failed run stays in front of another agent's
 work. `taskWorkNowWords` has the words. `taskStateLine` is the one line for a
 row that shows nothing else: the agent's state ("Scout is working"), or the
-status when nobody works ("In progress · nobody working"). Every place that
-shows a Task's state uses them.
+status when nobody works ("In progress · nobody working"). `sessionNeedsLabel`
+names the next step for a run that waits ("Approve…"). Every place that shows
+a Task's state uses them, and so does the agent's row in the Task's chat.
 
 `isTaskSessionIdShape` says whether a Session id has the shape of a Task's
 dispatched Session (`task-<taskId>-<n>`). A client uses it to skip a read

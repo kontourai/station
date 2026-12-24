@@ -2034,6 +2034,15 @@
 .task-room-running__line strong {
   color: var(--k-text);
 }
+.task-room-running__needs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  color: var(--k-text);
+}
+.task-room-running__needs .live-status-glyph {
+  color: var(--accent-primary);
+}
 .task-room-running__text {
   display: flex;
   flex-direction: column;

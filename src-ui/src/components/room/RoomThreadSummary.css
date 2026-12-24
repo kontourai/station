@@ -43,3 +43,6 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
+.room-thread-summary__working .live-status-glyph {
+  color: var(--accent-primary);
+}

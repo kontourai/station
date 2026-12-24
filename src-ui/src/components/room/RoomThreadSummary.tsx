@@ -1,4 +1,5 @@
 import { Button } from '../Button';
+import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import { roomShortTime } from './groupRows';
 import { RoomAvatar } from './RoomAvatar';
 import './RoomAgentActivity.css';
@@ -16,9 +17,12 @@ export function RoomThreadSummary({
   disabled,
   onOpen,
   working,
+  needs,
 }: {
   /** An Agent answering in this thread now (#4800): "Writer is working…". */
   working?: string;
+  /** What that Agent waits for from a person instead: "needs your answer". */
+  needs?: string;
   repliers: readonly { key: string; label: string; agent: boolean }[];
   count: number;
   lastAt?: string;
@@ -47,8 +51,12 @@ export function RoomThreadSummary({
       </Button>
       {working ? (
         <span className="room-thread-summary__working">
-          <span className="room-agent-activity__pulse" aria-hidden="true" />
-          {working} is working…
+          {needs ? (
+            <LiveStatusGlyph kind="needs-you" />
+          ) : (
+            <span className="room-agent-activity__pulse" aria-hidden="true" />
+          )}
+          {working} {needs ?? 'is working…'}
         </span>
       ) : null}
       {!working && lastAt && Number.isFinite(Date.parse(lastAt)) && (

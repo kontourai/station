@@ -894,6 +894,7 @@ function TaskWorkspaceContent({
           taskCreatedAt={graph.task.createdAt}
           threadAddress={threadAddress}
           active={tab === 'Chat'}
+          done={graph.task.status === 'done'}
         />
       </div>
       <div
