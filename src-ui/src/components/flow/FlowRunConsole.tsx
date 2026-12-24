@@ -572,7 +572,7 @@ function RunDetailBody({
         </h4>
         {data.gates.length === 0 && (
           <Empty
-            label="This Flow checks nothing."
+            label="Nothing is checked in this run."
             className="flow-run-console__hint"
           />
         )}

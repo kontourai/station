@@ -248,7 +248,7 @@
 .flow-run-console .disclosure-toggle {
   justify-self: start;
   align-self: flex-start;
-  min-height: 32px;
+  min-height: max(32px, var(--touch-target-min, 0px));
   font-size: var(--k-text-sm);
 }
 
@@ -258,12 +258,6 @@
 
 .flow-run-console .flow-gate-card .disclosure-toggle + div:not([hidden]) {
   padding-top: var(--k-space-2);
-}
-
-@media (pointer: coarse) {
-  .flow-run-console .disclosure-toggle {
-    min-height: 44px;
-  }
 }
 
 .flow-run-console__more {
@@ -283,7 +277,6 @@
 /* The label is a word like the others in this form, not a code. */
 .flow-accept-exception .field__label {
   font-family: inherit;
-  letter-spacing: normal;
   text-transform: none;
 }
 
