@@ -165,7 +165,7 @@ macOS walks with directory-relative system calls. Linux walks through
 it the Library refuses with an "unavailable" error rather than resolve paths by
 name. Windows holds each ancestor open and refuses reparse points.
 
-## What a deleted Project leaves
+## ProjectDeletionCleanup
 
 Much of a Project is stored outside its folder: channels, members, schedule
 history, notifications, terminal history, Browser profiles, and a dozen stores
