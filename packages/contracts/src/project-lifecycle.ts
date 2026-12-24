@@ -139,7 +139,7 @@ export interface ProjectDeletionPreview {
     readonly knowledgeDocuments: ProjectDeletionCount;
     /** Project memory notes. */
     readonly memoryNotes?: ProjectDeletionCount;
-    /** Walkthroughs and Task recordings. */
+    /** Walkthroughs. Recordings of Tasks stay with them. */
     readonly recordings?: ProjectDeletionCount;
     /** Skills that belong to the Project. */
     readonly skills?: ProjectDeletionCount;
@@ -155,6 +155,8 @@ export interface ProjectDeletionPreview {
      * visited pages. `null` when that could not be read.
      */
     readonly browserData?: boolean | null;
+    /** Whether it has reviews, proposed changes or Factory runs. */
+    readonly workRecords?: boolean | null;
     /** Scheduled jobs that belong to the Project. */
     readonly schedules: ProjectDeletionCount;
     /** Anything else in the Project's folder. */
@@ -170,11 +172,19 @@ export interface ProjectDeletionPreview {
     readonly automations?: ProjectDeletionCount;
     /** Agents that belong to the Project. */
     readonly agents?: ProjectDeletionCount;
+    /** Whether the Project has a checkout. */
+    readonly checkout?: boolean | null;
     /** Names of the Project's knowledge libraries. Their files stay. */
     readonly knowledgeLibraries?: readonly string[] | null;
   };
   /** `null` when it could not be read; Delete is refused then. */
   readonly channels?: ProjectDeletionChannels | null;
+  /**
+   * Folders that are not the Project's own and lie inside the folder Station
+   * keeps for it, such as a checkout. Delete is refused while there is one, or
+   * while nobody knows (`null`).
+   */
+  readonly guests?: readonly string[] | null;
 }
 
 /** One line of the question before Delete. */
@@ -213,13 +223,11 @@ export function describeProjectDeletion(
   const kept = (
     there: boolean | null | undefined,
     label: string,
-    note: string,
-  ): ProjectDeletionLine[] =>
-    there === null
-      ? [{ count: null, label, note }]
-      : there
-        ? [{ label, note }]
-        : [];
+    note?: string,
+  ): ProjectDeletionLine[] => {
+    const named = { label, ...(note && { note }) };
+    return there === null ? [{ count: null, ...named }] : there ? [named] : [];
+  };
   const libraries = keeps.knowledgeLibraries;
   // Part of the chats, so they only get a line when that count can't hold them.
   const fromChannels = channels?.agentChats ?? 0;
@@ -255,10 +263,17 @@ export function describeProjectDeletion(
         'Terminal history',
         'What was typed and shown',
       ),
+      ...kept(
+        removes.workRecords,
+        'Reviews, proposed changes and Factory runs',
+      ),
       ...line(removes.schedules, 'schedule'),
       ...line(removes.layouts, 'saved view'),
       ...line(removes.otherFiles, 'other file'),
-      { label: 'Project settings' },
+      {
+        label: 'Project settings',
+        note: 'Such as tools, agent teams and invitations',
+      },
     ],
     stays: [
       ...line(keeps.tasks, 'Task', 'Tasks', 'Find them with Search'),
@@ -293,7 +308,10 @@ export function describeProjectDeletion(
             label: `Library “${name}”`,
             note: 'Disconnect it under Customize > Knowledge',
           }))),
-      { label: 'Checkout, branches and pull requests' },
+      // Unless Station knows that there is none.
+      ...(keeps.checkout === false
+        ? []
+        : [{ label: 'Checkout, branches and pull requests' }]),
     ],
     stops: [
       ...line(stops.runningSessions, 'running chat'),
@@ -313,9 +331,14 @@ export function describeProjectDeletion(
 }
 
 /** Why the Project can't be deleted now, or `undefined`. */
-export function projectDeletionRefusal(
-  channels: ProjectDeletionPreview['channels'],
-): string | undefined {
+export function projectDeletionRefusal({
+  channels,
+  guests,
+}: Pick<ProjectDeletionPreview, 'channels' | 'guests'>): string | undefined {
+  if (guests === null)
+    return 'Station can’t tell now whether another folder lies in this Project’s own, so it can’t delete it.';
+  if (guests?.length)
+    return `${guests.join(', ')} ${guests.length === 1 ? 'lies' : 'lie'} in the folder Station keeps for this Project, and would be deleted with it. Move ${guests.length === 1 ? 'it' : 'them'} somewhere else first.`;
   if (channels === null)
     return 'Station can’t read this Project’s channels now, so it can’t delete them.';
   if (!channels?.blocked) return undefined;
@@ -329,6 +352,16 @@ export function projectDeletionRefusal(
       return `The channels are being moved between this Station and ${station}. Delete the Project when that is done.`;
   }
 }
+
+/** `DELETE /api/projects/:slug`. The Project is gone in either case. */
+export interface ProjectDeleted {
+  /** `false`: something of it is still stored. Station removes it later. */
+  readonly cleaned: boolean;
+}
+
+/** Said after a Delete that couldn't clear everything at once. */
+export const PROJECT_STILL_CLEARING =
+  'The Project is deleted. Station couldn’t clear all of its data yet and keeps trying by itself.';
 
 /** Whether Delete takes more with it than the Project's own settings. */
 export function projectDeletionHasContent({

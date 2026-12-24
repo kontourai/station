@@ -11824,6 +11824,7 @@ export function configureRuntimeRoutes(
     const taskWalkthroughs =
       taskCaptures && liveSurfaceRegistry && localMediaPreviews
         ? new TaskWalkthroughStore({
+            homeDir: context.configLoader.getProjectHomeDir(),
             files: () =>
               new ProjectFileTransactions(
                 context.configLoader.getProjectHomeDir(),
@@ -13844,6 +13845,7 @@ export function configureRuntimeRoutes(
             .rules.filter(({ action }) => [id, slug].includes(action.projectId))
             .length;
         },
+        workspaceRoots: () => context.taskGraphService.listWorkspaceRoots(),
         countProjectSessions: (slug) =>
           (context.orchestrationEventStore?.readSessions() ?? []).filter(
             (session) =>

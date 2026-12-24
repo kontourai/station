@@ -4,11 +4,13 @@ import { runCoreCommand } from '../commands/core.js';
 const base = '--api-base=http://127.0.0.1:3999';
 const requests: string[] = [];
 let preview: () => Response;
+let cleaned = true;
 const printed: string[] = [];
 
 beforeEach(() => {
   requests.length = 0;
   printed.length = 0;
+  cleaned = true;
   preview = () =>
     Response.json({
       success: true,
@@ -36,7 +38,7 @@ beforeEach(() => {
       requests.push(`${method} ${url.pathname}`);
       return url.pathname.endsWith('/deletion-preview')
         ? preview()
-        : Response.json({ success: true });
+        : Response.json({ success: true, data: { cleaned } });
     },
   );
 });
@@ -64,7 +66,7 @@ test('shows the same facts as the app and deletes only after a yes', async () =>
     '  10 knowledge documents',
     '   3 memory notes',
     '     Library files (Station couldn’t count these)',
-    '     Project settings',
+    '     Project settings (Such as tools, agent teams and invitations)',
     '',
     'Stays',
     '  14 Tasks (Find them with Search)',
@@ -84,6 +86,14 @@ test('without a terminal it refuses, and --yes answers for a script', async () =
   expect(requests).toEqual([]);
   await remove(null, '--yes');
   expect(requests).toEqual([deleted]);
+});
+
+test('says when some of its data is still there', async () => {
+  await remove(null, '--yes');
+  expect(printed).toEqual([]);
+  cleaned = false;
+  await remove(null, '--yes');
+  expect(printed.join()).toContain('keeps trying by itself');
 });
 
 test('an older Station that cannot list the facts still gets the question', async () => {

@@ -1,9 +1,13 @@
 import {
   describeProjectDeletion,
   type ProjectDeletionLine,
+  PROJECT_STILL_CLEARING,
   projectDeletionRefusal,
 } from '@kontourai/station-contracts/project-lifecycle';
-import { getProjectDeletionPreview } from '@kontourai/station-sdk/client';
+import {
+  deleteProject,
+  getProjectDeletionPreview,
+} from '@kontourai/station-sdk/client';
 import type { ParsedCoreArgs } from './core-api.js';
 
 function section(title: string, lines: readonly ProjectDeletionLine[]) {
@@ -19,6 +23,12 @@ function section(title: string, lines: readonly ProjectDeletionLine[]) {
     }),
     '',
   ];
+}
+
+export async function deleteProjectAndSay(apiBase: string, slug: string) {
+  const deleted = await deleteProject(apiBase, slug);
+  if (deleted?.cleaned === false) console.error(PROJECT_STILL_CLEARING);
+  return deleted;
 }
 
 /**
@@ -41,7 +51,7 @@ export async function approveProjectDelete(
   let refusal: string | undefined;
   try {
     const preview = await getProjectDeletionPreview(apiBase, slug);
-    refusal = projectDeletionRefusal(preview.channels);
+    refusal = projectDeletionRefusal(preview);
     const facts = describeProjectDeletion(preview);
     for (const line of [
       ...section('Gone for good', facts.gone),

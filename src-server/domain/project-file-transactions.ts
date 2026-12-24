@@ -23,6 +23,7 @@ import {
   type ProjectDocumentTransactionFaults,
 } from './project-document-transactions.js';
 import { clearTrashedProject, projectTrashPath } from './project-trash.js';
+import { moveTaskRecordings } from './task-recordings.js';
 
 export type { ProjectDocumentFiles };
 
@@ -703,6 +704,8 @@ export class ProjectFileTransactions {
       const trashRoot = join(this.#coordinationRoot, 'trash');
       await mkdir(trashRoot, { recursive: true, mode: 0o700 });
       const trash = projectTrashPath(this.projectHomeDir, path);
+      // Tasks stay, so theirs leaves the folder first.
+      await moveTaskRecordings(this.projectHomeDir, projectDirectory);
       try {
         await rename(projectDirectory, trash);
         fsyncDirectorySync(dirname(projectDirectory));

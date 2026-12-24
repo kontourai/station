@@ -143,25 +143,20 @@ function store(path: string) {
   );
 }
 /** Project-owned immutable imports. Only a directory rename publishes a complete artifact. */
-/** How many Walkthroughs and Task recordings are stored with a Project. */
+/** How many Walkthroughs are stored with a Project. Those of Tasks are not. */
 export async function countWalkthroughs(
   projectHomeDir: string,
   slug: string,
 ): Promise<number> {
   const root = join(projectHomeDir, 'projects', slug, 'walkthroughs');
-  let count = 0;
-  for (const folder of [root, join(root, '.task-clips')]) {
-    const entries = await readdir(folder, { withFileTypes: true }).catch(
-      (error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return [];
-        throw error;
-      },
-    );
-    count += entries.filter(
-      (e) => e.isDirectory() && isWalkthroughId(e.name),
-    ).length;
-  }
-  return count;
+  const entries = await readdir(root, { withFileTypes: true }).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    },
+  );
+  return entries.filter((e) => e.isDirectory() && isWalkthroughId(e.name))
+    .length;
 }
 
 export class WalkthroughService {

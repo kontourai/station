@@ -67,6 +67,7 @@ vi.mock('@kontourai/station-sdk', () => {
   };
 });
 
+const { toastStore } = await import('../../../contexts/ToastContext');
 const { ProjectLifecycleSection, lifecycleResultSummary } = await import(
   '../ProjectLifecycleSection'
 );
@@ -165,7 +166,7 @@ describe('ProjectLifecycleSection', () => {
       '1 knowledge document',
       '3 schedules',
       '2 saved views',
-      'Project settings',
+      'Project settingsSuch as tools, agent teams and invitations',
       '7 TasksFind them with Search',
       '12 chats',
       'Checkout, branches and pull requests',
@@ -189,6 +190,33 @@ describe('ProjectLifecycleSection', () => {
     await waitFor(() => expect(onDeleted).toHaveBeenCalled());
     expect(mocks.remove).toHaveBeenCalledWith('atlas');
   });
+});
+
+it.each([
+  ['says so while some of its data is still there', false, 1],
+  ['says nothing more when all of it is gone', true, 0],
+])('after a Delete %s', async (_, cleaned, notices) => {
+  const show = vi.spyOn(toastStore, 'show').mockReturnValue('');
+  mocks.preview = {
+    removes: { layouts: 0, knowledgeDocuments: 0, schedules: 0 },
+    stops: { runningSessions: 0 },
+    keeps: { tasks: 0, sessions: 0 },
+  };
+  mocks.remove.mockResolvedValue({ cleaned });
+  const onDeleted = vi.fn();
+  render(
+    <ProjectLifecycleSection
+      slug="atlas"
+      name="Atlas"
+      lifecycle={undefined}
+      onDeleted={onDeleted}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete Project' }));
+  await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+  expect(show).toHaveBeenCalledTimes(notices);
+  show.mockRestore();
 });
 
 describe('copy helpers', () => {

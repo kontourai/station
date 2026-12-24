@@ -35,7 +35,6 @@ import {
   createProjectLayout,
   createProjectLayoutFromPlugin,
   deleteAgentRaw,
-  deleteProject,
   deleteProjectLayout,
   downloadTaskOutputContent,
   fetchInstalledSkills,
@@ -88,7 +87,7 @@ import { runMcpClientsCommand } from './mcp-clients.js';
 import { collectModelOptions, resolveOnRequestMode } from './model-options.js';
 import { runOperateCommand } from './operate/index.js';
 import { promptYN } from './platform.js';
-import { approveProjectDelete } from './project-delete.js';
+import { approveProjectDelete, deleteProjectAndSay } from './project-delete.js';
 import { runProjectIdentityCommand } from './project-identity.js';
 import { runSecurityCommand } from './security.js';
 import {
@@ -278,7 +277,7 @@ const resourceSpecs: Record<string, ResourceSpec> = {
     get: (apiBase, slug) => getProject(apiBase, slug),
     create: (apiBase, body) => createProject(apiBase, body),
     update: (apiBase, slug, body) => updateProject(apiBase, slug, body),
-    delete: (apiBase, slug) => deleteProject(apiBase, slug),
+    delete: deleteProjectAndSay,
     approveDelete: approveProjectDelete,
     customActions: {
       identity: runProjectIdentityCommand,

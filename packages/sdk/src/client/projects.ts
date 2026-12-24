@@ -30,6 +30,7 @@ import {
   type ProjectResourceBindOutcome,
 } from '@kontourai/station-contracts/project-identity';
 import type {
+  ProjectDeleted,
   ProjectDeletionPreview,
   ProjectLifecycleAction,
   ProjectLifecycleResult,
@@ -496,7 +497,7 @@ export async function deleteProject(
   apiBase: string,
   slug: string,
   opts?: ClientRequestOptions,
-): Promise<any> {
+): Promise<ProjectDeleted | undefined> {
   const response = await mutateJson(
     `${apiBase}/api/projects/${encodeURIComponent(slug)}`,
     'DELETE',

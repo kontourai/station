@@ -259,7 +259,7 @@ test('Delete… says what goes and what stays before confirming', async () => {
     '3 knowledge documents',
     '1 schedule',
     '2 saved views',
-    'Project settings',
+    'Project settingsSuch as tools, agent teams and invitations',
   ]);
   expect(lines('Stops')).toEqual(['1 running chat']);
   expect(lines('Stays').slice(0, 2)).toEqual([

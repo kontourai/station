@@ -145,7 +145,7 @@ test('Pause banner, Schedules and Delete counts fit and stay usable in both them
           '14 knowledge documents',
           '2 schedules',
           '2 saved views',
-          'Project settings',
+          'Project settings Such as tools, agent teams and invitations',
         ]);
         // The two lists stand side by side on a computer, one below the other
         // on a phone, and every number ends at one edge.

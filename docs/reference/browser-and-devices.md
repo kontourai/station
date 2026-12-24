@@ -1263,9 +1263,9 @@ person's **Add to Task clips** is refused while off, and the same recording can
 be added after Walkthroughs is turned back on. Local speech does not substitute
 for Walkthroughs on any Task clip path.
 
-Task clips live under the Project's private `walkthroughs/.task-clips/` tree,
-scoped to Project, Task and Task creation time. They do not appear in the
-Project import list. Task Review authorization and the live Walkthroughs preview
+Task clips live in the Station home's private `task-recordings/` folder, scoped
+to Project, Task and Task creation time. They stay with the Task when its
+Project is deleted, and do not appear in the Project import list. Task Review authorization and the live Walkthroughs preview
 are checked on list, manifest, frame and video reads; another Task's clip is not
 found. There is no Task clip deletion route in this increment.
 

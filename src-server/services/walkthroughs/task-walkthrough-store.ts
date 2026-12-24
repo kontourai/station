@@ -10,6 +10,10 @@ import {
 } from '@kontourai/station-contracts/walkthrough';
 import { fsyncDirectorySync } from '@kontourai/station-shared/fs-windows-compat';
 import type { ProjectFileTransactions } from '../../domain/project-file-transactions.js';
+import {
+  moveAllTaskRecordings,
+  taskRecordingsRoot,
+} from '../../domain/task-recordings.js';
 import { BROWSER_RECORD_MAX_ENCODED_BYTES } from '../../tools/station-browser-policy.js';
 import {
   assertExistingPathInside,
@@ -80,29 +84,45 @@ interface Stage {
   project: ReturnType<ProjectFileTransactions['readProject']>;
 }
 
-/** Task clips share the Project Walkthrough root but not its project-wide list. */
+/** Recordings of Tasks. They belong to the Task, and stay when its Project goes. */
 export class TaskWalkthroughStore {
   constructor(
     private readonly deps: {
+      homeDir: string;
       files(): ProjectFileTransactions;
       projectSlugFor(identity: string): string | undefined;
       forbiddenRoots(): readonly string[];
     },
   ) {}
 
-  private slug(access: TaskReviewAccess): string {
+  #moved: Promise<void> | undefined;
+
+  private assertCurrent(access: TaskReviewAccess): void {
     if (!access.write.beforeCommit())
       throw new TaskBrowserCaptureError('not-found', 'Task not found.');
+  }
+
+  private slug(access: TaskReviewAccess): string {
+    this.assertCurrent(access);
     const slug = this.deps.projectSlugFor(access.write.projectId);
     if (!slug)
       throw new TaskBrowserCaptureError('not-found', 'Task Project not found.');
     return slug;
   }
 
-  private root(files: ProjectFileTransactions, slug: string) {
-    const projectRoot = files.projectDirectory(slug);
-    const root = join(projectRoot, 'walkthroughs', '.task-clips');
-    assertExistingPathInside(projectRoot, root, 'Task Walkthrough storage');
+  private async root(): Promise<string> {
+    // Once, for those an earlier Station left in the Projects' folders.
+    this.#moved ??= moveAllTaskRecordings(this.deps.homeDir);
+    await this.#moved.catch((error: unknown) => {
+      this.#moved = undefined;
+      throw error;
+    });
+    const root = taskRecordingsRoot(this.deps.homeDir);
+    assertExistingPathInside(
+      this.deps.homeDir,
+      root,
+      'Task Walkthrough storage',
+    );
     return root;
   }
 
@@ -110,7 +130,7 @@ export class TaskWalkthroughStore {
     const files = this.deps.files();
     const slug = this.slug(access);
     const project = files.readProject(slug, (value) => value);
-    const root = this.root(files, slug);
+    const root = await this.root();
     const storage = await location(root);
     for (const path of [workspace, ...this.deps.forbiddenRoots()]) {
       if (isCanonicalPathWithin(await location(path), storage))
@@ -119,9 +139,8 @@ export class TaskWalkthroughStore {
           'Task Walkthrough storage is inside a Project workspace.',
         );
     }
-    await directory(dirname(root));
     await directory(root);
-    this.root(files, slug);
+    await this.root();
     const id = randomUUID();
     const path = join(root, `.pending-${id}`);
     await mkdir(path, { mode: 0o700 });
@@ -167,10 +186,9 @@ export class TaskWalkthroughStore {
   }
 
   private async scope(access: TaskReviewAccess): Promise<string> {
-    const files = this.deps.files();
-    const slug = this.slug(access);
-    const root = this.root(files, slug);
-    for (const part of [dirname(root), root, join(root, scopeKey(access))]) {
+    this.assertCurrent(access);
+    const root = await this.root();
+    for (const part of [root, join(root, scopeKey(access))]) {
       const stat = await lstat(part);
       if (!stat.isDirectory() || stat.isSymbolicLink())
         throw new Error('Invalid Walkthrough storage directory');
@@ -203,7 +221,7 @@ export class TaskWalkthroughStore {
         manifest.source.recording.byteLength > BROWSER_RECORD_MAX_ENCODED_BYTES
       )
         throw new Error('Invalid Task Walkthrough');
-      this.slug(access);
+      this.assertCurrent(access);
       return manifest;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
@@ -245,7 +263,7 @@ export class TaskWalkthroughStore {
       if (!item) throw new Error('Task Walkthrough disappeared');
       manifests.push(item);
     }
-    this.slug(access);
+    this.assertCurrent(access);
     return {
       items: manifests,
       ...(page.length > limit ? { nextCursor: page[limit - 1] } : {}),
@@ -265,7 +283,7 @@ export class TaskWalkthroughStore {
         manifest.source.recording.digest
     )
       throw new Error('Task Walkthrough recording is corrupt');
-    this.slug(access);
+    this.assertCurrent(access);
     return bytes;
   }
 
@@ -283,7 +301,7 @@ export class TaskWalkthroughStore {
       join(await this.scope(access), id, frame.file),
       WALKTHROUGH_LIMITS.frameBytes,
     );
-    this.slug(access);
+    this.assertCurrent(access);
     return bytes;
   }
 }

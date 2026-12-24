@@ -60,7 +60,8 @@ async function harness(
         await options.duringStop(storage);
       running.delete(threadId);
     },
-    stopWaitMs: 50,
+    // Only a chat that never stops should run into it.
+    stopWaitMs: options.stuck ? 50 : 5_000,
     pollMs: 1,
   });
   const library = options.library
@@ -361,6 +362,43 @@ describe('Delete', () => {
     );
   });
 
+  test.each([
+    ['its own checkout', 'atlas'],
+    ['the checkout of another Project', 'pier'],
+  ])(
+    'while %s lies in its folder, nothing is deleted or stopped',
+    async (_, owner) => {
+      const { app, home, storage, running } = await harness();
+      const checkout = join(home, 'projects', 'atlas', 'code');
+      await mkdir(checkout, { recursive: true });
+      await writeFile(join(checkout, 'README.md'), 'Only here');
+      await putProject(storage, {
+        ...(owner === 'atlas'
+          ? storage.getProject('atlas')
+          : {
+              id: 'id-pier',
+              slug: 'pier',
+              name: 'Pier',
+              createdAt: '2026-11-01T00:00:00.000Z',
+              updatedAt: '2026-11-01T00:00:00.000Z',
+            }),
+        workingDirectory: checkout,
+      });
+      const preview = await app.request('/atlas/deletion-preview');
+      expect((await json(preview)).data.guests).toEqual([checkout]);
+
+      const response = await app.request('/atlas', { method: 'DELETE' });
+
+      expect(response.status).toBe(409);
+      expect((await json(response)).error).toContain(`${checkout} lies in`);
+      expect(await readFile(join(checkout, 'README.md'), 'utf8')).toBe(
+        'Only here',
+      );
+      expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+      expect(running.size).toBe(3);
+    },
+  );
+
   test('a Project that isn’t there answers so, whatever its channels say', async () => {
     const { app } = await harness({
       channels: () => {
@@ -555,6 +593,7 @@ describe('Delete', () => {
         appData: 0,
         knowledgeLibraries: 0,
         otherFiles: 0,
+        workRecords: false,
         schedules: 2,
       },
       stops: { runningSessions: 3 },
@@ -563,8 +602,10 @@ describe('Delete', () => {
         sessions: 12,
         automations: null,
         agents: 0,
+        checkout: false,
         knowledgeLibraries: [],
       },
+      guests: [],
     });
 
     const deleted = await app.request('/atlas', { method: 'DELETE' });

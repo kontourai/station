@@ -18,7 +18,7 @@ type Count = () => number | Promise<number>;
  * whole. A name that is missing here is still counted, as an other file, so
  * the question before Delete never leaves out something that goes.
  */
-const NAMED_ENTRIES: ReadonlySet<string> = new Set([
+export const PROJECT_FOLDER_ENTRIES: ReadonlySet<string> = new Set([
   'project.json',
   'manifest.json',
   'layouts',
@@ -37,10 +37,15 @@ export interface ProjectDeletionSources {
   libraryFiles?: Count;
   browserData?: () => boolean;
   terminalHistory?: () => Promise<boolean>;
+  /** Reviews, proposed changes and Factory runs. */
+  workRecords?: () => boolean;
   schedules?: Count;
   runningSessions?: Count;
   tasks?: Count;
   sessions?: Count;
+  checkout?: () => boolean;
+  /** Folders of something else inside this Project's own. */
+  guests?: () => string[];
   /** Absent when this Station has no channels. */
   channels?: () => ProjectDeletionChannels;
   automations?: Count;
@@ -135,7 +140,7 @@ export async function readProjectDeletion(
         const inside = libraries?.removed ?? [];
         return (await entries(folder)).filter(
           (name) =>
-            !NAMED_ENTRIES.has(name) &&
+            !PROJECT_FOLDER_ENTRIES.has(name) &&
             !inside.some((root) =>
               isCanonicalPathWithin(join(folder, name), root),
             ),
@@ -155,6 +160,9 @@ export async function readProjectDeletion(
             ),
           }
         : {}),
+      ...(sources.workRecords
+        ? { workRecords: await known('reviews', sources.workRecords) }
+        : {}),
       schedules: await count('schedules', sources.schedules),
     },
     stops: {
@@ -165,8 +173,14 @@ export async function readProjectDeletion(
       sessions: await count('chats', sources.sessions),
       automations: await count('automations', sources.automations),
       agents: await count('agents', sources.agents),
+      ...(sources.checkout
+        ? { checkout: await known('checkout', sources.checkout) }
+        : {}),
       knowledgeLibraries: libraries?.kept ?? null,
     },
+    ...(sources.guests
+      ? { guests: await known('folders inside', sources.guests) }
+      : {}),
     ...(sources.channels
       ? { channels: await known('channels', sources.channels) }
       : {}),

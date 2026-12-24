@@ -167,6 +167,17 @@ const factoryRunStore = (home: string) =>
     onCorruption: 'throw',
   });
 
+export function hasProjectFactoryRuns(
+  home: string,
+  projectId: string,
+): boolean {
+  const store = factoryRunStore(home);
+  return (
+    store.holds(JSON.stringify(projectId)) &&
+    store.read(decodeStore).runs.some((run) => run.projectId === projectId)
+  );
+}
+
 /**
  * The Project is gone, and with it the only way to its runs: what they were
  * asked, what each stage answered, and who approved it. Their Tasks stay.

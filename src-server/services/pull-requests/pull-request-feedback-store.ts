@@ -869,6 +869,14 @@ export class PullRequestFeedbackStore {
       ).length;
   }
 
+  hasReviews(projectSlug: string): boolean {
+    return (
+      this.db
+        .prepare('SELECT 1 FROM head_reviews WHERE project_slug = ? LIMIT 1')
+        .get(projectSlug) !== undefined
+    );
+  }
+
   /**
    * The Project is gone: its defaults, and the reviews with their findings.
    * What its defaults turned on is turned off. Its Tasks and chats stay, and

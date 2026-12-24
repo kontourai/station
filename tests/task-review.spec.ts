@@ -661,10 +661,7 @@ syncBuiltinESMExports();
         .digest('hex');
       const artifact = join(
         live.home,
-        'projects',
-        'review-demo',
-        'walkthroughs',
-        '.task-clips',
+        'task-recordings',
         key,
         'clip-render',
       );

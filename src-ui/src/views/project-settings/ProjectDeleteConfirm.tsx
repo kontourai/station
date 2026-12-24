@@ -1,5 +1,6 @@
 import {
   describeProjectDeletion,
+  PROJECT_STILL_CLEARING,
   type ProjectDeletionLine,
   projectDeletionHasContent,
   projectDeletionRefusal,
@@ -11,6 +12,7 @@ import {
 import { useEffect, useId, useState } from 'react';
 import { Checkbox } from '../../components/Checkbox';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
+import { toastStore } from '../../contexts/ToastContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import './ProjectLifecycleSection.css';
 
@@ -97,7 +99,7 @@ function ProjectDeletionSummary({
 }) {
   const facts = preview.data && describeProjectDeletion(preview.data);
   const previewMissing = isNotFound(preview.error);
-  const refusal = projectDeletionRefusal(preview.data?.channels);
+  const refusal = projectDeletionRefusal(preview.data ?? {});
   if (refusal)
     return (
       <p className="station-dialog__message" role="status">
@@ -151,7 +153,7 @@ export function ProjectDeleteConfirm({
   const shown = preview.data ? JSON.stringify(preview.data) : 'uncounted';
   const [accepted, setAccepted] = useState<string | null>(null);
   const counting = !preview.data && !preview.isError;
-  const refusal = projectDeletionRefusal(preview.data?.channels);
+  const refusal = projectDeletionRefusal(preview.data ?? {});
   const needsTick =
     !counting &&
     !refusal &&
@@ -160,7 +162,8 @@ export function ProjectDeleteConfirm({
   async function deleteProject() {
     setDeleteError(null);
     try {
-      await deleteMutation.mutateAsync(slug);
+      const deleted = await deleteMutation.mutateAsync(slug);
+      if (deleted?.cleaned === false) toastStore.show(PROJECT_STILL_CLEARING);
       onDeleted();
     } catch (failure) {
       setDeleteError(userFacingErrorMessage(failure));

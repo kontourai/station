@@ -12,9 +12,14 @@ const empty: ProjectDeletionPreview = {
   keeps: { tasks: 0, sessions: 0 },
 };
 
+const settings = {
+  label: 'Project settings',
+  note: 'Such as tools, agent teams and invitations',
+};
+
 test('a Project with nothing in it loses only its settings', () => {
   const facts = describeProjectDeletion(empty);
-  expect(facts.gone).toEqual([{ label: 'Project settings' }]);
+  expect(facts.gone).toEqual([settings]);
   expect(facts.stops).toEqual([]);
   expect(projectDeletionHasContent(facts)).toBe(false);
 });
@@ -53,7 +58,7 @@ test('the most precious goes first, and an unknown count stays an unknown count'
     { count: 8, label: 'Library files' },
     { count: 1, label: 'saved view' },
     { count: 1, label: 'other file' },
-    { label: 'Project settings' },
+    settings,
   ]);
   expect(facts.stays).toEqual([
     { count: 14, label: 'Tasks', note: 'Find them with Search' },
@@ -81,6 +86,7 @@ test('the most precious goes first, and an unknown count stays an unknown count'
 test.each([
   ['browserData', 'Browser data', 'With website logins and visited pages'],
   ['terminalHistory', 'Terminal history', 'What was typed and shown'],
+  ['workRecords', 'Reviews, proposed changes and Factory runs', undefined],
 ] as const)(
   '%s is named only when there is some, or nobody knows',
   (field, label, note) => {
@@ -89,8 +95,10 @@ test.each([
         ...empty,
         removes: { ...empty.removes, [field]: there },
       }).gone.slice(0, -1);
-    expect(gone(true)).toEqual([{ label, note }]);
-    expect(gone(null)).toEqual([{ count: null, label, note }]);
+    expect(gone(true)).toEqual([{ label, ...(note && { note }) }]);
+    expect(gone(null)).toEqual([
+      { count: null, label, ...(note && { note }) },
+    ]);
     expect(gone(false)).toEqual([]);
     // An older Station doesn't say.
     expect(gone()).toEqual([]);
@@ -147,13 +155,35 @@ test('says why Delete is refused, and only then', () => {
     copies: [{ station: null, goesOn: true }],
     losingAccess: 0,
   };
-  expect(projectDeletionRefusal(undefined)).toBeUndefined();
-  expect(projectDeletionRefusal(channels)).toBeUndefined();
-  expect(projectDeletionRefusal(null)).toContain('can’t read');
-  expect(projectDeletionRefusal({ ...channels, blocked: 'standby' })).toBe(
+  const refused = (blocked: 'standby' | 'moving' | 'unconfirmed') =>
+    projectDeletionRefusal({ channels: { ...channels, blocked } });
+  expect(projectDeletionRefusal({})).toBeUndefined();
+  expect(projectDeletionRefusal({ channels })).toBeUndefined();
+  expect(projectDeletionRefusal({ channels: null })).toContain('can’t read');
+  expect(refused('standby')).toBe(
     'This is the safety copy for the Project on another Station. This mirror can’t be turned off yet.',
   );
-  expect(projectDeletionRefusal({ ...channels, blocked: 'moving' })).toContain(
-    'when that is done',
+  expect(refused('moving')).toContain('when that is done');
+  expect(refused('unconfirmed')).toContain('haven’t reached the copy');
+});
+
+test('names a checkout only when there is one', () => {
+  const stays = (checkout?: boolean) =>
+    describeProjectDeletion({ ...empty, keeps: { ...empty.keeps, checkout } })
+      .stays;
+  const line = [{ label: 'Checkout, branches and pull requests' }];
+  expect(stays(true)).toEqual(line);
+  expect(stays(false)).toEqual([]);
+  expect(stays()).toEqual(line);
+});
+
+test('is refused while a folder of something else would go too', () => {
+  expect(projectDeletionRefusal({ guests: [] })).toBeUndefined();
+  expect(projectDeletionRefusal({ guests: null })).toContain('can’t tell');
+  expect(projectDeletionRefusal({ guests: ['/home/theo/pier'] })).toBe(
+    '/home/theo/pier lies in the folder Station keeps for this Project, and would be deleted with it. Move it somewhere else first.',
+  );
+  expect(projectDeletionRefusal({ guests: ['/a', '/b'] })).toMatch(
+    /^\/a, \/b lie .*Move them/,
   );
 });

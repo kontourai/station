@@ -126,7 +126,8 @@ test('the question before Delete names everything that Delete takes away', async
   );
   for (const path of [
     'walkthroughs/9868ad69-8b8b-4e1c-94bf-226fed473f89',
-    'walkthroughs/.task-clips/1f0a6d0e-5a57-4d7a-9a35-0f0d9a1f7c11',
+    // Where an earlier Station put the recording of a Task.
+    `walkthroughs/.task-clips/${'a'.repeat(64)}/1f0a6d0e-5a57-4d7a-9a35-0f0d9a1f7c11`,
     'skills/check-the-tide',
     'plugin-data/tide-table',
     'knowledge-store/records',
@@ -178,7 +179,7 @@ test('the question before Delete names everything that Delete takes away', async
     layouts: 1,
     knowledgeDocuments: 3,
     memoryNotes: 1,
-    recordings: 2,
+    recordings: 1,
     skills: 1,
     appData: 1,
     knowledgeLibraries: 1,
@@ -187,6 +188,7 @@ test('the question before Delete names everything that Delete takes away', async
     terminalHistory: false,
     schedules: 0,
     otherFiles: 1,
+    workRecords: false,
   });
   expect(keeps).toMatchObject({
     automations: null,
@@ -213,6 +215,10 @@ test('the question before Delete names everything that Delete takes away', async
   expect(readdirSync(join(f.home, 'vectordb'))).toEqual([]);
   expect(existsSync(join(chosen, 'files', 'stays.md'))).toBe(true);
   expect(existsSync(kept)).toBe(true);
+  // The Task stays, and so does its recording.
+  expect(readdirSync(join(f.home, 'task-recordings', 'a'.repeat(64)))).toEqual([
+    '1f0a6d0e-5a57-4d7a-9a35-0f0d9a1f7c11',
+  ]);
   expect(existsSync(browserProjectProfilesDir(f.home, id))).toBe(false);
   expect(existsSync(browserProjectProfilesDir(f.home, 'other-project'))).toBe(
     true,
@@ -233,8 +239,6 @@ const KEPT_ON_PURPOSE = [
   /^config\/knowledge-store-roots\.json(\.previous)?$/,
   // Its bare ID, so that a late repeat of the request can't make it again.
   /^project-creation-requests\//,
-  // Until every rebuilt file is free of it, at the next start.
-  /^config\/project-deletions\.json(\.previous)?$/,
 ];
 test('after Delete nothing else in the home still knows the Project', async () => {
   const f = await projectAuthorityFixture();
