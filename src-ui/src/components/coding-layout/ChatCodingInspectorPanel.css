@@ -197,7 +197,7 @@
 }
 
 .chat-inspector__folder-path bdi {
-  font-family: var(--font-mono);
+  font-family: var(--k-font-mono);
 }
 
 .chat-inspector__checkout > div:has(.chat-inspector__folder) {

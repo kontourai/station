@@ -1,5 +1,5 @@
-import { Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { ReplayCaptureControls } from '../../components/chat/ReplayCaptureControls';
 import { PageSection } from '../../components/PageSection';
 import { chatBelongsToStation } from '../../connections/station-state';
@@ -53,24 +53,18 @@ export function EventCapture() {
   return (
     <PageSection title="Event capture" headingAs="h3">
       <label htmlFor={id}>Chat to record</label>
-      <Select
-        id={id}
+      {/* A shared choice menu, not the kit's native select. */}
+      <ChoiceMenu
+        label="Chat to record"
+        fieldId={id}
         value={selectedId}
-        onChange={(event) => {
+        placeholder="Choose an open chat"
+        options={sources.map(({ id, title }) => ({ id, label: title }))}
+        onChange={(value) => {
           if (scope?.isCurrent())
-            setSelection({
-              id: event.target.value,
-              authorityKey: scope.authorityKey,
-            });
+            setSelection({ id: value, authorityKey: scope.authorityKey });
         }}
-      >
-        <option value="">Choose an open chat</option>
-        {sources.map(({ id, title }) => (
-          <option key={id} value={id}>
-            {title}
-          </option>
-        ))}
-      </Select>
+      />
       <ReplayCaptureControls source={source} />
     </PageSection>
   );

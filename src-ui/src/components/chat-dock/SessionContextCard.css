@@ -101,7 +101,7 @@
 .session-context-card__path {
   direction: rtl;
   text-align: left;
-  font-family: var(--font-mono);
+  font-family: var(--k-font-mono);
 }
 
 .session-context-card__hint {
@@ -139,7 +139,7 @@
 
 .session-context-card__pr-ref {
   flex: 0 0 auto;
-  font-family: var(--font-mono);
+  font-family: var(--k-font-mono);
   font-size: var(--k-text-sm);
 }
 
@@ -387,7 +387,7 @@
 
 /* A folder's path wraps anywhere rather than widening Details. */
 .chat-details-setup__path {
-  font-family: var(--font-mono);
+  font-family: var(--k-font-mono);
   overflow-wrap: anywhere;
 }
 
