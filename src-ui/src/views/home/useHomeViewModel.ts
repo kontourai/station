@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   findPrimaryChatLayout,
   type LayoutMetadataReadView,
@@ -169,7 +170,7 @@ function useHomeWorkData(): HomeWorkData {
             ? remoteError.status === 401
               ? 'Sign in to this Station to see remote work.'
               : canOpenHere
-                ? 'Open Station from this computer to see work on your other Stations.'
+                ? `Run “station open” on ${currentDeviceNoun().stationComputer} to see work on your other Stations.`
                 : "This sign-in can't show work on other computers."
             : undefined,
           retry: remoteAccessRefused

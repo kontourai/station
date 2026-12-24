@@ -2510,7 +2510,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
         await renderHomeView({ continuation: null, onNavigate: vi.fn() });
         expect(screen.getByRole('alert').textContent).toContain(
           helps
-            ? 'Open Station from this computer to see work on your other Stations.'
+            ? 'Run “station open” on this computer to see work on your other Stations.'
             : "This sign-in can't show work on other computers.",
         );
       } finally {
