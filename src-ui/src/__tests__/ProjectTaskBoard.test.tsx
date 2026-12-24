@@ -461,17 +461,27 @@ describe('ProjectTaskBoard', () => {
       expect(shown()).toEqual(['Done']);
       expect(lane('Done').hasAttribute('inert')).toBe(false);
 
-      // Both moments in one delivery, oldest first.
-      saw('Done');
-      act(() => report!());
-      expect(shown()).toEqual(['Done']);
-
       // Swiping still chooses the lane.
       lane('Done').parentElement!.scrollLeft = WIDTH;
       entries = [];
       saw('In progress');
       act(() => report!());
       expect(shown()).toEqual(['In progress']);
+    });
+
+    test('a press holds when one report carries both moments, oldest first', () => {
+      render(board());
+      press('To do');
+      press('Done');
+      // A busy page delivers what it saw in between in a single call.
+      entries = [
+        { target: lane('To do'), isIntersecting: true },
+        { target: lane('To do'), isIntersecting: false },
+        { target: lane('Done'), isIntersecting: true },
+      ];
+      act(() => report!());
+      expect(shown()).toEqual(['Done']);
+      expect(lane('Done').hasAttribute('inert')).toBe(false);
     });
 
     test('nor does it undo a lane chosen from outside', () => {
