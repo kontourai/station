@@ -146,36 +146,40 @@ test('real Room operations use current author, Project incarnation and separate 
   expect(await f.service.current(request, discovered.admission)).toBe(false);
 });
 
+/** A channel the owner, or a member (`shared`), has open. */
+async function opened(shared: boolean) {
+  const f = await fixture();
+  const request = new Request('http://station.test/api/projects/example/room');
+  const enabled = await f.membership.service.enable(
+    'example',
+    f.project.id,
+    f.authority,
+  );
+  if (shared) {
+    const offer = await f.membership.service.invite(
+      enabled.scope,
+      {
+        email: null,
+        role: 'contributor',
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
+      },
+      f.authority,
+    );
+    f.actor(member, true);
+    await f.membership.service.accept(offer.token, f.authority);
+  }
+  f.rooms.store.ensureRoom(enabled.scope, () => {});
+  const { admission } = await f.service.discover(request, 'example');
+  return { f, request, admission };
+}
+
 test.each([
   ['the owner', false],
   ['a member', true],
 ] as const)(
   'storage that cannot answer is not a no for %s, and allows nothing',
   async (_who, shared) => {
-    const f = await fixture();
-    const request = new Request(
-      'http://station.test/api/projects/example/room',
-    );
-    const enabled = await f.membership.service.enable(
-      'example',
-      f.project.id,
-      f.authority,
-    );
-    if (shared) {
-      const offer = await f.membership.service.invite(
-        enabled.scope,
-        {
-          email: null,
-          role: 'contributor',
-          expiresAt: new Date(Date.now() + 60000).toISOString(),
-        },
-        f.authority,
-      );
-      f.actor(member, true);
-      await f.membership.service.accept(offer.token, f.authority);
-    }
-    f.rooms.store.ensureRoom(enabled.scope, () => {});
-    const { admission } = await f.service.discover(request, 'example');
+    const { f, request, admission } = await opened(shared);
     expect(await f.service.current(request, admission)).toBe(true);
 
     const down = vi
@@ -200,6 +204,20 @@ test.each([
     down.mockRestore();
     expect(await f.service.current(request, admission)).toBe(true);
     f.revokeTransport();
+    expect(await f.service.current(request, admission)).toBe(false);
+  },
+);
+
+test.each([
+  ['the owner', false],
+  ['a member', true],
+] as const)(
+  'a deleted Project is a clear no for %s who has its channel open',
+  async (_who, shared) => {
+    const { f, request, admission } = await opened(shared);
+    expect(await f.service.current(request, admission)).toBe(true);
+    // Its memberships are still there: they go with the clean-up afterwards.
+    await f.projects.deleteProject('example');
     expect(await f.service.current(request, admission)).toBe(false);
   },
 );
