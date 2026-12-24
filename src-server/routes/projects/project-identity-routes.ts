@@ -14,6 +14,7 @@ import { InvalidPathSegmentError } from '../../knowledge-index/path-safety.js';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import type { ProjectIdentityService } from '../../services/projects/project-identity-service.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
+import { ShortNameInUseError } from '../../services/projects/project-short-names.js';
 import { createLogger } from '../../utils/logger.js';
 import { getBody, param, validate } from '../schemas/schemas.js';
 import { refuseUngrantedWorkingDirectory } from '../working-directory-authority.js';
@@ -87,6 +88,8 @@ export function createProjectIdentityRoutes(
           },
           400,
         );
+      if (error instanceof ShortNameInUseError)
+        return c.json({ success: false, error: error.message }, 409);
       if (error instanceof FileStorageConflictError)
         return c.json(
           {

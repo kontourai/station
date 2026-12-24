@@ -70,12 +70,13 @@ export function createSetupBundleRoutes(options: {
         service.assertEnabled();
         return c.json({ success: true, data });
       }
-      const { bundle, conflictPolicy, expectedPlanDigest } =
+      const { bundle, conflictPolicy, expectedPlanDigest, takeBack } =
         parseSetupBundleImportRequest(input);
       const importOptions = {
         creator,
         conflictPolicy,
         expectedPlanDigest,
+        takeBack,
         assertCurrent,
       };
       const data =

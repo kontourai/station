@@ -405,6 +405,11 @@ always offered:
   If Station can't clear everything at once, for example because a file is in
   use, it says so and keeps trying by itself.
 
+  A new Project with the name of a deleted one starts empty. While something of
+  the old one is still there, such as a Task or a chat, the new one gets another
+  short name, for example `pier-2`. You see it only in addresses and on the
+  command line.
+
 **Schedules** (the `project-schedules` Feature Preview) lists the Project's
 own automations. See
 [Project schedules](automations.md#project-schedules).

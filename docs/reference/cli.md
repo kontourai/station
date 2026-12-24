@@ -2724,6 +2724,9 @@ Preview reports creations, existing entries, conflicts, Agent tool names and
 warnings without writing records. Both preview and import accept `--conflict-policy=overwrite`
 for explicit updates. To require that the file, policy and plan still match
 your preview, pass its `digest` as `--expected-plan-digest=<digest>` to import.
+If a deleted Project of the same short name left something, both report a
+conflict and say what: "“Pier” was here before. Its 3 Tasks and 5 chats will
+belong to it again." Add `--take-back` to bring it back with them.
 Existing records are skipped by default. A missing
 Layout can be added to an existing Project. Conflicts block writes. If a write
 fails after others complete, the import reports the completed entries and exits

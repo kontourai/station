@@ -1348,6 +1348,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station setup-bundle preview <file.station-setup.json> [--conflict-policy=skip|overwrite]',
       'station setup-bundle import <file.station-setup.json> [--conflict-policy=skip|overwrite]',
       '  Use --expected-plan-digest=<digest> to require the plan returned by preview.',
+      '  Use --take-back to bring back a deleted Project with the Tasks and chats it left.',
       'Enable Portable setup bundles in Settings → Advanced → Feature previews.',
     ],
   },

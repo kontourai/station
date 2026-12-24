@@ -229,6 +229,8 @@ export const projectCreateSchema = z
   .object({
     name: z.string().min(1),
     slug: z.string().optional(),
+    /** `slug` was only made from the name: another one will do. */
+    slugFromName: z.boolean().optional(),
     icon: projectIconSchema,
     iconDisabled: z.boolean().optional(),
     workingDirectory: z.string().optional(),

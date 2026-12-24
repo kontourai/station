@@ -37,6 +37,7 @@ export function useNewProjectFormSubmit(state: NewProjectModalState) {
     return submission.submit(event, {
       name: resolvedName,
       slug: draft.derivedSlug,
+      slugFromName: true,
       icon: draft.icon.trim() || undefined,
       ...(draft.iconDisabled ? { iconDisabled: true } : {}),
       description: draft.description.trim() || undefined,

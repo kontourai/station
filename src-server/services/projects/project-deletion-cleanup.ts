@@ -125,6 +125,11 @@ export class ProjectDeletionCleanup {
     return () => this.claimed.delete(id);
   }
 
+  /** The short names of Projects whose deletion isn't finished. */
+  async unfinished(): Promise<string[]> {
+    return (await this.notes()).map(({ slug }) => slug);
+  }
+
   /** Throws when no note could be written now. */
   async ready(): Promise<void> {
     await this.change((notes) => notes);

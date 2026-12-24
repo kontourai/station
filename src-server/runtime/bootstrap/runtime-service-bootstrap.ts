@@ -63,6 +63,7 @@ import { FileTreeService } from '../../services/projects/file-tree-service.js';
 import { LayoutService } from '../../services/projects/layout-service.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
 import { ProjectService } from '../../services/projects/project-service.js';
+import { stationShortNames } from '../../services/projects/project-short-names.js';
 import { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
 import {
   FileSecretBindingAdministration,
@@ -99,6 +100,8 @@ interface RuntimeServiceBootstrapContext {
   approvalRegistry: ApprovalRegistry;
   eventBus: EventBus;
   orchestrationEventStore: EventStore;
+  /** Asked only while a Project is made: the Tasks open after this. */
+  tasks: () => readonly { projectId: string }[];
   environmentSecurityService: Pick<
     EnvironmentSecurityService,
     | 'verifyCredential'
@@ -322,6 +325,12 @@ export function createRuntimeServiceBundle(
       // wiring is: an operator's edit applies to the next save.
       async () =>
         (await context.configLoader.loadAppConfig()).defaultWorkspaceIsolation,
+      stationShortNames({
+        homeDir: context.projectHomeDir,
+        events: context.orchestrationEventStore,
+        tasks: context.tasks,
+        agents: () => agentService.listAgents(),
+      }),
     );
 
   const providerService =

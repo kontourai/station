@@ -15052,6 +15052,29 @@ export class EventStore extends SessionListingReader {
     );
   }
 
+  /**
+   * The chats whose last start names this Project, in any spelling. Read from
+   * the starts themselves, so archived and ended ones are among them.
+   */
+  chatIdsOfProjectSlug(slug: string): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT DISTINCT conversation_id FROM (
+           SELECT COALESCE(cs.conversation_id, e.thread_id) AS conversation_id,
+                  json_extract(e.payload, '$.metadata.projectSlug') AS slug,
+                  MAX(e.sequence)
+             FROM orchestration_events e
+             LEFT JOIN orchestration_conversation_sessions cs ON cs.session_id = e.thread_id
+            WHERE e.method IN ('session.started', 'session.configured')
+              AND json_valid(e.payload)
+              AND json_type(e.payload, '$.metadata.projectSlug') = 'text'
+            GROUP BY e.thread_id)
+         WHERE lower(slug) = lower(?)`,
+      )
+      .all(slug) as { conversation_id: string }[];
+    return rows.map((row) => row.conversation_id);
+  }
+
   /** Null records an unbound Session. An absent row cannot prove its scope. */
   readConversationProjectScope(
     threadId: string,

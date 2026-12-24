@@ -113,6 +113,7 @@ export function useNewPluginFlow(onDone: () => void) {
           result = await createProject.mutateAsync({
             name: displayName,
             slug: deriveProjectSlug(trimmedName),
+            slugFromName: true,
             ...(normalized ? { workingDirectory: normalized } : {}),
             ...(needsSharedOverride
               ? { defaultWorkspaceIsolation: 'shared' as const }

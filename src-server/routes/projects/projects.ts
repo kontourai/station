@@ -33,6 +33,7 @@ import {
   findProjectSlugConflict,
   type ProjectConfig,
   type ProjectRunLocations,
+  type ProjectSlugConflict,
 } from '@kontourai/station-contracts/project';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import {
@@ -166,6 +167,7 @@ import {
   ProjectFullAccessDefaultRefusal,
   type ProjectService,
 } from '../../services/projects/project-service.js';
+import { ShortNameInUseError } from '../../services/projects/project-short-names.js';
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
 import {
   RepositoryAcquisitionConflict,
@@ -1408,6 +1410,7 @@ export function createProjectRoutes(
         const {
           repositoryAcquisitionId,
           starterLayoutId: _starterLayoutId,
+          slugFromName,
           ...input
         } = admitted;
         const acquired = repositoryAcquisitionId
@@ -1417,9 +1420,11 @@ export function createProjectRoutes(
             )
           : {};
         const config = { ...input, ...acquired };
-        return reservedId
-          ? projectService.createProject(config, reservedId)
-          : projectService.createProject(config);
+        return projectService.createProject(
+          config,
+          reservedId,
+          slugFromName === true ? 'from-name' : 'chosen',
+        );
       };
       let project: ProjectConfig;
       if (creationRequestId) {
@@ -1467,6 +1472,18 @@ export function createProjectRoutes(
           409,
         );
       }
+      if (error instanceof ShortNameInUseError)
+        return c.json(
+          {
+            success: false,
+            error: error.message,
+            data: {
+              takenSlug: error.takenSlug,
+              suggestedSlug: error.suggestedSlug,
+            } satisfies ProjectSlugConflict,
+          },
+          409,
+        );
       // 4-HOME-007: a name collision and a lost CAS race are both 409s from
       // the storage layer, and reporting both as "Project storage changed
       // before the operation could commit" told a user creating a second
@@ -1661,9 +1678,13 @@ export function createProjectRoutes(
     async (c) => {
       try {
         const slug = param(c, 'slug');
-        const { rulesAdopted, rulesDismissed, ...body } = normalizeProjectBody(
-          getBody(c),
-        );
+        const {
+          rulesAdopted,
+          rulesDismissed,
+          // Says something about a new Project only.
+          slugFromName: _slugFromName,
+          ...body
+        } = normalizeProjectBody(getBody(c));
         if (
           Object.hasOwn(body, 'instructionsMigratedAt') ||
           Object.hasOwn(body, 'legacyRulesResolution') ||

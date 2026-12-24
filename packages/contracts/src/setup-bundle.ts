@@ -246,6 +246,8 @@ interface SetupBundleImportRequest {
   bundle: SetupBundle;
   conflictPolicy?: SetupBundleConflictPolicy;
   expectedPlanDigest?: string;
+  /** Bring earlier Projects back under their short names, with what they left. */
+  takeBack?: boolean;
 }
 
 export function isSetupBundlePlanDigest(value: unknown): value is string {
@@ -258,6 +260,7 @@ const importRequest = closed<SetupBundleImportRequest>({
     (value) => value === 'skip' || value === 'overwrite',
   ),
   expectedPlanDigest: optional(isSetupBundlePlanDigest),
+  takeBack: optional((value) => typeof value === 'boolean'),
 });
 
 export interface SetupBundleApplyResult extends SetupBundlePlan {

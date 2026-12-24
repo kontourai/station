@@ -929,6 +929,19 @@ and `open_factory_unavailable` (503). Runs are stored in
 `@kontourai/station-contracts/open-factory-run`; the operator journey is in
 [Factory runs](../user/settings.md#factory-runs-rehearsal).
 
+## Project short names
+
+`POST /api/projects` takes an optional `slug`, the Project's short name. Without
+one, Station makes it from the name and takes the next free one, such as
+`pier-2`. With `slugFromName: true` a given `slug` is treated the same way,
+except that a living Project with it still answers 409. Otherwise a `slug` that is
+used answers 409 with `{ takenSlug, suggestedSlug }`.
+
+A short name is used while a Project has it, or while something that stayed after
+a Project's deletion names it: Tasks, chats, agents, automations, webhooks, or
+files in the work folder Station made for it. Upper and lower case are the same. A
+place that can't be read counts as used. The refusal doesn't say what uses it.
+
 ## Durable Project creation
 
 `POST /api/projects` optionally accepts a UUID `creationRequestId` alongside an
