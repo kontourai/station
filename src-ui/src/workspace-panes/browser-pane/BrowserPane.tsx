@@ -1851,7 +1851,7 @@ function BrowserSessionPane({
         {
           id: 'fill',
           label: 'Fit to my screen',
-          checked: fit.follows,
+          checked: fit.follows && fit.fits,
           onSelect: () => void fit.fitNow(),
         },
         ...BROWSER_DEVICE_PRESETS.map((preset) => ({

@@ -1424,11 +1424,12 @@ describe('BrowserPane address bar', () => {
         .length,
     ).toBe(1);
     let menu = await openViewport();
+    // The page is that size, but nobody chose it.
     expect(
       within(menu)
         .getByRole('menuitemradio', { name: 'Desktop 1280 × 800' })
         .getAttribute('aria-checked'),
-    ).toBe('true');
+    ).toBe('false');
     fireEvent.click(
       within(menu).getByRole('menuitemradio', { name: 'Phone 393 × 852' }),
     );
