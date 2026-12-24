@@ -6,6 +6,7 @@ import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   parseRoomAnswerFacts,
   type RoomAnswerFacts,
+  roomAnswerFacts,
 } from './project-room-facts.js';
 import { createProjectRoomRuntime } from './project-room-store.js';
 
@@ -23,9 +24,7 @@ const owner = {
 };
 const agent = { id: 'scout', kind: 'agent' as const, displayName: 'Scout' };
 const stationId = 'station-a';
-const theo = { id: 'account-theo', displayName: 'Theo', stationId };
-/** The owner as a caller may name them, and as they are recorded. */
-const namedOwner = { id: owner.id, displayName: owner.displayName, stationId };
+const theo = { id: 'account-theo', stationId };
 const recordedOwner = { id: owner.id, stationId };
 const current = () => {};
 const input = (text = 'The plan.') => ({ intentId: randomUUID(), text });
@@ -146,49 +145,31 @@ describe('what a Room records about answers and channels', () => {
     ).toThrow();
   });
 
-  it('stores the owner’s name in no field, and other people’s in each', () => {
-    const permission = { id: randomUUID(), givenBy: namedOwner };
-    // An answer with every field there is, and a post nobody asked for.
-    const asked = room.store.appendAnswer(
-      scope,
-      agent,
-      input(),
+  it('keeps nobody’s name in any field, also when it fills in an old answer', () => {
+    const named = { ...theo, displayName: 'Theo' };
+    for (const facts of [
+      { origin: { kind: 'asked', askedBy: named, writtenBy: theo } },
+      { origin: { kind: 'asked', askedBy: theo, writtenBy: named } },
+      { origin: { kind: 'self_started', switchedOnBy: named } },
       {
-        origin: {
-          kind: 'asked',
-          askedBy: namedOwner,
-          writtenBy: namedOwner,
-          permission,
-        },
-        agentOwner: namedOwner,
+        origin: { kind: 'self_started', switchedOnBy: theo },
+        agentOwner: named,
       },
-      current,
-    );
-    const started = room.store.appendAnswer(
-      scope,
-      agent,
-      input(),
-      {
-        origin: { kind: 'self_started', switchedOnBy: namedOwner },
-        agentOwner: namedOwner,
-      },
-      current,
-    );
-    const others = room.store.appendAnswer(
-      scope,
-      agent,
-      input(),
       {
         origin: {
           kind: 'asked',
           askedBy: theo,
           writtenBy: theo,
-          permission: { ...permission, givenBy: theo },
+          permission: { id: randomUUID(), givenBy: named },
         },
-        agentOwner: theo,
       },
-      current,
-    );
+    ])
+      expect(() => parseRoomAnswerFacts(facts)).toThrow();
+    expect(
+      JSON.stringify(
+        roomAnswerFacts({ scope, requester: owner }, { ...owner }),
+      ),
+    ).not.toContain(owner.displayName);
     // An answer from before these records, filled in at the next start.
     const old = answered();
     reopen();
@@ -197,20 +178,10 @@ describe('what a Room records about answers and channels', () => {
     });
     file((db) => {
       const stored = db
-        .prepare('SELECT answer_id,record FROM project_room_answer_facts')
-        .all()
-        .map((row) => [String(row.answer_id), String(row.record)] as const);
-      expect(stored.map(([id]) => id).sort()).toEqual(
-        [asked, started, others]
-          .map(({ messageId }) => messageId)
-          .concat(old.messageId)
-          .sort(),
-      );
-      for (const [, record] of stored)
-        expect(record).not.toContain(owner.displayName);
-      expect(
-        stored.find(([id]) => id === others.messageId)![1].split('"Theo"'),
-      ).toHaveLength(5);
+        .prepare('SELECT record FROM project_room_answer_facts')
+        .all();
+      expect(stored).toHaveLength(1);
+      expect(String(stored[0]!.record)).not.toContain(owner.displayName);
     });
   });
 

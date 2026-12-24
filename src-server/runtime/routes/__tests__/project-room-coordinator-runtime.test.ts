@@ -46,7 +46,6 @@ describe('coordinatorRoomPublisher', () => {
         scope: h.scope,
         roomId: h.roomId,
         starterId: 'ada',
-        starterName: 'Ada',
         intentId,
         text: '**Task finished:** [Fix](/tasks/t1)',
       };
@@ -59,18 +58,9 @@ describe('coordinatorRoomPublisher', () => {
       expect(h.room.store.answerFacts(h.scope, [first]).get(first)).toEqual({
         origin: {
           kind: 'self_started',
-          switchedOnBy: { id: 'ada', displayName: 'Ada', stationId: 'station' },
+          switchedOnBy: { id: 'ada', stationId: 'station' },
         },
         agentOwner: { id: 'human:local:operator', stationId: 'station' },
-      });
-      // A starter whose name isn't known is recorded without one.
-      const { starterName: _, ...unnamed } = input;
-      const second = h.publish({ ...unnamed, intentId: randomUUID() });
-      expect(
-        h.room.store.answerFacts(h.scope, [second]).get(second)!.origin,
-      ).toEqual({
-        kind: 'self_started',
-        switchedOnBy: { id: 'ada', stationId: 'station' },
       });
     } finally {
       h.room.close();

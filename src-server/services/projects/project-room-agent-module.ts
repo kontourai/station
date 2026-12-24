@@ -19,7 +19,7 @@ import {
   sameRoomTaskScope,
 } from './project-room-agent-task-context.js';
 import type { ProjectRoomCoordinator } from './project-room-coordinator.js';
-import { type RoomFactPerson, roomAnswerFacts } from './project-room-facts.js';
+import { roomAnswerFacts } from './project-room-facts.js';
 import { ProjectRoomRefusal, ProjectRoomStore } from './project-room-store.js';
 
 export interface ProjectRoomAgentAuthority {
@@ -150,7 +150,7 @@ export class ProjectRoomAgentModule {
       'enabled' | 'frame' | 'prepare'
     >,
     /** Whose Agents run here: this Station's owner, when it has one. */
-    private readonly owner?: () => Omit<RoomFactPerson, 'stationId'>,
+    private readonly owner?: () => { id: string },
   ) {
     db.exec(
       'CREATE TABLE IF NOT EXISTS project_room_agent_captures (request_id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT',

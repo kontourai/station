@@ -31,10 +31,7 @@ import {
   ProjectRoomCoordinator,
 } from '../../services/projects/project-room-coordinator.js';
 import { openProjectRoomCoordinatorStore } from '../../services/projects/project-room-coordinator-store.js';
-import type {
-  ProjectRoomStore,
-  RoomFactPerson,
-} from '../../services/projects/project-room-store.js';
+import type { ProjectRoomStore } from '../../services/projects/project-room-store.js';
 import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
 import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
 import { readStoredScheduledTurnTerminal } from '../../services/scheduling/scheduled-conversation-runs.js';
@@ -48,7 +45,7 @@ export interface ProjectRoomCoordinatorRuntimeDeps {
   preview: FeaturePreviewSelector;
   rooms: Pick<ProjectRoomStore, 'appendAnswer' | 'lookupRoom'>;
   /** This Station's owner, whose Agents run here. */
-  owner?(): Omit<RoomFactPerson, 'stationId'>;
+  owner?(): { id: string };
   getProject(slug: string): ProjectConfig | undefined;
   currentScope(slug: string): ProjectMembershipScope | undefined;
   mayStart(userId: string, localProjectId: string): boolean;
@@ -92,7 +89,6 @@ export function coordinatorRoomPublisher(
     scope: ProjectMembershipScope;
     roomId: string;
     starterId: string;
-    starterName?: string;
     intentId: string;
     text: string;
   }): string => {
@@ -117,13 +113,9 @@ export function coordinatorRoomPublisher(
         // Nobody asked for this post: Station makes it when a Task settles.
         origin: {
           kind: 'self_started',
-          switchedOnBy: {
-            id: starterId,
-            ...(input.starterName ? { displayName: input.starterName } : {}),
-            stationId,
-          },
+          switchedOnBy: { id: starterId, stationId },
         },
-        ...(owner ? { agentOwner: { ...owner, stationId } } : {}),
+        ...(owner ? { agentOwner: { id: owner.id, stationId } } : {}),
       },
       current,
     ).messageId;

@@ -74,7 +74,7 @@ import {
   recordRoomCommit,
 } from './project-room-writer.js';
 
-export type { RoomAnswerFacts, RoomFactPerson } from './project-room-facts.js';
+export type { RoomAnswerFacts } from './project-room-facts.js';
 export type { ProjectRoomReplicaTransfer } from './project-room-replica.js';
 export {
   type ProjectRoomAssertCurrent,

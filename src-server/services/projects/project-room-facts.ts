@@ -14,7 +14,6 @@ import {
   isProjectRoomUuid,
   type ProjectRoomAgentRequest,
 } from '@kontourai/station-contracts/project-room';
-import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../identity/principal-resolver.js';
 import { corrupt, type Row, storedChannel } from './project-room-schema.js';
 
 export const PROJECT_ROOM_FACTS = `CREATE TABLE IF NOT EXISTS project_room_answer_facts (seq INTEGER PRIMARY KEY AUTOINCREMENT, answer_id TEXT NOT NULL UNIQUE, room_id TEXT NOT NULL, record TEXT NOT NULL) STRICT;
@@ -25,14 +24,11 @@ CREATE TABLE IF NOT EXISTS project_room_audiences (room_id TEXT PRIMARY KEY, aud
 const PROJECT_AUDIENCE = 'project';
 
 /**
- * A person, with the Station that issued the id, and as they were named at
- * that moment. The name is absent when it wasn't known, and always for a
- * Station's owner: it is looked up when shown, so a later change of name
- * applies everywhere.
+ * A person, with the Station that issued the id. Never by name: it is looked
+ * up when shown, so a later change of name applies everywhere.
  */
-export interface RoomFactPerson {
+interface RoomFactPerson {
   id: string;
-  displayName?: string;
   stationId: string;
 }
 
@@ -73,21 +69,17 @@ export interface RoomAnswerFacts {
 export function roomAnswerFacts(
   asked: {
     scope: { stationId: string };
-    requester: { id: string; displayName: string };
+    requester: { id: string };
     requestId?: string;
   },
-  owner: Omit<RoomFactPerson, 'stationId'> | undefined,
+  owner: { id: string } | undefined,
 ): RoomAnswerFacts {
   const { stationId } = asked.scope;
-  const asker = {
-    id: asked.requester.id,
-    displayName: asked.requester.displayName,
-    stationId,
-  };
+  const asker = { id: asked.requester.id, stationId };
   return {
     ...(asked.requestId ? { requestId: asked.requestId } : {}),
     origin: { kind: 'asked', askedBy: asker, writtenBy: asker },
-    ...(owner ? { agentOwner: { ...owner, stationId } } : {}),
+    ...(owner ? { agentOwner: { id: owner.id, stationId } } : {}),
   };
 }
 
@@ -114,16 +106,9 @@ function text(value: unknown, bytes: number): string {
   return value;
 }
 function person(value: unknown): RoomFactPerson {
-  const v = object(value, ['id', 'displayName', 'stationId']);
-  const id = text(v.id, 256);
-  return {
-    id,
-    // Dropped here, where every record passes, whoever it came from.
-    ...(v.displayName === undefined || id === LOCAL_OPERATOR_PRINCIPAL_ID
-      ? {}
-      : { displayName: text(v.displayName, 256) }),
-    stationId: text(v.stationId, 512),
-  };
+  // A name is refused here, where every record passes, whoever it came from.
+  const v = object(value, ['id', 'stationId']);
+  return { id: text(v.id, 256), stationId: text(v.stationId, 512) };
 }
 function uuid(value: unknown): string {
   if (!isProjectRoomUuid(value)) corrupt();
@@ -260,8 +245,7 @@ export function recordMissingFacts(
     try {
       const request = storedRequest(row);
       const { stationId } = storedChannel(channel.get(request.roomId)!).scope;
-      const { id, displayName } = request.actor;
-      const asker = { id, displayName, stationId };
+      const asker = { id: request.actor.id, stationId };
       insertAnswerFacts(db, request.roomId, request.publishedMessageId!, {
         requestId: request.requestId,
         origin: { kind: 'asked', askedBy: asker, writtenBy: asker },
