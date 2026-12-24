@@ -11,7 +11,6 @@ import { navigationStore } from '../contexts/navigation-store';
 import type { SlashCommandContext } from '../slashCommands/dispatch';
 import { usageCommandPath } from '../slashCommands/usage';
 import { describeStationFailure } from '../utils/stationFailure';
-import { withoutSentLine } from './composer-outgoing';
 
 export function useSlashCommandHandler() {
   const { apiBase } = useApiBase();
@@ -29,14 +28,17 @@ export function useSlashCommandHandler() {
     ) => {
       const chatState = activeChatsStore.getSnapshot()[sessionId];
       if (!chatState) return false;
-      // Only the command's own line: what was typed after it stays.
-      const takeLine = () =>
+      // Only the command's own line: what was typed after it stays. One picked
+      // while half typed ("/he" for "/help") leaves nothing.
+      const takeLine = () => {
+        const typed = activeChatsStore.getSnapshot()[sessionId]?.input ?? '';
+        const after = typed.startsWith(command)
+          ? typed.slice(command.length)
+          : typed;
         updateChat(sessionId, {
-          input: withoutSentLine(
-            activeChatsStore.getSnapshot()[sessionId]?.input ?? '',
-            command,
-          ),
+          input: command.startsWith(typed) ? '' : after,
         });
+      };
       const usagePath = usageCommandPath(command, chatState.conversationId);
       if (usagePath) {
         takeLine();
