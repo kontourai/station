@@ -453,7 +453,7 @@ test('opens the command palette when cached attention has no items field', async
 });
 
 test.each([false, true])(
-  'reads cached attention only in an open palette with Chat workspace %s',
+  'reads cached attention, which its Inbox results need, only once the palette is open (Chat workspace %s)',
   async (chatWorkspace) => {
     const readItems = vi.fn(() => []);
     attentionProjection = {
@@ -466,7 +466,7 @@ test.each([false, true])(
 
     await open();
     expect(screen.getByRole('option', { name: /^New chat/ })).toBeTruthy();
-    expect(readItems.mock.calls.length > 0).toBe(chatWorkspace);
+    expect(readItems).toHaveBeenCalled();
   },
 );
 

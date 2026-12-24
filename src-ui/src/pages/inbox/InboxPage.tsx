@@ -376,16 +376,18 @@ function Inbox({
             if (key === selected)
               return (
                 <ul key={key} className="needs-list">
-                  {attentionNeeds([item], NOBODY, projectNames).map((need) => (
-                    <NeedRow
-                      key={need.key}
-                      need={need}
-                      now={now}
-                      selected
-                      onSelect={() => {}}
-                      onOpen={openNeed}
-                    />
-                  ))}
+                  {attentionNeeds([item], NOBODY, projectNames, now).map(
+                    (need) => (
+                      <NeedRow
+                        key={need.key}
+                        need={need}
+                        now={now}
+                        selected
+                        onSelect={() => {}}
+                        onOpen={openNeed}
+                      />
+                    ),
+                  )}
                 </ul>
               );
             return (

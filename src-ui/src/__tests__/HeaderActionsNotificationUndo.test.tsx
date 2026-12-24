@@ -177,6 +177,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       const { onClose, rerenderWith } = await openPanel();
 
       chooseRowAction('Mark done', {
+        trigger: 'Actions for Automation finished',
         within:
           document.querySelector<HTMLElement>('.notification-history') ??
           undefined,
@@ -211,6 +212,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       const { rerenderWith } = await openPanel();
 
       chooseRowAction('Mark done', {
+        trigger: 'Actions for Automation finished',
         within:
           document.querySelector<HTMLElement>('.notification-history') ??
           undefined,

@@ -128,10 +128,6 @@ describe('what needs the person', () => {
             id: 'a3',
             acknowledgedAt: 'x',
           } as Partial<AttentionItem>),
-          attention({
-            id: 'a4',
-            kind: 'session-failed',
-          } as Partial<AttentionItem>),
         ],
         projectNames: names,
       }),
@@ -253,6 +249,7 @@ describe('Tasks the Station lists', () => {
         ],
         new Set(),
         names,
+        NOW,
       ),
       NOW,
     );
@@ -310,6 +307,28 @@ describe('Tasks the Station lists', () => {
   });
 });
 
+test('a failed chat says when its limit resets and how often it failed, before why', () => {
+  const [need] = attentionNeeds(
+    [
+      attention({
+        id: 'session-failed:chat',
+        kind: 'session-failed',
+        body: 'The usage limit was reached.',
+        source: { threadId: 'chat' },
+        earlierFailureCount: 2,
+        failure: {
+          kind: 'quota_exhausted',
+          retryAfter: new Date(NOW + 3_600_000).toISOString(),
+        },
+      } as Partial<AttentionItem>),
+    ],
+    new Set(),
+    names,
+    NOW,
+  );
+  expect(need?.place).toMatch(/^Resets .+ · Failed 3 times in this chat · .+/);
+});
+
 test('an entry of an unknown kind says what it can on Home', () => {
   const notice = (extra: Record<string, unknown>) =>
     attention({
@@ -327,6 +346,7 @@ test('an entry of an unknown kind says what it can on Home', () => {
       ],
       new Set(),
       names,
+      NOW,
     ),
   ).toMatchObject([
     { place: 'Web', what: 'It waits for you.', action: 'Open' },

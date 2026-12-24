@@ -10,7 +10,7 @@ import { Folded } from './InboxExtras';
 /** Only a turn this Station runs itself can be stopped from a list. */
 function stoppableThread(item: HomeLaneItem): string | undefined {
   return item.controlMode === 'station-owned' &&
-    item.environmentKind !== 'peer' &&
+    item.delegationEnvironmentKind !== 'peer' &&
     item.kind !== 'remote-session'
     ? item.orchestrationThreadId
     : undefined;

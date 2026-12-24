@@ -117,6 +117,10 @@ test('a queued inbox follow-up holds the finished alert and the card Done until 
       configLoader: {
         getProjectHomeDir: () => makeTempDir('runtime-support-held-'),
       },
+      // These engines do not say how many files a turn changed.
+      orchestrationEventStore: withStubFallback({
+        readTurnFilesChanged: () => undefined,
+      }),
       orchestrationService: withStubFallback({
         isReadOnlyAttachedSession: () => false,
         isEphemeralSession: () => false,
@@ -228,6 +232,10 @@ test('a restart that finds a finish already written hands its record to the coor
           error: vi.fn(),
         },
         configLoader: { getProjectHomeDir: () => home },
+        // These engines do not say how many files a turn changed.
+        orchestrationEventStore: withStubFallback({
+          readTurnFilesChanged: () => undefined,
+        }),
         orchestrationService: withStubFallback({
           isReadOnlyAttachedSession: () => false,
           isEphemeralSession: () => false,

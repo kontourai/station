@@ -98,7 +98,7 @@ export function TroubleEntries({
       : []),
   ];
   const needOf = (item: AttentionItem): Need | undefined =>
-    attentionNeeds([item], NOBODY, projectNames)[0];
+    attentionNeeds([item], NOBODY, projectNames, now)[0];
   const single = (row: InboxUpdate) => {
     const need =
       row.kind === 'attention' && fitsOneRow(row)
@@ -144,6 +144,7 @@ export function TroubleEntries({
       ),
       NOBODY,
       projectNames,
+      now,
     ),
     now,
   );

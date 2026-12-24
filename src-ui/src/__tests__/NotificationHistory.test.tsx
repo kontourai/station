@@ -61,6 +61,7 @@ let loading: boolean;
 let mobile: boolean;
 const close = vi.fn();
 const openInbox = vi.fn();
+const navigate = vi.fn();
 const genericAction = vi.fn();
 const complete = vi.fn();
 const checkDelivery = vi.fn();
@@ -72,6 +73,10 @@ vi.mock('../contexts/ApiBaseContext', async (original) => ({
   useApiBase: () => ({ apiBase: base }),
   useHostRequestAuthorityScope: () =>
     principal === 'owner' ? scope : undefined,
+}));
+vi.mock('../contexts/NavigationContext', async (original) => ({
+  ...(await original<object>()),
+  useNavigationActions: () => ({ navigate }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/ProjectsContext', () => ({
@@ -212,7 +217,7 @@ test('the bell folds earlier failed sessions and keeps other chats visible', () 
     metadata: { threadId: ['nightly', 'previous', 'other'][index] },
   }));
   mount();
-  expect(screen.getByText('Failed 2 times in this chat')).toBeTruthy();
+  expect(screen.getByText(/^Failed 2 times in this chat/)).toBeTruthy();
   expect(screen.queryByText('Report 0 done')).toBeNull();
   expect(screen.queryByText('Report 1 done')).toBeNull();
   expect(screen.getByText('Report 2 done')).toBeTruthy();
@@ -911,7 +916,7 @@ test('member, peer and superseded authority replies produce no local write', asy
   expect(inputWrite).not.toHaveBeenCalled();
 });
 
-test('each update row has one next action and the scheduler action keeps its dispatch', () => {
+test('a finished row opens its chat, and the scheduler notice keeps its own step', () => {
   notifications = [
     ...updates(),
     {
@@ -924,20 +929,11 @@ test('each update row has one next action and the scheduler action keeps its dis
     },
   ];
   mount();
-  const rows = document.querySelectorAll<HTMLElement>(
-    '.notification-history__item',
-  );
-  expect(rows).toHaveLength(2);
-  expect(within(rows[0]).getByRole('link', { name: 'Open chat' })).toBeTruthy();
-  expect(
-    rows[0].querySelectorAll('.notification-history__action'),
-  ).toHaveLength(1);
-  expect(
-    rows[1].querySelectorAll('.notification-history__action'),
-  ).toHaveLength(1);
-  fireEvent.click(
-    within(rows[1]).getByRole('button', { name: 'View automations' }),
-  );
+  const finished = screen
+    .getByText('Report 0 done')
+    .closest<HTMLElement>('.finished-row')!;
+  expect(within(finished).getAllByRole('link')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'View automations' }));
   expect(genericAction).toHaveBeenCalledWith(
     expect.objectContaining({
       id: 'scheduler',
@@ -948,7 +944,8 @@ test('each update row has one next action and the scheduler action keeps its dis
   );
 });
 
-test('a Done row shows the delivery flag only for the matching device-local turn and Station', async () => {
+test('a finished row says its last message is being checked, only for the matching device-local turn and Station, and checks by itself', async () => {
+  const settling = 'Making sure your last message arrived…';
   notifications = updates();
   const held: OutboundDispatchTurn = {
     clientTurnId: 'confirmed-key',
@@ -974,24 +971,33 @@ test('a Done row shows the delivery flag only for the matching device-local turn
     },
   ];
   const view = mount();
-  expect(screen.queryByText('Last message may not have arrived')).toBeNull();
+  expect(screen.queryByText(settling)).toBeNull();
   outbox = [...outbox, held];
   view.setOpen(true);
-  expect(screen.getByText('Last message may not have arrived')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /Check/ }));
-  await waitFor(() =>
-    expect(checkDelivery).toHaveBeenCalledWith(
-      'confirmed-key',
-      expect.objectContaining({ requestScope: scope, conversationId: 'build' }),
-    ),
+  expect(screen.getByText(settling)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Check/ })).toBeNull();
+  await waitFor(
+    () =>
+      expect(checkDelivery).toHaveBeenCalledWith(
+        'confirmed-key',
+        expect.objectContaining({
+          requestScope: scope,
+          conversationId: 'build',
+        }),
+      ),
+    { timeout: 4_000 },
   );
+  // Settled: the outbox no longer holds the message, and the line leaves.
+  outbox = [];
+  view.setOpen(true);
+  expect(screen.queryByText(settling)).toBeNull();
 });
 
-test('Mark updates done collapses the five shown updates and keeps Needs you', () => {
+test('Mark these done collapses the five finished rows shown and keeps Needs you', () => {
   notifications = updates(6);
   attention.items = [approval('orphan', false)];
   mount();
-  fireEvent.click(screen.getByRole('button', { name: 'Mark updates done' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mark these done' }));
   expect(screen.getAllByText('Marked done')).toHaveLength(5);
   expect(screen.getByText('Review the orphan')).toBeTruthy();
   expect(screen.queryByText('Report 5 done')).toBeNull();
@@ -1056,8 +1062,9 @@ test('the bell names the executing Station and opens its task result before the 
   ];
   mount();
   expect(screen.getByText('Verify the release')).toBeTruthy();
-  expect(screen.getByTitle('Station: Workshop')).toBeTruthy();
-  expect(
-    screen.getByRole('link', { name: 'Open task' }).getAttribute('href'),
-  ).toBe('/?surface=chat&session=peer-delegation%3A1234');
+  const row = screen.getByRole('link', { name: /Verify the release/ });
+  expect(row.textContent).toContain('Workshop');
+  expect(row.getAttribute('href')).toBe(
+    '/?surface=chat&session=peer-delegation%3A1234',
+  );
 });

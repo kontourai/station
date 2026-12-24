@@ -2544,8 +2544,9 @@ describe('AttentionProjectionService', () => {
         const result = await service.list();
         expect(result.items).toHaveLength(3);
         expect(getMany).toHaveBeenCalledTimes(1);
+        // The entries, and the chats whose opening settles a failure.
         expect(new Set(getMany.mock.calls[0][1])).toEqual(
-          new Set(result.items.map((item) => item.id)),
+          new Set([...result.items.map((item) => item.id), 'a', 'b', 'c']),
         );
       });
 
@@ -4203,7 +4204,10 @@ describe('#3071: a request its interrupted turn left behind is not an approval',
       ]);
       // The interruption itself still needs the user (to continue); what is
       // gone is the approval: no review_pending item, no request to answer.
-      expect(withRequest.items).toEqual(withoutRequest.items);
+      // Its text may say that the request ended; nothing else differs.
+      const withoutText = ({ items }: typeof withRequest) =>
+        items.map(({ body: _body, ...item }) => item);
+      expect(withoutText(withRequest)).toEqual(withoutText(withoutRequest));
       expect(withRequest.pendingCount).toBe(withoutRequest.pendingCount);
       expect(withRequest.items).toHaveLength(1);
       expect(withRequest.items[0]).toMatchObject({ kind: 'needs_input' });

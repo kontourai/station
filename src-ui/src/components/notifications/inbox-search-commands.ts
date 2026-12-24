@@ -50,7 +50,7 @@ export function inboxSearchCommands(
       id: `inbox:${item.id}`,
       label: item.title,
       group: INBOX_GROUP,
-      kind: attentionKindLabel(item.kind),
+      kind: attentionKindLabel(item),
       matchContiguous: true,
       keywords: [item.body, item.projectSlug].filter((word): word is string =>
         Boolean(word),

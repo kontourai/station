@@ -128,7 +128,7 @@ export async function dismissPersonNotification(
 export function usePersonNotificationsQuery(
   scope: PersonNotificationRequestScope,
 ) {
-  return useQuery({
+  return useQuery<Notification[]>({
     queryKey: personNotificationsKey(scope),
     retry: false,
     refetchOnMount: 'always',

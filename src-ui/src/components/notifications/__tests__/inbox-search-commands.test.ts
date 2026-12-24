@@ -1,3 +1,4 @@
+/** @vitest-environment jsdom */
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { expect, test, vi } from 'vitest';
@@ -41,6 +42,11 @@ test.each([
   ['docs-site', 'notification:f1'],
 ])('searching "%s" finds its entry', (query, id) => {
   expect(find(query).map((command) => command.id)).toEqual([`inbox:${id}`]);
+});
+
+test('each entry says what kind of thing it is', () => {
+  expect(find('db:migrate')[0]?.kind).toBe('Needs approval');
+  expect(find('settings page')[0]?.kind).toBe('Done');
 });
 
 test('a request opens where it is answered, finished work at its own target', () => {

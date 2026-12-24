@@ -520,7 +520,8 @@ describe('revision-bound Inbox completion and viewer counts', () => {
     expect(acknowledged.status).toBe(200);
     const reader = (await json(await app.request('/'))).data;
     expect(reader).toMatchObject({
-      needsYouCount: 2,
+      // Two questions and the failed chat.
+      needsYouCount: 3,
       pendingCount: 3,
       items: expect.arrayContaining([
         expect.objectContaining({
@@ -541,7 +542,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
         expect.objectContaining({ id: 'session-failed:failed-chat' }),
       ]),
     });
-    expect(reader.needsYouCountByProject).toEqual({ public: 1 });
+    expect(reader.needsYouCountByProject).toEqual({ public: 2 });
     const readerIds = reader.items.map((row: { id: string }) => row.id);
     expect(readerIds).toHaveLength(5);
     expect(readerIds).not.toContain('needs_input:private-question');
@@ -553,8 +554,8 @@ describe('revision-bound Inbox completion and viewer counts', () => {
         }),
       )
     ).data;
-    expect(operator.needsYouCount).toBe(6);
-    expect(operator.needsYouCountByProject).toEqual({ public: 3, private: 1 });
+    expect(operator.needsYouCount).toBe(7);
+    expect(operator.needsYouCountByProject).toEqual({ public: 4, private: 1 });
     expect(operator.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -607,7 +608,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
     const initial = (await json(await app.request('/'))).data;
     expect(initial).toMatchObject({
       pendingCount: 1,
-      needsYouCount: 0,
+      needsYouCount: 1,
       items: [
         expect.objectContaining({
           title: 'Shared report chat',

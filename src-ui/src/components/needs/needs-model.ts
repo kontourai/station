@@ -8,13 +8,18 @@ import {
 } from '@kontourai/station-contracts/scheduler';
 import { explainSessionFailure } from '../../utils/attention';
 import { messageTime } from '../../utils/relativeTime';
+import { sessionFailureFacts } from '../../utils/sessionFailureFacts';
 import {
   foldWaitingTasks,
   type HomeLaneItem,
 } from '../../views/home/home-lane-model';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
-import { type WorkStatusRung, workStatus } from '../../views/home/work-status';
+import {
+  attentionWord,
+  type WorkStatusRung,
+  workStatus,
+} from '../../views/home/work-status';
 import { jobLabel } from '../scheduler/jobName';
 
 /** What one waiting thing asks for, which decides its mark and its button. */
@@ -96,7 +101,7 @@ function workNeed(
     item.kind === 'task'
       ? status.word.replace(/^Task · /, '')
       : kind === 'approval'
-        ? 'Needs approval'
+        ? attentionWord('approval')
         : kind === 'answer'
           ? 'Needs an answer'
           : (status.detail ?? 'Waits for you');
@@ -159,7 +164,7 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   'gate-review': 'A review waits for you',
   'gate-exception': 'A check waits for your decision',
   review_pending: 'A review waits for you',
-  approval: 'Needs approval',
+  approval: attentionWord('approval'),
   needs_input: 'Needs an answer',
   'follow-up-due': 'Follow-up due',
 };
@@ -193,6 +198,7 @@ export function attentionNeeds(
   items: readonly AttentionItem[],
   said: ReadonlySet<string>,
   projectNames: ReadonlyMap<string, string>,
+  now: number,
 ): Need[] {
   return items.flatMap((item): Need[] => {
     const thread = threadOf(item);
@@ -209,7 +215,11 @@ export function attentionNeeds(
     const what = cutOff
       ? 'Cut off before it finished'
       : item.kind === 'session-failed'
-        ? explainSessionFailure(item).cause
+        ? // When a limit resets and how often it failed come before the cause.
+          [
+            ...sessionFailureFacts(item, now),
+            explainSessionFailure(item).cause,
+          ].join(' · ')
         : item.kind === 'task-waiting'
           ? item.state
           : item.kind === 'notice' && item.body
@@ -282,7 +292,7 @@ export function collectNeeds({
   const said = new Set([...work, ...lanes.snoozed].flatMap(idsOf));
   return [
     ...work.map((item) => workNeed(item, now, workFacts)),
-    ...attentionNeeds(attention, said, projectNames),
+    ...attentionNeeds(attention, said, projectNames, now),
     ...automationNeeds(jobs, now),
   ].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }

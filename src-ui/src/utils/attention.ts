@@ -111,7 +111,7 @@ export function needsYouAttentionTotal(
 ): number {
   return (
     (attention?.needsYouCount ??
-      attention?.items.filter(isNeedsYouAttentionItem).length ??
+      attention?.items?.filter(isNeedsYouAttentionItem).length ??
       0) + (attention?.automationsNeedingYou ?? 0)
   );
 }

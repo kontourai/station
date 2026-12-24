@@ -33,7 +33,7 @@ describe('the shared Needs you count', () => {
     ).toBe(3);
   });
 
-  test('uses pending decisions on older Stations', () => {
+  test('counts open decisions and failures itself on older Stations', () => {
     expect(
       needsYouAttentionTotal({
         items: [
@@ -43,7 +43,7 @@ describe('the shared Needs you count', () => {
           { ...approval, id: 'snoozed', snoozedUntil: '2026-12-07T00:00:00Z' },
         ],
       }),
-    ).toBe(1);
+    ).toBe(2);
   });
 
   test('shows zero before a current projection loads', () => {

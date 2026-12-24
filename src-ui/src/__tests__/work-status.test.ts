@@ -1193,7 +1193,7 @@ describe('blocking forms from server summaries across work surfaces', () => {
 
 it('an interrupted chat the person has opened since keeps the word and leaves Needs you', () => {
   const session: OrchestrationSessionSummary = {
-    ...FOLD_FIXTURES.running.summary,
+    ...FOLD_FIXTURES.interrupted.summary,
     threadId: 'cut-off',
     provider: 'claude',
     controlMode: 'station-owned',

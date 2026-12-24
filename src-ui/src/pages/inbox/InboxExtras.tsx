@@ -113,7 +113,7 @@ export function SnoozedEntries({
             >
               <ExtraRow
                 title={item.title}
-                detail={`${attentionKindLabel(item.kind)} · back ${formatSnoozeUntil(item.snoozedUntil ?? '')}`}
+                detail={`${attentionKindLabel(item)} · back ${formatSnoozeUntil(item.snoozedUntil ?? '')}`}
               >
                 {receipt ? (
                   <AttentionDecisionReceipt item={item} label={receipt} />

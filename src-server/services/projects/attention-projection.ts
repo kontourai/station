@@ -624,12 +624,6 @@ export class AttentionProjectionService {
         : undefined;
     const snoozes = snoozedIn(undecorated);
     const now = this.snoozing?.now?.() ?? Date.now();
-    const acknowledgements = acknowledgementKey
-      ? this.acknowledgementStore?.getMany(
-          acknowledgementKey,
-          undecorated.map((item) => item.id),
-        )
-      : undefined;
     // Work that failed or was cut off is dealt with once the person opens the
     // chat: the view the chat records is read here, on whichever device it
     // was, and Mark done on cut-off work writes the same one.
@@ -644,16 +638,17 @@ export class AttentionProjectionService {
       }),
     );
     const failuresSince = this.failuresSince();
-    const views =
-      acknowledgementKey && viewedSessions.size > 0
-        ? this.acknowledgementStore?.getMany(
-            acknowledgementKey,
-            [...viewedSessions.values()].map(sessionConversationId),
-          )
-        : undefined;
+    // One read for both: what was marked done, and which chats were opened.
+    const acknowledgements = acknowledgementKey
+      ? this.acknowledgementStore?.getMany(acknowledgementKey, [
+          ...undecorated.map((item) => item.id),
+          ...[...viewedSessions.values()].map(sessionConversationId),
+        ])
+      : undefined;
     const decorated = undecorated.map((item) => {
       const session = viewedSessions.get(item.id);
-      const view = session && views?.get(sessionConversationId(session));
+      const view =
+        session && acknowledgements?.get(sessionConversationId(session));
       // When it failed or was cut off, not when the chat last changed.
       const since = session?.lifecycleChangedAt ?? item.updatedAt;
       const version =
