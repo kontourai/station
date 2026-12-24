@@ -61,7 +61,13 @@
 .schedule__readonly-value {
   color: var(--k-text);
 }
-/* One line in its half of the switch, however long the chat's name is. */
+/* One line in its half of the switch, however long the chat's name is. The
+   group too: a fieldset is never narrower than its content by itself, which on
+   a phone pushed the whole form sideways. */
+fieldset.segmented:has(> .segmented__option > .chat-name) {
+  min-inline-size: 0;
+  max-width: 100%;
+}
 .segmented__option:has(> .chat-name) {
   min-width: 0;
 }
