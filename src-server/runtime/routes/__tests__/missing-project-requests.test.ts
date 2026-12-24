@@ -58,6 +58,70 @@ test.each<[string, string, RequestInit]>([
   },
 );
 
+test('what starts work, invites people or publishes keeps nothing of a Project that is gone', async () => {
+  const f = await projectAuthorityFixture();
+  const localProjectId = crypto.randomUUID();
+  const revision = (letter: string) => letter.repeat(40);
+  for (const [path, body] of [
+    ['/access/enable', { localProjectId }],
+    [
+      '/access/invitations',
+      {
+        scope: { ...f.scope, localProjectId, localProjectSlug: GONE },
+        email: null,
+        role: 'viewer',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      },
+    ],
+    [
+      '/operator-setup/preview',
+      {
+        id: crypto.randomUUID(),
+        expectedProjectId: localProjectId,
+        command: 'npm ci',
+        inputPaths: ['package.json'],
+      },
+    ],
+    ['/plugin-scaffold', { name: 'harbour-lamp' }],
+    [
+      '/plugin-publish',
+      {
+        remoteUrl: 'https://git.example/lamp.git',
+        branch: 'main',
+        message: 'x',
+      },
+    ],
+    [
+      '/reviews',
+      {
+        requestId: crypto.randomUUID(),
+        mode: 'initial',
+        target: {
+          kind: 'git-range',
+          projectSlug: GONE,
+          baseRevision: revision('a'),
+          headRevision: revision('b'),
+        },
+        implementerAgentSlug: 'scout',
+        reviewers: [
+          {
+            reviewerId: 'one',
+            executorAgentSlug: 'helper',
+            lens: { id: 'correctness', instructions: 'Look closely.' },
+          },
+        ],
+      },
+    ],
+  ] as const) {
+    const response = await f.operatorRequest(at + path, json('POST', body));
+    const answer = await response.text();
+    expect(response.status, answer).toBeGreaterThanOrEqual(400);
+    // Refused for the Project, not for the shape of what was sent.
+    expect(answer, path).not.toMatch(/Validation failed|_rejected|invalid_/);
+    expect(tracesInHome(f.home, [GONE, localProjectId]), path).toEqual([]);
+  }
+});
+
 test('no request under the address of a missing Project leaves anything', async () => {
   const f = await projectAuthorityFixture();
   const routes = new Set(

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -44,6 +44,8 @@ describe('knowledge-context helpers', () => {
 
   test('buildKnowledgeInjectContext reconstructs document text grouped by namespace', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'knowledge-context-'));
+    mkdirSync(join(dir, 'projects', 'test'), { recursive: true });
+    writeFileSync(join(dir, 'projects', 'test', 'project.json'), '{"id":"1"}');
     await saveKnowledgeMeta(
       { storageDir: join(dir, 'rules'), dataDir: dir, projectSlug: 'test' },
       [
@@ -102,6 +104,8 @@ describe('knowledge-context helpers', () => {
 
   test('excludes vector text that does not match authoritative content', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'knowledge-context-authority-'));
+    mkdirSync(join(dir, 'projects', 'test'), { recursive: true });
+    writeFileSync(join(dir, 'projects', 'test', 'project.json'), '{"id":"1"}');
     await saveKnowledgeMeta(
       { storageDir: join(dir, 'rules'), dataDir: dir, projectSlug: 'test' },
       [
@@ -146,6 +150,8 @@ describe('knowledge-context helpers', () => {
 
   test('legacy authority without a content hash cannot inject vector text', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'knowledge-context-legacy-'));
+    mkdirSync(join(dir, 'projects', 'test'), { recursive: true });
+    writeFileSync(join(dir, 'projects', 'test', 'project.json'), '{"id":"1"}');
     await saveKnowledgeMeta(
       { storageDir: join(dir, 'rules'), dataDir: dir, projectSlug: 'test' },
       [

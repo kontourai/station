@@ -62,8 +62,9 @@ export function ProjectLoadState({
     query.error instanceof StationHttpError &&
     [403, 404].includes(query.error.status)
   ) {
-    // Asking again can't bring it back. Station answers the same for both, so
-    // that nobody learns whether a Project exists that isn't theirs.
+    // Station says 404 for a Project that is gone and for one that isn't this
+    // person's, so the page can't say which. 403 is access that ended. Asking
+    // again helps with neither.
     content = (
       <ErrorState
         title="This Project isn’t here any more"

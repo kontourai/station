@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { ProjectNotFoundError } from '../../domain/project-file-transactions.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { findUsableCapabilityConnection } from '../../services/connections/capability-connection.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
@@ -9,6 +10,14 @@ import {
   knowledgeSearchSchema,
   validate,
 } from '../schemas/schemas.js';
+
+/** A Project deleted since the list was read must not stop all the others. */
+function unlessGone<T>(read: Promise<T[]>): Promise<T[]> {
+  return read.catch((error: unknown) => {
+    if (error instanceof ProjectNotFoundError) return [];
+    throw error;
+  });
+}
 
 export function createCrossProjectKnowledgeRoutes(
   knowledgeService: KnowledgeService,
@@ -37,7 +46,9 @@ export function createCrossProjectKnowledgeRoutes(
       let lastIndexed: { at: number; at_iso: string; name: string } | null =
         null;
       for (const project of projects) {
-        const docs = await knowledgeService.listDocuments(project.slug);
+        const docs = await unlessGone(
+          knowledgeService.listDocuments(project.slug),
+        );
         totalDocuments += docs.length;
         totalChunks += docs.reduce((sum, doc) => sum + doc.chunkCount, 0);
         if (docs.length > 0) indexedProjectCount += 1;
@@ -91,11 +102,13 @@ export function createCrossProjectKnowledgeRoutes(
       const allResults: Array<{ projectSlug: string; results: any[] }> = [];
 
       for (const project of projects) {
-        const results = await knowledgeService.searchDocuments(
-          project.slug,
-          query,
-          topK,
-          namespace,
+        const results = await unlessGone(
+          knowledgeService.searchDocuments(
+            project.slug,
+            query,
+            topK,
+            namespace,
+          ),
         );
         if (results.length > 0) {
           allResults.push({ projectSlug: project.slug, results });

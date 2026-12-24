@@ -170,11 +170,21 @@ interface PreIndexFixture {
  * doc's exact pre-index vector can never accidentally also match the other doc — a precise probe
  * for "did the index reuse THIS doc's vector," not just "did the index return something."
  */
+function writeProjectRecord(dataDir: string, projectSlug: string): void {
+  const directory = join(dataDir, 'projects', projectSlug);
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, 'project.json'),
+    JSON.stringify({ id: `id-${projectSlug}`, slug: projectSlug }),
+  );
+}
+
 function seedPreIndexFixture(
   dataDir: string,
   opts: { vectorDim: number },
+  projectSlug = 'acme',
 ): PreIndexFixture {
-  const projectSlug = 'acme';
+  writeProjectRecord(dataDir, projectSlug);
   const namespace = 'default';
   // knowledgeVectorNamespace(projectSlug, 'default') === `project-${projectSlug}` per
   // knowledge-storage.ts — transcribed literally here rather than imported, so this fixture
@@ -389,6 +399,7 @@ describe('migratePreIndexKnowledge', () => {
   });
 
   test('empty discovered namespaces require a revision-aware provider', async () => {
+    writeProjectRecord(homeDir, 'acme');
     const base = join(homeDir, 'projects', 'acme', 'knowledge');
     mkdirSync(join(base, 'missing'), { recursive: true });
     mkdirSync(join(base, 'empty'), { recursive: true });
@@ -803,6 +814,50 @@ describe('migratePreIndexKnowledge', () => {
       indexProvider.search(preIndexDimVector, { topK: 5, rootIds: [root.id] }),
     ).rejects.toThrow(/dimensions/);
   });
+
+  test.each([
+    ['has no record', (record: string) => rmSync(record), false],
+    [
+      'has a damaged record',
+      (record: string) => writeFileSync(record, '{"id"'),
+      true,
+    ],
+  ])(
+    'an old folder that %s keeps its documents, and the others still move',
+    async (_, spoil, moves) => {
+      // Sorted before the healthy one, so that it comes first.
+      const old = seedPreIndexFixture(homeDir, { vectorDim: 4 }, 'aaa-old');
+      const healthy = seedPreIndexFixture(homeDir, { vectorDim: 4 });
+      spoil(join(homeDir, 'projects', old.projectSlug, 'project.json'));
+      const before = snapshotPreIndexFiles(homeDir, old.projectSlug);
+      const store = new KnowledgeStoreProvider(new FileStorageAdapter(homeDir));
+
+      const migrate = () =>
+        migratePreIndexKnowledge({
+          dataDir: homeDir,
+          store,
+          indexProvider,
+          embedder: new StubEmbedder(4),
+        });
+      const result = await migrate();
+
+      expect(
+        result.namespaceResults.map(({ projectSlug, status }) => [
+          projectSlug,
+          status,
+        ]),
+      ).toEqual([
+        [old.projectSlug, moves ? 'ok' : 'error'],
+        [healthy.projectSlug, 'ok'],
+      ]);
+      expect(result.documentsMigrated).toBe(moves ? 4 : 2);
+      expect(snapshotPreIndexFiles(homeDir, old.projectSlug)).toEqual(before);
+
+      // Not marked as moved: with its record back, the next try takes them.
+      writeProjectRecord(homeDir, old.projectSlug);
+      expect((await migrate()).documentsMigrated).toBe(moves ? 0 : 2);
+    },
+  );
 
   test('retries derived indexing for an existing migrated record without exposing diagnostics', async () => {
     const dim = 4;
