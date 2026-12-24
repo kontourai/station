@@ -149,7 +149,7 @@ export function ShellBootBoundary({
         key={connection}
         recovery={
           unanswered
-            ? "This Station can't open yet. Trying again by itself…"
+            ? "This Station can't open yet. It keeps trying."
             : 'Loading Station…'
         }
         onRetry={unanswered ? () => void recovery.askNow() : undefined}

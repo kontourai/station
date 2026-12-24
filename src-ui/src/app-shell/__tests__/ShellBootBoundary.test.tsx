@@ -173,7 +173,7 @@ test('explicit Safe mode prompts for sign-in when there is no request scope', as
   expect(mocks.fetchRecovery).not.toHaveBeenCalled();
 });
 
-const UNANSWERED = "This Station can't open yet. Trying again by itself…";
+const UNANSWERED = "This Station can't open yet. It keeps trying.";
 const failure = () => new Response(null, { status: 503 });
 const pass = (milliseconds: number) =>
   act(() => vi.advanceTimersByTimeAsync(milliseconds));
