@@ -113,36 +113,54 @@ for (const width of [390, 1440])
     }
   });
 
-test('a long text at 200% is whole and lies over its neighbours', async () => {
-  const { page, browser } = await mount({
-    viewport: { width: 390, height: 844 },
-    reducedMotion: 'reduce',
+// Verdana stands in for the wider fonts of other systems and languages.
+for (const font of ['', 'Verdana'])
+  test(`a long text at 200% is whole and lies over its neighbours${font && `, in ${font}`}`, async () => {
+    const { page, browser } = await mount({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'reduce',
+    });
+    try {
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty('zoom', '2');
+      });
+      if (font)
+        await page.addStyleTag({
+          content: `* { font-family: ${font} !important; }`,
+        });
+      await page.locator('#long').click();
+      await expectNothingMoves(page, {
+        control: page.locator('#box'),
+        action: () => page.locator('#start').click(),
+        message: page.getByText('Ihre Nachricht bleibt erhalten.'),
+      });
+      const strip = await page
+        .locator('.attached-notice__strip')
+        .evaluate((element) => ({
+          cut: element.scrollHeight > element.clientHeight + 1,
+          wide: element.scrollWidth > element.clientWidth + 1,
+          grown:
+            element.getBoundingClientRect().height >
+            (element.parentElement?.getBoundingClientRect().height ?? 0),
+          moving: element.getAnimations({ subtree: true }).length,
+          // The buttons go under the text before they squeeze it to a sliver.
+          readable:
+            element
+              .querySelector('.attached-notice__text')!
+              .getBoundingClientRect().width >
+            element.getBoundingClientRect().width / 2,
+        }));
+      expect(strip).toEqual({
+        cut: false,
+        wide: false,
+        grown: true,
+        moving: 0,
+        readable: true,
+      });
+    } finally {
+      await browser.close();
+    }
   });
-  try {
-    await page.evaluate(() => {
-      document.documentElement.style.setProperty('zoom', '2');
-    });
-    await page.locator('#long').click();
-    await expectNothingMoves(page, {
-      control: page.locator('#box'),
-      action: () => page.locator('#start').click(),
-      message: page.getByText('Ihre Nachricht bleibt erhalten.'),
-    });
-    const strip = await page
-      .locator('.attached-notice__strip')
-      .evaluate((element) => ({
-        cut: element.scrollHeight > element.clientHeight + 1,
-        wide: element.scrollWidth > element.clientWidth + 1,
-        grown:
-          element.getBoundingClientRect().height >
-          (element.parentElement?.getBoundingClientRect().height ?? 0),
-        moving: element.getAnimations({ subtree: true }).length,
-      }));
-    expect(strip).toEqual({ cut: false, wide: false, grown: true, moving: 0 });
-  } finally {
-    await browser.close();
-  }
-});
 
 test('an answer out of view is brought into view', async () => {
   const { page, browser } = await mount({
