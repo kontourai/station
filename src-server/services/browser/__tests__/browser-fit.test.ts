@@ -162,6 +162,23 @@ describe('BrowserFit', () => {
     expect(h.setViewport).not.toHaveBeenCalled();
   });
 
+  test('it is asked again before control passes and before the size is applied', async () => {
+    const h = harness();
+    await h.report(desk, DESK);
+    await h.fit.fitNow(ID, desk, OPERATOR, async () => false);
+    expect(h.now.holder).toBeNull();
+    let asked = 0;
+    await h.fit.fitNow(ID, desk, OPERATOR, async () => {
+      asked += 1;
+      return asked === 1;
+    });
+    await h.settled();
+    expect(h.now.holder).toMatchObject({ device: 'desk' });
+    await h.take(phone);
+    await h.fit.report(ID, phone, PHONE, OPERATOR, async () => false);
+    expect(h.setViewport).not.toHaveBeenCalled();
+  });
+
   test('an agent’s fit means the newest pane that is still open', async () => {
     const h = harness();
     expect(h.fit.newestPane(ID)).toBeUndefined();

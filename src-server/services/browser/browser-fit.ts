@@ -65,6 +65,8 @@ export class BrowserFit {
   private readonly panes = new Map<string, Map<string, Pane>>();
   /** session → the pane its page follows while that person is in control. */
   private readonly followed = new Map<string, string>();
+  /** The session `fitNow` is taking control of: it fits the page itself. */
+  private claiming: string | undefined;
   /** One size change at a time per session, so the newest one wins. */
   private readonly changes = new Map<string, Promise<void>>();
 
@@ -114,6 +116,7 @@ export class BrowserFit {
     viewer: HumanViewer,
     actor: BrowserSessionActor,
   ): void {
+    if (this.claiming === browserSessionId) return;
     const device = deviceKey(viewer);
     const current = this.followedOf(browserSessionId);
     if (!current || deviceKey(current.viewer) !== device) {
@@ -143,8 +146,16 @@ export class BrowserFit {
   ): Promise<void> {
     const key = paneKey(viewer);
     if (!this.panes.get(browserSessionId)?.has(key)) return;
+    if (!(await allowed())) return;
     this.followed.set(browserSessionId, key);
-    if (!this.options.claim(browserSessionId, viewer))
+    this.claiming = browserSessionId;
+    let claimed: boolean;
+    try {
+      claimed = this.options.claim(browserSessionId, viewer);
+    } finally {
+      this.claiming = undefined;
+    }
+    if (!claimed)
       throw new BrowserSessionError(
         'control-refused',
         'Control of the page could not be taken.',

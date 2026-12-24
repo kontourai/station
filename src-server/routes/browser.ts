@@ -945,13 +945,17 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     const id = found.session.browserSessionId;
+    const allowed = async () =>
+      deps.isRequestPrincipalCurrent(c.req.raw) &&
+      (await sessionFor(c.req.raw, id, 'drive')).status === 200;
     await deps.fitPane(c, id, {
       pane,
       viewport: body.viewport as BrowserViewport,
       fit: body.fit === true,
       actor: found.actor,
-      allowed: async () => true,
+      allowed,
     });
+    if (!(await allowed())) return c.json(denied, 403);
     return c.json({
       success: true,
       data: present(deps.registry.getSession(id) ?? found.session),

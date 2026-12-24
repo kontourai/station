@@ -660,6 +660,35 @@ describe('browser routes: validation and typed failures', () => {
     expect(h.registry.getSession(id)?.fixedSize).toBe('person');
   });
 
+  test('a pane’s request is asked again before the page is fitted and before it is answered', async () => {
+    const answers: boolean[] = [];
+    const h = harness({
+      fitPane: async (_context, _id, { allowed }) => {
+        answers.push(await allowed());
+      },
+    });
+    const created = (await (await h.create('operator')).json()) as {
+      data: { browserSessionId: string };
+    };
+    const put = () =>
+      h.request(
+        'PUT',
+        `/sessions/${created.data.browserSessionId}/pane`,
+        'operator',
+        {
+          pane: 'a-pane-id',
+          viewport: { width: 390, height: 640, deviceScaleFactor: 1 },
+          fit: true,
+        },
+      );
+    expect((await put()).status).toBe(200);
+    h.expireAfterFirstCheck();
+    const late = await put();
+    expect(late.status).toBe(403);
+    expect(await late.text()).not.toContain(created.data.browserSessionId);
+    expect(answers).toEqual([true, false]);
+  });
+
   test('a stale generation is a typed 409', async () => {
     const h = harness();
     const created = (await (await h.create('operator')).json()) as {
