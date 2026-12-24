@@ -334,16 +334,14 @@ async function expectPhoneDeclined(page: Page): Promise<void> {
 }
 
 /**
- * Asks again after a refusal. The panel keeps the device name and its own
- * "Request access", so the retry is the same submit — asserted present rather
- * than assumed, because a refusal that leaves no way to ask again is the
- * failure worth catching here.
+ * A refusal has to leave a way to ask again. The panel keeps the device's
+ * name, so asking again is one press.
  */
 async function expectPhoneCanRequestAgain(page: Page): Promise<void> {
   await expect(
     page
       .getByRole('dialog')
-      .getByRole('button', { name: 'Retry', exact: true }),
+      .getByRole('button', { name: 'Ask again', exact: true }),
   ).toBeVisible();
 }
 
@@ -449,8 +447,7 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   ).toEqual(phoneSessionCookiesBeforeRequest);
 
   await expectPhoneCanRequestAgain(phone);
-  await phone.getByLabel('Name this device').fill('Phone E2E');
-  await phone.getByRole('button', { name: 'Retry', exact: true }).click();
+  await phone.getByRole('button', { name: 'Ask again', exact: true }).click();
   await expectPhoneAwaitingApproval(phone);
   const shown = await numberShownOnPhone(phone);
   const wrong = `${(Number(shown[0]) + 1) % 10}${shown.slice(1)}`;
