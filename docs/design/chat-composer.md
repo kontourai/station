@@ -2574,13 +2574,13 @@ snoozing, dismissal and deletion. A closed Task is Settled; automatic Task closu
 continues to follow its existing close-on-merge setting. Linked pull requests
 alone do not automatically settle standalone conversations.
 
-**Settle when merged.** With the `pullRequestAgentFeedback` setting and Open and Settled inbox both
-on, on a self-hosted Station, a chat of the Station operator's is settled
+**Settle when merged.** With the `pullRequestAgentFeedback` setting on, on a
+self-hosted Station, a chat of the Station operator's is settled
 when the Station's own pull request poller sees a pull request it checks for
 that chat merge, if every pull request linked to the chat is then recorded
 merged
 ([`conversation-settle-when-merged.ts`](../../src-server/services/orchestration/conversation-settle-when-merged.ts)).
-The preview is the opt-in: there is no setting.
+That setting is the opt-in: there is no separate switch.
 
 - **Merged only.** A pull request closed without merging can be reopened, so
   it never settles a chat and never counts as done. A merge cannot be undone,
