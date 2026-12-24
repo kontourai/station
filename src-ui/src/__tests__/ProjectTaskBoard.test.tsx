@@ -9,13 +9,14 @@ import {
 } from '@kontourai/station-contracts/task-lane';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render as renderUI,
   screen,
   within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({
   // The board model reads the previews (#5869); none is on here.
@@ -372,5 +373,113 @@ describe('ProjectTaskBoard', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  describe('a phone whose lane reports arrive late', () => {
+    const WIDTH = 360;
+    const LANES = ['To do', 'In progress', 'In review', 'Done'];
+    let report: (() => void) | undefined;
+    let entries: { target: Element; isIntersecting: boolean }[] = [];
+
+    beforeEach(() => {
+      entries = [];
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn(() => ({
+          matches: true,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        })),
+      );
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(callback: (entries: unknown[]) => void) {
+            report = () =>
+              callback(
+                entries.map((entry) => ({
+                  ...entry,
+                  intersectionRatio: entry.isIntersecting ? 1 : 0,
+                })),
+              );
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      // jsdom has no layout: lanes stand side by side, moved by the strip.
+      vi.spyOn(
+        HTMLElement.prototype,
+        'getBoundingClientRect',
+      ).mockImplementation(function (this: HTMLElement) {
+        const at = LANES.indexOf(this.getAttribute('aria-label') ?? '');
+        const left = at < 0 ? 0 : at * WIDTH - this.parentElement!.scrollLeft;
+        return new DOMRect(left, 0, WIDTH, 600);
+      });
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    const board = (selectedLane?: 'in_review') => (
+      <ProjectTaskBoard
+        partition={partitionTaskBoard([])}
+        derivations={new Map()}
+        presentations={new Map()}
+        tasks={new Map()}
+        settled
+        selectedLane={selectedLane}
+        onOpenTask={vi.fn()}
+        onAction={vi.fn()}
+      />
+    );
+    const press = (name: string) =>
+      fireEvent.click(screen.getByRole('button', { name: `${name} · 0` }));
+    const shown = () =>
+      LANES.filter(
+        (name) =>
+          screen
+            .getByRole('button', { name: `${name} · 0` })
+            .getAttribute('aria-pressed') === 'true',
+      );
+    /** What the observer saw at an earlier moment, delivered now. */
+    const saw = (name: string) =>
+      entries.push(
+        ...LANES.map((other) => ({
+          target: lane(other),
+          isIntersecting: other === name,
+        })),
+      );
+
+    test('a report about the lane pressed before does not undo a press', () => {
+      render(board());
+      press('To do');
+      saw('To do');
+      press('Done');
+      act(() => report!());
+      expect(shown()).toEqual(['Done']);
+      expect(lane('Done').hasAttribute('inert')).toBe(false);
+
+      // Both moments in one delivery, oldest first.
+      saw('Done');
+      act(() => report!());
+      expect(shown()).toEqual(['Done']);
+
+      // Swiping still chooses the lane.
+      lane('Done').parentElement!.scrollLeft = WIDTH;
+      entries = [];
+      saw('In progress');
+      act(() => report!());
+      expect(shown()).toEqual(['In progress']);
+    });
+
+    test('nor does it undo a lane chosen from outside', () => {
+      const view = render(board());
+      saw('To do');
+      view.rerender(board('in_review'));
+      act(() => report!());
+      expect(shown()).toEqual(['In review']);
+    });
   });
 });
