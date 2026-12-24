@@ -16,7 +16,7 @@ export default function ProgressSilenceObservation({
   engineName,
 }: {
   observation: TurnProgressSilence;
-  engineName?: string;
+  engineName?: string | null;
 }) {
   const silentSince = Date.parse(observation.silentSinceEventAt);
   const title = absoluteTime(silentSince) || observation.silentSinceEventAt;
