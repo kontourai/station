@@ -143,14 +143,6 @@ export function resolvePluginValidateSource(
   return { ok: true, path: normalized };
 }
 
-/** The refusal for `source`, or null when it may be validated. */
-export function refusePluginValidateSource(
-  source: string,
-): PluginValidateDiagnostic | null {
-  const resolution = resolvePluginValidateSource(source);
-  return resolution.ok ? null : resolution.diagnostic;
-}
-
 /** A complete {@link PluginValidateResult} carrying only `diagnostics`. */
 export function pluginValidateResult(
   source: string,

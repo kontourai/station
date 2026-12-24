@@ -122,12 +122,14 @@ const SCAN_EXCLUSIONS = {
     'A mutation naming its own target. It reveals no plugin the caller did not already name.',
   'POST /api/registry/plugins/install':
     'Same: a mutation naming its own target. The `plugins/` signal is the install destination, not a listing.',
+  'POST /api/registry/agents/install':
+    'A mutation naming its own target: it installs the Agent the caller named, as a registry plugin or the catalog\u2019s raw tree copy. Anyone but the operator, as a person, is refused before any catalog is read, so the refusal says nothing about what is installed. The `plugins/` signal is the install destination, not a listing.',
   'POST /api/registry/skills/install':
     'A mutation of the caller-named Skill selection. Bare-name resolution uses caller-visible sources; plugin-owned sources are checked before reads and publication. It returns that Skill outcome or a closed refusal, not another plugin identity. The installed+name signal is the local Skill premise, not plugin inventory.',
   'POST /acp/registry/:id/install':
     'A mutation naming its own target: it installs the engine connection the caller named and returns that connection, never a listing. The `agent` receipt names the Agent this same mutation created or adopted for THAT connection id — a fact the projected agents list (`GET /api/agents`, the New Chat picker\u2019s own source) already carries — and names no other engine or plugin.',
   'POST /api/plugin-proposals':
-    'A mutation naming its own target (#2323 S5). Anyone but the operator, as a person, is answered with the proposal id and status alone, new or deduplicated, so a duplicate never hands back another author\u2019s record; it discloses only that an open ask for that target exists, and its id. For an update or remove proposal, a caller other than the operator or Station\u2019s own agents gets one identical 404 whether or not the plugin is installed (review M6); the operator and Station\u2019s agents can already list what is installed. For an install proposal of a local folder, 201 against 400 `manifest-missing` discloses whether that path holds a plugin.json, the same fact `POST /api/plugins/validate` already answers at the same tier. Reading proposals back (`GET /api/plugin-proposals` and `/:id`) is operator-person-only.',
+    'A mutation naming its own target (#2323 S5). Anyone but the operator, as a person, is answered with the proposal id and status alone, new or deduplicated, so a duplicate never hands back another author\u2019s record; it discloses only that an open ask for that target exists, and its id. For an update or remove proposal, a caller other than the operator or Station\u2019s own agents gets one identical 404 whether or not the plugin is installed (review M6); the operator and Station\u2019s agents can already list what is installed. An install proposal naming a local folder is refused (`plugin-source-host-folder`) before the folder is read for anyone but the operator or Station\u2019s own agents, so it cannot probe the host for a plugin.json. Reading proposals back (`GET /api/plugin-proposals` and `/:id`) is operator-person-only.',
   'DELETE /api/registry/plugins/:id':
     'A mutation addressed by id. The `plugins/` signal is the removal path.',
   'POST /api/plugins/home-role/requests':
@@ -135,7 +137,7 @@ const SCAN_EXCLUSIONS = {
   'GET /api/plugins/host-approvals/:id':
     'Re-reads the command effect withdrawal an approval already recorded, by the withdrawal id stored on that approval, and returns only its `withdrawalId`, `status` and `outstanding` count (`projectApprovalCommandEffects`). The ledger read adds no plugin name to what the approval itself returns.',
   'POST /api/plugins/host-approvals':
-    'A mutation naming its own target; it returns the approval transaction. The `installed+name` signal is the approval record it writes, not a listing of other plugins.',
+    'Operator-only (authority model E-5): every other caller is refused before the plugin is read, so hidden and absent answer alike. For the operator it returns the approval transaction for the plugin they named.',
   'POST /api/projects/:slug/plugin-scaffold':
     'Epic #2323 S2. A mutation naming its own target: it writes a starter plugin under the name the CALLER supplied into that Project\u2019s empty folder, and answers with that same name and the relative files it wrote. It reads no installed plugin, and a member cannot learn the inventory from it: the name it echoes is the one they sent. Its refusals report what is already in the folder only as counts (entryCount, presentCount), never entry names, so it cannot list the operator\u2019s folder either. The `pluginName` signal is its audit log field.',
   'POST /api/projects/:slug/plugin-publish':
@@ -144,18 +146,17 @@ const SCAN_EXCLUSIONS = {
     'A mutation applying a plugin layout the caller named to a project. Its lookup is now projected through `projectLayoutCatalogItems` (#2103) — it used to search `listLayouts()` unprojected and answer 404-by-name, which is an existence oracle for a caller guessing names; a hidden plugin and an uninstalled one now get the identical 404. Kept here rather than in the inventory because it is a POST whose 404-vs-201 the inventory test (which drives a bare GET and asserts 200) cannot express.',
   'GET /api/projects/:slug/deletion-preview':
     '#5069. Answers counts only (Layouts, knowledge documents, schedules, running chats, Tasks, chats) for the one Project in the URL, never a Layout, plugin or other name. A shared member is refused 404 before anything is read, and the operator already lists the Project\u2019s Layouts. The `listLayouts()` signal is that count.',
-  'GET /api/plugins/:name/bundle.js':
-    'Addressed by name: serving it reveals no OTHER plugin. DISCLOSED RESIDUAL — a 200 against a 404 is a weak existence oracle for a caller who can already guess an exact plugin name. Closing that means gating asset delivery on the projection, which is a separate change with its own UI path to prove; it is not an enumeration of the inventory.',
-  'GET /api/plugins/:name/bundle.css': 'Same as bundle.js, same residual.',
-  'GET /api/plugins/:name/permissions':
-    "Addressed by name; reports that plugin's declared and granted permissions. Same existence-oracle residual as the bundle routes. Per-plugin authority is the permission grant state, which this projection deliberately is not.",
+  'POST /api/plugins/:name/fetch':
+    "A stub that always refuses. Its first refusal names the plugin the caller sent; a plugin outside the caller's projection gets exactly the refusal a plugin nobody installed gets (no network.fetch grant), so it reveals nothing about which plugins exist.",
   'PUT /api/plugins/:name/settings': 'Addressed by name, and a mutation.',
   'ALL /api/plugins/:name/*':
-    "The plugin's own public server mount: it forwards the request into the named plugin's server module. Addressed by name, reveals no OTHER plugin, and carries the same 200-vs-404 existence-oracle residual as the bundle routes. Found only when this scan was widened past four verbs — it had been outside the promise entirely.",
+    "The plugin's own public server mount: it forwards the request into the named plugin's server module. A plugin outside the caller's projection answers with the same 404 as one nobody installed, before anything of it is read or run (authority model sweep). Kept as an exclusion because the inventory's method type has no ALL.",
   'POST /api/plugins/:name/update':
     'A mutation updating the plugin the caller named. Its signals are the update transaction it writes about that one plugin.',
   'DELETE /api/plugins/:name':
     'A mutation removing the plugin the caller named.',
+  'DELETE /api/registry/agents/:id':
+    'A mutation removing the Agent (or registry plugin) the caller named. Anyone but the operator, as a person, is refused before the registry is read, so the refusal says nothing about install state; the installed+name signal is the removal outcome the operator already sees.',
   'POST /api/plugins/:name/grant':
     'A mutation granting permissions to the plugin the caller named. Permission grants are execution authority, a separate axis this projection deliberately is not.',
   'DELETE /api/plugins/:name/grant':
