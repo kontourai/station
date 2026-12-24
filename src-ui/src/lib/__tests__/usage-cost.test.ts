@@ -67,27 +67,43 @@ describe('what usage cost', () => {
     });
   });
 
+  const usd = (amount: number) => ({ currency: 'USD', amount });
+
   test('an engine with a cost on some days only is named as partly in it', () => {
-    const day = (date: string, amount?: number) =>
-      row(date, {
-        inputTokens: 5,
-        ...(amount && { reportedCost: { currency: 'USD', amount } }),
-      });
+    expect(
+      usageCost(
+        [
+          {
+            provider: 'bedrock',
+            rows: [
+              row('2026-12-20', { inputTokens: 5, reportedCost: usd(3) }),
+              row('2026-12-21', { inputTokens: 5 }),
+            ],
+          },
+        ],
+        true,
+      ),
+    ).toEqual({ costs: [usd(3)], without: [], partly: ['Station'] });
+  });
+
+  test('a running total over midnight misses nothing, and no day is estimated beside it', () => {
     expect(
       usageCost(
         [
           {
             provider: 'claude',
-            rows: [day('2026-12-20', 3), day('2026-12-21')],
+            rows: [
+              row('2026-12-22', {
+                inputTokens: 5,
+                estimatedCostBuckets: [{ ...usd(3), pricingSnapshotId: 'p' }],
+              }),
+              row('2026-12-23', { inputTokens: 5, reportedCost: usd(4) }),
+            ],
           },
         ],
         true,
       ),
-    ).toEqual({
-      costs: [{ currency: 'USD', amount: 3 }],
-      without: [],
-      partly: ['Claude Code'],
-    });
+    ).toEqual({ costs: [usd(4)], without: [], partly: [] });
   });
 
   test('is said as about so much, in whole amounts from ten', () => {

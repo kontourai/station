@@ -1523,7 +1523,8 @@ button:hover:where(:not(:disabled)) {
 
 .home-route-skeleton__start::before {
   grid-area: 1 / 1;
-  block-size: 62px;
+  /* Two rows where the line is narrower than 44rem. */
+  block-size: clamp(62px, (44rem - 100cqi) * 1000, 110px);
   content: "";
 }
 
@@ -1531,13 +1532,6 @@ button:hover:where(:not(:disabled)) {
   grid-area: 1 / 1;
   height: 100%;
 }
-
-@container start-line (inline-size < 44rem) {
-  .home-route-skeleton__start::before {
-    block-size: 110px;
-  }
-}
-
 .home-route-skeleton > .skeleton-list {
   padding-inline: 0;
 }

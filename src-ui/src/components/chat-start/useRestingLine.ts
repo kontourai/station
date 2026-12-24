@@ -32,10 +32,13 @@ export function useRestingLine(
     };
     check();
     document.addEventListener('focusin', check);
+    // A phone's keyboard put away takes the focus nowhere.
+    document.addEventListener('focusout', check);
     document.addEventListener('pointerup', check);
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
       document.removeEventListener('focusin', check);
+      document.removeEventListener('focusout', check);
       document.removeEventListener('pointerup', check);
     };
   }, [enabled, menuOpen, root]);

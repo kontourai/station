@@ -185,7 +185,7 @@ export function HomeStats({
   return (
     <section className="home-board__stats" aria-labelledby="home-stats-heading">
       <div className="home-board__heading">
-        <h2 id="home-stats-heading">The last {DASHBOARD_DAYS} days</h2>
+        <h2 id="home-stats-heading">{`The last ${DASHBOARD_DAYS} days`}</h2>
         {station && <p>on {station}</p>}
         <div className="home-board__heading-actions">
           <Button

@@ -24,8 +24,11 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--k-space-2);
+  gap: var(--k-space-4);
   margin-inline-start: auto;
+}
+.home-board__heading-actions > .home-board__link {
+  padding-inline: 0;
 }
 /* A heading's controls end where its card does: their own padding is outside. */
 .home-board__heading-actions > :is(.home-board__link, .button):last-child {
@@ -249,14 +252,12 @@ span.home-projects__days {
   font-size: var(--st-body);
 }
 /* Under the name, not under its icon. */
-@container home-board (inline-size < 46rem) {
-  .home-projects__tasks [data-titled] {
-    display: none;
-  }
-  .home-projects__row
-    > :is(.home-projects__tasks, .home-projects__last, .home-projects__none) {
-    padding-inline-start: calc(2rem + var(--k-space-3));
-  }
+.home-projects__row
+  > :is(.home-projects__tasks, .home-projects__last, .home-projects__none) {
+  padding-inline-start: calc(2rem + var(--k-space-3));
+}
+.home-projects__tasks [data-titled] {
+  display: none;
 }
 @container home-board (inline-size >= 46rem) {
   .home-projects__names,
@@ -274,8 +275,12 @@ span.home-projects__days {
     color: var(--k-text-muted);
     font-size: var(--st-body);
   }
-  .home-projects__row > * {
+  .home-projects__row > :nth-child(n) {
     grid-area: auto;
+    padding-inline-start: 0;
+  }
+  .home-projects__tasks [data-titled] {
+    display: inline;
   }
   .home-projects__tasks [data-untitled] {
     display: none;
@@ -314,6 +319,13 @@ span.home-projects__days {
   block-size: 100%;
 }
 @container home-board (inline-size < 30rem) {
+  .home-board__heading h2 {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .home-board__heading > p:not(.home-board__aside) {
     display: none;
   }
@@ -326,19 +338,5 @@ span.home-projects__days {
   }
   .home-board__heading .home-board__trying {
     display: none;
-  }
-}
-/* The narrowest phones: the links give up their padding, then the name its
-   end. */
-@container home-board (inline-size < 19rem) {
-  .home-board__heading h2 {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .home-board__heading-actions > .button {
-    padding-inline: 0;
   }
 }

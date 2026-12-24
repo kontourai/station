@@ -1,5 +1,6 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { UsageRollupRow } from '@kontourai/station-contracts/usage-rollup';
+import { providerCostScope } from '@kontourai/station-shared/usage-fold';
 
 /** One engine's usage, a row for each day. */
 export interface EngineUsage {
@@ -28,11 +29,20 @@ export function usageRowTokens(row: UsageRollupRow): number | undefined {
 export const engineName = (provider: string) =>
   engineDisplayLabel(provider) ?? provider;
 
+const reportedOf = (row: UsageRollupRow) =>
+  row.reportedCostBuckets ?? (row.reportedCost ? [row.reportedCost] : []);
+const estimatedOf = (row: UsageRollupRow) =>
+  row.estimatedCostBuckets ?? (row.estimatedCost ? [row.estimatedCost] : []);
+
 /**
  * What the usage cost, as one sum. An engine's own figure and Station's
  * estimate can describe the same turns, so for each engine and day the
  * engine's own counts, and the estimate only where there is none. It needs
  * the usage of each engine: a total over all of them cannot tell.
+ *
+ * An engine whose figure is a running total has all of a chat's cost on the
+ * chat's last day, so for it the whole period decides: with any figure of its
+ * own no day is estimated, and a day without one misses nothing.
  */
 export function usageCost(
   engines: readonly EngineUsage[],
@@ -43,15 +53,17 @@ export function usageCost(
   const unpriced = new Set<string>();
   for (const { provider, rows } of engines) {
     const name = engineName(provider);
+    const running =
+      providerCostScope(provider) === 'engine-process-cumulative' &&
+      rows.some((row) => reportedOf(row).length > 0);
     for (const row of rows) {
-      const reported =
-        row.reportedCostBuckets ?? (row.reportedCost ? [row.reportedCost] : []);
-      const estimated =
-        row.estimatedCostBuckets ??
-        (row.estimatedCost ? [row.estimatedCost] : []);
-      const known = reported.length || !showEstimates ? reported : estimated;
+      const reported = reportedOf(row);
+      const known =
+        reported.length || running || !showEstimates
+          ? reported
+          : estimatedOf(row);
       if (known.length) priced.add(name);
-      else if (usageRowTokens(row)) unpriced.add(name);
+      else if (!running && usageRowTokens(row)) unpriced.add(name);
       for (const { currency, amount } of known)
         totals.set(currency, (totals.get(currency) ?? 0) + amount);
     }

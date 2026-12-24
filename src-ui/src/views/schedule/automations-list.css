@@ -439,6 +439,16 @@
 /* ── Phone ── */
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .automations-strip {
+    flex-wrap: wrap;
+    gap: var(--k-space-1);
+  }
+
+  .automations-strip > .automations-strip__cell {
+    width: 9px;
+    height: 14px;
+  }
+
   .automations-week {
     display: none;
   }

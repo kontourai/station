@@ -328,9 +328,13 @@ for (const width of [390, 834, 1440, 2200]) {
           );
         }
 
-        // Each thing once, and a request is only ever opened from here.
+        // Each thing once in the lists of work, and a request is only ever
+        // opened from here.
+        const lists = page.locator(
+          '.home-board__needs, .home-board__working, .home-board__finished',
+        );
         for (const title of ['Pick the tax regions', 'Check links in the docs'])
-          await expect(page.getByText(title, { exact: true })).toHaveCount(1);
+          await expect(lists.getByText(title, { exact: true })).toHaveCount(1);
         await expect(page.getByRole('button', { name: /Allow/ })).toHaveCount(
           0,
         );

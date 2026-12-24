@@ -152,6 +152,7 @@
   block-size: var(--k-space-2);
   border-radius: var(--k-radius-sm);
   background: var(--mark);
+  forced-color-adjust: none;
 }
 
 /* Bars: a name, the bar and one number, aligned down the list. */
@@ -177,7 +178,7 @@
 .home-stats__row {
   align-items: center;
   column-gap: var(--k-space-3);
-  min-block-size: 28px;
+  min-block-size: max(28px, var(--touch-target-min, 0px));
   color: var(--k-text);
   font-size: var(--k-text-sm);
   text-decoration: none;
@@ -333,6 +334,7 @@ a.home-stats__row:hover .home-stats__bar-name {
   inline-size: min(70%, 24px);
   min-block-size: var(--k-border-thick);
   background: var(--mark);
+  forced-color-adjust: none;
 }
 
 .day-columns__part:last-child {
@@ -367,20 +369,6 @@ a.home-stats__row:hover .home-stats__bar-name {
     padding-block: var(--k-space-1);
   }
 }
-
-@media (pointer: coarse), (max-width: 768px) {
-  .home-stats__row {
-    min-block-size: var(--st-touch);
-  }
-}
-
-@media (forced-colors: active) {
-  .home-stats
-    :is(.home-stats__swatch, .day-columns__part, .home-stats__bar > span) {
-    forced-color-adjust: none;
-  }
-}
-
 /* The mark's column is as wide as the lists' above, so names line up. */
 .home-stats__icon {
   display: inline-flex;
