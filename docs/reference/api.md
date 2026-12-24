@@ -11952,6 +11952,17 @@ reachability or that the review was addressed. Tags and blobs remain claims.
 resolve to the exact current passing evaluation. A passing gate linked only
 to another Task stays claimed. Receipt references remain claims.
 
+`PUT /api/browser/sessions/:browserSessionId/chat` takes `{conversationId}` and
+lets that chat's Agents use the session; `null` takes it back. When the session
+had a chat, the open pages it led to that share it change with it; when it had
+none, only the session itself does. A page a session opens later starts with
+its chat. It needs drive
+authority and a chat the caller may read (else `404 chat-not-found`), and it
+refuses any request that may come from an Agent. A session answers its chat as
+`threadId`, absent when it belongs to none. The change is in force with the
+answer; `chatUnsaved: true` says that it isn't stored yet, so a restart would
+undo it. Station keeps trying, and the field goes when it is.
+
 Browser artifact routes on personal hosts require the `browser-artifacts`
 feature preview and Browser view authority:
 
@@ -11967,8 +11978,8 @@ feature preview and Browser view authority:
   credentials and fragments are redacted; bodies and headers are not retained.
   `seq` advances when a request changes; `requestSeq` identifies the request
   across updates. Advance the cursor through pages before using `latestSeq`.
-  Requests from an Agent also require **Let agents run JavaScript in this
-  Project's pages** (`browserEvaluate`).
+  Requests that may come from an Agent are refused, as on every session route;
+  Agents use `browser_network`.
 - `POST /api/browser/sessions/:browserSessionId/recordings` takes
   `{generation, taskSessionId?}` and starts a person-owned silent recording. A
   Task lead Session selector may establish a person-authorized clean-workspace
@@ -11998,8 +12009,9 @@ Browser capture routes on personal hosts:
   `{sourceKind:'browser', sourceSessionId, label?, operationId?}` and returns
   201 with `data.capture`. Both listing and capture require Browser view
   standing and Task authority; listing uses `orchestration:read`, while
-  persisting a capture requires `orchestration:operate`. Other source kinds are
-  refused. Omitted operation IDs are server-minted; stable caller IDs make
+  persisting a capture requires `orchestration:operate`. A request that may come
+  from an Agent gets 404 from both; Agents use `browser_capture_to_task`. Other
+  source kinds are refused. Omitted operation IDs are server-minted; stable caller IDs make
   identical retries return the original capture.
 - `GET /api/tasks/:taskId/review/captures/:captureId/content` requires current
   Task authority and read scope. It returns digest-verified image bytes with

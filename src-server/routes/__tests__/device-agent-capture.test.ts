@@ -353,6 +353,7 @@ async function harness(
       localProjectIdFor: (id) => (id === PROJECT ? PROJECT : undefined),
       authorizeProject: async () => ({ kind: 'operator' }),
       isStationInternalRequest: () => false,
+      isAgentRequest: () => false,
       isRequestPrincipalCurrent: () => true,
       logger: { warn: () => {} },
     }),

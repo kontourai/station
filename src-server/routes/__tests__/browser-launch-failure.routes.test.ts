@@ -98,6 +98,7 @@ function harness(executablePath: string, launchTimeoutMs?: number) {
       resolveProject: (slug) =>
         slug === 'alpha' ? { id: 'p-alpha', slug } : undefined,
       isStationInternalRequest: () => false,
+      isAgentRequest: () => false,
       isRequestPrincipalCurrent: () => true,
     }),
   );

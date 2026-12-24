@@ -84,6 +84,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { type PaneMenuItem, PaneOverflowMenu } from '../PaneOverflowMenu';
 import { BrowserAcquisitionPanel } from './BrowserAcquisitionPanel';
 import { BrowserAnnotationFlow } from './BrowserAnnotationFlow';
+import { BrowserChatAccess } from './BrowserChatAccess';
 import {
   BrowserConsoleDrawer,
   useBrowserConsole,
@@ -2129,6 +2130,14 @@ function BrowserSessionPane({
         </PaneOverflowMenu>
       </form>
       {!canDrive ? <p className="browser-pane__hint">View only</p> : null}
+      {canDrive && record && record.state !== 'closed' ? (
+        <BrowserChatAccess
+          api={api}
+          apiBase={apiBase}
+          projectSlug={projectSlug}
+          session={record}
+        />
+      ) : null}
       {panel === 'console' ? (
         <BrowserConsoleDrawer read={consoleState.read} live={live} />
       ) : null}

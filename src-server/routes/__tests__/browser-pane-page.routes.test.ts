@@ -589,40 +589,6 @@ describe('Browser pane: network diagnostics', () => {
     }
   });
   test.each([false, true])(
-    'agent network read requires evaluation permission: %s',
-    async (browserEvaluate) => {
-      const h = harness({ browserEvaluate, networkPreview: true });
-      try {
-        const { browserSessionId: id } = await h.open();
-        expect(
-          (await h.browser('GET', `/sessions/${id}/network`, { agent: true }))
-            .status,
-        ).toBe(browserEvaluate ? 200 : 403);
-      } finally {
-        await h.binder.dispose();
-        await h.sessions.shutdown();
-      }
-    },
-  );
-  test('refuses an agent network read if evaluation permission is revoked during capture setup', async () => {
-    const options = { browserEvaluate: true, networkPreview: true };
-    const h = harness(options);
-    try {
-      const { browserSessionId: id } = await h.open();
-      h.fake.handle('Network.enable', () => {
-        options.browserEvaluate = false;
-        return {};
-      });
-      expect(
-        (await h.browser('GET', `/sessions/${id}/network`, { agent: true }))
-          .status,
-      ).toBe(403);
-    } finally {
-      await h.binder.dispose();
-      await h.sessions.shutdown();
-    }
-  });
-  test.each([false, true])(
     'an agent cannot use the human element picker (evaluation permission: %s)',
     async (browserEvaluate) => {
       const h = harness({ browserEvaluate });
@@ -1274,31 +1240,34 @@ describe('Browser pane: review-round bounds', () => {
     expect((await response.json()).code).toBe('page-busy');
   });
 
-  test("a request that may be an agent's reads the console only where the Project lets agents read page output", async () => {
-    const off = harness({ browserEvaluate: false });
-    const a = await off.open();
-    const refused = await off.browser(
-      'GET',
-      `/sessions/${a.browserSessionId}/console`,
-      {
-        agent: true,
-      },
+  test("a request that may be an agent's reaches no session here, whatever the Project allows", async () => {
+    const h = harness({ browserEvaluate: true, networkPreview: true });
+    const { browserSessionId: id } = await h.open();
+    const reads = ['', '/navigation', '/console', '/network', '/screenshot'];
+    for (const path of [
+      '/sessions',
+      ...reads.map((r) => `/sessions/${id}${r}`),
+    ])
+      expect((await h.browser('GET', path, { agent: true })).status, path).toBe(
+        403,
+      );
+    for (const [method, path, body] of [
+      ['POST', '/navigate', { url: 'https://example.com/other' }],
+      ['DELETE', '', undefined],
+    ] as const)
+      expect(
+        (
+          await h.browser(method, `/sessions/${id}${path}`, {
+            agent: true,
+            ...(body ? { body } : {}),
+          })
+        ).status,
+      ).toBe(403);
+    // A person's requests are unaffected.
+    expect((await h.browser('GET', `/sessions/${id}/console`)).status).toBe(
+      200,
     );
-    expect(refused.status).toBe(403);
-    // A person's request is unaffected.
-    expect(
-      (await off.browser('GET', `/sessions/${a.browserSessionId}/console`))
-        .status,
-    ).toBe(200);
-    const on = harness({ browserEvaluate: true });
-    const b = await on.open();
-    expect(
-      (
-        await on.browser('GET', `/sessions/${b.browserSessionId}/console`, {
-          agent: true,
-        })
-      ).status,
-    ).toBe(200);
+    expect(h.sessions.getSession(id)).toMatchObject({ state: 'live' });
   });
 
   test('the console names the browser generation its entries came from', async () => {

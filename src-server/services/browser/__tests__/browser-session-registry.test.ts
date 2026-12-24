@@ -2,6 +2,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -326,6 +327,223 @@ describe('BrowserSessionRegistry', () => {
       'needs-reopen',
     );
     await registry.shutdown();
+  });
+
+  describe('the chat of a page and of the pages it opened', () => {
+    /** A page a person opened, and a way to open windows from a page. */
+    const family = async () => {
+      const h = harness();
+      const { registry } = h;
+      const { browserSessionId: page } = await registry.createSession({
+        projectId: 'alpha',
+        projectSlug: 'alpha',
+        url: 'https://example.com/',
+        actor: OPERATOR,
+      });
+      const host = h.hosts[0]!;
+      const opens = (opener: string, target: string) => {
+        const before = new Set(
+          registry.listSessions().map((entry) => entry.browserSessionId),
+        );
+        expect(host.emitPopup(opener, target, 'https://example.com/')).toBe(
+          true,
+        );
+        return registry
+          .listSessions()
+          .find((entry) => !before.has(entry.browserSessionId))!
+          .browserSessionId;
+      };
+      const chats = (...ids: string[]) =>
+        ids.map((id) => registry.getSession(id)?.threadId);
+      return { ...h, page, host, opens, chats, first: 'H1-T1' };
+    };
+
+    test('letting a chat use a page leaves the tabs that were already open alone; the ones it opens afterwards join', async () => {
+      const h = await family();
+      const earlier = h.opens(h.first, 'EARLIER');
+      const earliersOwn = h.opens('EARLIER', 'EARLIER-2');
+      const { total } = h.registry.getSession(earlier)!.history;
+      h.registry.setSessionChat(h.page, 'conv-1', OPERATOR);
+      expect(h.chats(h.page, earlier, earliersOwn)).toEqual([
+        'conv-1',
+        undefined,
+        undefined,
+      ]);
+      const later = h.opens(h.first, 'LATER');
+      expect(h.chats(later)).toEqual(['conv-1']);
+      expect(h.registry.getSession(earlier)?.history.total).toBe(total);
+
+      h.registry.setSessionChat(h.page, null, OPERATOR);
+      expect(h.chats(h.page, earlier, earliersOwn, later)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      await h.registry.shutdown();
+    });
+
+    test('taking a page back reaches a page whose opener has closed itself', async () => {
+      const h = await family();
+      h.registry.setSessionChat(h.page, 'conv-1', OPERATOR);
+      const signIn = h.opens(h.first, 'SIGN-IN');
+      const third = h.opens('SIGN-IN', 'THIRD');
+      h.host.emitClosed('SIGN-IN');
+      expect(h.registry.getSession(signIn)?.state).toBe('closed');
+      expect(h.chats(h.page, third)).toEqual(['conv-1', 'conv-1']);
+
+      h.registry.setSessionChat(h.page, null, OPERATOR);
+      expect(h.chats(h.page, third)).toEqual([undefined, undefined]);
+      expect(
+        h.registry.listSessions(
+          (entry) => entry.state !== 'closed' && entry.threadId === 'conv-1',
+        ),
+      ).toEqual([]);
+      // What has closed keeps its record as it was.
+      expect(h.chats(signIn)).toEqual(['conv-1']);
+      await h.registry.shutdown();
+    });
+
+    test('a page taken back while the disk refuses is free at once, says it is unsaved, and is stored as soon as the disk allows', async () => {
+      const h = await family();
+      h.registry.setSessionChat(h.page, 'conv-1', OPERATOR);
+      const later = h.opens(h.first, 'LATER');
+      const file = join(h.stationHome, 'browser', 'sessions.json');
+      const stored = () =>
+        (
+          JSON.parse(readFileSync(file, 'utf8')) as {
+            sessions: Array<{ browserSessionId: string; threadId?: string }>;
+          }
+        ).sessions
+          .filter((s) => [h.page, later].includes(s.browserSessionId))
+          .map((s) => s.threadId);
+      expect(stored()).toEqual(['conv-1', 'conv-1']);
+      expect(h.registry.chatUnsaved(h.page)).toBe(false);
+
+      vi.useFakeTimers();
+      try {
+        // A folder in the file's place: every save fails, whoever runs this.
+        renameSync(file, `${file}.kept`);
+        mkdirSync(join(file, 'in-the-way'), { recursive: true });
+        const answer = h.registry.setSessionChat(h.page, null, OPERATOR);
+        expect(answer.threadId).toBeUndefined();
+        expect(h.chats(h.page, later)).toEqual([undefined, undefined]);
+        expect([h.page, later].map((id) => h.registry.chatUnsaved(id))).toEqual(
+          [true, true],
+        );
+        await vi.advanceTimersByTimeAsync(12_000);
+        expect(h.registry.chatUnsaved(h.page)).toBe(true);
+
+        rmSync(file, { recursive: true });
+        renameSync(`${file}.kept`, file);
+        expect(stored()).toEqual(['conv-1', 'conv-1']);
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(stored()).toEqual([undefined, undefined]);
+        expect([h.page, later].map((id) => h.registry.chatUnsaved(id))).toEqual(
+          [false, false],
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+      await h.registry.shutdown();
+    });
+
+    test('once Station stops, a refused save is not tried again: the file is the next one’s', async () => {
+      const h = await family();
+      const file = join(h.stationHome, 'browser', 'sessions.json');
+      vi.useFakeTimers();
+      try {
+        renameSync(file, `${file}.kept`);
+        mkdirSync(join(file, 'in-the-way'), { recursive: true });
+        h.registry.setSessionChat(h.page, 'conv-1', OPERATOR);
+        await h.registry.shutdown();
+        rmSync(file, { recursive: true });
+        writeFileSync(file, 'the next one’s');
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(readFileSync(file, 'utf8')).toBe('the next one’s');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    test.each(['too old', 'one too many'])(
+      'and also once the closed ones are no longer kept, being %s',
+      async (why) => {
+        const h = await family();
+        h.registry.setSessionChat(h.page, 'conv-1', OPERATOR);
+        const signIn = h.opens(h.first, 'SIGN-IN');
+        const second = h.opens('SIGN-IN', 'SECOND');
+        const third = h.opens('SECOND', 'THIRD');
+        h.host.emitClosed('SIGN-IN');
+        h.host.emitClosed('SECOND');
+        await h.registry.shutdown();
+        const file = join(h.stationHome, 'browser', 'sessions.json');
+        const stored = JSON.parse(readFileSync(file, 'utf8')) as {
+          sessions: Array<{
+            browserSessionId: string;
+            state: string;
+            updatedAt: string;
+          }>;
+        };
+        const closed = stored.sessions.filter(
+          ({ state }) => state === 'closed',
+        );
+        for (const entry of closed)
+          entry.updatedAt =
+            why === 'too old'
+              ? '2020-01-01T00:00:00.000Z'
+              : new Date(Date.now() - 60_000).toISOString();
+        // Enough newer ones that the list has no room for these two.
+        if (why === 'one too many')
+          for (let n = 0; n < 498; n += 1)
+            stored.sessions.push({
+              ...closed[0]!,
+              browserSessionId: `bs_other_${n}`,
+              updatedAt: new Date().toISOString(),
+            });
+        writeFileSync(file, JSON.stringify(stored));
+        if (why === 'one too many')
+          await harness({ stationHome: h.stationHome }).registry.shutdown();
+
+        const { registry } = harness({ stationHome: h.stationHome });
+        expect(registry.getSession(signIn)).toBeUndefined();
+        expect(registry.getSession(second)).toBeUndefined();
+        expect(registry.getSession(third)?.threadId).toBe('conv-1');
+        registry.setSessionChat(h.page, null, OPERATOR);
+        expect(registry.getSession(third)?.threadId).toBeUndefined();
+        await registry.shutdown();
+      },
+    );
+
+    test('from one chat to another, the pages that shared the old one follow; one that is somebody else’s stays, and whoever hears of one change finds all made', async () => {
+      const h = await family();
+      h.registry.setSessionChat(h.page, 'conv-1', OPERATOR);
+      const shared = h.opens(h.first, 'P1');
+      const sharedToo = h.opens('P1', 'P2');
+      const given = h.opens(h.first, 'P3');
+      h.registry.setSessionChat(given, 'conv-3', OPERATOR);
+      const all = [h.page, shared, sharedToo, given];
+      const heard: unknown[] = [];
+      const off = h.registry.onSessionChange(() => heard.push(h.chats(...all)));
+
+      h.registry.setSessionChat(h.page, 'conv-2', OPERATOR);
+      const moved = ['conv-2', 'conv-2', 'conv-2', 'conv-3'];
+      expect(heard).toEqual([moved, moved, moved]);
+      heard.length = 0;
+      h.registry.setSessionChat(h.page, null, OPERATOR);
+      const taken = [undefined, undefined, undefined, 'conv-3'];
+      expect(heard).toEqual([taken, taken, taken]);
+      off();
+      // Each says so in its own history.
+      for (const id of [h.page, shared, sharedToo])
+        expect(
+          h.registry
+            .getSession(id)!
+            .history.entries.slice(-2)
+            .map((entry) => entry.kind),
+        ).toEqual(['chat-allowed', 'chat-removed']);
+      await h.registry.shutdown();
+    });
   });
 
   test('creates a live session in the Project profile and navigates it', async () => {

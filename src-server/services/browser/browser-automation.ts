@@ -60,6 +60,7 @@ import {
 import {
   type BrowserAgentAuthority,
   browserAgentGrantCurrent,
+  browserAgentMayUse,
 } from './browser-agent-authority.js';
 import { browserColorSchemeParams } from './browser-color-scheme.js';
 import type { BrowserViewport } from './browser-host.js';
@@ -99,7 +100,6 @@ export type BrowserToolRefusalCode =
   // `browser_close` only: the session was not opened by an agent, or is not
   // bound to the caller's own conversation.
   | 'opened-by-person'
-  | 'other-thread'
   | 'interrupted'
   | 'surface-wedged'
   | 'not-authorized'
@@ -168,7 +168,7 @@ const RECORDED_REFUSALS: ReadonlySet<BrowserToolRefusalCode> = new Set([
 const NOT_FOUND = () =>
   refuse(
     'session-not-found',
-    'No browser session with that id is yours to drive. Call browser_status to list the sessions you may use, or browser_open to start one.',
+    'No browser session with that id is open to this chat. Call browser_status to list the ones that are, or browser_open to start one. A browser the person opened is theirs until they press "Let this chat use it" on it.',
   );
 
 /** The most sessions one `browser_status` page lists, and its default. */
@@ -562,6 +562,8 @@ type Send = <R>(
 ) => Promise<R>;
 
 interface Control {
+  /** Throws once the agent may no longer act on the session. */
+  check(): void;
   send: Send;
   /** Run a registry operation fenced before and after, under a deadline. */
   guard<T>(run: () => Promise<T>, deadlineMs?: number): Promise<T>;
@@ -600,7 +602,6 @@ export interface BrowserAutomationDeps {
     | 'setViewport'
     | 'recordAgentAction'
     | 'recordAgentRefusal'
-    | 'setSessionThread'
     | 'closeSession'
   >;
   surfaces: Pick<LiveSurfaceRegistry, 'get'>;
@@ -773,17 +774,6 @@ export class BrowserAutomation {
 
   // --- selection -----------------------------------------------------------
 
-  /** Whether `record` is one this authority may drive (Project + profile). */
-  private owns(
-    authority: BrowserAgentAuthority,
-    record: Pick<BrowserSessionRecord, 'projectId' | 'principalKey'>,
-  ): boolean {
-    return (
-      record.projectId === authority.projectId &&
-      record.principalKey === authority.profileKey
-    );
-  }
-
   private select(
     authority: BrowserAgentAuthority,
     browserSessionId: unknown,
@@ -791,7 +781,7 @@ export class BrowserAutomation {
     if (typeof browserSessionId !== 'string' || browserSessionId.length > 80)
       return NOT_FOUND();
     const record = this.deps.sessions.getSession(browserSessionId);
-    if (!record || !this.owns(authority, record)) return NOT_FOUND();
+    if (!record || !browserAgentMayUse(authority, record)) return NOT_FOUND();
     return record;
   }
 
@@ -845,12 +835,14 @@ export class BrowserAutomation {
           ),
         );
       try {
-        return this.noteRefusal(
-          authority,
-          first.browserSessionId,
-          await run(selected),
-        );
+        const result = await run(selected);
+        // Taken back from this chat meanwhile: nothing read of it is given.
+        const still = this.select(authority, first.browserSessionId);
+        if ('ok' in still) return still;
+        return this.noteRefusal(authority, first.browserSessionId, result);
       } catch (error) {
+        const still = this.select(authority, first.browserSessionId);
+        if ('ok' in still) return still;
         return this.noteRefusal(
           authority,
           first.browserSessionId,
@@ -940,10 +932,15 @@ export class BrowserAutomation {
     const fence = claim.lease.fence;
     const check = () => {
       const current = entry.lease.isCurrent(fence, agent);
-      if (!current.ok || !browserAgentGrantCurrent(authority.grant))
+      if (
+        !current.ok ||
+        !browserAgentGrantCurrent(authority.grant) ||
+        'ok' in this.select(authority, selected.record.browserSessionId)
+      )
         throw new Interrupted(current.lease);
     };
     const control: Control = {
+      check,
       send: async <R>(method: string, params?: object, deadlineMs?: number) => {
         check();
         const result = await this.rawSend<R>(
@@ -974,6 +971,8 @@ export class BrowserAutomation {
       },
     };
     try {
+      // The claim took a moment, and there was no hold yet to be ended in it.
+      check();
       return await run(control);
     } catch (error) {
       if (error instanceof Interrupted)
@@ -1538,7 +1537,7 @@ export class BrowserAutomation {
     const remaining = this.deps.sessions
       .listSessions(
         (record) =>
-          this.owns(authority, record) &&
+          browserAgentMayUse(authority, record) &&
           record.state !== 'closed' &&
           (!after || compareNewestCreated(record, after) > 0),
       )
@@ -1581,10 +1580,9 @@ export class BrowserAutomation {
   /**
    * Close one session, through the same registry effect as the pane's
    * Close session. Narrower than driving it: only a session an AGENT
-   * opened, bound to the caller's own conversation, that no person and no
-   * other agent session is controlling right now (`adoptThread`'s rules,
-   * plus the thread itself). Anything else in the caller's profile is
-   * refused with a code saying why; outside it, `session-not-found`.
+   * opened, that no person and no other agent session is controlling right
+   * now. Anything else in the chat is refused with a code saying why; a
+   * session of another chat is `session-not-found`.
    */
   async close(
     authority: BrowserAgentAuthority,
@@ -1599,12 +1597,8 @@ export class BrowserAutomation {
           'The calling Session is no longer authorized.',
         );
       const current = this.deps.sessions.getSession(first.browserSessionId);
-      if (!current || !this.owns(authority, current)) return NOT_FOUND();
-      if (!authority.threadId || current.threadId !== authority.threadId)
-        return refuse(
-          'other-thread',
-          'This browser session belongs to another conversation, so this agent may not close it. Leave it open, or ask the person to close it from the Browser pane.',
-        );
+      if (!current || !browserAgentMayUse(authority, current))
+        return NOT_FOUND();
       const openedByAgent =
         current.history.entries.find((entry) => entry.kind === 'created')?.actor
           .kind === 'agent';
@@ -1646,7 +1640,7 @@ export class BrowserAutomation {
     });
   }
 
-  /** Open a new session, or reopen / reuse one this authority owns. */
+  /** Open a new session, or reopen / reuse one of the agent's own chat. */
   async open(
     authority: BrowserAgentAuthority,
     input: {
@@ -1673,12 +1667,17 @@ export class BrowserAutomation {
               'not-authorized',
               'The calling Session is no longer authorized.',
             );
-          let current = this.deps.sessions.getSession(record.browserSessionId)!;
-          if (current.state === 'needs-reopen')
-            current = await this.deps.sessions.reopenSession(
+          // Again: it can be taken back while this waits its turn or reopens.
+          let current = this.select(authority, record.browserSessionId);
+          if ('ok' in current) return current;
+          if (current.state === 'needs-reopen') {
+            await this.deps.sessions.reopenSession(
               current.browserSessionId,
               authority.actor,
             );
+            current = this.select(authority, record.browserSessionId);
+            if ('ok' in current) return current;
+          }
           if (current.state !== 'live')
             return refuse(
               'not-live',
@@ -1686,16 +1685,21 @@ export class BrowserAutomation {
             );
           return {
             ok: true as const,
-            session: this.adoptThread(authority, current),
+            session: current,
             reused: true,
           };
         });
       }
+      if (!authority.threadId)
+        return refuse(
+          'not-authorized',
+          'Station cannot tell which chat is asking, so it cannot give it a browser.',
+        );
       const url = input.url ?? 'about:blank';
       const same = this.deps.sessions
         .listSessions(
           (record) =>
-            this.owns(authority, record) &&
+            browserAgentMayUse(authority, record) &&
             record.state === 'live' &&
             record.url === url,
         )
@@ -1706,7 +1710,7 @@ export class BrowserAutomation {
       if (reuse)
         return {
           ok: true,
-          session: this.adoptThread(authority, reuse),
+          session: reuse,
           reused: true,
         };
       const session = await this.deps.sessions.createSession({
@@ -1716,43 +1720,12 @@ export class BrowserAutomation {
         actor: authority.actor,
         profileActor: authority.projectActor,
         ...(input.viewport ? { viewport: input.viewport } : {}),
-        ...(authority.threadId ? { threadId: authority.threadId } : {}),
+        threadId: authority.threadId,
       });
       return { ok: true, session, reused: false };
     } catch (error) {
       return mapFailure(error);
     }
-  }
-
-  /**
-   * The session, bound to the verified conversation the agent acts in —
-   * only a session an AGENT opened, never one a person opened or is driving
-   * right now (review N-c), and recorded in its history when it moves.
-   */
-  private adoptThread(
-    authority: BrowserAgentAuthority,
-    session: BrowserSessionRecord,
-  ): BrowserSessionRecord {
-    if (!authority.threadId || session.threadId === authority.threadId)
-      return session;
-    const openedByAgent =
-      session.history.entries.find((entry) => entry.kind === 'created')?.actor
-        .kind === 'agent';
-    const humanDriving =
-      this.entryFor(session)?.lease.snapshot().holder?.kind === 'human';
-    if (!openedByAgent || humanDriving) return session;
-    this.deps.sessions.setSessionThread(
-      session.browserSessionId,
-      authority.threadId,
-    );
-    this.deps.sessions.recordAgentAction(
-      session.browserSessionId,
-      session.generation,
-      'thread-adopted',
-      authority.actor,
-      { detail: 'moved to this conversation' },
-    );
-    return { ...session, threadId: authority.threadId };
   }
 
   async navigate(
@@ -1784,7 +1757,7 @@ export class BrowserAutomation {
             this.deps.sessions.navigateHistory(
               selected.record.browserSessionId,
               to.action,
-              { actor: authority.actor, generation },
+              { actor: authority.actor, generation, guard: control.check },
             ),
           );
           return { ok: true, url: capUrl(session.url) };
@@ -1812,7 +1785,11 @@ export class BrowserAutomation {
             this.deps.sessions.setViewport(
               selected.record.browserSessionId,
               viewport,
-              { actor: authority.actor, generation: selected.live.generation },
+              {
+                actor: authority.actor,
+                generation: selected.live.generation,
+                guard: control.check,
+              },
             ),
           );
           return { ok: true, viewport: session.viewport };
@@ -2678,6 +2655,8 @@ export class BrowserAutomation {
       const started = this.now();
       let busy = false;
       for (;;) {
+        const still = this.select(authority, selected.record.browserSessionId);
+        if ('ok' in still) return still;
         if (!this.deps.sessions.liveTarget(selected.record.browserSessionId))
           return refuse(
             'not-live',
