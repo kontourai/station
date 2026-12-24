@@ -42,11 +42,6 @@ export interface RoomReactionView {
 
 const LONG_PRESS_MS = 450;
 
-/** "Maya Chen (you), Priya and Jonas" */
-export function roomReactorList(names: readonly string[]) {
-  return listNames(names);
-}
-
 /**
  * Reaction pills under a message: the emoji, its count, and the reader's own
  * state (pressed). A tap toggles. Who reacted is a tooltip where a pointer can
@@ -80,7 +75,7 @@ export function RoomReactionBar({
     // biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a form fieldset.
     <div className="room-reactions" role="group" aria-label="Reactions">
       {reactions.map((reaction) => {
-        const who = roomReactorList(reaction.names);
+        const who = listNames(reaction.names);
         const pill = (
           <button
             key={reaction.emoji}
@@ -305,7 +300,7 @@ export function RoomReactionsSheet({
             </span>
             <span>
               <span className="sr-only">{reaction.emoji} </span>
-              {roomReactorList(reaction.names)}
+              {listNames(reaction.names)}
             </span>
           </li>
         ))}

@@ -747,7 +747,7 @@ describe('TurnProvenanceCard', () => {
     // "Routing receipt" is Station's own gap and is demoted out of the
     // checkable facts entirely, into the collapsed backlog sentence (#1536 B3).
     expect(screen.queryByText('Routing receipt')).toBeNull();
-    const backlog = screen.getByText(/Routing receipt, sources and trust/);
+    const backlog = screen.getByText(/Routing receipt, Sources and Trust/);
     expect(backlog.className).toContain('turn-provenance__not-captured');
     expect(backlog.closest('.turn-provenance__facts')).toBeNull();
   });
