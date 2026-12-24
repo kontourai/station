@@ -135,6 +135,10 @@ function plainRefusal(error: unknown) {
 }
 
 const NO_ANSWER_SHOWS_AFTER_MS = 6_000;
+/** The Task room takes no longer text (`project-task-rooms.ts`). */
+const MESSAGE_MAX_CHARS = 16 * 1024;
+/** An Agent request takes no longer text (`task-room-work-module.ts`). */
+const REQUEST_MAX_CHARS = 12_000;
 
 /** What the box says while it does not know whether Station got it. */
 function doubt({
@@ -749,6 +753,18 @@ export function TaskRoomComposer({
         }
       }
       let latestBrief: TaskRoomContextSnapshot | undefined;
+      const excess =
+        selectedDraft.trim().length -
+        (selectedRecipient ? REQUEST_MAX_CHARS : MESSAGE_MAX_CHARS);
+      if (!unconfirmed && !unconfirmedMessage && excess > 0) {
+        const by = excess.toLocaleString();
+        setNotice(
+          selectedRecipient
+            ? `This request is too long for an agent. Shorten it by ${by} characters.`
+            : `This message is too long for a Task’s chat. Shorten it by ${by} characters.`,
+        );
+        return;
+      }
       if (selectedRecipient) {
         const currentRecipient = options.data?.targets.find(
           (target) => target.id === selectedRecipient.id && target.ready,
@@ -1093,6 +1109,11 @@ export function TaskRoomComposer({
           </Button>
         </div>
       )}
+      {notice && (
+        <div className="task-room-send-notice">
+          <p role="status">{notice}</p>
+        </div>
+      )}
       <RoomComposer
         id={`${id}-message`}
         label="Message the Task"
@@ -1277,7 +1298,7 @@ export function TaskRoomComposer({
               </label>
             )}
             {canReviewBrief &&
-              (showReferences && compact ? (
+              (compact ? (
                 <IconButton
                   className="room-composer__tool"
                   aria-label={previewLabel}
@@ -1347,11 +1368,6 @@ export function TaskRoomComposer({
           />
         </Suspense>
       )}
-      {notice ? (
-        <p className="task-room-inline-status" role="status">
-          {notice}
-        </p>
-      ) : null}
       {connectionChanged ? (
         <p role="alert">
           This draft belongs to the previous connection or Task. Reopen that

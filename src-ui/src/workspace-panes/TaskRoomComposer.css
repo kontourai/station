@@ -45,6 +45,7 @@
   align-items: center;
   gap: var(--k-space-2);
   margin: 0 var(--k-space-4) var(--k-space-2);
+  min-height: var(--k-space-6);
   padding: var(--k-space-1) var(--k-space-1) var(--k-space-1) var(--k-space-3);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-sm);

@@ -800,6 +800,19 @@ describe('writing on while a message is sent', () => {
     },
   );
 
+  test('a message too long for the room stays in the box and says by how much', async () => {
+    render(<TaskRoomComposer {...props} />);
+    const text = 'x'.repeat(16 * 1024 + 7);
+    write(text);
+    enter();
+    expect(
+      await screen.findByText(/too long for a Task’s chat. Shorten it by 7 /),
+    ).toBeTruthy();
+    expect(messageBox().value).toBe(text);
+    expect(messageBox().disabled).toBe(false);
+    expect(mocks.message).not.toHaveBeenCalled();
+  });
+
   test('pressing Send leaves the focus in the box', () => {
     heldMessages();
     render(<TaskRoomComposer {...props} />);
