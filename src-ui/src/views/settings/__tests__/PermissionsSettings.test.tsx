@@ -2,15 +2,27 @@
 
 import type { ProjectMetadata } from '@kontourai/station-contracts/project';
 import * as ruleSupport from '@kontourai/station-contracts/tool-rule-support';
+import { getJson } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { Suspense } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ApprovalModeChip } from '../../../components/badges/ApprovalModeChip';
 import { NavigationProvider } from '../../../contexts/NavigationContext';
+import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { PermissionsSettings } from '../PermissionsSettings';
 
 const fixture = vi.hoisted(() => ({
+  /** The host request authority; absent, grants are never read. */
+  authority: undefined as undefined | { apiBase: string; authorityKey: string },
+  delegationGrants: [] as unknown[],
   codexPreview: false,
   chatLogRequests: undefined as
     | undefined
@@ -83,8 +95,23 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
 
 vi.mock('../../../contexts/ApiBaseContext', async (load) => ({
   ...(await load<typeof import('../../../contexts/ApiBaseContext')>()),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => fixture.authority,
 }));
+
+// Grant lists come from the host; every other read keeps the real client.
+vi.mock('@kontourai/station-sdk/client', async (load) => {
+  const actual = await load<typeof import('@kontourai/station-sdk/client')>();
+  return {
+    ...actual,
+    getJson: vi.fn(async (url: string, init?: object) =>
+      String(url).endsWith('/config/delegation-grants')
+        ? Response.json({ success: true, data: fixture.delegationGrants })
+        : String(url).endsWith('/config/autopilot-grants')
+          ? Response.json({ success: true, data: [] })
+          : actual.getJson(url, init as never),
+    ),
+  };
+});
 
 vi.mock('../../../contexts/ProjectsContext', async (load) => ({
   ...(await load<typeof import('../../../contexts/ProjectsContext')>()),
@@ -144,6 +171,9 @@ async function setup({ withComposer = false, readOnly = false } = {}) {
 }
 
 beforeEach(() => {
+  fixture.authority = undefined;
+  fixture.delegationGrants = [];
+  deviceSettingsStore.importEnvelope({ version: 1, values: {} });
   fixture.codexPreview = false;
   fixture.chatLogRequests = undefined;
   fixture.stationTools = undefined;
@@ -206,7 +236,6 @@ test('Preview only changes the example and resolves a Project exception ahead of
       'Autopilot',
       'Automatically approves routine requests for a limited time. Workspace and policy limits still apply.',
     ],
-    ['Delegation', 'Grants specify what delegated work can do'],
   ]) {
     const button = screen.getByRole('button', { name: `More about ${label}` });
     fireEvent.click(button);
@@ -341,12 +370,95 @@ test.each([false, true])(
   },
 );
 
+// Delegation shows once this Station has a grant, or with Developer tools
+// on, which is how the first one is made (2026-12-24).
+test('one person with no delegation grant sees no Delegation row or section', async () => {
+  fixture.authority = {
+    apiBase: 'http://station.test',
+    authorityKey: 'operator',
+  };
+  await setup();
+  // The delegation list was read and answered with no grant.
+  await waitFor(() =>
+    expect(vi.mocked(getJson)).toHaveBeenCalledWith(
+      'http://station.test/config/delegation-grants',
+      expect.anything(),
+    ),
+  );
+  await act(async () => {});
+  expect(
+    screen.queryByRole('button', { name: 'More about Delegation' }),
+  ).toBeNull();
+  expect(screen.queryByRole('heading', { name: /Delegation/ })).toBeNull();
+});
+
+test('a delegation grant makes the Delegation row and section appear', async () => {
+  fixture.authority = {
+    apiBase: 'http://station.test',
+    authorityKey: 'operator',
+  };
+  fixture.delegationGrants = [
+    {
+      id: 'grant-1',
+      scope: { kind: 'project' },
+      access: 'confined',
+      agents: ['writer'],
+      models: ['local'],
+      projects: ['demo'],
+      network: { mode: 'default' },
+      expiry: { kind: 'parent-session' },
+      extraGitWritePaths: {},
+      createdBy: 'operator',
+      createdAt: 1,
+      children: [],
+      ownWorktree: true,
+    },
+  ];
+  await setup();
+  expect(
+    await within(screen.getByLabelText('Safety status')).findByText(
+      '1 active grant',
+    ),
+  ).toBeTruthy();
+  // The summary's tip; the section's own heading has another.
+  const [button] = screen.getAllByRole('button', {
+    name: 'More about Delegation',
+  });
+  if (!button) throw new Error('Missing the Delegation tip');
+  fireEvent.click(button);
+  expect(screen.getByRole('tooltip').textContent).toContain(
+    'Grants specify what delegated work can do',
+  );
+  expect(
+    await screen.findByRole('heading', { name: /Delegation/ }),
+  ).toBeTruthy();
+});
+
+test('with Developer tools on and no grant, Delegation is offered so the first grant can be made', async () => {
+  fixture.authority = {
+    apiBase: 'http://station.test',
+    authorityKey: 'operator',
+  };
+  deviceSettingsStore.importEnvelope({
+    version: 1,
+    values: { developerToolsEnabled: true },
+  });
+  await setup();
+  expect(
+    await screen.findByText('Add a grant', { selector: 'summary' }),
+  ).toBeTruthy();
+  expect(
+    within(screen.getByLabelText('Safety status')).getByText('0 active grants'),
+  ).toBeTruthy();
+});
+
 test('a Member with previews off sees no empty grant headings', async () => {
   await setup({ readOnly: true });
   const safety = within(screen.getByLabelText('Safety status'));
   expect(safety.getByText('Approval guardian')).toBeTruthy();
   expect(safety.getByText('Off')).toBeTruthy();
-  expect(safety.getAllByText('Owner only')).toHaveLength(2);
+  // Autopilot only: Delegation shows once a grant exists (2026-12-24).
+  expect(safety.getAllByText('Owner only')).toHaveLength(1);
   const change = within(
     screen.getByRole('region', { name: 'Change settings' }),
   );

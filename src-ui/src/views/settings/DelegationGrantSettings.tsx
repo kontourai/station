@@ -8,6 +8,7 @@ import { InfoTip } from '../../components/InfoTip';
 import { PageSection } from '../../components/PageSection';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import {
   type GrantAccess,
   type GrantAuthority,
@@ -45,6 +46,21 @@ export function useDelegationStatus(canRead: boolean) {
   if (!grants.data) return <SkeletonBlock label="Reading delegation status" />;
   const count = grants.data.data.length;
   return count === 1 ? '1 active grant' : `${count} active grants`;
+}
+
+/**
+ * Whether Permissions shows Delegation at all (2026-12-24): once this
+ * Station has a delegation grant, or with Developer tools on, which is how
+ * the first grant is made. One person who never delegates sees none of it.
+ * Reads the same cached grant list as {@link useDelegationStatus}.
+ */
+export function useDelegationGrantsShown(canRead: boolean): boolean {
+  const { developerToolsEnabled } = useDeviceSettings();
+  const authority = useGrantAuthority();
+  const grants = useQuery(
+    grantListQuery<GrantRow>('delegation', canRead ? authority : undefined),
+  );
+  return developerToolsEnabled || (grants.data?.data.length ?? 0) > 0;
 }
 
 export function DelegationGrantSettings() {

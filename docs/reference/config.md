@@ -164,8 +164,10 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 ### Delegation grants
 
 On a personal Station, the operator opens **Settings → Permissions and safety
-→ Delegation** and chooses **Add a grant** to set the limits. You can review or
-revoke existing grants with the form closed. Hosted Stations do not serve the
+→ Delegation** and chooses **Add a grant** to set the limits. Delegation shows
+there once the Station has a grant; to add the first, turn on **Developer
+tools** (**Settings → Advanced**). You can review or revoke existing grants with
+the form closed. Hosted Stations do not serve the
 grant routes. The preview catalog keeps a `graduated` `delegation-grants` entry
 (and one for `autopilot-mode`) on hosts that serve them, for clients that still
 read it.

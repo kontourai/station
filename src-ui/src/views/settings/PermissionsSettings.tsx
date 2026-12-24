@@ -29,6 +29,7 @@ import {
 } from './AutopilotGrantSettings';
 import {
   DelegationGrantSettings,
+  useDelegationGrantsShown,
   useDelegationStatus,
 } from './DelegationGrantSettings';
 import {
@@ -81,6 +82,7 @@ export function PermissionsSettings({
   const { devices } = useDevicesWithAccess();
   const autopilot = useAutopilotStatus(!readOnly);
   const delegation = useDelegationStatus(!readOnly);
+  const delegationShown = useDelegationGrantsShown(!readOnly);
   // A Station lists each retired preview as graduated only where its
   // setting applies: hosted Stations never offer the chat log card or Station
   // tools in chats, and an older Station still shows its preview switch.
@@ -236,16 +238,18 @@ export function PermissionsSettings({
             </dt>
             <dd>{autopilot}</dd>
           </div>
-          <div>
-            <dt>
-              Delegation{' '}
-              <InfoTip label="Delegation">
-                Grants specify what delegated work can do and when that access
-                ends.
-              </InfoTip>
-            </dt>
-            <dd>{delegation}</dd>
-          </div>
+          {delegationShown && (
+            <div>
+              <dt>
+                Delegation{' '}
+                <InfoTip label="Delegation">
+                  Grants specify what delegated work can do and when that access
+                  ends.
+                </InfoTip>
+              </dt>
+              <dd>{delegation}</dd>
+            </div>
+          )}
         </dl>
         <h4>
           Where a chat's mode comes from{' '}
@@ -379,7 +383,7 @@ export function PermissionsSettings({
           {!readOnly && (
             <>
               <AutopilotGrantSettings />
-              <DelegationGrantSettings />
+              {delegationShown && <DelegationGrantSettings />}
             </>
           )}
         </PageSection>

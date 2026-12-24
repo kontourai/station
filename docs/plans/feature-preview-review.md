@@ -92,7 +92,7 @@ preview" outcomes are superseded.
 | `conversation-retention` | Conversation database retention | Chat | Setting `conversationRetention`, off by default. A saved "on" carries over. |
 | `coordinator-session` | Coordinator chat | Projects | Setting `coordinatorChat`, off by default. A saved "on" carries over. |
 | `copilot-sdk-engine` | GitHub Copilot through the Copilot SDK | Engines | Graduated. |
-| `delegation-grants` | Delegation grants | Engines | Graduated. |
+| `delegation-grants` | Delegation grants | Engines | Graduated. Permissions shows Delegation once this Station has a grant, or with Developer tools on, which is how the first grant is made; one person without grants sees none of it (2026-12-24). |
 | `desktop-nearby` | Desktop nearby discovery | Chat | Setting `desktopNearbyDiscovery`, off by default. A saved "on" carries over. |
 | `device-access-chat-approval` | Device access requests in chat | Chat | Graduated. |
 | `device-developer-loop` | Device developer loop | Chat | Graduated. |
