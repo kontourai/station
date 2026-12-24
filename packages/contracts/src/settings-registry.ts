@@ -923,6 +923,20 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
+    key: 'hostReachabilityKept',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Make reachable kept without Developer tools (internal)',
+    help: 'Connect a device offers Make reachable on my tailnet without Developer tools on.',
+    // Written once at startup from a saved "on" for the retired
+    // `host-reachability` preview (retired-preview-choices.ts) and read by
+    // the reachability routes. Not a Settings row by owner decision.
+    description:
+      'Carried from a saved Reachable from Connect a device preview. Off by default.',
+    userFacing: false,
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'pullRequestAgentFeedback',
     scope: 'station',
     descriptor: { kind: 'boolean' },

@@ -11039,7 +11039,9 @@ a current credential held on this computer (the desktop local grant or a
   (`reachable`, `no-tailscale`, `magicdns-off`, `serve-elsewhere`,
   `not-published` or `lan-http-only`), an optional `detail`, `listener`
   (`loopback` or `network`), `tailnetHost`, this Station's `published` Serve
-  origins and `canPublish`. Under managed policy it answers
+  origins, `canPublish`, and `publishKept: true` when this home keeps Make
+  reachable without Developer tools (its `host-reachability` preview was saved
+  on; `hostReachabilityKept`). Under managed policy it answers
   `managedPolicy: true, canPublish: false` without running Tailscale.
 - `POST /api/pairing/reachability/tailnet` maps the first free HTTPS Serve port
   (443, 8443, 8444, …) to the API port, or reuses a mapping that already proxies
@@ -11047,14 +11049,18 @@ a current credential held on this computer (the desktop local grant or a
   this `environmentId` (dialling this node's Tailscale address under its
   MagicDNS name). It answers `201` (or `200` when reused) with
   `{ origin, configured }`. It never changes a mapping that proxies elsewhere,
-  never enables Funnel, and removes its own mapping when the probe fails.
+  never enables Funnel, and removes its own mapping when the probe fails. The
+  body is `{ developerTools?: boolean }`: Make reachable is a Developer tools
+  action, so without `developerTools: true` or a kept home the publish is
+  refused with `developer_tools_off` (403). This decides what Connect a device
+  offers; it is not an authority, which stays the operator's.
   Refusals: `managed_policy` (403); `tailscale_unavailable`, `magicdns_off`,
   `no_free_port`, `port_taken` and `probe_mismatch` (409); `serve_failed`,
   `serve_unverified` and `remove_failed` (502); `probe_unreachable` (504). The
   last two of the 502s mean the address may still be shared and carry
   `origin` and `teardown`, the command that removes it by hand.
 - `POST /api/pairing/reachability/tailnet/remove` with `{ origin }` turns off a
-  Serve listener that proxies to this Station (`{ status: "removed", origin }`);
+  Serve listener that proxies to this Station, with or without Developer tools (`{ status: "removed", origin }`);
   any other origin is 409 `not_owned`, and a removal Tailscale refuses is 502
   `remove_failed` with `origin` and `teardown`.
 

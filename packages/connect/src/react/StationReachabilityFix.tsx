@@ -7,6 +7,7 @@ import {
   STATION_TAILNET_UNPUBLISH_PATH,
   type StationReachability,
   type StationTailnetPublication,
+  type StationTailnetPublishRequest,
 } from '@kontourai/station-contracts/station-routes';
 import {
   type CSSProperties,
@@ -32,11 +33,13 @@ const primaryLinkStyle: CSSProperties = {
  * #6048 slice 3: when no address a phone can reach exists, say why and offer
  * the one action that fixes it, instead of a blank address field.
  *
- * The diagnosis comes from the Station (`GET /api/pairing/reachability`),
- * which answers only while its "Reachable from Connect a device" Feature
- * Preview is on. Any other answer (404 from an older host or with the preview
- * off, a refusal, a network failure) leaves `reachability` null, and the
- * pairing panel keeps its manual address form exactly as before.
+ * The diagnosis comes from the Station (`GET /api/pairing/reachability`) and
+ * is shown to everyone. Make reachable is a Developer tools action: the host
+ * app says whether Developer tools is on (`developerTools`), and a host that
+ * kept the action for a home whose preview was saved on says so
+ * (`publishKept`). Any other answer (404 from an older host or with its
+ * preview off, a refusal, a network failure) leaves `reachability` null, and
+ * the pairing panel keeps its manual address form exactly as before.
  */
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
@@ -75,6 +78,8 @@ const PUBLISH_ERRORS: Record<string, string> = {
   get managed_policy() {
     return `Your organization's policy keeps this Station ${currentDeviceNoun().onStationComputer}.`;
   },
+  developer_tools_off:
+    'Turn on developer tools on this device, then try again.',
   get approval_requires_operator() {
     return `Only the person signed in ${currentDeviceNoun().onStationComputer} can do this.`;
   },
@@ -140,15 +145,33 @@ async function readError(response: Response): Promise<TailnetFailure> {
   };
 }
 
+/**
+ * Whether to offer Make reachable: the operator here, with Developer tools on
+ * in this app or the action kept by the host.
+ */
+export function offersTailnetPublish(
+  reachability: StationReachability,
+  developerTools: boolean,
+): boolean {
+  return (
+    reachability.canPublish &&
+    (developerTools || reachability.publishKept === true)
+  );
+}
+
 /** Runs the publish route; the verified origin, or what went wrong. */
 export async function publishOnTailnet(
   fetcher: Fetcher,
+  developerTools = false,
 ): Promise<StationTailnetPublication | TailnetFailure> {
   try {
+    const request: StationTailnetPublishRequest = developerTools
+      ? { developerTools: true }
+      : {};
     const response = await fetcher(STATION_TAILNET_PUBLISH_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify(request),
     });
     if (!response.ok) return await readError(response);
     const publication = parseStationTailnetPublication(await response.json());
@@ -242,6 +265,7 @@ function diagnosisCopy(reachability: StationReachability): {
 
 export function StationReachabilityFix({
   reachability,
+  developerTools = false,
   publishing,
   error,
   stranded = null,
@@ -250,6 +274,8 @@ export function StationReachabilityFix({
   onStopSharing,
 }: {
   reachability: StationReachability;
+  /** Developer tools is on in this app (Make reachable is one of them). */
+  developerTools?: boolean;
   publishing: boolean;
   error: string | null;
   /** An address a failed change may have left shared. */
@@ -271,7 +297,7 @@ export function StationReachabilityFix({
         </p>
       )}
       {fix === 'publish' &&
-        (reachability.canPublish ? (
+        (offersTailnetPublish(reachability, developerTools) ? (
           <>
             <button
               type="button"
@@ -289,7 +315,7 @@ export function StationReachabilityFix({
                 : 'Only devices on your tailnet can reach it.'}
             </p>
           </>
-        ) : (
+        ) : reachability.canPublish ? null : (
           <p className="pairing-quick__hint">
             {`Only the person signed in ${currentDeviceNoun().onStationComputer} can make it reachable.`}
           </p>

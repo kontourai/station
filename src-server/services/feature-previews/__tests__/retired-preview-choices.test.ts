@@ -95,9 +95,7 @@ const reset = (configLoader: ConfigLoader, key: string) =>
     [key]: null,
   } as unknown as Partial<AppConfig>);
 
-const defaultOff = RETIRED_PREVIEW_SETTINGS.filter(
-  ({ carries }) => carries !== false,
-);
+const defaultOff = RETIRED_PREVIEW_SETTINGS;
 
 describe.each(defaultOff)(
   'the retired $previewId preview and its $settingKey setting',

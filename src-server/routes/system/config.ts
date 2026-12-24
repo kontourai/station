@@ -204,8 +204,8 @@ const STATION_SAFETY_KEYS = [
   // Background GitHub reads with the host's gh login that can wake agents.
   'pullRequestAgentFeedback',
   'taskTrackerFollowUps',
-  // Whether new chats send a brief of the owner's Private memory to the
-  // model provider.
+  // Keeps Make reachable on my tailnet without Developer tools.
+  'hostReachabilityKept',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

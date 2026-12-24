@@ -38,16 +38,25 @@ function station(
     status: 200,
     body: { status: 'removed' },
   },
+  /** An address this Station already shares on the tailnet. */
+  sharing?: string,
 ) {
   const created: { endpoint: string; approval: unknown }[] = [];
   const posted: string[] = [];
+  const publishBodies: unknown[] = [];
   const removed: unknown[] = [];
-  let published: string[] = [];
+  let published: string[] = sharing ? [sharing] : [];
   const request = vi.fn(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       if (url.pathname === '/api/system/routes')
-        return json({ environmentId: 'env-1', routes: [] });
+        return json({
+          environmentId: 'env-1',
+          routes: published.map((origin) => ({
+            kind: 'tailscale-https',
+            url: origin,
+          })),
+        });
       if (url.pathname === '/api/pairing/requests')
         return json({ requests: [] });
       if (url.pathname === '/api/pairing/devices') return json({ devices: [] });
@@ -72,6 +81,7 @@ function station(
       }
       if (url.pathname === '/api/pairing/reachability/tailnet') {
         posted.push(url.pathname);
+        publishBodies.push(JSON.parse(String(init?.body)));
         if (publish.status < 300)
           published = [(publish.body as { origin: string }).origin];
         return json(publish.body, publish.status);
@@ -107,13 +117,15 @@ function station(
       return json({ error: 'unexpected' }, 404);
     },
   );
-  return { request, created, posted, removed };
+  return { request, created, posted, publishBodies, removed };
 }
 
-function renderPanel(request: typeof fetch) {
+/** The app's Developer tools; on unless a test says otherwise. */
+function renderPanel(request: typeof fetch, { developerTools = true } = {}) {
   render(
     <HostDevicePairingPanel
       quickPair
+      developerTools={developerTools}
       apiBase="http://127.0.0.1:3481"
       publicEndpoint="http://127.0.0.1:3481"
       getCredential={() => 'device'}
@@ -337,5 +349,77 @@ describe('Connect a device: no reachable address (#6048)', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText('Install Tailscale')).toBeNull();
+  });
+
+  // Make reachable is a Developer tools action (2026-12-24). Everyone gets
+  // the explanation; Stop sharing never needs Developer tools.
+  describe('Make reachable and Developer tools', () => {
+    test('one person without Developer tools sees the explanation only', async () => {
+      const { request, posted } = station({ code: 'serve-elsewhere' });
+      renderPanel(request, { developerTools: false });
+      expect(
+        await screen.findByText(
+          'Tailscale is sharing other apps on this computer, but not Station.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Make reachable on my tailnet' }),
+      ).toBeNull();
+      // Not told someone else could do it: they are the operator here.
+      expect(
+        screen.queryByText(
+          'Only the person signed in on this computer can make it reachable.',
+        ),
+      ).toBeNull();
+      expect(screen.getByText('Use another address')).toBeTruthy();
+      expect(posted).toEqual([]);
+    });
+
+    test('with Developer tools, Make reachable appears and the request says Developer tools is on', async () => {
+      const { request, publishBodies } = station({ code: 'not-published' });
+      renderPanel(request, { developerTools: true });
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Make reachable on my tailnet',
+        }),
+      );
+      await screen.findByTestId('pairing-qr');
+      expect(publishBodies).toEqual([{ developerTools: true }]);
+    });
+
+    test('a home whose preview was saved on keeps Make reachable without Developer tools', async () => {
+      const { request, publishBodies } = station({
+        code: 'not-published',
+        publishKept: true,
+      });
+      renderPanel(request, { developerTools: false });
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Make reachable on my tailnet',
+        }),
+      );
+      await screen.findByTestId('pairing-qr');
+      // The host kept it; the request makes no Developer tools claim.
+      expect(publishBodies).toEqual([{}]);
+    });
+
+    test('while this Station is sharing, Stop sharing appears and works without Developer tools', async () => {
+      const origin = `https://${HOST}:8444`;
+      const { request, removed, posted } = station(
+        { code: 'reachable' },
+        undefined,
+        undefined,
+        origin,
+      );
+      renderPanel(request, { developerTools: false });
+      await screen.findByTestId('pairing-qr');
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Stop sharing on my tailnet',
+        }),
+      );
+      await waitFor(() => expect(removed).toEqual([{ origin }]));
+      expect(posted).toEqual([]);
+    });
   });
 });

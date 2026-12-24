@@ -510,6 +510,10 @@
       "default": false,
       "description": "Turn on Claude Code's Artifact tool (publishes pages to claude.ai; needs a claude.ai subscription login) for Claude sessions started afterwards. Default off."
     },
+    "hostReachabilityKept": {
+      "type": "boolean",
+      "description": "Keep Make reachable on my tailnet in Connect a device without Developer tools. Written once at startup for a home whose host-reachability Feature Preview was saved on; not a Settings row. Default off."
+    },
     "pullRequestAgentFeedback": {
       "type": "boolean",
       "default": false,

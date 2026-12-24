@@ -83,6 +83,9 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
     absorbs: ['pull-request-head-review', 'settle-when-done'],
   },
   { previewId: 'task-tracker-follow-ups', settingKey: 'taskTrackerFollowUps' },
+  // Graduated, with Make reachable behind Developer tools; a saved "on"
+  // keeps it without them (2026-12-24). No Settings row.
+  { previewId: 'host-reachability', settingKey: 'hostReachabilityKept' },
   // 2026-12-21: chat, connections and hosting.
   { previewId: 'pinned-local-host', settingKey: 'pinnedLocalHost' },
   { previewId: 'conversation-retention', settingKey: 'conversationRetention' },

@@ -350,13 +350,16 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // Retired Feature Previews that became settings (2026-12-21): each
         // reader is `retiredPreviewSetting` (`=== true`), so absent is off.
         'pluginToolGateway',
-        // Confirmed against `booleanSettingSwitch`, which reads this one
-        // default-on setting as `!== false` — absent sends the brief.
+        // Confirmed against `scheduleStorageSamples` in storage-report.ts
+        // (`=== true`) — absent is off.
         'storageSizeSamples',
         // Confirmed against `pullRequestAgentFeedbackOn` in runtime-routes.ts
         // and the poller's `enabled` (`=== true`) — absent is off.
         'pullRequestAgentFeedback',
         'taskTrackerFollowUps',
+        // Confirmed against the reachability routes' `publishKept`
+        // (`=== true`) in runtime-routes.ts — absent is off.
+        'hostReachabilityKept',
         // #4769: confirmed against `confinedNetworkPlan`, which reads an
         // absent value as an open network.
         'confinedNetwork',

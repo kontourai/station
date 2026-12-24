@@ -3532,8 +3532,8 @@ it, instead of a blank address field:
 | --- | --- |
 | `no-tailscale` | Tailscale is missing (**Install Tailscale**), signed out or stopped (**Check again**). |
 | `magicdns-off` | MagicDNS or HTTPS certificates are off for the tailnet (**Open Tailscale DNS settings**). |
-| `serve-elsewhere` | Tailscale is sharing other apps on this computer, but not Station (**Make reachable on my tailnet**). |
-| `not-published` | Tailscale is ready and nothing serves this Station (**Make reachable on my tailnet**). |
+| `serve-elsewhere` | Tailscale is sharing other apps on this computer, but not Station (**Make reachable on my tailnet** with Developer tools on). |
+| `not-published` | Tailscale is ready and nothing serves this Station (**Make reachable on my tailnet** with Developer tools on). |
 | `lan-http-only` | Only plain HTTP local-network addresses exist; a code needs HTTPS. |
 
 When the Station listens only on this computer, the panel also says so, since
@@ -3542,6 +3542,14 @@ manual address field, and [checks a typed address](#check-a-typed-address)
 before making the code.
 When several HTTPS addresses exist, **Reach this Station through** lists each
 with a short hint.
+
+Everyone sees the diagnosis. **Make reachable on my tailnet** is one of the
+Developer tools (**Settings → Advanced**): without them the panel explains and
+offers **Use another address** only. A home that had the old **Reachable from
+Connect a device** preview on keeps Make reachable without Developer tools;
+startup carries that once, so the update takes nothing away. The server
+refuses a publish with `developer_tools_off` unless the request says Developer
+tools is on or the home kept it.
 
 **Make reachable on my tailnet** calls `POST /api/pairing/reachability/tailnet`.
 The Station:
@@ -3582,8 +3590,9 @@ access management. A paired phone or another computer is refused, as is an agent
 [managed policy](managed-policy.md#network-exposure) without `remote` refuses
 it, and the read reports the policy instead of a Tailscale diagnosis.
 
-To undo it, choose **More options → Stop sharing on my tailnet** while the code
-shows that address. That calls `POST /api/pairing/reachability/tailnet/remove`
+To undo it, choose **More options → Stop sharing on my tailnet**. It shows
+whenever this Station is sharing, with or without Developer tools, so anyone
+who shared it can undo it. That calls `POST /api/pairing/reachability/tailnet/remove`
 with the origin, which runs `tailscale serve --https=<port> off` only when the
 listener at that origin serves this Station alone. From a shell, the same
 command removes it. Only the operator on this computer can publish or remove,

@@ -123,6 +123,7 @@ export function ConnectionManagerModalContent({
   onRestartInjectedConnection,
   localStationOwnerId,
   onReconnectLocalService,
+  developerTools = false,
   returnFocusTarget,
   onPairingSucceeded,
   onApprovalPending,
@@ -1140,6 +1141,7 @@ export function ConnectionManagerModalContent({
           }
           request={authenticatedRequest}
           onReconnect={onReconnectLocalService}
+          developerTools={developerTools}
           onCancel={
             focusRequestId || !hostPairingReturnPanel
               ? onClose
