@@ -10,7 +10,7 @@ import { PluginManagementView } from '../PluginManagementView';
 import { AskToAddDiscover } from '../plugin-management/AskToAddDiscover';
 import {
   usePluginManagementAuthority,
-  usePluginManagementAuthorityRetry,
+  usePluginManagementAuthorityTryNow,
 } from '../plugin-management/usePluginManagementAuthority';
 import { AppsLoadFailure } from './AppsLoadFailure';
 import { APPS_SUBTITLE } from './appsCopy';
@@ -60,15 +60,15 @@ function DiscoverPanel() {
   usePageHeader(DISCOVER_HEADER);
   // The catalogue and its Add buttons are the operator's; anyone else asks.
   const canManage = usePluginManagementAuthority();
-  const retry = usePluginManagementAuthorityRetry();
+  const tryNow = usePluginManagementAuthorityTryNow();
   if (canManage === undefined)
-    return retry ? (
+    return tryNow ? (
       <ErrorState
         title="Couldn't check who adds apps here"
-        description="Station did not answer the check."
+        description="Station keeps trying."
         action={
-          <Button size="sm" onClick={retry}>
-            Retry
+          <Button size="sm" onClick={tryNow}>
+            Try now
           </Button>
         }
       />

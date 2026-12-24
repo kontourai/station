@@ -61,6 +61,7 @@ import {
   readEnvironmentSecurityRecord,
   readExistingEnvironmentSecurityRecord,
 } from '@kontourai/station-shared/environment-security-record';
+import { renameFileSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import {
   isDeviceAccessManagementLeaf,
   isPairingApprovalLeaf,
@@ -82,6 +83,10 @@ import { sleep } from '../../utils/sleep.js';
 import { principalForDeviceBinding } from '../access/device-binding-principal.js';
 import { StationGroupsService } from '../access/station-groups-service.js';
 import { DevicePairingService } from './device-pairing-service.js';
+import {
+  identityToRestore,
+  readCurrentRecord,
+} from './environment-record-reads.js';
 
 const SECURITY_DIRECTORY = 'security';
 const RECORD_FILE = 'environment.json';
@@ -347,7 +352,9 @@ export class EnvironmentSecurityService {
     await this.#ensureSecurityDirectory();
     const record = await this.#withExclusiveLock(async () => {
       const recordExists = existsSync(this.#recordPath);
-      const current = recordExists ? this.#readRecord() : createRecord();
+      const current = recordExists
+        ? this.#readRecord()
+        : createRecord(identityToRestore(this.#homeDir));
       if (!recordExists) {
         this.#writeRecordAtomically(current);
       }
@@ -872,7 +879,7 @@ export class EnvironmentSecurityService {
     peerChatEnabled = false,
     sharedProjectRooms = false,
   ): Promise<PublicStationHandshake> {
-    const { environmentId } = await this.initialize();
+    const { environmentId } = await this.#currentRecord();
     return {
       schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
       environmentId,
@@ -900,7 +907,7 @@ export class EnvironmentSecurityService {
   }
 
   async createPublicProof(nonce: string): Promise<PublicStationProofResponse> {
-    const { environmentId, credential } = await this.initialize();
+    const { environmentId, credential } = await this.#currentRecord();
     const signature = createHmac('sha256', Buffer.from(credential, 'base64url'))
       .update(buildStationProofMessage(environmentId, nonce))
       .digest('base64url');
@@ -1199,6 +1206,15 @@ export class EnvironmentSecurityService {
     }
   }
 
+  /** For requests: `initialize()` creates the record once, under the lock. */
+  async #currentRecord(): Promise<EnvironmentSecurityRecord> {
+    if (!this.#devicePairingService) return this.initialize();
+    return readCurrentRecord(() => {
+      this.#assertExistingSecurityDirectory();
+      return this.#readRecord();
+    });
+  }
+
   #readRecord(recordPath = this.#recordPath): EnvironmentSecurityRecord {
     return readEnvironmentSecurityRecord(recordPath);
   }
@@ -1222,7 +1238,7 @@ export class EnvironmentSecurityService {
       fsyncSync(descriptor);
       closeSync(descriptor);
       descriptor = undefined;
-      renameSync(temporaryPath, this.#recordPath);
+      renameFileSyncRetrying(temporaryPath, this.#recordPath);
       if (process.platform !== 'win32') {
         const directoryDescriptor = openSync(
           this.#securityDir,
