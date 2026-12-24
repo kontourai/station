@@ -894,8 +894,12 @@ async function openDrawer() {
 const footer = () =>
   document.querySelector('.sidebar__footer--quiet') as HTMLElement;
 /** Customize and Settings are there from the first paint; the rest loads. */
-const account = () =>
-  within(footer()).findByRole('button', { name: /^Profile and settings:/ });
+const account = async () => {
+  // The footer itself is replaced when its code arrives, so look it up after.
+  const name = /^Profile and settings:/;
+  await screen.findByRole('button', { name });
+  return within(footer()).getByRole('button', { name });
+};
 
 describe('the quiet sidebar footer', () => {
   test('places Customize and Settings before icon-only Updates and the account, with no build identity', async () => {
