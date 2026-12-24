@@ -1123,20 +1123,36 @@ type TurnDigestTerminalMethod =
   | 'turn.aborted'
   | 'runtime.error';
 
-/** A turn's successful calls the engine reported as changing a file. */
-const TURN_FILE_ROWS_SQL = `FROM orchestration_events done
-         JOIN orchestration_events call
-           ON call.thread_id = done.thread_id AND call.turn_id = done.turn_id
-          AND call.method = 'tool.started' AND json_valid(call.payload)
-          AND json_extract(call.payload, '$.toolCallId') = json_extract(done.payload, '$.toolCallId')
-        WHERE done.thread_id = ? AND done.turn_id = ? AND done.method = 'tool.completed'
-          AND json_valid(done.payload)
-          AND json_extract(done.payload, '$.status') = 'success'
-          AND json_extract(done.payload, '$.toolKind') IN ('edit', 'delete', 'move')`;
-const TURN_FILE_PATH_SQL = `COALESCE(json_extract(call.payload, '$.arguments.path'),
-          json_extract(call.payload, '$.arguments.file_path'),
-          json_extract(call.payload, '$.arguments.filePath'))`;
-const TURN_FILE_COUNT_SQL = `SELECT COUNT(DISTINCT ${TURN_FILE_PATH_SQL}) AS total ${TURN_FILE_ROWS_SQL} AND typeof(${TURN_FILE_PATH_SQL}) = 'text'`;
+/**
+ * A turn's successful calls the engine reported as changing a file, and every
+ * path they name: one argument, or one for each entry of Codex's `changes`.
+ */
+const TURN_FILES_SQL = `WITH changed AS (
+        SELECT done.sequence AS sequence, call.payload AS payload
+          FROM orchestration_events done
+          JOIN orchestration_events call
+            ON call.thread_id = done.thread_id AND call.turn_id = done.turn_id
+           AND call.method = 'tool.started' AND json_valid(call.payload)
+           AND json_extract(call.payload, '$.toolCallId') = json_extract(done.payload, '$.toolCallId')
+         WHERE done.thread_id = ? AND done.turn_id = ? AND done.method = 'tool.completed'
+           AND json_valid(done.payload)
+           AND json_extract(done.payload, '$.status') = 'success'
+           AND json_extract(done.payload, '$.toolKind') IN ('edit', 'delete', 'move')
+      ), named AS (
+        SELECT sequence, COALESCE(json_extract(payload, '$.arguments.path'),
+               json_extract(payload, '$.arguments.file_path'),
+               json_extract(payload, '$.arguments.filePath'),
+               json_extract(payload, '$.arguments.notebook_path')) AS path
+          FROM changed
+        UNION ALL
+        SELECT changed.sequence,
+               CASE change.type WHEN 'object' THEN json_extract(change.value, '$.path') END
+          FROM changed, json_each(changed.payload, '$.arguments.changes') AS change
+      ), files AS (SELECT sequence, path FROM named WHERE typeof(path) = 'text')`;
+const TURN_FILE_COUNT_SQL = `${TURN_FILES_SQL} SELECT COUNT(DISTINCT path) AS total FROM files`;
+/** Calls that changed something without naming a file. */
+const TURN_UNNAMED_CHANGES_SQL = `${TURN_FILES_SQL} SELECT COUNT(*) AS total FROM changed
+        WHERE sequence NOT IN (SELECT sequence FROM files)`;
 /** Whether the engine reports tool kinds for the turn at all. */
 const TURN_TOOL_KINDS_SQL = `SELECT COUNT(*) AS total FROM orchestration_events
         WHERE thread_id = ? AND turn_id = ? AND method = 'tool.completed'
@@ -9221,16 +9237,17 @@ export class EventStore extends SessionListingReader {
   /**
    * How many distinct files one turn changed, counted as the turn digest
    * counts them. `undefined` when the engine reported no tool kinds for the
-   * turn: nothing was said about files, which is not the same as none.
+   * turn, or a change without its file: that is not known, which is not the
+   * same as none.
    */
   readTurnFilesChanged(threadId: string, turnId: string): number | undefined {
     const total = (sql: string) =>
       Number(
         (this.db.prepare(sql).get(threadId, turnId) as { total: number }).total,
       );
-    return total(TURN_TOOL_KINDS_SQL) > 0
-      ? total(TURN_FILE_COUNT_SQL)
-      : undefined;
+    if (total(TURN_TOOL_KINDS_SQL) === 0) return undefined;
+    if (total(TURN_UNNAMED_CHANGES_SQL) > 0) return undefined;
+    return total(TURN_FILE_COUNT_SQL);
   }
 
   /**
@@ -9330,8 +9347,8 @@ export class EventStore extends SessionListingReader {
     const kinded = this.db.prepare(TURN_TOOL_KINDS_SQL);
     const fileCount = this.db.prepare(TURN_FILE_COUNT_SQL);
     const fileList = this.db.prepare(
-      `SELECT ${TURN_FILE_PATH_SQL} AS path ${TURN_FILE_ROWS_SQL} AND typeof(${TURN_FILE_PATH_SQL}) = 'text'
-        GROUP BY path ORDER BY MIN(done.sequence) ASC LIMIT ${TURN_DIGEST_FILES_READ}`,
+      `${TURN_FILES_SQL} SELECT path FROM files
+        GROUP BY path ORDER BY MIN(sequence) ASC LIMIT ${TURN_DIGEST_FILES_READ}`,
     );
     const pullRequests = this.db.prepare(
       `SELECT descriptor FROM orchestration_declared_outputs

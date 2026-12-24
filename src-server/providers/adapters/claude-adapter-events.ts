@@ -24,6 +24,7 @@ import type {
   ProviderRuntimeErrorEvent,
   ToolOutputReceipt,
 } from '@kontourai/station-contracts/runtime-events';
+import { CLAUDE_FILE_EDIT_TOOLS } from '@kontourai/station-shared/tool-request-preview';
 import { STATION_BROWSER_MCP_SERVER_ID } from '../../tools/station-browser-policy.js';
 import type { ProviderSession } from '../adapter-shape.js';
 import { reportedModelMetadata } from '../llm/effective-model-metadata.js';
@@ -83,6 +84,13 @@ import {
   withParagraphBreak,
 } from './paragraph-boundary.js';
 import { UNRESOLVED_TOOL_OUTPUT } from './unresolved-tool-output.js';
+
+/**
+ * Claude Code names no kind for a call, but these built-in tools only ever
+ * write files. Its other tools stay without one: a command may write too.
+ */
+const claudeToolKind = (toolName: string) =>
+  CLAUDE_FILE_EDIT_TOOLS.has(toolName) ? { toolKind: 'edit' as const } : {};
 
 /** A token figure is only usable when it is a finite, non-negative count. */
 function tokenCount(value: unknown): number | undefined {
@@ -1356,6 +1364,7 @@ export function mapClaudeSdkMessage({
         method: 'tool.started',
         toolCallId: toolUse.id,
         toolName: toolUse.name,
+        ...claudeToolKind(toolUse.name),
         ...toolTitles.get(toolUse.id),
         arguments: toolUse.input,
       });
@@ -1462,6 +1471,7 @@ export function mapClaudeSdkMessage({
         method: 'tool.completed',
         toolCallId,
         toolName,
+        ...claudeToolKind(toolName),
         status: toolResult.is_error === true ? 'error' : 'success',
         output: withImageOmissions(
           summarizeClaudeToolResult(toolResult.content),

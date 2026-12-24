@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import type { ProviderSession } from '../../providers/adapter-shape.js';
 import {
   EventStore,
@@ -70,6 +71,46 @@ function buildRecord(
 }
 
 describe('codex-adapter-notifications', () => {
+  const temp = trackTempDirs();
+  test('every file of a change is counted from what Codex sends', () => {
+    const store = new EventStore(
+      join(temp('codex-files-changed-'), 'events.sqlite'),
+    );
+    const record = buildRecord({ activeTurnId: 'turn-1' });
+    const run = (id: string, item: Record<string, unknown>) => {
+      for (const [method, status] of [
+        ['item/started', 'inProgress'],
+        ['item/completed', 'completed'],
+      ])
+        handleCodexNotification({
+          record,
+          notification: {
+            method: method!,
+            params: { turnId: 'turn-1', item: { id, status, ...item } },
+          },
+          nowIso: () => '2026-01-02T00:00:00.000Z',
+          publish: (event) => void store.appendEvent(event),
+        });
+    };
+    const change = (path: string) => ({
+      path,
+      kind: { type: 'update' },
+      diff: '+',
+    });
+    try {
+      run('call-1', { type: 'commandExecution', command: 'ls', cwd: '/repo' });
+      expect(store.readTurnFilesChanged('thread-1', 'turn-1')).toBeUndefined();
+      run('call-2', {
+        type: 'fileChange',
+        changes: [change('/repo/a.ts'), change('/repo/b.ts')],
+      });
+      run('call-3', { type: 'fileChange', changes: [change('/repo/a.ts')] });
+      expect(store.readTurnFilesChanged('thread-1', 'turn-1')).toBe(2);
+    } finally {
+      store.close();
+    }
+  });
+
   test.each([
     [
       'commandExecution',
