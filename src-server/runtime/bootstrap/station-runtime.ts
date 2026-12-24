@@ -2800,6 +2800,7 @@ export class StationRuntime {
         // #4507: a Task worktree is never removed while a Session in it has a
         // running turn. Read when finalization runs, not at construction.
         isWorkspaceBusy: (path) => this.isWorkspaceBusy(path),
+        stationId: () => this.stationEnvironmentId,
       });
       this.promptSuggestions = new PromptSuggestions(
         () => this.configLoader.readAppConfigSync().promptSuggestions === true,

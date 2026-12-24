@@ -6,7 +6,6 @@ import {
   lstatSync,
   realpathSync,
 } from 'node:fs';
-import os from 'node:os';
 import { join, resolve } from 'node:path';
 import type { SessionStartBoundaryClaim } from '@kontourai/monument/session-boundary';
 import {
@@ -384,6 +383,11 @@ interface TaskGraphServiceDeps {
    * Absent (most tests): nothing is treated as running.
    */
   isWorkspaceBusy?: (path: string) => boolean;
+  /**
+   * This Station's own id, for the claims it writes into a Project's folder.
+   * The assignment provider only compares it, to tell two computers apart.
+   */
+  stationId?: () => string | null;
   logger?: TaskGraphServiceLogger;
   /** Injectable only to make cross-instance contention deterministic in tests. */
   acquireMutationLock?: FileMutationLock;
@@ -528,6 +532,9 @@ async function refuseDefiniteStartRejection<T>(start: Promise<T>): Promise<T> {
 function isNamespacedWorkItemRef(ref: string): boolean {
   return ref.includes(':');
 }
+
+/** Before Station has read its identity; its session id is still unique. */
+const UNIDENTIFIED_STATION = 'station';
 
 function toClaimActor(actor: AssignmentClaimActor) {
   return {
@@ -2155,6 +2162,7 @@ export class TaskGraphService {
   /** #4507: Task-owned worktree records, kept out of the task store. */
   private readonly taskWorktrees: TaskWorktreeStore;
   private readonly isWorkspaceBusy?: (path: string) => boolean;
+  private readonly stationId: () => string | null;
   /** Tasks whose worktree finalization waits for a running turn to end. */
   private readonly deferredTaskWorktrees = new Set<string>();
   /** Whether deferrals recorded by an earlier process were read back yet. */
@@ -2168,6 +2176,7 @@ export class TaskGraphService {
       deps.acquireMutationLock,
     );
     this.isWorkspaceBusy = deps.isWorkspaceBusy;
+    this.stationId = deps.stationId ?? (() => null);
     this.orchestrationService = deps.orchestrationService;
     this.projectService = deps.projectService;
     this.localProjectIdFor = deps.localProjectIdFor;
@@ -5789,7 +5798,11 @@ export class TaskGraphService {
     return {
       subjectId,
       artifactRoot: this.assignmentArtifactRoot(workspace),
-      actor: { runtime: 'station', session_id: sessionId, host: os.hostname() },
+      actor: {
+        runtime: 'station',
+        session_id: sessionId,
+        host: this.stationId() ?? UNIDENTIFIED_STATION,
+      },
     };
   }
 
