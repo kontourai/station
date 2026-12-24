@@ -498,7 +498,7 @@ Send refreshes readiness and negotiates the versioned journal route before
 creating work. The composer binds draft ownership to connection authority and
 Task incarnation. A changed connection cannot receive the old draft. A failed
 preflight retains an editable draft; a lost create acknowledgement freezes the
-intent and reuses its operation for an explicit retry. A later retry preflight
+intent and reuses its operation for every later try. A later retry preflight
 failure preserves the original uncertainty and operation. Ordinary message
 writes use captured request authority and send the expected Task creation time;
 the history grant rereads that incarnation and scope after principal resolution,
@@ -639,10 +639,20 @@ The room and thread boxes stay open while a message is sent. Text written
 meanwhile waits: Enter puts it in line, and each message goes once the one
 before was taken in, so none overtakes another. Pressing Send keeps the focus in
 the box, so a phone's keyboard stays open. If Station answers that it did not
-take a room message in (a 4xx other than 408), the text returns in front of what was
-written since, with the reason. Only an answer that settles nothing locks the
-box on that exact message until it is retried or discarded; later text returns
-after that. A message still on its way is not called unconfirmed.
+take a room message in (a 4xx other than 408), the text returns in front of what
+was written since, with the reason.
+
+Without an answer the composer settles the send itself
+([untilAnswered](../../src-ui/src/workspace-panes/until-answered.ts)): it sends
+the same proposal or operation again after 1, 3, 8, 20 and then every 30 seconds,
+and at once when the connection returns. The server recognises the repeat, so
+nothing is posted or started twice. After six seconds one line above the box says
+that Station isn't answering yet, with **Discard**. Later messages wait behind it.
+After ten minutes, or a refusal of a later try, nothing goes out by itself any
+more: the box holds that exact message until it is sent again or discarded, and
+later text returns after that. The clock is read before every try, so a device
+that wakes up hours later sends nothing old. Offline, no try is made. A reload
+still only offers the saved message.
 
 After an uncertain message settles, the composer restores typing focus only if
 the original textarea, connection authority and Task incarnation remain current
