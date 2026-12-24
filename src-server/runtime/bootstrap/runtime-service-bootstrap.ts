@@ -329,7 +329,7 @@ export function createRuntimeServiceBundle(
         homeDir: context.projectHomeDir,
         events: context.orchestrationEventStore,
         tasks: context.tasks,
-        agents: () => agentService.listAgents(),
+        report: (message, meta) => context.logger.warn(message, meta),
       }),
     );
 

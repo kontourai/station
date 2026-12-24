@@ -102,8 +102,8 @@ export async function projectAuthorityFixture() {
   await git('init', '-b', 'main');
   const storage = new FileStorageAdapter(home);
   const manifests = new ProjectManifestStore(home, storage);
-  /** Whatever a test puts here is an agent of this Station. */
-  const agents: { slug: string; project?: string }[] = [];
+  /** What the choice of a short name put into the log. */
+  const reports: { message: string; meta: object }[] = [];
   const projects = new ProjectService(
     storage,
     manifests,
@@ -114,7 +114,7 @@ export async function projectAuthorityFixture() {
         chatProjects: () => store.chatProjects(),
       },
       tasks: () => graph.listTasks(),
-      agents: async () => agents,
+      report: (message, meta) => reports.push({ message, meta }),
     }),
   );
   const membership = createProjectMembershipRuntime(home, stationId, storage);
@@ -160,7 +160,7 @@ export async function projectAuthorityFixture() {
     },
     logger,
     featurePreviews,
-    agentService: deepStub({ listAgents: async () => agents }),
+    agentService: deepStub({ listAgents: async () => [] }),
     projectMembership: membership.service,
     projectSharedTasks: membership.sharedTasks,
     deploymentAuthentication: accounts,
@@ -360,7 +360,7 @@ export async function projectAuthorityFixture() {
     featurePreviews,
     checkout,
     graph,
-    agents,
+    reports,
     events: store,
   };
 }

@@ -607,12 +607,16 @@ export class ProjectService {
    * earlier one. It is refused like any other name that is taken.
    */
   private refuseSameName(base: string): void {
-    const there = this.storageAdapter
-      .listProjects()
-      .some(
-        ({ slug, name }) =>
-          slug.startsWith(`${base}-`) && slugifyProjectName(name) === base,
-      );
+    const there = (this.shortNames?.projects() ?? []).some((slug) => {
+      if (!slug.startsWith(`${base}-`)) return false;
+      try {
+        const { name } = this.storageAdapter.getProject(slug);
+        return slugifyProjectName(name) === base;
+      } catch {
+        // One that can't be read must not stop every other one.
+        return false;
+      }
+    });
     if (there)
       throw new FileStorageAlreadyExistsError(
         'A Project with this name already exists',
@@ -679,7 +683,7 @@ export class ProjectService {
       this.shortNames &&
       shortName !== 'take-back' &&
       // A Project that is there is refused by the storage, by its name.
-      !this.shortNames.isProject(slug)
+      !this.shortNames.projects().includes(slug)
     ) {
       if (shortName === 'from-name') {
         this.refuseSameName(slug);

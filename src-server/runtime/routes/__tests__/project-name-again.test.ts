@@ -4,6 +4,13 @@ import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { expect, test } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { AutomationStore } from '../../../services/automation/automation-store.js';
+import { DiscordGatewayConfigurationStore } from '../../../services/discord/discord-gateway-config-store.js';
+import { ProposedChangeService } from '../../../services/projects/proposed-change-service.js';
+import {
+  PullRequestFeedbackStore,
+  pullRequestFeedbackStorePath,
+} from '../../../services/pull-requests/pull-request-feedback-store.js';
+import { createSchedulerLedger } from '../../../services/scheduling/scheduler-ledger.js';
 import { projectAuthorityFixture } from './helpers/project-authority-fixture.js';
 
 /** A new Project with the name of a deleted one starts empty. */
@@ -103,10 +110,59 @@ const STAYS: [
   ],
   [
     'an agent',
+    (f) =>
+      file(f, 'agents/scout/agent.json', JSON.stringify({ project: 'pier' })),
+  ],
+  [
+    'a paused schedule that works in it',
     (f) => {
-      f.agents.push({ slug: 'scout', project: 'pier' });
-      return () => f.agents.pop();
+      const ledger = createSchedulerLedger({
+        directory: join(f.home, 'scheduler'),
+      });
+      ledger.create({
+        name: 'tides',
+        prompt: 'Write the tide report',
+        enabled: false,
+        createdAt: '2026-12-01T09:00:00.000Z',
+        target: {
+          kind: 'dedicated',
+          agent: 'scout',
+          workspace: { kind: 'project', projectSlug: 'pier' },
+        },
+      } as never);
+      return () => {
+        ledger.remove('tides');
+        ledger.close();
+      };
     },
+  ],
+  [
+    'a webhook',
+    (f) =>
+      file(
+        f,
+        'security/inbound-webhooks.json',
+        JSON.stringify({
+          schemaVersion: 1,
+          tokens: [
+            {
+              id: 'pier',
+              name: 'Pier',
+              secret: 's'.repeat(40),
+              starts: [{ agentId: 'scout', projectSlug: 'pier' }],
+            },
+          ],
+        }),
+      ),
+  ],
+  [
+    'a rule',
+    (f) =>
+      file(
+        f,
+        'config/delegation-grants.json',
+        JSON.stringify([{ grant: { projects: ['pier'] } }]),
+      ),
   ],
   [
     'a file in the work folder',
@@ -186,4 +242,67 @@ test('two people make “Pier” at the same moment', async () => {
     [1, 2].map(() => made(f, { name: 'Pier', workingDirectory: f.checkout })),
   );
   expect(more.map(({ slug }) => slug)).toEqual(['pier-3', 'pier-4']);
+});
+
+test('one damaged Project doesn’t stop another one from being made', async () => {
+  const f = await projectAuthorityFixture();
+  file(f, 'projects/pier-9/project.json', '{"id"');
+  const project = await made(f, { ...fromName, workingDirectory: f.checkout });
+  expect(project.slug).toBe('pier');
+});
+
+test('changes and reviews that an earlier Station left keep the name used', async () => {
+  const f = await projectAuthorityFixture();
+  // Delete removes them now. A Station before that left them.
+  await new ProposedChangeService(f.home).create({
+    sessionId: 'session-1',
+    projectId: 'pier',
+    path: 'README.md',
+    changeType: 'modify',
+    contentKind: 'markdown',
+    baseSnapshot: { content: 'old' },
+    proposedSnapshot: { content: 'new' },
+    sourceRuntime: 'claude',
+    createdAt: '2026-12-01T00:00:00.000Z',
+  });
+  const reviews = new PullRequestFeedbackStore(
+    pullRequestFeedbackStorePath(f.home),
+  );
+  reviews.writeHeadReview({
+    prKey: 'github.com/example/ferry#1',
+    headSha: 'a'.repeat(40),
+    projectSlug: 'ferry',
+    state: 'reviewed',
+    requiredIds: [],
+    findings: [],
+    others: 0,
+    startedAt: '2026-12-01T00:00:00.000Z',
+    rerun: 0,
+  });
+  reviews.close();
+  new DiscordGatewayConfigurationStore(f.home).write({
+    schemaVersion: 1,
+    identities: [
+      {
+        discordUserId: 'theo',
+        stationIdentity: 'operator',
+        projectFileProjects: ['harbor'],
+      },
+    ],
+  });
+  for (const [name, slug] of [
+    ['Pier', 'pier'],
+    ['Ferry', 'ferry'],
+    ['Harbor', 'harbor'],
+  ])
+    expect(
+      (
+        await made(f, {
+          name,
+          slug,
+          slugFromName: true,
+          workingDirectory: f.checkout,
+        })
+      ).slug,
+    ).toBe(`${slug}-2`);
 });

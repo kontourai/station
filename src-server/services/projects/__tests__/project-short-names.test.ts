@@ -4,179 +4,171 @@ import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   describeShortNameRemains,
-  ProjectShortNames,
-  type ShortNameSources,
+  type ShortNameRemains,
+  stationShortNames,
 } from '../project-short-names.js';
 
 const temp = trackTempDirs();
 
-function names(given: Partial<ShortNameSources> = {}) {
+/** Station's real sources; only Tasks and chats come from the test. */
+function station(
+  given: {
+    tasks?: string[];
+    chats?: { chatId: string; projectSlug: string }[];
+  } = {},
+) {
   const homeDir = temp('project-short-names-');
-  const put = (path: string, text = '{}') => {
+  const report = vi.fn();
+  const chatProjects = vi.fn(async () => given.chats ?? []);
+  const put = (path: string, content: unknown) => {
     mkdirSync(join(homeDir, path, '..'), { recursive: true });
-    writeFileSync(join(homeDir, path), text);
+    writeFileSync(
+      join(homeDir, path),
+      typeof content === 'string' ? content : JSON.stringify(content),
+      { mode: 0o600 },
+    );
     return () => rmSync(join(homeDir, path));
   };
   return {
     put,
-    names: new ProjectShortNames({
+    report,
+    chatProjects,
+    names: stationShortNames({
       homeDir,
-      taskProjects: () => [],
-      chatProjects: () => [],
-      agentProjects: async () => [undefined],
-      automations: () => ({ sources: [], rules: [] }) as never,
-      webhooks: () => ({ schemaVersion: 1 }),
-      deleting: async () => [],
-      ...given,
+      events: { chatProjects },
+      tasks: () => (given.tasks ?? []).map((projectId) => ({ projectId })),
+      report,
     }),
   };
 }
+const CHAT = 'agents/scout/memory/conversations/c1.json';
 
 test('a name nobody ever used is free', async () => {
-  const f = names();
+  const f = station();
   expect(await f.names.free('pier')).toBe('pier');
   await expect(f.names.assertFree('pier')).resolves.toBeUndefined();
-});
-
-test.each<[string, Partial<ShortNameSources>]>([
-  ['a Task', { taskProjects: () => ['pier'] }],
-  ['a chat', { chatProjects: () => [{ chatId: 'c1', projectSlug: 'pier' }] }],
-  ['an agent', { agentProjects: async () => ['pier'] }],
-  [
-    'an automation, also a paused one',
-    {
-      automations: () =>
-        ({
-          sources: [],
-          rules: [{ enabled: false, action: { projectId: 'pier' } }],
-        }) as never,
-    },
-  ],
-  [
-    'what may start an automation',
-    {
-      automations: () =>
-        ({
-          sources: [{ grants: [{ projectId: 'pier' }] }],
-          rules: [],
-        }) as never,
-    },
-  ],
-  [
-    'a webhook',
-    {
-      webhooks: () =>
-        ({
-          schemaVersion: 1,
-          tokens: [{ starts: [{ agentId: 'scout', projectSlug: 'pier' }] }],
-        }) as never,
-    },
-  ],
-  ['a deletion that isn’t finished', { deleting: async () => ['pier'] }],
-  ['a Task that spells it differently', { taskProjects: () => ['Pier'] }],
-])('while %s names it, a short name isn’t given out', async (_, given) => {
-  const f = names(given);
-  expect(await f.names.free('pier')).toBe('pier-2');
-  await expect(f.names.assertFree('pier')).rejects.toMatchObject({
-    takenSlug: 'pier',
-  });
+  expect(f.report).not.toHaveBeenCalled();
 });
 
 test('says that a short name is used and what is free, and not by what', async () => {
-  const f = names({ taskProjects: () => ['pier', 'pier-2'] });
-  await expect(f.names.assertFree('pier')).rejects.toThrow(
-    /^The short name “pier” is already used\. “pier-3” is free\.$/,
+  const f = station({ tasks: ['pier', 'PIER-2'] });
+  await expect(f.names.assertFree('Pier')).rejects.toThrow(
+    /^The short name “Pier” is already used\. “Pier-3” is free\.$/,
   );
 });
 
-test('a Project that is there keeps its name, in any spelling', async () => {
-  const f = names();
-  f.put('projects/Pier/project.json');
+test('a Project that is there keeps its name, in any spelling, also a damaged one', async () => {
+  const f = station();
+  f.put('projects/Pier/project.json', '{"id"');
   expect(await f.names.free('pier')).toBe('pier-2');
 });
 
 test.each([
-  ['one of its chats', '{"id":"c1","metadata":{"projectSlug":"pier"}}', true],
+  ['one of its chats', { id: 'c1', metadata: { projectSlug: 'pier' } }, true],
+  ['a chat of another Project', { metadata: { projectSlug: 'pie' } }, false],
   [
-    'a damaged one that names it',
-    '{"id":"c1","metadata":{"projectSlug":"pier"',
+    'a damaged one that still says it',
+    '{"metadata":{"projectSlug":"pier"',
     true,
   ],
-  [
-    'a chat of another Project',
-    '{"id":"c1","metadata":{"projectSlug":"pie"}}',
-    false,
-  ],
-])('a stored chat counts: %s', async (_, text, used) => {
-  const f = names();
-  const remove = f.put('agents/scout/memory/conversations/c1.json', text);
+])('a stored chat counts: %s', async (_, content, used) => {
+  const f = station();
+  const remove = f.put(CHAT, content);
   expect(await f.names.free('pier')).toBe(used ? 'pier-2' : 'pier');
   // The last thing goes, and the name is free again.
   remove();
   expect(await f.names.free('pier')).toBe('pier');
 });
 
+test.each([
+  [{ name: 'Scout', project: 'pier' }, 'pier-2'],
+  [{ name: 'Scout' }, 'pier'],
+  ['{"name":"Scout","project":"pier"', 'pier-2'],
+])('an agent counts by its own file: %j', async (content, free) => {
+  const f = station();
+  f.put('agents/scout/agent.json', content);
+  expect(await f.names.free('pier')).toBe(free);
+});
+
 test('the work folder counts while something lies in it', async () => {
-  const f = names();
-  f.put('workspaces/pier/.DS_Store');
+  const f = station();
+  f.put('workspaces/pier/.DS_Store', '');
   expect(await f.names.free('pier')).toBe('pier');
-  const remove = f.put('workspaces/pier/notes.md');
+  f.put('workspaces/pier/notes.md', 'Only here');
   expect(await f.names.free('pier')).toBe('pier-2');
-  remove();
-  expect(await f.names.free('pier')).toBe('pier');
 });
 
-test('while something can’t be read, a name counts as used, and a Project can still be made', async () => {
-  const f = names({
-    webhooks: () => {
-      throw new Error('Damaged');
-    },
-  });
-  expect(await f.names.free('pier')).toMatch(/^pier-[0-9a-f]{6}$/);
-  await expect(f.names.assertFree('pier')).rejects.toThrow(
-    /^The short name “pier” is already used\. “pier-[0-9a-f]{6}” is free\.$/,
-  );
-});
+test.each([
+  ['agents/scout/agent.json', 'agents'],
+  [CHAT, 'chats'],
+  ['security/inbound-webhooks.json', 'webhooks'],
+  ['config/delegation-grants.json', 'rules for delegated work'],
+])(
+  'while %s can’t be read, no name is known to be free, and the log says why',
+  async (path, what) => {
+    const f = station();
+    f.put(path, '{"cut off');
+    // A Project can still be made, with an ending nobody takes for a number.
+    expect(await f.names.free('pier')).toMatch(/^pier-[a-z]{6}$/);
+    expect(f.report).toHaveBeenCalledOnce();
+    expect(f.report.mock.calls[0]![1]).toMatchObject({ what });
+    await expect(f.names.assertFree('pier')).rejects.toThrow(
+      /^Station can’t tell now whether the short name “pier” is free\. “pier-[a-z]{6}” is\.$/,
+    );
+  },
+);
 
-test('names only what an earlier Project left', () => {
-  const nothing = {
-    tasks: 0,
-    chats: 0,
-    agents: 0,
-    automations: 0,
-    files: false,
-    deleting: false,
-  };
-  const say = (some: Partial<typeof nothing>) =>
-    describeShortNameRemains('Pier', { ...nothing, ...some });
-  expect(say({})).toBeUndefined();
-  expect(say({ tasks: 3, chats: 5, files: true })).toBe(
-    '“Pier” was here before. Its 3 Tasks, 5 chats and files in its folder will belong to it again.',
-  );
-  expect(say({ chats: 1 })).toBe(
-    '“Pier” was here before. Its 1 chat will belong to it again.',
-  );
+test('a damaged list of deletions isn’t lost in silence', async () => {
+  const f = station();
+  f.put('config/project-deletions.json', '[{"id":');
+  await f.names.free('pier');
+  expect(f.report).toHaveBeenCalled();
 });
 
 test('reads everything once, however many names are taken', async () => {
-  const chatProjects = vi.fn(() => [{ chatId: 'c1', projectSlug: 'pier' }]);
-  const f = names({
-    chatProjects,
-    taskProjects: () => ['pier-2', 'pier-3', 'pier-4', 'PIER-5'],
+  const f = station({
+    chats: [{ chatId: 'c1', projectSlug: 'pier' }],
+    tasks: ['pier-2', 'pier-3', 'pier-4', 'PIER-5'],
   });
   await expect(f.names.assertFree('pier')).rejects.toMatchObject({
     suggestedSlug: 'pier-6',
   });
-  expect(chatProjects).toHaveBeenCalledOnce();
+  expect(f.chatProjects).toHaveBeenCalledOnce();
 });
 
-test('a chat that is kept twice is one chat', async () => {
-  const f = names({
-    chatProjects: () => [{ chatId: 'c1', projectSlug: 'pier' }],
+test('a chat that is kept twice is one chat, and one of two Projects keeps both names', async () => {
+  const f = station({
+    chats: [
+      { chatId: 'c1', projectSlug: 'pier' },
+      { chatId: 'c1', projectSlug: 'ferry' },
+    ],
   });
-  f.put(
-    'agents/scout/memory/conversations/c1.json',
-    '{"id":"c1","metadata":{"projectSlug":"pier"}}',
-  );
+  f.put(CHAT, { id: 'c1', metadata: { projectSlug: 'pier' } });
   expect((await f.names.remains('pier')).chats).toBe(1);
+  expect(await f.names.free('pier')).toBe('pier-2');
+  expect(await f.names.free('ferry')).toBe('ferry-2');
+});
+
+test('names only what an earlier Project left', () => {
+  const nothing: ShortNameRemains = {
+    tasks: 0,
+    chats: 0,
+    agents: 0,
+    automations: 0,
+    schedules: 0,
+    rules: 0,
+    changes: 0,
+    reviews: 0,
+    folders: 0,
+    deleting: 0,
+  };
+  const say = (some: Partial<ShortNameRemains>) =>
+    describeShortNameRemains('Pier', { ...nothing, ...some });
+  expect(say({})).toBeUndefined();
+  expect(say({ tasks: 3, chats: 5, folders: 1 })).toBe(
+    '“Pier” was here before. Its 3 Tasks, 5 chats and files in its folder will belong to it again.',
+  );
+  expect(say({ schedules: 1 })).toBe(
+    '“Pier” was here before. Its 1 schedule will belong to it again.',
+  );
 });

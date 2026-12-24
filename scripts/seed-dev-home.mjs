@@ -210,6 +210,7 @@ export const ORCHESTRATION_KEEP_TABLES = Object.freeze([
   'orchestration_conversation_history',
   'orchestration_conversation_history_quarantine',
   'orchestration_conversation_history_upgrade',
+  'orchestration_conversation_project_progress',
   'orchestration_conversation_sessions',
   'orchestration_conversation_start_context',
   'orchestration_declared_outputs',

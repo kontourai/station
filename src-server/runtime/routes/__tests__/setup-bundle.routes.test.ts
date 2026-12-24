@@ -101,9 +101,9 @@ function fixture(home: string) {
     async () => settings.isolation,
     stationShortNames({
       homeDir: home,
-      events: { chatProjects: () => earlier.chats },
+      events: { chatProjects: async () => earlier.chats },
       tasks: () => earlier.tasks,
-      agents: () => agents.listAgents(),
+      report: () => {},
     }),
   );
   const agents = new AgentService(

@@ -296,6 +296,13 @@ CREATE TABLE IF NOT EXISTS orchestration_conversation_history_upgrade (
   completed_at TEXT
 );
 
+-- How far old rows were looked at for the Project they belong to.
+CREATE TABLE IF NOT EXISTS orchestration_conversation_project_progress (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  thread_id TEXT NOT NULL,
+  complete INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS orchestration_conversation_history_quarantine (
   thread_id TEXT PRIMARY KEY,
   reason TEXT NOT NULL,

@@ -3567,7 +3567,7 @@ export class EventStore extends SessionListingReader {
       // their selected metadata, so this ordering prevents the repair from
       // preparing a duplicate payload read without carrying an unbounded
       // exclusion set into SQLite.
-      this.backfillConversationHistoryProjectSlugs();
+      this.fillOldProjectSlugs(MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE);
       this.ensureConversationHistoryUpgrade();
       this.ensureThreadContentProjection();
       this.conversationSessionLineage =
@@ -15056,7 +15056,10 @@ export class EventStore extends SessionListingReader {
    * Every chat that names a Project, archived and ended ones too, from the one
    * row each of them has. Reading their starts would take seconds.
    */
-  chatProjects(): { chatId: string; projectSlug: string }[] {
+  async chatProjects(): Promise<{ chatId: string; projectSlug: string }[]> {
+    // Old rows may not say it yet. In small steps, so that nobody waits long.
+    while (!this.fillOldProjectSlugs(50))
+      await new Promise((resolve) => setImmediate(resolve));
     return this.db
       .prepare(
         `SELECT COALESCE(cs.conversation_id, h.thread_id) AS chatId,
@@ -19063,29 +19066,44 @@ export class EventStore extends SessionListingReader {
   }
 
   /**
-   * Fill only one small legacy window per boot. This is deliberately separate
-   * from the complete history upgrade: a project label is display metadata,
-   * so it must not turn a normal startup into an unbounded ledger replay.
+   * Rows from before the column existed get their Project from their events. A
+   * start looks at only a small window: a project label must not turn it into
+   * an unbounded ledger replay. The next one goes on behind it, since a chat
+   * without a Project never leaves the set. `true`: every row was looked at.
    */
-  private backfillConversationHistoryProjectSlugs(): void {
+  private fillOldProjectSlugs(limit: number): boolean {
+    const progress = this.db
+      .prepare(
+        'SELECT thread_id, complete FROM orchestration_conversation_project_progress WHERE id = 1',
+      )
+      .get() as { thread_id: string; complete: number } | undefined;
+    if (progress?.complete) return true;
     const threads = this.db
       .prepare(
         `SELECT thread_id FROM orchestration_conversation_history
-         WHERE project_slug IS NULL
+         WHERE project_slug IS NULL AND thread_id > ?
          ORDER BY thread_id ASC
          LIMIT ?`,
       )
-      .all(MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE) as Array<{
-      thread_id: string;
-    }>;
-    // Freshly upgraded threads already projected their latest project label
-    // above. If no older incomplete row remains, do not even prepare the
-    // duplicate payload projection; preparation itself is part of the
-    // bounded startup query budget.
-    if (threads.length === 0) return;
-    // A chat without a project never leaves this set, so this runs for it on
-    // every boot. `+sequence` keeps SQLite on a `(thread_id, method)` index: to
-    // satisfy a plain ORDER BY it would walk the thread's whole history.
+      .all(progress?.thread_id ?? '', limit) as Array<{ thread_id: string }>;
+    if (threads.length > 0) this.fillProjectSlugsOf(threads);
+    const complete = threads.length < limit;
+    this.db
+      .prepare(
+        `INSERT INTO orchestration_conversation_project_progress (id, thread_id, complete)
+         VALUES (1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET thread_id = excluded.thread_id, complete = excluded.complete`,
+      )
+      .run(
+        threads.at(-1)?.thread_id ?? progress?.thread_id ?? '',
+        complete ? 1 : 0,
+      );
+    return complete;
+  }
+
+  private fillProjectSlugsOf(threads: readonly { thread_id: string }[]): void {
+    // `+sequence` keeps SQLite on a `(thread_id, method)` index: to satisfy a
+    // plain ORDER BY it would walk the thread's whole history.
     const selectProject = this.db.prepare(
       `SELECT payload FROM orchestration_events
        WHERE thread_id = ?
