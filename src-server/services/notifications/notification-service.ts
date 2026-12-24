@@ -1439,7 +1439,13 @@ export class NotificationService {
     const rows = await this.readFiltered(opts);
     const mayOpen =
       automationRunReader && rows.some(automationRunOf)
-        ? await automationRunReader()
+        ? await automationRunReader().catch((error: unknown) => {
+            // Unnamed then, as for anybody who may not open them.
+            logger.warn('Automation runs could not be read for the Inbox', {
+              error,
+            });
+            return () => false;
+          })
         : () => false;
     return rows.flatMap((row) => {
       const run = automationRunOf(row);

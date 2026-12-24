@@ -162,3 +162,19 @@ test('is one thing that needs a person, for those who may open it only', async (
   // Only its owner's decision takes it away, never "Mark done".
   expect(isAcknowledgeableAttentionKind('automation-stopped')).toBe(false);
 });
+
+test('while the scheduler cannot be read the list still answers', async () => {
+  const service = new AttentionProjectionService(
+    { list: async () => [] },
+    { listSessionReadModel: async () => [] } as never,
+    {} as never,
+  );
+  const app = createAttentionRoutes(service, {
+    viewerStoppedAutomations: async () => {
+      throw new Error('scheduler storage unavailable');
+    },
+  });
+  const response = await app.request('/');
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ data: { items: [] } });
+});
