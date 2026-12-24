@@ -758,7 +758,15 @@ describe('CLI core commands over HTTP', () => {
                 turnId: acceptedChatTurnId,
                 delta: 'CHILD_CONTEXT_OK',
               });
+              const stopped = /^trigger child stop: (.*)$/.exec(chatInputText);
               if (chatInputText === 'trigger child eof') stream.end();
+              else if (stopped)
+                emit({
+                  method: 'turn.aborted',
+                  threadId: acceptedChatSessionId,
+                  turnId: acceptedChatTurnId,
+                  reason: stopped[1],
+                });
               else
                 emit({
                   method: 'turn.completed',
@@ -1890,6 +1898,24 @@ describe('CLI core commands over HTTP', () => {
       finishReason: 'stop',
     });
     expect(orchestrationCommands).toHaveLength(1);
+    await chatEventsClosed;
+  });
+
+  test.each([
+    ['interrupted', 'Canceled'],
+    ['superseded', 'Replaced by a newer message'],
+    ['Quota reached.', 'Quota reached.'],
+  ])('says in words that a turn stopped with %s', async (reason, line) => {
+    const { runCli } = await import('../cli.js');
+    await expect(
+      runCli([
+        'chat',
+        'codex',
+        `trigger child stop: ${reason}`,
+        '--session=runtime-thread',
+        `--api-base=${apiBase}`,
+      ]),
+    ).rejects.toThrow(new Error(line));
     await chatEventsClosed;
   });
 

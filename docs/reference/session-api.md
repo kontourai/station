@@ -866,7 +866,7 @@ protocol.
 
 The browser hands eligible busy sends and IndexedDB replay to the server inbox
 with `whenBusy: 'queue'`; a definitive unqueued refusal of a composer send
-restores the draft. A replay neither clears nor restores the composer.
+puts the text back in front of what was typed since. A replay neither clears nor restores the composer.
 Legacy sessionStorage records lack a Station/authority identity and remain
 review-only, without automatic drain or reassignment to the current account.
 New hosts expose `steerHead` in the inbox snapshot. Pass it as the steer’s
