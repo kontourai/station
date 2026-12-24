@@ -590,7 +590,7 @@
 }
 /* A Start that cannot start reads as disabled in both themes: the shared
    primary's faded fill stayed close to its enabled colour on a dark page. */
-.start-composer__start:disabled:not([aria-busy="true"]) {
+.start-composer__start:is(:disabled, .is-unavailable):not([aria-busy="true"]) {
   border-color: var(--k-line);
   background: var(--k-panel-raised);
   color: var(--k-text-muted);
