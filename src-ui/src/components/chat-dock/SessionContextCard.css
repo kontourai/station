@@ -624,3 +624,10 @@ button.session-context-card__line {
   margin-inline: calc(-1 * var(--k-space-2));
   inline-size: calc(100% + 2 * var(--k-space-2));
 }
+
+/* Review starts on Details' left edge: the ghost button's inline padding
+   moves outside it, as the folder line's action does on the right. */
+.chat-details-work__review {
+  align-self: start;
+  margin-inline-start: calc(-1 * var(--k-space-1));
+}

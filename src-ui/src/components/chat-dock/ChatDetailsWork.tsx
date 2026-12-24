@@ -141,7 +141,12 @@ function ChangedFiles({
         </ul>
       )}
       {onReview && (
-        <Button size="sm" variant="ghost" onClick={onReview}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="chat-details-work__review"
+          onClick={onReview}
+        >
           Review
         </Button>
       )}
