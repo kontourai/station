@@ -948,6 +948,9 @@ export function TaskRoomComposer({
       setPreparing(false);
     }
   };
+  // A request on its way has no unknown outcome yet; only a missing answer
+  // makes one.
+  const inDoubt = !pending || stillStarting > 0;
   const submitLatest = useRef(submit);
   submitLatest.current = submit;
   useEffect(() => {
@@ -1031,7 +1034,7 @@ export function TaskRoomComposer({
           recovery is unavailable.
         </p>
       )}
-      {unconfirmed && (
+      {unconfirmed && inDoubt && (
         <Button
           variant="secondary"
           disabled={pending || connectionChanged || !scope?.isCurrent()}
@@ -1076,13 +1079,13 @@ export function TaskRoomComposer({
           Check saved request status
         </Button>
       )}
-      {unconfirmedMessage && (
+      {unconfirmedMessage && inDoubt && (
         <p role="status">
           Couldn’t confirm this message was sent. Retry sends the same message;
           discarding only removes your local copy.
         </p>
       )}
-      {unconfirmed && (
+      {unconfirmed && inDoubt && (
         <p role="status">
           {stillStarting
             ? 'The agent is still being started. Station looks again by itself.'

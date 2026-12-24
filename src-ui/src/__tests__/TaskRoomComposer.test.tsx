@@ -1726,3 +1726,26 @@ test('a request that was still starting and then runs leaves an empty box', asyn
     screen.queryByRole('group', { name: 'Files that go with your message' }),
   ).toBeNull();
 }, 15_000);
+
+test('a request on its way has no unknown outcome yet', async () => {
+  let fail!: (error: Error) => void;
+  mocks.agent.mockImplementationOnce(
+    () =>
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+  );
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  expect(screen.queryByText(/unknown outcome/)).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Check saved request status' }),
+  ).toBeNull();
+  // Only a missing answer makes one.
+  await act(async () => fail(new Error('lost')));
+  expect(await screen.findByText(/unknown outcome/)).toBeTruthy();
+});
