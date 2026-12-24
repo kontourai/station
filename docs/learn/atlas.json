@@ -250,6 +250,7 @@
         "OperationalEventSubscriptions",
         "ExtensionNotificationBindings",
         "SchedulerLedger and BuiltinScheduler",
+        "KeepAwake",
         "IsolatedRepairController",
         "NativeInvocationRuns",
         "Monitoring history and Agent catalog reads",
