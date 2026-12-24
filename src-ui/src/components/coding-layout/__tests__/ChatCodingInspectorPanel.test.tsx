@@ -533,7 +533,7 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
     running.getByRole('button', { name: '2 changed files · +2 −1' }),
   ).toBeTruthy();
   unfold('Work');
-  const lineage = within(screen.getByRole('region', { name: 'Lineage' }));
+  const lineage = within(screen.getByRole('region', { name: 'Where it came from' }));
   expect(await lineage.findByText('Haiku → Sonnet')).toBeTruthy();
   // Delegated work and engine history are listed once, elsewhere.
   expect(lineage.queryByText('Reviewer · Subagent')).toBeNull();
@@ -641,11 +641,11 @@ test('the inspector picker holds Details, Files, Changes and Terminal; Setup and
 test('Details’ section choices survive closing and reopening the inspector', () => {
   const first = mount();
   fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-  fireEvent.click(screen.getByRole('switch', { name: 'Lineage' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Where it came from' }));
   first.unmount();
   mount();
   unfold('Work');
-  expect(screen.queryByRole('region', { name: 'Lineage' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Where it came from' })).toBeNull();
   expect(screen.getByRole('region', { name: 'Checks' })).toBeTruthy();
 });
 
@@ -783,7 +783,7 @@ test('engine history preserves returns, unknown sessions and earlier pages in Us
   fireEvent.click(picker);
   fireEvent.click(screen.getByRole('menuitemradio', { name: '2–4 of 4' }));
   expect(history.getByText('Release agent · GPT-5')).toBeTruthy();
-  // Lineage, in Work, leaves engine history to Usage.
+  // Where it came from, in Work, leaves engine history to Usage.
   unfold('Work');
   expect(
     screen.getAllByRole('region', { name: 'Engine history' }),

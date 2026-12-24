@@ -1068,7 +1068,7 @@ recorded patch, choose **Open turn patch** to review it under Changes.
 
 **Checks** in Work shows GitHub pull requests and GitLab merge requests with
 their reported CI status; open a title to visit the change. Empty Checks and
-Lineage blocks stay out of the way. **Customize**, at the end of Details, lets
+**Where it came from** blocks stay out of the way. **Customize**, at the end of Details, lets
 you hide or reorder these blocks on this device: drag a block by its grip, tap
 the grip and choose a position, or focus the grip and use the arrow keys.
 

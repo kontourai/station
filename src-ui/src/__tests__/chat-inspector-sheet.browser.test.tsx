@@ -170,7 +170,7 @@ test('the phone inspector keeps its picker and close target clear of system bars
     expect(
       await dialog.getByRole('heading', { level: 3 }).allTextContents(),
     ).toEqual(['Now running', 'Usage']);
-    expect(await dialog.getByRole('region', { name: 'Lineage' }).count()).toBe(
+    expect(await dialog.getByRole('region', { name: 'Where it came from' }).count()).toBe(
       0,
     );
     await close.tap();
