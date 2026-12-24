@@ -122,6 +122,11 @@ export function ProjectTaskRoomProvider({
   // its viewer lapses from the room unless another tab still shows the Task.
   const released =
     useSyncExternalStore(subscribeSseRelease, getSseRelease) !== 'none';
+  const [presenceAttempt, setPresenceAttempt] = useState(0);
+  const retryPresence = useCallback(
+    () => setPresenceAttempt((value) => value + 1),
+    [],
+  );
   const streamRef = useRef(stream);
   const liveGenerationRef = useRef<string | undefined>(undefined);
   const recoverPresence = useRef<
@@ -165,20 +170,24 @@ export function ProjectTaskRoomProvider({
         connectionDiagnostics.current.get(id)?.();
         connectionDiagnostics.current.delete(id);
       },
-      onRoom: (snapshot) => {
+      onRoom: (snapshot, opened) => {
         const terminalGeneration = terminalGenerationRef.current;
+        // A room that could not be opened at first may open on a later try.
         if (
+          !opened &&
           streamRef.current === 'terminal' &&
           (!terminalGeneration || terminalGeneration === snapshot.generation)
         )
           return;
+        const reopened = streamRef.current === 'terminal';
         streamRef.current = 'live';
         setStream('live');
         setLive(snapshot);
         liveGenerationRef.current = snapshot.generation;
         terminalGenerationRef.current = undefined;
         setOwnActorId(snapshot.viewerActorId);
-        recoverPresence.current?.(snapshot);
+        if (reopened) retryPresence();
+        else recoverPresence.current?.(snapshot);
       },
       onDocument: (value) => {
         if (streamRef.current !== 'terminal') setStream('live');
@@ -260,11 +269,6 @@ export function ProjectTaskRoomProvider({
     [mutation.mutateAsync, requestScope],
   );
   const presenceChain = useRef<Promise<void>>(Promise.resolve());
-  const [presenceAttempt, setPresenceAttempt] = useState(0);
-  const retryPresence = useCallback(
-    () => setPresenceAttempt((value) => value + 1),
-    [],
-  );
   const liveAvailable =
     discovery.data?.kind === 'opened' || discovery.data?.kind === 'existing'
       ? discovery.data.capabilities.live

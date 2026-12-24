@@ -65,7 +65,8 @@ vi.mock('../client/project-task-rooms', () => ({
         ? value
         : undefined,
   parseProjectTaskRoomDocumentResponse: (value: any) => value,
-  parseProjectTaskRoomBrowserLiveSnapshot: () => undefined,
+  parseProjectTaskRoomBrowserLiveSnapshot: (value: any) =>
+    value?.scope ? value : undefined,
   appendProjectTaskRoomHumanMessage: vi.fn(),
   appendProjectTaskRoomOutputFeedback: feedbackAppend,
   commandProjectTaskRoomLive: vi.fn(),
@@ -1208,3 +1209,29 @@ test.each([
     }
   },
 );
+
+test('only the first state of a connection says that the room was opened', async () => {
+  const client = new QueryClient();
+  const onRoom = vi.fn();
+  const live = { scope: { taskId: 'task-1' } };
+  callbacks = undefined;
+  const hook = renderHook(
+    () => useProjectTaskRoomStream('task-1', { onRoom }),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  await waitFor(() => expect(callbacks).toBeDefined());
+  act(() => {
+    callbacks!.onEvent({ kind: 'snapshot', value: live });
+    callbacks!.onEvent({ kind: 'room', value: live });
+  });
+  expect(onRoom.mock.calls.map(([, opened]) => opened)).toEqual([
+    true,
+    undefined,
+  ]);
+  hook.unmount();
+  client.clear();
+});

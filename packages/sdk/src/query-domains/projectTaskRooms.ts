@@ -460,7 +460,11 @@ export async function refetchAuthoritativeProjectTaskRoomDocument(
 export function useProjectTaskRoomStream(
   taskId: string,
   callbacks?: {
-    onRoom?(value: ProjectTaskRoomBrowserLiveSnapshot): void;
+    /**
+     * `opened` is true for the first state of a connection, which the server
+     * sends only after it has checked access again.
+     */
+    onRoom?(value: ProjectTaskRoomBrowserLiveSnapshot, opened?: boolean): void;
     onDocument?(value: unknown): void;
     /** Parsed ordered document suitable for immediate host-owned application. */
     onAuthoritativeDocument?(value: ProjectTaskRoomDocumentSnapshot): void;
@@ -595,7 +599,7 @@ export function useProjectTaskRoomStream(
           } else if (event.kind === 'snapshot') {
             const live = parseProjectTaskRoomBrowserLiveSnapshot(event.value);
             if (live?.scope.taskId === taskId)
-              notifyCurrent(() => callbackRef.current?.onRoom?.(live));
+              notifyCurrent(() => callbackRef.current?.onRoom?.(live, true));
             if (!isCurrentStream()) return;
             let document:
               | ReturnType<typeof parseProjectTaskRoomDocumentResponse>

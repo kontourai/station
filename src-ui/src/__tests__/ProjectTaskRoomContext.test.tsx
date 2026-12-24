@@ -17,7 +17,10 @@ const mocks = vi.hoisted(() => ({
   streamGeneration: 0,
   stream: undefined as
     | {
-        onRoom?(value: ProjectTaskRoomBrowserLiveSnapshot): void;
+        onRoom?(
+          value: ProjectTaskRoomBrowserLiveSnapshot,
+          opened?: boolean,
+        ): void;
         onDocument?(value: unknown): void;
         onAuthoritativeDocument?(value: {
           kind: 'snapshot' | 'delta';
@@ -362,6 +365,35 @@ test('keeps SSE authoritative over delayed commands and makes terminal absorbing
   expect(screen.queryByText('resurrected')).toBeNull();
   expect(screen.queryByText('queued-same-generation')).toBeNull();
 });
+
+test.each([
+  ['before it ever opened', undefined],
+  ['after it had been open', 'generation-1'],
+])(
+  'a room refused %s works again when a later connection opens it',
+  async (_, before) => {
+    render(
+      <ProjectTaskRoomProvider taskId="task-1">
+        <Consumer />
+      </ProjectTaskRoomProvider>,
+    );
+    if (before)
+      act(() => mocks.stream?.onRoom?.(snapshot('first', before), true));
+    act(() => mocks.stream?.onTerminal?.());
+    expect(screen.getByText('terminal')).toBeTruthy();
+    // Left over from the refused connection.
+    act(() => mocks.stream?.onRoom?.(snapshot('left-over')));
+    expect(screen.getByText('terminal')).toBeTruthy();
+
+    mocks.command.mockClear();
+    await act(async () => mocks.stream?.onRoom?.(snapshot('again'), true));
+    expect(mocks.command).toHaveBeenCalledWith(
+      expect.objectContaining({ command: 'join' }),
+    );
+    expect(screen.getByText('live')).toBeTruthy();
+    expect(screen.getByText('again')).toBeTruthy();
+  },
+);
 
 test('opening the Task joins and publishes presence; pagehide and unmount depart', async () => {
   const view = render(
