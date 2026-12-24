@@ -129,11 +129,12 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
     const sync = () => {
       const target = deepLinkSelection(window.location.search);
       setDeepLink(target);
-      if (target) setSelectedId(target);
+      // Back out of a dialog keeps the address, and the reader's own place.
+      if (target && target !== deepLink) setSelectedId(target);
     };
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
-  }, []);
+  }, [deepLink]);
 
   const {
     data: allChanges = [],

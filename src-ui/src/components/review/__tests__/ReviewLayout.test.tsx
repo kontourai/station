@@ -777,13 +777,24 @@ describe('the review layout kind', () => {
   });
 
   test('Back closes only the review form, which keeps what was typed', async () => {
+    // The last test's dialog takes its own step back only after that test.
+    await new Promise((settled) => setTimeout(settled, 50));
     // Without an item the address belongs to Tasks (`app-shell/routing.ts`).
     window.history.replaceState(
       {},
       '',
       '/projects/project-a/layouts/review?change=change-1',
     );
+    changes = [
+      makeChange(),
+      makeChange({ id: 'change-2', path: 'src/two.ts' }),
+    ];
     renderLayout();
+    const shown = () =>
+      within(screen.getByTestId('review-queue-detail')).getByRole('heading')
+        .textContent;
+    fireEvent.click(screen.getByText('src/two.ts'));
+    expect(shown()).toBe('src/two.ts');
     const open = () =>
       fireEvent.click(
         screen.getByRole('button', { name: 'Run independent review' }),
@@ -796,6 +807,8 @@ describe('the review layout kind', () => {
     window.history.back();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(window.location.href).toBe(address);
+    // The address still names the first change; the reader had moved on.
+    expect(shown()).toBe('src/two.ts');
 
     open();
     expect(
