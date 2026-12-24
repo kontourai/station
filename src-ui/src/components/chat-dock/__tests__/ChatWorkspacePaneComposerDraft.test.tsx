@@ -4400,38 +4400,46 @@ test.each([
   },
 );
 
-describe('Session goals in Chat settings with the Chat workspace preview off (#6294)', () => {
-  async function openChatSettings(chat: Record<string, unknown>) {
+describe('Session goals in Details with the Chat workspace preview off (#6294)', () => {
+  // Details' Setup draws the Goal block for an engine that offers goals.
+  async function openDetails(chat: Record<string, unknown>) {
     sessionGoals.enabled = true;
-    dockProbe.sessions = [{ ...chatSession('chat-a'), ...chat }];
+    dockProbe.sessions = [
+      { ...chatSession('chat-a'), provider: 'codex', ...chat },
+    ];
     activeChatsStore.initChat('chat-a', {
       agentSlug: 'assistant',
       agentName: 'Assistant',
       title: 'Pulse chat',
       projectSlug: 'pulse',
+      provider: 'codex',
       ...chat,
     } as Parameters<typeof activeChatsStore.initChat>[1]);
     navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
     renderDockedPane();
     await screen.findByTestId('active-chat-body');
-    fireEvent.click(screen.getByRole('button', { name: 'Chat settings' }));
-    return within(await screen.findByRole('dialog', { name: 'Chat settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat details' }));
+    return within(await screen.findByRole('dialog', { name: 'Details' }));
   }
 
-  test("this Station's chat reaches its exact Session goal from Chat settings", async () => {
-    const settings = await openChatSettings({
+  test("this Station's chat reaches its exact Session goal from Details", async () => {
+    const details = await openDetails({
       currentSessionId: 'host-session',
     });
-    expect(settings.getByRole('region', { name: 'Session goal' })).toBeTruthy();
+    expect(
+      await details.findByRole('region', { name: 'Session goal' }),
+    ).toBeTruthy();
     expect(new Set(sessionGoals.reads)).toEqual(new Set(['host-session']));
   });
 
   test("a chat another Station owns never asks this host for its Session's goal", async () => {
-    const settings = await openChatSettings({
+    const details = await openDetails({
       currentSessionId: 'peer-session',
       stationBinding: conversationConnection('relay').binding,
     });
-    expect(settings.queryByRole('region', { name: 'Session goal' })).toBeNull();
+    // Setup has drawn its rows, so the Goal block had its chance to read.
+    expect(await details.findByText('Workspace')).toBeTruthy();
+    expect(details.queryByRole('region', { name: 'Session goal' })).toBeNull();
     expect(sessionGoals.reads).toEqual([]);
   });
 });

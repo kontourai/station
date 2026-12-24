@@ -215,7 +215,7 @@
       "jargon:authority": 1
     },
     "src-ui/src/components/chat-dock/ChatDock.tsx": {
-      "title-case": 6,
+      "title-case": 5,
       "em-dash": 1
     },
     "src-ui/src/components/chat-dock/ChatDockBody.tsx": {
@@ -225,19 +225,13 @@
       "title-case": 2
     },
     "src-ui/src/components/chat-dock/ChatDockHeader.tsx": {
-      "em-dash": 2
+      "em-dash": 1
     },
     "src-ui/src/components/chat-dock/ChatDockMobileConnection.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx": {
       "em-dash": 1
-    },
-    "src-ui/src/components/chat-dock/ChatWorkspaceHeader.tsx": {
-      "title-case": 1
     },
     "src-ui/src/components/chat-dock/ComposerActionsMenu.tsx": {
       "title-case": 1
@@ -263,9 +257,6 @@
     "src-ui/src/components/chat-dock/SessionContextCard.tsx": {
       "title-case": 1,
       "em-dash": 1
-    },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.tsx": {
-      "title-case": 3
     },
     "src-ui/src/components/chat-dock/backgroundTaskRows.tsx": {
       "em-dash": 1
@@ -387,9 +378,6 @@
     "src-ui/src/components/conversation-stats/ContextCompactionControl.tsx": {
       "jargon:receipt": 1,
       "jargon:canonical": 1
-    },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "title-case": 10
     },
     "src-ui/src/components/conversation-stats/utils.ts": {
       "title-case": 4

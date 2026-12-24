@@ -66,8 +66,8 @@ describes each one. For an existing Codex account, follow
 Type a request such as “Give me three questions to check before I review a
 documentation change. Use no tools.” Choose **Start** to open a direct chat,
 then read the answer. If an approval or question appears, inspect it before
-responding. To inspect the recorded inputs, choose **Basis** on the answer. On
-a phone, open the answer’s **⋯** menu to find **Basis**.
+responding. To inspect the recorded inputs, open the answer’s **⋯** menu and
+choose **About this answer**.
 
 ### 4. Open a Project and create a Task
 
@@ -198,15 +198,14 @@ Existing installations retain their choice and previously imported history.
 
 ## Inspect what a chat used
 
-With the [Chat workspace preview](#use-the-chat-workspace-preview) on, choose
-**More → Work** in Chats for a chat you can edit on this Station.
-Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a group,
+Open **Details** from the chat header (or press ⌘I) and expand **Work**. A chat
+that runs on another Station keeps its work there, and Work says so. Pick a group,
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
 their **Inspect output** action. Items that cannot be read show an unavailable
-state rather than an empty result. For a single answer, choose **Basis** from
-its footer on desktop or its **⋯** menu on a phone.
+state rather than an empty result. For a single answer, an assessed answer's
+**Basis** chip opens Work scoped to that answer.
 
 To see how much of the model's context window a chat has used, read the meter
 beside Send under the message box, or choose **⋯** then **Conversation
@@ -1031,13 +1030,12 @@ Settled and **Reopen** brings it back. **Mark done** is not offered while the
 chat is working or waiting on you.
 
 In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
-file or pull request to inspect it or keep it in a Task. Choose **Before
-handoff** for earlier outputs. Open a file under **Changed files** to see
-its turns. Select a tool outcome or a message count to find the related
+file or pull request to inspect it or keep it in a Task. Open a file under
+**Changed files** to see its turns. Select a tool outcome or a message count to find the related
 turn. With only part of the history open, **4+** means at least four
 and a dash means none are visible yet.
 
-In **Work** or **Jump to a turn…**, choose **First new message** to return to the
+In **Jump to a turn…**, choose **First new message** to return to the
 first new prompt or reply since you last had this chat in focus. Station
 remembers up to 12 recent chats in this window. Reloading clears those
 positions. If the last visit falls outside the loaded history, choose
@@ -1051,31 +1049,44 @@ messages arrive.
 On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
 
-Open **Details** to see what's running, the chat's lineage, usage with children,
-and linked changes. **Checks** shows GitHub pull requests and GitLab merge
-requests with their reported CI status. Open a title to visit the change.
-Empty Checks and Lineage sections stay out of the way. **Customize** lets
-you hide or reorder these sections on this device. Drag a section by its grip, tap the grip and choose a
-position, or focus the grip and use the arrow keys.
+Open **Details** for the chat. It opens short: what runs the chat (engine,
+model, Agent and Station, approvals when recorded, the folder with **Open in
+Coding**), then one line each for **Background tasks**, where the chat came
+from and **Chat inventory**, then **Setup**, **Usage** and **Work** folded.
+Each folded section shows its main figure on its line: the bound account,
+the account's week left (or this chat's tokens), and failing checks or the
+chat's pull requests. Unfold a section to keep it open on this device.
+**Setup** shows the chat's agent and model, its folder and tool servers, and
+links to **Chat settings**. **Usage** shows the context, the
+account's limits, tokens by agent with delegated work included, and engine
+history. **Work** lists checks on linked pull requests, delegated work, what
+the chat produced and the files its answers changed. Without **Chat
+workspace**, the card's **Copy chat ID** and **Copy session ID** close
+Details. In Chats the inspector also holds **Files**, **Changes** and
+**Terminal**. From an answer with a
+recorded patch, choose **Open turn patch** to review it under Changes.
 
-**Context** shows the current engine’s window. **Usage** keeps turns and tokens
-by engine across the chat, including when you return to an earlier engine.
-A missing reading means the engine hasn’t reported it. In **Engine history**,
-use the session range to revisit older sessions, three at a time. Model changes
-within a session and subagent activity cover recent turns.
+**Checks** in Work shows GitHub pull requests and GitLab merge requests with
+their reported CI status; open a title to visit the change. Empty Checks and
+**Where it came from** blocks stay out of the way. **Customize**, at the end of Details, lets
+you hide or reorder these blocks on this device: drag a block by its grip, tap
+the grip and choose a position, or focus the grip and use the arrow keys.
+
+**Context** in Usage shows the current engine’s window. **Usage** keeps turns
+and tokens by engine across the chat, including when you return to an earlier
+engine. A missing reading means the engine hasn’t reported it. In **Engine
+history**, use the session range to revisit older sessions, three at a time.
+Model changes within a session and subagent activity cover recent turns.
 
 Use **Open files** to browse the chat’s checkout. In the desktop app, when
 this Station runs locally, **Open in** also offers the system file manager
 and supported editors found in standard install locations. Confirm the
 folder in the desktop prompt. Remote Stations keep file browsing in Station.
 
-**Project remote base** shows how many commits the
-checkout is ahead of and behind the repository's locally recorded `origin`
-default branch. The comparison is unavailable when Station cannot resolve that
-branch in the Project repository. **Setup** shows the chat's agent, model and account,
-its folder and tool servers, and links to **Chat settings**. The inspector also
-holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
-with a recorded patch, choose **Open turn patch** to review it under Changes.
+**Project remote base** shows how many commits the checkout is ahead of and
+behind the repository's locally recorded `origin` default branch. The
+comparison is unavailable when Station cannot resolve that branch in the
+Project repository.
 
 To change engines, open **Run settings**, choose **Agent**, and select an Agent
 that uses the engine you want. **Switch agent** explains what carries over and
@@ -1314,18 +1325,20 @@ screen, about three quarters, or full screen, and a quick flick down closes it.
 The menu drawer lists places and Projects.
 The chat bar’s **Chats** button returns to the work list. Search opens from the magnifier. Your search, list position and
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
-Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **This chat**:
-the chat's workspace, branch and changed files, status, background tasks and
-linked pull requests, each opening its own view. In the coding inspector,
-use the section picker beside the close button to switch between **Details**, **Usage** and
-the available workspace views. With the **Station tools in chats** preview on,
-it also says which Station tools the chat has, or why it has none, with a link
-to the Agent's tools. On a computer, a wide dock
+Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **Details**:
+the chat's engine and folder, its running background tasks, inventory,
+setup, usage and work, in one scroll. The chat's state and pending messages
+stay in the chat list and the message box, and its copy actions in the
+three-dot menu. With the **Station tools in chats** preview on, Setup
+also says which Station tools the chat has, or why it has none, with a link to
+the Agent's tools. In the coding inspector,
+use the section picker beside the close button to switch between **Details**
+and the available workspace views (**Files**, **Changes**, **Terminal**). On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
 
-In **Details**, **This chat and delegated work** combines recorded tokens and
+In **Details**, **With delegated work** combines recorded tokens and
 costs for the conversation and its children. The weekly limit belongs to the
 engine account shown above the bar. It covers that account across chats.
 If the provider supplies a reset time, it appears below the bar. Switching
@@ -1810,7 +1823,7 @@ Editing or clearing a message keeps drafts already saved in other chats.
 Reopen **Saved drafts** to see prompts saved in another tab. Station can’t
 merge edits made at the same time.
 
-Choose **Chat settings → Return in chat** to change
+Choose **Settings › Chat › Return in chat** to change
 Return behavior on this device. Touch devices default to a new line; desktop
 Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 

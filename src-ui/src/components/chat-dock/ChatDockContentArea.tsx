@@ -112,7 +112,7 @@ interface ChatDockContentAreaProps {
   /** The Side chats preview is on; History lists side chats under their chat. */
   sideChatsEnabled?: boolean;
   onCloseHistory: () => void;
-  onToggleStatsPanel: (show: boolean) => void;
+  onOpenUsage: () => void;
   onTitleUpdate: (sessionId: string, title: string) => void;
   onDeleteSession: (sessionId: string) => void;
   onFocusSession: (sessionId: string) => void;
@@ -176,7 +176,7 @@ function ChatDockContentAreaImpl({
   isHistoryOpen,
   sideChatsEnabled = false,
   onCloseHistory,
-  onToggleStatsPanel,
+  onOpenUsage,
   onTitleUpdate,
   onDeleteSession,
   onFocusSession,
@@ -316,7 +316,7 @@ function ChatDockContentAreaImpl({
               onOpenAgentHandoff={onOpenAgentHandoff}
               modelAgentChoices={modelAgentChoices}
               agentHandoffTriggerRef={agentHandoffTriggerRef}
-              setShowStatsPanel={onToggleStatsPanel}
+              onOpenUsage={onOpenUsage}
               onOpenBackgroundTasks={onOpenBackgroundTasks}
               // #5869: a new chat from a held chat's message would carry its
               // content out of the one conversation the rule's approval

@@ -1246,8 +1246,30 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       conversations: SHELL_CONVERSATIONS.map((conversation) => ({
         ...conversation,
       })),
+      // With Chat workspace, Details' Work reads the chat's inventory; this
+      // journey is about Setup, so Work shows its unavailable state.
+      workspaceInventoryUnavailable: true,
       extraRoutes: async (path, route) => {
         const method = route.request().method();
+        // Setup's Account row, for an operator (`engineAccountUsageSchema`).
+        if (
+          path === '/api/connections/agent/claude/account-usage' &&
+          method === 'GET'
+        ) {
+          await route.fulfill({
+            json: {
+              success: true,
+              data: {
+                status: 'ok',
+                fetchedAt: '2026-12-05T10:00:00.000Z',
+                planLabel: 'Team',
+                windows: [{ id: 'weekly', label: 'Weekly', usedPercent: 27 }],
+                exhausted: false,
+              },
+            },
+          });
+          return true;
+        }
         if (
           path ===
             `/api/orchestration/conversations/${HANDOFF_CONVERSATION}/usage-tree` &&
@@ -1431,7 +1453,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       .getByRole('button', { name: 'Close turn browser' })
       .click();
 
-    await more.click();
+    // With Chat workspace, New chat from here is the answer's own row (N-14);
+    // the chat menu keeps only the palette's "New chat from latest answer".
+    const answer = page.getByRole('button', { name: 'More answer actions' });
+    await answer.last().hover();
+    await answer.last().click();
     await page.getByRole('menuitem', { name: 'New chat from here' }).click();
     const fork = page.getByRole('dialog', { name: 'Fork from here' });
     await expect(fork).toBeVisible();
@@ -1460,14 +1486,15 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await (await openMenuItem('Reopen')).click();
     await more.click();
     await page.getByRole('menuitem', { name: 'Details' }).click();
-    const details = page.getByRole('dialog', { name: 'This chat' });
+    const details = page.getByRole('dialog', { name: 'Details' });
     const setup = details.getByRole('button', { name: 'Setup', exact: true });
-    await expect(setup).toHaveAttribute('aria-expanded', 'true');
-    await setup.press('Space');
+    // Details opens short; unfolding Setup is remembered on this device.
     await expect(setup).toHaveAttribute('aria-expanded', 'false');
     await expect(
-      details.getByText('Agent and model', { exact: true }),
+      details.getByRole('button', { name: 'Change model' }),
     ).toBeHidden();
+    await setup.press('Space');
+    await expect(setup).toHaveAttribute('aria-expanded', 'true');
     await expect(
       details.getByRole('button', { name: 'Usage', exact: true }),
     ).toBeVisible();
@@ -1476,9 +1503,9 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     ).toBeVisible();
     await reloadWithResolution();
     await (await openMenuItem('Details')).click();
-    await expect(setup).toHaveAttribute('aria-expanded', 'false');
-    await setup.click();
-    await details.getByRole('button', { name: 'Switch agent…' }).click();
+    await expect(setup).toHaveAttribute('aria-expanded', 'true');
+    // Setup's Model row opens the model picker (Runs on › Model).
+    await details.getByRole('button', { name: 'Change model' }).click();
     const picker = modelPicker(page);
     await expect(
       picker.getByRole('button', { name: 'Claude Runtime' }),
@@ -1492,9 +1519,13 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     });
     await expect(modelTrigger).toBeFocused();
 
+    // With Chat workspace, the chat menu's Switch agent opens the Switch
+    // agent dialog; the composer's model control opens the picker below.
     await (await openMenuItem('Switch agent…')).click();
-    await expect(picker).toBeVisible();
-    await picker.press('Escape');
+    const switchAgent = page.getByRole('dialog', { name: /Switch agent/ });
+    await expect(switchAgent).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(switchAgent).toBeHidden();
 
     const chooseCodex = async () => {
       await picker

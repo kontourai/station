@@ -6,12 +6,11 @@ can read that answer, without signing in, until it expires or you revoke it.
 ## Create a link
 
 1. Under the answer, open **More answer actions** and choose
-   **Answer details**. On a phone, open the answer's **⋯** and choose
-   **Provenance**.
-2. In the **Provenance** dialog, choose **Share answer**.
+   **About this answer**.
+2. In **Details → Work**, expand **Full record** and choose **Share answer**.
 3. Station creates a link that expires in 7 days. **Copy link** copies the
    same link while the details stay expanded. If the browser blocks copying,
-   copy it yourself before collapsing the details or closing the dialog.
+   copy it yourself before collapsing the details or closing Details.
 
 Before sharing, open Station at an address the reader can reach. A local
 address points back to the reader’s computer. Anyone who has the link and

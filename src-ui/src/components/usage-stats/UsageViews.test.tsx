@@ -24,10 +24,8 @@ import {
 import { beforeEach, expect, test, vi } from 'vitest';
 import { peerRecordSummary } from '../../__tests__/fixtures/peer-delegation-record';
 import { setShowEstimatedCosts } from '../../lib/cost-formatting';
-import {
-  ChatDetailsUsage,
-  SharedChatUsage,
-} from '../conversation-stats/ContextPercentage';
+import { ChatDetailsUsage } from '../conversation-stats/ChatDetailsUsage';
+import { SharedChatUsage } from '../conversation-stats/ContextPercentage';
 import { UsageViews } from './UsageViews';
 import { defaultUsageView } from './usage-view-model';
 
@@ -595,9 +593,10 @@ test('Usage preference updates already mounted chat Details and Usage, keeping r
     checked: true,
   });
   expect(table.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
-  expect(
-    await screen.findByText(/0\.075 credits.*\$0\.9500 est\./),
-  ).toBeTruthy();
+  // The dollar estimate is the Cost row; engine-reported units stay apart,
+  // under More, never converted.
+  expect(await screen.findByText('$0.9500 est.')).toBeTruthy();
+  expect(screen.getByText('0.075 credits')).toBeTruthy();
   fireEvent.click(toggle);
   expect(screen.queryByText(/\$0\.(4500|9500)/)).toBeNull();
   expect(table.getByText('$0.2500')).toBeTruthy();

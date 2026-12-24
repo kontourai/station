@@ -7,13 +7,11 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import type { SessionWorktreeSettlementRead } from '@kontourai/station-sdk/worktree-settlement';
 import {
-  type CSSProperties,
-  memo,
   type ReactNode,
-  type Ref,
   useId,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -25,24 +23,31 @@ import {
   formatDateTime,
   relativeTimeAgoFromIso,
 } from '../../utils/relativeTime';
-import type { WorkStatusTone } from '../../views/home/work-status';
 import { Button } from '../Button';
 import { SessionGoalControl } from '../chat/SessionGoalControl';
 import { DisclosureToggle } from '../DisclosureToggle';
-import { BranchGlyph, DiffGlyph, FolderGlyph } from '../icons/Glyph';
+import {
+  ArchiveGlyph,
+  ArrowRightGlyph,
+  BranchGlyph,
+  DiffGlyph,
+  FolderGlyph,
+  InboxGlyph,
+  PlayGlyph,
+} from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
 import { Empty } from '../state';
+import type { ChatDetailsIntent } from './chatDetailsIntent';
 import { SessionScheduledSection } from './SessionScheduledSection';
-import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
 import { WorktreeDiscardControl } from './WorktreeDiscardControl';
 import './SessionContextCard.css';
 
 /**
  * What the session context card shows. Every field is something the dock
  * already computes for its own chrome — the project and directory the
- * header's badge names, the git status behind its branch badge, the inbox
- * row's status line, the Background tasks count, the composer's pending
- * queue — and every action opens a surface that already exists. The card adds
+ * header's badge names, the git status behind its branch badge and the
+ * Background tasks count — and every action opens a surface that already
+ * exists. The card adds
  * no read of its own except the pull request links, which share the one
  * cache entry Chat details and the Coding pull requests panel read, the
  * Scheduled section, which shares the chat's agent-schedule entry, and the
@@ -64,26 +69,19 @@ export interface SessionContextCardProps {
   gitStatus: GitStatusResult | null | undefined;
   /** The Active work Changed files panel; absent without a project. */
   onOpenChanges?: () => void;
-  /** The inbox row's status line for this chat (the ladder), or none yet. */
-  status: { text: string; tone: WorkStatusTone } | null;
   backgroundTasksRunning: number;
+  /**
+   * Finished background tasks still listed for the chat: with any, the line
+   * stays so a phone can open the finished list (#2510).
+   */
+  backgroundTasksFinished?: number;
   backgroundTasksLimited?: boolean;
   onOpenBackgroundTasks?: () => void;
-  /** The composer queue's own count ("N pending messages"). */
-  pendingMessages: number;
   conversationId: string | null;
   chatAgent?: { name: string; engine?: string };
   worktreeFacts?: SessionWorktreeSettlementRead;
   /** Chat details, where the linked pull requests are managed. */
   onOpenChatDetails?: () => void;
-  /**
-   * Chat inventory, offered only once its host has registered: a host that
-   * never arrives (no authority yet, a chunk that failed) leaves no footer,
-   * rather than a "loading" label that may never resolve.
-   */
-  inventory?: {
-    onOpen: (trigger: HTMLElement) => void;
-  };
   /**
    * Where this chat came from (a delegating Task), as the dock words it. A
    * fact, not a command, so it is a row here rather than a disabled row of
@@ -111,10 +109,28 @@ export interface SessionContextCardProps {
     onOpen: (path: string) => void;
   };
   details?: {
+    redesigned?: boolean;
+    canMutate?: boolean;
+    target?: { intent: ChatDetailsIntent; revision: number };
+    setup?: ReactNode;
+    work?: ReactNode;
     agentModel?: string;
     approvals?: string;
     startedAt?: string;
     usage?: ReactNode;
+    /** More of Usage: the bound account's week and the chat's engine history. */
+    usageMore?: ReactNode;
+    /** Above the sections: what runs the chat, what it is doing, its checkout. */
+    now?: ReactNode;
+    /** Top of Work: linked changes, lineage and delegated work. */
+    overview?: ReactNode;
+    /** A folded section's main figure, so nobody opens it to learn if it matters. */
+    summaries?: Partial<Record<'setup' | 'usage' | 'work', ReactNode>>;
+    /** Whether the chat's menus carry the copy actions (Chat workspace). */
+    /** Chat inventory's row opens Work, where the inventory lives. */
+    onOpenWork?: () => void;
+    /** Details' show, hide and reorder control, after its last section. */
+    customize?: ReactNode;
     runningWork?: ReactNode;
     goalSessionId?: string;
     switchAgent?: { onSelect: () => void; disabledReason?: string };
@@ -123,7 +139,7 @@ export interface SessionContextCardProps {
 }
 
 /** A folder Station made for this chat, named instead of shown as its hash path. */
-const MANAGED_WORKSPACE_LABEL = 'Chat workspace';
+export const MANAGED_WORKSPACE_LABEL = 'Chat workspace';
 
 const directoryName = (path: string) =>
   path
@@ -391,14 +407,41 @@ const detailSectionLabels = {
 function DetailsSection({
   section,
   children,
+  target,
+  foldedByDefault = false,
+  summary,
 }: {
   section: keyof typeof detailSectionLabels;
+  target?: NonNullable<SessionContextCardProps['details']>['target'];
   children: ReactNode;
+  /** Details opens short: a section someone has not chosen starts folded. */
+  foldedByDefault?: boolean;
+  /** Shown beside a folded section's name. */
+  summary?: ReactNode;
 }) {
   const id = useId();
   const { chatDetailsCollapsed } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
-  const expanded = !chatDetailsCollapsed[section];
+  const collapsed = chatDetailsCollapsed[section] ?? foldedByDefault;
+  const targetId =
+    target?.intent.section === section ? target.revision : undefined;
+  const ref = useRef<HTMLDivElement>(null);
+  const [dismissedIntent, setDismissedIntent] = useState<number>();
+  const [opened, setOpened] = useState(!collapsed);
+  const forced = targetId !== undefined && dismissedIntent !== targetId;
+  const expanded = forced || !collapsed;
+  if (expanded && !opened) setOpened(true);
+  const anchor = target?.intent.anchor;
+  useLayoutEffect(() => {
+    if (!forced || !ref.current) return;
+    const element =
+      anchor === 'tool-servers'
+        ? ref.current.querySelector('[data-chat-details-anchor="tool-servers"]')
+        : anchor === 'goal'
+          ? ref.current.querySelector('[data-chat-details-anchor="goal"]')
+          : null;
+    (element ?? ref.current).scrollIntoView?.({ block: 'nearest' });
+  }, [anchor, forced]);
 
   return (
     <section
@@ -411,18 +454,29 @@ function DetailsSection({
           className="session-context-card__section-toggle"
           expanded={expanded}
           controls={id}
-          onToggle={() =>
+          onToggle={() => {
+            setDismissedIntent(targetId);
             setDeviceSetting('chatDetailsCollapsed', {
               ...chatDetailsCollapsed,
               [section]: expanded,
-            })
-          }
+            });
+          }}
         >
           {detailSectionLabels[section]}
         </DisclosureToggle>
+        {!expanded && summary && (
+          <span className="session-context-card__section-summary">
+            {summary}
+          </span>
+        )}
       </h3>
-      <div id={id} hidden={!expanded}>
-        {children}
+      <div
+        id={id}
+        ref={ref}
+        hidden={!expanded}
+        className="session-context-card__section-body"
+      >
+        {(expanded || opened) && children}
       </div>
     </section>
   );
@@ -432,31 +486,23 @@ export function SessionContextRows({
   workspace,
   gitStatus,
   onOpenChanges,
-  status,
   backgroundTasksRunning,
+  backgroundTasksFinished = 0,
   backgroundTasksLimited,
   onOpenBackgroundTasks,
-  pendingMessages,
   conversationId,
   chatAgent,
   worktreeFacts,
   onOpenChatDetails,
-  inventory,
   origin,
   copyActions,
   wrap = (action) => action(),
-  inventoryTrigger,
-  inventoryButtonRef,
+  returnFocusTarget,
   stationTools,
   details,
 }: SessionContextCardProps & {
   wrap?: (action: () => void) => void;
-  /**
-   * The element the inventory returns focus to. The sheet's own button
-   * unmounts as the sheet closes, so the sheet names its chip instead.
-   */
-  inventoryTrigger?: HTMLElement | null;
-  inventoryButtonRef?: Ref<HTMLButtonElement>;
+  returnFocusTarget?: HTMLElement | null;
 }) {
   const switchReasonId = useId();
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
@@ -472,97 +518,110 @@ export function SessionContextRows({
   const relativeStart = relativeTimeAgoFromIso(startedAt, now);
   const run = (action?: () => void) =>
     action ? () => wrap(action) : undefined;
+  // What a discard settled to: Setup's Workspace row in either Details.
+  const discardedRow = discarded ? (
+    <Row
+      label="Workspace"
+      icon={<FolderGlyph className="session-context-card__glyph" />}
+    >
+      <span className="session-context-card__primary">
+        {settlement.evidence.branchKept === 'checked-out-elsewhere'
+          ? 'Discarded. Its branch was kept because another folder has it checked out.'
+          : settlement.evidence.branchKept === 'rebase-in-progress'
+            ? 'Discarded. Its branch was kept for a rebase in progress.'
+            : settlement.evidence.branchKept === 'bisect-in-progress'
+              ? 'Discarded. Its branch was kept for a bisect in progress.'
+              : settlement.evidence.branchKept === 'recreated'
+                ? 'Discarded. Its branch was recreated and kept.'
+                : settlement.evidence.branchKept === 'moved'
+                  ? 'Discarded. Its branch changed and was kept.'
+                  : settlement.evidence.leftFolder
+                    ? 'Discarded. The folder at its path was left as it was.'
+                    : 'Worktree discarded'}
+      </span>
+      {discardedAt && discardedAgo ? (
+        <time
+          className="session-context-card__secondary"
+          dateTime={discardedAt}
+          title={formatDateTime(discardedAt)}
+        >
+          {discardedAgo}
+        </time>
+      ) : null}
+    </Row>
+  ) : null;
+  // "2 running · 3 finished", "3 finished", or nothing to say.
+  const tasksSummary =
+    [
+      backgroundTasksRunning > 0 &&
+        `${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`,
+      backgroundTasksFinished > 0 && `${backgroundTasksFinished} finished`,
+    ]
+      .filter(Boolean)
+      .join(' · ') || undefined;
   const setupRows = (
     <>
-      {discarded ? (
-        <Row
-          label="Workspace"
-          icon={<FolderGlyph className="session-context-card__glyph" />}
-        >
-          <span className="session-context-card__primary">
-            {settlement.evidence.branchKept === 'checked-out-elsewhere'
-              ? 'Discarded. Its branch was kept because another folder has it checked out.'
-              : settlement.evidence.branchKept === 'rebase-in-progress'
-                ? 'Discarded. Its branch was kept for a rebase in progress.'
-                : settlement.evidence.branchKept === 'bisect-in-progress'
-                  ? 'Discarded. Its branch was kept for a bisect in progress.'
-                  : settlement.evidence.branchKept === 'recreated'
-                    ? 'Discarded. Its branch was recreated and kept.'
-                    : settlement.evidence.branchKept === 'moved'
-                      ? 'Discarded. Its branch changed and was kept.'
-                      : settlement.evidence.leftFolder
-                        ? 'Discarded. The folder at its path was left as it was.'
-                        : 'Worktree discarded'}
-          </span>
-          {discardedAt && discardedAgo ? (
-            <time
-              className="session-context-card__secondary"
-              dateTime={discardedAt}
-              title={formatDateTime(discardedAt)}
-            >
-              {discardedAgo}
-            </time>
-          ) : null}
-        </Row>
-      ) : workspace && (workspace.projectName || workspace.directory) ? (
-        <Row
-          label="Workspace"
-          icon={<FolderGlyph className="session-context-card__glyph" />}
-          onSelect={run(workspace.action?.onSelect)}
-          actionHint={workspace.action?.label}
-        >
-          <span
-            className="session-context-card__primary"
-            title={
-              workspace.managed && !workspace.projectName
-                ? (workspace.directory ?? undefined)
-                : undefined
-            }
+      {discardedRow ??
+        (workspace && (workspace.projectName || workspace.directory) ? (
+          <Row
+            label="Workspace"
+            icon={<FolderGlyph className="session-context-card__glyph" />}
+            onSelect={run(workspace.action?.onSelect)}
+            actionHint={workspace.action?.label}
           >
-            {workspace.projectName ??
-              (workspace.managed
-                ? MANAGED_WORKSPACE_LABEL
-                : directoryName(workspace.directory as string))}
-          </span>
-          {workspace.directory && workspace.managed ? (
-            workspace.projectName ? (
+            <span
+              className="session-context-card__primary"
+              title={
+                workspace.managed && !workspace.projectName
+                  ? (workspace.directory ?? undefined)
+                  : undefined
+              }
+            >
+              {workspace.projectName ??
+                (workspace.managed
+                  ? MANAGED_WORKSPACE_LABEL
+                  : directoryName(workspace.directory as string))}
+            </span>
+            {workspace.directory && workspace.managed ? (
+              workspace.projectName ? (
+                <span
+                  className="session-context-card__secondary"
+                  title={workspace.directory}
+                >
+                  {MANAGED_WORKSPACE_LABEL}
+                </span>
+              ) : null
+            ) : workspace.directory ? (
               <span
-                className="session-context-card__secondary"
+                className="session-context-card__secondary session-context-card__path"
                 title={workspace.directory}
               >
-                {MANAGED_WORKSPACE_LABEL}
+                <bdi dir="ltr">{workspace.directory}</bdi>
               </span>
-            ) : null
-          ) : workspace.directory ? (
-            <span
-              className="session-context-card__secondary session-context-card__path"
-              title={workspace.directory}
-            >
-              <bdi dir="ltr">{workspace.directory}</bdi>
-            </span>
-          ) : null}
-          {workspace.action ? (
-            <span className="session-context-card__hint" aria-hidden="true">
-              {workspace.action.label}
-            </span>
-          ) : null}
-        </Row>
-      ) : null}
+            ) : null}
+            {workspace.action ? (
+              <span className="session-context-card__hint" aria-hidden="true">
+                {workspace.action.label}
+              </span>
+            ) : null}
+          </Row>
+        ) : null)}
       {gitStatus?.isRepo ? (
         <Row
           label="Branch"
           icon={<BranchGlyph className="session-context-card__glyph" />}
-          onSelect={details ? undefined : run(onOpenChanges)}
-          actionHint={details ? undefined : 'Open changed files'}
+          onSelect={details?.redesigned ? undefined : run(onOpenChanges)}
+          actionHint={details?.redesigned ? undefined : 'Open changed files'}
         >
           <span className="session-context-card__primary">
             {gitStatus.branch}
           </span>
           <span className="session-context-card__secondary">
-            {!details &&
-              (changed === 0
-                ? 'Working tree is clean'
-                : `${changed} changed file${changed === 1 ? '' : 's'}`)}
+            {/* Said only when there is something to say (owner,
+                2026-12-23): a clean tree adds no words. */}
+            {!details?.redesigned &&
+              changed > 0 &&
+              `${changed} changed file${changed === 1 ? '' : 's'}`}
             {gitStatus.ahead > 0 ? ` · ${gitStatus.ahead} ahead` : ''}
             {gitStatus.behind > 0 ? ` · ${gitStatus.behind} behind` : ''}
           </span>
@@ -608,7 +667,10 @@ export function SessionContextRows({
       )}
       {details?.goalSessionId && (
         <li>
-          <SessionGoalControl sessionId={details.goalSessionId} />
+          <SessionGoalControl
+            sessionId={details.goalSessionId}
+            canMutate={details.canMutate === true}
+          />
         </li>
       )}
       {details?.onOpenSettings && (
@@ -634,37 +696,18 @@ export function SessionContextRows({
           </button>
         </li>
       )}
-      {(
-        details
-          ? backgroundTasksRunning > 0 || pendingMessages > 0
-          : status || onOpenBackgroundTasks
-      ) ? (
+      {/* Only while something runs, so it always opens something; the
+          chat's state and pending messages are the list's and the message
+          box's (owner, 2026-12-23). */}
+      {tasksSummary ? (
         <Row
           label="Activity"
           onSelect={run(onOpenBackgroundTasks)}
           actionHint="Open background tasks"
         >
-          {status && !details ? (
-            <span
-              className="session-context-card__status"
-              data-tone={status.tone}
-            >
-              {status.text}
-            </span>
-          ) : null}
-          {(!details || backgroundTasksRunning > 0) && (
-            <span className="session-context-card__secondary">
-              {backgroundTasksRunning > 0
-                ? `Background tasks — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
-                : 'No background tasks running'}
-            </span>
-          )}
-          {pendingMessages > 0 ? (
-            <span className="session-context-card__secondary">
-              {pendingMessages} pending message
-              {pendingMessages === 1 ? '' : 's'}
-            </span>
-          ) : null}
+          <span className="session-context-card__secondary">
+            {`Background tasks — ${tasksSummary}`}
+          </span>
         </Row>
       ) : null}
       {details?.runningWork && <li>{details.runningWork}</li>}
@@ -690,23 +733,12 @@ export function SessionContextRows({
           wrap={wrap}
         />
       ) : null}
-      {inventory || copyActions?.length ? (
+    </>
+  );
+  const copyFooter = (
+    <>
+      {copyActions?.length ? (
         <div className="session-context-card__footer">
-          {inventory ? (
-            <button
-              type="button"
-              className="session-context-card__link"
-              aria-haspopup="dialog"
-              ref={inventoryButtonRef}
-              data-kind={details ? 'copy' : undefined}
-              onClick={(event) => {
-                const trigger = inventoryTrigger ?? event.currentTarget;
-                wrap(() => inventory.onOpen(trigger));
-              }}
-            >
-              Chat inventory
-            </button>
-          ) : null}
           {copyActions?.map((action) => (
             <button
               key={action.key}
@@ -714,7 +746,7 @@ export function SessionContextRows({
               className="session-context-card__link"
               data-kind="copy"
               onClick={(event) => {
-                const trigger = inventoryTrigger ?? event.currentTarget;
+                const trigger = returnFocusTarget ?? event.currentTarget;
                 wrap(() => action.onSelect(trigger));
               }}
             >
@@ -734,91 +766,158 @@ export function SessionContextRows({
           {workRows}
         </ul>
         {workFooter}
+        {copyFooter}
       </>
     );
   }
 
   return (
     <>
-      <div className="session-context-card__summary">
-        {status && (
-          <span
-            className="session-context-card__status"
-            data-tone={status.tone}
-          >
-            {status.text}
-          </span>
-        )}
-        {relativeStart && (
-          <>
-            {status && <span aria-hidden="true">·</span>}
+      {/* The chat's state is the list's and the message box's to show
+          (owner, 2026-12-23); Details says only when it started. */}
+      {relativeStart && (
+        <div className="session-context-card__summary">
+          <span>
+            Started{' '}
             <time dateTime={startedAt} title={formatDateTime(startedAt)}>
               {relativeStart}
             </time>
+          </span>
+        </div>
+      )}
+      {details.now}
+      {details.redesigned && (
+        // What main's card listed first stays one look away, one line
+        // each: background tasks, where the chat came from and its
+        // inventory. A row that opens something carries a chevron.
+        <div className="session-context-card__lines">
+          {/* Only while tasks run or are listed as finished, so it always
+              opens something; the pending messages are the message box's
+              (owner, 2026-12-23). */}
+          {tasksSummary && (
+            <DetailsLine
+              icon={<PlayGlyph />}
+              label="Background tasks"
+              value={tasksSummary}
+              onSelect={run(onOpenBackgroundTasks)}
+            />
+          )}
+          {origin ? (
+            <DetailsLine icon={<InboxGlyph />} label="From" value={origin} />
+          ) : null}
+          {details.onOpenWork && (
+            <DetailsLine
+              icon={<ArchiveGlyph />}
+              label="Chat inventory"
+              onSelect={run(details.onOpenWork)}
+            />
+          )}
+        </div>
+      )}
+      <DetailsSection
+        section="setup"
+        target={details.target}
+        foldedByDefault={details.redesigned}
+        summary={details.summaries?.setup}
+      >
+        {details.setup ? (
+          <>
+            {details.setup}
+            {stationTools ? (
+              <ul className="session-context-card__rows">
+                <StationToolsRow stationTools={stationTools} run={run} />
+              </ul>
+            ) : null}
+            {discardedRow ? (
+              <ul className="session-context-card__rows">{discardedRow}</ul>
+            ) : (
+              conversationId &&
+              worktreeFacts && (
+                <ul className="session-context-card__rows">
+                  <WorktreeRow
+                    conversationId={conversationId}
+                    facts={worktreeFacts}
+                    now={now}
+                  />
+                </ul>
+              )
+            )}
           </>
+        ) : (
+          <ul className="session-context-card__rows">{setupRows}</ul>
         )}
-      </div>
-      <DetailsSection section="setup">
-        <ul className="session-context-card__rows">{setupRows}</ul>
       </DetailsSection>
-      <DetailsSection section="usage">
+      <DetailsSection
+        section="usage"
+        target={details.target}
+        foldedByDefault={details.redesigned}
+        summary={details.summaries?.usage}
+      >
         {details.usage ? (
           <div className="session-context-card__usage">{details.usage}</div>
         ) : (
           <Empty variant="compact" label="Usage unavailable" />
         )}
+        {details.usageMore}
       </DetailsSection>
-      <DetailsSection section="work">
-        <ul className="session-context-card__rows">{workRows}</ul>
+      <DetailsSection
+        section="work"
+        target={details.target}
+        foldedByDefault={details.redesigned}
+        summary={details.summaries?.work}
+      >
+        {details.overview}
+        {(!details.redesigned || !details.work) && (
+          <ul className="session-context-card__rows">{workRows}</ul>
+        )}
+        {details.work}
+        {details.redesigned && details.work && details.runningWork}
         {workFooter}
       </DetailsSection>
+      {details.customize}
+      {/* Copy chat ID and Copy folder path are the chat menu's, for
+          everyone (owner, 2026-12-23): Details carries no copy footer. */}
     </>
   );
 }
 
-/**
- * The inline card: a column at the dock's right edge when the dock has room.
- * `onPresentChange` reports that it is actually on screen: the header keeps
- * the facts the card repeats until then, so a chunk still loading (or one
- * that failed to load) never leaves them shown nowhere.
- */
-function SessionContextCardImpl({
-  onPresentChange,
-  exiting = false,
-  ...props
-}: SessionContextCardProps & {
-  onPresentChange?: (present: boolean) => void;
-  inventoryButtonRef?: Ref<HTMLButtonElement>;
-  /**
-   * Leaving: kept mounted for one motion beat (`SESSION_CONTEXT_EXIT`)
-   * while it fades in place, so it does not vanish mid-sentence; inert
-   * while it does, because it is already gone as far as the user is
-   * concerned.
-   */
-  exiting?: boolean;
+/** One line of Details' top: icon, label, value, and a chevron if it opens. */
+function DetailsLine({
+  icon,
+  label,
+  value,
+  onSelect,
+}: {
+  icon: ReactNode;
+  label: string;
+  value?: string;
+  onSelect?: () => void;
 }) {
-  useLayoutEffect(() => {
-    onPresentChange?.(true);
-    return () => onPresentChange?.(false);
-  }, [onPresentChange]);
-  return (
-    <aside
-      className={`session-context-card${exiting ? ' session-context-card--exiting' : ''}`}
-      aria-label="This chat"
-      aria-hidden={exiting || undefined}
-      inert={exiting || undefined}
-      style={
-        {
-          width: SESSION_CONTEXT_CARD_WIDTH,
-          '--session-context-card-width': `${SESSION_CONTEXT_CARD_WIDTH}px`,
-        } as CSSProperties
-      }
+  const body = (
+    <>
+      <span className="session-context-card__line-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="session-context-card__line-label">{label}</span>
+      {value && (
+        <span className="session-context-card__line-value">{value}</span>
+      )}
+      {onSelect && (
+        <ArrowRightGlyph className="session-context-card__line-chevron" />
+      )}
+    </>
+  );
+  return onSelect ? (
+    <button
+      type="button"
+      className="session-context-card__line"
+      // Read as one phrase ("Background tasks — 2 running"), not run together.
+      aria-label={value ? `${label} — ${value}` : undefined}
+      onClick={onSelect}
     >
-      <h2 className="session-context-card__title">This chat</h2>
-      <SessionContextRows {...props} />
-    </aside>
+      {body}
+    </button>
+  ) : (
+    <div className="session-context-card__line">{body}</div>
   );
 }
-
-/** Memoised: the dock re-renders on every resize frame and stream event. */
-export const SessionContextCard = memo(SessionContextCardImpl);

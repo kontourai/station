@@ -1121,11 +1121,11 @@ async function selectInventoryConversation(
 
 /** Reads the conversation's Project from its own details or selected Inbox row. */
 async function expectChatProject(page: Page, project: string) {
-  const card = page.locator('aside.session-context-card');
   const mobile = page.locator('.chat-dock__mobile-header');
-  const chip = page.getByRole('button', { name: /^This chat/ });
+  // The header's Details chip replaced the inline This chat card and chip.
+  const chip = page.getByRole('button', { name: /^Details(?: — |$)/ });
   // Whichever one this width presents, once it has rendered.
-  await expect(card.or(chip).or(mobile).first()).toBeVisible();
+  await expect(chip.or(mobile).first()).toBeVisible();
   if (await mobile.isVisible()) {
     const inbox = page.getByRole('region', { name: 'Chats', exact: true });
     if (!(await inbox.isVisible()))
@@ -1139,12 +1139,8 @@ async function expectChatProject(page: Page, project: string) {
     await current.click();
     return;
   }
-  if (await card.isVisible()) {
-    await expect(card).toContainText(project);
-    return;
-  }
   await chip.click();
-  const sheet = page.getByRole('dialog', { name: 'This chat' });
+  const sheet = page.getByRole('dialog', { name: 'Details' });
   await expect(sheet).toContainText(project);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();

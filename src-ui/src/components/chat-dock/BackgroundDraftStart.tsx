@@ -49,6 +49,7 @@ export function useDockChatInput({
   | 'onAuthError'
   | 'onSessionMigrate'
   | 'onOpenNewChat'
+  | 'chatDetailsCommands'
   | 'isChatVisible'
   | 'showSendFailureToast'
 > & {

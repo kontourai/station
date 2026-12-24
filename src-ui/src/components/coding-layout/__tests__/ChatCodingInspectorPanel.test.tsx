@@ -13,10 +13,25 @@ import {
   type ChatTurnPatchTarget,
 } from '../../chat/ChatTurnPatchContext';
 import { TurnChanges } from '../../chat/TurnChanges';
+import { ChatDetailsSetup } from '../../chat-dock/ChatDetailsSetup';
+import type { SessionContextCardProps } from '../../chat-dock/SessionContextCard';
 import {
   ChatInspectorPanel,
   type ChatInspectorTab,
 } from '../ChatCodingInspectorPanel';
+import {
+  ChatDetailsCustomize,
+  ChatDetailsNow,
+  ChatDetailsOverview,
+  ChatDetailsUsageMore,
+} from '../ChatDetailsInspectorBlocks';
+import type { ChatInspectorData } from '../ChatInspectorDetails';
+
+// Setup's links navigate inside the app.
+vi.mock('../../../contexts/NavigationContext', async (load) => ({
+  ...(await load<typeof import('../../../contexts/NavigationContext')>()),
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
 
 const scope = {
   apiBase: 'https://station.example',
@@ -294,6 +309,57 @@ function Panel({
 }) {
   const [tab, setTab] = useState<ChatInspectorTab>('details');
   const [patch, setPatch] = useState<ChatTurnPatchTarget>();
+  const data: ChatInspectorData = {
+    conversationId,
+    apiBase: scope.apiBase,
+    requestScope: scope,
+    accountScope: scope,
+    connectionId: 'codex',
+    agent: 'Coder agent',
+    engine: provider === 'codex' ? 'Codex' : 'Claude Code',
+    provider,
+    model: 'GPT-5',
+    effort: 'High',
+    where: 'Anderson',
+    since: '2026-12-09T11:31:00Z',
+    toolServers: [
+      { name: 'Linear', state: 'needs-auth', scope: 'engine-config' },
+    ],
+    onOpenModel,
+    lineage: {
+      parent: 'parent',
+      children: ['child'],
+      inventory: new Map([
+        ['parent', { title: 'Transcript polish' }],
+        ['child', { title: 'Review the fold' }],
+      ]),
+      onOpen,
+    },
+  };
+  const card: SessionContextCardProps = {
+    workspace: { projectName: 'Station', directory: '/repo/station' },
+    gitStatus: {
+      isRepo: true,
+      branch: 'release',
+      changes,
+      staged: 0,
+      unstaged: changes.length,
+      untracked: 0,
+      lastCommit: null,
+      ahead: 0,
+      behind: 0,
+    },
+    backgroundTasksRunning: 0,
+    conversationId,
+    details: {
+      redesigned: true,
+      approvals: 'Ask first',
+      goalSessionId: 'current',
+    },
+  } as SessionContextCardProps;
+  const checkout = inProject
+    ? { projectSlug: 'station', workingDir: '/repo/station' }
+    : undefined;
   return (
     <ChatTurnPatchContext.Provider
       value={(target) => {
@@ -320,51 +386,50 @@ function Panel({
         project={
           inProject ? { slug: 'station', workingDir: '/repo/station' } : null
         }
-        data={{
-          conversationId,
-          apiBase: scope.apiBase,
-          requestScope: scope,
-          accountScope: scope,
-          connectionId: 'codex',
-          agent: 'Coder agent',
-          engine: provider === 'codex' ? 'Codex' : 'Claude Code',
-          provider,
-          model: 'GPT-5',
-          effort: 'High',
-          where: 'Anderson',
-          since: '2026-12-09T11:31:00Z',
-          toolServers: [
-            { name: 'Linear', state: 'needs-auth', scope: 'engine-config' },
-          ],
-          onOpenModel,
-          lineage: {
-            parent: 'parent',
-            children: ['child'],
-            inventory: new Map([
-              ['parent', { title: 'Transcript polish' }],
-              ['child', { title: 'Review the fold' }],
-            ]),
-            onOpen,
-          },
-        }}
         details={{
-          workspace: { projectName: 'Station', directory: '/repo/station' },
-          gitStatus: {
-            isRepo: true,
-            branch: 'release',
-            changes,
-            staged: 0,
-            unstaged: changes.length,
-            untracked: 0,
-            lastCommit: null,
-            ahead: 0,
-            behind: 0,
+          ...card,
+          details: {
+            ...card.details,
+            // The blocks ChatDock mounts in Details' one scroll.
+            now: (
+              <ChatDetailsNow
+                data={data}
+                details={card}
+                checkout={checkout}
+                onOpenChanges={() => setTab('changes')}
+                onOpenFiles={() => setTab('files')}
+              />
+            ),
+            overview: (
+              <ChatDetailsOverview
+                data={data}
+                details={card}
+                checkout={checkout}
+                onOpenUsage={() => {}}
+                onOpenChanges={() => setTab('changes')}
+                onOpenFiles={() => setTab('files')}
+              />
+            ),
+            usageMore: <ChatDetailsUsageMore data={data} details={card} />,
+            setup: (
+              <ChatDetailsSetup
+                agent={data.agent}
+                engine={data.engine}
+                model={data.model}
+                effort={data.effort}
+                showNewSession={false}
+                onOpenModel={onOpenModel}
+                workingDir={card.workspace?.directory}
+                folderName={card.workspace?.projectName}
+                branch="release"
+                sessionId="current"
+                provider={provider}
+                conversationCanMutate
+                toolServers={data.toolServers}
+              />
+            ),
+            customize: <ChatDetailsCustomize />,
           },
-          status: null,
-          backgroundTasksRunning: 0,
-          pendingMessages: 0,
-          conversationId,
-          details: { approvals: 'Ask first', goalSessionId: 'current' },
         }}
       />
     </ChatTurnPatchContext.Provider>
@@ -412,13 +477,28 @@ beforeEach(() => {
   checkoutDiff = textDiff;
   setShowEstimatedCosts(true);
   vi.clearAllMocks();
-  vi.mocked(getJson).mockImplementation(async () =>
+  vi.mocked(getJson).mockImplementation(async (url) =>
     Response.json({
       success: true,
-      data: { isRepo: true, projectBase: null },
+      // Work's scheduled runs read the chat's agent schedule.
+      data: String(url).includes('/api/orchestration/agent-schedule/')
+        ? { wakeUps: [], jobProposals: [], jobs: [] }
+        : { isRepo: true, projectBase: null },
     }),
   );
 });
+
+/** Details opens short: a section's blocks mount once it is unfolded. */
+function unfold(section: 'Setup' | 'Usage' | 'Work') {
+  const toggle = screen.getByRole('button', { name: section });
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+}
+
+/** Usage's own block, inside Details' Usage section of the same name. */
+function usageBlock() {
+  unfold('Usage');
+  return within(screen.getAllByRole('region', { name: 'Usage' }).at(-1)!);
+}
 
 test('Details reads the compared base from the inspector checkout on its Station', async () => {
   vi.mocked(getJson).mockResolvedValue(
@@ -441,28 +521,34 @@ test('Details reads the compared base from the inspector checkout on its Station
 test('Details shows the active execution, lineage, child-inclusive usage, provider limit and checks', async () => {
   mount('conv', 'codex', true);
   const running = within(screen.getByRole('region', { name: 'Now running' }));
-  for (const fact of [
-    'Coder agent',
-    'Codex',
-    'GPT-5',
-    'High',
-    'Anderson',
-    'Ask first',
-    'Since',
-  ]) {
+  // The glance names the engine, model and effort; the agent, its Station
+  // and approvals are Setup's, where they can be changed (owner, 2026-12-23).
+  for (const fact of ['Codex', 'GPT-5', 'High']) {
     expect(running.getByText(fact)).toBeTruthy();
+  }
+  for (const fact of ['Coder agent · Anderson', 'Approvals: ask first']) {
+    expect(running.queryByText(fact)).toBeNull();
   }
   expect(
     running.getByRole('button', { name: '2 changed files · +2 −1' }),
   ).toBeTruthy();
-  const lineage = within(screen.getByRole('region', { name: 'Lineage' }));
+  unfold('Work');
+  const lineage = within(
+    screen.getByRole('region', { name: 'Where it came from' }),
+  );
   expect(await lineage.findByText('Haiku → Sonnet')).toBeTruthy();
-  expect(lineage.getByText('Release agent · GPT-5')).toBeTruthy();
-  expect(lineage.getByText('Reviewer · Subagent')).toBeTruthy();
+  // Delegated work and engine history are listed once, elsewhere.
+  expect(lineage.queryByText('Reviewer · Subagent')).toBeNull();
+  expect(lineage.queryByText('Release agent · GPT-5')).toBeNull();
+  expect(
+    await within(screen.getByRole('region', { name: 'Delegated' })).findByText(
+      'Reviewer',
+    ),
+  ).toBeTruthy();
   fireEvent.click(lineage.getByRole('button', { name: 'Transcript polish' }));
   fireEvent.click(lineage.getByRole('button', { name: 'Review the fold' }));
   expect(onOpen.mock.calls).toEqual([['parent'], ['child']]);
-  const usage = within(screen.getByRole('region', { name: 'Usage' }));
+  const usage = usageBlock();
   expect(usage.getByText('1,590')).toBeTruthy();
   expect(usage.getByText('$0.25 reported · €0.58 est.')).toBeTruthy();
   try {
@@ -518,30 +604,25 @@ function selectSection(value: string) {
   );
 }
 
-test('one inspector picker switches between chat sections, including Setup and Delegated', async () => {
+test('the inspector picker holds Details, Files, Changes and Terminal; Setup and Delegated live in Details', async () => {
   mount('conv', 'claude');
   const picker = openSections();
   expect(
     picker.getAllByRole('menuitemradio').map((item) => item.textContent),
-  ).toEqual([
-    'Details',
-    'Setup',
-    'Usage',
-    'Delegated',
-    'Files',
-    'Changes (2)',
-    'Terminal',
-  ]);
+  ).toEqual(['Details', 'Files', 'Changes (2)', 'Terminal']);
   expect(screen.queryByRole('tablist')).toBeNull();
   expect(
     picker.getByRole('menuitemradio', { name: 'Details', checked: true }),
   ).toBeTruthy();
-  fireEvent.click(picker.getByRole('menuitemradio', { name: 'Setup' }));
-  const setup = within(screen.getByRole('region', { name: 'Setup' }));
-  expect(setup.getByText('Personal Max')).toBeTruthy();
+  fireEvent.keyDown(document.activeElement ?? document.body, {
+    key: 'Escape',
+  });
+  unfold('Setup');
+  const setup = within(
+    screen.getByRole('button', { name: 'Setup' }).closest('section')!,
+  );
   expect(setup.getByText('Linear')).toBeTruthy();
   expect(setup.getByText('Station · release')).toBeTruthy();
-  expect(setup.getByText('Same for every Claude Code chat.')).toBeTruthy();
   expect(setup.queryByRole('region', { name: 'Session goal' })).toBeNull();
   fireEvent.click(setup.getByRole('button', { name: 'Change model' }));
   expect(onOpenModel).toHaveBeenCalledOnce();
@@ -551,7 +632,7 @@ test('one inspector picker switches between chat sections, including Setup and D
     expect(panel.getByText('This chat has no project folder')).toBeTruthy();
   }
   selectSection('details');
-  selectSection('delegated');
+  unfold('Work');
   expect(
     await within(screen.getByRole('region', { name: 'Delegated' })).findByText(
       'Reviewer',
@@ -559,25 +640,22 @@ test('one inspector picker switches between chat sections, including Setup and D
   ).toBeTruthy();
 });
 
-test('section visibility and order survive closing and reopening the inspector', () => {
+test('Details’ section choices survive closing and reopening the inspector', () => {
   const first = mount();
   fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-  fireEvent.click(screen.getByRole('switch', { name: 'Lineage' }));
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Checks' }), {
-    key: 'ArrowUp',
-  });
+  fireEvent.click(screen.getByRole('switch', { name: 'Where it came from' }));
   first.unmount();
   mount();
+  unfold('Work');
   expect(
-    screen
-      .getAllByRole('region')
-      .map((region) => region.getAttribute('aria-label')),
-  ).toEqual(['Details', 'Checks', 'Now running', 'Usage']);
+    screen.queryByRole('region', { name: 'Where it came from' }),
+  ).toBeNull();
+  expect(screen.getByRole('region', { name: 'Checks' })).toBeTruthy();
 });
 
 test('the empty Delegated section explains which work will appear', async () => {
   mount('empty');
-  selectSection('delegated');
+  unfold('Work');
   const panel = within(screen.getByRole('region', { name: 'Delegated' }));
   expect(await panel.findByText('Nothing here yet')).toBeTruthy();
   expect(
@@ -605,7 +683,7 @@ test('a transcript link opens the selected turn patch in Changes', async () => {
 test('Details hides stale limits after sign-out even with a cached account response', () => {
   account.signedOut = true;
   mount();
-  const usage = within(screen.getByRole('region', { name: 'Usage' }));
+  const usage = usageBlock();
   expect(usage.queryByRole('meter')).toBeNull();
   expect(usage.getByText('1,590')).toBeTruthy();
 });
@@ -613,7 +691,7 @@ test('Details hides stale limits after sign-out even with a cached account respo
 test('Details keeps measured chat totals when only the weekly allowance fails', () => {
   account.failed = true;
   mount();
-  const usage = within(screen.getByRole('region', { name: 'Usage' }));
+  const usage = usageBlock();
   expect(usage.getByText('Couldn’t read weekly limit')).toBeTruthy();
   expect(usage.queryByRole('meter')).toBeNull();
   expect(usage.getByText('1,590')).toBeTruthy();
@@ -623,7 +701,7 @@ test('Details hides cached amounts and allowance after failed refreshes', () => 
   account.failed = true;
   account.treeFailed = true;
   mount();
-  const usage = within(screen.getByRole('region', { name: 'Usage' }));
+  const usage = usageBlock();
   expect(usage.getByText('Couldn’t read weekly limit')).toBeTruthy();
   expect(usage.getByText('Couldn’t read usage with children')).toBeTruthy();
   expect(usage.queryByRole('meter')).toBeNull();
@@ -642,17 +720,18 @@ test('Details omits the weekly row for five-hour and Opus-only limits', () => {
     },
   ];
   mount();
-  const usage = within(screen.getByRole('region', { name: 'Usage' }));
-  expect(usage.getByText('This chat and delegated work')).toBeTruthy();
+  const usage = usageBlock();
+  expect(usage.getByText('With delegated work')).toBeTruthy();
   expect(usage.queryByText('Weekly limit')).toBeNull();
   expect(usage.queryByRole('meter', { name: /Weekly limit/ })).toBeNull();
 });
 
 test('Setup shows the engine-reported Codex goal and token budget', () => {
   mount();
-  selectSection('setup');
-  const setup = within(screen.getByRole('region', { name: 'Setup' }));
-  expect(setup.getByText('Same for every Codex chat.')).toBeTruthy();
+  unfold('Setup');
+  const setup = within(
+    screen.getByRole('button', { name: 'Setup' }).closest('section')!,
+  );
   expect(setup.getByText('Budget reached')).toBeTruthy();
   expect(setup.getByText('Ship the release')).toBeTruthy();
   expect(setup.getByText('The engine enforces the budget.')).toBeTruthy();
@@ -686,33 +765,33 @@ test('the Changes option has no count when the checkout is clean', () => {
   expect(picker.getByRole('menuitemradio', { name: 'Changes' })).toBeTruthy();
 });
 
-test('engine history preserves returns, unknown sessions and earlier pages in Details and Usage', async () => {
+test('engine history preserves returns, unknown sessions and earlier pages in Usage', async () => {
   mount('conv', 'codex');
-  for (const tab of ['details', 'usage']) {
-    if (tab === 'usage') {
-      fireEvent.click(screen.getByRole('button', { name: 'View usage' }));
-      expect(screen.queryByRole('region', { name: 'Now running' })).toBeNull();
-    } else selectSection(tab);
-    const history = within(
-      await screen.findByRole('region', { name: 'Engine history' }),
-    );
-    expect(history.getAllByRole('listitem')).toHaveLength(3);
-    expect(
-      history.getByRole('listitem', { current: 'step' }).textContent,
-    ).toContain('Codex');
-    expect(history.getByText('Unknown engine')).toBeTruthy();
-    expect(history.getByText('Claude Code')).toBeTruthy();
-    const picker = history.getByRole('button', { name: 'Sessions, 2–4 of 4' });
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole('menuitemradio', { name: '1 of 4' }));
-    expect(history.getAllByRole('listitem')).toHaveLength(1);
-    expect(history.getByText('Original')).toBeTruthy();
-    expect(history.getByText('Codex')).toBeTruthy();
-    expect(history.queryByRole('listitem', { current: 'step' })).toBeNull();
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole('menuitemradio', { name: '2–4 of 4' }));
-    expect(history.getByText('Release agent · GPT-5')).toBeTruthy();
-  }
+  usageBlock();
+  const history = within(
+    await screen.findByRole('region', { name: 'Engine history' }),
+  );
+  expect(history.getAllByRole('listitem')).toHaveLength(3);
+  expect(
+    history.getByRole('listitem', { current: 'step' }).textContent,
+  ).toContain('Codex · Current');
+  expect(history.getByText('Unknown engine')).toBeTruthy();
+  expect(history.getByText('Claude Code')).toBeTruthy();
+  const picker = history.getByRole('button', { name: 'Sessions, 2–4 of 4' });
+  fireEvent.click(picker);
+  fireEvent.click(screen.getByRole('menuitemradio', { name: '1 of 4' }));
+  expect(history.getAllByRole('listitem')).toHaveLength(1);
+  expect(history.getByText('Original')).toBeTruthy();
+  expect(history.getByText('Codex')).toBeTruthy();
+  expect(history.queryByRole('listitem', { current: 'step' })).toBeNull();
+  fireEvent.click(picker);
+  fireEvent.click(screen.getByRole('menuitemradio', { name: '2–4 of 4' }));
+  expect(history.getByText('Release agent · GPT-5')).toBeTruthy();
+  // Where it came from, in Work, leaves engine history to Usage.
+  unfold('Work');
+  expect(
+    screen.getAllByRole('region', { name: 'Engine history' }),
+  ).toHaveLength(1);
 });
 
 test('a web checkout opens Station Files without querying native applications', async () => {

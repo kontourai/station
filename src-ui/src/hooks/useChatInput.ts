@@ -165,6 +165,11 @@ interface UseChatInputOptions {
   onSessionMigrate?: (newSessionId: string) => void;
   onAuthError?: () => void;
   onOpenNewChat?: () => void;
+  chatDetailsCommands?: {
+    canStartFresh: boolean;
+    /** `refused` keeps the typed command; the caller said why. */
+    run: (command: string) => 'handled' | 'refused' | false;
+  };
   /**
    * archive#1294: whether the transcript this
    * session's send-failure notice would render into is actually visible
@@ -218,6 +223,7 @@ export function useChatInput({
   onSessionMigrate,
   onAuthError,
   onOpenNewChat,
+  chatDetailsCommands,
   isChatVisible = true,
   showSendFailureToast = true,
   attachmentCapabilities = { images: false, files: false },
@@ -294,11 +300,23 @@ export function useChatInput({
     activeChatState,
     bindingStatus,
     availableModels,
+    chatDetailsCommands,
   );
   const handleSlashCommand = useSlashCommandHandler();
 
   const slashCommandHandler = useCallback(
     async (sid: string, command: string) => {
+      const local = chatDetailsCommands?.run(command.trim().toLowerCase());
+      if (local === 'refused') {
+        closeAll();
+        return true;
+      }
+      if (local === 'handled') {
+        updateChat(sid, { input: '' });
+        closeAll();
+        dropSavedDraftText(sid);
+        return true;
+      }
       if (
         connection &&
         connection.routeKind !== 'host' &&
@@ -329,6 +347,8 @@ export function useChatInput({
     },
     [
       handleSlashCommand,
+      chatDetailsCommands,
+      updateChat,
       dropSavedDraftText,
       connection,
       openModel,
@@ -503,9 +523,13 @@ export function useChatInput({
     ? 'Choose a model and any advertised thinking effort when starting a new chat with this engine.'
     : engineModelSelection.state === 'unsupported'
       ? 'This engine does not support model selection for a chat session.'
-      : availableModels.length === 0
-        ? 'This engine reported no selectable models.'
-        : undefined;
+      : // Chat workspace's reason (its Setup links to Providers); without the
+        // preview the picker keeps main's words.
+        chatDetailsCommands && stationModels && !hasSelectableStationModel
+        ? 'No ready provider offers a model for this chat.'
+        : availableModels.length === 0
+          ? 'This engine reported no selectable models.'
+          : undefined;
   const requiresObservedModelCatalog =
     engineModelSelection.state === 'session' &&
     engineModelSelection.channel === 'wire';

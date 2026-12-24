@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import './UsageViews.css';
 
@@ -19,35 +19,47 @@ export function UsageViewChart({
   vertical,
   showValues,
   hint,
+  keyboardNavigation = false,
 }: {
   label: string;
   marks: readonly UsageChartMark[];
   vertical?: boolean;
   showValues?: boolean;
   hint?: string;
+  keyboardNavigation?: boolean;
 }) {
   const tooltipId = useId();
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
+  const [tabStop, setTabStop] = useState<string>();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const tabStopKey = marks.some((mark) => mark.key === tabStop)
+    ? tabStop
+    : marks[0]?.key;
   const activeKey = hovered ?? focused;
   const active = marks.find((mark) => mark.key === activeKey);
-  const tooltipRef = useMenuFocus<HTMLDivElement>(
+  useMenuFocus<HTMLDivElement>(
     Boolean(active),
     () => {
       setHovered(undefined);
       setFocused(undefined);
     },
-    undefined,
-    { focusOnOpen: false },
+    containerRef,
+    { focusOnOpen: false, dismissOnOutsidePress: keyboardNavigation },
   );
   const peak = Math.max(0, ...marks.map((mark) => mark.value ?? 0)) || 1;
 
   return (
-    <div className="usage-chart" data-vertical={vertical || undefined}>
+    <div
+      ref={containerRef}
+      className="usage-chart"
+      data-vertical={vertical || undefined}
+      data-keyboard-navigation={keyboardNavigation || undefined}
+    >
       <div className="usage-chart__readout">
         {!active && hint}
         {active && (
-          <div ref={tooltipRef} id={tooltipId} role="tooltip">
+          <div id={tooltipId} role="tooltip">
             <strong>{active.measurement}</strong>
             {' · '}
             {active.label}
@@ -56,7 +68,7 @@ export function UsageViewChart({
         )}
       </div>
       <ul aria-label={label} className="usage-chart__plot">
-        {marks.map((mark) => (
+        {marks.map((mark, index) => (
           <li key={mark.key}>
             <button
               type="button"
@@ -70,7 +82,28 @@ export function UsageViewChart({
               aria-describedby={activeKey === mark.key ? tooltipId : undefined}
               onMouseEnter={() => setHovered(mark.key)}
               onMouseLeave={() => setHovered(undefined)}
-              onFocus={() => setFocused(mark.key)}
+              tabIndex={
+                keyboardNavigation && mark.key !== tabStopKey ? -1 : undefined
+              }
+              onFocus={() => {
+                setFocused(mark.key);
+                if (keyboardNavigation) setTabStop(mark.key);
+              }}
+              onKeyDown={(event) => {
+                if (!keyboardNavigation) return;
+                const last = marks.length - 1;
+                const next = {
+                  Home: 0,
+                  End: last,
+                  ArrowUp: index > 0 ? index - 1 : last,
+                  ArrowDown: index < last ? index + 1 : 0,
+                }[event.key];
+                if (next === undefined) return;
+                event.preventDefault();
+                containerRef.current
+                  ?.querySelectorAll<HTMLButtonElement>('.usage-chart__mark')
+                  [next]?.focus();
+              }}
               onBlur={() => setFocused(undefined)}
               onClick={() => setFocused(mark.key)}
             >
@@ -80,7 +113,14 @@ export function UsageViewChart({
               </span>
               <span className="usage-chart__track" aria-hidden="true">
                 {(
-                  mark.segments ?? [{ key: mark.key, value: mark.value ?? 0 }]
+                  mark.segments ?? [
+                    {
+                      key: mark.key,
+                      value:
+                        mark.value ??
+                        (keyboardNavigation && mark.muted ? peak : 0),
+                    },
+                  ]
                 ).map((segment) => (
                   <span
                     className="usage-chart__bar"

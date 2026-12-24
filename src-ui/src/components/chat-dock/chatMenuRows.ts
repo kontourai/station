@@ -71,7 +71,18 @@ const CHAT_MENU_GROUPS = [
     folds: true,
     keys: ['summary', 'panel-context', 'open-project'],
   },
-  { id: 'developer', heading: 'Developer', folds: true, keys: [] },
+  {
+    id: 'copy',
+    heading: 'Copy',
+    folds: true,
+    keys: ['copy-thread-id', 'copy-project-path'],
+  },
+  {
+    id: 'developer',
+    heading: 'Developer',
+    folds: true,
+    keys: ['copy-session-id'],
+  },
   { id: 'leave', keys: ['new-chat', 'close-chat'] },
 ] as const;
 
@@ -121,12 +132,9 @@ export function chatMenuGlyph(key: string): typeof InfoGlyph | undefined {
 
 /** Rows the chat's Details and its header already offer in this menu's place. */
 const CHAT_MENU_OMITS: ReadonlySet<string> = new Set([
-  'session-context',
   'panel-files',
-  'conversation-stats',
   'open-chats',
   'browse-conversations',
-  'session-inventory',
   'background-tasks',
   'full-screen',
 ]);
@@ -138,6 +146,7 @@ function chatMenuGroupOf(row: {
 }): ChatMenuGroupId {
   for (const group of CHAT_MENU_GROUPS)
     if ((group.keys as readonly string[]).includes(row.key)) return group.id;
+  if (row.group === 'copy') return 'copy';
   if (row.group === 'show' || row.group === 'dock') return 'view';
   if (row.group === 'developer') return 'developer';
   return row.group === 'settings' ? 'leave' : 'chat';
@@ -157,8 +166,7 @@ export function chatMenuRows(
 ): OverflowAction[] {
   const placed = new Map<ChatMenuGroupId, OverflowAction[]>();
   for (const { group, ...row } of rows) {
-    if (CHAT_MENU_OMITS.has(row.key) || group === 'copy' || group === 'about')
-      continue;
+    if (CHAT_MENU_OMITS.has(row.key) || group === 'about') continue;
     const id = chatMenuGroupOf({ key: row.key, group });
     placed.set(id, [...(placed.get(id) ?? []), row]);
   }

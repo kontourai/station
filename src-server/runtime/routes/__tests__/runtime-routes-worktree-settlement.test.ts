@@ -2384,6 +2384,28 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       denyComment.mockRestore();
     }
 
+    const previewPath = `${checkpoints}/${turnId}/restore-preview`;
+    const restorePath = `${checkpoints}/${turnId}/restore`;
+    expect(
+      await call(READ_ONLY, 'POST', previewPath, { phase: 'undo' }),
+    ).toMatchObject({
+      status: 403,
+    });
+    const denied = vi
+      .spyOn(orchestration, 'canUserMutateSession')
+      .mockReturnValue(false);
+    try {
+      expect(
+        await call(OPERATE, 'POST', previewPath, { phase: 'undo' }),
+      ).toMatchObject({
+        status: 404,
+      });
+      expect(await call(OPERATE, 'POST', restorePath, {})).toMatchObject({
+        status: 404,
+      });
+    } finally {
+      denied.mockRestore();
+    }
     const preview = await call(
       OPERATE,
       'POST',

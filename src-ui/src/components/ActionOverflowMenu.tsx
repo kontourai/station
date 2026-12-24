@@ -34,11 +34,7 @@ import './ActionOverflowMenu.css';
  * One row of an overflow menu.
  *
  * `onSelect` is handed the MENU'S TRIGGER, not the row: a row that opens an
- * anchored surface (the Background tasks sheet, the session inventory) needs an
- * element that survives the menu closing, and the trigger is the only one in
- * this subtree that does. It is also where `SessionInventoryHost` stamps its
- * `focusFullBasis` handle, so a second activation reaches the same host rather
- * than opening a second one.
+ * anchored surface needs its trigger to stay in the DOM after the menu closes.
  */
 export interface OverflowAction {
   key: string;

@@ -179,6 +179,7 @@ vi.mock('../hooks/useBackgroundTasks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useBackgroundTasks')>()),
   useChatBackgroundTasksLimited: () => false,
   useChatBackgroundTasksRunningCount: () => 0,
+  useChatBackgroundTasksFinishedCount: () => 0,
 }));
 vi.mock('../hooks/useChatDockActions', () => ({
   useChatDockActions: () => ({}),

@@ -72,15 +72,14 @@ rejects new uses.
 On a phone, `Dialog` defaults to a bottom sheet that leaves a gap above the
 panel. Pane-host text prompts use that sheet. File rename and independent review
 use the `modal-overlay` and `modal-dialog` classes to stay inset and centered.
-Chat settings also stays centered with `modal-overlay` and its own compact
-panel. Both placements use shared visual-viewport containment and a scrollable
+That placement uses shared visual-viewport containment and a scrollable
 body. If a file or pane-host prompt fails to load, its dialog
 offers Retry and Cancel. Escape also cancels, and dismissal returns focus to
 the invoking control when it is still present.
 
 The [modal-family ceiling](../../scripts/state-primitives-baseline.json) is
-two. New Chat and New Project still use modal class families. Chat settings,
-text prompts and independent review use `Dialog`.
+two. New Chat and New Project still use modal class families. Text prompts
+and independent review use `Dialog`.
 Add machine, Import skills and Editor add also use its shared body classes.
 
 Use `startFull` on a dismissible `Dialog` whose phone form should open at full
@@ -356,15 +355,9 @@ the phone shell but shows its list beside the detail; see
 [Foldable displays](#foldable-displays).
 
 Content whose room depends on the dock rather than the window measures the
-dock. The session context card beside the Chat transcript
-([sessionContextCardModel.ts](../../src-ui/src/components/chat-dock/sessionContextCardModel.ts))
-reads the transcript column's width (the conversation surface less any column
-beside the transcript in it, such as an open Chat inventory aside) with a
-`ResizeObserver` and shows only when the transcript keeps its 640px floor
-beside it, so opening the inventory folds the card behind its chip (#3882);
-while the inventory is open the aside gives way first, down to its 16rem
-minimum, so the transcript keeps 640px wherever the surface has room for
-both. ChatDock uses `SplitPaneCompanion`'s opt-in `inspection` slots for the
+dock. Opening Details beside the Chat transcript keeps the transcript's 640px
+floor (#3882); the inline session context card that once measured that room is
+retired. ChatDock uses `SplitPaneCompanion`'s opt-in `inspection` slots for the
 transcript and its lazy inspection portal. `containerFit` lets the shared
 primitive cover the local surface below their combined 895px fit threshold;
 content in the support slot marks its root with `data-companion-content`.
@@ -447,18 +440,19 @@ its available controls. **Snooze** opens the time choices. **Mark done**
 offers Undo. The controls share the row’s height with its content so that
 wrapped labels stay inside the row.
 
-With **Chat workspace** on, editable chats on this Station in Chats offer **More →
-Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
-and the same full-height sheet as Usage on phones. A jump closes the sheet.
+With **Chat workspace** on, editable chats on this Station in Chats offer **Jump
+to a turn…** in **More**, and **Details** holds the chat's Work. Details uses the
+inline inspector on wide screens and, on phones, a sheet that opens at its
+content's height (it opens short, sections folded) and drags to full height.
+A jump closes the sheet.
 
-The classic chat header's **⋯** menu holds **Chat inventory** (the full reader) and
-**Browse turns** on desktop and phones; the **This chat** card's footer link
-opens the compact inventory beside the transcript. Keeping secondary actions there avoids wrapping the
-phone header onto a second line (#4192). This is separate from the compact Basis/answer inspection described
-above. Selecting a row reveals detail inline within the existing scrollable
-reader. Closing the full reader returns focus to the menu button. Closing the
-compact inventory restores focus to the **This chat** chip, then to the card's
-**Chat inventory** button when the card has room again.
+The classic chat header's **⋯** menu holds **Browse turns** on desktop and
+phones, and its Details control (⌘I) opens one **Details** sheet with Setup,
+Usage and Work; on a phone the Chat actions sheet offers the same Details row.
+Keeping secondary actions there avoids wrapping the phone header onto a second
+line (#4192). Selecting a Work row reveals detail inline within the sheet's
+scrollable body, and closing the sheet returns focus to the control that opened
+it.
 
 ### Coding tools on phones
 
@@ -571,7 +565,7 @@ Station type roles to the published Kontour UI tokens: inside the sheet
 `--st-label` reads `--k-text-sm`, `--st-meta` and `--st-body` read `--k-text-md`
 (14px), action-menu labels use `--k-text-lg` (18px), and shared sheet headings,
 the shared `Dialog`'s title included, use `--k-text-xl` (22px). That includes
-the Chat settings and Agent & model sheet titles, which their own rules would
+the Agent & model sheet title, which its own rules would
 otherwise set at a body size. A sheet's menu
 rows are at least 44px tall and their labels start on the heading's left edge,
 in the composer's menus as in the chat menu. Those kit tokens follow the

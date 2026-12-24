@@ -55,9 +55,11 @@ export function ChatInspectorUsage({
           action={<Button onClick={() => void usage.refetch()}>Retry</Button>}
         />
       )}
-      {total && (
+      {/* Nothing reported is no block at all: a heading and "not reported"
+          say less than leaving it out. */}
+      {total && (total.tokens.totalTokens !== undefined || cost) && (
         <div className="chat-inspector__usage">
-          <p>This chat and delegated work</p>
+          <p>With delegated work</p>
           <dl className="chat-inspector__facts">
             <div>
               <dt>Tokens</dt>

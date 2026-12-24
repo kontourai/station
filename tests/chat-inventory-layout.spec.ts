@@ -1,5 +1,4 @@
 import type { Server } from 'node:http';
-import type { Page } from '@playwright/test';
 import {
   ensureChatDockOpen,
   waitForAgentRemoved,
@@ -13,8 +12,9 @@ import {
 } from './helpers/authenticated-request';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import {
-  openDesktopChatInventory,
-  phoneChatInventoryControls,
+  desktopChatDetailsTrigger,
+  openChatDetailsInputs,
+  phoneChatDetailsControls,
 } from './helpers/chat-inventory';
 import {
   closeFixtureServer,
@@ -23,21 +23,7 @@ import {
 import { dragDockTo } from './helpers/region-placement';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 
-/**
- * #3882: opening Chat inventory beside the transcript in a wide bottom dock.
- * The inventory portals into the dock's conversation surface through a mount
- * and a wrapper div; as block boxes they made one flex item twice the aside's
- * width (a dead gutter) and, with the session context card still beside it,
- * left the transcript about 354px at 1600px and 194px at 1440px.
- *
- * A real chat (a real turn through a local model fixture) in a real Station
- * instance, measured at both widths: the aside sits flush against the
- * transcript, the transcript keeps its 640px floor, the card gives way to the
- * inventory (its chip remains), and closing the inventory brings it back.
- * Opened and closed from the keyboard, focus moves into the panel and comes
- * back to the card's Chat inventory button, never to the page.
- */
-
+/** The Details sheet preserves the transcript width and keyboard focus (#3882). */
 const CONNECTION_ID = 'e2e-chat-inventory-layout-fixture';
 const MODEL = 'station-chat-inventory-layout:latest';
 const REPLY = 'Chat inventory layout fixture answered the composer.';
@@ -75,41 +61,7 @@ async function setConnectionsEnabled(
   }
 }
 
-/** Dock columns, in CSS pixels. */
-function dockColumns(page: Page) {
-  return page.evaluate(() => {
-    const box = (selector: string) => {
-      const node = document.querySelector(`#chat-dock ${selector}`);
-      if (!node) return null;
-      const rect = node.getBoundingClientRect();
-      return { left: rect.left, right: rect.right, width: rect.width };
-    };
-    return {
-      transcript: box('.chat-messages'),
-      aside: box('.session-inventory-compact--aside'),
-      card: box('.session-context-card:not(.session-context-card--sheet)'),
-      chip: Boolean(document.querySelector('.session-context-chip')),
-    };
-  });
-}
-
-/** Where keyboard focus is, in terms of the surfaces under test. */
-function focusedSurface(page: Page) {
-  return page.evaluate(() => {
-    const active = document.activeElement;
-    if (!active || active === document.body) return 'page';
-    if (active.closest('.session-inventory-compact')) return 'inventory';
-    if (active.matches('.session-context-chip')) return 'chip';
-    if (
-      active.closest('.session-context-card__footer') &&
-      active.textContent?.trim() === 'Chat inventory'
-    )
-      return 'card-inventory';
-    return active.tagName.toLowerCase();
-  });
-}
-
-test.describe('Chat inventory beside the transcript (#3882)', () => {
+test.describe('Chat Details and transcript layout (#3882)', () => {
   let fixtureServer: Server | null = null;
   let suspended: LlmConnection[] = [];
   let seededAgentSlug = '';
@@ -220,47 +172,24 @@ test.describe('Chat inventory beside the transcript (#3882)', () => {
       [1440, 'Escape'],
     ] as const) {
       await page.setViewportSize({ width, height: 900 });
-      // The wide dock shows the card beside the transcript.
-      const card = dock.locator(
-        '.session-context-card:not(.session-context-card--sheet)',
-      );
-      await expect(card).toBeVisible();
-      // From the keyboard: the card folds as the inventory opens, taking
-      // the focused button with it, so focus must move into the panel.
-      await card.getByRole('button', { name: 'Chat inventory' }).focus();
+      const trigger = desktopChatDetailsTrigger(page);
+      const transcript = dock.locator('.chat-messages');
+      await expect(transcript).toBeVisible();
+      const before = await transcript.boundingBox();
+      expect(before?.width ?? 0).toBeGreaterThanOrEqual(TRANSCRIPT_FLOOR - 0.5);
+      await trigger.focus();
       await page.keyboard.press('Enter');
-      const aside = dock.locator('.session-inventory-compact--aside');
-      await expect(aside).toBeVisible();
-      await expect.poll(() => focusedSurface(page)).toBe('inventory');
-
-      await expect
-        .poll(async () => {
-          const columns = await dockColumns(page);
-          return {
-            card: columns.card,
-            chip: columns.chip,
-            floor: (columns.transcript?.width ?? 0) >= TRANSCRIPT_FLOOR - 0.5,
-            // Flush: no column of nothing between the aside and the
-            // transcript.
-            gutter:
-              columns.aside && columns.transcript
-                ? Math.round(columns.transcript.left - columns.aside.right)
-                : null,
-          };
-        })
-        .toEqual({ card: null, chip: true, floor: true, gutter: 0 });
-
-      if (closeWith === 'Close')
-        await aside
-          .getByRole('button', { name: 'Close Chat inventory' })
-          .press('Enter');
+      const sheet = page.getByRole('dialog', { name: 'Details', exact: true });
+      await expect(sheet).toBeVisible();
+      const close = sheet.getByRole('button', { name: 'Close details' });
+      // The shared dialog surface moves focus onto its panel when it opens.
+      await expect(sheet).toBeFocused();
+      const during = await transcript.boundingBox();
+      expect(during?.width).toBeCloseTo(before?.width ?? 0, 0);
+      if (closeWith === 'Close') await close.press('Enter');
       else await page.keyboard.press('Escape');
-      await expect(aside).toHaveCount(0);
-      // Without the inventory the card has its room back, and focus lands
-      // on its Chat inventory button (by way of the chip it replaced), not
-      // on the page.
-      await expect(card).toBeVisible();
-      await expect.poll(() => focusedSurface(page)).toBe('card-inventory');
+      await expect(sheet).toBeHidden();
+      await expect(trigger).toBeFocused();
     }
     // #3951: the same real chat in a 400px side dock must remain usable.
     await page.setViewportSize({ width: 1600, height: 900 });
@@ -288,49 +217,27 @@ test.describe('Chat inventory beside the transcript (#3882)', () => {
     await expect
       .poll(async () => Math.round((await dock.boundingBox())?.width ?? 0))
       .toBe(400);
-    const basis = dock.getByRole('button', { name: /^Basis/ }).first();
-    await basis.click();
-    const inventory = dock.getByRole('complementary', {
-      name: 'Chat inventory',
+    const sideDetails = desktopChatDetailsTrigger(page);
+    await sideDetails.click();
+    const sideSheet = page.getByRole('dialog', {
+      name: 'Details',
       exact: true,
     });
-    await expect(inventory).toBeVisible();
-    await expect(dock.locator('.chat-dock__content-area')).toBeHidden();
-    await expect
-      .poll(async () => {
-        const surface = await dock
-          .locator('.chat-dock__conversation-surface')
-          .boundingBox();
-        const panel = await inventory.boundingBox();
-        if (!surface || !panel) return false;
-        return (
-          Math.abs(panel.width - surface.width) <= 1 &&
-          Math.abs(panel.height - surface.height) <= 1
-        );
-      })
-      .toBe(true);
-    await inventory
-      .getByRole('button', { name: 'Close Chat inventory' })
-      .click();
+    await expect(sideSheet).toBeVisible();
+    await expect(
+      sideSheet.getByRole('button', { name: 'Close details' }),
+    ).toBeInViewport();
+    await sideSheet.getByRole('button', { name: 'Close details' }).click();
     await expect(dock.getByText(REPLY, { exact: true })).toBeVisible();
-    await expect(basis).toBeFocused();
+    await expect(sideDetails).toBeFocused();
     for (const width of [1600, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      const phoneInventory = phoneChatInventoryControls(page);
-      const inventoryTrigger =
-        width === 390
-          ? phoneInventory.chatActions
-          : dock.getByRole('button', { name: /^More dock actions/ });
-      if (width === 390) {
-        await inventoryTrigger.click();
-        await phoneInventory.inventoryRow.click();
-      } else {
-        await openDesktopChatInventory(page);
-      }
-      const reader = page.getByRole('dialog', {
-        name: 'Chat inventory',
-        exact: true,
-      });
+      const phone = phoneChatDetailsControls(page);
+      const trigger =
+        width === 390 ? phone.chatActions : desktopChatDetailsTrigger(page);
+      await trigger.click();
+      if (width === 390) await phone.detailsRow.click();
+      const reader = await openChatDetailsInputs(page);
       await expect(reader).toBeVisible();
       await reader
         .getByRole('button', {
@@ -354,16 +261,13 @@ test.describe('Chat inventory beside the transcript (#3882)', () => {
         })
         .click();
       await reader
-        .getByRole('button', { name: 'Close Chat inventory', exact: true })
+        .getByRole('button', { name: 'Close details', exact: true })
         .click();
-      await expect(inventoryTrigger).toBeFocused();
+      await expect(trigger).toBeFocused();
     }
     await page.setViewportSize({ width: 1600, height: 900 });
-    await openDesktopChatInventory(page);
-    const reopenedReader = page.getByRole('dialog', {
-      name: 'Chat inventory',
-      exact: true,
-    });
+    await desktopChatDetailsTrigger(page).click();
+    const reopenedReader = await openChatDetailsInputs(page);
     await reopenedReader
       .getByRole('button', {
         name: 'Authored message View details',

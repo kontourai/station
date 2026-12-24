@@ -336,10 +336,8 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--k-space-2);
-
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
+  /* A line of its own in the flow: it scrolls with the review and never
+     covers what is under it. */
   padding: var(--k-space-3);
   border-radius: var(--k-radius-md);
   background: var(--k-bg);
@@ -376,6 +374,13 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   background: var(--k-panel);
   border-radius: var(--k-radius-sm);
   font: var(--k-text-sm) / 1.55 var(--k-font-mono);
+}
+.pull-request-review__readiness-alert {
+  color: var(--st-danger-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  font-weight: 600;
 }
 .pull-request-review--preview [role="tab"],
 .pull-request-review__readiness button {

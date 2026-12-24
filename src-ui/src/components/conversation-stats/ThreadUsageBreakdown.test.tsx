@@ -4,10 +4,10 @@ import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
 import type { UsageReceipt } from '@kontourai/station-contracts/usage-rollup';
 import { buildThreadUsageTree } from '@kontourai/station-shared/thread-usage-tree';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { setShowEstimatedCosts } from '../../lib/cost-formatting';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
-import { ConversationStatsModal } from './ConversationStatsModal';
+import { ThreadUsageBreakdown } from './ThreadUsageBreakdown';
 
 function receipt(id: string, fields: Partial<UsageReceipt>): UsageReceipt {
   return {
@@ -73,27 +73,13 @@ const tree = buildThreadUsageTree({
   ],
 });
 
-function renderModal(usageTree = tree) {
-  return render(
-    <ConversationStatsModal
-      isVisible
-      isLoading={false}
-      onToggle={vi.fn()}
-      stats={{
-        modelId: 'claude-sonnet-4-5',
-        conversationId: 'conv',
-        turns: 1,
-        toolCalls: 0,
-        measurement: { source: 'station-memory' },
-      }}
-      usageTree={usageTree}
-    />,
-  );
+function renderUsageTree(usageTree = tree) {
+  return render(<ThreadUsageBreakdown tree={usageTree} />);
 }
 
-describe('conversation usage breakdown in the stats dialog', () => {
+describe('relay chat usage breakdown', () => {
   test('shows the total, says it is partial and why, and keeps cost currencies apart', () => {
-    renderModal();
+    renderUsageTree();
     const section = screen.getByRole('region', { name: 'Usage with children' });
     // 1,200 own + 350 delegate; the Claude subagent's figure is not added.
     expect(within(section).getByText('1,550')).toBeTruthy();
@@ -119,7 +105,7 @@ describe('conversation usage breakdown in the stats dialog', () => {
     const previous = deviceSettingsStore.get('showEstimatedCosts');
     try {
       setShowEstimatedCosts(false);
-      renderModal(
+      renderUsageTree(
         buildThreadUsageTree({
           conversationId: 'conv',
           receipts: [
@@ -150,7 +136,7 @@ describe('conversation usage breakdown in the stats dialog', () => {
   });
 
   test('names the paired Station on its task without adding unreported usage', () => {
-    renderModal(
+    renderUsageTree(
       buildThreadUsageTree({
         conversationId: 'conv',
         receipts: [receipt('t1', { inputTokens: 42 })],
@@ -183,7 +169,7 @@ describe('conversation usage breakdown in the stats dialog', () => {
   });
 
   test('expands into own turns, then each child nested, with its status in plain words', () => {
-    renderModal();
+    renderUsageTree();
     const toggle = screen.getByRole('button', { name: 'Breakdown (3)' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(toggle);

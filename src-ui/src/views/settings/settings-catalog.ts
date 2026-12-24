@@ -995,7 +995,6 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'chat-return-behavior',
     title: 'Return in chat',
     section: 'chat',
-    conditional: 'chat-workspace',
     keywords: ['enter key', 'send message', 'newline'],
     configKeys: ['chatReturnBehavior'],
   },
@@ -1041,7 +1040,7 @@ const SETTINGS_CATALOG_SOURCE = [
   // The rows below had a device-settings contract row and no catalog row, so
   // Settings' own search could not find them at all. Where they COULD be
   // changed splits: the in-chat gear panel was the only surface for
-  // `chat-dock-auto-hide` (`components/chat/ChatSettingsPanel.tsx` renders it
+  // `chat-dock-auto-hide` (Settings renders it
   // alongside font size and answer delivery; its other controls act on the
   // session rather than setting a device key). `diff-style` and `diff-wrap`
   // were never on that panel at all — they were reachable only from

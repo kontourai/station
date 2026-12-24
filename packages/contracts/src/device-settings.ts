@@ -437,6 +437,7 @@ export interface DeviceSettings {
     engine: boolean;
   };
   chatDetailsCollapsed: Partial<Record<'setup' | 'usage' | 'work', boolean>>;
+  chatUsageView: 'chart' | 'table';
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
   projectSidebarCollapsed: boolean;
@@ -1094,6 +1095,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: {},
   }),
   defineDeviceSetting({
+    key: 'chatUsageView',
+    scope: 'device',
+    descriptor: { kind: 'enum', values: ['chart', 'table'] },
+    label: 'Chat usage view',
+    help: 'Remember whether chat usage opens as a chart or a table.',
+    description: 'Chart or table display in chat Details.',
+    defaultValue: 'chart',
+  }),
+  defineDeviceSetting({
     key: 'sidebarSections',
     scope: 'device',
     descriptor: { kind: 'composite' },
@@ -1546,6 +1556,7 @@ export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'inboxOpen',
   'inboxSections',
   'chatDetailsCollapsed',
+  'chatUsageView',
   'projectSidebarCollapsed',
   'projectSidebarWidth',
   'deviceFoldBentView',

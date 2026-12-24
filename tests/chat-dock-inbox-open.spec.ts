@@ -940,8 +940,8 @@ test('This chat opens on the roomier side of the actual dock header', async ({
   const dock = page.locator('#chat-dock');
   await dock.getByRole('button', { name: /^Station session\b/i }).click();
   await expect(page.getByText(ANSWER, { exact: true })).toBeVisible();
-  const chip = dock.getByRole('button', { name: /^This chat(?: — |$)/ });
-  const sheet = page.getByRole('dialog', { name: 'This chat' });
+  const chip = dock.getByRole('button', { name: /^Details(?: — |$)/ });
+  const sheet = page.getByRole('dialog', { name: 'Details' });
   for (const side of ['above', 'below']) {
     await chip.click();
     await expect(sheet).toBeVisible();

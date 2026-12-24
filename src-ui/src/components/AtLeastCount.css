@@ -1,0 +1,4 @@
+/* The drawn sign sits on the text's baseline like a typed "≥" would. */
+.at-least-count__sign {
+  vertical-align: -0.1em;
+}

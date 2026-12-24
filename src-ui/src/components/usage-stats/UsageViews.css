@@ -238,3 +238,19 @@
 .usage-views__cost-source {
   color: var(--k-text-muted);
 }
+
+.usage-chart[data-keyboard-navigation] .usage-chart__mark[data-active] {
+  outline: var(--k-focus-ring-width, 2px) solid var(--k-focus);
+  outline-offset: -2px;
+}
+
+.usage-chart[data-keyboard-navigation]:has(.usage-chart__mark[data-active])
+  .usage-chart__mark:not([data-active]) {
+  opacity: 0.6;
+}
+
+.usage-chart[data-keyboard-navigation]
+  .usage-chart__mark[data-muted]
+  .usage-chart__bar {
+  background: var(--k-line-strong);
+}

@@ -13,13 +13,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import {
   afterAll,
@@ -37,10 +31,9 @@ import {
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
 import {
-  closeSessionInventoryOccurrence,
-  registerSessionInventoryHost,
-  useSessionInventoryOccurrence,
-} from '../components/chat-dock/sessionInventoryOccurrence';
+  AnswerDetailsContext,
+  type AnswerDetailsTarget,
+} from '../components/chat-dock/answerDetails';
 import { conversationConnection } from '../components/conversation/__tests__/fixtures';
 import { ConversationConnectionProvider } from '../components/conversation/ConversationConnectionContext';
 import type { ChatMessage } from '../types';
@@ -167,26 +160,33 @@ function withQueryClient(ui: ReactNode) {
 function renderTranscript(
   messages: ChatMessage[],
   session: { isThinking?: boolean; conversationId?: string } = {},
+  /** The dock's opener, as `ChatDock` provides it around its transcript. */
+  openAnswerDetails?: (
+    target: AnswerDetailsTarget,
+    trigger: HTMLElement,
+  ) => boolean,
 ) {
   return render(
     withQueryClient(
-      messages.map((msg, idx) => (
-        <MessageBubble
-          key={msg.turnId ?? idx}
-          msg={msg}
-          idx={idx}
-          activeSession={{
-            id: CHAT_STORE,
-            agentSlug: 'agent',
-            messageCount: messages.length,
-            ...session,
-          }}
-          agents={[]}
-          chatFontSize={14}
-          showReasoning={false}
-          onCopy={() => {}}
-        />
-      )),
+      <AnswerDetailsContext.Provider value={openAnswerDetails ?? null}>
+        {messages.map((msg, idx) => (
+          <MessageBubble
+            key={msg.turnId ?? idx}
+            msg={msg}
+            idx={idx}
+            activeSession={{
+              id: CHAT_STORE,
+              agentSlug: 'agent',
+              messageCount: messages.length,
+              ...session,
+            }}
+            agents={[]}
+            chatFontSize={14}
+            showReasoning={false}
+            onCopy={() => {}}
+          />
+        ))}
+      </AnswerDetailsContext.Provider>,
     ),
   );
 }
@@ -208,7 +208,6 @@ describe('MessageBubble answer Basis chip', () => {
   beforeEach(() => {
     mocks.openBasis.mockReset();
     mocks.isMobile = false;
-    closeSessionInventoryOccurrence();
   });
 
   it('puts Basis on an eligible settled answer and opens that exact answer', async () => {
@@ -313,28 +312,15 @@ describe('MessageBubble answer Basis chip', () => {
     expectOpenedBasisFor('turn-b', second);
   });
 
-  it('hands the exact answer scope to the chat host that owns the session', async () => {
-    const unregister = registerSessionInventoryHost('chat-host', {
-      authorityKey: mocks.authority.authorityKey,
-      chatStoreId: CHAT_STORE,
-      executionId: SESSION,
-    });
-    try {
-      renderTranscript([answer('turn-7')]);
-      fireEvent.click(await screen.findByRole('button', { name: CHIP }));
-
-      const occurrence = renderHook(() =>
-        useSessionInventoryOccurrence('chat-host'),
-      ).result.current;
-      expect(occurrence?.requestedScope).toEqual({
-        kind: 'current-answer',
-        sessionId: SESSION,
-        turnId: 'turn-7',
-      });
-      expect(mocks.openBasis).not.toHaveBeenCalled();
-    } finally {
-      unregister();
-    }
+  it('hands the exact answer to the dock that shows the chat, which opens Details', async () => {
+    const openAnswerDetails = vi.fn(() => true);
+    renderTranscript([answer('turn-7')], {}, openAnswerDetails);
+    fireEvent.click(await screen.findByRole('button', { name: CHIP }));
+    expect(openAnswerDetails).toHaveBeenCalledWith(
+      { chatStoreId: CHAT_STORE, sessionId: SESSION, turnId: 'turn-7' },
+      expect.any(HTMLElement),
+    );
+    expect(mocks.openBasis).not.toHaveBeenCalled();
   });
 
   it('is the only Basis entry: the provenance dialog no longer repeats it', async () => {
@@ -416,41 +402,27 @@ describe('MessageBubble answer Basis chip', () => {
       mocks.realLauncher = false;
     });
 
-    it("opens through the phone dock's one inventory host when it is registered", async () => {
-      // The dock mounts exactly one host per chat on a phone too (its
-      // full-height sheet); the chip's occurrence goes to that host, never to
-      // the launcher's own dialog beside it.
+    it("opens through the phone dock's Details when the dock shows the chat", async () => {
+      // The chip's answer goes to the dock's one Details sheet, never to the
+      // launcher's own dialog beside it.
       mocks.isMobile = true;
       mocks.realLauncher = true;
-      const unregister = registerSessionInventoryHost('phone-dock-host', {
-        authorityKey: mocks.authority.authorityKey,
-        chatStoreId: CHAT_STORE,
-        executionId: SESSION,
-      });
-      try {
-        renderTranscript([answer('turn-7')]);
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Answer details and actions' }),
-        );
-        fireEvent.click(await screen.findByRole('button', { name: CHIP }));
-
-        const occurrence = renderHook(() =>
-          useSessionInventoryOccurrence('phone-dock-host'),
-        ).result.current;
-        expect(occurrence?.requestedScope).toEqual({
-          kind: 'current-answer',
-          sessionId: SESSION,
-          turnId: 'turn-7',
-        });
-        expect(screen.queryByRole('dialog', { name: 'Basis' })).toBeNull();
-      } finally {
-        unregister();
-      }
+      const openAnswerDetails = vi.fn(() => true);
+      renderTranscript([answer('turn-7')], {}, openAnswerDetails);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Answer details and actions' }),
+      );
+      fireEvent.click(await screen.findByRole('button', { name: CHIP }));
+      expect(openAnswerDetails).toHaveBeenCalledWith(
+        { chatStoreId: CHAT_STORE, sessionId: SESSION, turnId: 'turn-7' },
+        expect.any(HTMLElement),
+      );
+      expect(screen.queryByRole('dialog', { name: 'Basis' })).toBeNull();
     });
 
     it('falls back to the launcher dialog, in front, while no chat host is registered', async () => {
-      // Before the dock's host has registered (or where no dock hosts this
-      // chat), the handoff is refused. The chip must still open this
+      // Where no dock shows this chat (or the dock refuses it), the handoff
+      // is refused. The chip must still open this
       // answer's Basis, not do nothing.
       mocks.isMobile = true;
       mocks.realLauncher = true;

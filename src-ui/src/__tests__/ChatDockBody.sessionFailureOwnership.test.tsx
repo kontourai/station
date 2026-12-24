@@ -263,12 +263,10 @@ function renderDock(
         activeOrchestrationSession={activeOrchestrationSession}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={chatInput as any}
-        setShowStatsPanel={vi.fn()}
         onNewChat={vi.fn()}
       />
     </QueryClientProvider>,

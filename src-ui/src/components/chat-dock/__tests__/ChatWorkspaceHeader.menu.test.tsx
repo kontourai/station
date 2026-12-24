@@ -42,6 +42,8 @@ interface ChatState {
   project?: boolean;
   developer?: boolean;
   held?: boolean;
+  /** The dock's clipboard rows are handed to the menu. */
+  copy?: boolean;
 }
 
 function dockMenu(
@@ -98,6 +100,22 @@ function dockMenu(
         : undefined,
     onOpenInChats: on('chats'),
     onChatSettings: vi.fn(),
+    ...(state.copy
+      ? {
+          copy: [
+            {
+              key: 'copy-thread-id',
+              label: 'Copy chat ID',
+              onSelect: on('copy-id'),
+            },
+            {
+              key: 'copy-project-path',
+              label: 'Copy folder path',
+              onSelect: on('copy-path'),
+            },
+          ],
+        }
+      : {}),
   };
   const rows: ChatWorkspaceAction[] = [
     ...(surface === 'desktop'
@@ -437,6 +455,29 @@ describe('the desktop menu lists the same groups under their names', () => {
     // A phone alone opens the project from here; the wider bar has its own way.
     expect(phone.filter((name) => name !== 'Open project')).toEqual(desktop);
     expect(desktop.slice(-2)).toEqual(['New chat', 'Close chat']);
+  });
+});
+
+describe('the Copy group', () => {
+  test('the phone sheet folds the clipboard rows into Copy', () => {
+    const sheet = mount(
+      { answered: true, working: false, copy: true },
+      'phone',
+    );
+    expect(unfold(sheet, 'Copy')).toEqual(['Copy chat ID', 'Copy folder path']);
+  });
+
+  test('the desktop menu lists the clipboard rows under a Copy heading', () => {
+    const menu = mount(
+      { answered: true, working: false, copy: true },
+      'desktop',
+    );
+    expect(
+      Array.from(menu.querySelectorAll('.action-overflow__heading')).map(
+        (heading) => heading.textContent,
+      ),
+    ).toContain('Copy');
+    expect(menu.textContent).toContain('Copy chat ID');
   });
 });
 

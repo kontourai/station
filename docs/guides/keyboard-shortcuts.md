@@ -121,7 +121,7 @@ browser captures the shortcut.
 
 ## Return in chat
 
-Choose **Chat settings → Return in chat** on each device. Automatic uses Return
+Choose **Settings › Chat › Return in chat** on each device. Automatic uses Return
 to send on desktop and to insert a new line on touch devices. You can explicitly
 choose either behavior, including for an attached tablet keyboard. Shift+Return
 always inserts a line; Ctrl/Cmd+Return sends. Return never submits during IME

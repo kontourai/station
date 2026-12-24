@@ -35,7 +35,6 @@ function fullInput(
     ],
     turnIntoTask: { shaping: false, onSelect: vi.fn() },
     saveToProject: vi.fn(),
-    inventory: { ready: true, open: false, onSelect: vi.fn() },
     backgroundTasks: { runningCount: 2, open: false, onSelect: vi.fn() },
     copy: [{ key: 'copy-thread-id', label: 'Copy chat ID', onSelect: vi.fn() }],
     origin: 'Driven from delegated task: Release',
@@ -108,15 +107,10 @@ beforeEach(() => {
 });
 
 describe('the one chat action list', () => {
-  test('eligible chats replace the inventory command with Work on both surfaces', () => {
-    const actions = buildChatActions(
-      fullInput({
-        workspacePreview: true,
-        inventory: { work: true, ready: true, open: false, onSelect: vi.fn() },
-      }),
-    );
+  test('both menus offer Details without a separate inventory command', () => {
+    const actions = buildChatActions(fullInput());
     for (const names of [desktopNames(actions), phoneNames(actions)]) {
-      expect(names.filter((name) => name === 'Work')).toEqual(['Work']);
+      expect(names.filter((name) => name === 'Details')).toEqual(['Details']);
       expect(names).not.toContain('Chat inventory');
     }
   });
@@ -151,7 +145,7 @@ describe('the one chat action list', () => {
     const projectRows = desktopNames(buildChatActions(project));
     expect(projectRows).toContain('Turn into Task');
     expect(projectRows).not.toContain('Move to a project…');
-    expect(projectRows).not.toContain('Chat settings');
+    expect(projectRows).not.toContain('Details');
     expect(projectRows).not.toContain('History');
     const shapingRows = desktopNames(
       buildChatActions({
@@ -181,18 +175,17 @@ describe('the one chat action list', () => {
       expect(phone).toContain(label);
       expect(desktop).not.toContain(label);
     }
-    // Chat settings is the last row on both.
-    expect(desktop.at(-1)).toBe('Chat settings');
-    expect(phone.at(-1)).toBe('Chat settings');
+    // Details is the last row on both.
+    expect(desktop.at(-1)).toBe('Details');
+    expect(phone.at(-1)).toBe('Details');
   });
 
   test.each(['menu', 'sheet'] as const)(
-    'the %s announces the checked and expanded action states',
+    'the %s announces the checked state and dialog actions',
     (presentation) => {
       const actions = buildChatActions(
         fullInput({
           changedFiles: { count: 3, checked: true, onToggle: vi.fn() },
-          inventory: { ready: true, open: true, onSelect: vi.fn() },
         }),
       );
       render(
@@ -209,12 +202,9 @@ describe('the one chat action list', () => {
       const changed = screen.getByRole('menuitemcheckbox', {
         name: 'Changed files (3)',
       });
-      const inventory = screen.getByRole('menuitem', {
-        name: 'Chat inventory',
-      });
+      const details = screen.getByRole('menuitem', { name: 'Details' });
       expect(changed.getAttribute('aria-checked')).toBe('true');
-      expect(inventory.getAttribute('aria-haspopup')).toBe('dialog');
-      expect(inventory.getAttribute('aria-expanded')).toBe('true');
+      expect(details.getAttribute('aria-haspopup')).toBe('dialog');
     },
   );
 
@@ -265,7 +255,7 @@ describe('the one chat action list', () => {
     expect(screen.getByText('3 files')).toBeTruthy();
   });
 
-  test('an unavailable chat leaves only Chat settings, on both surfaces', () => {
+  test('an unavailable chat leaves only Details, on both surfaces', () => {
     const actions = buildChatActions({ onChatSettings: vi.fn() });
     // One row renders as its own button rather than behind a ⋯ of one.
     const { unmount } = render(
@@ -275,12 +265,12 @@ describe('the one chat action list', () => {
         actions={actionsForSurface(actions, 'desktop')}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Details' })).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: /More dock actions/ }),
     ).toBeNull();
     unmount();
-    expect(phoneNames(actions)).toEqual(['Chat settings']);
+    expect(phoneNames(actions)).toEqual(['Details']);
   });
 
   test('choosing a row on either surface runs the one handler', () => {

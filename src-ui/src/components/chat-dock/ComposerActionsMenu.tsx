@@ -37,6 +37,7 @@ export interface ComposerActionsMenuProps {
   onOpenCodingLayout?: () => void;
   /** "Open in Coding", or the contributed layout's own name. */
   codingLayoutLabel?: string;
+  detailsPreview?: boolean;
   onOpenHandoff?: () => void;
   handoffDisabled?: boolean;
   handoffDisabledReason?: string;
@@ -89,6 +90,7 @@ export function ComposerActionsMenu({
   terminalDisabledReason,
   onOpenCodingLayout,
   codingLayoutLabel = 'Open in Coding',
+  detailsPreview,
   onOpenHandoff,
   handoffDisabled = false,
   handoffDisabledReason,
@@ -314,7 +316,11 @@ export function ComposerActionsMenu({
     );
 
   const groups = [
-    { key: 'message', label: 'Add to message', rows: messageRows },
+    {
+      key: 'message',
+      label: detailsPreview ? 'Add to this message' : 'Add to message',
+      rows: messageRows,
+    },
     { key: 'work', label: 'Work in this project', rows: workRows },
     { key: 'conversation', label: 'This conversation', rows: conversationRows },
   ].filter((group) => group.rows.length > 0);

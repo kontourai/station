@@ -394,7 +394,7 @@
 
     "src-ui/src/__tests__/ConversationTimeline.test.tsx",
 
-    "src-ui/src/components/chat/ChatWork.tsx",
+    "src-ui/src/components/chat-dock/ChatDetailsWork.tsx",
 
     "src-ui/src/components/chat-dock/chatHeaderActions.ts",
 

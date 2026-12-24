@@ -7,7 +7,7 @@ takes in the chat dock has a documented, scriptable equivalent here
 (`docs/design/chat-composer.md` §4).
 
 The default-off **Session goals** preview adds inspection and paused-objective
-editing in Chat settings. Its scriptable equivalent is
+editing in Details › Setup. Its scriptable equivalent is
 `GET` or `POST /api/orchestration/sessions/:threadId/goal`; use the current
 execution Session ID rather than the Conversation ID. Reads do not start or
 resume an engine. Writes require an authenticated person with Session mutation

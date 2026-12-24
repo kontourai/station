@@ -68,7 +68,7 @@ describe('ChatDockHeader in a bar that names the pane', () => {
               unreadCount: 0,
               focusSession: vi.fn(),
               onNewChat: vi.fn(),
-              setShowChatSettings: vi.fn(),
+              onOpenDetails: vi.fn(),
             }}
             workspaceControls={workspaceControls()}
             regionVisible
@@ -93,10 +93,16 @@ describe('ChatDockHeader in a bar that names the pane', () => {
       const tip = (button: HTMLElement) =>
         button.parentElement?.querySelector('[role="tooltip"]')?.textContent;
       expect(tip(create)).toBe('New chat (⌘T)');
-      // One verb, not two: no Open beside it.
+      // One verb, not two: no Open beside it. The Details gear ("Open chat
+      // details") is about the chat on screen, not a second way to a chat.
       expect(
-        within(trailing).queryByRole('button', { name: /^Open/ }),
+        within(trailing).queryByRole('button', {
+          name: /^Open(?! chat details$)/,
+        }),
       ).toBeNull();
+      expect(
+        within(trailing).getByRole('button', { name: 'Open chat details' }),
+      ).toBeTruthy();
       expect(document.body.textContent).not.toMatch(/\bsessions?\b/i);
       // The dock's own menu still rides the bar.
       expect(

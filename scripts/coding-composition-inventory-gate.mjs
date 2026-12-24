@@ -145,6 +145,11 @@ const expectedDependencies = new Map(
       'git-review',
     'src-ui/src/components/coding-layout/ChatInspectorUsage.tsx':
       'privileged-renderer',
+    // #6791: the blocks chat Details mounts (what runs, the overview, its
+    // folded figures) are ChatInspectorDetails' own sections, so they are
+    // classified as it is.
+    'src-ui/src/components/coding-layout/ChatDetailsInspectorBlocks.tsx':
+      'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.css':
       'presentation',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.tsx':

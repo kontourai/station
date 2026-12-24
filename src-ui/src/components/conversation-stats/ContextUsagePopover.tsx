@@ -1,0 +1,142 @@
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import type { ConversationStatsResponse } from '@kontourai/station-contracts/runtime';
+import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
+import type { RefObject } from 'react';
+import { plural } from '../../utils/plural';
+import { formatDateTime } from '../../utils/relativeTime';
+import { Button } from '../Button';
+import {
+  ResponsiveDialogHeader,
+  ResponsiveDialogSurface,
+} from '../ResponsiveDialogSurface';
+import {
+  allowanceLeftText,
+  tightestWindow,
+  useChatAccountUsage,
+} from './ChatUsageAccount';
+import { ContextUsedMeter } from './ContextUsedMeter';
+import { useSharedChatUsage } from './sharedChatUsage';
+
+export function ContextUsagePopover({
+  stats,
+  percentage,
+  anchorRef,
+  onClose,
+  onDetails,
+}: {
+  stats?: ConversationStatsResponse | null;
+  percentage: number | null;
+  anchorRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onDetails: () => void;
+}) {
+  const usage = useSharedChatUsage();
+  const binding = usage?.source.account;
+  const subscription =
+    !usage?.readTarget && binding?.kind === 'subscription'
+      ? binding
+      : undefined;
+  const account = useChatAccountUsage(
+    subscription?.id,
+    subscription?.profileRef,
+  );
+  const limit = tightestWindow(account.windows);
+  const currentProvider =
+    stats?.contextAwaiting?.provider ?? stats?.measurement?.provider;
+  const current =
+    currentProvider &&
+    stats?.engines?.find((engine) => engine.provider === currentProvider);
+  const earlier = stats?.engines?.filter(
+    (engine) => engine.provider !== currentProvider,
+  );
+  const total =
+    stats?.engines && stats.engines.length > 1
+      ? (current || undefined)?.totalTokens
+      : stats?.totalTokens;
+  const turns = (current || undefined)?.turns ?? stats?.turns;
+  const awaiting = percentage === null ? stats?.contextAwaiting : undefined;
+  return (
+    <ResponsiveDialogSurface
+      layer="popover"
+      anchorRef={anchorRef}
+      returnFocusTarget={anchorRef.current}
+      ariaLabel="Context usage"
+      onClose={onClose}
+      overlayClassName="composer-popover-overlay"
+      panelClassName="composer-popover-panel"
+      historyMode="entry"
+    >
+      <ResponsiveDialogHeader
+        title="Context usage"
+        closeLabel="Close context usage"
+        onClose={onClose}
+      />
+      <div className="content-stack">
+        {awaiting ? (
+          <p>
+            Waiting for{' '}
+            {engineDisplayLabel(awaiting.provider) ?? awaiting.provider}
+          </p>
+        ) : (
+          percentage !== null && (
+            <div>
+              <ContextUsedMeter percentage={percentage} />
+              <p>
+                {Math.round(percentage)}%
+                {stats?.contextTokens !== undefined &&
+                  ` · ${formatMeasuredTokens(stats.contextTokens)} tokens`}
+              </p>
+            </div>
+          )
+        )}
+        <div>
+          <h4>This chat</h4>
+          {total !== undefined || turns !== undefined ? (
+            <p>
+              {[
+                total !== undefined && `${formatMeasuredTokens(total)} tokens`,
+                turns !== undefined && plural(turns, 'turn'),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          ) : (
+            <p>Usage not reported</p>
+          )}
+          {earlier?.map(
+            (row) =>
+              row.totalTokens !== undefined && (
+                <p key={row.provider}>
+                  Earlier on {engineDisplayLabel(row.provider) ?? row.provider}{' '}
+                  · {formatMeasuredTokens(row.totalTokens)} tokens
+                </p>
+              ),
+          )}
+        </div>
+        {limit && (
+          <section aria-label="Account limits">
+            <h4>Account</h4>
+            <p>
+              {[
+                account.planLabel,
+                limit.label,
+                allowanceLeftText(limit),
+                limit.resetsAt && `Resets ${formatDateTime(limit.resetsAt)}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </section>
+        )}
+        <Button
+          onClick={() => {
+            onClose();
+            onDetails();
+          }}
+        >
+          Usage details
+        </Button>
+      </div>
+    </ResponsiveDialogSurface>
+  );
+}

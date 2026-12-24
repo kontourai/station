@@ -173,9 +173,10 @@ test('inspect before Keep, retain the exact answer, restart, and revoke its asse
       turnId,
     });
     expect(inventory.basisBinding).toMatchObject({ sessionId, turnId });
-    await expect(
-      dock.getByRole('complementary', { name: 'Chat inventory', exact: true }),
-    ).toBeVisible();
+    // The chip opens Details at this answer; its Work holds the answer's
+    // Keep in Task (the compact Chat inventory is retired).
+    const details = page.getByRole('dialog', { name: 'Details' });
+    await expect(details).toBeVisible();
     const portable = await apiJson<{ success: boolean }>(
       page,
       `/api/orchestration/sessions/${encodeURIComponent(sessionId)}/inventory/app-read`,
@@ -196,7 +197,7 @@ test('inspect before Keep, retain the exact answer, restart, and revoke its asse
       `/api/tasks/${task.data.id}/turn-references`,
     );
     expect(beforeKeep.data).toEqual([]);
-    const keep = dock.getByRole('button', {
+    const keep = details.getByRole('button', {
       name: 'Keep in Task: this answer',
     });
     await keep.click();

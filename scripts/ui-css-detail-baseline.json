@@ -93,11 +93,6 @@
       "uppercase": 1,
       "literal-spacing": 4
     },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.css": {
-      "letter-spacing": 1,
-      "uppercase": 1,
-      "literal-spacing": 9
-    },
     "src-ui/src/components/chat/ChatLinkChip.css": {
       "font-size-small-em": 2,
       "literal-spacing": 3
@@ -592,9 +587,6 @@
     },
     "src-ui/src/components/coding-layout/TerminalPanel.tsx": {
       "literal-spacing": 3
-    },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "literal-spacing": 7
     },
     "src-ui/src/components/editor-controls.css": {
       "literal-spacing": 5

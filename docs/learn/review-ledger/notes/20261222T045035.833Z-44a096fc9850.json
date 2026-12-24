@@ -1,0 +1,7 @@
+{
+  "revision": "e02ee97aaedcc9782cf01695acf551e79a2e2a83",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the coverage matrix's Agents row: agents-pane still covers both widths in both themes with keyboard access. After #6791 retired the inline This chat card, the wide journey reaches Background tasks from More dock actions again (the phone keeps Chat actions); #6783's 44px Stop check and focus return to the opening trigger are kept. The row's claims hold.","inputs":["tests/agents-pane.spec.ts"]}
+  ]
+}

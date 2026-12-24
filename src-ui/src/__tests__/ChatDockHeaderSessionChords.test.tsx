@@ -40,7 +40,7 @@ function renderHeader(sessions: ChatDockHeaderChatControls['sessions']) {
         unreadCount: 0,
         focusSession: vi.fn(),
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
+        onOpenDetails: vi.fn(),
       }}
       regionVisible={true}
     />,

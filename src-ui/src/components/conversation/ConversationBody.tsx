@@ -228,13 +228,6 @@ function EmptyTranscriptStatus({
 const loadLiveChatPort = () => import('../visual-assistance/LiveChatPort');
 const loadVisualAssistance = () =>
   import('../visual-assistance/VisualAssistance');
-// The context meter stays live. Load the panel and its queries together on demand.
-const loadConversationStats = () =>
-  import('../conversation-stats/ConversationStats').then(
-    ({ ConversationStats }) => ({
-      default: ConversationStats,
-    }),
-  );
 const loadAgentScheduleNotes = () => import('../chat-dock/AgentScheduleNotes');
 const loadTerminalRunNotes = () => import('../chat-dock/TerminalRunNotes');
 
@@ -349,6 +342,7 @@ export interface ConversationTranscriptSnapshot {
   chatId: string;
   conversationId?: string;
   messages: readonly ChatMessage[];
+  hasEarlierMessages: boolean;
   requestScope: NonNullable<
     ReturnType<typeof useConversationConnection>['requestScope']
   >;
@@ -375,7 +369,6 @@ export interface ConversationBodyProps {
   onRetryOrchestrationSessions?: () => void;
   chatFontSize: number;
   dockHeight: number;
-  showStatsPanel?: boolean;
   /** Whether the composer shows this chat's context meter. */
   showContextMeter?: boolean;
   modelSupportsAttachments: boolean;
@@ -454,7 +447,8 @@ export interface ConversationBodyProps {
   /** The host sends this draft once its uploads finish (Start's first message). */
   sendQueuedForUploads?: boolean | 'start';
   chatInput: ReturnType<typeof useChatInput>;
-  setShowStatsPanel: (show: boolean) => void;
+  /** Opens this chat's usage from the context ring; absent, the ring only shows. */
+  onOpenUsage?: () => void;
 }
 
 /**
@@ -665,7 +659,6 @@ function LiveConversationBody({
   onRetryOrchestrationSessions,
   chatFontSize,
   dockHeight,
-  showStatsPanel,
   showContextMeter = false,
   modelSupportsAttachments,
   fileAttachmentsSupported,
@@ -695,7 +688,7 @@ function LiveConversationBody({
   loadingEscapeDelayMs = LOADING_ESCAPE_DELAY_MS,
   onForkFromTurn,
   onResendFromMessage,
-  setShowStatsPanel,
+  onOpenUsage,
 }: ConversationBodyProps) {
   const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
@@ -737,6 +730,7 @@ function LiveConversationBody({
       chatId: activeSession.id,
       conversationId: activeSession.conversationId,
       messages: currentTranscriptMessages,
+      hasEarlierMessages: transcript.enabled && transcript.hasMore,
       requestScope: mentionRequestScope,
     };
     transcriptSnapshotRef.current = snapshot;
@@ -748,6 +742,8 @@ function LiveConversationBody({
     activeSession.id,
     activeSession.conversationId,
     currentTranscriptMessages,
+    transcript.enabled,
+    transcript.hasMore,
     mentionRequestScope,
     transcriptSnapshotRef,
   ]);
@@ -2416,27 +2412,6 @@ function LiveConversationBody({
       {!activeSession.replay && (
         <CoordinatorToolsNotice conversationId={conversationKey} />
       )}
-      {showStatsPanel && (
-        <LazyBoundary
-          key={`${activeSession.conversationId || activeSession.agentSlug}-${activeSession.orchestrationStatus || activeSession.status}`}
-          load={loadConversationStats}
-          pending={null}
-          componentProps={{
-            agentSlug: activeSession.agentSlug,
-            conversationId: activeSession.conversationId || '',
-            apiBase,
-            isVisible: showStatsPanel,
-            onToggle: () => setShowStatsPanel(false),
-            messageCount: activeSession.messages.length,
-            showContextCache,
-            engineMcpServers: activeSession.engineMcpServers,
-            engineMcpReconnect: activeSession.engineMcpReconnect === true,
-            engineMcpComplete: activeSession.engineMcpComplete === true,
-            engineName: activeAcpConnection?.name,
-            executionThreadId: liveControlThreadId,
-          }}
-        />
-      )}
       {transcriptDisplayed && historyFailureNotice}
       {sessionRecordPending &&
         (transcriptDisplayed || showLoadingSkeleton ? (
@@ -2613,8 +2588,8 @@ function LiveConversationBody({
               onForkFromTurn: forkFromTurn,
               onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
               onResendFromMessage: resendFromMessage,
-              // The dock's header gear opens ChatSettingsPanel, which carries the
-              // Summarize entry point (#3310).
+              // The dock's menus carry Summarize (#3310): the transcript
+              // never draws its own button, exactly as on main.
               hasSettingsEntryPoint: true,
             }}
           />
@@ -3608,7 +3583,7 @@ function LiveConversationBody({
                   messageCount={activeSession.messages.length}
                   liveUsage={activeSession.liveUsage}
                   showContextCache={showContextCache}
-                  onClick={() => setShowStatsPanel(true)}
+                  onClick={onOpenUsage}
                 />
               ) : undefined
             }

@@ -30,6 +30,10 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 vi.mock('../../../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => devicePresentation,
 }));
+// Developer tools off: the Event capture section is not drawn.
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set<string>(),
+}));
 
 import LogsTab from '../LogsTab';
 
@@ -57,6 +61,7 @@ describe('LogsTab', () => {
       screen.getByText('2026-08-23T00:00:00.000Z info booted'),
     ).toBeTruthy();
     expect(screen.getByText(REDACTED_SENTENCE)).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Event capture' })).toBeNull();
   });
 
   test('the empty read still says where the full logs are', () => {

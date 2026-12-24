@@ -1,0 +1,32 @@
+/* Usage's shared blocks: the context meter's breakdown and the account,
+   relay and compaction groups. Each component that draws one imports this
+   sheet itself, so the rules arrive with the first of them, not with the
+   lazily loaded totals that once carried them. */
+.conversation-usage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  gap: var(--k-space-2);
+}
+
+.conversation-usage h4,
+.conversation-usage p {
+  margin: 0;
+}
+
+.chat-usage-context__parts {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: 0;
+}
+
+.chat-usage-context__parts dd {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: 0;
+}
+
+.chat-usage-context__parts meter {
+  inline-size: 100%;
+}

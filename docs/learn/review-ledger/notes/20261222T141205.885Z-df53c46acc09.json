@@ -1,0 +1,11 @@
+{
+  "revision": "c050303225890bc5247054cc04649038a556c4e1",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked every citing page against this change: readContextAwaiting still accepts only a record whose single own key is provider (a non-empty string of at most 128 characters); the check no longer uses Object.hasOwn so pre-ES2022 libs compile it. No documented shape or bound changed.","inputs":["packages/contracts/src/runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked every citing page against this change: readContextAwaiting still accepts only a record whose single own key is provider (a non-empty string of at most 128 characters); the check no longer uses Object.hasOwn so pre-ES2022 libs compile it. No documented shape or bound changed.","inputs":["packages/contracts/src/runtime.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked every citing page against this change: readContextAwaiting still accepts only a record whose single own key is provider (a non-empty string of at most 128 characters); the check no longer uses Object.hasOwn so pre-ES2022 libs compile it. No documented shape or bound changed.","inputs":["packages/contracts/src/runtime.ts"]}
+  ]
+}

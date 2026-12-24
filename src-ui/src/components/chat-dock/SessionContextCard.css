@@ -1,9 +1,3 @@
-/* The session context card (lazy chunk with the card and its sheet). Inline,
-   it is a fixed column at the dock's right edge; its width is set from
-   `SESSION_CONTEXT_CARD_WIDTH` on the element so the fit measurement and the
-   column agree. No responsive at-rules: when it shows is the dock's own
-   measured width (sessionContextCardModel.ts), and the phone presentation is
-   the shared sheet's (`data-sheet`). */
 .session-context-card {
   display: flex;
   flex: 0 0 auto;
@@ -17,75 +11,10 @@
   color: var(--text-primary);
 }
 
-/* The card comes and goes with the dock's width (and with Chat inventory,
-   which takes its room). It fades and slides in place; its column never
-   animates. The show/hide decision is a measured fit with anti-oscillation
-   (sessionContextCardModel.ts), and a width animation would feed that
-   ResizeObserver mid-flight. Leaving, it gives its column back at once (a
-   negative margin as wide as the card nets it zero room in the row) and
-   fades over the transcript's edge, so the transcript takes its new width
-   in one step rather than narrowing for the fade and widening after. The
-   fit reads the same answer either way (sessionContextCardFits). The exit
-   class is only ever applied with motion on: under reduced motion
-   `useExitTransition` unmounts at once. */
-.session-context-card:not(.session-context-card--sheet) {
-  animation: session-context-card-enter var(--motion-base) var(--ease-standard);
-}
-
-.session-context-card--exiting:not(.session-context-card--sheet) {
-  margin-inline-start: calc(-1 * var(--session-context-card-width));
-  pointer-events: none;
-  animation: session-context-card-exit var(--motion-base) var(--ease-standard)
-    forwards;
-}
-
-/* Its fade covers only the transcript's edge: while it leaves, the composer
-   and the pending list above it paint over it on the dock's own background,
-   so it never hides Send or the composer's pills. */
-.chat-dock__workspace:has(> .session-context-card--exiting)
-  .chat-dock__body
-  > :is(.chat-input, .queued-messages-presence) {
-  position: relative;
-  z-index: 1;
-  background: var(--bg-secondary);
-}
-
-@keyframes session-context-card-enter {
-  from {
-    opacity: 0;
-    transform: translateX(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes session-context-card-exit {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(8px);
-  }
-}
-
 .session-context-card--sheet {
   width: auto;
   border-left: 0;
   background: transparent;
-}
-
-.session-context-card__title {
-  margin: 0;
-  padding: var(--k-space-3) var(--k-space-3) var(--k-space-1);
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .session-context-card__rows {
@@ -172,7 +101,7 @@
 .session-context-card__path {
   direction: rtl;
   text-align: left;
-  font-family: var(--font-mono);
+  font-family: var(--k-font-mono);
 }
 
 .session-context-card__hint {
@@ -210,7 +139,7 @@
 
 .session-context-card__pr-ref {
   flex: 0 0 auto;
-  font-family: var(--font-mono);
+  font-family: var(--k-font-mono);
   font-size: var(--k-text-sm);
 }
 
@@ -351,6 +280,28 @@
   min-block-size: var(--touch-target-min, var(--k-space-6));
 }
 
+/* A folded section keeps its main figure on the heading row. */
+.session-context-card__section:has(.session-context-card__section-summary) {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.session-context-card__section:has(.session-context-card__section-summary)
+  .session-context-card__section-toggle {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.session-context-card__section-summary {
+  flex: none;
+  max-inline-size: 72%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+
 /* The worktree's state and its one action, on one line. */
 .session-context-card__worktree {
   display: flex;
@@ -359,11 +310,219 @@
   gap: var(--k-space-2);
 }
 
-.session-context-card
-  [data-chat-details-section="work"]:not(
-    :has(li, .session-scheduled, .session-context-card__footer)
+/* On a phone Details keeps the dock's sheet geometry: it opens at its
+   content's height (up to the shared cap) over the chat, and the handle
+   drags it to full height, as main's chat sheet does. */
+
+.chat-details-work__list {
+  list-style: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-details-work__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+
+.conversation-usage__awaiting {
+  min-height: var(--k-space-2);
+  border: 1px dashed var(--k-line-strong);
+  border-radius: var(--k-radius-sm);
+}
+
+/* Details keeps its header still and scrolls its body beneath it, so a
+   section heading scrolled up is clipped by the body, never left under the
+   header where a tap would land on the bar. */
+.chat-details-sheet {
+  overflow: hidden;
+}
+
+.chat-details-sheet > .responsive-dialog-header {
+  flex: 0 0 auto;
+}
+
+.chat-details-sheet > .session-context-card--sheet {
+  flex: 1 1 auto;
+}
+
+.chat-details-work__asked {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+/* Details has one left edge in the dock's sheet and in /chats: its scroll
+   is padded once, by the sheet here and by .chat-inspector__details beside
+   a chat, and nothing inside adds an inset of its own. A section's chevron,
+   its body and every block in it start at that edge. Only Details (Chat
+   workspace) draws sections, so the classic card is untouched. */
+.session-context-card--sheet:has(> [data-chat-details-section]) {
+  padding-inline: var(--k-space-4);
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  :is(
+    .session-context-card__summary,
+    .session-context-card__section,
+    .session-context-card__usage,
+    .session-context-card__rows,
+    .session-context-card__section-body,
+    .chat-inspector__details
   ) {
-  display: none;
+  padding-inline: 0;
+}
+
+/* Setup's actions sit at the right of their rows, their note beneath. */
+.chat-details-setup__action {
+  display: grid;
+  justify-items: end;
+  gap: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  text-align: end;
+}
+
+/* A folder's path wraps anywhere rather than widening Details. */
+.chat-details-setup__path {
+  font-family: var(--k-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.chat-details-setup__action > .button {
+  min-block-size: 44px;
+}
+
+/* A folded figure still reading keeps its place on the heading row. */
+.session-context-card__summary-pending {
+  display: inline-block;
+  inline-size: 6ch;
+  block-size: 1lh;
+}
+
+/* Lists keep their markers inside Details' one edge. */
+.session-context-card:has(> [data-chat-details-section]) .chat-inspector__list {
+  padding-inline-start: 0;
+  list-style-position: inside;
+}
+
+/* One rhythm in the dock's sheet and in /chats: beside a chat, Details
+   drops the inspector's section gaps and rules and spaces as the sheet. */
+.chat-inspector__details.session-context-card:has(
+  > [data-chat-details-section]
+) {
+  gap: 0;
+  /* The inspector's card fills its panel; its rows stay packed at the top
+     instead of stretching to share the extra height. */
+  align-content: start;
+}
+
+.chat-inspector__details.session-context-card:has(> [data-chat-details-section])
+  > [data-chat-details-section]
+  + [data-chat-details-section] {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.chat-inspector__details.session-context-card:has(> [data-chat-details-section])
+  > [data-chat-details-section] {
+  gap: 0;
+}
+
+/* Customize closes the scroll, set apart from Work. */
+.session-context-card:has(> [data-chat-details-section])
+  > [data-chat-details-section="work"]
+  + .chat-inspector__customization {
+  margin-block-start: var(--k-space-2);
+}
+
+/* The blocks Details mounts add no padding of their own above or below:
+   the sheet opens as short as its rows allow. */
+.session-context-card:has(> [data-chat-details-section])
+  > .chat-inspector__details,
+.session-context-card:has(> [data-chat-details-section])
+  > *
+  > .chat-inspector__details {
+  padding-block: var(--k-space-2);
+}
+
+/* A popover shorter than its content scrolls to its last row. */
+.chat-details-sheet > .session-context-card--sheet {
+  min-block-size: 0;
+}
+
+/* Customize is a full-width 44px target, like Details' other rows. */
+.session-context-card:has(> [data-chat-details-section])
+  .chat-inspector__customization
+  > .disclosure-toggle {
+  min-block-size: 44px;
+}
+
+/* Details' top lines share the top block's icon column and edge: label at
+   the left, value at the right, a chevron where the line opens something. */
+.session-context-card__lines {
+  display: grid;
+}
+
+.session-context-card__line {
+  display: grid;
+  /* The chevron's column exists only on a line that opens something, so a
+     value with nothing after it still ends at Details' right edge. */
+  grid-template-columns: var(--k-space-4) auto minmax(0, 1fr);
+  grid-auto-columns: auto;
+  align-items: center;
+  gap: var(--k-space-3);
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--k-text-sm);
+  text-align: start;
+}
+
+button.session-context-card__line {
+  cursor: pointer;
+}
+
+.session-context-card__line-icon {
+  display: flex;
+  color: var(--k-text-muted);
+}
+
+.session-context-card__line-value {
+  grid-column: 3;
+  justify-self: end;
+  overflow: hidden;
+  color: var(--k-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-context-card__line-chevron {
+  grid-column: 4;
+  color: var(--k-text-muted);
+}
+
+/* A folded figure that needs the reader: notice ink and icon on the
+   section's own line, which is always there, so it moves nothing. */
+.session-context-card__summary-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  font-weight: 600;
+}
+
+.session-context-card__summary-alert[data-tone="negative"] {
+  color: var(--st-danger-ink);
+}
+
+.session-context-card__summary-alert[data-tone="caution"] {
+  color: var(--st-warning-ink, var(--k-caution));
 }
 
 /* #6067: the chat's Station tools, folded to a count. */
@@ -396,4 +555,96 @@
   justify-self: start;
   width: auto;
   padding-inline: 0;
+}
+
+/* One right edge in Details (measured at 390: values, chevrons and the
+   folder's action ended 2 to 12px short of the section figures). A ghost
+   button's inline padding and a chevron's side bearing give their space
+   back, so their ink ends where text does. The chevron's ink ends 4.6/16 of
+   its em before its box. */
+.session-context-card__line-chevron {
+  margin-inline-end: calc(-1em * 4.6 / 16);
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  .chat-inspector__folder
+  > .button--ghost:last-child {
+  margin-inline-end: calc(-1 * var(--k-space-1));
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  .chat-inspector__customization
+  .disclosure-toggle__caret {
+  margin-inline-end: calc(-12px * 4.6 / 16);
+}
+
+/* Section headings: the chevron takes the lines' icon column (16px, then
+   the same 12px gap), so a section's name starts where a line's label does,
+   and it reads as a heading, not as a muted row. */
+.session-context-card:has(> [data-chat-details-section])
+  .session-context-card__section {
+  color: var(--k-text);
+  font-size: var(--k-text-md);
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  .session-context-card__section-toggle {
+  gap: var(--k-space-3);
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  .session-context-card__section-toggle
+  .disclosure-toggle__caret {
+  margin-inline-end: calc(var(--k-space-4) - 12px);
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  .session-context-card__section-summary {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* An open section stands apart from the one before it: more room above its
+   heading than below it. Folded sections stay packed, so the short opening
+   is unchanged. */
+.session-context-card:has(> [data-chat-details-section])
+  > [data-chat-details-section]:has(
+    > .session-context-card__section-body:not([hidden])
+  ) {
+  margin-block: var(--k-space-3) var(--k-space-2);
+}
+
+/* The card's own rows (Station tools, the worktree) share Setup's left edge
+   with the rows above them: their 8px inset moves outside that edge, so the
+   text lines up and a hover fill still has room around it. */
+.session-context-card:has(> [data-chat-details-section])
+  .session-context-card__rows
+  > li
+  > :is(.session-context-card__static, .session-context-card__action) {
+  margin-inline: calc(-1 * var(--k-space-2));
+  inline-size: calc(100% + 2 * var(--k-space-2));
+}
+
+/* Review changes is a button of its own, on Details' left edge. */
+.chat-details-work__review {
+  align-self: start;
+}
+
+/* The popover's title starts on Details' one left edge. */
+.chat-details-sheet > .responsive-dialog-header {
+  padding-inline: var(--k-space-4);
+}
+
+/* Usage's blocks (context, account, this chat so far) stand as far apart
+   as Setup's and Work's rows. */
+.session-context-card__usage > .conversation-usage {
+  gap: var(--k-space-4);
+}
+
+/* A folded figure is never cut mid-word: a long one wraps under itself. */
+.session-context-card__section-summary {
+  white-space: normal;
+  text-align: end;
+  overflow: visible;
+  text-overflow: clip;
 }

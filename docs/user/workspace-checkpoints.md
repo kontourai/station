@@ -10,11 +10,16 @@ They are not a backup of ignored configuration, build output, or data outside
 the repository. A turn without a captured checkpoint has nothing to restore;
 checkpoints can also become unavailable after retention or Git object cleanup.
 
-In a turn's available changed-files details, choose **Restore workspace to
-here…**. This chat control selects the turn's `settle` snapshot; it does not
-offer a baseline/settle selector and is hidden during replay. Station shows a
-fresh preview of the affected paths. Review it, then
-choose **Restore workspace**. Cancel closes the preview without changing files.
+With the **Chat workspace** [Feature Preview](settings.md#feature-previews) on,
+open the message or answer’s **⋯** menu and choose **Restore files to here…**.
+The row appears only while you can continue the chat and the chat can take
+changes; on a chat from another Station, only while that Station is current
+and allows restoring. With the preview off, choose **Restore workspace to
+here…** in a turn’s changed-files details.
+A message uses the checkpoint before its answer. An answer uses the checkpoint
+at the end of its turn. Review the affected paths and choose **Restore N files**
+(the button counts them).
+Cancel closes the preview with the files as they were.
 The preview lists at most 200 paths and tells you when more are omitted.
 
 With **Parallel worktree changes** enabled in **Settings → Advanced → Feature previews**,
@@ -25,7 +30,7 @@ the patch in Changes. Use the line’s comment marker to open its thread.
 the composer to send the message without that comment. A comment can show
 **Sent** even when the chat has switched Agents since the reviewed turn.
 
-To follow one file with **Chat workspace** on, open **More → Work** in Chats
+To follow one file with **Chat workspace** on, open **Details → Work** in Chats
 or **More → Jump to a turn… → Files**. Expand a path for the requests and
 replies in order. Work marks the last observed change as added (A), modified
 (M), renamed (R) or deleted (D). Station reads

@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const setDockState = vi.fn();
 const onNewChat = vi.fn();
-const setShowChatSettings = vi.fn();
+const onOpenDetails = vi.fn();
 let isDockOpen = true;
 
 vi.mock('../contexts/NavigationContext', () => ({
@@ -65,7 +65,7 @@ function renderHeader({
         unreadCount: 0,
         focusSession: vi.fn(),
         onNewChat,
-        setShowChatSettings,
+        onOpenDetails,
       }}
       fullscreen={fullscreen}
       regionVisible={isDockOpen}
@@ -82,7 +82,7 @@ describe('collapsed dock New chat action (#800)', () => {
   beforeEach(() => {
     setDockState.mockClear();
     onNewChat.mockClear();
-    setShowChatSettings.mockClear();
+    onOpenDetails.mockClear();
     window.localStorage.clear();
     isDockOpen = true;
   });
@@ -161,9 +161,9 @@ describe('collapsed dock New chat action (#800)', () => {
     expect(
       screen.queryByRole('button', { name: /^More dock actions/ }),
     ).toBeNull();
-    const settings = screen.getByRole('button', { name: 'Chat settings' });
+    const settings = screen.getByRole('button', { name: 'Open chat details' });
     fireEvent.click(settings);
-    expect(setShowChatSettings).toHaveBeenCalledTimes(1);
+    expect(onOpenDetails).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -184,7 +184,7 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
   beforeEach(() => {
     setDockState.mockClear();
     onNewChat.mockClear();
-    setShowChatSettings.mockClear();
+    onOpenDetails.mockClear();
     isDockOpen = true;
   });
 
@@ -195,7 +195,7 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
 
   test('an open dock pane offers exactly this control, by accessible name; the region controls are not its to offer', () => {
     renderHeader();
-    expect(controlNames()).toEqual(['Chat settings']);
+    expect(controlNames()).toEqual(['Open chat details']);
     expect(screen.queryByLabelText('Move the dock')).toBeNull();
     expect(screen.queryByLabelText(/dock region/)).toBeNull();
     expect(screen.queryByLabelText('Hide Chat')).toBeNull();
@@ -224,7 +224,7 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
               unreadCount: 0,
               focusSession: vi.fn(),
               onNewChat,
-              setShowChatSettings,
+              onOpenDetails,
             }}
             regionVisible={false}
           />
@@ -234,7 +234,7 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
       expect(leading.textContent).toContain('Active conversation');
       // A collapsed bar offers New chat beside the chat it names (the dock
       // rule, `dockChromeActions`), then the one folded command.
-      expect(controlNames(trailing)).toEqual(['New chat', 'Chat settings']);
+      expect(controlNames(trailing)).toEqual(['New chat', 'Open chat details']);
       // The full-screen placement has no region bar and keeps its own.
       render(
         <RegionChromeSlotsContext.Provider value={{ leading, trailing }}>
@@ -245,7 +245,7 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
               unreadCount: 0,
               focusSession: vi.fn(),
               onNewChat,
-              setShowChatSettings,
+              onOpenDetails,
             }}
             regionVisible
           />

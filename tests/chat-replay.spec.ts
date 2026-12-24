@@ -172,11 +172,12 @@ test('replay correlates each event with the real mobile transcript and a screens
     },
   );
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
+  // Step through is a row of the phone's chat actions now that the Chat
+  // settings panel is retired.
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
   await page
-    .getByRole('menuitem', { name: 'Chat settings', exact: true })
+    .getByRole('menuitem', { name: 'Event replay', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Step through this chat' }).click();
   await expect(page.getByTestId('replay-transport')).toBeVisible();
   await expect(page.getByTestId('replay-transport')).toContainText('0 / 5');
   for (let index = 0; index < events.length; index += 1) {
@@ -212,21 +213,24 @@ async function openReplayScenario(
       JSON.stringify({ version: 2, values: { developerToolsEnabled: true } }),
     ),
   );
-  await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  // A phone folds Chat settings into the chat's actions menu; the desktop
-  // dock header shows it as its own button.
-  if (viewport.width < 768) {
-    await page
-      .getByRole('button', { name: 'Chat actions', exact: true })
-      .click();
-    await page
-      .getByRole('menuitem', { name: 'Chat settings', exact: true })
-      .click();
-  } else {
-    await page
-      .getByRole('button', { name: 'Chat settings', exact: true })
-      .click();
-  }
+  // Replay import moved with event capture to Developer › Logs when the
+  // Chat settings panel was retired. The page also lists the server's logs.
+  await page.route('**/api/diagnostics/logs**', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: {
+            entries: [],
+            truncated: false,
+            scannedFiles: 0,
+            unreadableFiles: 0,
+            oldestScannedDay: null,
+            skippedMalformedLines: 0,
+            scanBudgetExhausted: false,
+          },
+        })
+      : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.goto('/developer/logs');
   await page.getByLabel('Import replay file').setInputFiles({
     name: 'scenario.json',
     mimeType: 'application/json',

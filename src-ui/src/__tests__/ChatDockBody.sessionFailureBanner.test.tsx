@@ -357,12 +357,10 @@ function renderDock({
         loadingEscapeDelayMs={loadingEscapeDelayMs}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={{ ...buildChatInput(), ...chatInputOverrides } as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>
   );
@@ -2205,12 +2203,10 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
           })}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={buildChatInput() as any}
-          setShowStatsPanel={vi.fn()}
           onRetryConversationOpen={onRetryConversationOpen}
           onNewChat={onNewChat}
         />
@@ -2356,12 +2352,10 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
             }),
             chatFontSize: 14,
             dockHeight: 400,
-            showStatsPanel: false,
             modelSupportsAttachments: false,
             fileAttachmentsSupported: false,
             availableModels: [],
             chatInput: buildChatInput(),
-            setShowStatsPanel: vi.fn(),
           } as any)}
         />
       </QueryClientProvider>,

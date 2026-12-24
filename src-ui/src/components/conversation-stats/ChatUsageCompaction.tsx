@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useContextCompaction } from '../../hooks/useContextCompaction';
 import { errorText } from '../../utils/errorText';
 import { Button } from '../Button';
+import { DisclosureToggle } from '../DisclosureToggle';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { ContextCompactionControl } from './ContextCompactionControl';
+import './ChatUsageBase.css';
 
 export default function ChatUsageCompaction({
   apiBase,
@@ -17,6 +19,8 @@ export default function ChatUsageCompaction({
     conversationId,
   );
   const [confirm, setConfirm] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsId = useId();
   if (!enabled) return null;
   if (query.isError)
     return (
@@ -39,17 +43,23 @@ export default function ChatUsageCompaction({
       >
         {task ? 'Refresh Task context…' : 'Compact now…'}
       </Button>
-      <details>
-        <summary>
-          {autoEnabled ? `Auto-compact at ${threshold}%` : 'Auto-compact off'} ·
-          Settings
-        </summary>
-        <ContextCompactionControl
-          apiBase={apiBase}
-          conversationId={conversationId}
-          settingsOnly
-        />
-      </details>
+      <DisclosureToggle
+        expanded={settingsOpen}
+        onToggle={() => setSettingsOpen((open) => !open)}
+        controls={settingsId}
+      >
+        {autoEnabled ? `Auto-compact at ${threshold}%` : 'Auto-compact off'} ·
+        Settings
+      </DisclosureToggle>
+      {settingsOpen && (
+        <div id={settingsId}>
+          <ContextCompactionControl
+            apiBase={apiBase}
+            conversationId={conversationId}
+            settingsOnly
+          />
+        </div>
+      )}
       <ConfirmModal
         isOpen={confirm}
         title={task ? 'Refresh Task context?' : 'Compact context now?'}

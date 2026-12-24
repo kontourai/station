@@ -68,7 +68,7 @@ function renderHeader(
       unreadCount: 0,
       focusSession: vi.fn(),
       onNewChat: vi.fn(),
-      setShowChatSettings: vi.fn(),
+      onOpenDetails: vi.fn(),
     },
     // The region's controls (placement, maximize, visibility) left this
     // header for the region bar with #2046 2b; only the pane's own toolbar
@@ -261,37 +261,17 @@ describe('header background tasks button (from #1064 AC3)', () => {
     expect(trigger.querySelector('.chat-dock__more-badge')).toBeNull();
   });
 
-  /**
-   * M1: the inventory's host arrives with a lazily loaded chunk and can fail to
-   * arrive at all. `toggleSessionInventoryOccurrence` refuses without its
-   * registration, and the header used to discard that boolean — so the row
-   * looked pressable and silently did nothing. It is disabled until the
-   * registration exists, derived from the registration itself.
-   */
-  test('the session inventory row refuses to look pressable before its host registers', () => {
+  test('the header keeps Browse turns as an action for a recorded chat', () => {
     renderHeader({
       workspaceControls: workspaceControls({
-        sessionInventory: {
-          hostId: 'session-inventory:test',
-          chatStoreId: 'chat-1',
-          executionId: 'exec-1',
-          executionRead: 'present',
-          mountRef: createRef<HTMLDivElement>(),
-          dockMode: 'bottom',
-          fullscreen: false,
-        },
+        sessionInventory: { chatStoreId: 'chat-1' },
       }),
     });
     openMoreMenu();
-
-    // The label says why, rather than leaving a dead row to guess at. The host
-    // never registers here: this suite's `useHostRequestAuthorityScope` stub
-    // returns undefined, which is also the real "no authority yet" case.
-    const row = screen.getByRole('menuitem', {
-      name: 'Chat inventory — loading',
-    });
-    expect(row.textContent).toContain('loading');
-    expect(row.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('menuitem', { name: 'Browse turns' })).toBeTruthy();
+    expect(
+      screen.queryByRole('menuitem', { name: /^Chat inventory/ }),
+    ).toBeNull();
   });
 
   /**
@@ -367,7 +347,9 @@ describe('one-bar rule (#3309)', () => {
     expect(
       screen.queryByRole('button', { name: /^More dock actions/ }),
     ).toBeNull();
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open chat details' }),
+    ).toBeTruthy();
     expect(
       screen.queryByRole('menuitemcheckbox', { name: 'Hide chats' }),
     ).toBeNull();
@@ -390,7 +372,7 @@ describe('one-bar rule (#3309)', () => {
         unreadCount: 0,
         focusSession: vi.fn(),
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
+        onOpenDetails: vi.fn(),
       },
     });
     expect(document.querySelector('.chat-dock__counter')).toBeNull();
@@ -402,7 +384,7 @@ describe('one-bar rule (#3309)', () => {
         unreadCount: 0,
         focusSession: vi.fn(),
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
+        onOpenDetails: vi.fn(),
       },
     });
     expect(document.querySelector('.chat-dock__counter')).toBeNull();
@@ -430,7 +412,9 @@ describe('one-bar rule (#3309)', () => {
     // is closed, which leaves Chat settings as the only folded command.
     rerender(<ChatDockHeader {...props} workspaceControls={undefined} />);
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open chat details' }),
+    ).toBeTruthy();
 
     // And back. Nothing pressed the trigger, so nothing should be open.
     rerender(<ChatDockHeader {...props} workspaceControls={controls} />);
@@ -470,14 +454,14 @@ describe('one-bar rule (#3309)', () => {
       // region bar (`RegionChromeBar.test.tsx` pins them there).
       'Hide chats',
       // Chat settings came back out of the menu as the bar's one gear.
-      'Chat settings',
+      'Open chat details',
       'More dock actions',
     ]);
     expect(screen.queryByLabelText('Hide Chat')).toBeNull();
     // Chat settings is the bar's gear, and so not also a row of the menu.
     fireEvent.click(screen.getByRole('button', { name: /^More dock actions/ }));
     expect(
-      screen.queryByRole('menuitem', { name: 'Chat settings' }),
+      screen.queryByRole('menuitem', { name: 'Open chat details' }),
     ).toBeNull();
   });
 
@@ -518,7 +502,7 @@ describe('New chat on an open bar follows what the pane holds', () => {
     focusSession: vi.fn(),
     onNewChat: vi.fn(),
     showing,
-    setShowChatSettings: vi.fn(),
+    onOpenDetails: vi.fn(),
   });
   test.each([
     ['a chat', 'chat', true],
@@ -560,7 +544,7 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
         unreadCount,
         focusSession,
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
+        onOpenDetails: vi.fn(),
       },
       workspaceControls: workspaceControls(controls),
     });
@@ -667,7 +651,7 @@ describe('the region’s commands fold into the More menu', () => {
             unreadCount: 0,
             focusSession: vi.fn(),
             onNewChat: vi.fn(),
-            setShowChatSettings: vi.fn(),
+            onOpenDetails: vi.fn(),
           }}
           workspaceControls={workspaceControls()}
           regionVisible
@@ -712,10 +696,12 @@ describe('ChatDockHeader More menu groups', () => {
       within(menu).queryByRole('menuitem', { name: /Background tasks/ }),
     ).toBeNull();
     expect(
-      within(menu).queryByRole('menuitem', { name: 'Chat settings' }),
+      within(menu).queryByRole('menuitem', { name: 'Open chat details' }),
     ).toBeNull();
     // Chat settings is the bar's gear instead, one press.
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open chat details' }),
+    ).toBeTruthy();
   });
 
   test('rows render by group — switch, this chat, copy, about — with one separator per boundary', () => {
