@@ -140,10 +140,29 @@ export interface BrowserRoutesDeps {
     pane: {
       /** The id the pane gave itself. */
       pane: string;
-      viewport: BrowserViewport;
-      fit: boolean;
       actor: BrowserSessionActor;
       /** Asked again right before the page changes. */
+      allowed: () => Promise<boolean>;
+    } & (
+      | { closed: true }
+      | {
+          viewport: BrowserViewport;
+          /**
+           * `fit`: take control and fit. `opened`: this pane has just opened
+           * the page. `using`: its person is taking control in this pane.
+           */
+          intent?: 'fit' | 'opened' | 'using';
+        }
+    ),
+  ): Promise<void>;
+  /** A person chose a size: they take control first. Refuses an agent. */
+  chooseViewport?(
+    context: Context,
+    browserSessionId: string,
+    choice: {
+      viewport: BrowserViewport;
+      generation?: number;
+      actor: BrowserSessionActor;
       allowed: () => Promise<boolean>;
     },
   ): Promise<void>;
@@ -893,7 +912,14 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     return c.json({ success: true, data: present(session) });
   });
 
+  /** Whether this request may still drive the page; asked while it waits. */
+  const stillDrives = (request: Request, id: string) => async () =>
+    deps.isRequestPrincipalCurrent(request) &&
+    (await sessionFor(request, id, 'drive')).status === 200;
+
   app.post('/sessions/:browserSessionId/viewport', async (c) => {
+    if (!deps.chooseViewport)
+      return c.json({ success: false, code: 'not-supported' }, 404);
     const body = await readJsonObject(c.req.raw, ['viewport', 'generation']);
     const generation = body ? generationOf(body) : null;
     if (!body || generation === null) return c.json(invalid, 400);
@@ -907,34 +933,52 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     );
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
-    const session = await deps.registry.setViewport(
-      found.session.browserSessionId,
-      body.viewport as BrowserViewport,
-      {
-        actor: found.actor,
-        chosen: 'person',
-        ...(generation !== undefined ? { generation } : {}),
-      },
-    );
-    return c.json({ success: true, data: present(session) });
+    const id = found.session.browserSessionId;
+    const allowed = stillDrives(c.req.raw, id);
+    await deps.chooseViewport(c, id, {
+      viewport: body.viewport as BrowserViewport,
+      ...(generation !== undefined ? { generation } : {}),
+      actor: found.actor,
+      allowed,
+    });
+    if (!(await allowed())) return c.json(denied, 403);
+    return c.json({
+      success: true,
+      data: present(deps.registry.getSession(id) ?? found.session),
+    });
   });
 
   // How big the caller's pane is. The page takes that size while its person
   // is in control, unless somebody chose a size; `fit` takes control and
-  // overrides that one.
+  // overrides that one. `using` names the pane control is taken in, `opened`
+  // the one that opened the page, `closed` one that is gone.
   app.put('/sessions/:browserSessionId/pane', async (c) => {
     if (!deps.fitPane)
       return c.json({ success: false, code: 'not-supported' }, 404);
-    const body = await readJsonObject(c.req.raw, ['pane', 'viewport', 'fit']);
+    const body = await readJsonObject(c.req.raw, [
+      'pane',
+      'viewport',
+      'intent',
+      'closed',
+    ]);
     const pane = body?.pane;
+    const closed = body?.closed === true;
+    const intent = body?.intent;
     if (
       !body ||
       typeof pane !== 'string' ||
       !PANE_ID.test(pane) ||
-      (body.fit !== undefined && body.fit !== true)
+      (body.closed !== undefined && !closed) ||
+      (closed && (intent !== undefined || body.viewport !== undefined)) ||
+      (intent !== undefined &&
+        intent !== 'fit' &&
+        intent !== 'opened' &&
+        intent !== 'using')
     )
       return c.json(invalid, 400);
-    const viewportProblem = browserViewportProblem(body.viewport);
+    const viewportProblem = closed
+      ? undefined
+      : browserViewportProblem(body.viewport);
     if (viewportProblem)
       return c.json({ ...invalid, error: viewportProblem }, 400);
     const found = await sessionFor(
@@ -945,15 +989,17 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     const id = found.session.browserSessionId;
-    const allowed = async () =>
-      deps.isRequestPrincipalCurrent(c.req.raw) &&
-      (await sessionFor(c.req.raw, id, 'drive')).status === 200;
+    const allowed = stillDrives(c.req.raw, id);
     await deps.fitPane(c, id, {
       pane,
-      viewport: body.viewport as BrowserViewport,
-      fit: body.fit === true,
       actor: found.actor,
       allowed,
+      ...(closed
+        ? { closed: true as const }
+        : {
+            viewport: body.viewport as BrowserViewport,
+            ...(intent ? { intent } : {}),
+          }),
     });
     if (!(await allowed())) return c.json(denied, 403);
     return c.json({

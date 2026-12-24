@@ -32,8 +32,9 @@ and the pane says so:
   [the fit](../../src-server/services/browser/browser-fit.ts) sizes the page
   when control has passed to that person, and again when their pane changes
   while they hold it. Two devices of one person are two panes, and so are two
-  windows of one browser: a pane names itself, and the page follows the one that
-  took control. Watching changes nothing. The floating and inline views count as
+  windows of one browser. Whichever way control is taken (a press, a key, Take
+  control, its shortcut), the pane it is taken in names itself, and the page follows
+  that one. A pane that closes says so. Watching changes nothing. The floating and inline views count as
   panes of their window's size. On a phone the page gets its phone layout; Chromium switches that
   without reloading, so a half-filled form stays.
 - **A size chosen on purpose stays** (`fixedSize`): a preset, a rotation or an
@@ -44,23 +45,27 @@ and the pane says so:
   screen, and in the ⋯ menu, which groups **Zoom**, **Appearance**, **Viewport**
   and **Rotate viewport** under **View for everyone watching**.
 - **A press that takes control and changes the size does only that.** Passed on,
-  it would land on something the person did not see there.
-- **Control changes hands before the size does**, so no action of an agent is
-  carried out in a layout that changes under it. An agent's click, hover, drag or
+  it would land on something the person did not see there. On a touch screen it is a
+  tap, a drag or a long press; a pinch takes no control.
+- **Control changes hands before the size does**, for a fit and for a chosen size
+  alike, so no action of an agent is carried out in a layout a person changes under
+  it. An agent's click, hover, drag or
   scroll at a position from before a change is refused before it touches the page
-  (`page-resized`), and any other answer names the new size. After a person, the
-  agent goes on at the size it had chosen.
+  (`page-resized`), and any other answer names the new size. An agent that was told
+  no size in this run is refused once. After a person, the agent goes on at the size
+  it had chosen.
 - A size change is waited for five seconds at most, because a page in an endless
   loop does not answer.
 - A pane says **The page size changed to W × H for everyone watching.** when
-  somebody else chose a size. A page that follows the person in control says
+  another device or an agent chose a size. A page that follows the person in control says
   nothing. The session history keeps one line while the same person's pane is
   followed, and one for every size that was chosen.
 - How a frame is drawn in one pane is that viewer's own: the live view scales
   the shared frame to fit its stage, and a pinch zooms and pans only that
   viewer's picture. Nothing a viewer does to their picture reaches the page.
-- A page opens at the size of the pane that opened it: nobody else is watching
-  it yet.
+- A page opens at the size of the pane that opened it. That takes no control, so
+  the person's agent can use the page at once; if somebody already has control, the
+  page stays as it is.
 
 ## Why not a per-viewer viewport
 

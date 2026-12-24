@@ -164,6 +164,7 @@ export function BrowserSessionSurface({
         transport={transport}
         hostControls={hostControls}
         inputRequiresLease
+        onTakingControl={fit.taking}
         {...(fit.refitsOnControl
           ? { onRefitPress: () => void fit.fitNow() }
           : {})}

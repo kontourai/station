@@ -365,23 +365,26 @@ async function harness(
     authorizeProject: async () => ({ kind: 'operator' }),
   });
   const settings = new BrowserProjectSettingsStore(stationHome);
-  const automation = new BrowserAutomation({
-    sessions,
-    surfaces,
-    surfaceIdFor: (id) => binder.surfaceIdFor(id),
-    agentActionsEnabled: () => true,
-    dialogWaitingForPerson: (id) => binder.pendingDialogFor(id) !== undefined,
-    personPane: (id) => binder.fit.newestPane(id),
-    settings,
-    ...(options.networkFor
-      ? { networkFor: options.networkFor, networkPreviewEnabled: () => true }
-      : {}),
-    locatorEngine: async () => undefined,
-    sleep: async () => {},
-    ...(options.stepDeadlineMs
-      ? { stepDeadlineMs: options.stepDeadlineMs }
-      : {}),
-  });
+  /** The tools' own memory ends with Station; the pages do not. */
+  const again = () =>
+    new BrowserAutomation({
+      sessions,
+      surfaces,
+      surfaceIdFor: (id) => binder.surfaceIdFor(id),
+      agentActionsEnabled: () => true,
+      dialogWaitingForPerson: (id) => binder.pendingDialogFor(id) !== undefined,
+      personPane: (id) => binder.fit.newestPane(id),
+      settings,
+      ...(options.networkFor
+        ? { networkFor: options.networkFor, networkPreviewEnabled: () => true }
+        : {}),
+      locatorEngine: async () => undefined,
+      sleep: async () => {},
+      ...(options.stepDeadlineMs
+        ? { stepDeadlineMs: options.stepDeadlineMs }
+        : {}),
+    });
+  const automation = again();
   const open = (
     actor: BrowserSessionActor = { kind: 'operator' },
     projectId = 'alpha',
@@ -401,6 +404,7 @@ async function harness(
     binder,
     settings,
     automation,
+    again,
     open,
     entryOf,
   };
@@ -2768,6 +2772,105 @@ describe('BrowserAutomation: the page’s size between a person and an agent', (
     expect((result as { pageSizeNote?: string }).pageSizeNote).toContain(
       'while this ran',
     );
+  });
+
+  test('a snapshot during which the size changes names the new one beside the size it read', async () => {
+    const h = await setUp();
+    await h.report();
+    let once = true;
+    h.fake.handle('Runtime.evaluate', () => ({
+      result: { value: { url: 'https://example.com/', title: 'Example' } },
+    }));
+    // The size has been read by now; the page changes under the rest of it.
+    h.fake.handle('Accessibility.getRootAXNode', async () => {
+      if (once) {
+        once = false;
+        await h.take();
+      }
+      return {
+        node: { nodeId: '1', role: { value: 'RootWebArea' }, childIds: [] },
+      };
+    });
+    const during = await h.automation.snapshot(h.authority, h.id);
+    expect(during).toMatchObject({
+      ok: true,
+      viewport: { width: 1280, height: 800 },
+      pageSize: { width: 390, height: 640 },
+    });
+    expect((during as { pageSizeNote?: string }).pageSizeNote).toContain(
+      'while this ran',
+    );
+    const after = await h.automation.snapshot(h.authority, h.id);
+    expect(after).toMatchObject({
+      ok: true,
+      viewport: { width: 390, height: 640 },
+    });
+    expect(after).not.toHaveProperty('pageSize');
+  });
+
+  test.each([
+    ['the chat goes on in a new run', 'run'],
+    ['Station was restarted', 'restart'],
+  ])(
+    'a position is refused once, with the present size, after %s',
+    async (_what, how) => {
+      const h = await setUp({ viewport: big });
+      const authority =
+        how === 'run'
+          ? await authorityFor(caller({ sessionId: 'agent-session-2' }))
+          : h.authority;
+      const automation = how === 'restart' ? h.again() : h.automation;
+      // Doing something that shows no size does not count as having seen it.
+      await automation.waitFor(authority, h.id, { text: 'x', timeoutMs: 50 });
+      const before = h.pressed();
+      const at = { x: 10, y: 10 };
+      const refused = await automation.click(authority, h.id, at);
+      expect(refused).toMatchObject({
+        ok: false,
+        code: 'page-resized',
+        pageSize: { width: 768, height: 1024 },
+      });
+      expect((refused as { message: string }).message).toContain('768 × 1024');
+      expect(h.pressed()).toBe(before);
+      expect(await automation.click(authority, h.id, at)).toMatchObject({
+        ok: true,
+      });
+      // An agent that has looked first is not stopped at all.
+      const third = await authorityFor(
+        caller({ sessionId: 'agent-session-3' }),
+      );
+      await automation.status(third);
+      expect(await automation.click(third, h.id, at)).not.toMatchObject({
+        code: 'page-resized',
+      });
+    },
+  );
+
+  test('an agent that resizes a page that hangs hears that it is busy, not closed', async () => {
+    const h = await setUp({ viewport: big });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      h.fake.handle(
+        'Emulation.setDeviceMetricsOverride',
+        () => new Promise(() => {}),
+      );
+      const resized = h.automation.resize(h.authority, h.id, {
+        ...big,
+        width: 820,
+      });
+      await vi.advanceTimersByTimeAsync(5_100);
+      const answer = await resized;
+      expect(answer).toMatchObject({ ok: false, code: 'timeout' });
+      expect((answer as { message: string }).message).toContain(
+        'its size was not changed',
+      );
+      expect((answer as { message: string }).message).not.toContain(
+        'browser_open',
+      );
+      expect(h.size().viewport.width).toBe(768);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('after a person fitted the page, the agent goes on at the size it had chosen', async () => {

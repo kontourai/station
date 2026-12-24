@@ -145,9 +145,13 @@ export function useBrowserFit({
   useEffect(() => {
     if (!enabled || !id || !pane) return;
     let current = true;
-    const fit = calls.current.openedHere?.(id) === true;
+    const opened = calls.current.openedHere?.(id) === true;
     api
-      .pane(id, { pane: paneId, viewport: pane, ...(fit ? { fit } : {}) })
+      .pane(id, {
+        pane: paneId,
+        viewport: pane,
+        ...(opened ? { intent: 'opened' as const } : {}),
+      })
       .then(
         (next) => {
           if (current) calls.current.onSession(next);
@@ -159,6 +163,24 @@ export function useBrowserFit({
       current = false;
     };
   }, [api, enabled, id, pane, paneId]);
+
+  // A closed pane's size must not decide anything later.
+  const told = enabled && !!pane;
+  const toldRef = useRef(told);
+  toldRef.current ||= told;
+  useEffect(() => {
+    if (!id) return;
+    const gone = () => {
+      if (!toldRef.current) return;
+      toldRef.current = false;
+      api.paneClosed(id, paneId).catch(() => {});
+    };
+    window.addEventListener('pagehide', gone);
+    return () => {
+      window.removeEventListener('pagehide', gone);
+      gone();
+    };
+  }, [api, id, paneId]);
 
   const fits = !!pane && !!record && samePage(pane, record.viewport);
   const follows = !record?.fixedSize;
@@ -178,12 +200,31 @@ export function useBrowserFit({
     return () => clearTimeout(timer);
   }, [waiting]);
 
+  /**
+   * Control is being taken in this pane. Station hears which one it is: two
+   * windows of one browser look the same to it, and so do a pane and the
+   * floating view.
+   */
+  const naming = useRef(false);
+  const taking = () => {
+    if (!enabled || !id || !pane || naming.current) return;
+    if (inControl && record?.followedPane === paneId) return;
+    naming.current = true;
+    api
+      .pane(id, { pane: paneId, viewport: pane, intent: 'using' })
+      .then((next) => calls.current.onSession(next))
+      .catch(() => {})
+      .finally(() => {
+        naming.current = false;
+      });
+  };
+
   const fitNow = async () => {
     if (!id || !pane || fitting) return;
     setFitting(true);
     try {
       const next = await api
-        .pane(id, { pane: paneId, viewport: pane, fit: true })
+        .pane(id, { pane: paneId, viewport: pane, intent: 'fit' })
         .catch((error: unknown) =>
           error instanceof BrowserApiError && error.status === 404
             ? api.viewport(id, pane, record?.generation)
@@ -200,6 +241,7 @@ export function useBrowserFit({
     fits,
     follows,
     fitting,
+    taking,
     /** Take control, and fit the page to this screen. */
     fitNow,
     /** The page is another size than this screen, and nothing changes that by itself. */

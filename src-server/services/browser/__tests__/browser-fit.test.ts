@@ -128,6 +128,102 @@ describe('BrowserFit', () => {
     expect(h.record.viewport.width).toBe(500);
   });
 
+  test.each([
+    ['named before control passes', 'named'],
+    ['named after it', 'claimed'],
+  ])(
+    'two windows, control taken the ordinary way: the window it is taken in decides, %s',
+    async (_when, first) => {
+      const h = harness();
+      await h.report(desk, DESK);
+      await h.report(window2, NARROW);
+      await h.take(desk);
+      expect(h.record.viewport).toEqual(NARROW);
+      // Another device had it in between, so taking it back is a new claim.
+      await h.report(phone, PHONE);
+      await h.take(phone);
+      const name = () => h.fit.report(ID, desk, DESK, OPERATOR, yes, true);
+      if (first === 'named') await name();
+      await h.take(desk);
+      if (first === 'claimed') await name();
+      expect(h.record.viewport).toEqual(DESK);
+      expect(h.fit.followedPane(ID)).toBe('desk-pane');
+      // The other window only watches again, and naming one gives no control.
+      await h.report(window2, { ...NARROW, width: 500 });
+      await h.fit.report(ID, phone, PHONE, OPERATOR, yes, true);
+      expect(h.record.viewport).toEqual(DESK);
+      expect(h.now.holder).toMatchObject({ device: 'desk' });
+    },
+  );
+
+  test('naming the window keeps a size somebody chose', async () => {
+    const h = harness();
+    h.record.fixedSize = 'agent';
+    await h.fit.report(ID, desk, DESK, OPERATOR, yes, true);
+    await h.take(desk);
+    expect(h.setViewport).not.toHaveBeenCalled();
+  });
+
+  test('a closed pane decides nothing: opened again at another width, the new one counts', async () => {
+    const h = harness();
+    await h.fit.report(ID, desk, DESK, OPERATOR, yes, true);
+    await h.take(desk);
+    await h.take(phone);
+    h.fit.closed(ID, desk);
+    expect(h.fit.newestPane(ID)).toBeUndefined();
+    await h.report(window2, NARROW);
+    await h.take(desk);
+    expect(h.record.viewport).toEqual(NARROW);
+    // Closed while in control: the next pane that speaks is the one.
+    h.fit.closed(ID, window2);
+    expect(h.fit.followedPane(ID)).toBeUndefined();
+    await h.report({ ...desk, pane: 'desk-again' }, DESK);
+    expect(h.record.viewport).toEqual(DESK);
+  });
+
+  test('opening a page fits it without taking control, and not over somebody who has it', async () => {
+    const h = harness();
+    await h.report(desk, DESK);
+    await h.fit.fitOpened(ID, desk, OPERATOR, yes);
+    expect(h.record.viewport).toEqual(DESK);
+    expect(h.now.holder).toBeNull();
+    // The agent asked right after opening is in control: its page stays.
+    h.now.holder = { kind: 'agent', principal: 'me', sessionId: 'run' };
+    await h.report(desk, NARROW);
+    await h.fit.fitOpened(ID, desk, OPERATOR, yes);
+    expect(h.record.viewport).toEqual(DESK);
+    expect(h.now.holder).toMatchObject({ kind: 'agent' });
+  });
+
+  test('a preset takes control first and is the only size applied; without control or the right, nothing is', async () => {
+    const h = harness();
+    await h.report(desk, DESK);
+    await h.report(phone, PHONE);
+    await h.take(phone);
+    h.setViewport.mockClear();
+    const preset = { width: 820, height: 1180, deviceScaleFactor: 2 };
+    let holderThen: unknown;
+    h.setViewport.mockImplementationOnce(async (_id, viewport) => {
+      holderThen = h.now.holder;
+      h.record.viewport = { ...viewport };
+      h.record.fixedSize = 'person';
+      return h.record;
+    });
+    await h.fit.choose(ID, desk, preset, OPERATOR, yes, 7);
+    await h.settled();
+    expect(holderThen).toMatchObject({ kind: 'human', device: 'desk' });
+    expect(h.setViewport.mock.calls).toEqual([
+      [ID, preset, { actor: OPERATOR, chosen: 'person', generation: 7 }],
+    ]);
+    await h.fit.choose(ID, phone, DESK, OPERATOR, async () => false);
+    expect(h.now.holder).toMatchObject({ device: 'desk' });
+    h.now.claimable = false;
+    await expect(
+      h.fit.choose(ID, phone, DESK, OPERATOR, yes),
+    ).rejects.toMatchObject({ code: 'control-refused' });
+    expect(h.setViewport).toHaveBeenCalledTimes(1);
+  });
+
   test('several sizes in a row end at the last one', async () => {
     const h = harness();
     await h.take(desk);

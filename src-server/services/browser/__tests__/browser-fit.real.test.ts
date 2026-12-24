@@ -280,11 +280,14 @@ describe('one page, a phone and a desktop, in a real Chromium', () => {
     await report(id, 'desk', DESK);
     await read(id, `setTimeout(() => { while (true) {} }, 20) && 1`);
     await new Promise((r) => setTimeout(r, 200));
+    const before = sessions.getSession(id)!.viewport;
     const started = Date.now();
     await binder.fit
       .fitNow(id, viewer('desk'), { kind: 'operator' }, yes)
       .catch(() => {});
     expect(Date.now() - started).toBeLessThan(8_000);
     expect(binder.fit.settled(id)).toBe(true);
+    expect(sessions.getSession(id)!.viewport).toEqual(before);
+    expect(before).not.toEqual(DESK);
   }, 60_000);
 });

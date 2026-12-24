@@ -77,6 +77,9 @@ function harness(
     cdp?: CdpResponder;
     experience?: boolean;
     fitPane?: Parameters<typeof createBrowserRoutes>[0]['fitPane'];
+    chooseViewport?: Parameters<
+      typeof createBrowserRoutes
+    >[0]['chooseViewport'];
   } = {},
 ) {
   const credentials = new Map([
@@ -196,6 +199,15 @@ function harness(
         operation(() => true),
       ...(options.surfaceIdFor ? { surfaceIdFor: options.surfaceIdFor } : {}),
       ...(options.fitPane ? { fitPane: options.fitPane } : {}),
+      chooseViewport:
+        options.chooseViewport ??
+        (async (_context, id, { viewport, actor, generation }) => {
+          await registry.setViewport(id, viewport, {
+            actor,
+            chosen: 'person',
+            ...(generation === undefined ? {} : { generation }),
+          });
+        }),
       isRequestPrincipalCurrent: (request) => {
         const seen = checks.get(request) ?? 0;
         checks.set(request, seen + 1);
@@ -611,7 +623,11 @@ describe('browser routes: validation and typed failures', () => {
     const put = (credential: string, body: unknown) =>
       h.request('PUT', `/sessions/${id}/pane`, credential, body);
     expect((await put('operator', { pane, viewport })).status).toBe(200);
-    const fitted = await put('operator', { pane, viewport, fit: true });
+    const fitted = await put('operator', {
+      pane,
+      viewport,
+      intent: 'fit',
+    });
     expect(await fitted.json()).toMatchObject({
       success: true,
       data: { browserSessionId: id },
@@ -622,7 +638,6 @@ describe('browser routes: validation and typed failures', () => {
         {
           pane,
           viewport,
-          fit: false,
           actor: { kind: 'operator' },
           allowed: expect.any(Function),
         },
@@ -632,7 +647,7 @@ describe('browser routes: validation and typed failures', () => {
         {
           pane,
           viewport,
-          fit: true,
+          intent: 'fit',
           actor: { kind: 'operator' },
           allowed: expect.any(Function),
         },
@@ -640,8 +655,11 @@ describe('browser routes: validation and typed failures', () => {
     ]);
     for (const body of [
       { pane, viewport: { width: 20, height: 640, deviceScaleFactor: 1 } },
-      { pane, viewport, fit: 'yes' },
-      { pane, fit: true },
+      { pane, viewport, intent: 'please' },
+      { pane, intent: 'fit' },
+      { pane, viewport, closed: true },
+      { pane, closed: true, intent: 'fit' },
+      { pane, closed: 'yes' },
       { viewport },
       { pane: 'x', viewport },
       { pane: '../../etc', viewport },
@@ -653,6 +671,13 @@ describe('browser routes: validation and typed failures', () => {
       403,
     );
     expect(fitPane).toHaveBeenCalledTimes(2);
+    expect((await put('operator', { pane, closed: true })).status).toBe(200);
+    expect(fitPane).toHaveBeenLastCalledWith(expect.anything(), id, {
+      pane,
+      closed: true,
+      actor: { kind: 'operator' },
+      allowed: expect.any(Function),
+    });
     // A person's preset, unlike a pane's size, is a choice that stays.
     await h.request('POST', `/sessions/${id}/viewport`, 'operator', {
       viewport,
@@ -660,39 +685,61 @@ describe('browser routes: validation and typed failures', () => {
     expect(h.registry.getSession(id)?.fixedSize).toBe('person');
   });
 
-  test('a pane’s request is asked again before the page is fitted and before it is answered', async () => {
-    const answers: boolean[] = [];
-    let endSignIn: () => void = () => {};
-    const h = harness({
-      fitPane: async (_context, _id, { allowed }) => {
+  test.each([
+    ['the sign-in', 'sign-in'],
+    ['the Project role', 'role'],
+  ])(
+    'a request that waits is asked again, before the page changes and before the answer: %s',
+    async (_what, ends) => {
+      const answers: boolean[] = [];
+      let end: () => void = () => {};
+      const waits = async (
+        _context: unknown,
+        _id: string,
+        { allowed }: { allowed: () => Promise<boolean> },
+      ) => {
         answers.push(await allowed());
-        // It ends while the request waits for its turn.
-        endSignIn();
+        end();
         answers.push(await allowed());
-      },
-    });
-    const created = (await (await h.create('operator')).json()) as {
-      data: { browserSessionId: string };
-    };
-    const put = () =>
-      h.request(
-        'PUT',
-        `/sessions/${created.data.browserSessionId}/pane`,
-        'operator',
-        {
-          pane: 'a-pane-id',
-          viewport: { width: 390, height: 640, deviceScaleFactor: 1 },
-          fit: true,
-        },
-      );
-    expect((await put()).status).toBe(200);
-    expect(answers).toEqual([true, true]);
-    endSignIn = () => h.setPrincipalCurrent(false);
-    const late = await put();
-    expect(late.status).toBe(403);
-    expect(await late.text()).not.toContain(created.data.browserSessionId);
-    expect(answers).toEqual([true, true, true, false]);
-  });
+      };
+      const h = harness({ fitPane: waits, chooseViewport: waits });
+      const created = (await (await h.create('admin-alpha')).json()) as {
+        data: { browserSessionId: string };
+      };
+      const id = created.data.browserSessionId;
+      const viewport = { width: 390, height: 640, deviceScaleFactor: 1 };
+      const asks = [
+        () =>
+          h.request('PUT', `/sessions/${id}/pane`, 'admin-alpha', {
+            pane: 'a-pane-id',
+            viewport,
+            intent: 'fit',
+          }),
+        () =>
+          h.request('POST', `/sessions/${id}/viewport`, 'admin-alpha', {
+            viewport,
+          }),
+      ];
+      for (const ask of asks) {
+        answers.length = 0;
+        end = () => {};
+        expect((await ask()).status).toBe(200);
+        expect(answers).toEqual([true, true]);
+        answers.length = 0;
+        end = () =>
+          ends === 'role'
+            ? h.authorizeProject.mockResolvedValue(undefined)
+            : h.setPrincipalCurrent(false);
+        const role = h.authorizeProject.getMockImplementation();
+        const late = await ask();
+        expect(late.status).toBe(403);
+        expect(await late.text()).not.toContain(id);
+        expect(answers).toEqual([true, false]);
+        h.setPrincipalCurrent(true);
+        h.authorizeProject.mockImplementation(role!);
+      }
+    },
+  );
 
   test('a stale generation is a typed 409', async () => {
     const h = harness();

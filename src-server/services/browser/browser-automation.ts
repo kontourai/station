@@ -934,9 +934,8 @@ export class BrowserAutomation {
     const told = this.told(authority, id);
     const now = this.deps.sessions.getSession(id);
     if (
-      !told ||
       !now ||
-      told.layout === layoutOf(now) ||
+      told?.layout === layoutOf(now) ||
       !targets.some((target) => 'x' in target)
     )
       return undefined;
@@ -946,9 +945,14 @@ export class BrowserAutomation {
       width: Math.round(shown.width),
       height: Math.round(shown.height),
     };
+    // Nothing told: Station restarted, or the chat goes on in a new run. The
+    // agent may still go by a position from before that.
+    const why = told
+      ? `The page is ${pageSize.width} × ${pageSize.height} now; it was ${told.text}. That position is somewhere else now`
+      : `The page is ${pageSize.width} × ${pageSize.height}. You have not looked at it in this run, and it may have changed`;
     return refuse(
       'page-resized',
-      `The page is ${pageSize.width} × ${pageSize.height} now; it was ${told.text}. That position is somewhere else now, so nothing was done. Take a browser_snapshot and use a new position or a ref.`,
+      `${why}, so nothing was done. Take a browser_snapshot and use a new position or a ref.`,
       { pageSize },
     );
   }
@@ -967,7 +971,9 @@ export class BrowserAutomation {
     const layout = layoutOf(now);
     const during = layout !== before;
     if (!during && told?.layout === layout) return result;
-    if (!during && (!told || 'viewport' in result)) {
+    // An answer that shows no size tells none: a position is refused once.
+    if (!during && !told && !('viewport' in result)) return result;
+    if (!during && 'viewport' in result) {
       this.tell(authority, now);
       return result;
     }
@@ -3388,6 +3394,11 @@ function mapFailure(error: unknown): BrowserToolRefusal {
         );
       case 'invalid-viewport':
         return refuse('invalid-request', 'That viewport is not valid.');
+      case 'page-busy':
+        return refuse(
+          'timeout',
+          'The page did not answer in time (it may be busy running its own script), so its size was not changed. Try again later, or reload it with browser_navigate action "reload".',
+        );
       case 'no-history-entry':
         return refuse('no-history-entry', error.message);
       case 'not-found':

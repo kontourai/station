@@ -49,11 +49,14 @@ page doesn't fit your screen, **Fit to my screen** is in the bar. One press take
 control and fits the page. In a floating or inline view, the page fits the window
 it is in, because the picture there may be small.
 
-The page itself keeps its place when the layout changes. A box that scrolls inside
-the page can shift, as when you resize any browser window.
+The page itself usually keeps its place when the layout changes. A box that scrolls
+inside the page can shift, as when you resize any browser window.
+
+On a touch screen, two fingers only zoom your own picture. They take no control.
 
 A size somebody chose stays when control changes: a preset or a rotation
-(**⋯ → View for everyone watching**), or a size an agent set to test something.
+(**⋯ → View for everyone watching**), which also takes control, or a size an
+agent set to test something.
 **Fit to my screen** ends that. An agent that goes on after you gets back the
 size it had set.
 
@@ -62,8 +65,8 @@ the [Device pane](mobile-device-workspace.md).
 
 ## Agent authority and human input
 
-The chip beside the address bar shows who is driving: **Agent**, **You**, **You,
-elsewhere** (another device of yours) or **Someone else**.
+The chip beside the address bar shows who is driving: **Agent**, **You**, or **You,
+elsewhere** (another device of yours).
 
 - Click or type on the page to take control. An Agent cannot take control
   away from you.

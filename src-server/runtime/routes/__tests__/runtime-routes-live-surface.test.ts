@@ -473,11 +473,29 @@ describe('live surface routes in the runtime composition', () => {
     );
     const report = vi.spyOn(browserService.fit!, 'report').mockResolvedValue();
     const fitNow = vi.spyOn(browserService.fit!, 'fitNow').mockResolvedValue();
+    const fitOpened = vi
+      .spyOn(browserService.fit!, 'fitOpened')
+      .mockResolvedValue();
+    const choose = vi.spyOn(browserService.fit!, 'choose').mockResolvedValue();
+    const preset = (extra: Record<string, string> = {}) =>
+      h.app.request(
+        `/api/browser/sessions/${id}/viewport`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${OPERATOR_SECRET}`,
+            'Content-Type': 'application/json',
+            ...extra,
+          },
+          body: JSON.stringify({ viewport, generation: 1 }),
+        },
+        LOOPBACK,
+      );
     const viewport = { width: 390, height: 640, deviceScaleFactor: 2 };
     const put = (
       extra: Record<string, string> = {},
       credential = OPERATOR_SECRET,
-      fit?: true,
+      intent?: 'fit' | 'opened' | 'using',
     ) =>
       h.app.request(
         `/api/browser/sessions/${id}/pane`,
@@ -491,7 +509,7 @@ describe('live surface routes in the runtime composition', () => {
           body: JSON.stringify({
             pane: 'a-pane-id',
             viewport,
-            ...(fit ? { fit } : {}),
+            ...(intent ? { intent } : {}),
           }),
         },
         credential === OPERATOR_SECRET ? LOOPBACK : REMOTE,
@@ -510,29 +528,57 @@ describe('live surface routes in the runtime composition', () => {
         viewport,
         { kind: 'operator' },
         expect.any(Function),
+        false,
       );
       expect(fitNow).not.toHaveBeenCalled();
-      expect((await put({}, OPERATOR_SECRET, true)).status).toBe(200);
+      expect((await put({}, OPERATOR_SECRET, 'using')).status).toBe(200);
+      expect(report.mock.calls.at(-1)?.[5]).toBe(true);
+      expect(fitNow).not.toHaveBeenCalled();
+      expect((await put({}, OPERATOR_SECRET, 'opened')).status).toBe(200);
+      expect(fitOpened).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining(viewer),
+        { kind: 'operator' },
+        expect.any(Function),
+      );
+      expect(fitNow).not.toHaveBeenCalled();
+      expect((await put({}, OPERATOR_SECRET, 'fit')).status).toBe(200);
       expect(fitNow).toHaveBeenCalledExactlyOnceWith(
         id,
         expect.objectContaining(viewer),
         { kind: 'operator' },
         expect.any(Function),
       );
+      // A preset goes the same way: control first, as this person.
+      expect((await preset()).status).toBe(200);
+      expect(choose).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining({
+          principal: viewer.principal,
+          device: viewer.device,
+        }),
+        viewport,
+        { kind: 'operator' },
+        expect.any(Function),
+        1,
+      );
       report.mockClear();
       fitNow.mockClear();
+      choose.mockClear();
       const marked = {
         [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL,
       };
-      expect((await put(marked, OPERATOR_SECRET, true)).status).toBeGreaterThan(
-        399,
-      );
+      expect(
+        (await put(marked, OPERATOR_SECRET, 'fit')).status,
+      ).toBeGreaterThan(399);
+      expect((await preset(marked)).status).toBeGreaterThan(399);
       stationGate.open = true;
-      const station = await put({}, h.delegation.credential, true);
+      const station = await put({}, h.delegation.credential, 'fit');
       stationGate.open = false;
       expect(station.status).toBe(403);
       expect(report).not.toHaveBeenCalled();
       expect(fitNow).not.toHaveBeenCalled();
+      expect(choose).not.toHaveBeenCalled();
     } finally {
       await h.result.liveSurfaceRegistry!.dispose();
       await browserService.shutdown();

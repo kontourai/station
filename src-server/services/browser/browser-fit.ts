@@ -63,9 +63,11 @@ export function sameViewport(a: BrowserViewport, b: BrowserViewport): boolean {
 export class BrowserFit {
   /** session → pane → its size; the newest report is last. */
   private readonly panes = new Map<string, Map<string, Pane>>();
+  /** session → device → the pane that person used last to take control. */
+  private readonly used = new Map<string, Map<string, string>>();
   /** session → the pane its page follows while that person is in control. */
   private readonly followed = new Map<string, string>();
-  /** The session `fitNow` is taking control of: it fits the page itself. */
+  /** The session a call below takes control of: it sets the size itself. */
   private claiming: string | undefined;
   /** One size change at a time per session, so the newest one wins. */
   private readonly changes = new Map<string, Promise<void>>();
@@ -87,27 +89,43 @@ export class BrowserFit {
       .at(-1)?.viewport;
   }
 
-  /** A pane says how big it is; the page follows if it is the followed one. */
+  /**
+   * A pane says how big it is; the page follows if it is the followed one.
+   * `using`: its person is taking control in this pane, by whatever way. That
+   * and the claim travel apart, so either may arrive first.
+   */
   async report(
     browserSessionId: string,
     viewer: BrowserPaneViewer,
     viewport: BrowserViewport,
     actor: BrowserSessionActor,
     allowed: StillAllowed,
+    using = false,
   ): Promise<void> {
     const key = paneKey(viewer);
     const panes = this.panes.get(browserSessionId) ?? new Map<string, Pane>();
     panes.delete(key);
     panes.set(key, { viewer: { ...viewer }, viewport: { ...viewport } });
     this.panes.set(browserSessionId, panes);
+    if (using) this.use(browserSessionId, viewer);
     // In control without a pane yet: this is the first to say how big it is.
     if (
       this.holds(browserSessionId, viewer) &&
-      !this.followedPane(browserSessionId)
+      (using || !this.followedPane(browserSessionId))
     )
       this.followed.set(browserSessionId, key);
     if (this.followed.get(browserSessionId) === key)
       await this.follow(browserSessionId, actor, allowed);
+  }
+
+  /** A pane was closed: its size counts for nothing any more. */
+  closed(browserSessionId: string, viewer: BrowserPaneViewer): void {
+    const key = paneKey(viewer);
+    this.panes.get(browserSessionId)?.delete(key);
+    const used = this.used.get(browserSessionId);
+    if (used?.get(deviceKey(viewer)) === key) used.delete(deviceKey(viewer));
+    if (this.followed.get(browserSessionId) === key)
+      this.followed.delete(browserSessionId);
   }
 
   /** Control has passed to a person: only now may the page change for them. */
@@ -118,17 +136,18 @@ export class BrowserFit {
   ): void {
     if (this.claiming === browserSessionId) return;
     const device = deviceKey(viewer);
-    const current = this.followedOf(browserSessionId);
-    if (!current || deviceKey(current.viewer) !== device) {
-      const newest = this.of(browserSessionId)
-        .filter((pane) => deviceKey(pane.viewer) === device)
-        .at(-1);
-      if (!newest) {
-        this.followed.delete(browserSessionId);
-        return;
-      }
-      this.followed.set(browserSessionId, paneKey(newest.viewer));
+    const used = this.used.get(browserSessionId)?.get(device);
+    const theirs = this.of(browserSessionId).filter(
+      (pane) => deviceKey(pane.viewer) === device,
+    );
+    const pane =
+      theirs.find((candidate) => paneKey(candidate.viewer) === used) ??
+      theirs.at(-1);
+    if (!pane) {
+      this.followed.delete(browserSessionId);
+      return;
     }
+    this.followed.set(browserSessionId, paneKey(pane.viewer));
     void this.follow(browserSessionId, actor, async () => true).catch((error) =>
       this.options.onError?.('the page could not be fitted', error),
     );
@@ -147,7 +166,66 @@ export class BrowserFit {
     const key = paneKey(viewer);
     if (!this.panes.get(browserSessionId)?.has(key)) return;
     if (!(await allowed())) return;
+    this.take(browserSessionId, viewer);
+    this.use(browserSessionId, viewer);
     this.followed.set(browserSessionId, key);
+    await this.fitTo(browserSessionId, key, actor, allowed);
+  }
+
+  /**
+   * A page this pane has just opened starts at the pane's size. Its person
+   * does not take control by that, so their agent can use the page at once;
+   * if somebody already does, the page stays as it is.
+   */
+  async fitOpened(
+    browserSessionId: string,
+    viewer: BrowserPaneViewer,
+    actor: BrowserSessionActor,
+    allowed: StillAllowed,
+  ): Promise<void> {
+    await this.fitTo(
+      browserSessionId,
+      paneKey(viewer),
+      actor,
+      async () =>
+        this.options.holder(browserSessionId) === null && (await allowed()),
+    );
+  }
+
+  /** A person chose a size: they take control first, and the size stays. */
+  async choose(
+    browserSessionId: string,
+    viewer: HumanViewer,
+    viewport: BrowserViewport,
+    actor: BrowserSessionActor,
+    allowed: StillAllowed,
+    generation?: number,
+  ): Promise<void> {
+    if (!(await allowed())) return;
+    this.take(browserSessionId, viewer);
+    await this.change(browserSessionId, async () => {
+      if (!(await allowed())) return;
+      await this.options.sessions.setViewport(browserSessionId, viewport, {
+        actor,
+        chosen: 'person',
+        ...(generation === undefined ? {} : { generation }),
+      });
+    });
+  }
+
+  /** Whether no size change is under way (tests). */
+  settled(browserSessionId: string): boolean {
+    return !this.changes.has(browserSessionId);
+  }
+
+  forget(browserSessionId: string): void {
+    this.panes.delete(browserSessionId);
+    this.used.delete(browserSessionId);
+    this.followed.delete(browserSessionId);
+  }
+
+  /** Take control without the page following by itself. */
+  private take(browserSessionId: string, viewer: HumanViewer): void {
     this.claiming = browserSessionId;
     let claimed: boolean;
     try {
@@ -160,7 +238,22 @@ export class BrowserFit {
         'control-refused',
         'Control of the page could not be taken.',
       );
-    await this.change(browserSessionId, async () => {
+  }
+
+  private use(browserSessionId: string, viewer: BrowserPaneViewer): void {
+    const used = this.used.get(browserSessionId) ?? new Map<string, string>();
+    used.set(deviceKey(viewer), paneKey(viewer));
+    this.used.set(browserSessionId, used);
+  }
+
+  /** Fit the page to this pane, over a chosen size too. */
+  private fitTo(
+    browserSessionId: string,
+    key: string,
+    actor: BrowserSessionActor,
+    allowed: StillAllowed,
+  ): Promise<void> {
+    return this.change(browserSessionId, async () => {
       const viewport = this.panes.get(browserSessionId)?.get(key)?.viewport;
       const record = this.options.sessions.getSession(browserSessionId);
       if (!viewport || record?.state !== 'live') return;
@@ -171,16 +264,6 @@ export class BrowserFit {
         chosen: 'fit',
       });
     });
-  }
-
-  /** Whether no size change is under way (tests). */
-  settled(browserSessionId: string): boolean {
-    return !this.changes.has(browserSessionId);
-  }
-
-  forget(browserSessionId: string): void {
-    this.panes.delete(browserSessionId);
-    this.followed.delete(browserSessionId);
   }
 
   private of(browserSessionId: string): Pane[] {

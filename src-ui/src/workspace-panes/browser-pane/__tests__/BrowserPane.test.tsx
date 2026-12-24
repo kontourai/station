@@ -67,6 +67,7 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
 const canvasState = vi.hoisted(() => ({
   immersive: undefined as ((immersive: boolean) => void) | undefined,
   refit: undefined as (() => void) | undefined,
+  taking: undefined as (() => void) | undefined,
   report: undefined as
     | ((
         state: import('../../../live-surface/LiveSurfaceCanvas').LiveSurfaceControlState,
@@ -89,12 +90,14 @@ vi.mock('../../../live-surface/LiveSurfaceCanvas', () => ({
     overlay?: import('react').ReactNode;
     onImmersiveChange?: (immersive: boolean) => void;
     onRefitPress?: () => void;
+    onTakingControl?: () => void;
   }) => {
     useEffect(() => {
       canvasState.report = props.onControlState;
     }, [props.onControlState]);
     canvasState.immersive = props.onImmersiveChange;
     canvasState.refit = props.onRefitPress;
+    canvasState.taking = props.onTakingControl;
     return (
       <div
         data-testid="live-canvas"
@@ -1341,12 +1344,15 @@ describe('BrowserPane address bar', () => {
   }
   const paneCalls = (calls: ReturnType<typeof renderPane>['calls']) =>
     calls
-      .filter((c) => c.path.endsWith('/pane'))
+      .filter(
+        (c) =>
+          c.path.endsWith('/pane') && !(c.body as { closed?: true }).closed,
+      )
       .map((c) => {
         const { pane, ...size } = c.body as {
           pane: string;
           viewport: BrowserViewportView;
-          fit?: true;
+          intent?: 'fit' | 'opened' | 'using';
         };
         expect(pane).toMatch(/^[0-9a-f]{24}$/);
         return size;
@@ -1404,7 +1410,54 @@ describe('BrowserPane address bar', () => {
     await waitFor(() => expect(canvasState.refit).toBeDefined());
     act(() => canvasState.refit?.());
     await waitFor(() =>
-      expect(paneCalls(calls).at(-1)).toMatchObject({ fit: true }),
+      expect(paneCalls(calls).at(-1)).toMatchObject({ intent: 'fit' }),
+    );
+  });
+
+  test('taking control names this pane, once it is not the one the page follows; closing it says so', async () => {
+    stages([800, 500], [800, 500]);
+    let followedPane = 'the-other-window';
+    const answer = () => ({
+      body: {
+        success: true,
+        data: sessionView({
+          followedPane,
+          viewport: { width: 640, height: 400, deviceScaleFactor: 1 },
+        }),
+      },
+    });
+    const { calls, unmount } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: answer,
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: (init) => {
+        const said = JSON.parse(String(init.body));
+        if (said.intent === 'using') followedPane = said.pane;
+        return answer();
+      },
+    });
+    await screen.findByTestId('live-canvas');
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(1));
+    reportControl('you');
+    act(() => canvasState.taking?.());
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(2));
+    expect(paneCalls(calls)[1]).toEqual({
+      viewport: { width: 800, height: 500, deviceScaleFactor: 1 },
+      intent: 'using',
+    });
+    // Typing on: this pane is the one by now, and says nothing more.
+    await waitFor(() => {
+      act(() => canvasState.taking?.());
+      expect(canvasState.refit).toBeUndefined();
+    });
+    const said = calls.filter((c) => c.path.endsWith('/pane'));
+    act(() => canvasState.taking?.());
+    expect(calls.filter((c) => c.path.endsWith('/pane'))).toHaveLength(
+      said.length,
+    );
+    const { pane } = said[0]!.body as { pane: string };
+    unmount();
+    await waitFor(() =>
+      expect(calls.at(-1)?.body).toEqual({ pane, closed: true }),
     );
   });
 
@@ -1477,7 +1530,7 @@ describe('BrowserPane address bar', () => {
       'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
       [`GET /api/browser/sessions/${SESSION}?view=summary`]: () => shownNow(),
       [`PUT /api/browser/sessions/${SESSION}/pane`]: (init) => {
-        fits ||= JSON.parse(String(init.body)).fit === true;
+        fits ||= JSON.parse(String(init.body)).intent === 'fit';
         return shownNow();
       },
     });
@@ -1492,7 +1545,7 @@ describe('BrowserPane address bar', () => {
     );
     expect(paneCalls(calls).at(-1)).toEqual({
       viewport: { width: 800, height: 500, deviceScaleFactor: 1 },
-      fit: true,
+      intent: 'fit',
     });
     expect(screen.queryByText(/page size changed/)).toBeNull();
   });
@@ -2605,7 +2658,7 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
       await waitFor(() =>
         expect(
           calls.filter((c) => c.path.endsWith('/pane')).map((c) => c.body),
-        ).toEqual([{ pane: expect.any(String), viewport, fit: true }]),
+        ).toEqual([{ pane: expect.any(String), viewport, intent: 'opened' }]),
       );
       // This pane's own change is not announced back to it.
       expect(screen.queryByText(/page size changed/)).toBeNull();

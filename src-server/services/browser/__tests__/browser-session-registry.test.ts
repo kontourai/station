@@ -320,6 +320,36 @@ describe('BrowserSessionRegistry', () => {
     await registry.shutdown();
   });
 
+  test.each([
+    ['a size a person chose', 'person'],
+    ['a size an agent chose', 'agent'],
+    ['a page that follows its pane', undefined],
+  ] as const)(
+    'a new tab opens like the page it came from: %s',
+    async (_what, chosen) => {
+      const { registry, hosts } = harness();
+      const { browserSessionId } = await registry.createSession({
+        projectId: 'alpha',
+        projectSlug: 'alpha',
+        url: 'https://example.com/',
+        actor: OPERATOR,
+      });
+      const viewport = { width: 820, height: 1180, deviceScaleFactor: 2 };
+      await registry.setViewport(browserSessionId, viewport, {
+        actor: OPERATOR,
+        chosen: chosen ?? 'fit',
+      });
+      hosts[0]!.emitPopup('H1-T1', 'POPUP', 'https://example.com/next');
+      const tab = registry
+        .listSessions()
+        .find((entry) => entry.openerBrowserSessionId === browserSessionId)!;
+      const opened = registry.getSession(tab.browserSessionId)!;
+      expect(opened.viewport).toEqual(viewport);
+      expect(opened.fixedSize).toBe(chosen);
+      await registry.shutdown();
+    },
+  );
+
   test('popup adoption creates a separate session, preserves the opener target, and retires listeners on host exit', async () => {
     const { registry, hosts } = harness();
     const opener = await registry.createSession({

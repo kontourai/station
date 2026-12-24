@@ -169,6 +169,11 @@ export interface LiveSurfaceCanvasProps {
    * and passed on it would land on something the person did not see there.
    */
   onRefitPress?: () => void;
+  /**
+   * This canvas is about to take control, by whatever way: a press, a key,
+   * typed text, or Take control wherever the host draws it.
+   */
+  onTakingControl?: () => void;
   /** Dimensions of the most recently drawn frame, after rotation. */
   onFrameSize?: (size: { width: number; height: number }) => void;
   /**
@@ -725,6 +730,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     acceptFold: props.acceptFold === true,
     ...(props.projectSlug ? { projectSlug: props.projectSlug } : {}),
     agentActionsEnabled: props.agentActionsEnabled === true,
+    onTakingControl: props.onTakingControl,
   });
   const { onProducerStatus } = props;
   useEffect(() => {
@@ -1005,6 +1011,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const pendingPressRef = useRef<{
     press: Press;
     timer: ReturnType<typeof setTimeout>;
+    /** The layout changes with it: it takes control and goes no further. */
+    refit: boolean;
   } | null>(null);
   const lastTouchDownRef = useRef<{ at: number; x: number; y: number } | null>(
     null,
@@ -1022,13 +1030,23 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   /** Whether a press may go out NOW: eligibility can change while held. */
   const mayPressRef = useRef<() => boolean>(() => false);
   mayPressRef.current = () => canInteract && mayClaim();
+  /** This press only takes control; nothing of its gesture is input. */
+  const refitFor = (pointerId: number) => {
+    heldBackRef.current.add(pointerId);
+    if (!props.onRefitPress || refitting) return;
+    setRefitting(true);
+    props.onRefitPress();
+  };
+  const refitForRef = useRef(refitFor);
+  refitForRef.current = refitFor;
   const flushPendingPress = () => {
     const pending = pendingPressRef.current;
     if (!pending) return;
     clearTimeout(pending.timer);
     pendingPressRef.current = null;
     if (!mayPressRef.current()) return;
-    sendPressRef.current(pending.press);
+    if (pending.refit) refitForRef.current(pending.press.pointerId);
+    else sendPressRef.current(pending.press);
   };
   const flushPendingPressRef = useRef(flushPendingPress);
   flushPendingPressRef.current = flushPendingPress;
@@ -1089,6 +1107,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    heldBackRef.current.delete(event.pointerId);
     if (event.pointerType === 'touch') {
       // The first finger of a new gesture: no other finger is down, whatever
       // this canvas last heard (a finger a host captured, e.g. the float's
@@ -1149,18 +1168,18 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       if (immersiveRef.current) revealChromeRef.current();
       return;
     }
-    if (props.onRefitPress || refitting) {
+    const refit = !!props.onRefitPress || refitting;
+    if (refit && event.pointerType !== 'touch') {
       event.preventDefault();
       event.currentTarget.setPointerCapture?.(event.pointerId);
-      heldBackRef.current.add(event.pointerId);
-      if (props.onRefitPress && !refitting) {
-        setRefitting(true);
-        props.onRefitPress();
-      }
+      refitFor(event.pointerId);
       return;
     }
-    const point = toSurface(event.clientX, event.clientY);
-    keyboardRef.current?.focus({ preventScroll: true });
+    // Anywhere on the picture's box counts for a press that only refits.
+    const point =
+      toSurface(event.clientX, event.clientY) ??
+      (refit ? { x: 0, y: 0 } : null);
+    if (!refit) keyboardRef.current?.focus({ preventScroll: true });
     if (!point) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -1184,6 +1203,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     dropPendingPress();
     pendingPressRef.current = {
       press,
+      refit,
       timer: setTimeout(
         () => flushPendingPressRef.current(),
         TOUCH_PRESS_HOLD_MS,
@@ -1209,6 +1229,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     }
     if (pendingPressRef.current?.press.pointerId === event.pointerId)
       flushPendingPress();
+    if (heldBackRef.current.delete(event.pointerId)) return;
     if (!canInteract) return;
     const button = buttonOf(event.button);
     const held = button !== undefined && heldRef.current.has(button);
@@ -1318,6 +1339,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
 
   const onPointerCancel = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     touchesRef.current.delete(event.pointerId);
+    heldBackRef.current.delete(event.pointerId);
     if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
     zoomPointersRef.current.delete(event.pointerId);
     if (pinchRef.current?.ids.includes(event.pointerId)) {
@@ -1368,6 +1390,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       );
       if (travel < TOUCH_PRESS_SLOP_PX) return;
       flushPendingPress();
+      if (heldBackRef.current.has(event.pointerId)) return;
     }
     if (!canInteract) return;
     // A hover (no button this client pressed) is sent only while it already

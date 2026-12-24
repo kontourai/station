@@ -1672,6 +1672,7 @@ function BrowserSessionPane({
         onControlState={setControl}
         fullScreenButton
         onImmersiveChange={setImmersive}
+        onTakingControl={fit.taking}
         {...(fit.refitsOnControl
           ? { onRefitPress: () => void fit.fitNow() }
           : {})}

@@ -2233,12 +2233,18 @@ describe('LiveSurfaceCanvas: which input may take control', () => {
     return { ...h, transport, claims };
   }
 
+  let view: ReturnType<typeof render>;
   async function renderWith(
     h: ReturnType<typeof claimableHarness>,
     initial: LiveSurfaceControlLease,
-    extra: { inputRequiresLease?: boolean; onRefitPress?: () => void } = {},
+    extra: {
+      inputRequiresLease?: boolean;
+      onRefitPress?: () => void;
+      onTakingControl?: () => void;
+      onControlState?: (state: LiveSurfaceControlState) => void;
+    } = {},
   ) {
-    render(
+    view = render(
       <LiveSurfaceCanvas
         apiBase={API}
         surfaceId={SURFACE}
@@ -2343,6 +2349,62 @@ describe('LiveSurfaceCanvas: which input may take control', () => {
       () => expect(canvas.hasAttribute('data-refitting')).toBe(false),
       { timeout: picture ? 500 : 2_000 },
     );
+  });
+
+  test('a cancelled press is forgotten: the next real one is released on the surface', async () => {
+    const h = claimableHarness();
+    const stream = await renderWith(h, lease(8, MY_HOLD), {
+      onRefitPress: vi.fn(),
+    });
+    const canvas = screen.getByTestId('live-surface-canvas');
+    const at = { clientX: 100, clientY: 100, button: 0, pointerId: 1 };
+    fireEvent.pointerDown(canvas, at);
+    fireEvent.pointerCancel(canvas, at);
+    // The page fits by now, and a mouse keeps its number.
+    view.rerender(
+      <LiveSurfaceCanvas
+        apiBase={API}
+        surfaceId={SURFACE}
+        label="Browser: example.com"
+        transport={h.transport as never}
+      />,
+    );
+    await stream.push(frameRecord(2, 8, { width: 390, height: 640 }));
+    await waitFor(() =>
+      expect(canvas.hasAttribute('data-refitting')).toBe(false),
+    );
+    click();
+    await flush();
+    expect(
+      h.inputs.flatMap(({ events }) =>
+        events.map((event) => (event as { type: string }).type),
+      ),
+    ).toEqual(['down', 'up']);
+  });
+
+  test('every way to take control says so first; looking around does not', async () => {
+    const h = claimableHarness();
+    const onTakingControl = vi.fn();
+    let state: LiveSurfaceControlState | undefined;
+    await renderWith(h, lease(4, AGENT_HOLD), {
+      onTakingControl,
+      onControlState: (next) => {
+        state = next;
+      },
+    });
+    hoverAndScroll();
+    await flush();
+    expect(onTakingControl).not.toHaveBeenCalled();
+    click();
+    expect(onTakingControl).toHaveBeenCalledTimes(1);
+    // The host's Take control and its shortcut both go through this.
+    await act(async () => state?.claimControl());
+    expect(onTakingControl).toHaveBeenCalledTimes(2);
+    const keyboard = screen.getByLabelText(/^Keyboard input for/);
+    fireEvent.keyDown(keyboard, { key: 'a', code: 'KeyA' });
+    expect(onTakingControl).toHaveBeenCalledTimes(3);
+    fireEvent.keyUp(keyboard, { key: 'a', code: 'KeyA' });
+    expect(onTakingControl).toHaveBeenCalledTimes(3);
   });
 
   test('once this viewer holds control, hover and wheel reach the surface', async () => {

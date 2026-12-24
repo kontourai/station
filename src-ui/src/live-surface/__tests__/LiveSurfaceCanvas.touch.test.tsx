@@ -247,6 +247,72 @@ describe('touch presses are held back until they are not a pinch', () => {
   });
 });
 
+describe('a page that does not fit, on a touch screen', () => {
+  const AGENT = lease(0, {
+    kind: 'agent',
+    principal: 'agent:coder',
+    sessionId: 's',
+  });
+
+  test('a pinch only zooms the picture: it takes no control and changes no size', async () => {
+    const onRefitPress = vi.fn();
+    const onTakingControl = vi.fn();
+    const h = canvasHarness();
+    await renderCanvas(h, { onRefitPress, onTakingControl }, AGENT);
+    pinchOutAtCentre();
+    await wait(TOUCH_PRESS_HOLD_MS + 50);
+    await flush();
+    expect(onRefitPress).not.toHaveBeenCalled();
+    expect(onTakingControl).not.toHaveBeenCalled();
+    expect(h.events()).toEqual([]);
+    // The very next tap still counts.
+    tap(100, 62.5);
+    expect(onRefitPress).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['a tap', () => tap(100, 62.5)],
+    [
+      'a drag',
+      () => {
+        fireEvent.pointerDown(canvas(), touch(1, 100, 62.5));
+        fireEvent.pointerMove(canvas(), touch(1, 150, 62.5));
+        fireEvent.pointerMove(canvas(), touch(1, 180, 62.5));
+        fireEvent.pointerUp(canvas(), touch(1, 180, 62.5));
+      },
+    ],
+    [
+      'a long press',
+      async () => {
+        fireEvent.pointerDown(canvas(), touch(1, 100, 62.5));
+        await wait(TOUCH_PRESS_HOLD_MS + 50);
+        fireEvent.pointerUp(canvas(), touch(1, 100, 62.5));
+      },
+    ],
+  ])(
+    '%s fits it, once, and nothing of the gesture reaches the page',
+    async (_what, gesture) => {
+      const onRefitPress = vi.fn();
+      const h = canvasHarness();
+      await renderCanvas(h, { onRefitPress }, AGENT);
+      await gesture();
+      await flush();
+      expect(onRefitPress).toHaveBeenCalledTimes(1);
+      expect(h.events()).toEqual([]);
+    },
+  );
+
+  test('a finger taken away before it was a press changes nothing', async () => {
+    const onRefitPress = vi.fn();
+    const h = canvasHarness();
+    await renderCanvas(h, { onRefitPress }, AGENT);
+    fireEvent.pointerDown(canvas(), touch(1, 100, 62.5));
+    fireEvent.pointerCancel(canvas(), touch(1, 100, 62.5));
+    await wait(TOUCH_PRESS_HOLD_MS + 50);
+    expect(onRefitPress).not.toHaveBeenCalled();
+  });
+});
+
 describe('a held-back touch press meets the eligibility of when it goes out', () => {
   test('turning read-only during the hold cancels the press', async () => {
     const h = canvasHarness();
