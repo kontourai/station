@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createAttachmentRoutes } from '../../../routes/orchestration/attachments.js';
 import { attachmentBlobRefFor } from '../attachment-blob-store.js';
 import { EventStore } from '../event-store.js';
@@ -232,19 +233,20 @@ describe('EventStore binding of turn.started attachment references (#2483)', () 
 /** Files stay as long as something uses them, and no longer. */
 describe('EventStore files of chats and waiting messages', () => {
   const DAY_MS = 86_400_000;
+  // Removed after the store below is closed, also when a test fails.
+  const makeTempDir = trackTempDirs();
   let dir: string;
   let store: EventStore;
 
   beforeEach(() => {
     vi.stubEnv('STATION_ATTACHMENT_RETENTION_DAYS', undefined);
     vi.stubEnv('STATION_ATTACHMENT_MAX_BYTES', undefined);
-    dir = mkdtempSync(join(tmpdir(), 'chat-files-'));
+    dir = makeTempDir('chat-files-');
     store = new EventStore(join(dir, 'orchestration.sqlite'));
   });
 
   afterEach(() => {
     store.close();
-    rmSync(dir, { recursive: true, force: true });
     vi.unstubAllEnvs();
   });
 
