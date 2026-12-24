@@ -126,6 +126,7 @@ import {
 import { isSourceShown } from '../../../float-over-chat/shownSources';
 import { registerConversationFileReceiver } from '../../../lib/conversation-file-intake';
 import BrowserPane, { type BrowserPaneTarget } from '../BrowserPane';
+import { paneViewport } from '../useBrowserFit';
 
 const SESSION = 'bs_0f8f7c1e-9a41-4f2b-9d4a-2b8b1c0e5a77';
 const OTHER = 'bs_11111111-2222-4333-8444-555555555555';
@@ -1324,6 +1325,36 @@ describe('BrowserPane address bar', () => {
     ]);
     expect(calls.some((c) => c.path.endsWith('/viewport'))).toBe(false);
   });
+
+  test.each([
+    ['upright', [342, 560], [390, 844]],
+    ['turned', [796, 200], [844, 390]],
+  ] as const)(
+    'a phone %s asks for the phone layout; a touch laptop does not',
+    async (_how, pane, screenSize) => {
+      const original = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: (query: string) => ({
+          matches: query === '(pointer: coarse)',
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }),
+      });
+      try {
+        const paneOn = (size: readonly [number, number]) => {
+          vi.spyOn(window.screen, 'width', 'get').mockReturnValue(size[0]);
+          vi.spyOn(window.screen, 'height', 'get').mockReturnValue(size[1]);
+          return paneViewport(pane[0], pane[1])?.mobile;
+        };
+        expect(paneOn(screenSize)).toBe(true);
+        expect(paneOn([1366, 768])).toBeUndefined();
+      } finally {
+        if (original) Object.defineProperty(window, 'matchMedia', original);
+      }
+    },
+  );
 
   test('Fit to my screen is there while the page is another size, fits it with one press, and goes', async () => {
     stages([800, 500], [800, 500]);

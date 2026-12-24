@@ -6,8 +6,8 @@ import { type RefObject, useEffect, useRef, useState } from 'react';
 import { viewportToFill } from './browserDevicePresets';
 import { BrowserApiError, type BrowserPaneApi } from './browserPaneApi';
 
-/** Below this width a pane on a touch screen gets the page's phone layout. */
-const PHONE_PANE_WIDTH = 600;
+/** A touch screen whose short side is below this is a phone, turned or not. */
+const PHONE_SHORT_SIDE = 600;
 /** Dragging a divider reports the size it ends at, not each on the way. */
 const SETTLE_MS = 150;
 
@@ -19,7 +19,7 @@ export function paneViewport(
   if (width <= 0 || height <= 0) return null;
   const fill = viewportToFill(width, height);
   const phone =
-    width < PHONE_PANE_WIDTH &&
+    Math.min(window.screen.width, window.screen.height) < PHONE_SHORT_SIDE &&
     window.matchMedia?.('(pointer: coarse)').matches === true;
   return fill && phone
     ? {

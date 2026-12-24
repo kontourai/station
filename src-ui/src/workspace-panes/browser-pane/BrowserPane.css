@@ -495,9 +495,10 @@
 
 /* The chip that opens a menu is a 44px target; the tint stays 24px. */
 .browser-pane:is([data-coarse], [data-narrow]) .browser-pane__chip--button {
-  background-clip: content-box;
+  /* 44px to touch, while the pill keeps its own height and its edge. */
+  background-clip: padding-box;
+  border-block: 10px solid transparent;
   height: 44px;
-  padding: 10px;
 }
 
 .browser-pane__chip-menu {
