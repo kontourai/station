@@ -131,13 +131,15 @@ export function AddPhoneConfirm({
   return (
     <form
       className="add-phone"
-      aria-label="Is this your phone?"
+      aria-label="Is this yours?"
       onSubmit={(event) => {
         event.preventDefault();
         if (!approved) onConnect();
       }}
     >
-      <h3>{approved ? 'Connecting your phone…' : 'Is this your phone?'}</h3>
+      <h3>
+        {approved ? `Connecting ${request.deviceName}…` : 'Is this yours?'}
+      </h3>
       {approved ? (
         <p role="status" className="add-phone__waiting">
           <span className="add-phone__spinner" aria-hidden="true" />
@@ -181,7 +183,7 @@ export function AddPhoneConfirm({
             </FieldError>
           ) : (
             <p id={`${id}-help`} className="add-phone__help">
-              Six digits, on the phone’s own screen.
+              Six digits, on its own screen.
             </p>
           )}
           {powers}
@@ -214,7 +216,7 @@ export function AddPhoneConfirm({
             disabled={busy}
             onClick={onAnother}
           >
-            It’s another phone: show a code
+            It’s another device: show a code
           </button>
         </p>
       )}
@@ -249,7 +251,7 @@ export function AddPhoneConnected({
   return (
     <form
       className="add-phone"
-      aria-label="Your phone is connected"
+      aria-label={`${name} is connected`}
       onSubmit={(event) => {
         event.preventDefault();
         void finish();
@@ -259,7 +261,7 @@ export function AddPhoneConnected({
         <span className="add-phone__tick" aria-hidden="true">
           ✓
         </span>
-        <h3>Your phone is connected</h3>
+        <h3>{name} is connected</h3>
       </div>
       {onRename ? (
         <div className="add-phone__name">

@@ -192,7 +192,7 @@ const stepUp = (id: string) =>
     { status: 202 },
   );
 
-/** Rename is one of the rows behind "⋯"; on a phone Change and Remove are too. */
+/** Rename and Remove are behind "⋯"; on a phone Change is too. */
 function fromMenu(name: string, row: string) {
   fireEvent.click(screen.getByRole('button', { name: `More for ${name}` }));
   fireEvent.click(screen.getByRole('menuitem', { name: row }));
@@ -490,15 +490,8 @@ describe('Your devices', () => {
       state.thisDeviceId = 'd1';
       renderDevices();
       // The Station says which device this is a moment after the list.
-      if (isMobile)
-        fireEvent.click(
-          screen.getByRole('button', { name: 'More for Windows · Chrome' }),
-        );
-      fireEvent.click(
-        await screen.findByRole(isMobile ? 'menuitem' : 'button', {
-          name: 'Sign out this device',
-        }),
-      );
+      await screen.findByText('This device');
+      fromMenu('Windows · Chrome', 'Sign out this device');
       const confirm = screen.getByRole('alertdialog', {
         name: 'Sign out this device?',
       });
@@ -518,15 +511,12 @@ describe('Your devices', () => {
   });
 
   it.each([false, true])(
-    'offers Remove on the row, or in its menu on a phone, and asks first (phone %s)',
+    'offers Remove only in the menu of the row, and asks first (phone %s)',
     (isMobile) => {
       state.isMobile = isMobile;
       renderDevices();
-      if (isMobile) fromMenu('Phone · Safari', 'Remove');
-      else
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Remove Phone · Safari' }),
-        );
+      expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+      fromMenu('Phone · Safari', 'Remove');
       expect(
         screen.getByRole('alertdialog', { name: 'Remove Phone · Safari?' }),
       ).toBeTruthy();
@@ -606,12 +596,11 @@ describe('Your devices', () => {
         device({ id: 'd2', name: 'Phone · Safari', ...overrides }),
       ];
       renderDevices();
-      expect(
-        screen.getByRole('button', { name: 'More for Windows · Chrome' }),
-      ).toBeTruthy();
-      expect(
-        screen.queryByRole('button', { name: 'More for Phone · Safari' }),
-      ).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'More for Phone · Safari' }),
+      );
+      expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+      expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBeNull();
       // The row still reads as a device that connected, without a dangling dot.
       const row = within(screen.getByRole('table')).getAllByRole('row')[2]!;
       expect(row.textContent).toMatch(/Connected .*\d{4}|Connected [A-Z]/u);
@@ -626,9 +615,10 @@ describe('Your devices', () => {
       ];
       renderDevices();
       await waitFor(() => expect(screen.getByText('This device')).toBeTruthy());
-      expect(
+      fireEvent.click(
         screen.getByRole('button', { name: 'More for Phone · Safari' }),
-      ).toBeTruthy();
+      );
+      expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeTruthy();
     });
   });
 
@@ -996,12 +986,8 @@ describe('Your devices', () => {
     it('removes through the existing revoke route, only after a confirmation that names the device', async () => {
       state.fetch.mockResolvedValueOnce(ok({}));
       renderDevices();
-      const remove = screen.getByRole('button', {
-        name: 'Remove Windows · Chrome',
-      });
       // The word the Stations manager's device list shows too.
-      expect(remove.textContent).toBe(PAIRING_LABELS.removeDevice);
-      fireEvent.click(remove);
+      fromMenu('Windows · Chrome', PAIRING_LABELS.removeDevice);
       // Nothing is sent until the person confirms.
       expect(state.fetch).not.toHaveBeenCalled();
       const confirm = await screen.findByRole('alertdialog');
@@ -1028,9 +1014,7 @@ describe('Your devices', () => {
 
     it('docks the Remove confirmation as the shared bottom sheet on a phone, as “Confirm it’s you” is', async () => {
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Remove Windows · Chrome' }),
-      );
+      fromMenu('Windows · Chrome', 'Remove');
 
       const confirm = await screen.findByRole('alertdialog');
 
@@ -1051,9 +1035,7 @@ describe('Your devices', () => {
         await waitFor(() =>
           expect(screen.getAllByText('This device')).toHaveLength(1),
         );
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Sign out this device' }),
-        );
+        fromMenu('Windows · Chrome', 'Sign out this device');
         const confirm = await screen.findByRole('alertdialog');
         expect(
           within(confirm).getByText(

@@ -210,7 +210,7 @@ describe('Connection Manager paired devices', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     await screen.findByRole(
       'heading',
-      { name: 'Your phone is connected' },
+      { name: 'Casey phone is connected' },
       { timeout: 5000 },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));

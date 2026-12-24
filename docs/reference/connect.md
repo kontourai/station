@@ -581,7 +581,7 @@ Every approval surface (the **Your devices** inbox, **Needs attention**, and
 asks for, and approves it without the elevated extras unless the approver ticks
 them under **Change** (or names them with `--scope`). In
 **Needs attention** the request is a one-line card whose **Review** opens a
-dialog with that summary, Deny, and an approval action. Direct approvers type
+dialog with that summary, **Not mine** (**Deny** for another Station), and an approval action. Direct approvers type
 the six digits shown on the requesting device. An operator-session action
 continues to entry and fresh confirmation on the passkey consent page. An
 account-binding-required request instead opens pairing management. Its attention
@@ -1514,10 +1514,12 @@ flow. Displaying a raw address as a QR code does not create such an offer.
 ### `QRScanner`
 
 Opens the device camera and decodes QR codes using `jsqr`. Calls `onScan` only
-for a schema-valid, unexpired `station-pairing:v1` offer, always with the raw
-payload. `readPairingCode` reads it from every form a host shows: the raw
-payload, the `station-<channel>://pair?linkVersion=1&…` app link that the host
-QR shows by default, and the `#station-pairing=` browser link. A browser link
+for a schema-valid, unexpired pairing offer, always with the raw payload:
+`station-pairing:v1`, or `station-pairing:v2`, which holds the same offer in
+fewer characters so that a camera can read it (`encodeCompactPairingPayload`).
+`readPairingCode` reads it from every form a host shows: the raw
+payload, the `station-<channel>://pair?linkVersion=2&code=…` app link that the
+host QR shows by default, and the `#station-pairing=` browser link. A browser link
 pairs through its own origin only when it is read on a page at that origin,
 as it does when opened in a browser; read anywhere else (the app, another
 browser or computer) it keeps the offer's own endpoint, because its browser

@@ -22,6 +22,7 @@ import {
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { pairingDeepLinkScheme } from '@kontourai/station-connect/pairing-deep-link';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import {
   type ReactNode,
@@ -227,7 +228,7 @@ export default function GuidedConnect({
                 <li>
                   On the computer running Station, open the{' '}
                   <strong>Station menu</strong> at the top right and choose{' '}
-                  <strong>Add your phone</strong>.
+                  <strong>{PAIRING_LABELS.connectDevice}</strong>.
                 </li>
                 <li>
                   Type the pairing code it shows, and the Station’s address,

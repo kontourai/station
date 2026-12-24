@@ -435,7 +435,7 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
     .getByRole('region', { name: 'Device access requests' })
     .locator(':scope > div')
     .filter({ hasText: 'Phone E2E' });
-  const denyButton = phoneRequestCard.getByRole('button', { name: 'Deny' });
+  const denyButton = phoneRequestCard.getByRole('button', { name: 'Not mine' });
   await expect(denyButton).toBeVisible();
   await denyButton.click();
   await expectPhoneDeclined(phone);

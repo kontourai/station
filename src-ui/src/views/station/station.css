@@ -217,17 +217,6 @@
   justify-content: flex-end;
 }
 
-/* "Remove" and "Sign out" take the same room, so Change lines up. */
-.station-devices__table .station-device-actions__remove {
-  min-width: 5.5rem;
-}
-
-/* The menu's own width, where a row has none. */
-.station-device-actions__none {
-  flex: none;
-  width: 32px;
-}
-
 .station-device-card__head {
   display: flex;
   align-items: flex-start;

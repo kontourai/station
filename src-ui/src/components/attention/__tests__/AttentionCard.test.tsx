@@ -631,10 +631,10 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     ).toBe('https://station.test:8443/operator/sign-in');
   });
 
-  test('Deny denies the exact request', () => {
+  test('Not mine denies the exact request', () => {
     renderCard(basePairing());
     review();
-    screen.getByRole('button', { name: 'Deny' }).click();
+    screen.getByRole('button', { name: 'Not mine' }).click();
     expect(pairingMocks.denyPairing).toHaveBeenCalledWith(
       'pair-req-1',
       expect.anything(),
@@ -650,7 +650,7 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
       screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled'),
     ).toBe(true);
     expect(
-      screen.getByRole('button', { name: 'Deny' }).hasAttribute('disabled'),
+      screen.getByRole('button', { name: 'Not mine' }).hasAttribute('disabled'),
     ).toBe(true);
   });
 

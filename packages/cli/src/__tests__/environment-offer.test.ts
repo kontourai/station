@@ -240,9 +240,7 @@ describe('environment offer', () => {
       expect(output).toContain('Endpoint: http://127.0.0.1:43141');
       expect(output).toContain('Expires: ');
       expect(output).toContain('station-pairing:v1:');
-      expect(output).toContain(
-        'station-stable://pair?linkVersion=1&clientChannel=stable&payload=',
-      );
+      expect(output).toContain('station-stable://pair?linkVersion=2&code=');
       expect(output).toContain('QR-BLOCKS');
       expect(output).toContain('phone cannot reach it directly');
       if (!approval) {
@@ -338,7 +336,7 @@ describe('environment offer', () => {
     const deps = dependencies(request);
     await runEnvironmentCommand(['offer', '--client-channel=nightly'], deps);
     expect(deps.stdout.mock.calls[0]?.[0]).toContain(
-      'station-nightly://pair?linkVersion=1&clientChannel=nightly&payload=',
+      'station-nightly://pair?linkVersion=2&code=',
     );
     await runEnvironmentCommand(
       ['offer', '--payload-only', '--client-channel=nightly'],
@@ -542,7 +540,12 @@ describe('environment offer', () => {
     expect(decodeDevicePairingPayload(payload)?.endpoint).toBe(
       'https://station.tailnet.ts.net:8444',
     );
-    expect(deps.offer.renderQr).toHaveBeenCalledWith(payload);
+    // The QR code holds the same offer, in fewer characters.
+    const scanned = deps.offer.renderQr.mock.calls[0]?.[0] as string;
+    expect(scanned.length).toBeLessThan(payload.length / 2);
+    expect(decodeDevicePairingPayload(scanned)).toEqual(
+      decodeDevicePairingPayload(payload),
+    );
     expect(output).toContain('Endpoint: https://station.tailnet.ts.net:8444');
   });
 

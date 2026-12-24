@@ -328,7 +328,9 @@ describe('Add your phone: no reachable address (#6048)', () => {
     expect(
       (await screen.findByRole('listitem', { current: 'step' })).textContent,
     ).toBe(step);
-    expect(screen.getByText('Station goes on by itself.')).toBeTruthy();
+    expect(
+      screen.getByText('Station continues by itself once Tailscale is ready.'),
+    ).toBeTruthy();
     const fix = screen.getByRole('region', {
       name: 'Let your phone reach this Station',
     });

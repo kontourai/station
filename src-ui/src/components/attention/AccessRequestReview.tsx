@@ -256,7 +256,7 @@ export function AccessRequestReview({
                   );
                 }}
               >
-                Deny
+                {request.requestKind === 'delegation' ? 'Deny' : 'Not mine'}
               </Button>
             )}
             {canApprove && (

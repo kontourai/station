@@ -1,6 +1,12 @@
-import { decodeDevicePairingPayload, pageOrigin } from './devicePairing';
 import {
+  COMPACT_PAYLOAD_PREFIX,
+  decodeDevicePairingPayload,
+  pageOrigin,
+} from './devicePairing';
+import {
+  COMPACT_PAIRING_LINK_VERSION,
   isPairLinkShape,
+  isReadablePairLinkVersion,
   PAIRING_DEEP_LINK_VERSION,
   type PairingDeepLinkChannel,
   pairingDeepLinkScheme,
@@ -31,6 +37,12 @@ export function encodePairingDeepLink(input: {
   if (!scheme) {
     throw new Error('A development pairing link requires its native scheme.');
   }
+  // The scheme already names the app, and every character makes a QR denser.
+  if (input.payload.startsWith(COMPACT_PAYLOAD_PREFIX))
+    return `${scheme}://pair?${new URLSearchParams([
+      ['linkVersion', COMPACT_PAIRING_LINK_VERSION],
+      ['code', input.payload.slice(COMPACT_PAYLOAD_PREFIX.length)],
+    ])}`;
   const params = new URLSearchParams([
     ['linkVersion', PAIRING_DEEP_LINK_VERSION],
     ['clientChannel', input.clientChannel],
@@ -113,7 +125,8 @@ const STATION_APP_LINK_PROTOCOL = /^station-[a-z0-9-]+:$/;
 export function readPairingCode(value: string): PairingCodeReading {
   const text = value.trim();
   if (text.startsWith(PAIRING_PAYLOAD_PREFIX)) {
-    return text.startsWith(CURRENT_PAIRING_PAYLOAD_PREFIX)
+    return text.startsWith(CURRENT_PAIRING_PAYLOAD_PREFIX) ||
+      text.startsWith(COMPACT_PAYLOAD_PREFIX)
       ? readPayload(text, false)
       : { status: 'unusable', message: PAIRING_CODE_NEWER_APP_MESSAGE };
   }
@@ -125,12 +138,14 @@ export function readPairingCode(value: string): PairingCodeReading {
   }
   if (STATION_APP_LINK_PROTOCOL.test(parsed.protocol)) {
     if (parsed.hostname !== 'pair') return { status: 'unrecognized' };
+    // The version first: a newer link may have other fields.
+    const version = parsed.searchParams.get('linkVersion');
+    if (version && !isReadablePairLinkVersion(version)) {
+      return { status: 'unusable', message: PAIRING_CODE_NEWER_APP_MESSAGE };
+    }
     const fields = isPairLinkShape(parsed) ? pairLinkFields(parsed) : null;
     if (!fields) {
       return { status: 'unusable', message: PAIRING_CODE_UNUSABLE_MESSAGE };
-    }
-    if (fields.linkVersion !== PAIRING_DEEP_LINK_VERSION) {
-      return { status: 'unusable', message: PAIRING_CODE_NEWER_APP_MESSAGE };
     }
     return readPayload(fields.payload, true);
   }

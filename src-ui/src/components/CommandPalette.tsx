@@ -1,4 +1,5 @@
 import { isPendingAttentionItem } from '@kontourai/station-contracts/attention';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import {
   useAgentsQuery,
   useAttentionQuery,
@@ -725,7 +726,7 @@ export default function CommandPalette({
     if (offersConnectDevice) {
       list.push({
         id: 'action:connect-device',
-        label: 'Add your phone',
+        label: PAIRING_LABELS.connectDevice,
         group: ACTIONS_GROUP,
         kind: 'Station',
         keywords: ['connect', 'device', 'pair', 'phone', 'invite', 'add'],

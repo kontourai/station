@@ -68,6 +68,7 @@ import {
   accessRequestNeedsOwnAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
+  encodeCompactPairingPayload,
   encodeDevicePairingPayload,
   knownOperatorCli,
   loadPendingExchange,
@@ -2408,10 +2409,17 @@ export function HostDevicePairingPanel({
       return undefined;
     }
   }, [payload, browserUrl]);
+  // What a camera has to read: the same offer in fewer characters.
+  const scanned = useMemo(
+    () => (offer ? encodeCompactPairingPayload(offer) : ''),
+    [offer],
+  );
   const pairingLink = useMemo(
     () =>
-      payload ? encodePairingDeepLink({ payload, clientChannel }) : undefined,
-    [clientChannel, payload],
+      scanned
+        ? encodePairingDeepLink({ payload: scanned, clientChannel })
+        : undefined,
+    [clientChannel, scanned],
   );
   // #2228 slice 3: the QR embeds this address, so a loopback value is the one
   // input mistake this surface makes silently fatal — the code scans fine and
@@ -2672,10 +2680,12 @@ export function HostDevicePairingPanel({
       setRenameError(
         response.status === 409
           ? 'Another device already has this name.'
-          : 'This name couldn’t be saved. The phone stays connected.',
+          : 'This name couldn’t be saved. The device stays connected.',
       );
     } catch {
-      setRenameError('This name couldn’t be saved. The phone stays connected.');
+      setRenameError(
+        'This name couldn’t be saved. The device stays connected.',
+      );
     }
     return false;
   };
@@ -3862,7 +3872,11 @@ export function HostDevicePairingPanel({
                     disabled={requestActionIds.has(request.requestId)}
                     onClick={() => void actOnRequest(request, 'deny')}
                   >
-                    Deny
+                    {request.kind === 'delegation' ||
+                    request.accountCandidate ||
+                    request.requireAccountBinding
+                      ? 'Deny'
+                      : 'Not mine'}
                   </button>
                 </div>
               ) : (
@@ -4130,9 +4144,9 @@ export function HostDevicePairingPanel({
                 qr={
                   <QRDisplay
                     url={
-                      qrTarget === 'app' ? (pairingLink ?? payload) : payload
+                      qrTarget === 'app' ? (pairingLink ?? scanned) : scanned
                     }
-                    size={208}
+                    size={240}
                   />
                 }
                 address={offer.endpoint}
@@ -4362,7 +4376,7 @@ export function HostDevicePairingPanel({
         >
           <p>
             Open Station on your computer and choose{' '}
-            <strong>Add your phone</strong>.
+            <strong>{PAIRING_LABELS.connectDevice}</strong>.
           </p>
           <details>
             <summary>Running Station from a terminal?</summary>

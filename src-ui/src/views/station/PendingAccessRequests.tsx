@@ -41,7 +41,7 @@ function decisionError(error: unknown, action: 'approve' | 'deny'): string {
     if (error.status === 403)
       return action === 'approve'
         ? 'This device can’t approve access requests. Approve it from the Station’s own computer, or ask the operator.'
-        : 'This device can’t deny access requests. Deny it from the Station’s own computer, or ask the operator.';
+        : 'This device can’t turn down access requests. Do it on the Station’s own computer, or ask the operator.';
     if (error.status === 404 || error.status === 410)
       return 'That request has already expired or been removed.';
   }
@@ -226,7 +226,9 @@ export function PendingAccessRequests({
                       publishInboxDecision(deny.mutateAsync(requestId), record);
                     }}
                   >
-                    Deny
+                    {delegation || request.requiresAccountBinding
+                      ? 'Deny'
+                      : 'Not mine'}
                   </Button>
                 ) : null}
                 {canApprove ? (

@@ -1,5 +1,6 @@
 import type { PairedDevice } from '@kontourai/station-contracts';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import {
   type ReactNode,
   useCallback,
@@ -574,7 +575,7 @@ export function PairedDevicesPanel({
             }
             className="station-connect-btn station-connect-btn--primary"
           >
-            Add your phone
+            {PAIRING_LABELS.connectDevice}
           </button>
           <button
             type="button"

@@ -117,9 +117,7 @@ describe('scanning the code a Station host shows', () => {
   test('the in-app scanner pairs from the app link the host QR shows by default', async () => {
     const shown = await hostQrValue(Date.now() + 5 * 60_000);
     // The default QR opens the phone's Station app, not the raw payload.
-    expect(shown).toMatch(
-      /^station-stable:\/\/pair\?linkVersion=1&clientChannel=stable&payload=/,
-    );
+    expect(shown).toMatch(/^station-stable:\/\/pair\?linkVersion=2&code=/);
 
     pointCameraAt(shown);
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);

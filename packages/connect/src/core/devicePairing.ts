@@ -19,7 +19,9 @@ export {
 } from './pairingClient';
 // Home observes pending requests, but only pairing screens need the offer codec.
 export {
+  COMPACT_PAYLOAD_PREFIX,
   decodeDevicePairingPayload,
+  encodeCompactPairingPayload,
   encodeDevicePairingPayload,
   type ScannedPairingOffer,
 } from './pairingPayload';

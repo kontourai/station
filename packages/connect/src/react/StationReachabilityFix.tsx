@@ -363,7 +363,9 @@ export function StationReachabilityFix({
         </a>
       )}
       {step && step !== 'publish' && (
-        <p className="add-phone__quiet">Station goes on by itself.</p>
+        <p className="add-phone__quiet">
+          Station continues by itself once Tailscale is ready.
+        </p>
       )}
       {error && (
         <p role="alert" className="pairing-reachability__error">

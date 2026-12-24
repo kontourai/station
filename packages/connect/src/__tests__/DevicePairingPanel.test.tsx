@@ -1936,7 +1936,7 @@ describe('device pairing panels', () => {
       screen.getByText('Requested from this Station address'),
     ).toBeTruthy();
     expect(screen.getByText(/Expires in/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Not mine' }));
     await waitFor(() =>
       expect(screen.queryByText('Unknown browser')).toBeNull(),
     );
@@ -3428,9 +3428,7 @@ describe('device pairing panels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
-        expect.stringMatching(
-          /^station-nightly:\/\/pair\?linkVersion=1&clientChannel=nightly&payload=/,
-        ),
+        expect.stringMatching(/^station-nightly:\/\/pair\?linkVersion=2&code=/),
       ),
     );
     fireEvent.change(screen.getByLabelText('Browser app address'), {
@@ -4555,22 +4553,20 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       rig.host.requests = [asking()];
       await nextLook();
       expect(
-        screen.getByRole('heading', { name: 'Is this your phone?' }),
+        screen.getByRole('heading', { name: 'Is this yours?' }),
       ).toBeTruthy();
       expect(screen.queryByTestId('pairing-qr')).toBeNull();
       const field = screen.getByRole('textbox', {
         name: 'Type the number iPhone 15 shows.',
       });
       expect(document.activeElement).toBe(field);
-      expect(
-        screen.getByText('Six digits, on the phone’s own screen.'),
-      ).toBeTruthy();
+      expect(screen.getByText('Six digits, on its own screen.')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
       expect(rig.decided).toEqual([]);
       expect(screen.getByRole('alert').textContent).toBe(
         'Type all six digits.',
       );
-      expect(screen.queryByText(/on the phone’s own screen/)).toBeNull();
+      expect(screen.queryByText(/on its own screen/)).toBeNull();
       fireEvent.change(field, { target: { value: MATCH_NUMBER } });
       fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
       await act(async () => vi.advanceTimersByTimeAsync(0));
@@ -4583,7 +4579,7 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       rig.host.devices = [device(), device({ id: 'phone', name: 'iPhone 15' })];
       await nextLook();
       expect(
-        screen.getByRole('heading', { name: 'Your phone is connected' }),
+        screen.getByRole('heading', { name: / is connected$/ }),
       ).toBeTruthy();
       fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
         target: { value: 'Pocket' },
@@ -4606,7 +4602,7 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       rig.host.devices = [device({ id: 'phone', name: 'iPhone 15' })];
       await nextLook();
       expect(
-        screen.getByRole('heading', { name: 'Your phone is connected' }),
+        screen.getByRole('heading', { name: / is connected$/ }),
       ).toBeTruthy();
     });
 
@@ -4629,7 +4625,7 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       rig.host.devices = [device(), device({ id: 'other', name: 'Pixel 9' })];
       await nextLook();
       expect(
-        screen.getByRole('heading', { name: 'Is this your phone?' }),
+        screen.getByRole('heading', { name: 'Is this yours?' }),
       ).toBeTruthy();
       rig.host.requests = [];
       rig.host.devices = [
@@ -4650,10 +4646,10 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       await open(rig);
       await nextLook();
       expect(
-        screen.queryByRole('heading', { name: 'Your phone is connected' }),
+        screen.queryByRole('heading', { name: / is connected$/ }),
       ).toBeNull();
       expect(
-        screen.getByRole('heading', { name: 'Is this your phone?' }),
+        screen.getByRole('heading', { name: 'Is this yours?' }),
       ).toBeTruthy();
     });
 
@@ -4699,7 +4695,7 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       ).toBeTruthy();
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'It’s another phone: show a code',
+          name: 'It’s another device: show a code',
         }),
       );
       // Not decided, only out of the way, and named.
@@ -4718,7 +4714,7 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       ];
       await nextLook();
       expect(
-        screen.queryByRole('heading', { name: 'Your phone is connected' }),
+        screen.queryByRole('heading', { name: / is connected$/ }),
       ).toBeNull();
 
       // The phone that scans the code takes its place, with an empty number.
@@ -4729,7 +4725,7 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
       });
       expect(field).toHaveProperty('value', '');
       expect(
-        screen.queryByRole('button', { name: /another phone/ }),
+        screen.queryByRole('button', { name: /another device/ }),
       ).toBeNull();
     });
 

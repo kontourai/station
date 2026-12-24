@@ -3830,7 +3830,8 @@ station environment peers remove <environment-id>
   when either stops), verifies the loopback listener's identity and
   proof before sending the operator credential, then creates the existing
   device-pairing offer and prints its expiry, short manual pairing code, plaintext
-  `station-pairing:v1:` payload, and terminal QR. `--client-channel` selects the
+  `station-pairing:v1:` payload, and terminal QR, which holds the same offer in
+  fewer characters. `--client-channel` selects the
   Stable (default) or Nightly app link independently of the host channel. Beta
   and other unsupported client channels are refused before local identity or
   network work, including with `--payload-only`, which prints only the raw offer.

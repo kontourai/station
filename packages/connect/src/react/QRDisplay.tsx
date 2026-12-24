@@ -23,13 +23,20 @@ export function QRDisplay({ url, size = 160, label }: QRDisplayProps) {
     // Dynamic import so bundlers can tree-shake if unused
     import('qrcode').then((QRCode) => {
       if (cancelled) return;
+      // Drawn in the screen's own pixels, so the edges stay sharp.
+      const density = Math.max(1, Math.ceil(window.devicePixelRatio || 1));
       QRCode.toCanvas(canvas, url, {
-        width: size,
+        width: size * density,
         margin: QR_MARGIN,
         color: QR_COLOR,
-      }).catch(() => {
-        // Ignore render errors
-      });
+      })
+        .then(() => {
+          canvas.style.width = `${size}px`;
+          canvas.style.height = `${size}px`;
+        })
+        .catch(() => {
+          // Ignore render errors
+        });
     });
     return () => {
       cancelled = true;

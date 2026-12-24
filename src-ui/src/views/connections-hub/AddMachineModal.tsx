@@ -5,6 +5,7 @@
  * transport-specific setup owners.
  */
 
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { ManagedRemoteClientsNote } from '../../components/managed/ManagedRemoteClientsNote';
@@ -26,7 +27,7 @@ interface AddMachineGoalOption {
 export const ADD_MACHINE_GOAL_OPTIONS: readonly AddMachineGoalOption[] = [
   {
     goal: 'control',
-    title: 'Add your phone',
+    title: PAIRING_LABELS.connectDevice,
     detail: 'Connect a phone, browser or terminal.',
   },
   {

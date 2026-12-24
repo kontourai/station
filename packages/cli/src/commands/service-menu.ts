@@ -1,3 +1,4 @@
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { assertCommandAvailable } from '../distribution.js';
 import { isBundledDistribution } from '../distribution-info.js';
 import {
@@ -72,7 +73,7 @@ export async function runServiceMenu(
   const choices = [
     { value: 'status', label: 'Service status' },
     { value: 'manage', label: 'Manage in browser' },
-    { value: 'pair', label: 'Add your phone · QR code' },
+    { value: 'pair', label: `${PAIRING_LABELS.connectDevice} · QR code` },
     { value: 'requests', label: 'Review access requests' },
     { value: 'devices', label: 'Your devices' },
     { value: 'updates', label: 'Server updates' },

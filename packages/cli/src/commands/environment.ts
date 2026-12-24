@@ -8,6 +8,7 @@ import { hostname } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import {
   decodeDevicePairingPayload,
+  encodeCompactPairingPayload,
   encodeDevicePairingPayload,
   exchangeDevicePairing,
   knownOperatorCli,
@@ -783,9 +784,11 @@ async function runEnvironmentOfferCommand(
     return true;
   }
   const renderQr = dependencies.offer?.renderQr ?? renderTerminalQr;
-  const qr = await renderQr(payload);
+  // What a camera has to read holds the same offer in fewer characters.
+  const scanned = encodeCompactPairingPayload(offer);
+  const qr = await renderQr(scanned);
   const pairingLink = encodePairingDeepLink({
-    payload,
+    payload: scanned,
     clientChannel: invocation.clientChannel,
   });
   (dependencies.stdout ?? console.log)(

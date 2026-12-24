@@ -81,6 +81,7 @@ export {
   accessRequestNeedsOwnAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
+  encodeCompactPairingPayload,
   encodeDevicePairingPayload,
   exchangeDevicePairing,
   isTransportFailure,

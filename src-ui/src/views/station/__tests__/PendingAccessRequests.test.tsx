@@ -383,7 +383,7 @@ describe('a device asking for access, at the top of the page', () => {
     expect(screen.queryByText('Change')).toBeNull();
   });
 
-  it('offers only Deny where the viewer may refuse a request but not grant what it asks for', () => {
+  it('offers only Not mine where the viewer may refuse a request but not grant what it asks for', () => {
     state.requests = [
       request({
         requestedScope: 'orchestration:read coding:exec',
@@ -393,7 +393,7 @@ describe('a device asking for access, at the top of the page', () => {
     ];
     render(<PendingAccessRequests />);
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Not mine' }));
     expect(state.deny).toHaveBeenCalledWith('req-1');
     expect(screen.getByText(/can’t grant that access/)).toBeTruthy();
   });

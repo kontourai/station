@@ -1085,7 +1085,7 @@ export function ConnectionListPanel({
                     <rect x="4" y="2" width="12" height="20" rx="2" />
                     <path d="M9 18h2m5-7h6m-3-3v6" />
                   </MethodIcon>
-                  Add your phone
+                  {PAIRING_LABELS.connectDevice}
                 </button>
               )}
               <button type="button" onClick={onViewDevices}>

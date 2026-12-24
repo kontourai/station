@@ -401,7 +401,6 @@ function DeviceEntry({
   now,
   mobile,
   columns,
-  menuColumn,
   thisDevice,
   editing,
   nameDraft,
@@ -425,7 +424,6 @@ function DeviceEntry({
   mobile: boolean;
   columns: number;
   /** Some row here has a menu, so Change and Remove line up in every row. */
-  menuColumn: boolean;
   thisDevice: boolean;
   editing: AccessDraft | null;
   nameDraft: string | null;
@@ -547,61 +545,45 @@ function DeviceEntry({
   const actions = !editing && !renaming && (mayChange || mayRename) && (
     <div className="station-device-actions">
       {mayChange && !mobile && (
-        <>
-          <Button
-            ref={trigger}
-            variant="secondary"
-            aria-expanded={!!editing}
-            aria-label={`Change what ${device.name} may do`}
-            disabled={busy}
-            onClick={onToggleEdit}
-          >
-            Change
-          </Button>
-          <Button
-            variant="ghost"
-            className="station-device-actions__remove"
-            aria-label={removeName}
-            disabled={busy}
-            onClick={onRemove}
-          >
-            {removeLabel}
-          </Button>
-        </>
+        <Button
+          ref={trigger}
+          variant="secondary"
+          aria-expanded={!!editing}
+          aria-label={`Change what ${device.name} may do`}
+          disabled={busy}
+          onClick={onToggleEdit}
+        >
+          Change
+        </Button>
       )}
-      {!mobile && !mayRename && menuColumn && (
-        <span className="station-device-actions__none" />
-      )}
-      {(mobile || mayRename) && (
-        <ActionOverflowMenu
-          triggerRef={menuTrigger}
-          label={`More for ${device.name}`}
-          actions={[
-            ...(mobile && mayChange
-              ? [
-                  {
-                    key: 'change',
-                    label: 'Change what it may do',
-                    disabled: busy,
-                    onSelect: onToggleEdit,
-                  },
-                ]
-              : []),
-            ...(mayRename ? [renameAction] : []),
-            ...(mobile && mayChange
-              ? [
-                  {
-                    key: 'remove',
-                    label: thisDevice ? removeName : removeLabel,
-                    tone: 'danger' as const,
-                    disabled: busy,
-                    onSelect: onRemove,
-                  },
-                ]
-              : []),
-          ]}
-        />
-      )}
+      <ActionOverflowMenu
+        triggerRef={menuTrigger}
+        label={`More for ${device.name}`}
+        actions={[
+          ...(mobile && mayChange
+            ? [
+                {
+                  key: 'change',
+                  label: 'Change what it may do',
+                  disabled: busy,
+                  onSelect: onToggleEdit,
+                },
+              ]
+            : []),
+          ...(mayRename ? [renameAction] : []),
+          ...(mayChange
+            ? [
+                {
+                  key: 'remove',
+                  label: thisDevice ? removeName : removeLabel,
+                  tone: 'danger' as const,
+                  disabled: busy,
+                  onSelect: onRemove,
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   );
   const nowCan = describeDevicePowers(effective ?? device.scope, {
@@ -969,7 +951,6 @@ function DeviceInventory({
         now={now}
         mobile={cards}
         columns={columns}
-        menuColumn={devices.some((other) => other.viewerCanRename === true)}
         thisDevice={device.id === thisDeviceId}
         editing={editing?.id === device.id ? editing : null}
         onChoose={setEditing}

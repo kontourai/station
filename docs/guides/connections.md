@@ -3332,8 +3332,8 @@ and public-only listeners report unavailable.
 A Station whose API listens only on loopback (`127.x` or `::1`), as the desktop
 app does, cannot be reached from another device at a LAN address. Its Your
 devices section says so whether the switch is on or off ("This computer only
-accepts local connections, so nearby devices can't reach it directly") and offers
-**Add your phone**. With the switch on, such a Station advertises only when the
+accepts local connections, so nearby devices can't reach it directly"). **Add**
+at the top of the page is the way in. With the switch on, such a Station advertises only when the
 `dynamic-route-publications` preview finds exactly one HTTPS app address this
 Station owns: a Tailscale Serve mapping on this node's MagicDNS name whose every
 handler proxies to this Station's API or UI port, with Funnel off. It then
@@ -3542,13 +3542,13 @@ a time, and each follows the last by itself:
    its own channel, and a browser page on the channel of the Station it is
    connected to (`build.channel` in `GET /api/system/status`,
    [`pairingAppChannel`](../../src-ui/src/components/OnboardingGate.tsx)).
-2. **Is this your phone?** replaces the code once a device asks with it. Type
-   the six digits the phone shows and choose **Connect**. **Not mine** turns
+2. **Is this yours?** replaces the code once a device asks with it. Type
+   the six digits it shows and choose **Connect**. **Not mine** turns
    the request down and ends the code at once. A single device that is already
    asking from this Station's own address appears here too; **It's another
-   phone: show a code** leaves it waiting and shows the code.
-3. **Your phone is connected.** Name it, and see the same sentence the phone
-   shows about itself.
+   device: show a code** leaves it waiting and shows the code.
+3. The last step says that the device is connected, by its name. Rename it if
+   you like, and see the same sentence the device shows about itself.
 
 The sentence names device management because the owner's own devices may add or
 remove devices on a personal Station. A request that asks for more than the

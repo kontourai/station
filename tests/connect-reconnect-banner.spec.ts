@@ -2580,7 +2580,7 @@ test.describe('compatibility-aware reconnect', () => {
                 })
                 .tap();
               await expect(
-                invite.getByText(/This address only works on this computer/),
+                invite.getByText(/Your phone can’t reach this address\./),
               ).toBeVisible();
 
               await invite

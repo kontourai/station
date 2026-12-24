@@ -13,7 +13,6 @@ import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
 import { SkeletonBlock } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
-import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   isManagedLock,
@@ -152,18 +151,9 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
         </p>
       ) : localOnly ? (
         // Said On or Off: turning the setting on alone changes nothing here.
-        <>
-          <p className="station-devices__note" role="status">
-            {`${currentDeviceNoun().stationComputerStart} only accepts local connections, so nearby devices can’t reach it directly.`}
-          </p>
-          <Button
-            size="sm"
-            className="station-nearby__action"
-            onClick={() => openConnectionsModal({ mode: 'pair-host' })}
-          >
-            Add your phone
-          </Button>
-        </>
+        <p className="station-devices__note" role="status">
+          {`${currentDeviceNoun().stationComputerStart} only accepts local connections, so nearby devices can’t reach it directly.`}
+        </p>
       ) : pointedTo ? (
         <p className="station-devices__note" role="status">
           Nearby devices are pointed to {pointedTo} (they must be on your
