@@ -78,8 +78,9 @@ function useCustomAppearanceSnapshot() {
 }
 
 function ReportSummary({ report }: { report: CustomAppearanceRenderReport }) {
-  const failing = report.contrast.filter((r) => !r.pass);
-  const unmatched = report.hooks.filter((h) => h.matched === 0);
+  const failing = report.contrast.filter((r) => !r.pass).length;
+  const removed = report.stripped.length;
+  const unmatched = report.hooks.filter((h) => h.matched === 0).length;
   return (
     <>
       <p className="appearance-custom__report">
@@ -87,24 +88,33 @@ function ReportSummary({ report }: { report: CustomAppearanceRenderReport }) {
           ? 'Last preview, in dark mode:'
           : 'Last preview, in light mode:'}
       </p>
-      <p className="appearance-custom__report">
-        {countPhrase(failing.length, {
-          one: '{count} contrast check failed.',
-          other: '{count} contrast checks failed.',
-        })}
-      </p>
-      <p className="appearance-custom__report">
-        {countPhrase(report.stripped.length, {
-          one: '{count} part of the CSS was removed.',
-          other: '{count} parts of the CSS were removed.',
-        })}
-      </p>
-      <p className="appearance-custom__report">
-        {countPhrase(unmatched.length, {
-          one: '{count} styled element was not on screen.',
-          other: '{count} styled elements were not on screen.',
-        })}
-      </p>
+      {failing > 0 && (
+        <p className="appearance-custom__report">
+          {countPhrase(failing, {
+            one: '{count} contrast check failed.',
+            other: '{count} contrast checks failed.',
+          })}
+        </p>
+      )}
+      {removed > 0 && (
+        <p className="appearance-custom__report">
+          {countPhrase(removed, {
+            one: '{count} part of the CSS was removed.',
+            other: '{count} parts of the CSS were removed.',
+          })}
+        </p>
+      )}
+      {unmatched > 0 && (
+        <p className="appearance-custom__report">
+          {countPhrase(unmatched, {
+            one: '{count} styled element was not on screen.',
+            other: '{count} styled elements were not on screen.',
+          })}
+        </p>
+      )}
+      {failing + removed + unmatched === 0 && (
+        <p className="appearance-custom__report">No problems found.</p>
+      )}
     </>
   );
 }
