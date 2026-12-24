@@ -16,7 +16,7 @@ service or folder, and one change often touches several.
 | --- | --- | --- |
 | Work management | Projects and Tasks: creating them, their folder, plan, status and dispatch | Talking about a Task: Collaboration. The run itself: Execution. The Project's Library: Knowledge |
 | Agent management | Agents, their engine, provider and model, engine accounts, usage and allowances, first setup, and which skills and tools an Agent uses | The catalogue of skills and tools: Extensions. People signing in: Identity |
-| Execution and orchestration | Sessions and turns: start, delegate, stop, recover. An approval request and its answer | Who may answer: Identity. How a person learns of the request: Notifications |
+| Execution and orchestration | Sessions and turns: start, delegate, stop, recover. An approval request and its answer. Houston, the chat a person keeps as their personal agent | Who may answer: Identity. How a person learns of the request: Notifications |
 | Conversation and communication | Chats: composer, attachments, drafts, history, voice and speech | Rooms with several people: Collaboration. Messages from Discord: Extensions |
 | Evidence and governance | Receipts, reviews, Flow runs, gates with their exceptions, and readiness | Permission to run a tool: Execution |
 | Knowledge and learning | Notes, memory, sources, knowledge stores, the search index and the Project's Library | Search across the app: Workspace composition. Files in a checkout: Development environments |
@@ -29,9 +29,6 @@ service or folder, and one change often touches several.
 | Connectivity and distributed execution | Reaching a Station, paired Stations, and work that runs on another one | Whether it is allowed: Identity |
 | Extensions and integrations | Apps and plugins, the skill catalogue, tool servers, sources and Discord | Which Agent uses them: Agent management |
 | Platform operations | Installing, starting and updating Station, stored data, backup, diagnostics, telemetry and releases | Usage and allowances: Agent management |
-
-Houston and Orbit, two Feature Previews that are off by default, have no
-settled home yet.
 
 ### Where to start
 
