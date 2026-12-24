@@ -70,11 +70,6 @@ export class BrowserProjectSettingsStore {
     return { ...next };
   }
 
-  /** The Project is gone. */
-  deleteProject(projectId: string): void {
-    if (this.projects.delete(projectId)) this.persist();
-  }
-
   private load(): void {
     if (!existsSync(this.path)) return;
     try {
