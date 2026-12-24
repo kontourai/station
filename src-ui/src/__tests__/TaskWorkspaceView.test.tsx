@@ -257,6 +257,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     isPending: false,
     mutateAsync: vi.fn(),
   }),
+  useCodingChangesQuery: () => ({ data: undefined }),
   useCodingDiffQuery: (location: {
     workingDir?: string;
     projectSlug?: string;
