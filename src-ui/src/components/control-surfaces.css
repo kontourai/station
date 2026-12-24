@@ -1882,13 +1882,6 @@
     margin: 0;
   }
 
-  .conversation-body--record
-    .conversation-reader[data-transcript-mobile="false"]
-    .message.assistant
-    .message__sender {
-    padding-inline-end: calc(var(--k-space-6) * 4);
-  }
-
   .turn-footer__actions {
     opacity: 0;
     /* Reserve the action row so hover and keyboard focus never move messages. */
