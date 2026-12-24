@@ -3,7 +3,6 @@ import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { AgentStewardshipStore } from '../agents/agent-stewardship-store.js';
 import { DeviceShareStore } from '../devices/device-shares.js';
 import { DiscordGatewayConfigurationStore } from '../discord/discord-gateway-config-store.js';
-import { forgetProjectImports } from '../knowledge/knowledge-document-import-service.js';
 import {
   forgetProjectFactoryRuns,
   hasProjectFactoryRuns,
@@ -18,6 +17,7 @@ import { ProjectBindingsStore } from './project-binding-store.js';
 import { forgetProjectChatDefaults } from './project-chat-defaults.js';
 import { ProjectCreationService } from './project-creation-service.js';
 import type { DeletionNote, DeletionStep } from './project-deletion-cleanup.js';
+import { forgetProjectImports } from './project-import-originals.js';
 import { ProjectS3Sources } from './project-s3-sources.js';
 import { forgetProjectWorkingConfiguration } from './project-working-configuration.js';
 import { ProposedChangeService } from './proposed-change-service.js';
