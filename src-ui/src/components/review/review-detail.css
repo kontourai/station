@@ -5,13 +5,6 @@
   gap: var(--k-space-2);
 }
 
-.review-queue__bulk-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  width: 100%;
-}
-
 .review-queue-detail {
   display: flex;
   flex-direction: column;
@@ -181,11 +174,6 @@
 
   .review-layout .split-pane__add {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Bulk approve/reject controls stay tap-friendly */
-  .review-queue__bulk-actions > * {
-    min-height: 44px;
   }
 
   /* Diff panels already single-column via 900px query; trim heights for small screens */

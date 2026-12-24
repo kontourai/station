@@ -113,16 +113,39 @@ describe('ProposedChange Routes', () => {
     expect(rejectBody.data.status).toBe('rejected');
 
     const bulkBody = await json(
-      await app.request('/bulk/approve', {
+      await app.request('/bulk/reject', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: [third.id], reason: 'batch' }),
       }),
     );
     expect(bulkBody.data).toEqual([
-      expect.objectContaining({ id: third.id, status: 'approved' }),
+      expect.objectContaining({ id: third.id, status: 'rejected' }),
     ]);
   });
+
+  test.each(['human', 'agent'])(
+    'has no address that approves several changes at once (%s)',
+    async (actorType) => {
+      const change = await service.create({
+        sessionId: 'session-1',
+        projectId: 'project-a',
+        path: 'a.ts',
+        changeType: 'modify',
+        contentKind: 'code',
+        baseSnapshot: { content: 'a' },
+        proposedSnapshot: { content: 'b' },
+        sourceRuntime: 'codex',
+      });
+      const response = await app.request('/bulk/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [change.id], actorType }),
+      });
+      expect(response.status).toBe(404);
+      expect(service.get(change.id)?.status).toBe('pending');
+    },
+  );
 
   test('returns 409 when deciding an already-decided change', async () => {
     const change = await service.create({

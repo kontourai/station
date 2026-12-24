@@ -1,4 +1,5 @@
 import type { ProposedChange } from '@kontourai/station-contracts/proposed-change';
+import { useEffect, useRef } from 'react';
 import { Button } from '../Button';
 import './review-detail.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
@@ -15,18 +16,31 @@ export function ProposedChangeDetail({
   change,
   projectName,
   pending,
+  focused = false,
   onApprove,
   onReject,
 }: {
   projectName?: string;
   change: ProposedChange;
   pending: boolean;
+  /** Opened by Station after a decision: read from the top, not the button. */
+  focused?: boolean;
   onApprove: () => void;
   onReject: () => void;
 }) {
   useDecisionSurface('proposed-change');
+  const detail = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focused) detail.current?.focus();
+  }, [focused]);
   return (
-    <section className="review-queue-detail" data-testid="review-queue-detail">
+    <section
+      ref={detail}
+      tabIndex={-1}
+      aria-label={change.path}
+      className="review-queue-detail"
+      data-testid="review-queue-detail"
+    >
       <header className="review-queue-detail__header">
         <div>
           <p className="review-queue-detail__eyebrow">{change.contentKind}</p>

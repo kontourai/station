@@ -2908,7 +2908,9 @@ the two that used to be reachable only from `/review-queue`:
 - `kind: 'proposed-change'` — one pending proposed change, derived from
   `status: 'pending'` on the proposed-change store. Its `source.proposedChangeId`
   is what the existing `POST /api/proposed-changes/:id/approve|reject` routes
-  act on; the projection itself decides nothing.
+  act on; the projection itself decides nothing. A change is approved on its own,
+  after somebody opened it: `POST /api/proposed-changes/bulk/reject` rejects
+  several at once, and no address approves several.
 - `kind: 'gate-review'` — one Survey/Flow gate review session with items awaiting
   a recorded decision, derived from `pendingDecisions > 0` on the same aggregate
   `GET /api/survey-flow-reviews` serves. It carries no decision affordance:

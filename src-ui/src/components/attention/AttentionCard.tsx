@@ -694,9 +694,9 @@ function pairingApprovalRemedy(
  * invalidate the same key. What differs is the recorded surface name, which
  * is the point: the change's decision record says where a human decided it.
  *
- * No bulk affordance here, deliberately (#2064): "Approve all" over a list
- * whose rows the reader has not opened is a decision made by a button, and
- * the inbox is where individual asks land. Bulk stays on Review.
+ * No bulk affordance here, deliberately (#2064): the inbox is
+ * where individual asks land. **Reject all** is on Review; nothing approves
+ * several changes at once.
  */
 function ProposedChangeActions({
   item,
