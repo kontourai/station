@@ -3699,7 +3699,9 @@ describe('every pinned Playwright image matches the lockfile', () => {
     const ready = steps.findIndex((step) => step.id === 'ready');
     const checks = steps
       .slice(ready + 1)
-      .filter((step) => step.run && !step.name?.startsWith('Require '));
+      .filter(
+        (step) => step.run && !/^(Require|Collect) /.test(step.name ?? ''),
+      );
     expect(checks.length).toBeGreaterThanOrEqual(6);
     for (const step of checks)
       expect(step.if, step.name).toBe(
@@ -3708,16 +3710,26 @@ describe('every pinned Playwright image matches the lockfile', () => {
     // Only uploads may fail without turning the job red.
     for (const step of steps.filter((candidate) => candidate.run))
       expect(step['continue-on-error'], step.name).toBeUndefined();
-    for (const job of ['baseline', 'ui-journeys'])
-      expect(
-        jobs[job].steps.find(
-          (step) =>
-            step.name === 'Keep screenshots, traces and logs of what failed',
-        ),
-      ).toMatchObject({
+    for (const job of ['baseline', 'ui-journeys']) {
+      const names = jobs[job].steps.map((step) => step.name);
+      const collect = names.indexOf(
+        'Collect what may be shown of failed specs',
+      );
+      expect(jobs[job].steps[collect]).toMatchObject({
         if: '${{ failure() }}',
-        with: { path: 'test-results/' },
+        run: 'node scripts/e2e-public-failures.mjs test-results "$RUNNER_TEMP/failed-specs"',
       });
+      expect(jobs[job].steps[collect + 1]).toMatchObject({
+        name: 'Keep screenshots and traces of what failed',
+        if: '${{ failure() }}',
+        with: { path: '${{ runner.temp }}/failed-specs/' },
+      });
+      // The raw results hold every area's pictures and the Station log.
+      for (const step of jobs[job].steps)
+        expect(String(step.with?.path ?? ''), step.name).not.toContain(
+          'test-results',
+        );
+    }
   });
 
   it('checks macOS speech and Keychain weekly and limits paid voice to manual runs on main', () => {

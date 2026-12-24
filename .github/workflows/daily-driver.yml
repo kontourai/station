@@ -129,15 +129,18 @@ jobs:
           path: ${{ runner.temp }}/daily-driver/
           retention-days: 30
           if-no-files-found: error
-      # Like the PR checks' own upload. The Stations these files show, and every
-      # sign-in in them, are gone when the job ends.
-      - name: Keep screenshots, traces and logs of what failed
+      # Artifacts of this repository are public. For connections, sign-in,
+      # devices, approvals and the like this keeps only that the spec is red.
+      - name: Collect what may be shown of failed specs
+        if: ${{ failure() }}
+        run: node scripts/e2e-public-failures.mjs test-results "$RUNNER_TEMP/failed-specs"
+      - name: Keep screenshots and traces of what failed
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true
         with:
           name: daily-driver-failures-${{ github.run_id }}-${{ github.run_attempt }}
-          path: test-results/
+          path: ${{ runner.temp }}/failed-specs/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -180,15 +183,18 @@ jobs:
           include-hidden-files: true
           retention-days: 30
           if-no-files-found: error
-      # Like the PR checks' own upload. The Stations these files show, and every
-      # sign-in in them, are gone when the job ends.
-      - name: Keep screenshots, traces and logs of what failed
+      # Artifacts of this repository are public. For connections, sign-in,
+      # devices, approvals and the like this keeps only that the spec is red.
+      - name: Collect what may be shown of failed specs
+        if: ${{ failure() }}
+        run: node scripts/e2e-public-failures.mjs test-results "$RUNNER_TEMP/failed-specs"
+      - name: Keep screenshots and traces of what failed
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true
         with:
           name: ui-journeys-failures-${{ matrix.browser }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: test-results/
+          path: ${{ runner.temp }}/failed-specs/
           if-no-files-found: ignore
           retention-days: 14
 

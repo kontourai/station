@@ -2417,8 +2417,12 @@ journey list with its spec path and exact title. Use the full command to
 verify selection and execution.
 
 Every check of the weekly workflow runs even when an earlier one is red; any red
-one still fails its job. The screenshots, traces and Station logs of failed specs
-are kept for 14 days as `daily-driver-failures-*` and `ui-journeys-failures-*`.
+one still fails its job. The screenshots and traces of failed specs are kept for
+14 days as `daily-driver-failures-*` and `ui-journeys-failures-*`. Those artifacts
+are public, so [`e2e-public-failures.mjs`](../../scripts/e2e-public-failures.mjs)
+leaves out specs about connections, sign-in, devices, approvals and similar areas
+and says only that they are red. Reproduce such a failure locally and take it to
+the area's owner, not to an issue.
 
 To repeat the default text size check and the combined preview journey, run
 `npm run test:e2e:product -- --spec=tests/settings.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --grep='phone text size|combined previews'`.
