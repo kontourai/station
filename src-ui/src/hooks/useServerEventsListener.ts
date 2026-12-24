@@ -26,9 +26,19 @@ import { subscribeSharedOrchestrationStream } from './orchestration/sharedStream
 
 type EventHandler = (data: Record<string, unknown>) => void;
 
-function reloadPluginRegistry(): void {
+/**
+ * Rebuilds the plugin registry. `onlyIfAdmissionChanged` (after a reconnect,
+ * authority model E-7) rebuilds it only if admission changed while the stream
+ * was down, so a turn-off missed then still unloads the plugin. A window that
+ * never listed a plugin has nothing to unload.
+ */
+function refreshPluginRegistry(onlyIfAdmissionChanged?: boolean): void {
   void import('../core/PluginRegistry')
-    .then(({ pluginRegistry }) => pluginRegistry.reload())
+    .then(({ pluginRegistry }) =>
+      onlyIfAdmissionChanged
+        ? pluginRegistry.turnOff?.reconcile()
+        : pluginRegistry.reload(),
+    )
     .catch(() => {});
 }
 
@@ -244,6 +254,11 @@ function refreshEngineReadiness(queryClient: QueryClient): void {
   }
 }
 
+function invalidatePluginFrames(qc: any): void {
+  qc.invalidateQueries({ queryKey: ['projects'] });
+  qc.invalidateQueries({ queryKey: ['plugins'] });
+}
+
 const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
   [SERVER_EVENTS.AGENTS_CHANGED]: refreshEngineReadiness,
   [SERVER_EVENTS.ACP_STATUS]: (qc) => {
@@ -294,10 +309,11 @@ const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
   // invalidating the `plugins` query alone left an open frame bridging with
   // a permission the panel had just reported as removed, until some
   // unrelated reload happened to refresh the registry.
-  [SERVER_EVENTS.PLUGINS_GRANTS_CHANGED]: (qc) => {
-    qc.invalidateQueries({ queryKey: ['projects'] });
-    qc.invalidateQueries({ queryKey: ['plugins'] });
-  },
+  [SERVER_EVENTS.PLUGINS_GRANTS_CHANGED]: invalidatePluginFrames,
+  // E-7: Turn off must stop code that is already running, not only new
+  // fetches. The registry rebuild (below) unloads it; the list query is
+  // re-read so surfaces show it as off.
+  [SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED]: invalidatePluginFrames,
   [SERVER_EVENTS.PLUGINS_UPDATES_AVAILABLE]: (qc) => {
     qc.invalidateQueries({ queryKey: ['plugin-updates'] });
   },
@@ -326,6 +342,7 @@ const PLUGIN_REGISTRY_RELOAD_EVENTS: ReadonlySet<string> = new Set([
   SERVER_EVENTS.PLUGINS_REMOVED,
   SERVER_EVENTS.PLUGINS_UPDATED,
   SERVER_EVENTS.PLUGINS_GRANTS_CHANGED,
+  SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED,
 ]);
 
 export function invalidateQueriesForServerEvent(
@@ -333,7 +350,7 @@ export function invalidateQueriesForServerEvent(
   queryClient: { invalidateQueries: (options: any) => unknown },
 ) {
   EVENT_HANDLERS[event]?.(queryClient);
-  if (PLUGIN_REGISTRY_RELOAD_EVENTS.has(event)) reloadPluginRegistry();
+  if (PLUGIN_REGISTRY_RELOAD_EVENTS.has(event)) refreshPluginRegistry();
 }
 
 /**
@@ -350,9 +367,11 @@ export function invalidateQueriesForServerEvent(
  * a reconnect that follows an outage lands beside the health recovery's own
  * refetches (`useQueryCacheReconnectSync`).
  *
- * Not replayed: toasts, navigation and the plugin registry reload. The
- * registry rebuild disposes every loaded plugin, which is too much to do on
- * each reconnect without knowing a plugin event was missed.
+ * Not replayed: toasts, navigation and the unconditional plugin registry
+ * reload. The rebuild disposes every loaded plugin, which is too much to do on
+ * each reconnect without knowing a plugin event was missed; instead the
+ * registry compares admission (`PluginTurnOff.reconcile`) and rebuilds only when it
+ * changed, so a turn-off missed while disconnected still unloads the plugin.
  */
 export function invalidateQueriesForMissedServerEvents(
   queryClient: QueryClient,
@@ -367,6 +386,7 @@ export function invalidateQueriesForMissedServerEvents(
   keepInFlight.invalidateQueries({
     queryKey: serverUpdateStateQueryKey(apiBase),
   });
+  refreshPluginRegistry(true);
 }
 
 export function useServerEventsListener(

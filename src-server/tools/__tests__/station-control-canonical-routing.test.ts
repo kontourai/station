@@ -193,6 +193,8 @@ describe('Station Control canonical cross-Environment execution routing', () => 
     );
     expect(JSON.parse(String(remote?.[1]?.body))).toEqual({
       message: 'Continue the probe',
+      // The other Station's own chat, never one of a third.
+      environment: { kind: 'current' },
     });
     expect(receipt.providerTurnId).toBe('provider-turn-remote-continue');
   });

@@ -1,0 +1,7 @@
+{
+  "revision": "28d2a5f52c215e861926ec7b777ba89dccd5585e",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"api.md change only adds the Library 503 reason codes; this page's claims about its own topics are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

@@ -219,6 +219,7 @@
         "AgentPluginLoader",
         "PackageMcpAdmissionJournal",
         "InstalledPluginInventory",
+        "Station plugin lifecycle authority",
         "PluginCompositionModule",
         "PluginGrantReconciliation",
         "PluginCommandEffects",

@@ -42,6 +42,7 @@ function run(
       chatState: { provider, agentSlug: 'station' } as never,
       agents: (extra.agents ?? []) as never,
       updateChat: updateChat as never,
+      takeLine: () => updateChat('session-1', { input: '' }),
       addEphemeralMessage: addEphemeralMessage as never,
       queryClient: extra.queryClient ?? new QueryClient(),
       runSkillMutation: {

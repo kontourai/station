@@ -1156,7 +1156,10 @@ true, because an older host answers 404.
 On a host with the `projectRoomLive` flag (#4798), every room hook of a
 Project on one Station and authority shares one live connection
 (`GET /api/projects/:slug/rooms/live`), reopened once when the set of rooms
-changes. Instead of re-reading history on each change, `useProjectRoom` merges
+changes. A dropped connection keeps the room and its content, and reconnects.
+A refused one (401/403) makes each room read itself again: a room that is
+refused too stops, and one that can still be read tries the connection once
+more. Instead of re-reading history on each change, `useProjectRoom` merges
 an `append` into the newest window and an `update` into every window or kept
 row that holds the message, each merge taking the next `readSeq`. A message
 past the next sequence is first backfilled from history (`after` the last
@@ -1346,8 +1349,9 @@ Upload accepts `ChatAttachmentInput[]` and returns `TaskRoomAttachment[]`; fetch
 returns an authenticated binary `Response`. Pass captured request scope through
 `options` as for other room operations. The server checks current Task incarnation
 and message-write authority for uploads, history-read authority for reads.
-Upload returns HTTP 409 if the batch would add unique bytes beyond the Task room
-attachment store's size budget.
+Upload returns HTTP 409 with `code` `attachment_disk_low` if the computer Station
+runs on is almost full, or `attachment_limit_reached` if the batch would exceed
+the size limit somebody set for this Station.
 
 Pass returned descriptors as optional `attachments` on human-message append input,
 agent request input, or `taskRoomReply`. Keep these references unchanged alongside
@@ -4612,6 +4616,16 @@ Fetches provider override state for a plugin. Disabled when `pluginName` is unde
 ### `usePluginInstallMutation()`
 
 Installs a plugin from a source URL. Invalidates plugins, layouts, and agents caches on success.
+Installing, updating, removing, configuring and granting are the Station
+operator's; any other caller gets `403` with `plugin-operator-required`.
+
+### `useAskToAddPluginMutation()`
+
+"Ask to add" for a caller who is not the operator: files an install proposal
+(`POST /api/plugin-proposals` with `kind: 'install'`) from `{ source, rationale }`,
+where `source` is the app's Git URL. The operator sees it in Needs attention.
+A folder on the host is refused (`plugin-source-host-folder`). Invalidates the
+proposal and attention caches.
 
 Optional `agentEngines` names the engine connection each contributed Agent
 runs on (`null`: Station's own engine), for Agents whose preview component
@@ -4870,7 +4884,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 ```
 
 The SDK `Button` keeps its primary default, native submit default and `loading`
-prop. Loading now keeps the action's label visible, marks it busy and disables
+prop. Loading now keeps the action's label visible, marks it busy and refuses
 activation. Shell and SDK buttons share the `@kontourai/station-sdk/action-control`
 entry and its imported stylesheet. This changes SDK button presentation from
 inline per-instance styles to the shared token-based recipe; caller `style`,
@@ -4879,7 +4893,7 @@ inline per-instance styles to the shared token-based recipe; caller `style`,
 `ActionControl` defaults to `variant="secondary"`, `size="md"` and `type="button"`.
 It accepts `primary` (the one filled action in a view), `secondary`, `ghost` and
 `danger` variants; `sm` and `md` sizes; a `tone="link"` that gives a ghost button
-the accent as its text colour; `active`; `pending`; and an optional `pendingLabel`.
+the accent as its text colour; `active`; `pending`; and an optional `pendingLabel` and `outcome`.
 `danger` is the secondary shape in the danger ink; a confirmation dialog fills its
 confirming button. The `danger-outline`, `success` and `link` variants and the `lg`
 size are retired: they still render, as `danger`, `secondary`, `ghost` with
@@ -4890,8 +4904,16 @@ derive from otherwise: the danger ink falls back to the kit's red pulled toward
 the scheme's text colour, and every variant holds 4.5:1 at rest and on hover with
 the kit tokens alone
 ([ActionControl.kitOnly.chromium.test.tsx](../../src-ui/src/components/__tests__/ActionControl.kitOnly.chromium.test.tsx)).
-It owns disabled/busy rendering. It does not dispatch mutations,
-choose authority or retry requests. Consumers need the shared `@kontourai/ui`
+It owns disabled/busy rendering. A browser takes keyboard focus off a disabled
+button, so a control that becomes unavailable while a person is on it stays
+focused with `aria-disabled` and refuses every press. Once they leave, it is
+disabled natively, and it never takes focus back. A key held through the wait
+does not press it again. After a press, `pending` tells
+a screen reader "Save, busy" and then "Save, no longer busy". Set the optional
+`outcome` to `done` or `failed` in the update that clears `pending` to say how it
+ended instead
+([action-control-focus.browser.test.tsx](../../src-ui/src/__tests__/action-control-focus.browser.test.tsx)).
+It does not dispatch mutations, choose authority or retry requests. Consumers need the shared `@kontourai/ui`
 token stylesheet; the imported control CSS handles its own reduced-motion state.
 The `@kontourai/station-sdk/action-control.css` entry exposes the same stylesheet
 for shells that must style legacy class-based actions before any lazy component loads.

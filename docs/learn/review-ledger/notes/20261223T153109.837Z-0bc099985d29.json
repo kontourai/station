@@ -1,0 +1,33 @@
+{
+  "revision": "44d52426036626af7c59c3f4290e8f81c7a83b4e",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the disabled-checks section against partitionAccountDependentSpecs and the suite runner: a real-turn spec runs only with STATION_CI_ACCOUNTS=present, and named alone without it the runner exits 1 before it starts a Station.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Added that a spec needing a signed-in account cannot be in either list. Compared with prSmokeAccountErrors and its test, which tries both lists.","inputs":["docs/testing/browser-smoke.md","scripts/run-e2e-suite.mjs","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The matrix still lists agents-new-cli-turn under Agents, where it lives. Its bucket and owner are unchanged; it now waits to be asked before it runs, which the testing guide describes.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/run-e2e-suite.mjs","tests/agents-new-cli-turn.spec.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Searched for the manifest and account tests. The plan names specs this change does not touch.","inputs":["docs/plans/multiplayer-validation.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The campaign points at the browser manifest as the list of specs. It still is.","inputs":["docs/plans/whole-app-ux-campaign.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Read the producers and the links to the testing guide. The product suite runs them as before, since none declares an account.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md","scripts/run-e2e-suite.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"The fixture's own spec keeps its manifest entry. The change adds a check for account tests only.","inputs":["tests/fixtures/layout-stack-parity/README.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read this page's links to the testing guide. The guide gained the rule that a test sending real turns waits to be asked; the section this page points at is unchanged.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Read this page's links to the testing guide. The guide gained the rule that a test sending real turns waits to be asked; the section this page points at is unchanged.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Read this page's links to the testing guide. The guide gained the rule that a test sending real turns waits to be asked; the section this page points at is unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Read this page's links to the testing guide. The guide gained the rule that a test sending real turns waits to be asked; the section this page points at is unchanged.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Read this page's links to the testing guide. The guide gained the rule that a test sending real turns waits to be asked; the section this page points at is unchanged.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Read this page's links to the testing guide. The guide gained the rule that a test sending real turns waits to be asked; the section this page points at is unchanged.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Read this page's links to the testing guide. The guide gained the rule that a test sending real turns waits to be asked; the section this page points at is unchanged.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}
