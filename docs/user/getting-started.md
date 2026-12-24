@@ -167,21 +167,19 @@ Codex receives your instructions with the first message in each new chat, at
 the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
-To browse a Project folder in Chats, open the Project’s **Files** tab and
-choose **Browse files**. To open the Files pane from the Project instead,
-choose **Add a pane**, then **Files**. If the row says **In rail**, select it
-to show the existing pane. If the folder is missing, choose **Select
+To browse a Project folder, open the Project’s **Files** tab and choose
+**Browse files**. The list opens beside the page, or full screen on a phone.
+**Add a pane**, then **Files** does the same. If its row says **In rail**,
+select it to show the existing pane. If the folder is missing, choose **Select
 workspace**, set **Workspace → Folder** in Project settings, then choose
 **Save**. Select a file to preview it. If the preview replaces the tree,
 choose **Up to Files** to return to the selected file. On a phone, **Back**
 leaves the docked file browser. If the tree stays visible, you can hide the
 preview alongside it.
 
-Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
-either from **Files → Add a pane** requires an existing Coding layout.
-If the Project has none, select it in the dock and use the dock’s pane
-chooser to open **Changes** or **Terminal**. In a Coding layout on a phone,
-the picker at the start of the header lists its panes.
+Use **Changes** to inspect a Git diff and **Terminal** for a shell. Open
+either from **Files → Add a pane** or the dock’s pane chooser. In a Coding
+layout on a phone, the picker at the start of the header lists its panes.
 
 Check that the Agent can both answer a question about a file and run a
 Station tool before you rely on it for work.
