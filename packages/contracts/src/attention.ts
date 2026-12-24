@@ -955,7 +955,7 @@ const isTime = (value: unknown): value is string =>
  * must never vanish, nor break the list for the others.
  */
 export function readAttentionItem(item: AttentionItem): AttentionItem {
-  if (Object.hasOwn(ASKS_BY_KIND, item.kind)) return item;
+  if (Object.keys(ASKS_BY_KIND).includes(item.kind)) return item;
   // What such an item holds is only known once it is looked at.
   const raw: Partial<Record<keyof NoticeAttentionItem, unknown>> = item;
   const { title, body, createdAt, projectSlug, openHref } = raw;
