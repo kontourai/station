@@ -295,6 +295,12 @@ test.each([
   },
 );
 
+/** What could change the session; a view that says how big it is does not. */
+const changes = (requests: readonly { method: string; url: URL }[]) =>
+  requests.filter(
+    ({ method, url }) => method !== 'GET' && !url.pathname.endsWith('/pane'),
+  );
+
 test('Browser experience switched off, on and off while the card is live keeps one card and one stream', async () => {
   const view = mount({ inline: true, experience: false });
   await screen.findByTestId('live-surface-canvas');
@@ -351,9 +357,7 @@ test('inline switched off, on and off restores the ordinary rows and ends the st
   await waitFor(() => expect(openStreams()).toHaveLength(0));
   expect(card()).toBeNull();
   // No switch change closes or deletes the browser session.
-  expect(host.requests.filter((request) => request.method !== 'GET')).toEqual(
-    [],
-  );
+  expect(changes(host.requests)).toEqual([]);
 });
 
 test('later calls in the turn keep the same card, focus and stream', async () => {
@@ -407,9 +411,7 @@ test('switching to another chat and back returns to the same live session', asyn
   view.update({ inline: true, experience: false });
   await screen.findByTestId('live-surface-canvas');
   await waitFor(() => expect(openStreams()).toHaveLength(1));
-  expect(host.requests.filter((request) => request.method !== 'GET')).toEqual(
-    [],
-  );
+  expect(changes(host.requests)).toEqual([]);
 });
 
 test.each([

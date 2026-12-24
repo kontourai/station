@@ -316,6 +316,8 @@ async function harness(
   options: {
     stepDeadlineMs?: number;
     humanHoldMs?: number;
+    /** Page zoom and appearance, which are a Feature Preview. */
+    experience?: boolean;
     /** The lease's clock. Tests that lapse a hold drive it by hand. */
     leaseNow?: () => number;
     networkFor?: (
@@ -340,6 +342,7 @@ async function harness(
   const sessions = new BrowserSessionRegistry({
     stationHome,
     hostResolver: createLocalBrowserHostResolver(() => fake.host),
+    ...(options.experience ? { experienceEnabled: () => true } : {}),
     newId: () =>
       `bs_00000000-0000-4000-8000-${String(++ids).padStart(12, '0')}`,
   });
@@ -2614,8 +2617,11 @@ test('system media request clears the override rather than forcing a host-specif
 describe('BrowserAutomation: the page’s size between a person and an agent', () => {
   const pane = { width: 390, height: 640, deviceScaleFactor: 1 };
   const big = { width: 768, height: 1024, deviceScaleFactor: 1 };
-  const setUp = async (input: { viewport?: typeof big } = {}) => {
-    const h = await harness();
+  const setUp = async (
+    input: { viewport?: typeof big } = {},
+    options: { experience?: boolean } = {},
+  ) => {
+    const h = await harness(options);
     pageBasics(h.fake);
     const authority = await authorityFor();
     const opened = await h.automation.open(authority, {
@@ -2730,7 +2736,7 @@ describe('BrowserAutomation: the page’s size between a person and an agent', (
   );
 
   test('a changed page zoom moves things too, and the size named is the visible one', async () => {
-    const h = await setUp({ viewport: big });
+    const h = await setUp({ viewport: big }, { experience: true });
     await h.sessions.setZoom(h.id, 1.5, {
       actor: { kind: 'operator' },
       guard: () => {},

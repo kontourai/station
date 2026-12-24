@@ -2605,7 +2605,7 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
       await waitFor(() =>
         expect(
           calls.filter((c) => c.path.endsWith('/pane')).map((c) => c.body),
-        ).toEqual([{ viewport, fit: true }]),
+        ).toEqual([{ pane: expect.any(String), viewport, fit: true }]),
       );
       // This pane's own change is not announced back to it.
       expect(screen.queryByText(/page size changed/)).toBeNull();

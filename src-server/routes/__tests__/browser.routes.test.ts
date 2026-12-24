@@ -662,8 +662,12 @@ describe('browser routes: validation and typed failures', () => {
 
   test('a pane’s request is asked again before the page is fitted and before it is answered', async () => {
     const answers: boolean[] = [];
+    let endSignIn: () => void = () => {};
     const h = harness({
       fitPane: async (_context, _id, { allowed }) => {
+        answers.push(await allowed());
+        // It ends while the request waits for its turn.
+        endSignIn();
         answers.push(await allowed());
       },
     });
@@ -682,11 +686,12 @@ describe('browser routes: validation and typed failures', () => {
         },
       );
     expect((await put()).status).toBe(200);
-    h.expireAfterFirstCheck();
+    expect(answers).toEqual([true, true]);
+    endSignIn = () => h.setPrincipalCurrent(false);
     const late = await put();
     expect(late.status).toBe(403);
     expect(await late.text()).not.toContain(created.data.browserSessionId);
-    expect(answers).toEqual([true, false]);
+    expect(answers).toEqual([true, true, true, false]);
   });
 
   test('a stale generation is a typed 409', async () => {
