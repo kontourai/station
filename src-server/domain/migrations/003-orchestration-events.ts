@@ -213,6 +213,15 @@ CREATE TABLE IF NOT EXISTS orchestration_message_search_backfill_v3 (
   updated_at TEXT NOT NULL
 );
 
+-- What an agent wrote before its closing text, for answers indexed without it.
+-- The target is fixed once: later answers are indexed whole as they end.
+CREATE TABLE IF NOT EXISTS orchestration_message_search_reply_backfill (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  last_global_sequence INTEGER NOT NULL,
+  target_global_sequence INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS orchestration_message_search_acp_backfill (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   last_global_sequence INTEGER NOT NULL,

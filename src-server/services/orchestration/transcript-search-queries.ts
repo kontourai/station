@@ -7,6 +7,7 @@ interface TranscriptQueryDatabase {
   prepare(sql: string): {
     get(...parameters: SQLInputValue[]): unknown;
     all(...parameters: SQLInputValue[]): unknown[];
+    iterate(...parameters: SQLInputValue[]): Iterable<unknown>;
   };
 }
 export class TranscriptReadLimitError extends Error {}
@@ -88,14 +89,14 @@ export function queryTranscriptMessages(
                     (SELECT cs.conversation_id FROM orchestration_conversation_sessions cs
                       WHERE cs.session_id = h.thread_id), h.thread_id))`;
   const overflow = bounded
-    ? `(${['s.thread_id', 's.event_id', 's.turn_id', 's.created_at', 'h.agent_slug', 'h.project_slug', 'p.provider', turnAnchor].map((name) => `coalesce(length(CAST(${name} AS BLOB)), 0) > 256`).join(' OR ')} OR length(CAST(s.role AS BLOB)) > 9 OR length(CAST(s.content AS BLOB)) > 131072)`
+    ? `(${['s.thread_id', 's.event_id', 's.turn_id', 's.created_at', 'h.agent_slug', 'h.project_slug', 'p.provider', turnAnchor].map((name) => `coalesce(length(CAST(${name} AS BLOB)), 0) > 256`).join(' OR ')} OR length(CAST(s.role AS BLOB)) > 9)`
     : '0';
   const threadIds =
     options.threadIds === undefined ? [] : [JSON.stringify(options.threadIds)];
   const rows = db
     .prepare(
       `SELECT ${column('s.thread_id')} AS thread_id, ${column('s.event_id')} AS event_id,
-                ${column('s.turn_id')} AS turn_id, ${column('s.role', 9)} AS role, ${column('s.content', 131072)} AS content,
+                ${column('s.turn_id')} AS turn_id, ${column('s.role', 9)} AS role, ${bounded ? `CASE WHEN length(CAST(s.content AS BLOB)) <= ${INDEXED_REPLY_MAX_BYTES} THEN s.content ELSE substr(s.content, 1, ${INDEXED_REPLY_MAX_BYTES / 4}) END` : 's.content'} AS content,
                 ${column('s.created_at')} AS created_at, ${column('h.agent_slug')} AS agent_slug,
                 ${column('h.project_slug')} AS project_slug, ${column('p.provider')} AS provider,
                 ${column(`COALESCE(${personName}, h.title)`, 1024)} AS title,
@@ -126,7 +127,8 @@ export function queryTranscriptMessages(
       options.projectId ?? null,
       ...threadIds,
       MESSAGE_SEARCH_RECENCY_SCORE_PER_DAY,
-      options.limit,
+      // Two entries can be one answer.
+      options.limit * 2,
     ) as Array<{
     oversized?: number;
     thread_id: string;
@@ -148,7 +150,13 @@ export function queryTranscriptMessages(
     throw new TranscriptReadLimitError(
       'Transcript candidate exceeds its allowance',
     );
-  return rows.map((row) => ({
+  // An older answer has two entries, its end and what came before it. The
+  // better one comes first.
+  const seen = new Set<string>();
+  const messages = rows.filter(
+    (row) => !seen.has(row.event_id) && seen.add(row.event_id),
+  );
+  return messages.slice(0, options.limit).map((row) => ({
     threadId: row.thread_id,
     eventId: row.event_id,
     ...(row.turn_id ? { turnId: row.turn_id } : {}),
@@ -300,6 +308,64 @@ export function querySessionOwner(
 }
 
 /** ACP completions can carry their reply only in preceding text deltas. */
+/** Indexed text of one answer: what the search's reader takes in one row. */
+export const INDEXED_REPLY_MAX_BYTES = 131_072;
+
+/**
+ * Everything the agent wrote in a turn, in order, whatever the engine: also
+ * what came before it used a tool. `outputText` is the engine's closing text,
+ * for some engines only the last piece of it. `cut`: there is more than the
+ * bound.
+ */
+export function wholeReply(
+  db: TranscriptQueryDatabase,
+  turn: { threadId: string; turnId: string },
+  outputText: string | undefined,
+): { text: string; cut: boolean } {
+  const pieces = db
+    .prepare(
+      `SELECT json_extract(payload, '$.itemId') AS item, json_extract(payload, '$.delta') AS delta
+         FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+        WHERE thread_id = ? AND turn_id = ? AND method = 'content.text-delta'
+          AND json_valid(payload) AND json_type(payload, '$.delta') = 'text'
+        ORDER BY sequence ASC`,
+    )
+    .iterate(turn.threadId, turn.turnId) as Iterable<{
+    item: unknown;
+    delta: string;
+  }>;
+  let text = '';
+  let bytes = 0;
+  let item: unknown;
+  for (const piece of pieces) {
+    // A new piece of text is a paragraph of its own.
+    const next =
+      text && piece.item !== item ? `\n\n${piece.delta}` : piece.delta;
+    item = piece.item;
+    bytes += Buffer.byteLength(next);
+    if (bytes > INDEXED_REPLY_MAX_BYTES) return { text, cut: true };
+    text += next;
+  }
+  if (outputText?.trim() && !text.includes(outputText.trim())) {
+    const all = text ? `${text}\n\n${outputText}` : outputText;
+    if (Buffer.byteLength(all) > INDEXED_REPLY_MAX_BYTES)
+      return { text, cut: true };
+    text = all;
+  }
+  return { text, cut: false };
+}
+
+/** Whether answers from before the search knew them whole are still added. */
+export function olderRepliesPending(db: TranscriptQueryDatabase): boolean {
+  const row = db
+    .prepare(
+      `SELECT last_global_sequence < target_global_sequence AS pending
+         FROM orchestration_message_search_reply_backfill WHERE id = 1`,
+    )
+    .get() as { pending: number } | undefined;
+  return row?.pending === 1;
+}
+
 export const ACP_TRANSCRIPT_REPLY_SQL = `CASE WHEN e.provider = 'acp' THEN (
   SELECT CASE WHEN sum(length(CAST(delta AS BLOB))) <= 131072
               THEN group_concat(delta, '' ORDER BY sequence) END
@@ -368,7 +434,7 @@ export function queryTranscriptMessagePage(
   const bounded = (value: string, max: number) =>
     `CASE WHEN length(CAST(${value} AS BLOB)) <= ${max} THEN ${value} END`;
   const row = db
-    .prepare(`SELECT e.method,
+    .prepare(`SELECT e.method, ${bounded('e.turn_id', 256)} AS turn_id,
     ${spilledRef} AS spilled_ref,
     CASE WHEN (${spilledRef}) IS NULL THEN ${bounded(content, 131072)} END AS content,
     length(${content}) AS content_chars,
@@ -392,6 +458,7 @@ export function queryTranscriptMessagePage(
     ) as
     | {
         method: string;
+        turn_id: string | null;
         spilled_ref: string | null;
         content: string | null;
         content_chars: number | null;
@@ -402,6 +469,22 @@ export function queryTranscriptMessagePage(
       }
     | undefined;
   if (!row) return null;
+  if (row.method === 'turn.completed' && row.turn_id && !row.spilled_ref) {
+    // The same text the search looked through, if it fits.
+    const { text, cut } = wholeReply(
+      db,
+      { threadId: options.threadId, turnId: row.turn_id },
+      row.content ?? undefined,
+    );
+    if (text && !cut) {
+      const characters = Array.from(text);
+      row.content = text;
+      row.content_chars = characters.length;
+      row.page = characters
+        .slice(offset, offset + TRANSCRIPT_PAGE_CHARS)
+        .join('');
+    }
+  }
   if (
     row.oversized ||
     typeof row.page !== 'string' ||
