@@ -1015,30 +1015,10 @@ export class AttentionProjectionService {
     // the SESSION, not a claim about an outstanding request, and the old
     // pass preserved it too (the resting-state guard existed for that case).
     //
-    // archive#1914 ADDS ONE MORE GATE, in the SAME shape as the
-    // `provider_absent` arm above (a condition inside this method's kind
-    // selection, not a second terminality pass): a session whose engine BINDING is
-    // `dead` (archive#1827/#1904 — the SDK/adapter gave a structured,
-    // terminal answer about this exact `--resume`d binding) has nothing left
-    // to act on either, for the same reason `provider_absent` sessions do
-    // not project `needs_input`/`review_pending` — no retry, no config
-    // change, no answer reaches it, only a fresh session. This is NOT the
-    // same fact `answerable` already carries: `answerable` is about whether
-    // an OPEN REQUEST can still be answered, and `session-failed` sessions
-    // by definition carry no open request for this method to have reached
-    // this arm at all. `status: 'dead'` is a distinct, session-level fact —
-    // see `ProviderSession.status`'s doc for why it must stay distinct from
-    // `status: 'error'` (a `dead` binding must never be conflated with a
-    // recoverable one). A dead-binding failure is still visible everywhere
-    // else the session itself is rendered; only the actionable attention
-    // item stops being projected for it.
-    //
-    // A session-failed item that is NOT hopeless (binding still `error`, or
-    // simply `idle`/`closed` short of dead) but that the user has already
-    // SEEN and cannot usefully act on further is the other half of the
-    // archive#1914 fix, and it is deliberately NOT a suppression: see
-    // acknowledgement decoration above, which drops an ACKNOWLEDGED item out
-    // of `pendingCount` without ever un-projecting it here.
+    // A `dead` binding (the engine no longer knows its own session) is listed
+    // like any other failure: the chat list calls it failed, and the person
+    // can go on, because the next message opens a new engine session with the
+    // transcript (`conversation-lineage.ts`).
     //
     // NOT EXACTLY THE OLD PASS'S POPULATION, and the difference is stated
     // rather than glossed (delta review, M2). The boot pass short-circuited
@@ -1054,9 +1034,8 @@ export class AttentionProjectionService {
     // whether the prompt came from a request event or a state change. It is
     // pinned by its own test rather than left to inference.
     //
-    // THE ORIGINAL DELIBERATE `answerable`-KEYED SUPPRESSION IN THE SYSTEM,
-    // now joined by the archive#1914 `status !== 'dead'` gate below — both
-    // on the same principle: every other
+    // THE ORIGINAL DELIBERATE `answerable`-KEYED SUPPRESSION IN THE SYSTEM:
+    // every other
     // consumer annotates; the bell badge is a count of ACTIONABLE items, and
     // it subtracts INTO the notification popover (which renders
     // notifications minus attention-projected), where the row is annotated
@@ -1074,7 +1053,7 @@ export class AttentionProjectionService {
     // count; no `closed` short-circuit here, so the bell counted sessions
     // every client surface filed under Recently finished). What stays local
     // is exactly what the two consumers deliberately do differently — the
-    // `answerable` suppression above, the `dead` gate, and the
+    // `answerable` suppression above and the
     // request-outranks-failure exception below — each pinned by its own
     // test.
     const disposition = sessionAttentionDisposition(session);
@@ -1091,11 +1070,8 @@ export class AttentionProjectionService {
       // outstanding, and the item says what to DO where the client's label
       // says what HAPPENED (its fold reads the same shape 'Failed'; both are
       // documented in the shared fold's docblock).
-      if (!(answerable && session.pendingReview)) {
-        return session.status !== 'dead'
-          ? buildSessionFailedItem(session)
-          : null;
-      }
+      if (!(answerable && session.pendingReview))
+        return buildSessionFailedItem(session);
       via = 'review_pending';
     } else {
       if (!answerable) return null;

@@ -4,7 +4,10 @@ import {
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
+import {
+  ENGINE_SESSION_BINDING_DEAD_CODE,
+  ENGINE_SIGN_IN_REQUIRED_CODE,
+} from '@kontourai/station-contracts/provider';
 import type {
   ApprovalAttentionItem,
   AttentionItem,
@@ -257,6 +260,12 @@ export function explainSessionFailure(
       signInEngine: item.engine,
     };
   }
+  if (item.code === ENGINE_SESSION_BINDING_DEAD_CODE)
+    return {
+      cause:
+        'The engine lost its session for this chat. Send your message again to go on.',
+      details: item.body,
+    };
   const provider = describeProviderDefaultFailure(item.body ?? '', item.code);
   if (!provider) {
     if (

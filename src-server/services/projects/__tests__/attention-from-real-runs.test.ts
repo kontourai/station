@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
+import { ENGINE_SESSION_BINDING_DEAD_CODE } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -40,7 +41,10 @@ const started: CanonicalRuntimeEvent = {
 };
 
 /** The adapter's own events for what Claude Code reports at the end of a turn. */
-function runEndedWith(result: Record<string, unknown>) {
+function runEndedWith(
+  result: Record<string, unknown>,
+  attemptedResumeCursor?: string,
+) {
   const record: ClaudeMessageState = {
     session: {
       provider: 'claude',
@@ -50,6 +54,7 @@ function runEndedWith(result: Record<string, unknown>) {
       updatedAt: AT,
     },
     lastSessionState: 'running',
+    ...(attemptedResumeCursor ? { attemptedResumeCursor } : {}),
   };
   recordClaudeTurnDispatched(record, 'turn-1');
   const events: CanonicalRuntimeEvent[] = [started];
@@ -146,6 +151,34 @@ describe('the Inbox hears of a run that needs the person', () => {
           body: reason,
           source: { threadId: THREAD },
           openHref: expect.stringContaining(THREAD),
+        }),
+      ]);
+      expect(needsYouCount).toBe(1);
+    } finally {
+      store.close();
+    }
+  });
+
+  test('one whose engine no longer knows the chat is one entry too, with the code its way forward needs', async () => {
+    const lost = '33333333-3333-4333-8333-333333333333';
+    const { events, status } = runEndedWith(
+      {
+        subtype: 'error_during_execution',
+        is_error: true,
+        errors: [`No conversation found with session ID: ${lost}`],
+      },
+      lost,
+    );
+    expect(status).toBe('dead');
+    const store = openStore();
+    try {
+      for (const event of events) store.appendEvent(event);
+      const { items, needsYouCount } = await feedOf(store, status);
+      expect(items).toEqual([
+        expect.objectContaining({
+          kind: 'session-failed',
+          title: 'Compare the price tables',
+          code: ENGINE_SESSION_BINDING_DEAD_CODE,
         }),
       ]);
       expect(needsYouCount).toBe(1);

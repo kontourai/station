@@ -2463,8 +2463,8 @@ describe('AttentionProjectionService', () => {
   });
 
   describe('station#1914: session-failed items are clearable', () => {
-    describe('terminality suppression — a dead engine binding is hopeless', () => {
-      test('a session whose engine binding is dead contributes nothing actionable', async () => {
+    describe('a lost engine session is a failure like any other', () => {
+      test('a session whose engine binding is dead is listed and counted, as the chat list does', async () => {
         const service = makeService({
           sessions: [
             baseSession({
@@ -2478,8 +2478,13 @@ describe('AttentionProjectionService', () => {
 
         const result = await service.list();
 
-        expect(result.pendingCount).toBe(0);
-        expect(result.items).toEqual([]);
+        expect(result.needsYouCount).toBe(1);
+        expect(result.items).toEqual([
+          expect.objectContaining({
+            kind: 'session-failed',
+            body: 'No conversation found with session ID: abc',
+          }),
+        ]);
       });
 
       // archive#1827/#1904: `error` stays retryable and must keep surfacing —
