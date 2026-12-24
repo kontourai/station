@@ -1,24 +1,50 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import type { ProjectBinding } from '@kontourai/station-contracts/project-identity';
 import { listProjectSlugs } from '../../domain/file-storage-helpers.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { isCanonicalPathWithin } from '../../utils/path-containment.js';
 import { expandTilde } from '../../utils/paths.js';
+import { sharedAttachedPathProbe } from '../orchestration/attached-session-path-probe.js';
+import type { RepositoryLookup } from '../orchestration/attached-session-repository.js';
 import { ProjectBindingsStore } from './project-binding-store.js';
 import { PROJECT_FOLDER_ENTRIES } from './project-deletion-preview.js';
 
-export function hasCheckout(
+/** The question before Delete doesn't wait longer than this for a slow drive. */
+const REPOSITORY_LIMIT_MS = 2_000;
+
+/**
+ * What the Project works in and Delete leaves alone. A folder whose repository
+ * can't be read in time is a folder: that is true either way.
+ */
+export async function projectCheckout(
   homeDir: string,
   project: Pick<ProjectConfig, 'id' | 'workingDirectory'>,
-): boolean {
-  return (
-    // Only whether there is one.
-    Boolean(project.workingDirectory) ||
-    new ProjectBindingsStore(homeDir)
+  // In the helper process: a folder on a drive that no longer answers would
+  // block Station itself.
+  locate: RepositoryLookup = (path) =>
+    sharedAttachedPathProbe().repository(path),
+  limitMs = REPOSITORY_LIMIT_MS,
+): Promise<'repository' | 'folder' | false> {
+  const folder = project.workingDirectory;
+  let bound: ProjectBinding[] = [];
+  try {
+    bound = new ProjectBindingsStore(homeDir)
       .read()
-      .bindings.some(({ projectId }) => projectId === project.id)
-  );
+      .bindings.filter(({ projectId }) => projectId === project.id);
+  } catch (error) {
+    if (!folder) throw error;
+  }
+  if (bound.some(({ kind }) => kind === 'git-checkout')) return 'repository';
+  if (!folder) return bound.length > 0 ? 'folder' : false;
+  const located = await withinDeadline(
+    locate(folder),
+    limitMs,
+    () => undefined,
+  ).catch(() => undefined);
+  return located ? 'repository' : 'folder';
 }
 
 /**

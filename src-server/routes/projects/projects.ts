@@ -136,7 +136,7 @@ import { readProjectDeletion } from '../../services/projects/project-deletion-pr
 import { hasWorkRecords } from '../../services/projects/project-deletion-stores.js';
 import {
   guestsInProjectFolder,
-  hasCheckout,
+  projectCheckout,
 } from '../../services/projects/project-folder-guests.js';
 import {
   discoverProjectIconCandidates,
@@ -1859,7 +1859,7 @@ export function createProjectRoutes(
           deps.hasProjectTerminalHistory &&
           (() => deps.hasProjectTerminalHistory!(project)),
         workRecords: () => hasWorkRecords(projectHomeDir, project),
-        checkout: () => hasCheckout(projectHomeDir, project),
+        checkout: () => projectCheckout(projectHomeDir, project),
         guests: () => guests(project),
         tasks: bound(deps.countProjectTasks, project),
         sessions: bound(deps.countProjectSessions, slug),

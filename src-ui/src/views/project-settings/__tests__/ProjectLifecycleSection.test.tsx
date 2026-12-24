@@ -169,7 +169,7 @@ describe('ProjectLifecycleSection', () => {
       'Project settingsSuch as tools, agent teams and invitations',
       '7 TasksFind them with Search. Only title and status can still be opened',
       '12 chats',
-      'Checkout, branches and pull requests',
+      'Repository, branches and pull requests',
       '4 running chats',
     ]);
     // A second, deliberate step before anything can go.

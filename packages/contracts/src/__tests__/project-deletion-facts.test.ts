@@ -77,7 +77,7 @@ test('the most precious goes first, and an unknown count stays an unknown count'
       label: 'Library “Pier library”',
       note: 'Disconnect it under Customize > Knowledge',
     },
-    { label: 'Checkout, branches and pull requests' },
+    { label: 'Repository, branches and pull requests' },
   ]);
   expect(facts.stops.map(({ count, label }) => [count, label])).toEqual([
     [1, 'running chat'],
@@ -179,12 +179,13 @@ test('names schedules that work in the Project without belonging to it', () => {
   ]);
 });
 
-test('names a checkout only when there is one', () => {
-  const stays = (checkout?: boolean) =>
+test('names a repository only when there is one', () => {
+  const stays = (checkout?: 'repository' | 'folder' | false) =>
     describeProjectDeletion({ ...empty, keeps: { ...empty.keeps, checkout } })
       .stays;
-  const line = [{ label: 'Checkout, branches and pull requests' }];
-  expect(stays(true)).toEqual(line);
+  const line = [{ label: 'Repository, branches and pull requests' }];
+  expect(stays('repository')).toEqual(line);
+  expect(stays('folder')).toEqual([{ label: 'The folder and its files' }]);
   expect(stays(false)).toEqual([]);
   expect(stays()).toEqual(line);
 });

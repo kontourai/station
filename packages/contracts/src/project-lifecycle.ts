@@ -174,8 +174,8 @@ export interface ProjectDeletionPreview {
     readonly schedules?: ProjectDeletionCount;
     /** Agents that belong to the Project. */
     readonly agents?: ProjectDeletionCount;
-    /** Whether the Project has a checkout. */
-    readonly checkout?: boolean | null;
+    /** What the Project works in, `false` when it has no folder. */
+    readonly checkout?: 'repository' | 'folder' | false | null;
     /** Names of the Project's knowledge libraries. Their files stay. */
     readonly knowledgeLibraries?: readonly string[] | null;
   };
@@ -318,7 +318,14 @@ export function describeProjectDeletion(
       // Unless Station knows that there is none.
       ...(keeps.checkout === false
         ? []
-        : [{ label: 'Checkout, branches and pull requests' }]),
+        : [
+            {
+              label:
+                keeps.checkout === 'folder'
+                  ? 'The folder and its files'
+                  : 'Repository, branches and pull requests',
+            },
+          ]),
     ],
     stops: [
       ...line(stops.runningSessions, 'running chat'),

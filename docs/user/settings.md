@@ -380,8 +380,9 @@ always offered:
     and the messages in the Project's channels, also those other people wrote.
     With its settings go tool choices, agent teams, S3 connections, sign-ins made
     for this Project only, its Discord access and open invitations.
-  - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, the checkout,
-    pushed branches and pull requests. They're work and settings you may still
+  - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, and the
+    repository with its branches and pull requests. If the Project works in a folder without a repository, the
+    folder and its files stay. They're work and settings you may still
     need. Find the Tasks with Search; they stay linked to their pull requests.
     Their files, plan, screenshots and recordings stay stored, but the app
     shows them only while the Project exists; without it, only title and status.
