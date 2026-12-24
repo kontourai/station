@@ -196,6 +196,12 @@ needs-you, and the run waits for you.
 The engines offered depend on your Station. A Station that does not advertise
 chat automations uses its own engine and saves the output to a file.
 
+A run that saves its output to a file has nobody to ask. If it needs a tool that
+only you can allow, it stops, and the run is **Failed**. The automation's page
+and your Inbox say what it wanted to do. Choose **Use its own chat** on the page:
+from the next run, the automation asks you there. Its schedule, past runs and
+output files stay.
+
 ## Project schedules
 
 A schedule can belong to a Project. It is a Feature Preview: turn on
