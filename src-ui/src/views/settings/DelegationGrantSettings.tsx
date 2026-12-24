@@ -77,7 +77,8 @@ export function DelegationGrantSettings() {
 /**
  * Delegation grants in Permissions. With none, one quiet line offers Add a
  * grant, which opens this section's add form; once a grant exists the full
- * section shows (2026-12-24).
+ * section shows (2026-12-24). Developer tools play no part. The line stays
+ * until Release 03's in-question access offer lands; then it can go.
  */
 function GrantControls({ authority }: { authority: GrantAuthority }) {
   const id = useId();
