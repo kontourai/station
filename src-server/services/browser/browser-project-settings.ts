@@ -70,6 +70,11 @@ export class BrowserProjectSettingsStore {
     return { ...next };
   }
 
+  /** Drop a deleted Project's settings. */
+  removeProject(projectId: string): void {
+    if (this.projects.delete(projectId)) this.persist();
+  }
+
   private load(): void {
     if (!existsSync(this.path)) return;
     try {

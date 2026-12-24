@@ -9,6 +9,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import {
   BROWSER_PANE_TAB_LIMIT,
@@ -510,6 +511,12 @@ export interface BrowserSessionRegistryOptions {
   screenshotDeadlineMs?: number;
   screenshotMaxBytes?: number;
   experienceEnabled?: () => boolean;
+  /**
+   * Whether this Project still exists and is not being deleted. An agent
+   * keeps its Project id after the Project is gone, so without this it could
+   * open a browser there and leave a new profile behind.
+   */
+  projectExists?: (projectId: string) => boolean;
 }
 
 /** A navigation this soon after someone's input is theirs (a link click). */
@@ -548,6 +555,16 @@ export class BrowserSessionRegistry {
   private readonly generations = new Map<string, number>();
   private readonly hosts = new Map<string, HostEntry>();
   private readonly starting = new Map<string, Promise<HostEntry>>();
+  /**
+   * Browsers told to stop whose process has not been seen to end. Their
+   * profile's files are in use until then; one that failed to stop stays.
+   */
+  private readonly stopping = new Map<
+    BrowserHost,
+    { projectId: string; ended: Promise<void> }
+  >();
+  /** Projects whose profiles are being deleted: nothing may open in them. */
+  private readonly removing = new Set<string>();
   /** Attaches in flight per profile; an idle shutdown waits for them. */
   private readonly reservations = new Map<string, number>();
   private readonly changeListeners = new Set<
@@ -1439,9 +1456,81 @@ export class BrowserSessionRegistry {
     if (entry && target) {
       entry.targets.delete(record.browserSessionId);
       await entry.host.closeTarget(target.targetId).catch(() => {});
-      this.scheduleIdleShutdown(this.keyOf(record), entry);
+      this.scheduleIdleShutdown(this.profileOf(record), entry);
     }
     return structuredClone(record);
+  }
+
+  /**
+   * Delete everything the browser keeps for a Project: every person's
+   * cookies, logins and page storage, and the records of its sessions.
+   *
+   * Its open sessions are closed first and its browser processes must have
+   * ended before a file is touched. It rejects when a process or a file is
+   * left, and may be called again, also after a restart: the folder follows
+   * from the Project id, not from a record.
+   */
+  async removeProjectProfiles(projectId: string): Promise<void> {
+    if (!isValidBrowserProjectId(projectId))
+      throw new BrowserSessionError(
+        'invalid-project',
+        'The Project id is not valid.',
+      );
+    const inProject = <T extends { projectId: string }>(items: Iterable<T>) =>
+      [...items].filter((item) => item.projectId === projectId);
+    const ofProject = (key: string) => key.startsWith(`${projectId}\u001f`);
+    this.removing.add(projectId);
+    try {
+      await Promise.allSettled(
+        [...this.starting]
+          .filter(([key]) => ofProject(key))
+          .map(([, start]) => start),
+      );
+      for (const record of inProject(this.sessions.values())) {
+        if (record.state === 'closed') continue;
+        record.state = 'closed';
+        record.endReason = 'closed';
+        // Whoever is watching or driving it learns it here.
+        this.record(record, 'closed', SYSTEM);
+      }
+      for (const [key, entry] of [...this.hosts]) {
+        if (!ofProject(key)) continue;
+        this.hosts.delete(key);
+        entry.offExit();
+        if (entry.idleTimer) clearTimeout(entry.idleTimer);
+        void this.stopHost(projectId, entry.host).catch(() => {});
+      }
+      for (const [host, { projectId: owner, ended }] of [...this.stopping]) {
+        if (owner !== projectId) continue;
+        await ended.catch(() => this.stopHost(projectId, host));
+      }
+      await rm(
+        join(
+          this.options.stationHome,
+          'browser',
+          'profiles',
+          digest(projectId),
+        ),
+        { recursive: true, force: true, maxRetries: 5, retryDelay: 100 },
+      );
+      for (const record of inProject(this.sessions.values())) {
+        this.sessions.delete(record.browserSessionId);
+        this.lastInput.delete(record.browserSessionId);
+      }
+      for (const key of [...this.generations.keys()])
+        if (ofProject(key)) this.generations.delete(key);
+      this.write();
+    } finally {
+      this.removing.delete(projectId);
+    }
+  }
+
+  private stopHost(projectId: string, host: BrowserHost): Promise<void> {
+    const ended = host.shutdown().then(() => {
+      this.stopping.delete(host);
+    });
+    this.stopping.set(host, { projectId, ended });
+    return ended;
   }
 
   /** Server stop: shut every browser down; live sessions become needs-reopen. */
@@ -1568,7 +1657,7 @@ export class BrowserSessionRegistry {
       if (left > 0) this.reservations.set(profile.key, left);
       else this.reservations.delete(profile.key);
       if (entry && this.hosts.get(profile.key) === entry)
-        this.scheduleIdleShutdown(profile.key, entry);
+        this.scheduleIdleShutdown(profile, entry);
     }
   }
 
@@ -1606,6 +1695,16 @@ export class BrowserSessionRegistry {
   }
 
   private ensureHost(profile: BrowserProfile): Promise<HostEntry> {
+    if (
+      this.removing.has(profile.projectId) ||
+      this.options.projectExists?.(profile.projectId) === false
+    )
+      return Promise.reject(
+        new BrowserSessionError(
+          'invalid-project',
+          'This Project was deleted, or is being deleted.',
+        ),
+      );
     const existing = this.hosts.get(profile.key);
     if (existing) return Promise.resolve(existing);
     const pending = this.starting.get(profile.key);
@@ -1669,7 +1768,7 @@ export class BrowserSessionRegistry {
             this.record(record, 'closed', SYSTEM);
           }
         }
-        this.scheduleIdleShutdown(profile.key, entry);
+        this.scheduleIdleShutdown(profile, entry);
       });
       const offPopup = host.onPopup?.((openerTargetId, target, url) => {
         const openerId = [...entry.targets].find(
@@ -1758,7 +1857,10 @@ export class BrowserSessionRegistry {
     for (const record of changed) this.notify(record);
   }
 
-  private scheduleIdleShutdown(key: string, entry: HostEntry): void {
+  private scheduleIdleShutdown(
+    { projectId, key }: Pick<BrowserProfile, 'projectId' | 'key'>,
+    entry: HostEntry,
+  ): void {
     const busy = () =>
       entry.targets.size > 0 || (this.reservations.get(key) ?? 0) > 0;
     if (busy() || entry.idleTimer) return;
@@ -1767,7 +1869,7 @@ export class BrowserSessionRegistry {
       if (this.hosts.get(key) !== entry || busy()) return;
       this.hosts.delete(key);
       entry.offExit();
-      void entry.host.shutdown().catch(() => {});
+      void this.stopHost(projectId, entry.host).catch(() => {});
     }, this.options.idleShutdownMs ?? DEFAULT_BROWSER_IDLE_SHUTDOWN_MS);
     entry.idleTimer.unref?.();
   }
@@ -2023,6 +2125,15 @@ export class BrowserSessionRegistry {
   }
 
   private persist(): void {
+    try {
+      this.write();
+    } catch {
+      // Persistence is advisory for restart display; the in-memory registry
+      // stays authoritative for this process.
+    }
+  }
+
+  private write(): void {
     if (this.persistTimer) {
       clearTimeout(this.persistTimer);
       this.persistTimer = undefined;
@@ -2035,16 +2146,11 @@ export class BrowserSessionRegistry {
       generations: Object.fromEntries(this.generations),
       sessions: sessions.map(({ favicon: _favicon, ...record }) => record),
     };
-    try {
-      mkdirSync(join(this.options.stationHome, 'browser'), {
-        recursive: true,
-        mode: 0o700,
-      });
-      writeJsonDurably(this.storePath, store);
-    } catch {
-      // Persistence is advisory for restart display; the in-memory registry
-      // stays authoritative for this process.
-    }
+    mkdirSync(join(this.options.stationHome, 'browser'), {
+      recursive: true,
+      mode: 0o700,
+    });
+    writeJsonDurably(this.storePath, store);
   }
 }
 

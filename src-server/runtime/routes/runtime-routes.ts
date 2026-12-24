@@ -11618,6 +11618,10 @@ export function configureRuntimeRoutes(
     browserService = createBrowserService({
       stationHome: context.configLoader.getProjectHomeDir(),
       experienceEnabled: browserExperienceEnabled,
+      projectExists: (projectId) =>
+        context.projectService
+          .listProjects()
+          .some((project) => project.id === projectId),
       serverPort: context.port,
       consentPort: configuredConsentPort(),
       configuredOrigins: allowedOrigins,

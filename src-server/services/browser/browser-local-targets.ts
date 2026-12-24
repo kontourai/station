@@ -151,6 +151,11 @@ export class LocalTargetStore {
     return structuredClone(target);
   }
 
+  /** Drop a deleted Project's targets. */
+  removeProject(projectId: string): void {
+    if (this.projects.delete(projectId)) this.persist();
+  }
+
   private load(): void {
     if (!existsSync(this.path)) return;
     try {
