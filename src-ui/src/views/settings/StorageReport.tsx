@@ -51,13 +51,12 @@ export function StorageReportPanel({ apiBase }: { apiBase: string }) {
               title="Storage report unavailable"
               description={userFacingErrorMessage(report.error)}
               action={
-                <button
-                  type="button"
-                  className="settings__secondary-btn"
+                <Button
+                  variant="secondary"
                   onClick={() => void report.refetch()}
                 >
                   Retry
-                </button>
+                </Button>
               }
             />
           )}

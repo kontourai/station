@@ -11,6 +11,7 @@ import {
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
+import { Button } from '../../components/Button';
 import { CloseGlyph } from '../../components/icons/Glyph';
 import { ModelSelector } from '../../components/ModelSelector';
 import { ProvenanceBadge } from '../../components/ProvenanceBadge';
@@ -410,9 +411,8 @@ export function AgentDefaultsSection({
                       title='JSON date/time options, e.g. {"timeZone":"UTC"}. Leave empty to use the Station host locale.'
                     />
                   )}
-                  <button
-                    type="button"
-                    className="settings__var-remove"
+                  <Button
+                    variant="ghost"
                     aria-label={`Remove template variable ${index + 1}: ${variable.key || 'unnamed'}`}
                     onClick={() => {
                       const updated = (config.templateVariables || []).filter(
@@ -422,12 +422,11 @@ export function AgentDefaultsSection({
                     }}
                   >
                     <CloseGlyph />
-                  </button>
+                  </Button>
                 </div>
               ))}
-              <button
-                type="button"
-                className="settings__var-add"
+              <Button
+                variant="secondary"
                 onClick={() =>
                   onChange({
                     ...config,
@@ -439,7 +438,7 @@ export function AgentDefaultsSection({
                 }
               >
                 + Add Variable
-              </button>
+              </Button>
               {validationErrors.templateVars && (
                 <span className="settings__field-error">
                   {validationErrors.templateVars}

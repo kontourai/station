@@ -3,6 +3,7 @@ import {
   useCoreUpdateStatusQuery,
 } from '@kontourai/station-sdk';
 import { useId, useRef, useState } from 'react';
+import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { SkeletonBlock } from '../../components/state';
 import {
@@ -178,9 +179,8 @@ function SourceInstallationFacts({
         </div>
       )}
       {canRebuild && (
-        <button
-          type="button"
-          className="settings__update-btn settings__update-btn--apply"
+        <Button
+          variant="primary"
           onClick={() => {
             applyScopeRef.current = scopeRef.current;
             rebuildMutation.mutate();
@@ -190,7 +190,7 @@ function SourceInstallationFacts({
           {rebuildMutation.isPending
             ? 'Rebuilding…'
             : 'Rebuild and reinstall desktop app from source…'}
-        </button>
+        </Button>
       )}
       {rebuildStarted && !rebuildMutation.isPending && (
         <div className="settings__update-msg" role="status">
