@@ -1097,9 +1097,15 @@ taking any reset or handoff reserved for it along, and the chat then continues
 through the ordinary `continue-from-history` reset: a new Session, never the
 engine's saved conversation. `OrchestrationService.startChatAgain` first stops
 the old engine if its adapter still has it, and drops whatever it reports later.
+Start again works only for a chat Station has a record of. One whose first start
+failed has none, and its message begins another chat instead.
 An unstarted reset opens as the chat did, also when its start failed. One left
 `indeterminate` takes no send, so it opens only while Start again can move past
 it.
+
+A plain continuation's reserved Session has no marker. The transcript reads
+through its predecessor only while that Session has recorded no start,
+configuration or turn. One that did needs its own authorization.
 
 The context-delivery refusals above carry the closed
 `conversation-context-unavailable` code. Deliberate empty context and the

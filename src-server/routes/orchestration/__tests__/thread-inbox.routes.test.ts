@@ -2774,6 +2774,24 @@ describe('Start again: a chat whose failed engine start may have left something 
     expect(sent(world, 'one')).toHaveLength(1);
   });
 
+  test('nobody else can start again a chat that never began, or stop its engine', async () => {
+    const world = open();
+    world.adapter.keepsFailedStart = true;
+    await fails(world, 'one');
+    world.adapter.keepsFailedStart = false;
+    const failed = world.adapter.starts.at(-1)!.threadId;
+    const stops = world.adapter.stopped.length;
+    await world.as('somebody-else', () =>
+      blocked(world, 'theirs', { startAgain: true }),
+    );
+    expect(world.adapter.stopped).toHaveLength(stops);
+    expect(await world.adapter.hasSession(failed)).toBe(true);
+    // The person whose start failed goes on in another chat, with their text.
+    await works(world, 'one', { conversationId: 'conversation:another' });
+    expect(sent(world, 'one')).toHaveLength(1);
+    expect(sent(world, 'theirs')).toHaveLength(0);
+  });
+
   test('an engine Station can still reach is stopped first', async () => {
     const world = open({ modelPerTurn: false });
     await works(world, 'one');

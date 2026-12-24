@@ -2099,9 +2099,9 @@ history, never from the engine's saved conversation. A reset or handoff the
 failed Session was reserved for is kept. The message is sent once however often
 the request is repeated, after any messages already waiting. A chat whose first
 start failed has nothing to continue: send its message under a new
-`conversationId`. `startAgain` does nothing to a chat that
-is not blocked, and is ignored unless a person's own credential sends it: an
-agent stays refused. A Station that predates it never answers
+`conversationId`. `startAgain` does nothing to a chat that is not blocked or
+that Station has no record of, and is ignored unless a person's own credential
+sends it: an agent stays refused. A Station that predates it never answers
 `session_start_held`.
 
 A transport failure after dispatch can also leave the outcome uncertain.

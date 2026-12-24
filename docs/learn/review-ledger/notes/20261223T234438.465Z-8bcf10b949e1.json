@@ -1,0 +1,13 @@
+{
+  "revision": "6c27021cab2e354d39a4ba8e789a19c429932f13",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Re-read the lineage and reset passages against readConversationEventWindow. Added that a plain continuation's reserved Session is read through its predecessor only while it recorded no start, configuration or turn; session-event-reads.test.ts covers each case.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Read its window-read and authorization passages. They describe byte limits and the per-Session read authority; the narrower rule for a reserved next Session changes neither.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/design/placement.md","note":"Searched the page for transcript, history and window claims. It describes where chats open and browser history entries, not how a reserved next Session is authorized; no claim changes.","inputs":["docs/design/placement.md","src-server/services/orchestration/session-event-reads.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Read how the page describes the shipped bundle. The bundle was regenerated for one added paragraph on the orchestration page; topics, tools and stable IDs are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

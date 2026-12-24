@@ -939,6 +939,16 @@ export class ConversationLineage {
     return undefined;
   }
 
+  /** Whether Station has a record of this chat, and so of whose it is. */
+  isRecorded(conversationId: string): boolean {
+    const store = this.deps.eventStore;
+    return (
+      store !== undefined &&
+      (store.conversationSessions(conversationId).length > 0 ||
+        store.readSessionByThread(conversationId) !== undefined)
+    );
+  }
+
   /**
    * The Session whose failed start blocks this conversation's next send, or
    * undefined: nothing is held, a start is still under way, or the caller may
@@ -954,10 +964,7 @@ export class ConversationLineage {
     const tail = this.currentConversationSessionId(conversationId);
     const start = store.sessionTurnBoundaryAuthority().heldSessionStart?.(tail);
     if (start?.kind !== 'available' || !start.held) return undefined;
-    const recorded =
-      store.conversationSessions(conversationId).length > 0 ||
-      store.readSessionByThread(conversationId);
-    return !recorded ||
+    return !this.isRecorded(conversationId) ||
       (await this.readCurrentConversationSession(conversationId, authority))
       ? tail
       : undefined;
