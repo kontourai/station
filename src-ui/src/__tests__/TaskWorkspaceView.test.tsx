@@ -1707,6 +1707,25 @@ describe('TaskWorkspaceView', () => {
     expect(status('In progress')).toBeTruthy();
   });
 
+  test.each([
+    ['starting', 'In progress · An agent is starting'],
+    ['refused', 'In progress'],
+    ['indeterminate', 'In progress'],
+    ['dispatched', 'In progress'],
+  ] as const)('a request that is %s reads "%s"', (state, words) => {
+    queryResult.data = graph({ sessionId: undefined, agentId: undefined });
+    roomRequests = {
+      kind: 'available',
+      records: [{ state, agentId: 'gone', sessionId: 'asked' } as never],
+    };
+    render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+    expect(
+      screen.getByRole('button', {
+        name: `Status: ${words}. Change status`,
+      }),
+    ).toBeTruthy();
+  });
+
   test('an unassigned To do Task starts one request for the explicitly chosen agent in the same Project and Task', async () => {
     queryResult.data = graph({
       status: 'todo',
