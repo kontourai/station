@@ -4737,12 +4737,27 @@ out, is the
 
 ### Station safety configuration
 
-A verified Station Owner acting in person can use `PUT /config/app` to
-change `defaultApprovalMode`, `approvalGuardian`,
-`defaultWorkspaceIsolation`, `noProjectChatFolder`, `confinedNetwork`,
-`registryTrust`, `mcpUiHost`, `promptSuggestions`, `chatHostImages`,
-`chatServerLogApproval` or `pinnedLocalHost`. A Member's request to change one of these
-fields returns 403 `command-not-granted` with `persisted: false`. A patch
+Only a verified Station Owner acting in person can use `PUT /config/app` to
+change these fields (`STATION_SAFETY_KEYS` in
+[the config routes](../../src-server/routes/system/config.ts)):
+
+- approvals and confinement: `defaultApprovalMode`, `approvalGuardian`,
+  `defaultWorkspaceIsolation`, `noProjectChatFolder`, `confinedNetwork`,
+  `registryTrust`, `mcpUiHost`;
+- what agents may read or be offered: `chatHostImages`, `promptSuggestions`,
+  `chatServerLogApproval`, `stationDefaultTools`, `codexBoundTools`,
+  `pluginToolGateway`, `privateMemory`;
+- work Station starts or polls with nobody present: `continueUnattendedAfterRestart`,
+  `coordinatorChat`, `projectSchedules`, `githubAutomationObservations`,
+  `githubAutomationTasks`, `isolatedGitHubRepairs`, `durableStationAgent`,
+  `peerDelegationRecovery`, `fleetConsumerProbes`, `pullRequestAgentFeedback`,
+  `taskTrackerFollowUps`;
+- access and data: `pinnedLocalHost`, `dynamicRoutePublications`,
+  `localV1Gateway`, `memberPasskeys`, `desktopNearbyDiscovery`,
+  `conversationRetention`.
+
+Anyone else's request to change one of these fields, including an agent's or a
+Member's, returns 403 `command-not-granted` with `persisted: false`. A patch
 that repeats the currently stored value can save other fields it is
 authorized to change.
 
