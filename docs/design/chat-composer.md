@@ -994,7 +994,7 @@ Mark done is independent of an open tab: a desktop row reveals one ⋯ menu on
 hover or keyboard focus (Open chat, Mark done, the snooze list, Discard draft),
 and Mark done puts any conversation away without stopping work or deleting
 history. Undo reverses it; inbox search reveals work marked done with Reopen.
-A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. One action definition supplies the desktop shortcuts, Details sheet and
+A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. Starting or ending a selection moves no row: long titles keep the lines they had, and the selection bar takes New chat's room. Until the finger that held lifts, it can press nothing else, so it never selects a neighbour. One action definition supplies the desktop shortcuts, Details sheet and
 swipe tray, including availability, labels and pending state.
 With the Chat workspace Feature Preview enabled, phone Chats rows follow the finger on a left
 swipe and snap to reveal labelled actions. Only one row's tray stays open.
