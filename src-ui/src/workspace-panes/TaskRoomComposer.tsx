@@ -344,6 +344,66 @@ export function TaskRoomComposer({
       return false;
     }
   };
+  // The page was left before the answer to a request came. Station has a
+  // record of that request, so it is looked up instead of asking the person.
+  const [savedUnknown, setSavedUnknown] = useState(false);
+  const lookedUp = useRef({ requests, discardRecovery });
+  lookedUp.current = { requests, discardRecovery };
+  const saved =
+    recovery.owner === recoveryOwner && !recovery.error
+      ? recovery.saved
+      : undefined;
+  useEffect(() => {
+    setSavedUnknown(false);
+    const asked = saved?.unconfirmed;
+    if (!saved || !asked || !readable || !recoveryOwner) return;
+    let timer: number | undefined;
+    let ended = false;
+    const look = async (looks: number) => {
+      let result: Awaited<ReturnType<typeof requests.refetch>> | undefined;
+      try {
+        result = await lookedUp.current.requests.refetch();
+      } catch {
+        // Looked up again below.
+      }
+      if (ended) return;
+      const state =
+        result && !result.isError
+          ? result.data?.records.find(
+              (record) =>
+                record.operationId === asked.operationId &&
+                record.agentId === asked.agentId,
+            )?.state
+          : undefined;
+      if (state === 'dispatched' && lookedUp.current.discardRecovery()) return;
+      if (state === 'refused') {
+        setDraft(saved.draft);
+        setRecipient(
+          saved.draft.trim() && saved.draft.trim() !== asked.prompt
+            ? undefined
+            : saved.recipient,
+        );
+        setIncludeBrief(saved.includeBrief);
+        setReviewedBriefDigest(saved.reviewedBriefDigest);
+        setKeptFiles(asked.attachments);
+        setNotSent({ kind: 'refused', reason: 'not-started' });
+        setDraftOwner(owner);
+        setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
+        return;
+      }
+      // On its way or still starting for a moment; a question only after that.
+      if (looks > 0 && state !== 'starting') setSavedUnknown(true);
+      timer = window.setTimeout(
+        () => void look(looks + 1),
+        Math.min(500 * 2 ** looks, 10_000),
+      );
+    };
+    void look(0);
+    return () => {
+      ended = true;
+      window.clearTimeout(timer);
+    };
+  }, [saved, readable, recoveryOwner, owner]);
   const { DiscardModal } = useUnsavedGuard(
     !!draft ||
       !!recipient ||
@@ -969,25 +1029,19 @@ export function TaskRoomComposer({
     <div
       className={`task-room-composer${compact ? ' task-room-composer--compact' : ''}`}
     >
-      {recovery.saved && recovery.owner === recoveryOwner && (
+      {saved && (!saved.unconfirmed || savedUnknown) && (
         <section aria-label="Saved Task draft">
           <p>
-            {recovery.saved.unconfirmed
+            {saved.unconfirmed
               ? 'A saved agent request has an unknown outcome. Restore it to review or retry the exact same request. It may already be running.'
-              : recovery.saved.unconfirmedMessage
+              : saved.unconfirmedMessage
                 ? 'A saved message has an unknown outcome. Restore it to review or retry the exact same message.'
                 : 'A draft was saved in this tab. Restore it to review before sending.'}
           </p>
           <Button
             disabled={!writable || !readable || !scope?.isCurrent()}
             onClick={() => {
-              const saved = recovery.saved;
-              if (
-                !saved ||
-                recovery.owner !== recoveryOwner ||
-                !scope?.isCurrent()
-              )
-                return;
+              if (!scope?.isCurrent()) return;
               const target = saved.recipient
                 ? options.data?.targets.find(
                     (target) =>

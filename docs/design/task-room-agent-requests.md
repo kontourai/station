@@ -522,7 +522,10 @@ attempt failed. The exceptions are `folder-busy`, `own-copy`, `not-started`,
 with one of them, so the original never ran. The composer keeps the
 text and the files, also of a request restored after a reload, and the next
 send is a new request. A retry that finds the first try still `starting` changes
-nothing: the composer keeps both and asks again by itself until the state is known. Concurrent views compare their last saved snapshot before a
+nothing: the composer keeps both and asks again by itself until the state is known.
+A page that was left before the answer came looks the request up when it opens
+again: sent clears the saved copy, refused gives text and files back, and only
+a request Station does not know is put to the person. Concurrent views compare their last saved snapshot before a
 write or removal, so a stale composer cannot overwrite newer uncertain intent.
 Explicit Discard removes only the local copy, not work
 that may already be running. Cancel keeps the saved copy.
