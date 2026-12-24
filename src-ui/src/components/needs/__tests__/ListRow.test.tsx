@@ -1,6 +1,16 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../../../app-shell/chat-workspace-preview';
 import type { ContextMenuGestureHandlers } from '../../../hooks/useContextMenuGesture';
 import type { RowMenuItem } from '../../notifications/RowMenu';
 import { ListRow } from '../ListRow';
@@ -63,6 +73,25 @@ test('a swipe uncovers Snooze and Mark done, and each does what the menu does', 
   expect(snooze).toHaveBeenCalledOnce();
 });
 
+test('with the Chat workspace preview on, a row swipes as the chat rows do', () => {
+  device.gestures = false;
+  const list = (enabled: boolean) => (
+    <ChatWorkspacePreviewContext.Provider
+      value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled }}
+    >
+      <ul>{row('Group the settings page')}</ul>
+    </ChatWorkspacePreviewContext.Provider>
+  );
+  const { rerender } = render(list(false));
+  swipe(screen.getByRole('button', { name: 'Group the settings page' }), -80);
+  expect(screen.queryByRole('button', { name: 'Mark done' })).toBeNull();
+
+  rerender(list(true));
+  swipe(screen.getByRole('button', { name: 'Group the settings page' }), -80);
+  fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+  expect(done).toHaveBeenCalledOnce();
+});
+
 test('a short or upward movement uncovers nothing', () => {
   render(<ul>{row('Group the settings page')}</ul>);
   swipe(screen.getByRole('button', { name: 'Group the settings page' }), -20);
@@ -79,12 +108,14 @@ test.each([
   expect(container.querySelector('.swipe-row')).toBeNull();
 });
 
-test('the next row takes the keyboard when the one it was on leaves', () => {
+test('the next row takes the keyboard when the one it was on leaves', async () => {
   device.mobile = false;
   const { rerender } = render(<ul>{[row('first'), row('second')]}</ul>);
   screen.getByRole('button', { name: 'first' }).focus();
   rerender(<ul>{[row('second')]}</ul>);
-  expect(document.activeElement).toBe(
-    screen.getByRole('button', { name: 'second' }),
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'second' }),
+    ),
   );
 });

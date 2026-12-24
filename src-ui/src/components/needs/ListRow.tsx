@@ -1,7 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import type { ContextMenuGestureHandlers } from '../../hooks/useContextMenuGesture';
+import { useInboxSwipes } from '../../hooks/useInboxSwipes';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { keepFocusAfterRemoval } from '../../lib/focusAfterRemoval';
 import { SNOOZE_ACTION_LABEL } from '../inbox-row/snooze-presets';
@@ -39,7 +39,7 @@ export function ListRow({
   children: ReactNode;
 }) {
   const mobile = useIsMobile();
-  const gestures = useSheetGesturesPreview();
+  const gestures = useInboxSwipes();
   const canSnooze = menuItems.some(({ id }) => id.startsWith('snooze-'));
   const dismiss = menuItems.find(({ id }) => id === 'dismiss');
   const enabled = mobile && gestures && (canSnooze || dismiss !== undefined);
