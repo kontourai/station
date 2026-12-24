@@ -304,7 +304,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Telemetry tiers',
     help: 'Choose Off, Lite aggregates, or acknowledged Full events independently for each publisher.',
     description:
-      'Per-publisher consent. Absent choices default to Lite; DO_NOT_TRACK forces Off. Full requires the current disclosure. Lite sends only after the current publisher notice is shown.',
+      'Per-publisher consent. An absent choice shows Lite for Kontour and operator, but nothing is sent until a choice is confirmed, and daily reports cover only the days after it. DO_NOT_TRACK forces Off. Full also requires the current disclosure.',
     defaultValue: { kontour: 'lite', operator: 'lite' },
   }),
   defineSetting({

@@ -3,7 +3,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import { useDockSlotDevice } from '../../hooks/useIsMobile';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
-import { SearchGlyph } from '../icons/Glyph';
+import { glyph, MoreGlyph, SearchGlyph } from '../icons/Glyph';
 import { useChatRowDetailActions } from '../inbox-row/ChatRowDetails';
 import {
   ResponsiveDialogHeader,
@@ -16,6 +16,8 @@ import {
   INBOX_STATUSES,
   type InboxStatusFilter,
 } from './useInboxPanelController';
+
+const FilterGlyph = /* @__PURE__ */ glyph('M2 4h12M4.5 8h7M7 12h2');
 
 export function MobileInboxTools({
   scope,
@@ -118,13 +120,14 @@ export function MobileInboxTools({
             }
             onClick={(e) => openFilters(e.currentTarget)}
           >
-            <span className="mobile-inbox__filter-glyph" aria-hidden="true" />
+            <FilterGlyph />
           </Button>
         </>
       )}
       <ActionOverflowMenu
         label="Actions for Chats"
         triggerClassName="app-toolbar__icon-btn mobile-inbox__more"
+        triggerGlyph={<MoreGlyph />}
         actions={[
           {
             key: 'search',
