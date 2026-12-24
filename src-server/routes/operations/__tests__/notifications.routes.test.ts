@@ -1072,6 +1072,19 @@ describe('Notification Routes', () => {
         completionRevision: expect.any(Number),
       }),
     ]);
+    // While the scheduler can't be read, the notice stays, without a name.
+    const unread = createNotificationRoutes(svc, {
+      automationRunReader: async () => {
+        throw new Error('scheduler storage unavailable');
+      },
+    });
+    const listed = await unread.request('/?inbox=1', {
+      headers: { 'x-person': 'ada' },
+    });
+    expect(listed.status).toBe(200);
+    const [unnamed, ...others] = (await json(listed)).data as Notification[];
+    expect(others).toEqual([]);
+    expect(JSON.stringify(unnamed)).not.toContain('Opening hours');
     // One that waits for its owner's decision is under Needs you instead.
     await svc.schedule('scheduler', {
       category: 'job-failure',
