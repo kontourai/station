@@ -872,7 +872,8 @@ so they can include delivery delays.
 
 In **Tasks**, use **Board** or **List** to see To do, In progress, In review
 and Done. Open a shelf for Blocked, Backlog or Canceled. On a phone, swipe or
-choose a lane. **Needs you** filters either view to Tasks waiting on you.
+choose a lane. **Needs you** filters either view to Tasks waiting on you, and
+opens a shelf that holds one.
 The view refreshes when Task-bound sessions change and when you return to the
 window.
 

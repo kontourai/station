@@ -807,6 +807,7 @@ export function ProjectTasksSection({
               delivery={board.delivery}
               selectedLane={selectedLane}
               list={presentation === 'list'}
+              filtered={needsYou}
               projectBranch={gitStatus?.isRepo ? gitStatus.branch : undefined}
               pendingTaskIds={pendingTaskIds}
               startBlockedTaskIds={startBlockedTaskIds}

@@ -335,6 +335,49 @@ describe('ProjectTaskBoard', () => {
     expect(cardTitles('In progress')).toEqual(['Work approve']);
   });
 
+  test('on a phone the filter goes to a lane with a match, once', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const review = task('review', { status: 'review' });
+    const derivation = deriveTaskLane({
+      task: review,
+      session: undefined,
+      pullRequests: [],
+    });
+    const board = (filtered: boolean) => (
+      <ProjectTaskBoard
+        partition={partitionTaskBoard([derivation])}
+        derivations={new Map([[review.id, derivation]])}
+        presentations={new Map()}
+        tasks={new Map([[review.id, review]])}
+        settled
+        filtered={filtered}
+        onOpenTask={vi.fn()}
+        onAction={vi.fn()}
+      />
+    );
+    const pressed = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    try {
+      const { rerender } = render(board(false));
+      expect(pressed('To do · 0')).toBe('true');
+      rerender(board(true));
+      expect(pressed('In review · 1')).toBe('true');
+      // An empty lane can still be chosen while the filter is on.
+      fireEvent.click(screen.getByRole('button', { name: 'To do · 0' }));
+      rerender(board(true));
+      expect(pressed('To do · 0')).toBe('true');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('a phone selects the requested lane and exposes the lane picker counts', () => {
     vi.stubGlobal(
       'matchMedia',

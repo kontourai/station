@@ -639,6 +639,35 @@ describe('ProjectTasksSection', () => {
     expect(dispatchTask).not.toHaveBeenCalled();
   });
 
+  test.each(['board', 'list'] as const)(
+    'the Needs you filter leaves no matching Task folded away in the %s',
+    (presentation) => {
+      tasks[0] = { ...tasks[0], title: 'Stuck Task', status: 'blocked' };
+      const section = (search: string) => (
+        <ProjectTasksSection
+          slug="project-alpha"
+          presentation={presentation}
+          search={search}
+          onFilterChange={vi.fn()}
+        />
+      );
+      const { rerender } = render(section(''));
+      const stuck = () => screen.queryByRole('link', { name: /Stuck Task/ });
+      const shelf = (name: RegExp) => screen.getByRole('button', { name });
+      expect(stuck()).toBeNull();
+      rerender(section('?filter=needs-you'));
+      expect(stuck()).toBeTruthy();
+      expect(shelf(/^Backlog/).getAttribute('aria-expanded')).toBe('false');
+      // A person can still fold it, and without the filter it is folded again.
+      fireEvent.click(shelf(/^Blocked/));
+      expect(stuck()).toBeNull();
+      rerender(section(''));
+      expect(stuck()).toBeNull();
+      rerender(section('?filter=needs-you'));
+      expect(stuck()).toBeTruthy();
+    },
+  );
+
   test('a list row wears the same derived word as its board card', () => {
     tasks[0] = { ...tasks[0], status: 'todo', sessionId: 'run-1' };
     sessions = [
