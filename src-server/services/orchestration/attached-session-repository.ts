@@ -31,8 +31,9 @@ export interface RepositoryLocation {
  * "in no repository" from "not known": it is true only when the folder is
  * there, every `.git` entry on the way up could be looked for, and the one
  * found is a checkout this lookup understands. A removed folder, one that did
- * not answer, and a `.git` that is unreadable or of another shape (a
- * submodule's) are not certain, whatever `location` says.
+ * not answer, a `.git` folder git itself would pass over, and a `.git` that is
+ * unreadable or of another shape (a submodule's) are not certain, whatever
+ * `location` says.
  */
 export interface RepositoryAnswer {
   location?: RepositoryLocation;
@@ -105,6 +106,7 @@ export async function readRepository(path: string): Promise<RepositoryAnswer> {
     if (stats) {
       const located = await genuineCheckout(folder, dotGit, stats);
       if (!located) return { certain: false };
+      if (stats.isDirectory() && !isGitDirectory(dotGit)) certain = false;
       return {
         location: {
           commonDir: located.commonDir,
@@ -118,6 +120,21 @@ export async function readRepository(path: string): Promise<RepositoryAnswer> {
     folder = parent;
   }
   return { certain: false };
+}
+
+/**
+ * Whether git takes this folder for a repository's own directory. An empty or
+ * damaged `.git` folder it passes over and looks further up, so the checkout
+ * may be another repository's.
+ */
+function isGitDirectory(dotGit: string): boolean {
+  return ['HEAD', 'objects', 'refs'].every((entry) => {
+    try {
+      return !!lstatSync(join(dotGit, entry));
+    } catch {
+      return false;
+    }
+  });
 }
 
 /**

@@ -823,6 +823,45 @@ describe('a session no project claims is followed under No project (#3386)', () 
       },
     );
 
+    test.each([
+      ['the same folder', 'main'],
+      ['a folder of its own', 'bound'],
+    ])(
+      'a Project resolved to %s is no change, however long a poll takes',
+      async (_name, where) => {
+        const kept = keepsOut('quiet', repository(join(dir, 'quiet')));
+        const stored =
+          where === 'main' ? kept : { ...kept, workingDirectory: undefined };
+        const chats = ['one', 'two'].map((name) => ({
+          ...session,
+          sessionId: name,
+          threadId: `external:claude:${name}`,
+        }));
+        const from = source();
+        vi.mocked(from.discover).mockResolvedValue({
+          outcome: 'ok',
+          sessions: chats,
+        } as never);
+        vi.mocked(from.read).mockImplementation(async (chat) => {
+          if (chat.threadId.endsWith(':one'))
+            await new Promise((resolve) => setTimeout(resolve, 1_100));
+          return { outcome: 'ok', events: [], cursor: 1 } as never;
+        });
+        await new AttachedSessionFollowService({
+          sources: [from],
+          eventStore: store,
+          eventBus: new EventBus(),
+          listProjects: () => [stored],
+          resolveProjectRoots: () =>
+            resolveAttachedProjectRoots([stored], () => kept.workingDirectory),
+          outsideProjectsEnabled: () => true,
+        }).pollNow();
+        expect(
+          vi.mocked(from.read).mock.calls.map(([chat]) => chat.threadId),
+        ).toEqual(['external:claude:one', 'external:claude:two']);
+      },
+    );
+
     test('it holds after a worktree the log names was removed', async () => {
       const main = repository(join(dir, 'station'));
       const lane = worktree(main, join(dir, 'lanes', 'one'), 'one');

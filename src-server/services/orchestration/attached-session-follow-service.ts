@@ -55,6 +55,7 @@ import { PollSessionSnapshot } from './attached-session-poll-snapshot.js';
 import {
   createPollRepositories,
   isWithinRepositoryPath,
+  type PollRepositories,
   type RepositoryLookup,
 } from './attached-session-repository.js';
 import { ATTACHED_SOURCE_CLOCK_SKEW_MS } from './attached-source-activity.js';
@@ -168,6 +169,12 @@ export interface AttachedProjectRoot {
   id?: string;
   /** `ProjectConfig.copyEngineChats`: only `false` keeps this Project's chats out. */
   copyEngineChats?: boolean;
+  /**
+   * The folder as the Project stores it, on a root {@link
+   * resolveAttachedProjectRoots} made of a Project that keeps chats out:
+   * comparable with `listProjects()`, which the resolved folder is not.
+   */
+  storedWorkingDirectory?: string;
 }
 
 /**
@@ -265,7 +272,12 @@ export async function resolveAttachedProjectRoots(
       slug: project.slug,
       workingDirectory:
         (await resolvePath(project.slug)) ?? project.workingDirectory,
-      ...(project.copyEngineChats === false ? { copyEngineChats: false } : {}),
+      ...(project.copyEngineChats === false
+        ? {
+            copyEngineChats: false,
+            storedWorkingDirectory: project.workingDirectory,
+          }
+        : {}),
     }),
   );
 }
@@ -552,9 +564,10 @@ export class AttachedSessionFollowService {
   }
 
   private async preparePollProjects() {
-    // Taken before anything is awaited, so no change is missed.
-    const keptOut = { by: this.projectsKeepingOut(), at: performance.now() };
+    const startedAt = performance.now();
     const projectRoots = await this.projectRoots();
+    // From the very list this poll goes by, so no change since is missed.
+    const keptOut = { by: projectsKeepingOut(projectRoots), at: startedAt };
     const paths = (
       this.options.pathProbe ?? sharedAttachedPathProbe()
     ).forPoll();
@@ -583,22 +596,11 @@ export class AttachedSessionFollowService {
     };
   }
 
-  /** The Projects that keep chats out and their folders, to notice a change. */
-  private projectsKeepingOut(): string {
-    return JSON.stringify(
-      this.options
-        .listProjects()
-        .filter((project) => project.copyEngineChats === false)
-        .map((project) => [project.slug, project.workingDirectory])
-        .sort(),
-    );
-  }
-
   /** Whether that changed since this poll began; looked up once a second. */
   private keptOutChanged(keptOut: { by: string; at: number }): boolean {
     if (performance.now() - keptOut.at < KEPT_OUT_RECHECK_MS) return false;
     keptOut.at = performance.now();
-    return this.projectsKeepingOut() !== keptOut.by;
+    return projectsKeepingOut(this.options.listProjects()) !== keptOut.by;
   }
 
   private async discover(
@@ -2814,6 +2816,22 @@ export async function resolveAttachedSessionProject(
     }
   }
   return attributionFrom(canonicalCwd, workingDirectory, candidates);
+}
+
+/** The Projects that keep chats out and their stored folders, to notice a change. */
+function projectsKeepingOut(projects: readonly AttachedProjectRoot[]): string {
+  return JSON.stringify(
+    projects
+      .filter((project) => project.copyEngineChats === false)
+      .map((project) => [
+        project.slug,
+        // Resolved from nothing stored is not a change either.
+        Object.hasOwn(project, 'storedWorkingDirectory')
+          ? project.storedWorkingDirectory
+          : project.workingDirectory,
+      ])
+      .sort(),
+  );
 }
 
 /**
