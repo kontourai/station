@@ -43,7 +43,10 @@ remain available.
 Choose **New Board** in the Apps launcher (see Browse Apps above); the command
 palette has no entry for it. Rename a Board from its row's **⋯** menu in **Apps** (on a phone, open
 the navigation drawer first; on the collapsed rail, expand the sidebar first).
-**Apps** has no **+**: **Discover** finds apps to add. Start with
+**Apps** has no **+**: **Discover** finds apps to add. Only the Station's
+operator adds, updates, configures or removes apps; anyone else sees **Ask to
+add** in Discover and Library, which sends the operator a request with the app's
+Git URL. Start with
 **Daily brief**, **Project watch**, **Review desk**, or **Start blank**. Project
 watch asks you to choose an available Project first.
 

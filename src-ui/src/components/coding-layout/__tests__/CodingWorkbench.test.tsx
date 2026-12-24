@@ -353,7 +353,7 @@ test('phone Chat page: the tool picker leads the chat header and the bar takes n
       .querySelector('.coding-workbench__bar')
       ?.hasAttribute('hidden'),
   ).toBe(false);
-  expect(screen.getByRole('button', { name: 'Chat' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Back to Chat' })).toBeTruthy();
   expect(screen.queryByTestId('chat-dock-mobile-header')).toBeNull();
 });
 
@@ -376,7 +376,7 @@ test('phone tool picker switches through canonical history and preserves the cha
   expect(
     screen.getByRole('button', { name: 'Switch tool, current: Files' }),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to Chat' }));
   await historyBackSettled();
   expect(new URLSearchParams(window.location.search).get('pane')).toBeNull();
   expect(screen.getByRole('textbox', { name: 'Message' })).toBe(composer);
@@ -1576,6 +1576,29 @@ describe('CodingWorkbench — the folded inbox’s edge, and the fold judged aga
     expect(remembered('conv-edge')?.inbox).toBe(true);
     await drillInto('Files');
     expect(deviceSettingsStore.get('inboxOpen')).toBe(true);
+  });
+
+  // The heads' actions are finger-sized on any touch screen, not only at
+  // phone widths: the stylesheet reads this attribute, as the Chat header's
+  // reads its own.
+  test('a touch screen marks the workbench, a mouse does not', () => {
+    const matchMedia = window.matchMedia;
+    const root = () => window.document.querySelector('.coding-workbench')!;
+    try {
+      const view = renderStack({ wide: true });
+      expect(root().hasAttribute('data-touch')).toBe(false);
+      view.unmount();
+      window.matchMedia = ((query: string) => ({
+        matches: query.includes('pointer: coarse'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      renderStack({ wide: true });
+      expect(root().getAttribute('data-touch')).toBe('true');
+    } finally {
+      window.matchMedia = matchMedia;
+    }
   });
 
   test('below the fold, and on a coarse pointer, there is no edge', async () => {

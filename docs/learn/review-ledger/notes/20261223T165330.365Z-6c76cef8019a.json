@@ -1,0 +1,39 @@
+{
+  "revision": "abbaed98a5bb7fcdf0c52add41cdff30f6fe3b5b",
+
+  "notes": [
+    {"path":"docs/design/shared-working-state.md","note":"Added the paragraph on a brief that was never saved, checked against unconfirmedPlanChat and the Overview's plan section.","inputs":["docs/design/shared-working-state.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/plans/remote-delegation-recovery.md","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The view only passes Overview the chat a Task's plan came from. Checked each citing page's claims on Task tabs, sessions, settings and delegation; none changed.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Overview's plan section can now say the proposed plan was not saved and open its chat. The claims about Task tabs, sharing and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Overview's plan section can now say the proposed plan was not saved and open its chat. The claims about Task tabs, sharing and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Overview's plan section can now say the proposed plan was not saved and open its chat. The claims about Task tabs, sharing and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"One case added for a proposed plan that was never saved. The existing cases these pages cite are unchanged.","inputs":["src-ui/src/__tests__/TaskRoomPage.test.tsx"]}
+  ]
+}

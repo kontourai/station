@@ -19,11 +19,13 @@ import { beforeEach, expect, test, vi } from 'vitest';
  */
 
 const reload = vi.hoisted(() => vi.fn());
+const reconcile = vi.hoisted(() => vi.fn(async () => 'unchanged'));
 vi.mock('../core/PluginRegistry', () => ({
-  pluginRegistry: { reload },
+  pluginRegistry: { reload, turnOff: { reconcile } },
 }));
 
 import { invalidateQueriesForServerEvent } from '../hooks/useServerEvents';
+import { invalidateQueriesForMissedServerEvents } from '../hooks/useServerEventsListener';
 
 beforeEach(() => {
   reload.mockClear();
@@ -75,4 +77,34 @@ test('plugin removal withdraws cached inventory, Project panes, layouts, Agents,
   for (const key of ['plugins', 'projects', 'layouts', 'agents'])
     expect(invalidations).toHaveBeenCalledWith({ queryKey: [key] });
   expect(reload).toHaveBeenCalledOnce();
+});
+
+/**
+ * Authority model E-7 (S3 SQ-6): Turn off must stop code already running in
+ * open windows, not only new fetches. The admission event rebuilds the
+ * registry, which skips the now-disabled plugin, so it is unloaded.
+ */
+test('turning a plugin off or on rebuilds the loaded registry and re-reads the list', async () => {
+  const invalidations = await dispatch(
+    SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED,
+  );
+  expect(invalidations).toHaveBeenCalledWith({ queryKey: ['plugins'] });
+  expect(reload).toHaveBeenCalledOnce();
+});
+
+/**
+ * Authority model E-7: a window whose stream was down when a plugin was
+ * turned off never got the admission event. On reconnect the registry
+ * compares admission and rebuilds if it changed; the unconditional rebuild
+ * still is not replayed.
+ */
+test('a reconnect reconciles plugin admission without an unconditional registry rebuild', async () => {
+  const queryClient = { invalidateQueries: vi.fn() };
+  invalidateQueriesForMissedServerEvents(
+    queryClient as never,
+    'http://station.test',
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(reconcile).toHaveBeenCalledOnce();
+  expect(reload).not.toHaveBeenCalled();
 });

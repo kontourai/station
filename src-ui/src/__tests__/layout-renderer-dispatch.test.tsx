@@ -13,6 +13,9 @@ const { getLayoutMock, reloadMock } = vi.hoisted(() => ({
   getLayoutMock: vi.fn(),
   reloadMock: vi.fn(),
 }));
+const turnedOffMock = vi.hoisted(() =>
+  vi.fn((_component: string) => null as string | null),
+);
 
 // Mutable registry status the mocked pluginRegistry serves; tests reassign it
 // (and call notifyRegistryListeners) to exercise live registry transitions.
@@ -70,6 +73,7 @@ vi.mock('../core/PluginRegistry', () => ({
       return () => registryListeners.delete(listener);
     },
     getLoadStatus: () => registryLoadStatus,
+    turnOff: { turnedOffPluginFor: turnedOffMock },
   },
 }));
 
@@ -223,6 +227,34 @@ describe('LayoutRenderer component dispatch', () => {
         'This view needs extension code from the selected Station.',
       ),
     ).toBeTruthy();
+  });
+
+  /**
+   * S3 SQ-6, authority model E-7: a plugin turned off after its code ran in
+   * this window says so, and offers the reload that stops code which ignored
+   * disposal, instead of claiming the component is missing.
+   */
+  test('a plugin withdrawn after it ran here says it is no longer available, with Reload', () => {
+    registryLoadStatus = { state: 'ready', failedPluginNames: [] };
+    getLayoutMock.mockReturnValue(undefined);
+    turnedOffMock.mockImplementation((component) =>
+      component === 'drops-board' ? 'Drops' : null,
+    );
+    try {
+      renderSingleTab(
+        { kind: 'plugin-component', name: 'drops-board' },
+        'drops',
+      );
+      expect(screen.getByText('Drops is no longer available.')).toBeTruthy();
+      expect(
+        screen.getByText('Reload to stop it in this window.'),
+      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+      expect(screen.queryByText(/not installed or registered/)).toBeNull();
+    } finally {
+      turnedOffMock.mockReset();
+      turnedOffMock.mockImplementation(() => null);
+    }
   });
 
   test('names an unreadable plugin inventory instead of claiming the component is not installed, and retries the read', () => {

@@ -315,6 +315,11 @@ These restrictions bound the authorized prerequisite work in §5:
   excluded here
 - User tables, DPoP, an OAuth server — archive#1098's recorded non-goals
 - Anything added to `DEFAULT_GRANT_PAIRING_SCOPE` (R2)
+- Treating Station's internal token as the operator for Station plugin
+  lifecycle or a person's apps. Those routes ask for "the operator in person or
+  their own device, never an agent" (`plugin-operator-authority.ts`) and refuse
+  agents on every `/api/me/layouts` write; the token resolves as the operator
+  for attribution only
 
 Scoped membership data required by the authorized work is not a prohibited
 generic identity platform. It must remain bounded by its Project/room authority
