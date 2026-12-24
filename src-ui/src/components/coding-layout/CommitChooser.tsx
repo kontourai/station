@@ -79,10 +79,11 @@ export function CommitChooser({
 }) {
   const changes = useCodingChangesQuery(location);
   const commit = useGitCommitMutation(location);
-  const [message, setMessage] = useState('');
   const [filter, setFilter] = useState('');
   const { apiBase } = useApiBase();
   const {
+    message,
+    setMessage,
     choices,
     choose: remember,
     recordedTicks,
@@ -245,20 +246,22 @@ export function CommitChooser({
       return;
     }
     setAsked(null);
-    commit.mutate(
-      {
+    commit
+      .mutateAsync({
         message: message.trim(),
         revision,
         paths: chosen.map(({ path }) => path),
-      },
-      {
-        onSuccess: ({ changedByHook = [] }) => {
+      })
+      .then(
+        ({ changedByHook = [] }) => {
+          // Also when another folder's commit box stands here by now: these
+          // two are kept for the folder this commit went to.
+          recordedTicks();
+          setMessage('');
           setRecorded({
             revision,
             paths: new Set(chosen.map(({ path }) => path)),
           });
-          recordedTicks();
-          setMessage('');
           onCommitted({
             title: `Committed ${files(chosen.length)}`,
             ...(changedByHook.length > 0 && {
@@ -266,8 +269,9 @@ export function CommitChooser({
             }),
           });
         },
-      },
-    );
+        // Said beside the button (`commit.error`).
+        () => {},
+      );
   };
 
   return (

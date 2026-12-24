@@ -43,6 +43,7 @@ import {
   modelIdentityLabel,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
+import { conversationWorkplace } from '../../workspace-panes/usePanelFolder';
 
 type ModelOption = { id: string; name: string };
 
@@ -281,7 +282,15 @@ export function useChatDockViewModel({
         : orchestrationSessionsStatus === 'error'
           ? 'error'
           : 'absent';
-  const sessionCwd = activeOrchestrationSession?.cwd?.trim() ?? '';
+  // Read as the tools beside the chat read it (`usePanelFolder`), so that they
+  // and the chat never name two folders, also just after it changed engine.
+  const workplaceId = activeSession?.conversationId ?? sessionThreadId;
+  const sessionCwd =
+    (
+      (workplaceId &&
+        conversationWorkplace(orchestrationSessions, workplaceId)?.folder) ||
+      activeOrchestrationSession?.cwd
+    )?.trim() ?? '';
   /**
    * What the dock's directory label shows, in order:
    *

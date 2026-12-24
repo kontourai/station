@@ -117,8 +117,9 @@ export async function closeProjectTerminal(
 }
 
 /**
- * `POST /api/projects/:slug/terminal-sessions` with `adopt` — the Project
- * binding's running shell, or a new one when it has none. The server
+ * `POST /api/projects/:slug/terminal-sessions` with `adopt` — a binding's
+ * (the Project's, unless `bindingKey` names another) running shell, or a new
+ * one when it has none. The server
  * serializes opens, so two views opening an empty binding at once get the
  * same shell. Null when this Station predates `adopt` (404 or the strict
  * schema's 400); the caller then opens through the terminal socket.
@@ -126,14 +127,14 @@ export async function closeProjectTerminal(
 export async function openOrAdoptProjectShell(
   apiBase: string,
   projectSlug: string,
-  size: { cols: number; rows: number },
+  size: { cols: number; rows: number; bindingKey?: string },
   opts?: ClientRequestOptions,
 ): Promise<{ terminalId: string; ordinal?: number; adopted: boolean } | null> {
   const response = await mutateJson(
     `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/terminal-sessions`,
     'POST',
     opts,
-    { ...size, bindingKey: 'project', adopt: true },
+    { bindingKey: 'project', ...size, adopt: true },
   );
   if (response.status === 404 || response.status === 400) return null;
   const record = await unwrapOrThrow<{
@@ -184,12 +185,13 @@ export async function listProjectTerminalScripts(
   apiBase: string,
   projectSlug: string,
   opts?: ClientRequestOptions,
+  bindingKey = 'project',
 ): Promise<{
   packageManager: 'npm' | 'pnpm' | 'yarn' | 'bun';
   scripts: ProjectTerminalScript[];
 } | null> {
   const response = await getJson(
-    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/terminal-scripts?bindingKey=project`,
+    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/terminal-scripts?bindingKey=${encodeURIComponent(bindingKey)}`,
     opts,
   );
   if (response.status === 404) return null;
@@ -205,12 +207,13 @@ export async function runProjectTerminalScript(
   projectSlug: string,
   script: string,
   opts?: ClientRequestOptions,
+  bindingKey = 'project',
 ): Promise<{ terminalId: string }> {
   const response = await mutateJson(
     `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/terminal-scripts`,
     'POST',
     opts,
-    { bindingKey: 'project', script },
+    { bindingKey, script },
   );
   const record = await unwrapOrThrow<{ terminalId: string }>(
     response,

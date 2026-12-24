@@ -13345,7 +13345,9 @@ export function configureRuntimeRoutes(
   /**
    * Where a terminal in a binding starts: the Project's directory, or a
    * thread's own directory as `threadDirectory` reads it (the Project's when
-   * the thread names none).
+   * the thread names none). A conversation's terminals start where its current
+   * Session works: a conversation outlives its Sessions, so its terminals stay
+   * its own when it changes engine.
    */
   const terminalBindingRoot = async (
     scope: { projectId: string; bindingKey: string },
@@ -13358,9 +13360,16 @@ export function configureRuntimeRoutes(
       .listProjects()
       .find((item) => item.id === scope.projectId);
     if (!project) throw new TerminalSessionRefusal('Project not found');
+    const conversation = scope.bindingKey.startsWith('conversation:')
+      ? scope.bindingKey.slice('conversation:'.length)
+      : undefined;
     const thread = scope.bindingKey.startsWith('thread:')
       ? scope.bindingKey.slice('thread:'.length)
-      : undefined;
+      : conversation &&
+        (context.orchestrationEventStore
+          ?.conversationSessions(conversation)
+          .at(-1)?.sessionId ??
+          conversation);
     const root =
       scope.bindingKey === 'project'
         ? resolveWorkspacePath(project.slug)
@@ -13586,6 +13595,13 @@ export function configureRuntimeRoutes(
       '/api/terminal/history',
       createTerminalHistoryRoutes(terminalSessions, authorizeTerminalRequest),
     );
+    // A chat's terminal starts in that chat's directory, read as the caller.
+    // Who may open one is `authorizeTerminalRequest`, the same for every one.
+    for (const path of ['terminal-sessions', 'terminal-scripts'])
+      context.app.use(
+        `/api/projects/:slug/${path}/*`,
+        bindConversationReadAuthority,
+      );
     context.app.route(
       '/api/projects',
       createTerminalSessionRoutes(
