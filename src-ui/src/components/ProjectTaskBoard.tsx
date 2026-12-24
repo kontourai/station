@@ -445,11 +445,7 @@ function TaskCard({
           {task.title}
         </a>
       )}
-      <TaskAgentLine
-        derivation={derivation}
-        presentation={presentation}
-        status={list ? task.status : undefined}
-      />
+      <TaskAgentLine derivation={derivation} presentation={presentation} />
       {plan && <TaskPlanProgressLine progress={plan} />}
       {derivation.feedbackNote && (
         <span className="task-card__feedback">

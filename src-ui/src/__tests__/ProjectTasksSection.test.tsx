@@ -648,10 +648,9 @@ describe('ProjectTasksSection', () => {
     const row = screen
       .getByRole('link', { name: 'Open Task: Existing task' })
       .closest('article')!;
-    // A list has no lane to say the status, so the row does.
-    expect(
-      within(row).getByText('To do · Claude Code is working'),
-    ).toBeTruthy();
+    // The heading above the rows says the status.
+    expect(within(row).getByText('Claude Code is working')).toBeTruthy();
+    expect(within(row).queryByText('To do')).toBeNull();
     unmount();
     render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
     const lane = screen.getByRole('region', { name: 'To do' });
@@ -1688,7 +1687,7 @@ describe('ProjectTasksSection', () => {
         name: 'Open Task: Existing task',
       });
       const row = link.closest('article')!;
-      expect(within(row).getByText(`To do · ${REASON}`)).toBeTruthy();
+      expect(within(row).getByText(REASON)).toBeTruthy();
       expect(
         within(row).queryByRole('button', { name: /Start|Dispatch/ }),
       ).toBeNull();
