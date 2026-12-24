@@ -1,14 +1,15 @@
 import {
   copyFileSync,
   existsSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { trackTempDirs } from '../../../../__test-utils__/temp-dirs.js';
+
+const temp = trackTempDirs();
 
 /**
  * Every place under `home` that still holds one of `words`: a file by its
@@ -31,7 +32,7 @@ export function tracesInHome(home: string, words: readonly string[]): string[] {
   );
   const databaseHolds = (bytes: Buffer) =>
     stored.some((word) => bytes.includes(word));
-  const scratch = mkdtempSync(join(tmpdir(), 'traces-in-home-'));
+  const scratch = temp('traces-in-home-');
   try {
     for (const entry of readdirSync(home, {
       recursive: true,
