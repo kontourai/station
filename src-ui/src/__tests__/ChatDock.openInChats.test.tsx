@@ -38,6 +38,11 @@ const viewSession = vi.hoisted(() => ({ current: null as unknown }));
 /** The chat's primary layout: built-in Coding, or a plugin's own. */
 const layout = vi.hoisted(() => ({ current: undefined as unknown }));
 const phone = vi.hoisted(() => ({ current: false }));
+/** The chat details card's workspace row action, as the card receives it. */
+const card = vi.hoisted(() => ({
+  action: undefined as undefined | { label: string; onSelect: () => void },
+  rendered: false,
+}));
 /** The Session on screen: a Task's own, or a continuation of it. */
 const sessionId = { current: 'session-open-1' };
 const hold = vi.hoisted(() => ({
@@ -76,6 +81,22 @@ vi.mock('../components/chat-dock/ConversationBoundaryDialogs', () => ({
 }));
 vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => vi.fn(),
+}));
+vi.mock('../components/chat-dock/SessionContextCard', () => ({
+  SessionContextCard: (props: {
+    workspace?: { action?: { label: string; onSelect: () => void } };
+  }) => {
+    card.rendered = true;
+    card.action = props.workspace?.action;
+    return null;
+  },
+}));
+// The card shows beside a chat wide enough for it: this one is.
+vi.mock('../components/chat-dock/sessionContextCardModel', async (load) => ({
+  ...(await load<
+    typeof import('../components/chat-dock/sessionContextCardModel')
+  >()),
+  useSessionContextCardFits: (_ref: unknown, offered: boolean) => offered,
 }));
 vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useIsMobile')>()),
@@ -282,8 +303,10 @@ function session(): ChatSession {
   } as unknown as ChatSession;
 }
 
-async function renderPane(): Promise<AreaProps> {
-  viewSession.current = session();
+async function renderPane(
+  overrides: Partial<ChatSession> = {},
+): Promise<AreaProps> {
+  viewSession.current = { ...session(), ...overrides };
   contentArea.props = null;
   render(
     <QueryClientProvider
@@ -317,6 +340,8 @@ const PLUGIN = {
 };
 
 beforeEach(() => {
+  card.action = undefined;
+  card.rendered = false;
   previews.ids = [];
   layout.current = BUILTIN;
   phone.current = false;
@@ -394,4 +419,32 @@ describe.each(DEVICES)('on %s', (_device, isPhone) => {
       );
     },
   );
+});
+
+/** The card stands beside a chat on a computer, without the preview. */
+describe('the chat details card', () => {
+  test('names the same action: Open in Chats opens this chat', async () => {
+    await renderPane();
+    await waitFor(() => expect(card.action?.label).toBe('Open in Chats'));
+    card.action?.onSelect();
+    await waitFor(() =>
+      expect(window.location.pathname).toBe('/chats/conversation-open'),
+    );
+  });
+
+  test("names a plugin's own layout by its name, as the menu does", async () => {
+    layout.current = PLUGIN;
+    await renderPane();
+    await waitFor(() => expect(card.action?.label).toBe('Open in Review room'));
+  });
+
+  test("without the chat's id, offers the project rather than Chats", async () => {
+    await renderPane({ conversationId: undefined, id: '' });
+    await waitFor(() => expect(card.rendered).toBe(true));
+    expect(card.action?.label).toBe('Open project');
+    // Nor does the composer's menu offer it.
+    expect(contentArea.props?.secondaryActions?.codingLayoutLabel).toBe(
+      undefined,
+    );
+  });
 });

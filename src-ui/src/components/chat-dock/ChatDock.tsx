@@ -3129,7 +3129,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !scopedProjectSlug &&
     sessionCodingLayout &&
     activeSession?.projectSlug &&
-    !(builtinCodingEntry && chatWorkspace)
+    !(
+      builtinCodingEntry &&
+      (chatWorkspace || !(activeSession.conversationId ?? activeSession.id))
+    )
       ? {
           label: builtinCodingEntry
             ? OPEN_IN_CHATS_LABEL
@@ -3139,7 +3142,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             builtinCodingEntry
               ? openChatInChats(
                   activeSession.projectSlug as string,
-                  activeSession.conversationId ?? activeSession.id,
+                  (activeSession.conversationId ?? activeSession.id) as string,
                 )
               : handleOpenLayout(
                   activeSession.projectSlug as string,
@@ -5018,14 +5021,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // As the menu: built-in Coding opens this chat in Chats, and is not offered
   // with the Chat workspace preview on (the card then offers the project).
   const sessionContextOpensChats = Boolean(builtinCodingEntry);
+  const sessionContextChatId =
+    activeSession?.conversationId ?? activeSession?.id;
+  // Without the chat's own id there is nothing to open in Chats: the card
+  // offers the project instead.
   const sessionContextLayoutSlug =
     !scopedProjectSlug &&
     sessionContextProjectSlug &&
-    !(sessionContextOpensChats && chatWorkspace)
+    !(sessionContextOpensChats && (chatWorkspace || !sessionContextChatId))
       ? (sessionCodingLayout?.slug ?? null)
       : null;
-  const sessionContextChatId =
-    activeSession?.conversationId ?? activeSession?.id;
+  // A plugin layout is named by its own name, as in the composer's menu.
+  const sessionContextLayoutName = sessionCodingLayout?.name;
   const sessionInventoryPressable =
     sessionInventoryOffered && sessionInventoryReady;
   /**
@@ -5069,13 +5076,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               ? {
                   label: OPEN_IN_CHATS_LABEL,
                   onSelect: () =>
+                    sessionContextChatId &&
                     actions().openChatInChats(
                       projectSlug,
-                      sessionContextChatId ?? projectSlug,
+                      sessionContextChatId,
                     ),
                 }
               : {
-                  label: 'Open in Coding',
+                  label: `Open in ${sessionContextLayoutName}`,
                   onSelect: () =>
                     actions().openLayout(projectSlug, sessionContextLayoutSlug),
                 }
@@ -5155,6 +5163,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     sessionContextLayoutSlug,
     sessionContextOpensChats,
     sessionContextChatId,
+    sessionContextLayoutName,
     gitStatus,
     sessionContextStatus,
     backgroundTasksRunningCount,
