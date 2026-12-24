@@ -1398,6 +1398,10 @@ export const CLIENT_TURN_INPUT_UNSUPPORTED_CODE =
  * retry — the user has to remove the attachments or pick another engine.
  */
 export const ATTACHMENT_INPUT_UNSUPPORTED_CODE = 'attachment_input_unsupported';
+/** A file wasn't added: the computer Station runs on is almost full. */
+export const ATTACHMENT_DISK_LOW_CODE = 'attachment_disk_low';
+/** A file wasn't added: this Station has a limit for files, and it is reached. */
+export const ATTACHMENT_LIMIT_REACHED_CODE = 'attachment_limit_reached';
 
 /**
  * #3290: a start or send refused because Station cannot apply its approval
