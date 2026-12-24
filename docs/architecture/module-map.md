@@ -57,6 +57,7 @@ The optional [Durable Station Agent](#durable-station-agent) owner sits above th
 - <a id="milestonefeed"></a>[MilestoneFeed](modules/orchestration.md#milestonefeed)
 - <a id="coordinatorwakedelivery"></a>[CoordinatorWakeDelivery](modules/orchestration.md#coordinatorwakedelivery)
 - <a id="workclaimstore"></a>[WorkClaimStore](modules/orchestration.md#workclaimstore)
+- <a id="taskleadbinding"></a>[TaskLeadBinding](modules/orchestration.md#taskleadbinding)
 - <a id="conversationsessionlineage"></a>[ConversationSessionLineage](modules/orchestration.md#conversationsessionlineage)
 - <a id="sessioncommandmodule"></a>[SessionCommandModule](modules/orchestration.md#sessioncommandmodule)
 - <a id="sessionlifecyclemodule"></a>[SessionLifecycleModule](modules/orchestration.md#sessionlifecyclemodule)
