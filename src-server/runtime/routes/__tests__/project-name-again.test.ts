@@ -228,6 +228,7 @@ test('a shared Project is attached under the suggested name when its own is in u
   const repo = 'git.example/acme/pier';
   execFileSync('git', ['remote', 'add', 'origin', `https://${repo}.git`], {
     cwd: f.checkout,
+    windowsHide: true,
   });
   const attach = (name: string, slug: string) =>
     f.operatorRequest('/api/projects/attach', {
