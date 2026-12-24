@@ -254,6 +254,8 @@ export interface IVectorDbProvider {
   namespaceExists(namespace: string): Promise<boolean>;
   addDocuments(namespace: string, docs: VectorDocument[]): Promise<void>;
   deleteDocuments(namespace: string, docIds: string[]): Promise<void>;
+  /** Removes the text of every document but these (`metadata.docId`). */
+  keepOnly?(namespace: string, docIds: readonly string[]): Promise<void>;
   search(
     namespace: string,
     query: number[],

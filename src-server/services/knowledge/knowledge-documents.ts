@@ -85,8 +85,28 @@ export function knowledgeSourceHash(bytes: Uint8Array): string {
   return crypto.createHash('sha256').update(bytes).digest('hex');
 }
 
+/**
+ * Text that stayed in the search store when its document was deleted goes at
+ * the next successful write there. Nobody finds it meanwhile: a search checks
+ * every hit against the documents. Under the lock that a new document takes.
+ */
+async function forgetDeletedText(
+  vectorDb: IVectorDbProvider,
+  documents: Parameters<typeof readKnowledgeDocuments>[0],
+): Promise<void> {
+  if (!vectorDb.keepOnly) return;
+  const { projectSlug, namespace } = documents;
+  await readKnowledgeDocuments(documents, (transaction) =>
+    vectorDb.keepOnly!(
+      knowledgeVectorNamespace(projectSlug, namespace),
+      transaction.metadata().map(({ id }) => id),
+    ),
+  );
+}
+
 async function replaceDerivedVectors(
   vectorDb: IVectorDbProvider,
+  documents: Parameters<typeof readKnowledgeDocuments>[0],
   input: {
     namespace: string;
     docId: string;
@@ -126,6 +146,7 @@ async function replaceDerivedVectors(
         })),
       );
     }
+    await forgetDeletedText(vectorDb, documents);
   } catch (error) {
     observeKnowledgeDerivedFailure('replace-document-vectors', error);
   }
@@ -199,7 +220,7 @@ export async function uploadKnowledgeDocument(
       return meta;
     },
   );
-  await replaceDerivedVectors(vectorDb, {
+  await replaceDerivedVectors(vectorDb, documentRoot, {
     namespace: knowledgeVectorNamespace(projectSlug, namespace),
     docId,
     filename,
@@ -229,15 +250,14 @@ export async function deleteKnowledgeDocument(
   }
 
   const ns = knowledgeVectorNamespace(projectSlug, targetNs);
-  const storageDir = deps.resolveStorageDir(projectSlug, targetNs);
+  const documentRoot = {
+    storageDir: deps.resolveStorageDir(projectSlug, targetNs),
+    dataDir: deps.dataDir,
+    projectSlug,
+    namespace: targetNs,
+  };
   const deleted = await mutateKnowledgeDocuments(
-    {
-      storageDir,
-      dataDir: deps.dataDir,
-      projectSlug,
-      namespace: targetNs,
-      operation: 'delete-document',
-    },
+    { ...documentRoot, operation: 'delete-document' },
     (transaction) => {
       const meta = transaction.metadata();
       const doc = meta.find((candidate) => candidate.id === docId);
@@ -261,6 +281,7 @@ export async function deleteKnowledgeDocument(
         (_, index) => `${docId}:${index}`,
       ),
     );
+    await forgetDeletedText(vectorDb, documentRoot);
   } catch (error) {
     observeKnowledgeDerivedFailure('delete-document-vectors', error);
   }
@@ -359,15 +380,14 @@ export async function updateKnowledgeDocument(
     throw new Error(`Document '${docId}' not found`);
   }
 
-  const storageDir = deps.resolveStorageDir(projectSlug, targetNs);
+  const documentRoot = {
+    storageDir: deps.resolveStorageDir(projectSlug, targetNs),
+    dataDir: deps.dataDir,
+    projectSlug,
+    namespace: targetNs,
+  };
   const updated = await mutateKnowledgeDocuments(
-    {
-      storageDir,
-      dataDir: deps.dataDir,
-      projectSlug,
-      namespace: targetNs,
-      operation: 'update-document',
-    },
+    { ...documentRoot, operation: 'update-document' },
     async (transaction) => {
       const allMeta = transaction.metadata();
       const docIdx = allMeta.findIndex((candidate) => candidate.id === docId);
@@ -437,7 +457,7 @@ export async function updateKnowledgeDocument(
     },
   );
   if (!updated.keepsVectors) {
-    await replaceDerivedVectors(vectorDb, {
+    await replaceDerivedVectors(vectorDb, documentRoot, {
       namespace: knowledgeVectorNamespace(projectSlug, targetNs),
       docId,
       filename: updated.updatedMeta.filename,

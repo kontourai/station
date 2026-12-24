@@ -16,15 +16,22 @@
  * the fabricated claim this slice exists to prevent. Decoupling the record
  * from the injection anywhere along that chain must turn this file red.
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { assembleTurnProvenanceEnvelopes } from '@kontourai/station-shared/turn-provenance-fold';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { StationAgentAdapter } from '../../../providers/adapters/station-agent-adapter.js';
+import { LanceDBProvider } from '../../../providers/lancedb-provider.js';
 import { captureRuntimeConfigurationLease } from '../../../runtime/plugins/runtime-configuration-lease.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
 import { buildKnowledgeRagContextDetailed } from '../../../services/knowledge/knowledge-context.js';
+import { KnowledgeService } from '../../../services/knowledge/knowledge-service.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
+import { createKnowledgeRoutes } from '../../knowledge/knowledge.js';
 import { streamPrimaryAgentChat } from '../chat-primary-stream.js';
 import type { ChatMessage } from '../chat-request-preparation.js';
 import { prepareChatRequest } from '../chat-request-preparation.js';
@@ -75,6 +82,8 @@ function buildCtx(options: {
   hit: boolean;
   guidelines: boolean;
   projectRules?: string;
+  /** The real service instead of the fixed corpus above. */
+  knowledge?: KnowledgeService;
   memoryAdapter: Record<string, unknown>;
 }) {
   return {
@@ -96,10 +105,12 @@ function buildCtx(options: {
           ? { text: GUIDELINES_TEXT, reinforce: 1, avoid: 0 }
           : null,
     },
-    knowledgeService: knowledgeService({
-      hit: options.hit,
-      projectRules: options.projectRules,
-    }),
+    knowledgeService:
+      options.knowledge ??
+      knowledgeService({
+        hit: options.hit,
+        projectRules: options.projectRules,
+      }),
     storageAdapter: { getProject: () => undefined },
     activeAgents: new Map(),
     providerService: {
@@ -136,6 +147,9 @@ async function dispatchChatTurn(options: {
   hit: boolean;
   guidelines: boolean;
   projectRules?: string;
+  knowledge?: KnowledgeService;
+  /** What the person writes. */
+  message?: string;
   /**
    * The message shape sent. `attachment-only` is the array-shaped user
    * message with a file part and NO text part — what an uncaptioned
@@ -194,7 +208,7 @@ async function dispatchChatTurn(options: {
             parts: [{ type: 'file', url: 'data:image/png;base64,AAAA' }],
           },
         ] as any)
-      : 'how do deploys work?';
+      : (options.message ?? 'how do deploys work?');
 
   const app = new Hono();
   app.post('/chat', async (c) => {
@@ -464,3 +478,130 @@ test.each(['text', 'attachment-only'] as const)(
     expect(result.body).not.toContain('PINNED_DEPENDENCY_SENTINEL');
   },
 );
+
+const makeTempDir = trackTempDirs();
+const WORD = 'quokkalighthouse';
+
+/** A real Project with real files; only the embedding is computed here. */
+async function realKnowledge() {
+  const home = makeTempDir('station-source-path-');
+  const storage = new FileStorageAdapter(home);
+  await storage.createProject({
+    id: 'proj-1-id',
+    slug: 'proj-1',
+    name: 'Harbor',
+    createdAt: '2026-12-24T10:00:00.000Z',
+    updatedAt: '2026-12-24T10:00:00.000Z',
+  });
+  const vectors = new LanceDBProvider({ dataDir: join(home, 'vectordb') });
+  // One number per word asked about, so a question finds what speaks of it.
+  const topics = ['lighthouse', 'printer', 'ferry'];
+  const knowledge = new KnowledgeService(
+    () => vectors,
+    () => ({
+      id: 'test',
+      displayName: 'Test',
+      dimensions: () => topics.length,
+      embed: async (texts: string[]) =>
+        texts.map((text) =>
+          topics.map((topic) => (text.toLowerCase().includes(topic) ? 1 : 0)),
+        ),
+    }),
+    home,
+    storage,
+  );
+  const app = new Hono().route(
+    '/api/projects/:slug/knowledge',
+    createKnowledgeRoutes(knowledge),
+  );
+  const call = async (path: string, method: string, body?: unknown) => {
+    const response = await app.request(
+      `/api/projects/proj-1/knowledge${path}`,
+      {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      },
+    );
+    expect(response.ok, await response.clone().text()).toBe(true);
+    return ((await response.json()) as { data: unknown }).data;
+  };
+  const add = (filename: string, content: string) =>
+    call('/upload', 'POST', { filename, content }) as Promise<{ id: string }>;
+  const search = async (query: string) =>
+    JSON.stringify(await call('/search', 'POST', { query, topK: 5 }));
+  /** One turn of a new chat: what the model got, and the origins it shows. */
+  const ask = async (message: string) => {
+    const turn = await dispatchChatTurn({
+      hit: false,
+      guidelines: false,
+      knowledge,
+      message,
+    });
+    const { envelope } = await foldDispatchedTurn(turn.body);
+    const receipt = envelope.contextInjection;
+    return {
+      input: String(turn.modelInput),
+      sources:
+        receipt?.state === 'observed'
+          ? (receipt.value.knowledge?.sources ?? [])
+          : [],
+    };
+  };
+  const holding = (word: string) =>
+    readdirSync(home, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name))
+      .filter(
+        (path) => path.includes(word) || readFileSync(path).includes(word),
+      )
+      .map((path) => path.slice(home.length + 1));
+  return { vectors, call, add, search, ask, holding };
+}
+
+describe('a source, from its import to its removal', () => {
+  test('an answer names it, and once removed neither search nor a new chat returns it', async () => {
+    const f = await realKnowledge();
+    const { id } = await f.add(
+      'lighthouse.md',
+      `The lighthouse opens at six. Ask for ${WORD}.`,
+    );
+    await f.add('printer.md', 'The printer needs 65 mm of paper.');
+    const question = 'When does the lighthouse open?';
+    expect(await f.search(question)).toContain(WORD);
+    const before = await f.ask(question);
+    expect(before.input).toContain(WORD);
+    expect(before.sources).toEqual(['lighthouse.md']);
+
+    await f.call(`/${id}`, 'DELETE');
+
+    expect(await f.search(question)).not.toContain(WORD);
+    const after = await f.ask(question);
+    expect(after.input).toContain(question);
+    expect(after.input).not.toContain(WORD);
+    expect(after.sources).toEqual([]);
+    expect(f.holding(WORD)).toEqual([]);
+    // The other source is still there.
+    expect((await f.ask('Which paper for the printer?')).sources).toEqual([
+      'printer.md',
+    ]);
+  });
+
+  test('it does not come back when its text could not be removed at once', async () => {
+    const f = await realKnowledge();
+    const { id } = await f.add('lighthouse.md', `The lighthouse: ${WORD}.`);
+    vi.spyOn(f.vectors, 'deleteDocuments').mockRejectedValueOnce(
+      new Error('disk full'),
+    );
+    await f.call(`/${id}`, 'DELETE');
+    expect(await f.search('lighthouse')).not.toContain(WORD);
+    const after = await f.ask('When does the lighthouse open?');
+    expect(after.input).not.toContain(WORD);
+    expect(after.sources).toEqual([]);
+    // Its text leaves Station's files with the next document that is saved.
+    expect(f.holding(WORD)).not.toEqual([]);
+    await f.add('printer.md', 'The printer needs 65 mm of paper.');
+    expect(f.holding(WORD)).toEqual([]);
+    expect(await f.search('printer')).toContain('65 mm');
+  });
+});

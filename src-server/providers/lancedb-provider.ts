@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { resolveHomeDir } from '../utils/paths.js';
@@ -36,7 +43,17 @@ function saveDocs(
   namespace: string,
   docs: VectorDocument[],
 ): void {
-  writeFileSync(vectorsFile(dataDir, namespace), JSON.stringify(docs), 'utf-8');
+  // Written beside it, then swapped: a full disk must not cut off what is
+  // there, which would break every search in this namespace.
+  const file = vectorsFile(dataDir, namespace);
+  const next = `${file}.next`;
+  try {
+    writeFileSync(next, JSON.stringify(docs), 'utf-8');
+    renameSync(next, file);
+  } catch (error) {
+    rmSync(next, { force: true, recursive: true });
+    throw error;
+  }
 }
 
 /**
@@ -93,6 +110,12 @@ export class LanceDBProvider implements IVectorDbProvider {
       namespace,
       loadDocs(this.dataDir, namespace).filter((d) => !idSet.has(d.id)),
     );
+  }
+
+  async keepOnly(namespace: string, docIds: readonly string[]): Promise<void> {
+    const docs = loadDocs(this.dataDir, namespace);
+    const kept = docs.filter((d) => docIds.includes(String(d.metadata.docId)));
+    if (kept.length < docs.length) saveDocs(this.dataDir, namespace, kept);
   }
 
   async search(
