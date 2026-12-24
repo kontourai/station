@@ -25,6 +25,12 @@ const logger = createLogger({ name: 'project-creation' });
 /** Startup leaves an attempt alone that another process still works on. */
 const STARTUP_LOCK_WAIT_MS = 25;
 
+const warnUnfinished = (error: unknown, requestId?: string) =>
+  logger.warn('An interrupted Project creation could not be finished', {
+    ...(requestId ? { requestId } : {}),
+    error: error instanceof Error ? error.message : String(error),
+  });
+
 const recordSchema = z
   .object({
     requestId: z.string().uuid(),
@@ -201,40 +207,47 @@ export class ProjectCreationService {
     rmSync(this.attemptPath(id), { force: true });
   }
 
-  /** At startup, before anyone can delete a Project: finish what was cut off. */
+  /**
+   * At startup, before anyone can delete a Project: finish what was cut off.
+   * Whatever is wrong with the files here, Station still starts.
+   */
   async finishInterrupted(publish: PublishProject): Promise<void> {
     if (!existsSync(this.root)) return;
-    for await (const entry of await opendir(this.root)) {
-      const id = entry.name;
-      if (
-        !entry.isDirectory() ||
-        !z.string().uuid().safeParse(id).success ||
-        !existsSync(this.attemptPath(id))
-      )
-        continue;
-      const release = await acquireFileMutationLockAsync(
-        join(this.root, id, 'operation.mutation'),
-        { timeoutMs: STARTUP_LOCK_WAIT_MS },
-      ).catch(() => undefined);
-      if (!release) continue;
-      try {
-        const record = this.read(id);
-        if (!record) rmSync(this.attemptPath(id), { force: true });
-        else if (
-          record.phase === 'created' ||
-          this.observe(record).phase === 'created'
+    try {
+      for await (const entry of await opendir(this.root)) {
+        const id = entry.name;
+        if (
+          !entry.isDirectory() ||
+          !z.string().uuid().safeParse(id).success ||
+          !existsSync(this.attemptPath(id))
         )
-          this.finish(record);
-        else await this.publish(record, publish);
-      } catch (error) {
-        logger.warn('An interrupted Project creation could not be finished', {
-          requestId: id,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      } finally {
-        await release();
+          continue;
+        const release = await acquireFileMutationLockAsync(
+          join(this.root, id, 'operation.mutation'),
+          { timeoutMs: STARTUP_LOCK_WAIT_MS },
+        ).catch(() => undefined);
+        if (!release) continue;
+        try {
+          await this.finishOne(id, publish);
+        } catch (error) {
+          warnUnfinished(error, id);
+        }
+        await release().catch((error: unknown) => warnUnfinished(error, id));
       }
+    } catch (error) {
+      warnUnfinished(error);
     }
+  }
+
+  private async finishOne(id: string, publish: PublishProject) {
+    const record = this.read(id);
+    if (!record) rmSync(this.attemptPath(id), { force: true });
+    else if (
+      record.phase === 'created' ||
+      this.observe(record).phase === 'created'
+    )
+      this.finish(record);
+    else await this.publish(record, publish);
   }
 
   private read(id: string): CreationRecord | null {

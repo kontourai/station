@@ -292,6 +292,16 @@ test('an unclear request from an older Station is never made by itself, and a br
   expect(readFileSync(receipt, 'utf8')).toBe('{broken');
 });
 
+test('a file in place of the saved requests never stops a start', async () => {
+  const f = fixture();
+  const requests = join(f.home, 'project-creation-requests');
+  writeFileSync(requests, 'not a folder');
+  await f.service.finishInterrupted(async () => {
+    throw new Error('must not make it');
+  });
+  expect(readFileSync(requests, 'utf8')).toBe('not a folder');
+});
+
 test('a completed receipt cannot recreate a deleted Project or bind a replacement with the same slug', async () => {
   const f = fixture();
   const id = randomUUID();
