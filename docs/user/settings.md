@@ -1454,7 +1454,7 @@ explains what you can do with the devices once a host is ready.
 In **Connect a Station**, choose **Nearby Stations** when discovery is available.
 On the Windows and macOS desktop apps, discovery also needs **Desktop Nearby
 discovery** in **Settings → Host options** on the selected Station. It starts
-off; a Station that had the **Desktop nearby discovery** Feature Preview on
+off, and only the Station operator in person can change it; a Station that had the **Desktop nearby discovery** Feature Preview on
 before December 21, 2026 starts with it on.
 While it is on, the app looks on the local network for at most five seconds
 each time its Stations dialog or Connect a Station opens. On macOS, the first
@@ -1594,8 +1594,8 @@ privacy details.
 ### Archive settled conversations
 
 On a personal Station, turn on **Archive older conversations** in **Settings →
-Host options**. It starts off. A Station that had the **Conversation database
-retention** Feature Preview on before December 21, 2026 starts with it on.
+Host options**. It starts off, and only the Station operator in person can
+change it. A Station that had the **Conversation database retention** Feature Preview on before December 21, 2026 starts with it on.
 While it is on, Station checks, while it is idle, for conversations that have
 been inactive for 30 days. Their titles stay in history and remain
 searchable. Open a conversation to restore its transcript and continue with

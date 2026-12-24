@@ -1025,6 +1025,48 @@ describe('Config Routes', () => {
     await expect(json(response)).resolves.toMatchObject({ success: false });
   });
 
+  // Operator-only (2026-12-24): one opens local-network discovery, the other
+  // moves people's data.
+  test.each([['desktopNearbyDiscovery'], ['conversationRetention']] as const)(
+    'an agent cannot turn on %s; the operator can',
+    async (key) => {
+      const loader = createMockConfigLoader();
+      const app = new Hono();
+      let agent = true;
+      app.use('*', async (c, next) => {
+        setRuntimeAuthenticatedRequestPrincipal(
+          c.req.raw,
+          agent
+            ? {
+                kind: 'internal',
+                credential: 'internal-test',
+                authority: 'operator-credential',
+                source: 'bearer',
+              }
+            : {
+                kind: 'credential',
+                credential: 'operator-test',
+                authority: 'operator-credential',
+                source: 'bearer',
+              },
+        );
+        await next();
+      });
+      app.route('/', createConfigRoutes(loader as any, mockLogger));
+      const turnOn = () =>
+        app.request('/app', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [key]: true }),
+        });
+      expect((await turnOn()).status).toBe(403);
+      expect(loader.updateAppConfig).not.toHaveBeenCalled();
+      agent = false;
+      expect((await turnOn()).status).toBe(200);
+      expect(loader.updateAppConfig).toHaveBeenCalled();
+    },
+  );
+
   describe('#3994: terminal history retention', () => {
     const put = async (body: object, initial?: Record<string, unknown>) => {
       const loader = createMockConfigLoader(

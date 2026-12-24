@@ -206,6 +206,10 @@ const STATION_SAFETY_KEYS = [
   'taskTrackerFollowUps',
   // Collects private memories, which cannot be deleted yet.
   'privateMemory',
+  // Opens local-network discovery for the desktop app.
+  'desktopNearbyDiscovery',
+  // Moves people's older conversations out of the live database.
+  'conversationRetention',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**
