@@ -159,6 +159,22 @@
 .project-sources__group {
   padding-block: var(--k-space-4);
   border-top: 1px solid var(--k-line);
+  font-size: var(--st-body);
+}
+/* The card's header already draws the line above its first part. */
+.project-sources > .project-sources__group:first-child {
+  padding-block-start: 0;
+  border-top: 0;
+}
+/* A part's name is never larger than the card's title, and a name inside a part
+   is a step smaller again. */
+.project-sources :is(h3, h4) {
+  margin: 0;
+  font-size: var(--st-prose);
+  font-weight: var(--st-w-strong);
+}
+.project-sources h4 {
+  font-size: var(--st-body);
 }
 .project-sources__group > summary {
   min-height: 44px;

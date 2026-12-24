@@ -41,8 +41,7 @@
   color: var(--st-text);
   background: transparent;
   border: 0;
-  /* A title on two lines keeps the room one line has. */
-  padding: var(--k-space-2) 0;
+  padding: 0;
   cursor: pointer;
   font: inherit;
   overflow-wrap: anywhere;
@@ -70,7 +69,18 @@
   padding-inline: var(--k-space-2);
 }
 
-/* Tasks and chats under the composer; nothing to list leaves no gap. */
+/* Tasks and chats under the composer, one column rhythm apart; nothing to
+   list leaves no gap. */
+.project-overview__lists {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-6);
+}
+
+.project-overview__lists > * {
+  margin-block: 0;
+}
+
 .project-overview__lists:empty {
   display: none;
 }

@@ -62,17 +62,12 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
   });
 
   test.each([390, 1440])(
-    'cards in a column stand 16 px apart, and rows bring their own height, at %ipx',
+    'cards in a column stand 16 px apart at %ipx',
     async (width) => {
       const { container, unmount } = render(
         <div className="page-columns">
           <div className="page-columns__main">
-            <PageSection
-              title="In progress"
-              bodyClassName="page-section__body--rows"
-            >
-              <div style={{ blockSize: 44 }}>One row</div>
-            </PageSection>
+            <PageSection title="In progress">Text</PageSection>
             <div className="card-stack">
               <PageSection title="Recent chats">Text</PageSection>
               <PageSection title="Views">Text</PageSection>
@@ -89,20 +84,13 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
         );
         const cards = await page.$$eval('.page-section', (all) =>
           all.map((card) => {
-            const box = card.getBoundingClientRect();
-            const body = card.querySelector('.page-section__body');
-            return {
-              top: box.top,
-              bottom: box.bottom,
-              body: body?.getBoundingClientRect().height ?? 0,
-            };
+            const { top, bottom } = card.getBoundingClientRect();
+            return { top, bottom };
           }),
         );
         expect(cards).toHaveLength(3);
         expect(cards[1].top - cards[0].bottom).toBeCloseTo(16, 0);
         expect(cards[2].top - cards[1].bottom).toBeCloseTo(16, 0);
-        // 44px of row and 4px at each end, not the card's padding twice.
-        expect(cards[0].body).toBeCloseTo(52, 0);
       } finally {
         await page.close();
       }

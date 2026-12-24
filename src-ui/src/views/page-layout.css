@@ -194,12 +194,6 @@
   padding: var(--page-section-inset);
 }
 
-/* A list of rows brings its own height, so the card adds only a sliver above
-   the first row and below the last. */
-.page-section__body--rows {
-  padding-block: var(--k-space-1);
-}
-
 /* The card's own padding is the inset; an empty or failed list adds no more, so
    its text starts under the title. */
 .page-section__body > .empty.empty--compact,
