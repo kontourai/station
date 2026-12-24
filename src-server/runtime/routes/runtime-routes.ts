@@ -13342,6 +13342,10 @@ export function configureRuntimeRoutes(
   });
   // Commands agents ask to run (#3994); absent on a host with no terminals.
   let terminalRuns: TerminalRunRequests | undefined;
+  /** The Session a conversation works in now; a Session names itself. */
+  const currentSessionId = (conversation: string) =>
+    context.orchestrationEventStore?.conversationSessions(conversation).at(-1)
+      ?.sessionId ?? conversation;
   /**
    * Where a terminal in a binding starts: the Project's directory, or a
    * thread's own directory as `threadDirectory` reads it (the Project's when
@@ -13365,11 +13369,7 @@ export function configureRuntimeRoutes(
       : undefined;
     const thread = scope.bindingKey.startsWith('thread:')
       ? scope.bindingKey.slice('thread:'.length)
-      : conversation &&
-        (context.orchestrationEventStore
-          ?.conversationSessions(conversation)
-          .at(-1)?.sessionId ??
-          conversation);
+      : conversation && currentSessionId(conversation);
     const root =
       scope.bindingKey === 'project'
         ? resolveWorkspacePath(project.slug)
@@ -14389,6 +14389,7 @@ export function configureRuntimeRoutes(
         } catch {
           return { available: false, reason: 'Project is unavailable' };
         }
+        const thread = routeContext.req.query('thread');
         const threaded = await pullRequestSessionForReader(
           {
             canRead: (id) =>
@@ -14401,7 +14402,7 @@ export function configureRuntimeRoutes(
                 INTERNAL_SESSION_READ_SCOPE,
               ),
           },
-          routeContext.req.query('thread'),
+          thread,
           projectSlug,
         );
         if (threaded === 'refused')
@@ -14416,7 +14417,14 @@ export function configureRuntimeRoutes(
             ? resolve(expandTilde(project.workingDirectory))
             : project.workingDirectory,
           workspaceIsolation: session?.workspaceIsolation,
-          sessionWorkingDirectory: session?.cwd,
+          // Read for a caller who may read that session (checked above). The
+          // list may not know its Project; the resolver takes the folder only
+          // if Git names it a worktree of this one.
+          sessionWorkingDirectory: thread
+            ? context.orchestrationEventStore?.readSessionByThread(
+                currentSessionId(thread),
+              )?.cwd
+            : undefined,
           requestedWorkingDirectory: routeContext.req.query('workingDirectory'),
           requireBranchState: request.requireBranchState,
           ...(request.repository?.owner && request.repository.name
