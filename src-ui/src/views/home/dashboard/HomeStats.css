@@ -106,6 +106,7 @@
 /* The figure's line is there before the figure is. */
 .home-stats__pane[data-full] h3 {
   min-block-size: 2rem;
+  line-height: 2rem;
 }
 .home-stats__heading p {
   margin: 0;

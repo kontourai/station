@@ -1,4 +1,3 @@
-import { TASK_LANE_LABELS } from '@kontourai/station-contracts/task-lane';
 import type { useTasksQuery } from '@kontourai/station-sdk';
 import { useApiQuery } from '@kontourai/station-sdk';
 import { fetchUsageRollup } from '@kontourai/station-sdk/usage-rollup-query';
@@ -92,7 +91,6 @@ export function HomeProjects({
   const tasksFailure = useRetainedReadFailure(tasks, { held: true });
   useKeepTrying(tasksFailure?.retryable === true, () => void tasks.refetch());
   useKeepTrying(turns.isError, () => void turns.refetch());
-  const mostOpen = Math.max(1, ...rows.map((row) => row.tasks?.open ?? 0));
   return (
     <section
       className="home-board__projects"
@@ -179,7 +177,6 @@ export function HomeProjects({
               )}
               <OpenTasks
                 row={row}
-                most={mostOpen}
                 read={Boolean(tasks.data)}
                 failed={Boolean(tasksFailure)}
               />
@@ -204,11 +201,7 @@ export function HomeProjects({
                 </WorkEntry>
               ) : (
                 <span className="home-projects__none">
-                  {row.above
-                    ? 'Listed above'
-                    : row.at > 0
-                      ? null
-                      : 'Nothing yet'}
+                  {row.at > 0 ? 'Nothing to continue' : 'Nothing yet'}
                 </span>
               )}
             </li>
@@ -253,27 +246,17 @@ function Turns({
 
 function OpenTasks({
   row,
-  most,
   read,
   failed,
 }: {
   row: HomeProject;
-  most: number;
   read: boolean;
   failed: boolean;
 }) {
   if (!row.slug) return <span className="home-projects__tasks" />;
   const open = row.tasks?.open ?? 0;
-  const waiting = row.tasks?.states.needs_you ?? 0;
-  const width = (value: number) => ({ inlineSize: `${(value / most) * 100}%` });
   return (
     <div className="home-projects__tasks">
-      {(read || !failed) && (
-        <span className="home-projects__bar" aria-hidden="true">
-          <span data-state="needs_you" style={width(waiting)} />
-          <span style={width(open - waiting)} />
-        </span>
-      )}
       <InlineLink
         to={`/projects/${encodeURIComponent(row.slug)}/layouts/tasks`}
       >
@@ -284,11 +267,6 @@ function OpenTasks({
           : open
             ? `${open.toLocaleString()} open`
             : 'None open'}
-        {waiting > 0 && (
-          <span className="sr-only">
-            , {waiting} {TASK_LANE_LABELS.needs_you}
-          </span>
-        )}
       </InlineLink>
     </div>
   );

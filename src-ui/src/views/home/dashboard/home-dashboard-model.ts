@@ -23,8 +23,6 @@ export const DASHBOARD_DAYS = 14;
 /** Engines drawn as their own series; more become "Other engines". */
 export const MAX_ENGINE_SERIES = 5;
 
-type Money = { amount: number; currency: string };
-
 /** Input plus output, or `undefined` when neither was reported. */
 function rowTokens(row: UsageRollupRow): number | undefined {
   if (row.inputTokens === undefined && row.outputTokens === undefined)
@@ -32,43 +30,47 @@ function rowTokens(row: UsageRollupRow): number | undefined {
   return (row.inputTokens ?? 0) + (row.outputTokens ?? 0);
 }
 
-function addMoney(totals: Map<string, number>, buckets: readonly Money[]) {
-  for (const { currency, amount } of buckets)
-    totals.set(currency, (totals.get(currency) ?? 0) + amount);
+/** The window's tokens; nothing reported stays absent, never zero. */
+export function usageTokens(
+  rows: readonly UsageRollupRow[],
+): number | undefined {
+  const reported = rows.flatMap((row) => rowTokens(row) ?? []);
+  return reported.length
+    ? reported.reduce((sum, tokens) => sum + tokens, 0)
+    : undefined;
 }
 
-const moneyList = (totals: Map<string, number>): Money[] =>
-  [...totals].map(([currency, amount]) => ({ currency, amount }));
-
 /**
- * The window's totals. Tokens and costs nothing reported stay absent, never
- * zero; each currency keeps its own total, and estimates stay apart.
+ * One cost for the window, per currency, and the engines with tokens it says
+ * nothing about. An engine's own figure and Station's estimate can describe
+ * the same turns, so a day takes the engine's and else the estimate.
  */
-export function usageTotals(rows: readonly UsageRollupRow[]): {
-  tokens?: number;
-  reported: Money[];
-  estimated: Money[];
-} {
-  let tokens: number | undefined;
-  const reported = new Map<string, number>();
-  const estimated = new Map<string, number>();
-  for (const row of rows) {
-    const value = rowTokens(row);
-    if (value !== undefined) tokens = (tokens ?? 0) + value;
-    addMoney(
-      reported,
-      row.reportedCostBuckets ?? (row.reportedCost ? [row.reportedCost] : []),
-    );
-    addMoney(
-      estimated,
-      row.estimatedCostBuckets ??
-        (row.estimatedCost ? [row.estimatedCost] : []),
-    );
+export function usageCost(
+  split: readonly { provider: string; rows: readonly UsageRollupRow[] }[],
+  showEstimates: boolean,
+): { costs: { currency: string; amount: number }[]; without: string[] } {
+  const totals = new Map<string, number>();
+  const priced = new Set<string>();
+  const used = new Set<string>();
+  for (const { provider, rows } of split) {
+    const series = engineSeries(provider);
+    for (const row of rows) {
+      if (rowTokens(row)) used.add(series);
+      const reported =
+        row.reportedCostBuckets ?? (row.reportedCost ? [row.reportedCost] : []);
+      const estimated =
+        row.estimatedCostBuckets ??
+        (row.estimatedCost ? [row.estimatedCost] : []);
+      const known = reported.length || !showEstimates ? reported : estimated;
+      for (const { currency, amount } of known) {
+        priced.add(series);
+        totals.set(currency, (totals.get(currency) ?? 0) + amount);
+      }
+    }
   }
   return {
-    tokens,
-    reported: moneyList(reported),
-    estimated: moneyList(estimated),
+    costs: [...totals].map(([currency, amount]) => ({ currency, amount })),
+    without: [...used].filter((series) => !priced.has(series)),
   };
 }
 

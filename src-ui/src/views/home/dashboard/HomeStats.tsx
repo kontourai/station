@@ -1,5 +1,4 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { SCHEDULER_RECENT_OUTCOMES_LIMIT } from '@kontourai/station-contracts/scheduler';
 import { useApiQuery, useSchedulerJobs } from '@kontourai/station-sdk';
 import {
   fetchUsageRollup,
@@ -22,10 +21,7 @@ import { schedulerJobDialogStore } from '../../../contexts/scheduler-job-dialog-
 import { useActiveStationName } from '../../../hooks/useActiveStationName';
 import { useKeepTrying } from '../../../hooks/useKeepTrying';
 import { useOnline } from '../../../hooks/useOnline';
-import {
-  formatCostBuckets,
-  useShowEstimatedCosts,
-} from '../../../lib/cost-formatting';
+import { useShowEstimatedCosts } from '../../../lib/cost-formatting';
 import { formatTokenCount } from '../../../utils/formatTokenCount';
 import { outcomesSummary } from '../../schedule/automationRow';
 import { OutcomeCells, OutcomeLegend } from '../../schedule/OutcomeStrip';
@@ -47,7 +43,8 @@ import {
   type TokenDay,
   tokenDays,
   UNSPLIT_SERIES,
-  usageTotals,
+  usageCost,
+  usageTokens,
 } from './home-dashboard-model';
 import './HomeStats.css';
 
@@ -159,7 +156,7 @@ export function HomeStats({
   const jobsFailure = useRetainedReadFailure(jobs, { held: true });
   /** Whether each has figures; undefined until its read answers. */
   const hasFigures: Record<HomeChart, boolean | undefined> = {
-    tokens: usage.data && (usageTotals(usage.data.rows).tokens ?? 0) > 0,
+    tokens: usage.data && (usageTokens(usage.data.rows) ?? 0) > 0,
     automations: jobs.data && automationsWithRuns(jobs.data).length > 0,
   };
   const answered =
@@ -189,7 +186,8 @@ export function HomeStats({
         <div className="home-board__heading-actions">
           <Button
             variant="ghost"
-            size="sm"
+            tone="link"
+            className="home-board__link"
             aria-pressed={tables}
             onClick={() => setTables(!tables)}
           >
@@ -217,6 +215,36 @@ export function HomeStats({
   );
 }
 
+/** "about $78 without Codex": what the engines and Station's prices add up to. */
+function costWords(
+  split: Parameters<typeof usageCost>[0],
+  showEstimates: boolean,
+  /** There are engines beyond the ones read one by one. */
+  more: boolean,
+): string | undefined {
+  const { costs, without } = usageCost(split, showEstimates);
+  if (costs.length === 0) return undefined;
+  const digits = (amount: number) => (amount >= 10 ? 0 : 2);
+  const sum = costs
+    .map(({ currency, amount }) =>
+      /^[A-Z]{3}$/.test(currency)
+        ? new Intl.NumberFormat(undefined, {
+            style: 'currency',
+            currency,
+            minimumFractionDigits: digits(amount),
+            maximumFractionDigits: digits(amount),
+          }).format(amount)
+        : `${amount.toFixed(digits(amount))} ${currency}`,
+    )
+    .join(' and ');
+  const missing = without.map(seriesLabel);
+  if (more) missing.push('others');
+  if (missing.length === 0) return `about ${sum}`;
+  return `about ${sum} without ${
+    missing.length > 2 ? 'some engines' : missing.join(' and ')
+  }`;
+}
+
 function TokensPane({
   answer: { usage, split, data, failure, stale, online },
   full,
@@ -227,29 +255,26 @@ function TokensPane({
   tables: boolean;
 }) {
   const showEstimates = useShowEstimatedCosts();
-  const totals = usageTotals(data?.rows ?? []);
-  const reported = formatCostBuckets(
-    totals.reported,
-    undefined,
-    false,
-    'signature',
-  );
-  const estimated = showEstimates
-    ? formatCostBuckets(undefined, totals.estimated, true, 'signature')
-    : undefined;
+  const tokens = usageTokens(data?.rows ?? []);
+  const cost =
+    data &&
+    split.data &&
+    costWords(
+      split.data,
+      showEstimates,
+      observedEngines(data.coverage).length > split.data.length,
+    );
   const note = data ? coverageNote(data.coverage) : null;
   return (
     <Pane
       chart="tokens"
       title="Tokens"
-      figure={totals.tokens ? formatTokenCount(totals.tokens) : undefined}
-      about={['tokens', reported && `${reported} reported`, estimated]
-        .filter(Boolean)
-        .join(' · ')}
+      figure={tokens ? formatTokenCount(tokens) : undefined}
+      about={['tokens', cost].filter(Boolean).join(' · ')}
       period={[note, 'By engine, each UTC day'].filter(Boolean).join(' · ')}
       full={full}
       says={
-        !data || totals.tokens
+        !data || tokens
           ? undefined
           : data.rows.length
             ? 'No tokens reported in this period'
@@ -267,7 +292,7 @@ function TokensPane({
         ) : null
       }
     >
-      {totals.tokens && data ? (
+      {tokens && data ? (
         <TokensChart usage={data} split={split.data} tables={tables} />
       ) : null}
     </Pane>
@@ -290,21 +315,14 @@ function AutomationsPane({
   const known = jobs.data ?? [];
   const run = automationsWithRuns(known);
   const shown = tables ? run : run.slice(0, CHART_ROWS);
-  const runs = tables ? SCHEDULER_RECENT_OUTCOMES_LIMIT : CHART_RUNS;
-  const outcomes = shown.flatMap(
-    (job) => latestRuns(job, runs).recentOutcomes?.outcomes ?? [],
-  );
-  const failedRuns = outcomes.filter((one) => one === 'failed').length;
   return (
     <Pane
       chart="automations"
-      title="Automation runs"
-      figure={outcomes.length ? outcomes.length.toLocaleString() : undefined}
-      about={`latest automation run${outcomes.length === 1 ? '' : 's'} · ${failedRuns.toLocaleString()} failed`}
+      title="Automations"
       period={
         run.length > shown.length
-          ? `${shown.length} of ${run.length} automations, latest ${runs} runs`
-          : `Up to ${runs} of each, oldest first`
+          ? `${shown.length} of ${run.length}, latest runs of each, oldest first`
+          : 'Latest runs of each, oldest first'
       }
       full={full}
       says={
@@ -381,7 +399,7 @@ function AutomationsPane({
                       label={outcomesSummary(recent)}
                     />
                     <span className="home-stats__bar-value" aria-hidden="true">
-                      {failed} failed
+                      {failed > 0 && `${failed} failed`}
                     </span>
                   </InlineLink>
                 </li>
@@ -417,7 +435,7 @@ function Pane({
   /** The number the chart adds up to. */
   figure?: string;
   /** What that number is, after it. */
-  about: string;
+  about?: string;
   period: string;
   /** What it says when it has no figures. */
   says?: string;

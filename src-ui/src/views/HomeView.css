@@ -142,7 +142,7 @@
 .home-board {
   --home-line: calc(var(--k-border-thin) * 2);
   --home-row: 5.5rem;
-  --home-project-row: 7.25rem;
+  --home-project-row: 6.75rem;
   --home-names-row: 0rem;
   display: grid;
   gap: var(--k-space-6) var(--k-space-5);

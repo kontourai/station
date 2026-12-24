@@ -16,7 +16,8 @@ import {
   projectTaskRows,
   tokenDays,
   UNSPLIT_SERIES,
-  usageTotals,
+  usageCost,
+  usageTokens,
 } from '../home-dashboard-model';
 
 const row = (day: string, extra: Partial<UsageRollupRow> = {}) =>
@@ -38,37 +39,65 @@ const coverage = (extra: Partial<UsageCoverage> = {}): UsageCoverage => ({
 });
 
 describe('usage totals', () => {
-  test('nothing reported stays absent rather than zero', () => {
-    expect(usageTotals([row('2026-12-20')])).toEqual({
-      tokens: undefined,
-      reported: [],
-      estimated: [],
+  test('tokens nothing reported stay absent rather than zero', () => {
+    expect(usageTokens([row('2026-12-20')])).toBeUndefined();
+    expect(
+      usageTokens([
+        row('2026-12-20', { inputTokens: 10 }),
+        row('2026-12-21', { outputTokens: 5 }),
+      ]),
+    ).toBe(15);
+  });
+
+  const split = [
+    {
+      provider: 'claude',
+      rows: [
+        row('2026-12-20', {
+          inputTokens: 10,
+          reportedCostBuckets: [
+            { currency: 'USD', amount: 1 },
+            { currency: 'EUR', amount: 2 },
+          ],
+          // The same turns, priced by Station as well.
+          estimatedCostBuckets: [
+            { currency: 'USD', amount: 100, pricingSnapshotId: 'p' },
+          ],
+        }),
+      ],
+    },
+    {
+      provider: 'bedrock',
+      rows: [
+        row('2026-12-21', {
+          inputTokens: 5,
+          estimatedCostBuckets: [
+            { currency: 'USD', amount: 9, pricingSnapshotId: 'p' },
+          ],
+        }),
+      ],
+    },
+    { provider: 'codex', rows: [row('2026-12-21', { inputTokens: 5 })] },
+  ];
+
+  test('one cost per currency, never the same turns twice', () => {
+    expect(usageCost(split, true)).toEqual({
+      costs: [
+        { currency: 'USD', amount: 10 },
+        { currency: 'EUR', amount: 2 },
+      ],
+      without: ['codex'],
     });
   });
 
-  test('currencies are never added together, and estimates stay apart', () => {
-    const totals = usageTotals([
-      row('2026-12-20', {
-        inputTokens: 10,
-        reportedCostBuckets: [
-          { currency: 'USD', amount: 1 },
-          { currency: 'EUR', amount: 2 },
-        ],
-      }),
-      row('2026-12-21', {
-        outputTokens: 5,
-        reportedCost: { currency: 'USD', amount: 3 },
-        estimatedCostBuckets: [
-          { currency: 'USD', amount: 9, pricingSnapshotId: 'p' },
-        ],
-      }),
-    ]);
-    expect(totals.tokens).toBe(15);
-    expect(totals.reported).toEqual([
-      { currency: 'USD', amount: 4 },
-      { currency: 'EUR', amount: 2 },
-    ]);
-    expect(totals.estimated).toEqual([{ currency: 'USD', amount: 9 }]);
+  test('without estimates an engine only Station prices has no cost', () => {
+    expect(usageCost(split, false)).toEqual({
+      costs: [
+        { currency: 'USD', amount: 1 },
+        { currency: 'EUR', amount: 2 },
+      ],
+      without: ['station', 'codex'],
+    });
   });
 });
 

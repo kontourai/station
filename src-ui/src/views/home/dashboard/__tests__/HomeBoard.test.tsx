@@ -139,7 +139,13 @@ const usageRows = [
 const byEngine: Record<string, UsageRollupRow[]> = {
   claude: [
     row('2026-12-21', { inputTokens: 1_200 }),
-    row('2026-12-22', { inputTokens: 3_000 }),
+    row('2026-12-22', {
+      inputTokens: 3_000,
+      reportedCostBuckets: [
+        { currency: 'USD', amount: 4.5 },
+        { currency: 'EUR', amount: 12.4 },
+      ],
+    }),
   ],
   codex: [row('2026-12-22', { outputTokens: 1_000 })],
 };
@@ -387,9 +393,8 @@ describe('Finished', () => {
     expect(continueWork).toHaveBeenCalledWith(one);
     fireEvent.click(list.getByRole('link', { name: 'Show all' }));
     expect(navigate).toHaveBeenLastCalledWith('/inbox');
-    // Named here, so its Project offers the next one to go on with.
-    expect(part('Your projects').queryByText('one')).toBeNull();
-    expect(part('Your projects').getByText('opened')).toBeTruthy();
+    // Named here too: it is what its Project was last worked on.
+    expect(part('Your projects').getByText('one')).toBeTruthy();
   });
 
   test('is not there when nothing finished, and is remembered when it is', () => {
@@ -445,15 +450,13 @@ describe('Your projects', () => {
 describe('The last 14 days', () => {
   const tokens = () => part('Tokens');
 
-  test('keeps currencies and estimates apart', async () => {
+  test('says one cost for each currency, and which engine it leaves out', async () => {
     mount();
     expect(
       await tokens().findByRole('heading', {
-        name: '5.2k tokens · $4.50 · €2.00 reported · $9.25 est.',
+        name: '5.2k tokens · about $4.50 and €12 without Codex',
       }),
     ).toBeTruthy();
-    act(() => deviceSettingsStore.set('showEstimatedCosts', false));
-    await waitFor(() => expect(screen.queryByText(/est\./)).toBeNull());
   });
 
   test('nothing reported is said in words, never as zero', async () => {
@@ -563,7 +566,7 @@ describe('the page keeps its shape', () => {
     expect(full('Tokens')).toBe(false);
     await act(async () => answer([]));
     await waitFor(() => expect(full('Tokens')).toBe(true));
-    expect(full('Automation runs')).toBe(false);
+    expect(full('Automations')).toBe(false);
     await waitFor(() =>
       expect(readCardSizes(scope.apiBase)).toEqual({
         charts: ['tokens'],

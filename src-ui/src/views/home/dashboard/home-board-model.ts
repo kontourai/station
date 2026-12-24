@@ -7,23 +7,17 @@ export interface HomeProject {
   slug?: string;
   name: string;
   tasks?: ProjectTaskRow;
-  /** The newest work that is not already listed above it. */
+  /** Its newest work that can be gone on with, wherever else it is listed. */
   last?: HomeLaneItem;
-  /** Some of its work is listed above it. */
-  above: boolean;
   /** When anything in it last changed. */
   at: number;
 }
 
-/**
- * The Projects, most recently worked in first, then the chats without one.
- * `last` leaves out what the page lists above, so nothing is said twice.
- */
+/** The Projects, most recently worked in first, then the chats without one. */
 export function homeProjects({
   projects,
   lanes,
   tasks,
-  finished = [],
   canContinue,
 }: {
   projects: readonly { slug: string; name?: string }[];
@@ -32,30 +26,27 @@ export function homeProjects({
     'needsYou' | 'running' | 'idle' | 'recentlyFinished' | 'settled' | 'done'
   >;
   tasks: readonly ProjectTaskRow[];
-  /** The finished chats the page names above. */
-  finished?: readonly HomeLaneItem[];
   canContinue: (item: HomeLaneItem) => boolean;
 }): HomeProject[] {
-  const listed = [...lanes.needsYou, ...lanes.running, ...finished];
-  const rest = [
+  const work = [
+    ...lanes.needsYou,
+    ...lanes.running,
     ...lanes.idle,
     ...lanes.recentlyFinished,
     ...lanes.settled,
     ...(lanes.done ?? []),
-  ].filter((item) => !finished.includes(item));
+  ];
   const mine = (item: HomeLaneItem) => !item.environmentId;
   const describe = (slug: string | undefined, name: string): HomeProject => {
     const here = (item: HomeLaneItem) =>
       mine(item) && (item.projectSlug || undefined) === slug;
-    const others = rest.filter(here).sort((a, b) => b.updatedAt - a.updatedAt);
-    const above = listed.filter(here);
+    const all = work.filter(here).sort((a, b) => b.updatedAt - a.updatedAt);
     return {
       slug,
       name,
       tasks: slug ? tasks.find((row) => row.slug === slug) : undefined,
-      last: others.find(canContinue),
-      above: above.length > 0,
-      at: Math.max(0, ...[...others, ...above].map((item) => item.updatedAt)),
+      last: all.find(canContinue),
+      at: all[0]?.updatedAt ?? 0,
     };
   };
   const rows = projects

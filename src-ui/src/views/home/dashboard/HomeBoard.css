@@ -42,6 +42,7 @@
   align-items: center;
   min-block-size: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
   font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
   text-decoration: none;
 }
 .home-board__link:hover {
@@ -204,22 +205,6 @@ span.home-projects__days {
 .home-projects__tasks > a:hover {
   text-decoration: underline;
 }
-.home-projects__bar {
-  display: flex;
-  flex: none;
-  gap: calc(var(--k-space-1) / 2);
-  inline-size: 5.5rem;
-  block-size: 0.5rem;
-  overflow: hidden;
-  border-radius: var(--st-radius-pill);
-  background: var(--k-line);
-}
-.home-projects__bar > span {
-  background: color-mix(in srgb, var(--k-text-muted) 60%, var(--k-panel));
-}
-.home-projects__bar > [data-state="needs_you"] {
-  background: var(--k-caution);
-}
 .home-projects__last {
   display: flex;
   grid-area: last;
@@ -274,7 +259,7 @@ span.home-projects__days {
   .home-projects__names,
   .home-projects__row {
     display: grid;
-    grid-template: none / minmax(8rem, 1fr) 11rem 9.5rem minmax(0, 2.4fr);
+    grid-template: none / minmax(8rem, 1fr) 11rem 7rem minmax(0, 2.4fr);
     align-items: center;
     gap: var(--k-space-5);
     padding: 0 var(--k-space-4);

@@ -7,11 +7,7 @@ import { needRows } from '../../../components/needs/needs-model';
 import { useNeeds } from '../../../components/needs/useNeeds';
 import { canContinue } from '../can-continue';
 import { finishedChats } from '../finished-chats';
-import {
-  HOME_FINISHED_ROWS,
-  type HomeCardSizes,
-  writeCardSizes,
-} from '../home-card-sizes';
+import { type HomeCardSizes, writeCardSizes } from '../home-card-sizes';
 import type { useHomeViewModel } from '../useHomeViewModel';
 import type { HomeWorkLanes } from '../useHomeWorkLanes';
 import { HomeFinished } from './HomeFinished';
@@ -34,9 +30,8 @@ export interface HomeBoardProps {
 
 /**
  * Home under its message box, in the order a person needs it: what waits for
- * them and what is running, what finished and has not been opened, where to pick up in each Project, then how the
- * last days went. Each thing is said once: work listed under Needs you or
- * Working now is not a Project's "last worked on" too.
+ * them and what is running, what finished and has not been opened, where to
+ * pick up in each Project, then how the last days went.
  *
  * Loaded after the first view with its own reads. `HomeBoardFrame` draws the
  * same sections at the same heights from the first paint.
@@ -68,7 +63,6 @@ export function HomeBoard({
   const rows = homeProjects({
     projects,
     lanes,
-    finished: finished.slice(0, HOME_FINISHED_ROWS),
     tasks: taskRows,
     canContinue: (item) => canContinue(item, workFacts?.get(item.id)),
   });

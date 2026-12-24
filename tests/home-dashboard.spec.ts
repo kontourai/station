@@ -470,7 +470,7 @@ for (const width of [390, 1440]) {
       const notice = tokens.getByRole('status').filter({ hasText: /^From / });
       await expect(tokens).toHaveAttribute('aria-busy', 'true');
       await expect(
-        part(page, 'Automation runs').getByText(/latest automation runs/),
+        part(page, 'Automations').getByText(/^Latest runs of each/),
       ).toBeVisible();
       const loading = await places(page);
       expect(loading.length).toBeGreaterThan(6);

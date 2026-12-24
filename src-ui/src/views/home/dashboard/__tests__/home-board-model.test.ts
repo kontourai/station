@@ -58,24 +58,27 @@ describe('the Projects', () => {
     ]);
   });
 
-  test('pick up the newest work that is not already listed above them', () => {
+  test('pick up their newest work, also when it is listed above them', () => {
     const last = Object.fromEntries(
       read().map(({ name, last: item }) => [name, item?.id]),
     );
     expect(last).toEqual({
-      Web: 'newer',
-      App: undefined,
+      Web: 'asks',
+      App: 'runs',
       Quiet: undefined,
       'No project': 'loose',
     });
   });
 
-  test('say when their only work is listed above, and only then', () => {
-    expect(
-      read()
-        .filter((row) => !row.last && row.above)
-        .map(({ name }) => name),
-    ).toEqual(['App']);
+  test('pass over work that cannot be gone on with', () => {
+    const [web] = homeProjects({
+      projects: [{ slug: 'web', name: 'Web' }],
+      lanes: all,
+      tasks: [],
+      canContinue: (item) => item.id !== 'asks',
+    });
+    expect(web?.last?.id).toBe('newer');
+    expect(web?.at).toBe(minutes(1));
   });
 
   test('have no row for chats without a Project when there are none', () => {
