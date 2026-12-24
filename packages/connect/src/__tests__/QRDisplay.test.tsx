@@ -1,14 +1,8 @@
 // @vitest-environment jsdom
 /**
- * archive#3423 review MEDIUM-2/MEDIUM-3: `qr-round-trip.test.ts` takes the
- * `qrcode` package's default error-correction level, which says nothing
- * about whether `QRDisplay` passes an explicit `errorCorrectionLevel`, and
- * nothing enforced that `QRDisplay` actually imports `QR_MARGIN`/`QR_COLOR`
- * from `qr-render-options.ts` rather than its own literals — the extraction's stated purpose ("so the two cannot
- * silently drift") was unenforced convention, not derivation. This file
- * renders the real `QRDisplay` component with `qrcode` mocked and asserts
- * on the actual `QRCode.toCanvas` call it makes, converting both claims
- * into something a code change can break.
+ * archive#3423: renders the real `QRDisplay` with `qrcode` mocked and asserts on
+ * the actual `QRCode.toCanvas` call, so that its options cannot drift from
+ * `qr-render-options.ts`, which the round-trip tests draw with.
  */
 import { render, waitFor } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
@@ -24,10 +18,14 @@ const { toCanvas } = vi.hoisted(() => ({
 vi.mock('qrcode', () => ({ toCanvas, default: { toCanvas } }));
 
 import { QRDisplay } from '../react/QRDisplay';
-import { QR_COLOR, QR_MARGIN } from '../react/qr-render-options';
+import {
+  QR_COLOR,
+  QR_ERROR_CORRECTION,
+  QR_MARGIN,
+} from '../react/qr-render-options';
 
 describe('QRDisplay renders through the shared qr-render-options constants', () => {
-  test('passes QR_MARGIN/QR_COLOR from qr-render-options, and no errorCorrectionLevel', async () => {
+  test('passes the shared options and nothing else', async () => {
     toCanvas.mockClear();
     render(<QRDisplay url="http://192.168.1.42:3141" size={160} />);
 
@@ -39,17 +37,12 @@ describe('QRDisplay renders through the shared qr-render-options constants', () 
       Record<string, unknown>,
     ];
     expect(url).toBe('http://192.168.1.42:3141');
-    // Exact-match on the whole options object, not `toMatchObject`: a
-    // subset check would still pass if QRDisplay started also passing
-    // `errorCorrectionLevel` (or any other option) alongside the correct
-    // margin/color — the object-level `toEqual` is what makes the
-    // "and no errorCorrectionLevel" half of this test's title load-bearing
-    // rather than redundant with the property check below.
+    // The whole object: an option added here alone would not be tested.
     expect(options).toEqual({
       width: 160,
       margin: QR_MARGIN,
       color: QR_COLOR,
+      errorCorrectionLevel: QR_ERROR_CORRECTION,
     });
-    expect(options).not.toHaveProperty('errorCorrectionLevel');
   });
 });

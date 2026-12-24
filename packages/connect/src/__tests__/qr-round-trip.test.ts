@@ -28,12 +28,7 @@
  * QRDisplay/QRScanner produce and consume in production. No new
  * dependency, runs on every platform and in CI.
  *
- * Error-correction level is the one QR option this file does not import
- * from a shared constant: neither `QRDisplay`'s `QRCode.toCanvas` call nor
- * this file's `QRCode.create` call passes `errorCorrectionLevel`, so both
- * get the SAME `qrcode` package default rather than two copies of a chosen
- * value that could drift independently. `QRDisplay.test.tsx` pins that
- * `QRDisplay` passes none.
+ * The error-correction level comes from the same shared options.
  */
 import jsQR from 'jsqr';
 import { describe, expect, it } from 'vitest';

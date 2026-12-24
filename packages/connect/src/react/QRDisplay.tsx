@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { QR_COLOR, QR_MARGIN } from './qr-render-options';
+import { QR_COLOR, QR_ERROR_CORRECTION, QR_MARGIN } from './qr-render-options';
 
 export interface QRDisplayProps {
   url: string;
@@ -29,6 +29,7 @@ export function QRDisplay({ url, size = 160, label }: QRDisplayProps) {
         width: size * density,
         margin: QR_MARGIN,
         color: QR_COLOR,
+        errorCorrectionLevel: QR_ERROR_CORRECTION,
       })
         .then(() => {
           canvas.style.width = `${size}px`;

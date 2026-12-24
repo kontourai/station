@@ -7,5 +7,10 @@
  * QR code than production renders the moment either copy drifts
  * (station#3423 review LOW).
  */
+/**
+ * The lowest level: a screen isn't smudged or torn, and fewer, larger squares
+ * are what a camera needs from a distance.
+ */
+export const QR_ERROR_CORRECTION = 'L';
 export const QR_MARGIN = 2;
 export const QR_COLOR = { dark: '#000000', light: '#ffffff' } as const;

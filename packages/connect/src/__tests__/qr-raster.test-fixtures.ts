@@ -4,11 +4,14 @@
  * modules, and this paints them into an RGBA buffer `jsqr` decodes — the same
  * buffer shape `QRScanner` reads from its canvas. Colors and quiet zone come
  * from `QRDisplay`'s own `qr-render-options.ts`, so the two cannot drift.
- * Neither passes `errorCorrectionLevel`, so both use the `qrcode` default
- * (`QRDisplay.test.tsx` pins that `QRDisplay` passes none).
+ * So does the error-correction level (`QRDisplay.test.tsx` pins it).
  */
 import QRCode from 'qrcode';
-import { QR_COLOR, QR_MARGIN } from '../react/qr-render-options';
+import {
+  QR_COLOR,
+  QR_ERROR_CORRECTION,
+  QR_MARGIN,
+} from '../react/qr-render-options';
 
 function hexToRgb(hex: string): [number, number, number] {
   const value = Number.parseInt(hex.replace('#', ''), 16);
@@ -29,7 +32,9 @@ export function rasterizeQr(
   text: string,
   { targetWidth = 256, margin = QR_MARGIN } = {},
 ): RasterizedQr {
-  const { size, data: modules } = QRCode.create(text).modules;
+  const { size, data: modules } = QRCode.create(text, {
+    errorCorrectionLevel: QR_ERROR_CORRECTION,
+  }).modules;
   const scale = Math.max(1, Math.floor(targetWidth / (size + margin * 2)));
   const dim = (size + margin * 2) * scale;
   const data = new Uint8ClampedArray(dim * dim * 4);
