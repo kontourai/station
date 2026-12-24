@@ -313,14 +313,16 @@ export class FileMemoryAdapter implements ConversationMemoryStorage {
     return this.conversations.deleteOwnedConversation(id, canDelete);
   }
 
+  /**
+   * Deletes everything the store holds of a chat, wherever it is: with its
+   * Agent, in the folder a removed plugin's Agent left behind, and among the
+   * chats that were put aside (`SET_ASIDE_AGENT_CHATS_DIR`). The one call a
+   * person's "delete this chat" needs here.
+   */
   async deleteConversation(id: string): Promise<void> {
     const conversation = await this.getConversation(id);
-    if (!conversation) {
-      return;
-    }
-
     await this.conversations.deleteConversationAssets(
-      conversation.resourceId,
+      conversation?.resourceId,
       id,
     );
   }

@@ -1,5 +1,42 @@
 [
   {
+    "timestampUtc": "2026-12-24T18:30:35Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261224.51638834026",
+    "sha": "d9037b2ad79e33061ecab7dd41045a2feb041d56",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/51638834026",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261224.51638834026 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "6e1cb881eef8353ebcd839c78f135443443508f9",
+      "groups": {
+        "feat": [],
+        "fix": [
+          "[#7018](https://github.com/kontourai/station/pull/7018) fix(ui): write counts and lists of names as whole sentences",
+          "[#7019](https://github.com/kontourai/station/pull/7019) fix(telemetry): start usage reports with the day after the yes",
+          "[#7009](https://github.com/kontourai/station/pull/7009) fix(coding): show every file of a project, and never open a branch another folder has open",
+          "[#7039](https://github.com/kontourai/station/pull/7039) fix(runtime): start Station when an Agent's provider is out of reach",
+          "[#7028](https://github.com/kontourai/station/pull/7028) fix(chat): keep files as long as their chat"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#7008](https://github.com/kontourai/station/pull/7008) test(gallery): clean up without the page",
+          "[#7027](https://github.com/kontourai/station/pull/7027) test(ui): let the button wording test read both labels",
+          "Merge commit from fork"
+        ]
+      },
+      "note": null,
+      "commitCount": 8
+    }
+  },
+  {
     "timestampUtc": "2026-12-24T11:10:51Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261224.51570259614",

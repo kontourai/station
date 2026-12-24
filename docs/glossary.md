@@ -613,6 +613,7 @@ links the code that owns each one.
 - **Policy class** — a Flow Agents enforcement category, such as workflow steering, quality gate, stop-goal-fit or config protection.
 - **Trust bundle** — an artifact of the Kontour product Surface with claims, evidence, policies and events. A **trust report** is its readable form, with each claim's status. A **transparency gap** is missing, stale, conflicting or insufficient evidence shown there.
 - **Readiness panel, Trust panel, Flow run console** — the Station panes for merge readiness, for trust bundles and reports, and for live Flow run and gate state. State across Kontour products is a **Console projection**; avoid "dashboard" for either.
+- **Commit chooser** — the list above the diff of every file a commit would record, each ticked or not. Not Git's staging area.
 - **Proposed change** — a file or content change suggested by an agent or the system and waiting for a decision. The **decision** approves, rejects or supersedes it.
 
 ## Extension packages and catalogues
