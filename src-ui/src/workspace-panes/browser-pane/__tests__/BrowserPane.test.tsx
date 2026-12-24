@@ -1461,6 +1461,40 @@ describe('BrowserPane address bar', () => {
     );
   });
 
+  test('a window the browser brings back from its memory says its size again', async () => {
+    stages([800, 500], [800, 500]);
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: ok(sessionView()),
+    });
+    await screen.findByTestId('live-canvas');
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(1));
+    const closings = () =>
+      calls.filter(
+        (c) => c.path.endsWith('/pane') && (c.body as { closed?: true }).closed,
+      );
+    const shown = (persisted: boolean) =>
+      act(() => {
+        window.dispatchEvent(
+          Object.assign(new Event('pageshow'), { persisted }),
+        );
+      });
+    // An ordinary load shows the page too; it has nothing to repeat.
+    shown(false);
+    for (const round of [1, 2]) {
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'));
+      });
+      await waitFor(() => expect(closings()).toHaveLength(round));
+      shown(true);
+      await waitFor(() => expect(paneCalls(calls)).toHaveLength(round + 1));
+    }
+    expect(paneCalls(calls).at(-1)).toEqual({
+      viewport: { width: 800, height: 500, deviceScaleFactor: 1 },
+    });
+  });
+
   test('the button waits a moment for the person in control, and comes if the page never fits', async () => {
     stages([800, 500], [800, 500]);
     renderPane({

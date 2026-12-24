@@ -140,11 +140,25 @@ export function useBrowserFit({
     };
   }, [enabled, id, immersive, stageRef]);
 
+  // A window brought back from the browser's memory said it was closed when it
+  // left; it is as big as before, so nothing else would make it speak again.
+  const [shownAgain, setShownAgain] = useState(0);
+  const toldRef = useRef(false);
+  useEffect(() => {
+    const shown = (event: PageTransitionEvent) => {
+      if (event.persisted) setShownAgain((times) => times + 1);
+    };
+    window.addEventListener('pageshow', shown);
+    return () => window.removeEventListener('pageshow', shown);
+  }, []);
+
   // Told on every change, watched or driven: it decides the page's size only
   // for the person in control, and Station knows who that is.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: shownAgain only asks for another report.
   useEffect(() => {
     if (!enabled || !id || !pane) return;
     let current = true;
+    toldRef.current = true;
     const opened = calls.current.openedHere?.(id) === true;
     api
       .pane(id, {
@@ -162,12 +176,9 @@ export function useBrowserFit({
     return () => {
       current = false;
     };
-  }, [api, enabled, id, pane, paneId]);
+  }, [api, enabled, id, pane, paneId, shownAgain]);
 
   // A closed pane's size must not decide anything later.
-  const told = enabled && !!pane;
-  const toldRef = useRef(told);
-  toldRef.current ||= told;
   useEffect(() => {
     if (!id) return;
     const gone = () => {
