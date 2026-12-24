@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { load } from 'js-yaml';
@@ -21,12 +22,12 @@ describe('fixed Stable desktop downloads', () => {
     const base =
       'https://github.com/kontourai/station/releases/download/stable-desktop';
     expect(stableDesktopDownloads('v1.2.3').map(({ url }) => url)).toEqual([
-      `${base}/station-desktop-macos-aarch64.dmg`,
-      `${base}/station-desktop-macos-x86_64.dmg`,
-      `${base}/station-desktop-windows-x86_64.msi`,
-      `${base}/station-desktop-linux-x86_64.AppImage`,
-      `${base}/station-desktop-linux-x86_64.deb`,
-      `${base}/station-desktop-linux-x86_64.rpm`,
+      `${base}/station-macos-aarch64.dmg`,
+      `${base}/station-macos-x86_64.dmg`,
+      `${base}/station-windows-x86_64.msi`,
+      `${base}/station-linux-x86_64.AppImage`,
+      `${base}/station-linux-x86_64.deb`,
+      `${base}/station-linux-x86_64.rpm`,
     ]);
   });
 
@@ -41,7 +42,13 @@ describe('fixed Stable desktop downloads', () => {
       writeFileSync(join(assets, source), `bytes of ${source}`);
     stageStableDesktopDownloads({ tag, assets, out });
     expect(readdirSync(out).sort()).toEqual(
-      downloads.map(({ name }) => name).sort(),
+      ['SHA256SUMS', ...downloads.map(({ name }) => name)].sort(),
+    );
+    const digest = createHash('sha256')
+      .update(`bytes of ${downloads[0].source}`)
+      .digest('hex');
+    expect(readFileSync(join(out, 'SHA256SUMS'), 'utf8').split('\n')[0]).toBe(
+      `${digest}  ${downloads[0].name}`,
     );
     for (const { name, source } of downloads)
       expect(readFileSync(join(out, name), 'utf8')).toBe(`bytes of ${source}`);

@@ -5,15 +5,22 @@
  * A Stable release names its files after its candidate tag
  * (`station-v0.2.0-rc.3-macos-aarch64.dmg`), which no website or guide can
  * link to. publish-release.yml therefore puts a copy of each installer, under
- * the names below, on the rolling `stable-desktop` release: the same way
- * Nightly has its fixed names. The addresses do not depend on which release
+ * the names below, on the rolling `stable-desktop` release, with a SHA256SUMS
+ * beside them: the same way Nightly has its fixed names. The addresses do not depend on which release
  * GitHub calls "Latest".
  *
  *   node scripts/lib/stable-desktop-downloads.mjs stage \
  *     --tag <release tag> --assets <dir> --out <dir>
  *   node scripts/lib/stable-desktop-downloads.mjs addresses
  */
-import { copyFileSync, mkdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { invokedDirectly } from './module-entry.mjs';
@@ -34,7 +41,7 @@ const INSTALLERS = Object.freeze([
 /** `{ name, source, url }` of every fixed download for release `tag`. */
 export function stableDesktopDownloads(tag) {
   return INSTALLERS.map((installer) => {
-    const name = `station-desktop-${installer}`;
+    const name = `station-${installer}`;
     return {
       name,
       source: `station-${tag}-${installer}`,
@@ -52,7 +59,19 @@ export function stageStableDesktopDownloads({ tag, assets, out }) {
   mkdirSync(out, { recursive: true });
   for (const { name, source } of downloads)
     copyFileSync(join(assets, source), join(out, name));
-  return downloads.map(({ name }) => name);
+  const names = downloads.map(({ name }) => name);
+  writeFileSync(
+    join(out, 'SHA256SUMS'),
+    names
+      .map((name) => {
+        const digest = createHash('sha256')
+          .update(readFileSync(join(out, name)))
+          .digest('hex');
+        return `${digest}  ${name}\n`;
+      })
+      .join(''),
+  );
+  return [...names, 'SHA256SUMS'];
 }
 
 if (invokedDirectly(import.meta.url)) {

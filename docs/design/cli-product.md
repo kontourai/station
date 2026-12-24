@@ -184,7 +184,7 @@ distributable Station: a `.git`-less source checkout plus `npm ci`, installed
 under `$STATION_ROOT/installs/<channel>/releases/<checksum>` (default
 `~/.station/installs/<channel>/releases/<checksum>`; a prebuilt per-platform
 archive installs under `.../versions/<version>` instead, see
-[Release channel ports](../guides/release-channel-ports.md#prebuilt-archives-and-source-releases)). It preserves every
+[Release channel ports](../guides/release-channel-ports.md#prebuilt-archives)). It preserves every
 checkout-required verb *by construction*, and it is how `station upgrade` works
 for non-git installs (`upgrade()` in `commands/lifecycle.ts`).
 
