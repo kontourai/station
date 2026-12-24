@@ -10376,7 +10376,12 @@ path yet. Station has no other terminal listener; see the
 `GET /api/system/voice-port` returns the analogous configured base plus 2. To a
 page on an added allowed address (which holds no voice socket) it answers
 `{ success: true, voice: false }` and no port, and the SDK's `fetchVoicePort`
-rejects with the fixed sentence the voice control shows.
+rejects with the fixed sentence the voice control shows. When the port could
+not be opened, the answer also has `unavailable: { port, portInUse }`
+(`portInUse` is true when another program has it), and `fetchVoicePort` rejects
+with the code `voice_port_unavailable`. Station starts without voice then,
+tries the port again every ten seconds, and answers with the port once it has
+it.
 Provider/device capability and WebSocket admission are separate from this
 number. Both handlers are in the [status owner](../../src-server/routes/system/system-status-routes.ts).
 
