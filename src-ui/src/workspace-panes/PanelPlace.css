@@ -12,18 +12,18 @@
   font-size: var(--st-meta);
 }
 
-.panel-place > strong {
-  flex-shrink: 0;
-  max-width: 60%;
+.panel-place__title {
+  min-width: 0;
   overflow: hidden;
-  color: var(--text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.panel-place__folder {
-  min-width: 0;
+.panel-place > strong {
+  flex-shrink: 0;
+  max-width: 100%;
   overflow: hidden;
+  color: var(--text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

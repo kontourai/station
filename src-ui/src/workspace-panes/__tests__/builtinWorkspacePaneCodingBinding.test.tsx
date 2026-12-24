@@ -460,7 +460,8 @@ describe('beside a chat', () => {
       mocks.activeChat = 'c1';
       const view = render(draw(tool));
       expect(acts(tool[0])).toBe(inCopy(tool[0]));
-      expect(screen.getByText('In Fix page two’s own copy')).toBeTruthy();
+      expect(screen.getByText('In this chat’s own copy')).toBeTruthy();
+      expect(screen.getByText('Fix page two')).toBeTruthy();
       // Folding the dock must not change where Commit goes.
       mocks.isDockOpen = false;
       view.rerender(draw(tool));

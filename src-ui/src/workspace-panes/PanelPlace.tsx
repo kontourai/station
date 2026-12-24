@@ -14,23 +14,9 @@ export function isSeparateCopy(folder: string, projectFolder: string): boolean {
   );
 }
 
-/**
- * What a person knows the folder by. Station names a copy with a number, so it
- * goes by its chat's title; a folder inside the Project by its own path. Null
- * for the Project's own folder.
- */
-function otherFolder(
-  folder: string,
-  projectFolder: string,
-  chatTitle: string | null | undefined,
-): string | null {
-  if (isSeparateCopy(folder, projectFolder))
-    return chatTitle ? `In ${chatTitle}’s own copy` : 'In this chat’s own copy';
-  const inside = trimmedFolder(folder).slice(
-    trimmedFolder(projectFolder).length + 1,
-  );
-  return inside ? `In the folder ${inside}` : null;
-}
+/** The path inside the Project a folder has, when it is not the Project's own. */
+const insidePath = (folder: string, projectFolder: string) =>
+  trimmedFolder(folder).slice(trimmedFolder(projectFolder).length + 1);
 
 /**
  * Which folder a tool acts on, on the line above it, whenever a separate copy
@@ -56,17 +42,28 @@ export function PanelPlace({
     chat?.projectSlug === projectSlug &&
     chat.folder !== null &&
     isSeparateCopy(chat.folder, projectFolder);
-  const other =
-    otherFolder(folder, projectFolder, chatTitle) ??
-    (chatHasCopy ? 'In the Project folder' : null);
-  if (!other) return null;
+  const copy = isSeparateCopy(folder, projectFolder);
+  const inside = copy ? '' : insidePath(folder, projectFolder);
+  if (!copy && !inside && !chatHasCopy) return null;
   return (
-    // The line cuts a long title at its end; these keep all of it, and the
-    // real folder, in reach.
-    <p className="panel-place" title={`${other}\n${folder}`}>
+    // Station names a copy with a number, so its chat's title tells which. In
+    // a narrow pane only the title gives way.
+    <p
+      className="panel-place"
+      title={`${chatTitle && copy ? `${chatTitle}\n` : ''}${folder}`}
+    >
       <FolderGlyph />
-      <strong className="panel-place__folder">{other}</strong>
-      <span className="sr-only">, in {folder}</span>
+      <strong>
+        {copy
+          ? 'In this chat’s own copy'
+          : inside
+            ? `In the folder ${inside}`
+            : 'In the Project folder'}
+      </strong>
+      {copy && chatTitle && (
+        <span className="panel-place__title">{chatTitle}</span>
+      )}
+      <span className="sr-only">, {folder}</span>
     </p>
   );
 }
