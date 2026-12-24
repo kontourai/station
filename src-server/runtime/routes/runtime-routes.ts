@@ -12802,10 +12802,7 @@ export function configureRuntimeRoutes(
   };
   const roomOwner = hostedTenantRegistry
     ? undefined
-    : () => ({
-        id: LOCAL_OPERATOR_PRINCIPAL_ID,
-        displayName: getCachedUser().alias,
-      });
+    : () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID });
   const roomCoordinator =
     roomCoordinatorPreview && threadInbox && context.orchestrationEventStore
       ? composeProjectRoomCoordinatorRuntime({

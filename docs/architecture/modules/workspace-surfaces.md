@@ -584,8 +584,10 @@ and host process identities. A copied database cannot establish a second writer.
 Two [side tables](../../../src-server/services/projects/project-room-facts.ts)
 record what cannot be worked out later. An Agent's answer keeps who asked, who
 wrote the question and whose Agent it is, each with the Station that issued the
-id. An answer the coordinator began by itself names who switched it on instead.
-The record is saved in the transaction that saves the answer and never changes.
+id. The owner's name isn't stored; it's looked up when shown, so a later change
+of name applies everywhere. An answer the coordinator began by itself names who
+switched it on instead. The record is saved in the transaction that saves the
+answer and never changes.
 A channel keeps who it is for; `project` is the only audience, and a channel
 with any other is withheld. The tables sit outside the versioned migration, so
 an older server ignores them and still opens the file. Each start fills in what

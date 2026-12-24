@@ -81,10 +81,7 @@ describe('Project Room explicit agent participation', () => {
         room.store,
         execution,
         undefined,
-        () => ({
-          id: 'human:local:operator',
-          displayName: 'Mara',
-        }),
+        () => ({ id: 'human:local:operator' }),
       );
     let runtime = open();
     cleanup.push(
@@ -915,11 +912,7 @@ describe('Project Room explicit agent participation', () => {
     ).toEqual({
       requestId: handle.requestId,
       origin: { kind: 'asked', askedBy: asker, writtenBy: asker },
-      agentOwner: {
-        id: 'human:local:operator',
-        displayName: 'Mara',
-        stationId: 's',
-      },
+      agentOwner: { id: 'human:local:operator', stationId: 's' },
     });
   });
 

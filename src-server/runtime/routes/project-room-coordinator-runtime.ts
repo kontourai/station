@@ -119,7 +119,7 @@ export function coordinatorRoomPublisher(
           kind: 'self_started',
           switchedOnBy: {
             id: starterId,
-            displayName: input.starterName ?? starterId,
+            ...(input.starterName ? { displayName: input.starterName } : {}),
             stationId,
           },
         },

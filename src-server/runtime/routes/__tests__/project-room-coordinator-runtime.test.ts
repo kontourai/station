@@ -28,7 +28,7 @@ function harness() {
     rooms: room.store,
     currentScope: () => world.scope,
     mayStart: () => world.mayStart,
-    owner: () => ({ id: 'human:local:operator', displayName: 'Mara' }),
+    owner: () => ({ id: 'human:local:operator' }),
   });
   const messages = () =>
     room.store
@@ -61,11 +61,16 @@ describe('coordinatorRoomPublisher', () => {
           kind: 'self_started',
           switchedOnBy: { id: 'ada', displayName: 'Ada', stationId: 'station' },
         },
-        agentOwner: {
-          id: 'human:local:operator',
-          displayName: 'Mara',
-          stationId: 'station',
-        },
+        agentOwner: { id: 'human:local:operator', stationId: 'station' },
+      });
+      // A starter whose name isn't known is recorded without one.
+      const { starterName: _, ...unnamed } = input;
+      const second = h.publish({ ...unnamed, intentId: randomUUID() });
+      expect(
+        h.room.store.answerFacts(h.scope, [second]).get(second)!.origin,
+      ).toEqual({
+        kind: 'self_started',
+        switchedOnBy: { id: 'ada', stationId: 'station' },
       });
     } finally {
       h.room.close();

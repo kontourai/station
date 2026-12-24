@@ -22,12 +22,11 @@ const owner = {
   displayName: 'Mara',
 };
 const agent = { id: 'scout', kind: 'agent' as const, displayName: 'Scout' };
-const at = (stationId: string, id = owner.id, displayName = 'Mara') => ({
-  id,
-  displayName,
-  stationId,
-});
-const theo = at('station-a', 'account-theo', 'Theo');
+const stationId = 'station-a';
+const theo = { id: 'account-theo', displayName: 'Theo', stationId };
+/** The owner as a caller may name them, and as they are recorded. */
+const namedOwner = { id: owner.id, displayName: owner.displayName, stationId };
+const recordedOwner = { id: owner.id, stationId };
 const current = () => {};
 const input = (text = 'The plan.') => ({ intentId: randomUUID(), text });
 
@@ -91,12 +90,12 @@ describe('what a Room records about answers and channels', () => {
       requestId: randomUUID(),
       origin: {
         kind: 'asked',
-        askedBy: at('station-a'),
+        askedBy: recordedOwner,
         writtenBy: theo,
         messageId: question.messageId,
-        permission: { id: randomUUID(), givenBy: at('station-a') },
+        permission: { id: randomUUID(), givenBy: recordedOwner },
       },
-      agentOwner: at('station-a'),
+      agentOwner: recordedOwner,
     };
     const value = input();
     const answer = room.store.appendAnswer(scope, agent, value, facts, current);
@@ -125,26 +124,94 @@ describe('what a Room records about answers and channels', () => {
       agent,
       input(),
       {
-        origin: { kind: 'self_started', switchedOnBy: at('station-a') },
-        agentOwner: at('station-a'),
+        origin: { kind: 'self_started', switchedOnBy: recordedOwner },
+        agentOwner: recordedOwner,
       },
       current,
     );
     const facts = factsOf(answer.messageId)!;
     expect(facts.origin).toEqual({
       kind: 'self_started',
-      switchedOnBy: at('station-a'),
+      switchedOnBy: recordedOwner,
     });
     expect(JSON.stringify(facts)).not.toContain('askedBy');
     expect(() =>
       parseRoomAnswerFacts({
         origin: {
           kind: 'self_started',
-          switchedOnBy: at('station-a'),
-          askedBy: at('station-a'),
+          switchedOnBy: recordedOwner,
+          askedBy: recordedOwner,
         },
       }),
     ).toThrow();
+  });
+
+  it('stores the owner’s name in no field, and other people’s in each', () => {
+    const permission = { id: randomUUID(), givenBy: namedOwner };
+    // An answer with every field there is, and a post nobody asked for.
+    const asked = room.store.appendAnswer(
+      scope,
+      agent,
+      input(),
+      {
+        origin: {
+          kind: 'asked',
+          askedBy: namedOwner,
+          writtenBy: namedOwner,
+          permission,
+        },
+        agentOwner: namedOwner,
+      },
+      current,
+    );
+    const started = room.store.appendAnswer(
+      scope,
+      agent,
+      input(),
+      {
+        origin: { kind: 'self_started', switchedOnBy: namedOwner },
+        agentOwner: namedOwner,
+      },
+      current,
+    );
+    const others = room.store.appendAnswer(
+      scope,
+      agent,
+      input(),
+      {
+        origin: {
+          kind: 'asked',
+          askedBy: theo,
+          writtenBy: theo,
+          permission: { ...permission, givenBy: theo },
+        },
+        agentOwner: theo,
+      },
+      current,
+    );
+    // An answer from before these records, filled in at the next start.
+    const old = answered();
+    reopen();
+    expect(factsOf(old.messageId)).toMatchObject({
+      origin: { askedBy: recordedOwner, writtenBy: recordedOwner },
+    });
+    file((db) => {
+      const stored = db
+        .prepare('SELECT answer_id,record FROM project_room_answer_facts')
+        .all()
+        .map((row) => [String(row.answer_id), String(row.record)] as const);
+      expect(stored.map(([id]) => id).sort()).toEqual(
+        [asked, started, others]
+          .map(({ messageId }) => messageId)
+          .concat(old.messageId)
+          .sort(),
+      );
+      for (const [, record] of stored)
+        expect(record).not.toContain(owner.displayName);
+      expect(
+        stored.find(([id]) => id === others.messageId)![1].split('"Theo"'),
+      ).toHaveLength(5);
+    });
   });
 
   it('refuses a person without the Station that issued the id', () => {
@@ -196,7 +263,7 @@ describe('what a Room records about answers and channels', () => {
         'DROP TABLE project_room_answer_facts; DROP TABLE project_room_audiences',
       ),
     );
-    const asker = at('station-a');
+    const asker = recordedOwner;
     const filled = (requestId: string) => ({
       requestId,
       origin: { kind: 'asked', askedBy: asker, writtenBy: asker },
