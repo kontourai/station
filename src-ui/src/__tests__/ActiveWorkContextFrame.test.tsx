@@ -285,8 +285,9 @@ describe('ActiveWorkContextFrame', () => {
         onOpenProjectContext={vi.fn()}
       />,
     );
+    // An openable row is named for what it does.
     const row = screen.getByRole('button', {
-      name: 'Changed file src-ui/src/App.tsx',
+      name: 'Open src-ui/src/App.tsx',
     }) as HTMLButtonElement;
     expect(row.disabled).toBe(false);
     fireEvent.click(row);
