@@ -167,24 +167,28 @@ Codex receives your instructions with the first message in each new chat, at
 the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
-To browse a Project folder in Chats, open the Project’s **Files** tab and
-choose **Browse files**. To open the Files pane from the Project instead,
-choose **Add a pane**, then **Files**. If the row says **In rail**, select it
-to show the existing pane. If the folder is missing, choose **Select
+To browse a Project folder, open the Project’s **Files** tab and choose
+**Browse files**. The list opens beside the page, or full screen on a phone.
+**Add a pane**, then **Files** does the same. If its row says **In rail**,
+select it to show the existing pane. If the folder is missing, choose **Select
 workspace**, set **Workspace → Folder** in Project settings, then choose
 **Save**. Select a file to preview it. If the preview replaces the tree,
 choose **Up to Files** to return to the selected file. On a phone, **Back**
 leaves the docked file browser. If the tree stays visible, you can hide the
 preview alongside it.
 
-Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
-either from **Files → Add a pane** requires an existing Coding layout.
-If the Project has none, select it in the dock and use the dock’s pane
-chooser to open **Changes** or **Terminal**. In a Coding layout on a phone,
-the picker at the start of the header lists its panes.
+Use **Changes** to inspect a Git diff and **Terminal** for a shell. Open
+either from **Files → Add a pane** or the dock’s pane chooser. In a Coding
+layout on a phone, the picker at the start of the header lists its panes.
 
 Check that the Agent can both answer a question about a file and run a
 Station tool before you rely on it for work.
+
+To commit from **Changes**, tick the files you want, write a message, then
+choose **Commit**. The list holds everything that differs from the last commit,
+staged or not. A new file that may hold a secret starts unticked. A file you
+untick stays unticked until you reload the page. If the folder changed after the
+list was shown, nothing is committed and the new list appears.
 
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or
@@ -194,7 +198,8 @@ the terminal also offers **Ctrl+C**, **Tab**, and command-history arrows.
 
 New installations start without importing conversations outside your Projects.
 To include those later, turn on **Conversations outside projects** in Settings.
-Existing installations retain their choice and previously imported history.
+Existing installations retain their choice and previously imported history. **Reset
+Station settings** turns this off.
 
 ## Inspect what a chat used
 
@@ -682,7 +687,8 @@ draft, like an empty chat: the dock opens if it was collapsed, a quiet line
 names where the chat will start (for example **Start a chat in Pulse on
 studio-mac**) until you write something, and the composer sits where a reply
 would. Write what you want done
-and choose **Start**. You do not need to choose anything first; the controls
+and choose **Start**. What you type while the chat opens goes into its message
+box. You do not need to choose anything first; the controls
 show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
@@ -1962,10 +1968,9 @@ message waits and goes once the upload finishes; a failed upload offers Retry.
 The existing Task room, Project channels and agent-thread replies accept
 images the same way, including messages with only an image; their room composer also retains **Paste image** on supported touch devices. You can attach up to five files, 5 MiB
 each and 15 MiB combined. Keep unsent local files in the open draft; reloading
-does not restore them. An older chat image may become unavailable after the
-server's attachment retention expires. The Task room keeps bytes for bound
-attachments and can refuse new files if its store is full. A Project channel
-keeps a file for as long as its message stands. If a Project channel
+does not restore them. A file stays as long as the chat or Task it belongs to; in
+a Project channel, as long as its message stands. When the computer Station runs
+on is almost full, new files are refused until there is space again. If a Project channel
 pauses attachments while its file store is repaired, it says so; remove the
 files and your text still sends.
 
@@ -2097,9 +2102,12 @@ After reload, an accepted card offers **Open Task**. The Task description is the
 The Task opens on **Overview**, where you can read its goal, checklist and
 Activity. Choose **Chat** to open the Task room. Press Enter to send, or
 Shift+Enter for a new line. On a phone, Return adds a line and the round send
-button sends.
-An unsent draft is kept for each room and thread in this tab. Messages from one
-person within a few minutes share one name and avatar, a divider marks each day,
+button sends. You can write the next message while one is being sent. If Station
+doesn't take a message, its text comes back into the box with the reason.
+If Station doesn't answer, it keeps trying for ten minutes, and never posts a
+message twice.
+An unsent draft is kept for each room and thread in this tab. Losing the
+connection does not clear it. Messages from one person within a few minutes share one name and avatar, a divider marks each day,
 and agents have square avatars where people have round ones. New messages
 follow the newest message while you are at the bottom; if you scroll up, the
 room keeps your place, marks where new messages start, and **N new messages**
@@ -2107,8 +2115,8 @@ returns you to the latest. **Load earlier messages** appears above the visible
 history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
-with **Retry** and **Open run**. The latest saved brief is included by default.
-Clear **Include brief** to leave it out of a new request. Saved answers appear under **Ready to review** on Overview. Open
+with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
+Clear **Include brief** to leave it out of the request. Saved answers appear under **Ready to review** on Overview. Open
 **Answer details** in Details for their source and evidence. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.

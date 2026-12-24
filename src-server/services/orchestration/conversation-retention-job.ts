@@ -18,8 +18,19 @@ export function startConversationRetention(input: {
   logger: Logger;
 }): () => void {
   let stopCompaction: (() => void) | undefined;
+  const removeUnusedFiles = () => {
+    try {
+      input.store.removeUnusedAttachments(Date.now());
+    } catch (error) {
+      if (isSqliteContentionError(error)) return;
+      input.logger.warn('Files no chat uses could not be removed', {
+        error: errorMessage(error),
+      });
+    }
+  };
   const run = () => {
     if (stopCompaction) return;
+    removeUnusedFiles();
     try {
       if (!input.enabled()) {
         input.store.pruneConversationArchiveCopies();

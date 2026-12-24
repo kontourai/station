@@ -24,6 +24,7 @@ import { join } from 'node:path';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
   pairingScopePresetString,
+  STATION_CONNECTION_REFUSED_CODE,
 } from '@kontourai/station-contracts/environment-security';
 import {
   type LiveSurfaceRecord,
@@ -43,6 +44,26 @@ import {
 import { createLogger } from '../../../utils/logger.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 import { routeTaskGraphStub } from './helpers/route-task-graph.js';
+
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
 
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
@@ -298,15 +319,26 @@ describe('live surface routes in the runtime composition', () => {
       );
       expect(frames.status).toBe(200);
       expect((await firstRecord(frames)).kind).toBe('state');
-      expect(
-        (
-          await h.app.request(
-            access,
-            { headers: headers(h.delegation.credential) },
-            REMOTE,
-          )
-        ).status,
-      ).toBe(403);
+      const asStation = () =>
+        h.app.request(
+          access,
+          { headers: headers(h.delegation.credential) },
+          REMOTE,
+        );
+      const stoppedAtGate = await asStation();
+      expect(stoppedAtGate.status).toBe(403);
+      expect(await stoppedAtGate.json()).toMatchObject({
+        code: STATION_CONNECTION_REFUSED_CODE,
+      });
+      stationGate.open = true;
+      const refusedByRoute = await asStation();
+      stationGate.open = false;
+      expect(refusedByRoute.status).toBe(403);
+      // The route's own rule: no standing in this Project.
+      expect(await refusedByRoute.json()).toEqual({
+        success: false,
+        code: 'access-denied',
+      });
       for (const [path, body] of [
         [
           `/api/live-surfaces/${encodeURIComponent(SURFACE)}/input`,
@@ -622,18 +654,27 @@ describe('live surface routes in the runtime composition', () => {
       code: 'station_control_route_unmapped',
     });
 
-    const delegated = await app.request(
-      `${base}/input`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${delegation.credential}`,
+    const asStation = () =>
+      app.request(
+        `${base}/input`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${delegation.credential}`,
+          },
+          body: input,
         },
-        body: input,
-      },
-      REMOTE,
-    );
+        REMOTE,
+      );
+    const stoppedAtGate = await asStation();
+    expect(stoppedAtGate.status).toBe(403);
+    expect(await stoppedAtGate.json()).toMatchObject({
+      code: STATION_CONNECTION_REFUSED_CODE,
+    });
+    expect(producer.dispatched).toEqual([]);
+    stationGate.open = true;
+    const delegated = await asStation();
     expect(delegated.status).toBe(403);
     expect(await delegated.json()).toEqual({
       success: false,
@@ -686,18 +727,26 @@ describe('live surface routes in the runtime composition', () => {
       LOOPBACK,
     );
     expect(internal.status).toBe(403);
-    const delegated = await app.request(
-      lease,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${delegation.credential}`,
+    const asStation = () =>
+      app.request(
+        lease,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${delegation.credential}`,
+          },
+          body: keepAlive,
         },
-        body: keepAlive,
-      },
-      REMOTE,
-    );
+        REMOTE,
+      );
+    const stoppedAtGate = await asStation();
+    expect(stoppedAtGate.status).toBe(403);
+    expect(await stoppedAtGate.json()).toMatchObject({
+      code: STATION_CONNECTION_REFUSED_CODE,
+    });
+    stationGate.open = true;
+    const delegated = await asStation();
     expect(delegated.status).toBe(403);
     expect(await delegated.json()).toEqual({
       success: false,

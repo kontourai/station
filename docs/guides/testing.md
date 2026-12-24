@@ -1843,6 +1843,8 @@ an empty event list. An unavailable or refused log read remains an error in
 the evidence; it does not establish that no crash events occurred. The focused
 collector cases execute the generated PowerShell with a substituted event
 provider, rather than reading the machine's Application log.
+A second real process also keeps replacing the Station identity record while
+Station reads it, because Windows can refuse either side of that.
 The adapter suite also runs in the floor: its owned children cover
 concurrent native exits/resizes, paused silent-reader retirement, and vendor
 cancellation. Issue #4626 records the captured access violation, handle-table
@@ -1947,6 +1949,18 @@ listed, never counted as a pass, and does not move the exit code. Local
 callers must provide `UI_SWEEP_RESULT=success` only after actually running the
 UI sweep.
 
+#### Engines installed on the computer that runs a suite
+
+Except for `smoke-live`, a browser suite never sees the engines installed on
+the computer it runs on. The runner gives its Station and its tests a `PATH`
+without those programs and turns off the lookup in the login shell and the usual
+install folders. It also hides the ways to a real sign-in: the macOS Keychain,
+which is looked up by user name, and variables such as `ANTHROPIC_API_KEY`. Then
+it asks the Station to look: if it still finds an engine or a sign-in, or
+cannot look, the run stops before any test. A spec that needs an engine brings
+its own stub. A new built-in engine's program goes in `HOST_ENGINE_PROGRAMS` in
+`scripts/lib/e2e-host-engines.mjs`; a test fails until it does.
+
 #### Checks that require a signed-in account
 
 CI runners hold no engine CLI login and no funded review credential. Until
@@ -1972,7 +1986,10 @@ step summary, the coverage coordinator's summary and the latest-E2E manifest
 (`buckets[].disabled`), and the usability report, where its status is
 `DISABLED`. It is not a pass, and it does not make the job exit non-zero;
 `NOT_VERIFIED` from any other cause still exits 2. Outside CI, declared checks
-run as before. Declare a check only when it cannot run for want of an
+run as before, except an E2E spec whose manifest entry also says
+`sendsRealTurns: true`. It would send messages on whichever account the machine
+is signed in to, so it runs only with `STATION_CI_ACCOUNTS=present`. Named on
+its own without that, the runner exits 1 before it starts a Station. Declare a check only when it cannot run for want of an
 account, not when a tool is merely missing from the runner.
 
 For a local review using the installed Muse CLI and its configured provider,
@@ -2277,8 +2294,8 @@ So a break already on `main` does not turn unrelated
 PRs red, while breaking the same screen another way stays red. A crash or
 test-level assertion with no failing screen, a failing screen `main` lacks,
 more than 40 failing screens, an incomplete capture, or an attribution that
-cannot run also stays red; when a tool failed, the verdict says the failure was
-not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
+cannot run also stays red; when a tool failed or the capture is incomplete, the
+verdict says the failure was not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
 assertion in the same test is not seen until `main` is fixed, a different
 console error on an otherwise identical failure is not distinguished, and the
 excused screens get no pixel report. The base judge is authoritative for honest
@@ -2666,12 +2683,24 @@ identity and record; the first attempt's image (the full-page photo when one
 was taken) is kept as `gallery/transients/<screen>.attempt-1.png`. A second
 capture that fails, fails the screen as before, so a pull request that breaks a
 chunk fails twice and attribution proceeds unchanged. A second capture that
-throws (a screen's `cleanup`, say) fails that one screen with both errors and the
-capture goes on. A screen whose fixture keeps state across `beforeGoto` calls
-can behave differently the second time. The flip side: a pull request that makes
+throws fails that one screen with both errors and the capture goes on.
+A screen whose fixture keeps state across `beforeGoto` calls can behave differently the second time. The flip side: a pull request that makes
 chunk delivery fail intermittently, or only on a screen's first visit, passes
 each such screen as a transient with a warning, and fails only once more than
 five screens in one run need a second capture.
+
+Each screen's page is replaced with an empty one before its `cleanup` runs, so a
+cleanup puts back stored values, routes and server data and never uses the app.
+A click, key press or wait there fails at once and names the screen
+([`gallery-leave-page.ts`](../../tests/helpers/gallery-leave-page.ts)), and
+`scripts/__tests__/gallery-cleanup-page-use.test.ts` finds one by reading the
+scenes, through the helpers a cleanup calls. A cleanup
+that fails, fails its own screen without a second capture. Its other steps still
+run (`runCleanups`), the browser's stored values go back to what they were before
+that screen, and the other screens keep their results. A screen still busy after
+three minutes stops the capture with an error that names it and what it was doing.
+A screen that fails without an error surface lists the app files its page did not
+get as `lostFiles` in `capture.json` and in the log.
 
 Not verified: none of the four hosted runs this was built from (43751068714,
 43739274329, 43704347024, 43769487439) has been shown to have had a failed

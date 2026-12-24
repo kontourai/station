@@ -102,7 +102,7 @@ What Station accepts:
 ## Disable without uninstalling
 
 Open the plugin's **Connection types** section and use its branding toggle.
-The authenticated `PUT /api/plugins/custom-branding/overrides` operation stores
+The operator's authenticated `PUT /api/plugins/custom-branding/overrides` operation stores
 `{ "disabled": ["branding"] }`. This is a provider override, not whole-plugin
 uninstallation; see the [configuration routes](../../src-server/routes/plugins/plugin-config-routes.ts)
 and [plugin guide](../../docs/guides/plugins.md) for lifecycle and reload behavior.

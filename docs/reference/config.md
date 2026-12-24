@@ -110,7 +110,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | `checkoutStaleAfterDays` | positive integer | `3` | Days a Project's checkout may lack a commit on its upstream branch, or go without a fetch, before it reads as stale for the same preview. |
 | `defaultMaxOutputTokens` | positive integer | no Station-applied cap | Output-token cap passed by Station's framework adapters when an Agent has no `guardrails.maxTokens`. Provider/model limits still apply. |
 | `systemPrompt` | string | [seeded Station prompt](../../src-server/domain/app-config-seed.ts) | Prepended when Station builds an authored Agent’s prompt. It replaces the built-in Station instructions. External runtimes receive their own Agent’s authored prompt. An absent or empty value is reseeded on load. |
-| `templateVariables` | array | seeded `AGENT_NAME=Station` on a new home | Named replacements used by Station's prompt processing; built-in date/time and user variables are separate. |
+| `templateVariables` | array | `AGENT_NAME=Station`, written on a new home and whenever the field is missing | Named replacements used by Station's prompt processing; built-in date/time and user variables are separate. |
 | `defaultChatFontSize` | number | `14` | Chat UI font size in pixels (10–24) |
 | `promptSuggestions` | boolean | `false` | Station Owner setting for [suggested follow-ups](../user/settings.md) across engines. New Claude Code and Codex sessions can use extra provider quota. Other engines that accept Station context receive an optional follow-up instruction on personal turns. |
 | `titleModel` | string (≤255) | unset | Model that names a Station-run conversation after its first completed turn, in the background. Only this setting turns it on: unset, no model is called (`structureModel` is never used for titles, since the prompt quotes the conversation), and the conversation keeps the title derived from its first message that names something (a prompt like "Continue" or "ok" never titles it). A generated title replaces only a prompt-derived one, never one supplied with the start. A hosted Station never generates titles. The generator uses bounded text generation, not a structured-output pass: it truncates each source text after 500 characters, requests at most 64 output tokens, waits up to 10 seconds, and normalizes accepted titles to NFC with a 60-character limit. The timeout stops waiting, not the provider call; failure leaves the existing title. See the [runtime caller](../../src-server/services/orchestration/conversation-title-generation.ts) and [model call](../../src-server/routes/chat/chat-title-generation.ts). |
@@ -133,7 +133,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | `terminalHistoryMaxAgeDays` | integer 1–3650 | `30` | Days after a terminal ends before its history is deleted. |
 | `terminalHistoryMaxTerminalMiB` | integer 1–1024 | `16` | Most disk each terminal's history may use; the oldest output goes first. Station also trims history once 5,000 newer lines exist, so with ordinary lines that applies first. |
 | `terminalHistoryMaxTotalMiB` | integer 16–1048576 | `1024` | History all terminals keep together, and at least the per-terminal size; the oldest ended terminals go first. Values outside any of these ranges are refused, not clamped. |
-| `attachedSessionsOutsideProjects` | boolean | `false` for new homes; legacy absence remains `true` | Whether Station follows Claude Code, Codex, Grok and OpenCode conversations on this machine (and, with `STATION_EXTERNAL_ACP_SESSIONS=1`, the sessions ACP engines list) whose folder belongs to no project (listed under No project). `false` stops following them from the next check, including transcripts already listed (their new messages stop arriving); nothing already imported is removed from history, from the search index or from paired devices' reach. Seeded off only when `config/app.json` is first created; existing files and explicit choices are preserved. Read every poll by [`attachedSessionsOutsideProjectsEnabled`](../../src-server/services/orchestration/attached-session-follow-service.ts); an unreadable configuration counts as `false`. Transcripts inside a project are followed either way, and a hosted Station never follows these. Settings → Advanced → Conversations outside projects (Host options). |
+| `attachedSessionsOutsideProjects` | boolean | `false` | Whether Station follows Claude Code, Codex, Grok and OpenCode conversations on this machine (and, with `STATION_EXTERNAL_ACP_SESSIONS=1`, the sessions ACP engines list) whose folder belongs to no project (listed under No project). `false` stops following them from the next check, including transcripts already listed (their new messages stop arriving); nothing already imported is removed from history, from the search index or from paired devices' reach. A missing value is off, so Reset Station settings turns it off. A home from an earlier version that names no value was following them; its first start with this version writes `true` once and records that in `config/outside-conversations-choice-settled`. Read every poll by [`attachedSessionsOutsideProjectsEnabled`](../../src-server/services/orchestration/attached-session-follow-service.ts); an unreadable configuration counts as `false`. Transcripts inside a project are followed either way, and a hosted Station never follows these. Settings → Advanced → Conversations outside projects (Host options). |
 | `androidSdkPath` | absolute path | — | Android SDK folder Station's device tools use. Takes precedence over `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, then Android Studio's default location; a folder that does not exist reports the SDK missing. Read on every device operation, so a change applies without a restart; a running device helper switches once no device is open. See [devices](browser-and-devices.md). |
 | `javaHomePath` | absolute path | — | Java runtime folder (a `JAVA_HOME`) for Android's SDK tools, which Station needs to list Android emulators. Takes precedence over `JAVA_HOME`, a `java` on `PATH`, Android Studio's bundled Java and system JDKs; a folder without `bin/java` reports Java missing. Read on every device operation, so a change applies without a restart. See [devices](browser-and-devices.md). |
 | `knowledgeStores` | boolean | `false` | Whether a personal Station adds past conversations to Knowledge as the read-only `root:conversations` source. Read once at [startup](../../src-server/knowledge-store/conversation-root-bootstrap.ts), so a change applies after a restart. The conversations become searchable after a Knowledge reindex, which needs an embedding connection and the local operator. Turning it off does not remove the root, and the root cannot be deleted. Hosted Stations never register it. Settings → Your knowledge → Past conversations in Knowledge. |
@@ -254,7 +254,7 @@ accounting. No destination is configured by default.
 
 | field | type | default | description |
 |---|---|---|---|
-| `telemetryTier` | map of `kontour`/`operator`/`publisher:<id>` to `off`/`lite`/`full` | Lite for Kontour/operator; Off for plugins | Saved choices precede `STATION_TELEMETRY_TIER` and legacy boolean fallbacks. DNT forces Off. Lite stays paused until confirmed, then sends on active days. Full requires a separate current disclosure acknowledgement for each publisher. Updating one publisher preserves the other. Standard paired devices may lower tiers; raises require the operator or `access:manage`. Reset preserves choices. |
+| `telemetryTier` | map of `kontour`/`operator`/`publisher:<id>` to `off`/`lite`/`full` | Lite for Kontour/operator; Off for plugins | Saved choices precede `STATION_TELEMETRY_TIER` and legacy boolean fallbacks. DNT forces Off. Lite stays paused until confirmed, then reports active days after the day of the confirmation. Full requires a separate current disclosure acknowledgement for each publisher. Updating one publisher preserves the other. Standard paired devices may lower tiers; raises require the operator or `access:manage`. Reset preserves choices. |
 | `publicTelemetryRegistries` | array of exact registry source keys | empty | Operator classification of public catalogs eligible for plugin telemetry; verified signatures and matching public item identity are also required. |
 | `telemetryPublisherPolicy` | map of publisher ID to tier | Built-in Lite / plugin Off ceiling | Operator defaults can lower a publisher to Off; Lite/Full never raise its default. Explicit choices win; distribution manifests will use the same resolver. |
 | `telemetryEnabled` | boolean | deprecated | A stored legacy false migrates to both Off; stored true migrates to operator Full with a current receipt, otherwise Lite, and Kontour Lite. A legacy write of false withdraws both publishers; true requests operator Full, still gated by disclosure. Writes follow the same authorization rules, and the legacy key is never persisted beside `telemetryTier`. |
@@ -532,17 +532,29 @@ the bytes themselves live under `<STATION_HOME>/attachments/<aa>/<sha256>`,
 addressed by the SHA-256 of their decoded content, so the same image pasted
 into many turns is stored once (station#3374).
 
-Deleting a conversation deletes its attachments' bytes, not merely its access
-to them: the binding is dropped and any blob left with no bindings is reclaimed
-immediately where filesystem removal succeeds; removal errors are swallowed and retention can retry later. A blob still shared with another conversation survives — content
-addressing means those are the same bytes, and the other conversation still
-shows them.
+A file stays as long as its conversation. Deleting a conversation deletes its
+attachments' bytes, not merely its access to them: the binding is dropped, and
+any blob no other conversation and no message waiting to be sent still names is
+removed immediately. A blob still shared with another conversation survives:
+content addressing means those are the same bytes, and the other conversation
+still shows them.
 
-Retention is age- and size-bounded, the same two axes as the event and server
-logs. When a blob has been reclaimed the transcript still shows the attachment
-as a chip carrying its name and type — it loses the preview, not the record
-that the turn carried a file, and the chat dock refuses to re-send that turn
-rather than re-sending it without the image.
+Once a day Station removes the blobs nothing names and nobody stored or read for
+a week: the file of a queued message that was taken back, one stored just before
+Station stopped, or one that could not be removed with its conversation.
+
+Station removes no other file by itself. New files are refused while the disk
+would have less than 2 GB free afterwards, or less than 5% on a disk under
+40 GB: a send answers `attachment_disk_low`, and a tool's image is left out of
+its result with a note. A disk Station can't read refuses nothing.
+
+For a Station that must stay small, the two variables below set a limit. The
+number of days also removes files from conversations that still exist. The
+transcript then still shows the attachment as a chip carrying its name and type,
+without a preview, and the chat dock refuses to re-send that turn rather than
+re-sending it without the image. The size removes nothing: once it is reached,
+new files are refused (`attachment_limit_reached`) until it is raised or
+conversations are deleted. A value that is not a positive number sets no limit.
 
 The transcript's own reads are byte-budgeted and hand on the reference rather
 than the bytes, so the browser fetches previews from
@@ -554,24 +566,25 @@ copy and caches the bytes it sent under that reference instead.
 
 | variable | default | description |
 |---|---|---|
-| `STATION_ATTACHMENT_RETENTION_DAYS` | `90` | Days an attachment blob is kept after it was last referenced — written, re-attached to another turn, or served to a transcript. A successful blob read refreshes its filesystem timestamp; merely leaving a conversation open is not a retention pin, and the size budget can still reclaim it. |
-| `STATION_ATTACHMENT_MAX_BYTES` | `536870912` (512 MiB) | Maximum total bytes retained across attachment blobs; oldest are removed first once the budget is exceeded. |
+| `STATION_ATTACHMENT_RETENTION_DAYS` | none | Days an attachment blob is kept after it was last referenced: written, re-attached to another turn, or served to a transcript. A successful blob read refreshes its filesystem timestamp; merely leaving a conversation open does not. |
+| `STATION_ATTACHMENT_MAX_BYTES` | none | Total bytes of attachment blobs from which on new files are refused. Task rooms are counted separately. |
 
-Two separate ceilings still bound what may be attached at all, per chat and per
-home (`CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES`,
-`CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES` in
-`packages/contracts/src/chat-attachment.ts`); a turn that would exceed either is
-refused before it is dispatched.
+One conversation takes at most 64 MiB of attachments, encoded
+(`CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES` in
+`packages/contracts/src/chat-attachment.ts`); a turn that would exceed that is
+refused before it is dispatched. There is no fixed total for all of them.
 
 Task room uploads use a separate store under
-`<STATION_HOME>/task-room-attachments`, with the same retention variables and
-defaults applied to that store independently. When admitting an upload, Station
-reclaims only blobs that a complete binding scan shows are unbound. An unknown
-binding skips reclamation. A batch that would add unique bytes beyond the size
-budget returns 409. A batch that adds no new bytes can still fit when an existing
-store already exceeds the budget. Project channel uploads use another store under
-`<STATION_HOME>/project-room-attachments` that the retention variables do not
-apply to: it never evicts by age or size, deletes only bytes no file names,
+`<STATION_HOME>/task-room-attachments`. A file there stays with its Task. When
+admitting an upload, Station removes only blobs that a complete binding scan
+shows are unbound: those a week old, and all of them when the store is over
+`STATION_ATTACHMENT_MAX_BYTES`, if that is set. An unknown binding skips the
+removal. With that limit set, a batch that would add unique bytes beyond it
+returns 409; a batch that adds no new bytes still fits. An almost full disk
+refuses a batch the same way. The number of days does not apply to this store. Project channel uploads use another store under
+`<STATION_HOME>/project-room-attachments` that neither variable
+applies to: it never evicts by age or size, refuses new files on an almost full
+disk like the others, deletes only bytes no file names,
 and stops deleting and pauses new uploads while any file record or store
 directory cannot be read (a linked store directory counts) or an old
 `repair/` directory holds anything, re-checked on every upload; a failed

@@ -1,0 +1,51 @@
+{
+  "revision": "85161020521f680705ac89ed0aec039d7f902f74",
+
+  "notes": [
+    {"path":"docs/design/shared-working-state.md","note":"Checked the sentence on the notice and the plan that stays in view against TaskRoomPage and TaskRoomEditorPane.","inputs":["docs/design/shared-working-state.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Plan problems on Overview are now one notice hanging from the Goal card, and the last plan read stays in view. The claims about Task tabs, sharing and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Plan problems on Overview are now one notice hanging from the Goal card, and the last plan read stays in view. The claims about Task tabs, sharing and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Plan problems on Overview are now one notice hanging from the Goal card, and the last plan read stays in view. The claims about Task tabs, sharing and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A brief that could not be loaded is now said in a notice under the heading. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"A brief that could not be loaded is now said in a notice under the heading. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"A brief that could not be loaded is now said in a notice under the heading. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"A brief that could not be loaded is now said in a notice under the heading. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"A brief that could not be loaded is now said in a notice under the heading. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only a failed Create Task changed: shorter words, in a notice over the line above the button. Creating, retrying and capacity refusals behave as these pages say.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only a failed Create Task changed: shorter words, in a notice over the line above the button. Creating, retrying and capacity refusals behave as these pages say.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Only a failed Create Task changed: shorter words, in a notice over the line above the button. Creating, retrying and capacity refusals behave as these pages say.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only a failed Create Task changed: shorter words, in a notice over the line above the button. Creating, retrying and capacity refusals behave as these pages say.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Only a failed Create Task changed: shorter words, in a notice over the line above the button. Creating, retrying and capacity refusals behave as these pages say.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only a failed Create Task changed: shorter words, in a notice over the line above the button. Creating, retrying and capacity refusals behave as these pages say.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The brief heading became the place its notice hangs from. No size, position or colour in the pictured pages changed.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"The brief heading became the place its notice hangs from. No size, position or colour in the pictured pages changed.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The brief heading became the place its notice hangs from. No size, position or colour in the pictured pages changed.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The brief heading became the place its notice hangs from. No size, position or colour in the pictured pages changed.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The brief heading became the place its notice hangs from. No size, position or colour in the pictured pages changed.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The brief heading became the place its notice hangs from. No size, position or colour in the pictured pages changed.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Goal card's columns now apply to its contents and not to its heading. No claim or picture shows the old squeezed heading.","inputs":["src-ui/src/views/task-workspace/TaskOverview.css"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Cases updated for the notice and one added for a plan that stays in view. The existing cases these pages cite are unchanged.","inputs":["src-ui/src/__tests__/TaskRoomPage.test.tsx"]}
+  ]
+}

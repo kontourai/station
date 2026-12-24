@@ -8,12 +8,19 @@
  */
 
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
-import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
+import {
+  projectRuntimeEventsToMessages,
+  TURN_CANCELED_LABEL,
+} from '@kontourai/station-shared/runtime-event-projection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { conversationPartToContentParts } from '../hooks/orchestration/conversationTranscriptParts';
+import {
+  conversationMessageToChatMessage,
+  conversationPartToContentParts,
+} from '../hooks/orchestration/conversationTranscriptParts';
 import type { ChatMessage } from '../types';
+import { WORK_STATUS_WORDS } from '../utils/work-status-words';
 
 vi.mock('react-markdown', () => ({
   default: ({ children }: { children?: string }) => <div>{children}</div>,
@@ -70,7 +77,11 @@ function projectedReasoningOnlyRow(): ChatMessage {
   };
 }
 
-function renderSettledRow(msg: ChatMessage, showReasoning: boolean) {
+function renderSettledRow(
+  msg: ChatMessage,
+  showReasoning: boolean,
+  onCopy: (text: string) => void = () => {},
+) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MessageBubble
@@ -81,12 +92,53 @@ function renderSettledRow(msg: ChatMessage, showReasoning: boolean) {
         agents={[]}
         chatFontSize={14}
         showReasoning={showReasoning}
-        onCopy={() => {}}
+        onCopy={onCopy}
         anchorKey="row-1"
       />
     </QueryClientProvider>,
   );
 }
+
+test('copying a stopped reply keeps its paragraphs apart', () => {
+  const event = (extra: Record<string, unknown>, index: number) =>
+    ({
+      eventId: `copy-${index}`,
+      provider: 'claude',
+      threadId: 'thread-1',
+      turnId: 'turn-copy',
+      createdAt: `2026-12-23T10:00:0${index}.000Z`,
+      ...extra,
+    }) as CanonicalRuntimeEvent;
+  const [, reply] = projectRuntimeEventsToMessages(
+    [
+      { method: 'turn.started', prompt: 'List the high waters.' },
+      { method: 'content.text-delta', itemId: 'a', delta: 'Monday first.' },
+      {
+        method: 'tool.started',
+        itemId: 'b',
+        toolCallId: 'b',
+        toolName: 'Read',
+        arguments: {},
+      },
+      {
+        method: 'tool.completed',
+        itemId: 'b',
+        toolCallId: 'b',
+        toolName: 'Read',
+        status: 'success',
+      },
+      { method: 'content.text-delta', itemId: 'c', delta: 'Now Tuesday.' },
+      { method: 'turn.aborted', reason: 'interrupted' },
+    ].map(event),
+    { markEndedTurns: true },
+  );
+  const onCopy = vi.fn();
+  renderSettledRow(conversationMessageToChatMessage(reply!), true, onCopy);
+  fireEvent.click(screen.getByRole('button', { name: 'Copy answer' }));
+  expect(onCopy).toHaveBeenCalledWith(
+    'Monday first.\n\nNow Tuesday.\n\n_Canceled_',
+  );
+});
 
 describe('settled assistant rows with no answer text', () => {
   test('a reasoning-only row keeps a collapsed Reasoning disclosure instead of an empty card', () => {
@@ -218,6 +270,8 @@ describe('settled assistant rows with no answer text', () => {
       ),
     ).not.toBeNull();
     expect(stopped.container.querySelector('.turn-footer')).toBeNull();
+    // The same word the transcript uses when the stopped turn has text.
+    expect(WORK_STATUS_WORDS.canceled).toBe(TURN_CANCELED_LABEL);
     // The person's own Stop needs no second line.
     expect(
       stopped.container.querySelector('.message__turn-outcome-detail'),

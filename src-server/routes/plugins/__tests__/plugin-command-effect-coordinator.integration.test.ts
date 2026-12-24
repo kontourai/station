@@ -23,6 +23,7 @@ import {
   type PluginCommandEffectAdmitOutcome,
   type PluginCommandEffectTransport,
 } from '../../../../src-ui/src/components/plugin-command-effect-coordinator';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { grantPermissions } from '../../../services/plugins/plugin-permissions.js';
 import { capturePluginRuntimeArtifact } from '../../../services/plugins/plugin-runtime-artifact.js';
@@ -213,7 +214,8 @@ describe('plugin command effect coordinator, integration', () => {
     // Withdraw the authority the effect was admitted under. It commits
     // immediately; the effect it captured is still outstanding, because
     // this document has not proved anything to the server yet.
-    const revoke = await app.request('/demo/grant', {
+    // Withdrawing is the operator's: this call carries the operator credential.
+    const revoke = await withOperatorPrincipal(app).request('/demo/grant', {
       method: 'DELETE',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ permissions: ['plugin.server'] }),

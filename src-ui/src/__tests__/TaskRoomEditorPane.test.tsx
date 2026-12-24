@@ -1225,6 +1225,25 @@ describe('TaskRoomEditorPane', () => {
     expect(mocks.document.refetch).toHaveBeenCalledOnce();
   });
 
+  test.each([
+    { read: 'refused', data: undefined, isError: true },
+    {
+      read: 'answered as unavailable',
+      data: { kind: 'unavailable' },
+      isError: false,
+    },
+  ])('a plan that was $read offers Retry, not an empty plan', (read) => {
+    mocks.document.data = read.data as never;
+    mocks.document.isError = read.isError;
+    render(<TaskRoomEditorPane taskId="task-1" startInPreview />);
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Couldn't load the latest brief",
+    );
+    expect(screen.queryByText(/Add a goal/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mocks.document.refetch).toHaveBeenCalledOnce();
+  });
+
   test('keeps the last readable document visible and blocks writes after stream revocation', () => {
     mocks.stream = 'terminal';
     render(<TaskRoomEditorPane taskId="task-1" />);

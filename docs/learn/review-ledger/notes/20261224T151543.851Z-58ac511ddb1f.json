@@ -1,0 +1,9 @@
+{
+  "revision": "6fa63e53c9637c136c3876922b9986c205fa0ed4",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Compared the hidden-Session, settlement and snooze claims with the route owner's unchanged code; only the setup and assertions of the test for the per-person bound on hidden Sessions changed, and neither page states how that test is prepared.","inputs":["src-server/routes/chat/__tests__/conversation-work-state.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the hidden-Session, settlement and snooze claims with the route owner's unchanged code; only the setup and assertions of the test for the per-person bound on hidden Sessions changed, and neither page states how that test is prepared.","inputs":["src-server/routes/chat/__tests__/conversation-work-state.test.ts"]}
+  ]
+}

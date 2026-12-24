@@ -313,7 +313,7 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // 'connection-default' is that behavior's name rather than a guess.
         'defaultApprovalMode',
         // #3386: confirmed against `attachedSessionsOutsideProjectsEnabled`
-        // (`!== false`) — absent follows them.
+        // (`=== true`) — absent does not follow them.
         'attachedSessionsOutsideProjects',
         // Confirmed against `requestChatLogRead` in runtime-routes.ts
         // (`=== true`) — absent is off.

@@ -13,6 +13,7 @@ import { installPluginFromSource } from '../../../services/plugins/plugin-instal
 import { execGitSync } from '../../../utils/git-exec.js';
 import type { Logger } from '../../../utils/logger.js';
 import { createPluginRoutes } from '../plugins.js';
+import { operatorPluginVisibility } from './plugin-visibility-test-support.js';
 
 const tempDir = trackTempDirs();
 const ENCLOSING_SUBJECT = 'enclosing-upstream-commit';
@@ -84,7 +85,15 @@ async function enclosedPlugin() {
   return {
     home,
     head,
-    app: withOperatorPrincipal(createPluginRoutes(home, makeLogger())),
+    app: withOperatorPrincipal(
+      // The operator's composition, with visibility as production composes it.
+      createPluginRoutes(home, makeLogger(), undefined, {
+        visibility: operatorPluginVisibility(home),
+        applyConfigurationMutation: (async (operation: any) =>
+          operation(() => {}, { status: 'applied' })) as never,
+        settleProviderAdapterRetirements: async () => {},
+      }),
+    ),
   };
 }
 
@@ -137,7 +146,15 @@ describe('plugin git routes use only the plugin’s own repository', () => {
       JSON.stringify({ name: 'worktree-plugin', version: '1.1.0' }),
     );
     git(origin, 'commit', '-q', '-am', 'v2');
-    const app = withOperatorPrincipal(createPluginRoutes(home, makeLogger()));
+    const app = withOperatorPrincipal(
+      // The operator's composition, with visibility as production composes it.
+      createPluginRoutes(home, makeLogger(), undefined, {
+        visibility: operatorPluginVisibility(home),
+        applyConfigurationMutation: (async (operation: any) =>
+          operation(() => {}, { status: 'applied' })) as never,
+        settleProviderAdapterRetirements: async () => {},
+      }),
+    );
     const response = await app.request('/worktree-plugin/update', {
       method: 'POST',
     });

@@ -857,6 +857,8 @@ rejected `413` before any body read. A lying or absent `Content-Length` is
 caught by a streaming byte counter that aborts past the ceiling and re-buffers
 the bounded body for ordinary handlers. The two media upload paths below
 retain a lazy bounded stream — `Content-Length` alone is not trusted.
+A body that breaks off, as when a connection is lost, is refused with `400`
+`request_incomplete` and never handled as an empty one.
 
 **Rate budget.** The budget key is the **server-derived principal**, never a
 caller-supplied header, body field, or query parameter. A budget keyed on
@@ -1306,7 +1308,11 @@ middleware, never scattered per-handler checks. Every authenticated HTTP route
 family and both the terminal and voice WebSocket upgrade paths are listed;
 Ordinary GET/HEAD routes require `orchestration:read` and ordinary mutating
 methods require `orchestration:operate`; explicit family and leaf rules can
-require a different tier. All `/api/registry/sources` methods require
+require a different tier. Another Station's connection is also held to a fixed
+[list of calls](../../src-server/security/station-connection-calls.ts), checked
+before any route; any other request gets `403 station_connection_refused`, and
+the connection opens no terminal or voice socket.
+All `/api/registry/sources` methods require
 `access:manage` plus a separate Station operator principal check in the handlers.
 Child-work instruction history inherits `orchestration:read`, but the bounded,
 separately paged read also checks current principal and Session/child ownership
@@ -2069,8 +2075,8 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
     `POST /api/plugins/:name/update`, `POST /api/registry/plugins/install` (also
     reached through `POST /api/registry/agents/install` for a plugin id) and
     `POST /api/registry/integrations/install` (a marketplace manifest names the
-    command it stores). The existing person-only gate stays; the check is in
-    addition;
+    command it stores). The operator-only plugin gate
+    (`plugin-operator-authority.ts`) runs first; this check is in addition;
   - `POST /api/projects/:slug/flow/runs/:runId/evidence/command`, which runs the
     command line the body names;
   - `PUT /config/app` when `terminalShell` changes. An agent's station-control
@@ -2119,17 +2125,63 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
   (their `config` names no executable that is read; Claude's executable is the
   installed copy), scheduler jobs (a prompt for an Agent), Agent definitions
   (they reference tool servers by id), Skill `command` (a slash-command word),
-  marketplace source management and `POST /api/plugins/preview` (they list
-  and fetch and read a manifest; nothing is executed until an install, which is
-  guarded), `POST /api/projects/:slug/plugin-draft/lease` (it starts a bundler
+  marketplace source management (it lists and fetches; nothing is executed
+  until an install, which is guarded), `POST /api/plugins/preview` (it fetches
+  and reads a manifest; it is operator-only under the plugin lifecycle rule
+  below, because it reads host folders and dependency facts), `POST /api/projects/:slug/plugin-draft/lease` (it starts a bundler
   build of the Project folder: the build is Station's own esbuild run in a
   disposable child (`plugin-draft-build-process.ts`, `plugin-draft-build-child.ts`)
   with a minimal environment (`PATH`, temp and Windows basics), a Station-owned
   plugin list and the tsconfig parsed rather than run (`packages/shared/src/build.ts`),
   so no script, config or package hook from the folder is executed; the bundle is
   only served, and runs when a viewer's tab loads it), `POST /api/plugins/reload` (reconciles plugins already installed),
-  plugin grants, settings and command effects (they act on already-installed
-  code), and the Agent and skill registry installs (prompts and text). Task
+  plugin command effects (they act on already-installed code; plugin grants
+  and settings, which steer it, are operator-only under the plugin lifecycle
+  rule below), and the Agent and skill registry installs (prompts and text).
+
+- **Station plugin lifecycle is the operator's.** Every installed plugin is a
+  Station plugin whose screen code loads in the operator's own window, so
+  preview, install, recovery, update (direct, managed and registry), removal
+  (including through a plugin-provided registry layout or agent id), settings
+  and secret fields, contribution overrides, permission grants and
+  withdrawals, and Turn off and Turn on need the operator in person or one of
+  their own devices, and never an agent
+  (`src-server/routes/plugins/plugin-operator-authority.ts`, built on
+  `isOperatorInPersonNotAgent`). The check runs before any lookup, so installed,
+  hidden and absent plugins answer a refused caller identically. Another
+  person's device is refused even with `coding:exec`; this narrows the earlier
+  "a person's own device may install" rule (#2323 S5 review M6), which comes
+  back only as user plugins a person installs for themselves. A person asks the
+  operator instead, through the existing plugin proposal; only the operator and
+  Station's own agents may name a host folder as its source. Bundle delivery
+  follows the caller's visibility projection. Turning a plugin off emits
+  `plugins:browser-admission-changed`, and open shells rebuild their plugin
+  registry, so code that is off stops in windows that had already loaded it.
+  Every read addressed by plugin name (settings, changelog, providers,
+  overrides, permissions, the plugin's server routes, Kits inside its folder)
+  answers a hidden plugin exactly as an absent one; retained generations,
+  trusted-permission approvals and layout-catalog and Kit writes are
+  operator-only. `POST /api/plugins/validate` reads a host folder only for the
+  operator or `coding:exec`, otherwise only uploaded `plugin.json` text, and
+  names installed conflicts only to the operator.
+  Withdrawing the Home role, removing by registry agent id, sight grants,
+  marketplace sources and `POST /api/plugins/reload` are the operator's too;
+  Station's internal token resolves as the operator but is refused on them
+  (RD-10).
+  Agents never write a person's apps: every write under `/api/me/layouts`
+  refuses a request that may be an agent's, including Station's internal token.
+  Residual, accepted: JavaScript that already ran in a window cannot be
+  force-unloaded. Withdrawing a plugin (turning it off, removing it, hiding it
+  from a viewer, or it no longer being ready) disposes it in every open shell
+  that receives the change. A shell that missed it re-checks whenever its
+  event stream opens again, including after a long sleep or a rebuilt stream,
+  and retries a check that failed; until that check succeeds, withdrawn code
+  can keep running there. A bundle that ignores disposal keeps running until
+  the window reloads: the window says "{name} is no longer available" with
+  Reload, and tries to reload each time it is hidden, through the browser's
+  normal unload, so an unsaved-work prompt can keep it open.
+  Route tests: `plugin-operator-lifecycle.routes.test.ts` and
+  `personal-layouts-agent-proposes.test.ts`. Task
   `workspaceBinding` paths are not a folder choice either: Task creation
   (including the starter launch's task) derives the binding from the Project and
   refuses a contradicting path (`task-graph-service.ts`, pinned by its test), so
@@ -3151,6 +3203,17 @@ Use it only for identity
 compromise or intentional re-provisioning: clients see a new environment and
 must be bootstrapped again. Keep local shell access until remote recovery
 succeeds to avoid lockout.
+
+A running Station creates its identity record (`security/environment.json`) only
+when it starts, and reads it without a lock on every request. A rotation or reset
+counts at the next request. If the record goes missing while Station runs,
+discovery answers 503 with `station_identity_missing`, and nothing is created.
+Restarting creates the record again. It keeps the identity the paired devices
+belong to, so they and other Stations keep their access. The operator credential
+is new, and the old one is refused. If the paired-device file is damaged too,
+Station does not start, writes nothing and names both files. Restore both from
+the same backup only, and then review the paired devices: one that was removed
+after the backup was made has its access back.
 
 If remote access is lost, use loopback access or a local shell to inspect the
 environment, reveal/re-enter the credential, and check the public handshake.
