@@ -1349,8 +1349,9 @@ Upload accepts `ChatAttachmentInput[]` and returns `TaskRoomAttachment[]`; fetch
 returns an authenticated binary `Response`. Pass captured request scope through
 `options` as for other room operations. The server checks current Task incarnation
 and message-write authority for uploads, history-read authority for reads.
-Upload returns HTTP 409 if the batch would add unique bytes beyond the Task room
-attachment store's size budget.
+Upload returns HTTP 409 with `code` `attachment_disk_low` if the computer Station
+runs on is almost full, or `attachment_limit_reached` if the batch would exceed
+the size limit somebody set for this Station.
 
 Pass returned descriptors as optional `attachments` on human-message append input,
 agent request input, or `taskRoomReply`. Keep these references unchanged alongside
