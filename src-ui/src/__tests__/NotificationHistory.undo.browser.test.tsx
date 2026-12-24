@@ -126,7 +126,7 @@ const rowCount = (page: Page, title: string) => page.getByText(title).count();
 const markFirstDone = async (page: Page) => {
   const row = page.locator('.need-row:not(.need-row__undone)').first();
   // A held finger opens the menu on a phone, which shows no button for it.
-  if (page.viewportSize()!.width < 600)
+  if (await page.evaluate(() => matchMedia('(hover: none)').matches))
     await row.dispatchEvent('contextmenu', { button: 2 });
   else await row.getByRole('button', { name: /^Actions for / }).click();
   await page.getByRole('menuitem', { name: 'Mark done' }).click();
@@ -232,7 +232,7 @@ for (const [label, width, height] of [
           path: `test-results/notification-history/${label}-${theme}.png`,
         });
         if (label === 'phone') {
-          const sheet = page.getByRole('dialog', { name: 'Inbox' });
+          const sheet = page.getByRole('dialog', { name: 'Needs you · 2' });
           await page.addStyleTag({
             content:
               ':root { --safe-top: 24px; --safe-left: 32px; --safe-right: 12px; --safe-bottom: 18px; }',
