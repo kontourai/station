@@ -9204,9 +9204,9 @@ export async function continueExecutionTargetMessage(
       `/api/orchestration/chat/${encodeURIComponent(input.conversationId)}/continue`,
       {
         message: input.message,
-        ...(selectedTarget.relayEnvironmentId
-          ? { environment: relayEnvironment(selectedTarget) }
-          : {}),
+        // Always said: another Station continues a chat only when told that it
+        // means one of its own.
+        environment: relayEnvironment(selectedTarget),
         ...(input.attachments ? { attachments: input.attachments } : {}),
         ...(input.ambientContext
           ? { ambientContext: input.ambientContext }

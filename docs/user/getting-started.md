@@ -167,20 +167,19 @@ Codex receives your instructions with the first message in each new chat, at
 the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
-To browse a Project folder in Chats, open the Project’s **Files** tab and
-choose **Browse files**. To open the Files pane from the Project instead,
-choose **Add a pane**, then **Files**. If the row says **In rail**, select it
-to show the existing pane. If the folder is missing, choose **Select
+To browse a Project folder, open the Project’s **Files** tab and choose
+**Browse files**. The list opens beside the page, or full screen on a phone.
+**Add a pane**, then **Files** does the same. If its row says **In rail**,
+select it to show the existing pane. If the folder is missing, choose **Select
 workspace**, set **Workspace → Folder** in Project settings, then choose
 **Save**. Select a file to preview it. If the preview replaces the tree,
 choose **Up to Files** to return to the selected file. On a phone, **Back**
 leaves the docked file browser. If the tree stays visible, you can hide the
 preview alongside it.
 
-Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
-either from **Files → Add a pane** requires an existing Coding layout.
-If the Project has none, select it in the dock and use the dock’s pane
-chooser to open **Changes** or **Terminal**.
+Use **Changes** to inspect a Git diff and **Terminal** for a shell. Open
+either from **Files → Add a pane** or the dock’s pane chooser. In a Coding
+layout on a phone, the picker at the start of the header lists its panes.
 
 Check that the Agent can both answer a question about a file and run a
 Station tool before you rely on it for work.
@@ -193,7 +192,8 @@ the terminal also offers **Ctrl+C**, **Tab**, and command-history arrows.
 
 New installations start without importing conversations outside your Projects.
 To include those later, turn on **Conversations outside projects** in Settings.
-Existing installations retain their choice and previously imported history.
+Existing installations retain their choice and previously imported history. **Reset
+Station settings** turns this off.
 
 ## Inspect what a chat used
 
@@ -1317,7 +1317,9 @@ Use the floating **New chat** button in Chats, or the compose icon in the chat b
 the chat's workspace, branch and changed files, status, background tasks and
 linked pull requests, each opening its own view. In the coding inspector,
 use the section picker beside the close button to switch between **Details**, **Usage** and
-the available workspace views. On a computer, a wide dock
+the available workspace views. With the **Station tools in chats** preview on,
+it also says which Station tools the chat has, or why it has none, with a link
+to the Agent's tools. On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
@@ -2095,8 +2097,8 @@ The Task opens on **Overview**, where you can read its goal, checklist and
 Activity. Choose **Chat** to open the Task room. Press Enter to send, or
 Shift+Enter for a new line. On a phone, Return adds a line and the round send
 button sends.
-An unsent draft is kept for each room and thread in this tab. Messages from one
-person within a few minutes share one name and avatar, a divider marks each day,
+An unsent draft is kept for each room and thread in this tab. Losing the
+connection does not clear it. Messages from one person within a few minutes share one name and avatar, a divider marks each day,
 and agents have square avatars where people have round ones. New messages
 follow the newest message while you are at the bottom; if you scroll up, the
 room keeps your place, marks where new messages start, and **N new messages**

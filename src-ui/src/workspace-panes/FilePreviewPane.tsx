@@ -34,6 +34,7 @@ import { IconButton } from '../components/IconButton';
 import { ImageInspector } from '../components/ImageInspector';
 import { CheckGlyph, CopyGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
+import { PageCallout } from '../components/PageCallout';
 import { RenderedSourceToggle } from '../components/RenderedSourceToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { ToolControls } from '../components/ToolControls';
@@ -1221,11 +1222,13 @@ export function FilePreviewPane({
     query.data?.status === 'ready' &&
     ['source', 'text', 'markdown'].includes(query.data.renderKind);
   // The Changes toggle's pip needs the answer before the view is opened; the
-  // Changes view reads the same cached query.
+  // Changes view reads the same cached query. A file that is gone may have
+  // been deleted since the last commit, which still has what it held.
+  const missing = query.data?.status === 'missing';
   const changesQuery = useProjectWorkspaceFileChangesQuery(
     projectSlug,
     { path: state.path, ...(state.thread ? { thread: state.thread } : {}) },
-    { enabled: textual, staleTime: 15_000 },
+    { enabled: textual || missing, staleTime: 15_000 },
   );
   const changedLines =
     changesQuery.data?.state === 'changed'
@@ -1381,20 +1384,30 @@ export function FilePreviewPane({
       </button>
     </fieldset>
   ) : null;
+  // A phone's head has room for the view toggle and one control beside the
+  // name: Copy path is the first row of the ⋯ there, which is a sheet.
+  const compactHead = Boolean(headSlots?.compact);
   const barActions = (
     <>
-      <IconButton
-        className="workspace-file-preview__icon"
-        aria-label={copied ? 'Path copied' : 'Copy path'}
-        title={copied ? 'Copied' : `Copy path (${state.path})`}
-        onClick={copyPath}
-      >
-        {copied ? <CheckGlyph /> : <CopyGlyph />}
-      </IconButton>
+      {compactHead ? null : (
+        <IconButton
+          className="workspace-file-preview__icon"
+          aria-label={copied ? 'Path copied' : 'Copy path'}
+          title={copied ? 'Copied' : `Copy path (${state.path})`}
+          onClick={copyPath}
+        >
+          {copied ? <CheckGlyph /> : <CopyGlyph />}
+        </IconButton>
+      )}
       <ActionOverflowMenu
         label="More file actions"
         triggerClassName="icon-button workspace-file-preview__icon"
+        presentation={compactHead ? 'sheet' : 'menu'}
+        sheetTitle={state.path.split('/').at(-1)}
         actions={[
+          ...(compactHead
+            ? [{ key: 'copy-path', label: 'Copy path', onSelect: copyPath }]
+            : []),
           {
             key: 'reveal',
             label: 'Reveal in Files',
@@ -1561,6 +1574,24 @@ export function FilePreviewPane({
               Retry preview
             </button>
           </div>
+        ) : missing && changesQuery.isLoading ? (
+          // Said once, when it is known whether the last commit still has it.
+          <SkeletonBlock count={3} label="Loading preview" />
+        ) : missing && changesQuery.data?.state === 'changed' ? (
+          <PaneHeadSlotsContext.Provider value={null}>
+            <PageCallout
+              calloutId="file-deleted"
+              ariaLabel="Deleted file"
+              title="This file was deleted"
+            >
+              Below is what it held at the last commit.
+            </PageCallout>
+            <FilePreviewChanges
+              projectSlug={projectSlug}
+              path={state.path}
+              thread={state.thread}
+            />
+          </PaneHeadSlotsContext.Provider>
         ) : query.data && view === 'changes' ? (
           <PaneHeadSlotsContext.Provider value={null}>
             <FilePreviewChanges

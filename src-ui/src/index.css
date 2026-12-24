@@ -761,7 +761,7 @@ button {
    variant class such as `.button--primary`, so hovering a disabled primary
    swapped its fill for this surface and hid its white label. `:where()` keeps
    the old specificity, so class hover rules still win as before. */
-button:hover:where(:not(:disabled)) {
+button:hover:where(:not(:disabled, .is-unavailable)) {
   background: var(--bg-tertiary);
   border-color: var(--border-secondary);
 }
@@ -5537,7 +5537,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
       input[type="time"],
       select:not([multiple]),
       textarea:not([readonly])
-    ) {
+    ),
+  :root
+    button.choice-trigger--field
+    > :is(.choice-menu__value, .agent-picker__trigger-name) {
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 
@@ -5653,7 +5656,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      (`ActionOverflowMenu`): the kit's large text, for a finger and a glance.
      Hints, reasons and group names keep their own smaller roles. */
   .composer-popover-panel .composer-actions-menu__item,
-  .composer-popover-panel .action-overflow__sheet-rows .menu-row {
+  .composer-popover-panel .action-overflow__sheet-rows .menu-row,
+  .coding-workbench__tool-list .menu-row {
     font-size: var(--k-text-lg);
   }
 
@@ -5947,6 +5951,26 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
        row is a bar that token lies about. The wordmark drops out whole
        (`.app-toolbar__lockup`) before the row would grow. */
     flex-wrap: nowrap;
+  }
+
+  /* The scene shows through the toolbar, which is clear only while nothing
+     else is under it. iOS scrolling the page up for the keyboard puts the
+     page's own text there (`data-viewport-moved`, useMobileVisualViewport.ts):
+     the bar is then solid, as it is wherever transparency is turned off. */
+  :root[data-viewport-moved] .app-toolbar {
+    --st-decoration-surface: var(--k-bg);
+  }
+
+  /* A page that is a chat follows the visible area, as the dock does: its
+     header stays under the toolbar and its transcript gives up the height the
+     keyboard took, as on Android. Not the single-pane page, whose chat is
+     taller than the screen and scrolls: moved down, its message box would go
+     behind the keyboard. */
+  :root[data-viewport-moved="keyboard"]
+    .content-view:has(#chat-workspace-pane):not(
+      :has([data-workspace-pane-route])
+    ) {
+    padding-top: var(--visual-viewport-top, 0px);
   }
 
   /* The action cluster shares the toolbar's single row. */
@@ -6729,6 +6753,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
         calc(100% - var(--app-toolbar-total-height, 0px) - min(35%, 160px))
       )
     );
+  }
+
+  /* The same floor, for the notices above the dock (ChatDockHeader.css). */
+  :root {
+    --dock-page-floor: min(35dvh, 160px);
   }
 
   .app__main:has(> [data-region="left"].is-collapsed) {
@@ -8470,8 +8499,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     box-shadow: var(--st-elev-sheet);
   }
 
-  /* Full screen has no page above it to stand over. */
-  .app__main > .chat-dock--bottom.is-maximized:not(.is-dragging) {
+  /* Full screen has no page above it to stand over. A collapsed bar is not a
+     sheet over the page either: the page's rows scroll up to its edge, and a
+     shadow cast up there darkened the text under it below 4.5:1 in the light
+     theme. The band marks the edge on its own. */
+  .app__main
+    > .chat-dock--bottom:is(.is-maximized, .is-collapsed):not(.is-dragging) {
     box-shadow: none;
   }
 

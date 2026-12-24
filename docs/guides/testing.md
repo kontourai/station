@@ -1808,7 +1808,9 @@ durability suite is here because torn-tail repair truncates through a
 non-append descriptor, which Windows requires. The probe test is the one test
 of that PowerShell probe that does not fake it (skipped off Windows). It also
 compiles the archive's process-birth helper and proves the helper prints the
-probe's birth (#2805). The registry suite kills a real owner and proves the
+probe's birth (#2805). The PowerShell module suite starts Station's permission
+program with the module path PowerShell 7 leaves and with broken modules, and
+checks that a real failure is still refused. The registry suite kills a real owner and proves the
 startup sweep reaps its orphaned engine and grandchild (#3873). The
 supervisor's terminal workload tests run there too: the workload host with
 real ConPTY shells, and a journey whose shell keeps its pid and journal across
@@ -1817,7 +1819,8 @@ suite runs there as well: output caps, exits and ACP engine terminals without a
 PTY (its PTY restart cases are POSIX-only). So do the terminal session,
 real-socket and retention suites, typing into cmd.exe on ConPTY, their cases
 built on POSIX job control POSIX-only; the history file privacy suite, which
-reads the permissions Windows reports; and the agent-run and script-runner
+reads the permissions Windows reports; the saved history suite, which trims
+while another program holds a history file open; and the agent-run and script-runner
 suite with the launch builder's cases: package managers' batch shims run
 through cmd.exe, and an approved command reaches cmd with its quotes as shown
 (#3994). The floor also runs `release.yml`'s Windows Authenticode observation
@@ -1944,6 +1947,18 @@ listed, never counted as a pass, and does not move the exit code. Local
 callers must provide `UI_SWEEP_RESULT=success` only after actually running the
 UI sweep.
 
+#### Engines installed on the computer that runs a suite
+
+Except for `smoke-live`, a browser suite never sees the engines installed on
+the computer it runs on. The runner gives its Station and its tests a `PATH`
+without those programs and turns off the lookup in the login shell and the usual
+install folders. It also hides the ways to a real sign-in: the macOS Keychain,
+which is looked up by user name, and variables such as `ANTHROPIC_API_KEY`. Then
+it asks the Station to look: if it still finds an engine or a sign-in, or
+cannot look, the run stops before any test. A spec that needs an engine brings
+its own stub. A new built-in engine's program goes in `HOST_ENGINE_PROGRAMS` in
+`scripts/lib/e2e-host-engines.mjs`; a test fails until it does.
+
 #### Checks that require a signed-in account
 
 CI runners hold no engine CLI login and no funded review credential. Until
@@ -1969,7 +1984,10 @@ step summary, the coverage coordinator's summary and the latest-E2E manifest
 (`buckets[].disabled`), and the usability report, where its status is
 `DISABLED`. It is not a pass, and it does not make the job exit non-zero;
 `NOT_VERIFIED` from any other cause still exits 2. Outside CI, declared checks
-run as before. Declare a check only when it cannot run for want of an
+run as before, except an E2E spec whose manifest entry also says
+`sendsRealTurns: true`. It would send messages on whichever account the machine
+is signed in to, so it runs only with `STATION_CI_ACCOUNTS=present`. Named on
+its own without that, the runner exits 1 before it starts a Station. Declare a check only when it cannot run for want of an
 account, not when a tool is merely missing from the runner.
 
 For a local review using the installed Muse CLI and its configured provider,

@@ -1,0 +1,27 @@
+{
+  "revision": "879abb4103eb7612d5900e50fa161dc5fa24eba6",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Added the section on engines installed on the computer that runs a suite. Checked it against e2e-host-engines.mjs, its tests, and two runs on a computer with real engines: hidden, the suite passed; left visible, it was refused by name.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Read what this page says about the suite runner. It describes the temporary home and how suites are chosen, which are the same. The runner now also hides the computer's own engines and stops if its Station still finds one, which the testing guide explains. The journeys linked here did not change.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md","scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read every line here that links the testing guide. Each points at a section that did not change; the guide only gains one on engines installed on the computer that runs a suite.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Read every line here that links the testing guide. Each points at a section that did not change; the guide only gains one on engines installed on the computer that runs a suite.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Read every line here that links the testing guide. Each points at a section that did not change; the guide only gains one on engines installed on the computer that runs a suite.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Read every line here that links the testing guide. Each points at a section that did not change; the guide only gains one on engines installed on the computer that runs a suite.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Read every line here that links the testing guide. Each points at a section that did not change; the guide only gains one on engines installed on the computer that runs a suite.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Read every line here that links the testing guide. Each points at a section that did not change; the guide only gains one on engines installed on the computer that runs a suite.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Read every line here that links the testing guide. Each points at a section that did not change; the guide only gains one on engines installed on the computer that runs a suite.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read what this page says about the suite runner. It describes the temporary home and how suites are chosen, which are the same. The runner now also hides the computer's own engines and stops if its Station still finds one, which the testing guide explains.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Read what this page says about the suite runner. It describes the temporary home and how suites are chosen, which are the same. The runner now also hides the computer's own engines and stops if its Station still finds one, which the testing guide explains.","inputs":["docs/testing/browser-smoke.md","scripts/run-e2e-suite.mjs"]}
+  ]
+}

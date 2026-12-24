@@ -38,6 +38,9 @@ that say which answers a request offers. The list is `whenChanged` in the
 manifest, which refuses a path that no longer exists. If the lane cannot tell
 what changed, it runs the spec. The `extended` suite always does.
 
+A spec that needs a signed-in account (`requiresAccount`) cannot be in either
+list. The manifest check refuses it, so a changed file never starts real turns.
+
 The live-chat send journey tests Station's request and rendering path; the fixture returns
 fixed text and does not run a model or contact a provider. A phone-sized browser
 viewport is not physical-phone evidence.
