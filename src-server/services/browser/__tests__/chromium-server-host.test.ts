@@ -1660,6 +1660,31 @@ describe('ChromiumServerHost with a fake browser', () => {
     expect(sent()).toHaveLength(closed);
   });
 
+  test('a page that does not answer is waited for a second, once, and can be let go', async () => {
+    const { host, profileDir } = harness((call) =>
+      call.method === 'Emulation.setFocusEmulationEnabled'
+        ? new Promise(() => {})
+        : {},
+    );
+    await host.openTarget({ profileDir, viewport: VIEWPORT });
+    vi.useFakeTimers();
+    try {
+      const woken = vi.fn();
+      const first = host.keepAwake('T1');
+      void first.then(woken);
+      await vi.advanceTimersByTimeAsync(900);
+      expect(woken).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(woken).toHaveBeenCalledOnce();
+      // Whoever comes next does not wait for it again.
+      const next = await host.keepAwake('T1');
+      (await first)();
+      next();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('history navigation is refused when the entry is out of scope', async () => {
     const { host, profileDir } = harness((call) =>
       call.method === 'Page.getNavigationHistory'

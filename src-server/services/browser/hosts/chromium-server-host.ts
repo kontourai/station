@@ -862,6 +862,13 @@ const UNTRACKED_TARGET_GRACE_MS = 1_000;
  * calls of an agent, and a viewer that reconnects.
  */
 const PAGE_AWAKE_LINGER_MS = 60_000;
+/**
+ * How long waking a page is waited for. A page behind a JavaScript dialog or
+ * in an endless loop does not answer until it is free again; it wakes then,
+ * and nobody may wait for that: an agent's call has its own bounds, and a
+ * viewer must be able to leave.
+ */
+const PAGE_AWAKE_WAIT_MS = 1_000;
 
 /** How long a launch whose pipe closed waits for the process exit. */
 const LAUNCH_EXIT_GRACE_MS = 2_000;
@@ -1126,7 +1133,14 @@ export class ChromiumServerHost implements BrowserHost {
           target.sessionId,
         )
         .catch(() => {});
-    target.awake ??= { holds: 0, started: emulate(true) };
+    target.awake ??= {
+      holds: 0,
+      started: withTimeout(
+        emulate(true),
+        PAGE_AWAKE_WAIT_MS,
+        'waking the page',
+      ).catch(() => {}),
+    };
     const awake = target.awake;
     clearTimeout(awake.timer);
     awake.holds += 1;

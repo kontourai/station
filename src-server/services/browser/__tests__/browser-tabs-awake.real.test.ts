@@ -253,6 +253,7 @@ describe('several tabs in one real Chromium', () => {
       surfaceIdFor: (id) => binder.surfaceIdFor(id),
       settings: new BrowserProjectSettingsStore(home),
       locatorEngine: async () => undefined,
+      dialogWaitingForPerson: (id) => !!binder.pendingDialogFor(id),
     } as ConstructorParameters<typeof BrowserAutomation>[0]);
     const decision = await authorizeBrowserAgentCaller(
       {
@@ -359,6 +360,68 @@ describe('several tabs in one real Chromium', () => {
       async () => expect(await paused(theirs)).toBe(true),
       5_000,
     );
+  }, 60_000);
+
+  /** A page that is asleep, in a state where it cannot be woken. */
+  const stuck = async (expression: string) => {
+    const id = await open('/stuck');
+    const other = await open('/other');
+    const seen = watch(other, 'desk');
+    await drawsOn(seen);
+    expect(await paused(id)).toBe(true);
+    // A dialog waits for a person only while one is in control.
+    claimHumanControl(entry(id), person('desk'));
+    await read(id, `setTimeout(() => { ${expression} }, 20) && 1`);
+    await new Promise((r) => setTimeout(r, 300));
+    return { id, seen };
+  };
+  /** Somebody opens the pane, sees nothing yet, and leaves again. */
+  const lookAndLeave = async (id: string) => {
+    const started = Date.now();
+    watch(id, 'phone').close();
+    await entry(id).hub.settled();
+    expect(Date.now() - started).toBeLessThan(5_000);
+  };
+
+  test('a page behind an open dialog holds nobody up: the agent hears of it, a viewer can leave', async (ctx) => {
+    if (!executablePath) return ctx.skip(SKIP_REASON);
+    const { id, seen } = await stuck("alert('hello')");
+    const dialog = await vi.waitFor(() => {
+      const waiting = binder.pendingDialogFor(id);
+      expect(waiting).toBeDefined();
+      return waiting!;
+    }, 5_000);
+    const started = Date.now();
+    expect(await automation.click(agent, id, { x: 120, y: 70 })).toMatchObject({
+      ok: false,
+      code: 'dialog-open',
+    });
+    expect(Date.now() - started).toBeLessThan(3_000);
+    await lookAndLeave(id);
+    await drawsOn(seen);
+    // Answered, the page is awake and works.
+    const back = watch(id, 'desk');
+    expect(
+      await binder.answerDialog(
+        id,
+        dialog.dialogId,
+        { accept: true },
+        { kind: 'operator' },
+      ),
+    ).toMatchObject({ ok: true });
+    await drawsOn(back);
+    expect(await click(id, 'desk')).toMatchObject({ ok: true });
+    expect(await read(id, 'clicks')).toBe(1);
+  }, 60_000);
+
+  test('a page in an endless loop holds nobody up either', async (ctx) => {
+    if (!executablePath) return ctx.skip(SKIP_REASON);
+    const { id, seen } = await stuck('while (true) {}');
+    const started = Date.now();
+    expect(await automation.snapshot(agent, id)).toMatchObject({ ok: false });
+    expect(Date.now() - started).toBeLessThan(30_000);
+    await lookAndLeave(id);
+    await drawsOn(seen);
   }, 60_000);
 
   test('dragging moves a slider, selects text and drops a card, for a person and for an agent', async (ctx) => {
