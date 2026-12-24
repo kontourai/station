@@ -36,7 +36,6 @@ import { compileProject } from '../scripts-typecheck-coverage.mjs';
 import {
   DEFAULT_COMPILERS,
   needsSlot,
-  planTscArgs,
   projectConfigPath,
   selectCompiler,
 } from '../tsc-slot.mjs';
@@ -701,42 +700,6 @@ describe('tsc-slot runner', () => {
     expect(result.stdout).toBe('');
   });
 
-  test('adds incremental flags with a per-project build info file', () => {
-    const env = { STATION_TSBUILDINFO_DIR: '/cache' } as NodeJS.ProcessEnv;
-    const plan = planTscArgs(
-      ['-p', 'packages/shared/tsconfig.json', '--noEmit'],
-      {
-        cwd: REPO_ROOT,
-        env,
-        repoRoot: REPO_ROOT,
-      },
-    );
-    expect(plan.args.slice(0, 3)).toEqual([
-      '-p',
-      'packages/shared/tsconfig.json',
-      '--noEmit',
-    ]);
-    expect(plan.args.slice(3)).toEqual([
-      '--incremental',
-      '--tsBuildInfoFile',
-      join('/cache', 'packages__shared__tsconfig.json.tsbuildinfo'),
-    ]);
-  });
-
-  test('keeps a separate build info file per non-reference compiler', () => {
-    const env = { STATION_TSBUILDINFO_DIR: '/cache' } as NodeJS.ProcessEnv;
-    const args = ['-p', 'packages/shared/tsconfig.json', '--noEmit'];
-    const options = { cwd: REPO_ROOT, env, repoRoot: REPO_ROOT };
-    expect(planTscArgs(args, options).buildInfoFile).toBe(
-      join('/cache', 'packages__shared__tsconfig.json.tsbuildinfo'),
-    );
-    expect(
-      planTscArgs(args, { ...options, compiler: 'tsc-ts' }).buildInfoFile,
-    ).toBe(
-      join('/cache', 'packages__shared__tsconfig.json.tsc-ts.tsbuildinfo'),
-    );
-  });
-
   test('selects the compiler by flag, then environment, then the local or CI default', () => {
     const args = ['-p', 'x.json', '--noEmit'];
     // Hosted CI owns the merge gate and must stay on the reference compiler.
@@ -816,7 +779,6 @@ describe('tsc-slot runner', () => {
           ...process.env,
           CI: '',
           STATION_TYPECHECK_COMPILER: '',
-          STATION_TSBUILDINFO_DIR: join(project, 'cache'),
           STATION_TYPECHECK_SLOT_DIR: tempDir('tc-compiler-select-slots-'),
           ...env,
         },
@@ -831,17 +793,16 @@ describe('tsc-slot runner', () => {
       .find((line) => /lib\.es2020\.d\.ts$/.test(line.trim()));
     return {
       lib: lib?.replaceAll('\\', '/') ?? '',
-      cache: readdirSync(join(project, 'cache')),
+      buildInfo: readdirSync(project, { recursive: true }).filter((name) =>
+        String(name).endsWith('.tsbuildinfo'),
+      ),
     };
   }
 
-  test('runs the tsc-ts binary when selected, with its own build info', () => {
+  test('runs the tsc-ts binary when selected, and stores nothing', () => {
     const viaFlag = runSelected(['--compiler=tsc-ts'], {});
     expect(viaFlag.lib).toContain('/@tsc-ts/');
-    // A project outside the repository gets a digest name; the suffix matters.
-    expect(viaFlag.cache).toEqual([
-      expect.stringMatching(/^external-[0-9a-f]{16}\.tsc-ts\.tsbuildinfo$/),
-    ]);
+    expect(viaFlag.buildInfo).toEqual([]);
     expect(
       runSelected([], { STATION_TYPECHECK_COMPILER: 'tsc-ts' }).lib,
     ).toContain('/@tsc-ts/');
@@ -853,9 +814,7 @@ describe('tsc-slot runner', () => {
       runSelected(['--compiler=tsc'], {}),
     ]) {
       expect(run.lib).toContain('/@typescript/typescript-');
-      expect(run.cache).toEqual([
-        expect.stringMatching(/^external-[0-9a-f]{16}\.tsbuildinfo$/),
-      ]);
+      expect(run.buildInfo).toEqual([]);
     }
   });
 
@@ -957,7 +916,6 @@ describe('tsc-slot runner', () => {
               ...process.env,
               CI: '',
               STATION_TYPECHECK_COMPILER: '',
-              STATION_TSBUILDINFO_DIR: join(root, 'cache'),
               STATION_TYPECHECK_SLOT_DIR: tempDir('tc-no-tsc-ts-slots-'),
             },
           },
@@ -968,9 +926,6 @@ describe('tsc-slot runner', () => {
       expect(fallback.status).toBe(1);
       // The coverage gate reads runner stderr as diagnostics.
       expect(fallback.stderr).toBe('');
-      expect(readdirSync(join(root, 'cache'))).toEqual([
-        'project__tsconfig.json.tsbuildinfo',
-      ]);
 
       const explicit = run(['--compiler=tsc-ts']);
       expect(explicit.status).toBe(1);
@@ -980,26 +935,6 @@ describe('tsc-slot runner', () => {
       );
     },
   );
-
-  test('leaves caller-chosen incremental settings, non-compile modes and the opt-out alone', () => {
-    for (const args of [
-      ['-p', 'x.json', '--incremental'],
-      ['-p', 'x.json', '--tsBuildInfoFile', 'y'],
-      ['--build'],
-      ['-b', 'x.json'],
-      ['--watch'],
-      ['--version'],
-    ])
-      expect(planTscArgs(args, { cwd: REPO_ROOT, env: noEnv }).args).toEqual(
-        args,
-      );
-    expect(
-      planTscArgs(['-p', 'x.json'], {
-        cwd: REPO_ROOT,
-        env: { STATION_TYPECHECK_INCREMENTAL: '0' },
-      }).args,
-    ).toEqual(['-p', 'x.json']);
-  });
 
   test('a bare invocation targets ./tsconfig.json, and a directory resolves to its tsconfig', () => {
     expect(projectConfigPath(['--noEmit'], REPO_ROOT)).toBe(
@@ -1013,11 +948,11 @@ describe('tsc-slot runner', () => {
     );
   });
 
-  test('every typecheck lane compiles through the runner, and no two projects share build info', () => {
+  test('every typecheck lane compiles through the runner, and none keeps a cache', () => {
     const root = JSON.parse(
       readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'),
     );
-    const buildInfo: string[] = [];
+    let projects = 0;
     for (const lane of TYPECHECK_LANES) {
       const command: string = root.scripts[lane.script];
       expect(command, lane.script).toBeTypeOf('string');
@@ -1028,22 +963,18 @@ describe('tsc-slot runner', () => {
       for (const segment of command.split(' && ')) {
         // A bare `tsc` here would run outside the host cap.
         expect(segment, lane.script).toMatch(/^node scripts\/tsc-slot\.mjs /);
-        const args = segment.split(/\s+/).slice(2);
-        const plan = planTscArgs(args, {
-          cwd: REPO_ROOT,
-          env: noEnv,
-          repoRoot: REPO_ROOT,
-        });
-        expect(plan.buildInfoFile, segment).not.toBeNull();
-        buildInfo.push(plan.buildInfoFile as string);
+        // A cached check can hide an error in an unchanged file.
+        expect(segment, lane.script).not.toMatch(
+          /--incremental|--tsBuildInfoFile|--build|\s-[ib]\s/,
+        );
+        projects += 1;
       }
     }
     // A vacuity floor, not a project count (a count failed whoever added the
     // next example): every lane but typecheck:scripts contributes at least one
     // project. Example coverage is owned by examples-conformance.test.ts.
     expect(TYPECHECK_LANES.length).toBeGreaterThan(1);
-    expect(buildInfo.length).toBeGreaterThanOrEqual(TYPECHECK_LANES.length - 1);
-    expect(new Set(buildInfo).size).toBe(buildInfo.length);
+    expect(projects).toBeGreaterThanOrEqual(TYPECHECK_LANES.length - 1);
   });
 
   test('the scripts coverage gate compiles through the runner too', () => {
@@ -1197,7 +1128,6 @@ describe('tsc-slot runner', () => {
     const project = tempDir('tc-heavy-held-project-');
     const heavyDir = tempDir('tc-heavy-held-');
     const slotDir = tempDir('tc-heavy-typecheck-slots-');
-    const cache = tempDir('tc-heavy-held-cache-');
     writeFileSync(
       join(project, 'tsconfig.json'),
       JSON.stringify({
@@ -1215,7 +1145,6 @@ describe('tsc-slot runner', () => {
     });
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      STATION_TSBUILDINFO_DIR: cache,
       STATION_TYPECHECK_SLOT_DIR: slotDir,
       STATION_TYPECHECK_SLOTS: '1',
       STATION_HEAVY_CHECK_SLOT_DIR: heavyDir,
@@ -1242,7 +1171,6 @@ describe('tsc-slot runner', () => {
       ),
     );
     expect(result.stdout).not.toMatch(/error TS/);
-    expect(readdirSync(cache)).toEqual([]);
     // It never reached the typecheck pool either.
     expect(readdirSync(slotDir)).toEqual([]);
   });
@@ -1254,7 +1182,6 @@ describe('tsc-slot runner', () => {
     // runner test: they only look at what it compiled.
     const project = tempDir('tc-slots-held-project-');
     const slotDir = tempDir('tc-slots-held-');
-    const cache = tempDir('tc-slots-held-cache-');
     writeFileSync(
       join(project, 'tsconfig.json'),
       JSON.stringify({
@@ -1282,7 +1209,6 @@ describe('tsc-slot runner', () => {
         windowsHide: true,
         env: {
           ...process.env,
-          STATION_TSBUILDINFO_DIR: cache,
           STATION_TYPECHECK_SLOT_DIR: slotDir,
           STATION_TYPECHECK_SLOTS: '1',
           STATION_TYPECHECK_SLOT_WAIT_MS: '0',
@@ -1297,10 +1223,8 @@ describe('tsc-slot runner', () => {
         'm',
       ),
     );
-    // The compiler never ran: no diagnostic for the ill-typed file, and no
-    // build info written.
+    // The compiler never ran: no diagnostic for the ill-typed file.
     expect(result.stdout).not.toMatch(/error TS/);
-    expect(readdirSync(cache)).toEqual([]);
     // The held record is untouched.
     expect(JSON.parse(readFileSync(slotPath(slotDir, 0), 'utf8')).nonce).toBe(
       'the-test-process',
@@ -1308,30 +1232,38 @@ describe('tsc-slot runner', () => {
   });
 
   test.each(['tsc', 'tsc-ts'])(
-    'a warm incremental %s run reports unchanged errors and leaves its slot reclaimable',
+    '%s reports an error in an unchanged file whose imported type grew, every time, and leaves its slot reclaimable',
     {
       timeout: 90_000,
     },
     async (compiler) => {
       const project = tempDir('tc-slots-project-');
-      const cache = tempDir('tc-slots-cache-');
       const slotDir = tempDir('tc-slots-runner-');
-      writeFileSync(
-        join(project, 'tsconfig.json'),
+      const write = (name: string, text: string) =>
+        writeFileSync(join(project, name), text);
+      write(
+        'tsconfig.json',
         JSON.stringify({
           compilerOptions: { strict: true, noEmit: true, types: [] },
-          files: ['a.ts', 'b.ts'],
+          files: ['check.ts'],
         }),
       );
-      writeFileSync(
-        join(project, 'a.ts'),
-        'export function f(x: number): number { return x; }\n',
+      const model = (fields: string) =>
+        `export interface Item { id: string; ${fields} }\n`;
+      const record = (fields: string) => `export type Field = 'id'${fields};\n`;
+      write('model.ts', model(''));
+      write('record.ts', record(''));
+      write(
+        'check.ts',
+        [
+          "import type { Item } from './model';",
+          "import type { Field } from './record';",
+          'type AssertEmpty<T extends never> = T;',
+          'export type All = AssertEmpty<Exclude<keyof Item, Field>>;',
+          '',
+        ].join('\n'),
       );
-      writeFileSync(
-        join(project, 'b.ts'),
-        "import { f } from './a';\nexport const y: number = f(1);\n",
-      );
-      const run = () =>
+      const run = (env: NodeJS.ProcessEnv = {}) =>
         spawnSync(
           process.execPath,
           [
@@ -1346,38 +1278,36 @@ describe('tsc-slot runner', () => {
             windowsHide: true,
             env: {
               ...process.env,
-              STATION_TSBUILDINFO_DIR: cache,
               STATION_TYPECHECK_SLOT_DIR: slotDir,
               STATION_TYPECHECK_SLOTS: '1',
               [SLOT_HELD_ENV]: '',
+              ...env,
             },
           },
         );
+      const missing = /check\.ts\(4,31\): error TS2344: Type '"started"'/;
 
       const clean = run();
       expect(clean.status, clean.stdout + clean.stderr).toBe(0);
-      const infos = readdirSync(cache);
-      expect(infos).toHaveLength(1);
-      expect(infos[0]).toMatch(
-        /^external-[0-9a-f]{16}(\.tsc-ts)?\.tsbuildinfo$/,
-      );
-      expect(infos[0].includes('.tsc-ts.')).toBe(compiler === 'tsc-ts');
-
-      // Change a.ts's signature: the error is in b.ts, which did not change,
-      // so only a correct incremental graph can find it.
-      writeFileSync(
-        join(project, 'a.ts'),
-        'export function f(x: number): string { return String(x); }\n',
-      );
-      const broken = run();
-      expect(broken.status).not.toBe(0);
-      expect(broken.stdout).toMatch(/b\.ts\(2,14\): error TS2322/);
-
-      // Nothing changed since the failing run: the warm run must replay the
-      // stored diagnostic rather than report clean.
-      const again = run();
-      expect(again.status).not.toBe(0);
-      expect(again.stdout).toMatch(/b\.ts\(2,14\): error TS2322/);
+      // Only the imported interface changes; check.ts does not.
+      write('model.ts', model('started?: true;'));
+      for (const env of [{}, {}, { CI: 'true' }]) {
+        const broken = run(env);
+        expect(broken.status).not.toBe(0);
+        expect(broken.stdout).toMatch(missing);
+      }
+      // Described, then no longer described: the error is back.
+      write('record.ts', record(" | 'started'"));
+      expect(run().status).toBe(0);
+      write('record.ts', record(''));
+      expect(run().stdout).toMatch(missing);
+      // Nothing is stored that a later run could trust.
+      expect(readdirSync(project).sort()).toEqual([
+        'check.ts',
+        'model.ts',
+        'record.ts',
+        'tsconfig.json',
+      ]);
 
       const reclaimed = await acquireTypecheckSlot({
         env: noEnv,

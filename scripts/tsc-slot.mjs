@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `tsc`, holding a host-wide typecheck slot and compiling incrementally.
+ * `tsc`, holding a host-wide typecheck slot.
  *
  * Usage: `node scripts/tsc-slot.mjs [--compiler=<name>] <tsc arguments>` — the
  * arguments are tsc's own, unchanged. The compiler is `DEFAULT_COMPILERS`
@@ -9,42 +9,28 @@
  * through this runner, so the slot cap in `scripts/lib/typecheck-host-slots.mjs`
  * holds for the aggregate, the pre-push hook, `ci:fast` and ad-hoc runs alike.
  *
- * Two things are added and nothing is removed:
+ * On POSIX, execve replaces this process with the native compiler; the next
+ * waiter reclaims its record after exit. On Windows, an owned Job binds the
+ * compiler's lifetime to this slot holder and waits for settlement before
+ * releasing the slot. Neither path leaves an orphan outside the cap.
  *
- * 1. A slot. On POSIX, execve replaces this process with the native compiler;
- *    the next waiter reclaims its record after exit. On Windows, an owned Job
- *    binds the compiler's lifetime to this slot holder and waits for settlement
- *    before releasing the slot. Neither path leaves an orphan outside the cap.
- * 2. `--incremental --tsBuildInfoFile <cache>/<project>.tsbuildinfo`, unless
- *    the caller already chose incremental settings, uses a mode where they do
- *    not apply (`--build`, `--watch`, ...), or sets
- *    `STATION_TYPECHECK_INCREMENTAL=0`. TypeScript validates the build info
- *    against every input file's content hash and the compiler options, and
- *    re-reports stored diagnostics for unchanged files, so a warm run reports
- *    exactly what a cold one would. An unreadable build info file is treated
- *    as absent (a full compile). The cache lives under the repository's
- *    git-ignored `node_modules/.cache/`, one file per project, so two
- *    projects never share one.
+ * Every run checks from scratch. This runner used to add `--incremental` with
+ * a build info file per project, and a warm run then passed although a cold
+ * one reported an error: `Exclude<keyof HomeWorkItem, …>` in an unchanged file
+ * stayed "clean" after the interface it imports had grown. A check that can
+ * hide an error is worth less than the seconds it saves. A caller that passes
+ * tsc's own `--incremental` still gets it.
  */
-import { createHash } from 'node:crypto';
 import {
   accessSync,
   constants,
   existsSync,
-  mkdirSync,
   readFileSync,
   statSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
-import {
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-  toNamespacedPath,
-} from 'node:path';
+import { dirname, join, relative, resolve, toNamespacedPath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSyncBounded } from './lib/bounded-capture.mjs';
 import {
@@ -60,8 +46,6 @@ import {
   SLOT_HELD_ENV,
 } from './lib/typecheck-host-slots.mjs';
 
-const INCREMENTAL_ENV = 'STATION_TYPECHECK_INCREMENTAL';
-const BUILDINFO_DIR_ENV = 'STATION_TSBUILDINFO_DIR';
 const COMPILER_ENV = 'STATION_TYPECHECK_COMPILER';
 
 /**
@@ -82,22 +66,6 @@ export const COMPILERS = Object.freeze(['tsc', 'tsc-ts', 'bun']);
 export const DEFAULT_COMPILERS = Object.freeze({ local: 'tsc-ts', ci: 'tsc' });
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-
-/** Modes where the incremental flags are wrong or meaningless. */
-const NON_COMPILE_FLAGS = new Set([
-  '--build',
-  '-b',
-  '--watch',
-  '-w',
-  '--init',
-  '--help',
-  '-h',
-  '--all',
-  '--version',
-  '-v',
-  '--showConfig',
-  '--listFilesOnly',
-]);
 
 /**
  * Modes that compile nothing (help, version, init, showConfig) or never
@@ -120,13 +88,6 @@ const SLOTLESS_FLAGS = new Set([
 export function needsSlot(args) {
   return !args.some((arg) => SLOTLESS_FLAGS.has(flagName(arg)));
 }
-
-const CALLER_INCREMENTAL_FLAGS = new Set([
-  '--incremental',
-  '-i',
-  '--tsBuildInfoFile',
-  '--composite',
-]);
 
 function flagName(arg) {
   return arg.split('=')[0];
@@ -151,61 +112,6 @@ export function projectConfigPath(args, cwd) {
     // tsc reports a missing project itself.
   }
   return absolute;
-}
-
-/**
- * One build info file per project config. Paths inside the repository map
- * to a readable name (`packages__shared__tsconfig.json.tsbuildinfo`); a
- * config elsewhere gets a digest of its absolute path. Compilers other than
- * `tsc` get their own file: both stamp the same TypeScript version, so one
- * would accept and replay the other's stored state.
- */
-function buildInfoPathFor(configPath, { repoRoot, cacheDir, compiler }) {
-  const rel = relative(repoRoot, configPath);
-  const name =
-    rel && !rel.startsWith('..') && !isAbsolute(rel)
-      ? rel.replace(/[\\/]+/g, '__').replace(/[^A-Za-z0-9._-]/g, '_')
-      : `external-${createHash('sha256').update(configPath).digest('hex').slice(0, 16)}`;
-  const suffix = compiler === 'tsc' ? '' : `.${compiler}`;
-  return join(cacheDir, `${name}${suffix}.tsbuildinfo`);
-}
-
-/**
- * The tsc argument list this runner executes.
- *
- * @param {string[]} args
- * @param {{ cwd?: string, env?: NodeJS.ProcessEnv, repoRoot?: string, compiler?: string }} [options]
- * @returns {{ args: string[], buildInfoFile: string | null }}
- */
-export function planTscArgs(
-  args,
-  {
-    cwd = process.cwd(),
-    env = process.env,
-    repoRoot = REPO_ROOT,
-    compiler = 'tsc',
-  } = {},
-) {
-  const names = args.map(flagName);
-  if (
-    env[INCREMENTAL_ENV] === '0' ||
-    names.some((name) => NON_COMPILE_FLAGS.has(name)) ||
-    names.some((name) => CALLER_INCREMENTAL_FLAGS.has(name))
-  ) {
-    return { args: [...args], buildInfoFile: null };
-  }
-  const cacheDir =
-    env[BUILDINFO_DIR_ENV] ||
-    join(repoRoot, 'node_modules', '.cache', 'station-tsbuildinfo');
-  const buildInfoFile = buildInfoPathFor(projectConfigPath(args, cwd), {
-    repoRoot,
-    cacheDir,
-    compiler,
-  });
-  return {
-    args: [...args, '--incremental', '--tsBuildInfoFile', buildInfoFile],
-    buildInfoFile,
-  };
 }
 
 function describeProject(args, cwd) {
@@ -308,18 +214,12 @@ async function planCompiler(argv, cwd) {
     if (selection.compiler === 'tsc-ts')
       return {
         args,
-        plan: {
-          compiler: await tscTsCompiler(),
-          ...planTscArgs(args, { cwd, compiler: 'tsc-ts' }),
-        },
+        plan: { compiler: await tscTsCompiler(), args },
       };
   } catch (error) {
     if (selection.explicit) throw error;
   }
-  return {
-    args,
-    plan: { compiler: nativeCompiler(), ...planTscArgs(args, { cwd }) },
-  };
+  return { args, plan: { compiler: nativeCompiler(), args } };
 }
 
 function bunCompiler(argv, cwd) {
@@ -373,7 +273,6 @@ function bunCompiler(argv, cwd) {
       '-p',
       resolve(cwd, args[1]),
     ],
-    buildInfoFile: null,
   };
 }
 
@@ -382,8 +281,6 @@ async function main(argv = process.argv.slice(2)) {
   const selected = await planCompiler(argv, cwd);
   argv = selected.args;
   const { plan } = selected;
-  if (plan.buildInfoFile)
-    mkdirSync(dirname(plan.buildInfoFile), { recursive: true });
   if (!existsSync(plan.compiler))
     throw new Error(`Compiler not found: ${plan.compiler}`);
 
