@@ -159,7 +159,7 @@ export function ProjectRepositoryAttachment({
       {selection && (
         <>
           <p>
-            Selected checkout:{' '}
+            Chosen copy:{' '}
             <StationPath path={selection.path} stationName={stationName} />
           </p>
           <label className="project-sources__consent" htmlFor={checkboxId}>

@@ -168,10 +168,10 @@ for (const width of [1440, 390]) {
       );
       const startClone = async () => {
         const source = page.getByRole('radio', { name: /^Clone from Git/ });
-        if (!(await page.getByLabel('Repository URL').isVisible()))
+        if (!(await page.getByLabel('Address of the repository').isVisible()))
           await source.click();
         await page
-          .getByLabel('Repository URL')
+          .getByLabel('Address of the repository')
           .fill('https://git.example.test/acme/notes-api.git');
         await page.getByRole('button', { name: 'Create project' }).click();
       };

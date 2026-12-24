@@ -652,7 +652,7 @@ test.describe('Project forms', () => {
       .locator('.new-project-modal__intent', { hasText: 'Clone from Git' })
       .click();
     await page
-      .getByLabel('Repository URL')
+      .getByLabel('Address of the repository')
       .fill('https://git.example.com/acme/notes-api.git');
     await page
       .getByRole('button', { name: 'Create project', exact: true })
@@ -670,7 +670,7 @@ test.describe('Project forms', () => {
     await expect(
       page.getByRole('button', { name: 'Try again', exact: true }),
     ).toHaveCount(1);
-    await expect(page.getByLabel('Repository URL')).toHaveAttribute(
+    await expect(page.getByLabel('Address of the repository')).toHaveAttribute(
       'aria-describedby',
       /.+/,
     );

@@ -19,7 +19,7 @@ const hosts = [
 ] as const;
 
 /**
- * "Clone from: GitHub · GitLab · URL". GitHub and GitLab list what the
+ * "Where is the repository? GitHub · GitLab · URL". GitHub and GitLab list what the
  * account signed in on this Station can see; choosing one fills the URL and
  * returns to URL, so the chosen address is the one field left to read.
  */
@@ -72,7 +72,7 @@ export function RepositoryProviderPicker({
           className="repository-provider-picker__label editor-label"
           id={labelId}
         >
-          Clone from
+          Where is the repository?
         </span>
         {hosts.map(({ id, label }) => (
           <Button

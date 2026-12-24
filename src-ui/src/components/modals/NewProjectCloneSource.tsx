@@ -42,7 +42,7 @@ export function NewProjectCloneSource({
         <input
           id={urlId}
           className="editor-input new-project-modal__url-input"
-          aria-label="Repository URL"
+          aria-label="Address of the repository"
           value={draft.cloneUrl}
           placeholder="https://github.com/owner/repository.git"
           autoComplete="off"

@@ -105,8 +105,8 @@ function RepositorySourceControls({
   const controls = (
     <>
       <p className="editor-hint">
-        Create a working copy via {stationName} using that Station's Git
-        credentials.
+        Station copies the repository to {stationName} and signs in with the Git
+        account set up there.
       </p>
       {!requestId ? (
         <>
@@ -119,7 +119,7 @@ function RepositorySourceControls({
           />
           <div className="editor-field" ref={sourceFieldRef}>
             <label className="editor-label" htmlFor={sourceId}>
-              Repository URL
+              Address of the repository
             </label>
             <input
               className="editor-input"
@@ -157,7 +157,7 @@ function RepositorySourceControls({
           </div>
           <div className="editor-field">
             <label className="editor-label" htmlFor={subdirectoryId}>
-              Repository subdirectory (optional)
+              Only one folder of it (optional)
             </label>
             <input
               className="editor-input"
@@ -171,9 +171,8 @@ function RepositorySourceControls({
             />
           </div>
           <p className="editor-hint">
-            Use HTTPS or SSH without credentials in the URL. An absolute path to
-            a local Git mirror is also supported. This step requires the Station
-            operator.
+            Use an HTTPS or SSH address without a password in it. A path to a
+            copy on {stationName} works too.
           </p>
           <Button
             type="button"
@@ -188,31 +187,25 @@ function RepositorySourceControls({
                 void reusable.refetch();
             }}
           >
-            Find existing checkouts
+            Look for a copy that's already here
           </Button>
           {reuseSearch?.toString() === search.toString() &&
             !reusable.isFetching &&
             !reusable.isError &&
             reusable.data && (
-              <section aria-label="Existing checkout choices">
+              <section aria-label="Copies that are already here">
                 <p className="editor-hint">
-                  Previously acquired copies. Reuse checks the pinned commit,
-                  origin and unchanged files; it does not update from the remote
-                  or overwrite edits.
+                  Station checks that a copy is unchanged before using it. It
+                  fetches nothing newer and overwrites nothing.
                 </p>
-                {!reusable.data.length && (
-                  <p>
-                    No matching retained checkout. Acquire a new copy or choose
-                    an existing folder.
-                  </p>
-                )}
+                {!reusable.data.length && <p>No copy here yet.</p>}
                 {reusable.data.map((candidate) => (
                   <div key={candidate.request.requestId}>
                     <p>
                       Commit {candidate.resolvedCommit?.slice(0, 12)} ·{' '}
                       {candidate.request.sourceRef ??
-                        'remote default when acquired'}{' '}
-                      · {candidate.request.subdirectory ?? 'repository root'}
+                        'default branch at that time'}{' '}
+                      · {candidate.request.subdirectory ?? 'whole repository'}
                     </p>
                     <Button
                       type="button"
@@ -237,7 +230,7 @@ function RepositorySourceControls({
             disabled={!sourceUrl.trim() || acquire.isPending || reuse.isPending}
             onClick={begin}
           >
-            Acquire repository
+            Add repository
           </Button>
         </>
       ) : (
@@ -250,12 +243,12 @@ function RepositorySourceControls({
             </p>
           )}
           {acquire.isPending && record?.phase !== 'cancelled' && (
-            <p role="status">Acquiring and verifying repository…</p>
+            <p role="status">Copying the repository…</p>
           )}
           {record?.phase === 'ready' && (
             <>
               <p role="status">
-                Working copy acquired at commit{' '}
+                The copy is ready, at commit{' '}
                 {record.resolvedCommit?.slice(0, 12)}.
               </p>
               <Button
@@ -274,25 +267,23 @@ function RepositorySourceControls({
                   );
                 }}
               >
-                Use this checkout
+                Use this copy
               </Button>
             </>
           )}
           {record?.phase === 'cancelled' && (
             <p role="status">
-              Acquisition cancelled. Existing files are preserved. An in-flight
-              Git command may finish, but this operation cannot be used to
-              create a Project.
+              Canceled. Files that were already here stay as they are. Git may
+              still finish what it was doing, but this copy can't be used.
             </p>
           )}
           {record?.phase === 'acquiring' && !acquire.isPending && (
             <p role="status">
-              Acquisition was started. Check its result before retrying; an
-              explicit retry preserves the earlier attempt.
+              Station is copying. See how it went before you try again.
             </p>
           )}
           <ActionRow
-            overflowLabel="More acquisition actions"
+            overflowLabel="More actions for this copy"
             primary={
               <Button
                 type="button"
@@ -300,7 +291,7 @@ function RepositorySourceControls({
                 disabled={acquire.isPending || operation.isFetching}
                 onClick={() => void operation.refetch()}
               >
-                Check operation
+                See how it went
               </Button>
             }
             overflow={[
@@ -310,7 +301,7 @@ function RepositorySourceControls({
                 ? [
                     {
                       key: 'retry',
-                      label: 'Retry acquisition',
+                      label: 'Try again',
                       disabled: acquire.isPending,
                       onSelect: () =>
                         acquire.mutate({
@@ -324,7 +315,7 @@ function RepositorySourceControls({
                 ? [
                     {
                       key: 'cancel',
-                      label: 'Cancel acquisition',
+                      label: 'Cancel copying',
                       disabled: cancel.isPending,
                       onSelect: () => cancel.mutate(),
                     },
@@ -332,7 +323,7 @@ function RepositorySourceControls({
                 : []),
               {
                 key: 'clear',
-                label: 'Choose another source',
+                label: 'Choose another repository',
                 disabled: acquire.isPending && record?.phase !== 'cancelled',
                 onSelect: clear,
               },
