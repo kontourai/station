@@ -1,6 +1,12 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -14,7 +20,13 @@ import { StartComposer } from '../components/chat-start/StartComposer';
 import { giveTypingTo } from '../lib/typing-ahead';
 
 const client = new QueryClient();
-function Box({ onStart }: { onStart(): void }) {
+function Box({
+  onStart,
+  pending = false,
+}: {
+  onStart(): void;
+  pending?: boolean;
+}) {
   const [prompt, setPrompt] = useState('First message');
   const props = {
     prompt,
@@ -22,7 +34,7 @@ function Box({ onStart }: { onStart(): void }) {
     agent: { status: 'ready', agent: { slug: 'station', name: 'Station' } },
     project: { status: 'ready', label: '' },
     canStart: true,
-    pending: false,
+    pending,
     onStart,
     onOpenAgents: () => {},
   } as unknown as React.ComponentProps<typeof StartComposer>;
@@ -72,4 +84,35 @@ test('a phone whose keyboard was away does not get it back from Start', () => {
   vi.advanceTimersByTime(3_000);
   pressStart();
   expect(holdsTyping()).toBe(false);
+});
+
+test('a press that begins nothing gives back what was typed since', () => {
+  device.coarsePointer = false;
+  vi.useFakeTimers();
+  render(<Box onStart={() => {}} />);
+  field().focus();
+  pressStart();
+  (document.activeElement as HTMLTextAreaElement).value = 'and one more';
+  act(() => vi.advanceTimersByTime(500));
+  expect((field() as HTMLTextAreaElement).value).toBe(
+    'First message\nand one more',
+  );
+  expect(document.activeElement).toBe(field());
+  expect(screen.queryByRole('textbox', { name: 'Next message' })).toBeNull();
+});
+
+test('a start under way keeps holding, and gives back when it ends without a chat', () => {
+  device.coarsePointer = false;
+  vi.useFakeTimers();
+  const box = render(<Box onStart={() => {}} />);
+  field().focus();
+  pressStart();
+  box.rerender(<Box onStart={() => {}} pending />);
+  (document.activeElement as HTMLTextAreaElement).value = 'and one more';
+  act(() => vi.advanceTimersByTime(3_000));
+  expect(holdsTyping()).toBe(true);
+  box.rerender(<Box onStart={() => {}} />);
+  expect((field() as HTMLTextAreaElement).value).toBe(
+    'First message\nand one more',
+  );
 });

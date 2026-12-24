@@ -51,6 +51,8 @@ const loadVoiceOrb = () =>
 const loadStartDictation = () => import('./StartDictation');
 /** Between leaving the field and the press on Start that caused it. */
 const JUST_LEFT_MS = 700;
+/** A press on Start that begins something shows as pending well before. */
+const NOTHING_BEGAN_MS = 400;
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
 const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
   shared: 'Current checkout',
@@ -493,6 +495,12 @@ export function StartComposer({
     if (wasPending.current && !pending) giveTypingBack();
     wasPending.current = pending;
   }, [pending]);
+  // The press led nowhere (a folder to choose first, a sign-in): the same.
+  useEffect(() => {
+    if (!starts || pending) return;
+    const timer = setTimeout(giveTypingBack, NOTHING_BEGAN_MS);
+    return () => clearTimeout(timer);
+  }, [starts, pending]);
   // Gone without a chat: nothing may keep the focus.
   useEffect(() => () => void takeTypingBack(), []);
   const nativeContentSizing =

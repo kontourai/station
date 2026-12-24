@@ -313,7 +313,10 @@ test.describe
         await page
           .getByRole('button', { name: 'Retry same room message' })
           .click();
+        // The box empties at once; the message is settled with the answer.
         await expect(input).toHaveValue('');
+        await expect.poll(() => receipts.length).toBe(2);
+        await expect(input).toBeEditable();
         expect(bodies).toHaveLength(2);
         expect(bodies[1]).toEqual(bodies[0]);
         expect(serializedBodies[1]).toBe(serializedBodies[0]);
