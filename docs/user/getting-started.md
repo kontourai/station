@@ -2102,8 +2102,8 @@ button sends. You can write the next message while one is being sent. If Station
 doesn't take a message, its text comes back into the box with the reason.
 If Station doesn't answer, it keeps trying for ten minutes, and never posts a
 message twice.
-An unsent draft is kept for each room and thread in this tab. Messages from one
-person within a few minutes share one name and avatar, a divider marks each day,
+An unsent draft is kept for each room and thread in this tab. Losing the
+connection does not clear it. Messages from one person within a few minutes share one name and avatar, a divider marks each day,
 and agents have square avatars where people have round ones. New messages
 follow the newest message while you are at the bottom; if you scroll up, the
 room keeps your place, marks where new messages start, and **N new messages**

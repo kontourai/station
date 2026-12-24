@@ -1,5 +1,5 @@
 /* Keep unavailable decisions legible without suggesting they are still active. */
-.approval-decision-row .button:disabled {
+.approval-decision-row .button:is(:disabled, .is-unavailable) {
   background: transparent;
   color: var(--k-text-faint);
   border-style: dashed;
