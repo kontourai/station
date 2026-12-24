@@ -28,6 +28,7 @@ import {
   handleOrchestrationEvent,
   settleSemanticDeliveryBuffer,
 } from './eventHandlers';
+import { noteFolderChange, noteReturnToWindow } from './folderChanges';
 import { promptSuggestionKey } from './promptSuggestionKey';
 import {
   recordReplayConnection,
@@ -342,8 +343,19 @@ function reensureRequestedStreams(): void {
     true
   )
     return;
-  for (const apiBase of requestedBases)
+  for (const apiBase of requestedBases) {
     connectOrchestrationEventStream(apiBase);
+    const client = folderClient(apiBase);
+    if (client) noteReturnToWindow(client);
+  }
+}
+
+/** The client whose views read folders of the Station behind `apiBase`. */
+function folderClient(apiBase: string): QueryClient | undefined {
+  return currentStreamQueryClient(
+    apiBase,
+    streamConnections.get(apiBase)?.requestScope.authorityKey,
+  );
 }
 
 function recoverAfterVisibilityChange(): void {
@@ -1242,6 +1254,7 @@ function connectOrchestrationEventStream(
               payload.conversation.activity,
             );
           refreshSessionReadModelOnFact(apiBase, payload.event);
+          if (client) noteFolderChange(client, payload.event);
         } else if (
           raw.event ===
             SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED ||

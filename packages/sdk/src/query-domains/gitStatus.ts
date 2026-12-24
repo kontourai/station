@@ -1,6 +1,9 @@
 import { _getApiBase } from '../api';
 import { getJson, readJsonBody } from '../client/http';
-import { type QueryConfig, useApiQuery } from '../query-core';
+import {
+  type QueryConfig,
+  useApiQueryRefetchingInvalidatedOnMount,
+} from '../query-core';
 
 export type GitStatusResult =
   | { isRepo: false }
@@ -67,7 +70,7 @@ export function useGitStatusQuery(
   location: GitReadLocation | null | undefined,
   config?: QueryConfig<any>,
 ) {
-  return useApiQuery<GitStatusResult | null>(
+  return useApiQueryRefetchingInvalidatedOnMount<GitStatusResult | null>(
     ['git-status', location?.workingDir ?? '', location?.projectSlug ?? ''],
     async () => {
       if (!isGitReadLocation(location)) {
