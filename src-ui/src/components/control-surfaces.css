@@ -1369,15 +1369,6 @@
   fill: currentColor;
 }
 
-/* The engine name shrinks to an ellipsis. */
-.chat-input__chip-caption-engine {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: pre;
-}
-
 /* The next-send destination stays visible while composer settings is closed.
    Its type and tone are the composer notice's (index.css). It starts on the
    draft's own text edge, like the notices under the draft: the capsule's
@@ -1705,10 +1696,6 @@
 .composer-actions-menu__item[data-tone="danger"]:hover:not(:disabled),
 .composer-actions-menu__item[data-tone="danger"]:focus-visible {
   background: color-mix(in srgb, var(--error-text) 12%, transparent);
-}
-
-.chat-controls {
-  position: relative;
 }
 
 /* ── Mobile responsive ── */
@@ -2336,15 +2323,6 @@
 
   /* ── Dock chrome: simplify + un-nest for touch ── */
 
-  /* Keyboard-shortcut hints are meaningless on touch and crowd the chrome.
-     Drop every subtitle/shortcut glyph throughout the dock so the header and
-     tab-action buttons collapse to a single, legible line. */
-  .chat-dock__title .chat-dock__subtitle,
-  .chat-dock__new .chat-dock__subtitle,
-  .chat-dock__maximize-btn .chat-dock__subtitle {
-    display: none;
-  }
-
   /* Header: tighten padding, keep title from overflowing 390px, and give the
      interactive controls real 44x44 tap targets. */
   .chat-dock__header {
@@ -2410,21 +2388,11 @@
     width: 100%;
     min-width: 0;
   }
-  .chat-controls {
-    flex: 0 0 auto;
-    width: 100%;
-    flex-direction: row;
-    align-items: stretch;
-    gap: 4px;
-    min-width: 0;
-    max-width: 100%;
-  }
   .chat-controls-row {
     flex: 0 0 auto;
     min-width: 0;
   }
-  .chat-input .chat-input__send-btn,
-  .chat-input__cancel-btn {
+  .chat-input .chat-input__send-btn {
     min-height: 44px;
   }
 
