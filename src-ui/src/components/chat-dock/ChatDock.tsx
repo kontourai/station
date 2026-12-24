@@ -5841,7 +5841,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       activeOrchestrationSession.effectiveModelOptions.effort,
                     )
                   : undefined,
-              // Approvals lead Details' top block, once.
+              // Setup names what can be changed: the chat's approval mode
+              // stands here, once; nothing recorded leaves the row out.
+              approvals: activeSession.lastAppliedApprovalMode
+                ? approvalModeLabel(activeSession.lastAppliedApprovalMode)
+                : undefined,
               showNewSession:
                 resolveEngineCapabilityMatrix(
                   chatEngineConnection?.id,

@@ -952,6 +952,47 @@ describe('Details opens from the dock', () => {
   });
 });
 
+// What can be changed stands in Setup: the chat's approval mode and effort,
+// each once; a mode nothing recorded leaves its row out.
+describe('Setup names the chat’s approvals and effort', () => {
+  test.each([false, true])(
+    'with Chat workspace %s, a chat with a mode and an effort shows both in Setup',
+    async (workspace) => {
+      fixture.chatWorkspace = workspace;
+      fixture.authority = AUTHORITY;
+      fixture.session = {
+        ...SESSION,
+        lastAppliedApprovalMode: 'ask',
+      } as unknown as ChatSession;
+      fixture.orchestrationSession = {
+        threadId: 'thread-1',
+        provider: 'codex',
+        effectiveModelOptions: { effort: 'high' },
+      };
+      await renderDetailsDock(undefined, ['Setup']);
+      const setup = await within(card()!).findByRole('region', {
+        name: 'Setup',
+      });
+      const row = async (label: string) =>
+        (await within(setup).findByText(label, { exact: true })).closest(
+          '.page-row',
+        ) as HTMLElement;
+      expect((await row('Approvals')).textContent).toContain('Ask first');
+      expect((await row('Effort')).textContent).toContain('High');
+    },
+  );
+
+  test('a chat with no recorded mode has no Approvals row', async () => {
+    fixture.authority = AUTHORITY;
+    await renderDetailsDock(undefined, ['Setup']);
+    const setup = await within(card()!).findByRole('region', {
+      name: 'Setup',
+    });
+    await within(setup).findByText('Model');
+    expect(within(setup).queryByText('Approvals')).toBeNull();
+  });
+});
+
 // Release 08, 2026-12-24: with the preview off, a chat in a separate copy
 // showed the Project's branch ("main, working tree is clean").
 describe('a chat in a separate copy, with the preview off', () => {
