@@ -211,7 +211,7 @@ test('the phone returns from Delete to this Project’s actions on Cancel and Es
   ).toBe(true);
 });
 
-test('Delete… shows Removes and Keeps before confirming', async () => {
+test('Delete… says what goes and what stays before confirming', async () => {
   _setApiBase('https://station.example.test');
   const request = vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(
