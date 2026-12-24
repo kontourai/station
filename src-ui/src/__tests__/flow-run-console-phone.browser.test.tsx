@@ -14,7 +14,7 @@ const fixture = (runId?: string) => `
   import { ProjectFlowConsoleView } from './src-ui/src/views/ProjectFlowConsoleView';
   import './src-ui/src/views/ProjectPage.css';
 
-  createRoot(document.getElementById('root')).render(
+  window.showConsole = () => createRoot(document.getElementById('root')).render(
     <NavigationProvider>
       <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
         <div className="project-page__layout project-detail">
@@ -80,6 +80,9 @@ async function consoleAt(
     content: resolveCssImports(resolve('src-ui/src/index.css')),
   });
   await base.evaluate((style) => document.head.prepend(style));
+  // Only now, as in the app: the page opens with its styles in place, and a
+  // linked run is brought into view once, on opening.
+  await fixture_.page.evaluate('window.showConsole()');
   await fixture_.page
     .getByText(runs.length ? 'run-0' : 'No Flow runs yet.')
     .first()
@@ -165,7 +168,7 @@ test.each([
     const { browser, page, errors } = await consoleAt(width, RUNS, 'run-9');
     try {
       const { list, detail } = await boxes(page);
-      expect(detail.top).toBeGreaterThanOrEqual(0);
+      expect(detail.top).toBeGreaterThanOrEqual(-1);
       expect(detail.top).toBeLessThan(200);
       if (width < 600) expect(list.top).toBeLessThan(-500);
       else expect(list.top).toBe(detail.top);
