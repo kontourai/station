@@ -253,7 +253,7 @@ sign in with a passkey. Disabling an account, or signing it out everywhere, ends
 sessions that started with a passkey, including the live-session checks Station
 makes before committing a change. It also stops personal access tokens made
 before then (#3586). Removing a passkey stops it from signing in but does not
-sign out existing sessions; use **Revoke sessions** for that.
+sign out existing sessions; use **Sign out all sessions** for that.
 
 If an authentication transaction is active, account disable/enable and session
 revocation return `503 account_operation_unavailable` without applying or queuing
@@ -817,7 +817,7 @@ Choose the link based on who will open the Task.
 | --- | --- | --- |
 | Already has access | **Shared → Copy link** | Opens this publication after sign-in and browser approval. Creates no invitation and grants no permissions. |
 | Needs access | **Shared → Invite** | Offers a Project role. Review every published Task before sending. |
-| You, returning to your own workspace | **Task actions → Copy personal Task link** | Copies your workspace address. It cannot enroll a guest. |
+| You, returning to your own workspace | **Task actions → Copy link** | Copies your workspace address. It cannot enroll a guest. |
 
 The member link uses the configured sign-in origin. It is available when
 Station can verify that origin for the published Project. If clipboard
