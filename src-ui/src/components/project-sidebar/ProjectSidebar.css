@@ -797,8 +797,10 @@
     grid-column: 2;
   }
 
+  /* No taller than the row it lies over. */
   .sidebar__project-row-main > .sidebar__project-actions {
     grid-column: 3;
+    block-size: 32px;
   }
 
   .sidebar__project-row-main > .sidebar__reorder-handle {
