@@ -1367,6 +1367,7 @@ describe('BrowserPane address bar', () => {
       [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
       [`POST /api/browser/sessions/${SESSION}/viewport`]: ok(
         sessionView({
+          fixedSize: 'person',
           viewport: {
             width: 393,
             height: 852,

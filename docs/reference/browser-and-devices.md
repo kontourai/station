@@ -64,9 +64,9 @@ The viewport, page zoom and appearance belong to the session, so a change
 reaches every viewer and agent; each pane only scales the shared frame to fit
 itself ([decision](../decisions/browser-viewport-is-shared-fit-is-per-viewer.md)).
 Unless somebody chose a size, the page takes the size of the pane whose person
-is in control. `browser_resize` takes a preset, a `width` with a `height`
-(100 to 4096, `mobile` optional) or `fit` for the pane that reported last; its
-answer names the size that applies. When the size changed since an agent's last
+is in control. `browser_resize` takes a `width` with a `height` (100 to 4096,
+`mobile` optional) or a `preset`; the preset `fit` means the pane that reported
+last. Its answer names the size that applies. When the size changed since an agent's last
 answer, the next one carries `pageSize`. Use
 the [Device pane](../guides/mobile-device-workspace.md) for simulators and emulators.
 

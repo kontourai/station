@@ -383,14 +383,16 @@ test('browser_resize takes a preset, a width and height, or fit, and only one of
   expect(await sent({ width: 390, height: 844, mobile: true })).toMatchObject({
     viewport: { width: 390, height: 844, mobile: true },
   });
-  expect(await sent({ fit: true })).toEqual({
+  expect(await sent({ preset: 'fit' })).toEqual({
     browserSessionId: 'bs_1',
     fit: true,
   });
   for (const args of [
     {},
     { width: 768 },
-    { fit: true, width: 768, height: 1024 },
+    { height: 1024 },
+    { preset: 'fit', width: 768, height: 1024 },
+    { preset: 'phone', width: 768 },
   ])
     expect(await sent(args), JSON.stringify(args)).toBe('invalid-request');
 });

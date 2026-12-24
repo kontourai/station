@@ -239,7 +239,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_open',
-    "Open a page in this Project's shared Browser pane or reuse your session. Returns browserSessionId.",
+    "Open a page in this Project's shared Browser pane or reuse your session.",
     {
       url: z
         .string()
@@ -300,33 +300,33 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_resize',
-    'Resize the page: a preset, width and height, or fit for the screen of the person who has it open. A preset or size stays when a person takes control.',
+    "Resize to a preset, width and height, or fit (the person's screen). Stays when a person takes control.",
     {
       browserSessionId: sessionId,
       preset: z
-        .enum(Object.keys(VIEWPORT_PRESETS) as [keyof typeof VIEWPORT_PRESETS])
+        .enum([
+          'fit',
+          ...(Object.keys(
+            VIEWPORT_PRESETS,
+          ) as (keyof typeof VIEWPORT_PRESETS)[]),
+        ])
         .optional(),
-      width: z.number().int().min(100).max(4096).optional(),
-      height: z.number().int().min(100).max(4096).optional(),
+      width: z.number().optional(),
+      height: z.number().optional(),
       mobile: z.boolean().optional(),
-      fit: z.literal(true).optional(),
     },
-    async ({ browserSessionId, preset, width, height, mobile, fit }) => {
-      const sized = width !== undefined && height !== undefined;
-      const partly = width !== undefined || height !== undefined;
-      if (
-        Number(!!preset) + Number(partly) + Number(!!fit) !== 1 ||
-        (partly && !sized)
-      )
+    async ({ browserSessionId, preset, width, height, mobile }) => {
+      const sides = [width, height].filter((side) => side !== undefined);
+      if (sides.length !== (preset === undefined ? 2 : 0))
         return jsonToolResult({
           ok: false,
           code: 'invalid-request',
-          message: 'Give one of: preset, width with height, or fit.',
+          message: 'Give a preset, or a width with a height (100 to 4096).',
         });
       return callBrowser('resize', {
         browserSessionId,
-        ...(fit
-          ? { fit }
+        ...(preset === 'fit'
+          ? { fit: true }
           : {
               viewport: preset
                 ? VIEWPORT_PRESETS[preset]
@@ -343,7 +343,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_capture_to_task',
-    'Save a Screen in the bound Task, pinned to its clean workspace commit. Commit changes first; submodules are refused. Omit browserSessionId only with one live session in your Project profile. Returns captureId, commit, digest and the image.',
+    'Save a Screen in the bound Task, pinned to its clean workspace commit. Commit changes first; submodules are refused. Omit browserSessionId only with one live session in your Project profile.',
     {
       browserSessionId: sessionId.optional(),
       label: z.string().min(1).max(120).optional(),
@@ -463,7 +463,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_select',
-    'Select one enabled native <select> option. Match exactly by value or label, never both. Fires input and change. No page evaluation permission needed.',
+    'Select one enabled native <select> option. Match by value or label, never both. Fires input and change.',
     {
       browserSessionId: sessionId,
       ref: targetShape.ref,
@@ -482,7 +482,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_color_scheme',
-    'Emulate prefers-color-scheme for this page: light, dark, or system (clear the override). Cleared on human takeover or when the browser session is reopened.',
+    'Emulate prefers-color-scheme for this page: light, dark, or system (clear the override). Cleared when a person takes over or on reopen.',
     {
       browserSessionId: sessionId,
       scheme: z.enum(['light', 'dark', 'system']),
