@@ -553,7 +553,9 @@ meanwhile, runs beside the new one. Concurrent views compare their last saved
 snapshot before a write or removal, so a stale composer cannot overwrite newer
 uncertain intent. Discard says that a request already sent may still run: it
 removes the local copy and ends the sending, not work Station has. Cancel keeps
-the saved copy.
+the saved copy. While one box is still sending, a second open box for the same
+Task leaves the copy to it. Discard always frees its own box: a copy that
+another box saved instead stays and is offered.
 
 Recovery partitions include the saved Station connection, API origin, current
 authorization generation, Project, Task ID and Task creation time, plus applicable

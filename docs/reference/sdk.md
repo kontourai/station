@@ -1582,6 +1582,8 @@ A `409` that proves the agent was never reached returns `kind: 'refused'` with
 `folder-busy` (with its `holder`, when readable, and `canStartAnyway` when
 `startInBusyFolder` would start it), `own-copy`, `not-started`,
 `capacity` or `input`. That request can be sent again under a new operation.
+`conflict` says the opposite: Station already has this operation with another
+brief, files or text, so read the request list before sending anything new.
 Other server non-success envelopes throw HTTP errors.
 `dispatched` records acknowledgement, not result quality, Task completion or
 customer acceptance.

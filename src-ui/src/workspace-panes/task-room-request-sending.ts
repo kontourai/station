@@ -15,6 +15,8 @@ export interface RequestSending {
   readonly since: number;
   /** Fires when the person stops it, or ten minutes after the press. */
   readonly stop: AbortController;
+  /** Whether the box it was sent from is still open. */
+  shown(): boolean;
   /** Keeps it on its way until this one try has ended, however long it takes. */
   try<T>(sending: Promise<T>): Promise<T>;
   /** Nothing more is tried after this. */
@@ -33,12 +35,19 @@ const sendings = new Map<string, RequestSending>();
 
 export const isBeingSent = (operationId: string) => sendings.has(operationId);
 
+/** An open box is sending it, and settles its saved copy itself. */
+export const isBeingSentInOpenBox = (operationId: string) =>
+  sendings.get(operationId)?.shown() === true;
+
 /** Ends a sending. What Station already has, it keeps. */
 export function stopSending(operationId: string): void {
   sendings.get(operationId)?.stop.abort();
 }
 
-export function startSending(operationId: string): RequestSending {
+export function startSending(
+  operationId: string,
+  shown: () => boolean,
+): RequestSending {
   const stop = new AbortController();
   const limit = window.setTimeout(() => stop.abort(TOO_LATE), GIVE_UP_AFTER_MS);
   let open = 1;
@@ -52,6 +61,7 @@ export function startSending(operationId: string): RequestSending {
   const sending: RequestSending = {
     since: Date.now(),
     stop,
+    shown,
     try(attempt) {
       open += 1;
       return attempt.finally(close);

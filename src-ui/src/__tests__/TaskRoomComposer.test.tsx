@@ -104,8 +104,10 @@ vi.mock('../workspace-panes/task-room-request-sending', async (original) => {
   const here = (operationId: string) => `${mocks.window} ${operationId}`;
   return {
     ...real,
-    startSending: (id: string) => real.startSending(here(id)),
+    startSending: (id: string, shown: () => boolean) =>
+      real.startSending(here(id), shown),
     isBeingSent: (id: string) => real.isBeingSent(here(id)),
+    isBeingSentInOpenBox: (id: string) => real.isBeingSentInOpenBox(here(id)),
     stopSending: (id: string) => real.stopSending(here(id)),
   };
 });
@@ -2864,6 +2866,93 @@ test('a request that arrived after all is not started a second time', async () =
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(
     false,
   );
+});
+
+describe('the same Task open twice in one window', () => {
+  const boxIn = (view: ReturnType<typeof render>) =>
+    within(view.container).getByRole('textbox') as HTMLTextAreaElement;
+  const sendIn = (view: ReturnType<typeof render>) => {
+    fireEvent.change(boxIn(view), {
+      target: { value: '@researcher Check the crane times' },
+    });
+    fireEvent.click(
+      within(view.container).getByRole('button', { name: 'Send to task room' }),
+    );
+  };
+
+  test('a second view leaves a request alone that the first one is sending', async () => {
+    let answer!: (outcome: unknown) => void;
+    mocks.agent.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const first = render(<TaskRoomComposer {...props} />);
+    sendIn(first);
+    await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+    const input = mocks.agent.mock.calls[0][0];
+    recorded(input, 'dispatched');
+    const second = render(<TaskRoomComposer {...props} />);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1_200)));
+    await act(async () =>
+      answer({
+        kind: 'recorded',
+        record: { ...input, state: 'dispatched' },
+        replayed: false,
+      }),
+    );
+    for (const view of [first, second])
+      await waitFor(
+        () => {
+          expect(boxIn(view).disabled).toBe(false);
+          expect(boxIn(view).value).toBe('');
+        },
+        { timeout: 5_000 },
+      );
+    expect(screen.queryByText(/could not be saved/)).toBeNull();
+    expect(mocks.agent).toHaveBeenCalledOnce();
+  }, 15_000);
+
+  test('Discard frees a view whose saved copy the other one has cleared', async () => {
+    mocks.agent.mockRejectedValueOnce(new Error('answer lost'));
+    const first = render(<TaskRoomComposer {...props} />);
+    sendIn(first);
+    await screen.findByText(/Station hasn’t confirmed this request/);
+    recorded(mocks.agent.mock.calls[0][0], 'dispatched');
+    const second = render(<TaskRoomComposer {...props} />);
+    await waitFor(() => expect(boxIn(second).disabled).toBe(false));
+    fireEvent.click(
+      within(first.container).getByRole('button', { name: 'Discard' }),
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Discard',
+      }),
+    );
+    await waitFor(() => expect(boxIn(first).disabled).toBe(false));
+    expect(boxIn(first).value).toBe('');
+    expect(screen.queryByText(/could not be saved/)).toBeNull();
+  });
+});
+
+test('a request that could not go out keeps the agent’s name out of the next one', async () => {
+  mocks.agent.mockRejectedValueOnce(
+    new TaskRoomWorkNotSentError('Nothing was sent.'),
+  );
+  render(<TaskRoomComposer {...props} />);
+  askInWords();
+  await waitFor(() =>
+    expect(
+      document.querySelector('.task-room-send-notice')?.textContent,
+    ).toBeTruthy(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
+  expect(mocks.agent.mock.calls.map(([input]) => input.prompt)).toEqual([
+    'Check the crane times',
+    'Check the crane times',
+  ]);
 });
 
 describe('a request that waits for the connection after its page was left', () => {

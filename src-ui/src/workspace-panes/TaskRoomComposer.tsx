@@ -289,11 +289,30 @@ function doubt({
     : 'Station isn’t answering yet. It keeps trying to send your message.';
 }
 
+const requestIn = (saved?: TaskRoomDraftRecovery) =>
+  saved?.unconfirmed?.operationId ?? saved?.request?.operationId;
+
 /** Ends what a page that was left still prepares, waits with or sends. */
 function stopLeftPage(saved?: TaskRoomDraftRecovery) {
-  const operationId =
-    saved?.unconfirmed?.operationId ?? saved?.request?.operationId;
+  const operationId = requestIn(saved);
   if (operationId) stopSendingRequest(operationId);
+}
+
+/**
+ * Discards the copy this box knows, whatever became of that request since. A
+ * copy that another view of the Task saved instead is kept and returned.
+ */
+function discardSaved(owner: string, known?: TaskRoomDraftRecovery) {
+  const now = readTaskRoomDraft(owner);
+  const request = requestIn(now);
+  if (
+    now &&
+    JSON.stringify(now) !== JSON.stringify(known) &&
+    (!request || request !== requestIn(known))
+  )
+    return now;
+  removeTaskRoomDraft(owner, now);
+  return undefined;
 }
 
 function recoveryAt(owner?: string) {
@@ -490,11 +509,11 @@ export function TaskRoomComposer({
     )
       return false;
     try {
-      removeTaskRoomDraft(recoveryOwner, recoveryBaseline.current.saved);
+      const kept = discardSaved(recoveryOwner, recoveryBaseline.current.saved);
       stopSending.current?.abort();
       stopLeftPage(saved);
-      recoveryBaseline.current = { owner: recoveryOwner, saved: undefined };
-      setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
+      recoveryBaseline.current = { owner: recoveryOwner, saved: kept };
+      setRecovery({ owner: recoveryOwner, saved: kept, error: false });
       // What was typed after the discarded message was not discarded.
       setDraft(writing.since);
       writing.clear();
@@ -1000,7 +1019,7 @@ export function TaskRoomComposer({
         const operationId =
           unconfirmed?.operationId ??
           (reused && number ? number.operationId : randomCorrelationId());
-        sent = startSending(operationId);
+        sent = startSending(operationId, () => mounted.current);
         stop = sent.stop;
         stopSending.current = stop;
         sendingNow.current = sent;
@@ -1199,6 +1218,12 @@ export function TaskRoomComposer({
         setStillStarting(false);
         const neverSent =
           answer.kind === 'answered' ? refusalOf(answer.value) : undefined;
+        // What the person had: the agent is chosen only where the text does
+        // not name it.
+        const asBefore =
+          draft.trim() && draft.trim() !== input.prompt
+            ? undefined
+            : { id: selectedRecipient.id, name: selectedRecipient.name };
         if (!stillMeant()) return;
         if (answer.kind === 'answered') {
           // Answered: a next request is a new one, unless this one is still open.
@@ -1208,14 +1233,8 @@ export function TaskRoomComposer({
           if (neverSent) {
             setUnconfirmed(undefined);
             setNotSent(neverSent);
-            // Back to what the person had. The agent is chosen only where the
-            // text does not name it, and files chosen before a reload are
-            // known to the request alone.
-            setRecipient(
-              draft.trim() && draft.trim() !== input.prompt
-                ? undefined
-                : { id: selectedRecipient.id, name: selectedRecipient.name },
-            );
+            // Files chosen before a reload are known to the request alone.
+            setRecipient(asBefore);
             if (!attachments.files.length) setKeptFiles(input.attachments);
           } else if (
             outcome.kind === 'refused' &&
@@ -1253,7 +1272,10 @@ export function TaskRoomComposer({
           answer.kind === 'refused' &&
           answer.error instanceof TaskRoomWorkNotSentError
         ) {
-          if (!unconfirmed) setUnconfirmed(undefined);
+          if (!unconfirmed) {
+            setUnconfirmed(undefined);
+            setRecipient(asBefore);
+          }
           setNotice(
             unconfirmed
               ? `${describeStationFailure(answer.error).body} The original request is still unconfirmed.`

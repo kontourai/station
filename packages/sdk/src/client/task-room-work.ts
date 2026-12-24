@@ -148,13 +148,18 @@ function folderHolder(value: unknown): value is TaskRoomFolderHolder {
   );
 }
 
-/** A refusal that says the agent was never reached. Anything else is unsure. */
-function refusedBeforeStart(
+/**
+ * A refusal the caller can act on: the agent was never reached, or Station
+ * already has this operation with other content (`conflict`). Anything else is
+ * unsure.
+ */
+function knownRefusal(
   value: unknown,
 ): Extract<TaskRoomWorkOutcome, { kind: 'refused' }> | undefined {
   if (!object(value) || value.kind !== 'refused') return undefined;
   const { reason, holder } = value;
   if (
+    reason === 'conflict' ||
     reason === 'capacity' ||
     reason === 'input' ||
     reason === 'own-copy' ||
@@ -309,11 +314,11 @@ export async function submitTaskRoomAgentRequest(
     throw new TaskRoomWorkNotSentError(
       'The Task brief changed or is unavailable. Refresh the brief before sending. Nothing was sent.',
     );
-  const notStarted =
+  const refusal =
     response.status === 409 && object(acknowledgement)
-      ? refusedBeforeStart(acknowledgement.data)
+      ? knownRefusal(acknowledgement.data)
       : undefined;
-  if (notStarted) return notStarted;
+  if (refusal) return refusal;
   if (
     !response.ok ||
     !object(acknowledgement) ||

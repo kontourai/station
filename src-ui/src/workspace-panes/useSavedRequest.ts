@@ -4,7 +4,12 @@ import type {
 } from '@kontourai/station-contracts/task-room-work';
 import { useEffect, useRef, useState } from 'react';
 import type { TaskRoomDraftRecovery } from './task-room-draft-recovery';
-import { isBeingSent, takeRefusal, within } from './task-room-request-sending';
+import {
+  isBeingSent,
+  isBeingSentInOpenBox,
+  takeRefusal,
+  within,
+} from './task-room-request-sending';
 
 /** No box stays locked for longer without a way out. */
 const PERSON_DECIDES_AFTER_MS = 30_000;
@@ -91,18 +96,23 @@ export function useSavedRequest({
         ...(refusal ? { refusal } : {}),
       });
     };
+    const changedMeanwhile = () => {
+      if (JSON.stringify(latest.current.readSaved()) === JSON.stringify(saved))
+        return false;
+      ended = true;
+      latest.current.onChanged();
+      return true;
+    };
     const look = async (looks: number) => {
       const onItsWay = isBeingSent(operationId);
-      if (
-        JSON.stringify(latest.current.readSaved()) !== JSON.stringify(saved)
-      ) {
-        ended = true;
-        latest.current.onChanged();
+      if (changedMeanwhile()) return;
+      if (isBeingSentInOpenBox(operationId)) {
+        // The same Task is open twice. The other box clears or keeps the copy.
       } else if (!saved.unconfirmed) {
         if (!onItsWay) notSent();
       } else {
         const list = await within(latest.current.readRequests(), READING_MS);
-        if (ended) return;
+        if (ended || changedMeanwhile()) return;
         const records = list?.isError ? undefined : list?.data?.records;
         const state = records?.find(
           (record) =>

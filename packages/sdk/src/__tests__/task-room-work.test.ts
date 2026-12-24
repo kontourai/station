@@ -467,6 +467,33 @@ test('an explicit context refusal is not sent while a lost acknowledgement stays
   ).rejects.not.toBeInstanceOf(TaskRoomWorkNotSentError);
 });
 
+test('says that Station has the operation with other content', async () => {
+  const refusal = { kind: 'refused', reason: 'conflict' };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      String(url).endsWith('/agent-requests')
+        ? response({
+            version: TASK_ROOM_WORK_VERSION,
+            kind: 'available',
+            records: [],
+          })
+        : new Response(JSON.stringify({ success: false, data: refusal }), {
+            status: 409,
+          }),
+    ),
+  );
+  await expect(
+    submitTaskRoomAgentRequest(
+      'http://station.test',
+      'task-1',
+      'demo',
+      incarnation,
+      input,
+    ),
+  ).resolves.toEqual(refusal);
+});
+
 test.each([
   '',
   'publication',
