@@ -285,12 +285,15 @@ function NewProjectDetails({
       )}
       {source !== 'empty' && identity}
       {source !== 'empty' && (
-        <CopyEngineChatsRow
-          id="new-project-copy-engine-chats"
-          creating
-          checked={draft.copyEngineChats}
-          onChange={draft.setCopyEngineChats}
-        />
+        // Alone in its box the row draws no line; More options has its own.
+        <div>
+          <CopyEngineChatsRow
+            id="new-project-copy-engine-chats"
+            creating
+            checked={draft.copyEngineChats}
+            onChange={draft.setCopyEngineChats}
+          />
+        </div>
       )}
       <NewProjectMoreOptions
         state={state}

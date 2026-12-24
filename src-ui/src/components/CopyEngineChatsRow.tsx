@@ -32,6 +32,7 @@ export function CopyEngineChatsRow({
 }) {
   return (
     <PageRow
+      className="page-row--control-inline"
       label={LABEL}
       description={
         <span id={`${id}-description`}>{description(creating, checked)}</span>
