@@ -1553,6 +1553,8 @@ describe('when its runs stop at a tool nobody could allow', () => {
   const notice = () => screen.queryByLabelText('Why it stopped');
 
   test('offers no step until Station knows which one, and then only that', () => {
+    // Somebody who may change it, so that there is an Edit to wait with.
+    state.scope = { apiBase: '', authorityKey: 'a' };
     state.chats = undefined;
     state.chatsLoading = true;
     const view = render(<AutomationPage name="digest" />);
