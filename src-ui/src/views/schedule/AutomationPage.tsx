@@ -137,7 +137,8 @@ function AutomationDetail({
     isWaiting(row, waitingChats),
   )?.conversationId;
 
-  const chatsRun = useScheduledConversationTargetCapability().data === true;
+  const chats = useScheduledConversationTargetCapability();
+  const chatsRun = chats.data === true;
   const stoppedNotice = useRef<HTMLDivElement>(null);
   const [stoppedHeight, setStoppedHeight] = useState<number>();
 
@@ -210,6 +211,7 @@ function AutomationDetail({
           <ToolNotAllowedNotice
             reason={job.stoppedAtTool.reason}
             paused={job.pausedItself}
+            finding={chats.isLoading}
             onUseOwnChat={
               chatsRun
                 ? () => {

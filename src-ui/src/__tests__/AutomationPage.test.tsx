@@ -35,7 +35,8 @@ const state = vi.hoisted(() => ({
   signIn: undefined as unknown,
   readFailed: false,
   /** Whether this Station runs automations in chats. */
-  chats: true as boolean | null,
+  chats: true as boolean | null | undefined,
+  chatsLoading: false,
   /** The Agent of the chat an automation answers in. */
   chatAgent: undefined as string | undefined,
   chatName: undefined as string | undefined,
@@ -163,7 +164,10 @@ vi.mock('../hooks/useScheduler', () => ({
   useToggleJob: () => toggle,
   useDeleteJob: () => remove,
   useEditJob: () => edit,
-  useScheduledConversationTargetCapability: () => ({ data: state.chats }),
+  useScheduledConversationTargetCapability: () => ({
+    data: state.chats,
+    isLoading: state.chatsLoading,
+  }),
   useFetchRunOutputRef: () => fetchOutput,
   useRestartJobMonitor: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useResolveIndeterminateJobMonitor: () => ({
@@ -245,6 +249,7 @@ beforeEach(() => {
   state.signIn = undefined;
   state.readFailed = false;
   state.chats = true;
+  state.chatsLoading = false;
   state.chatAgent = undefined;
   state.chatName = undefined;
   state.waiting = new Set();
@@ -1546,6 +1551,30 @@ describe('when its runs stop at a tool nobody could allow', () => {
     state.jobs = [job({ target: undefined, stoppedAtTool })];
   });
   const notice = () => screen.queryByLabelText('Why it stopped');
+
+  test('offers no step until Station knows which one, and then only that', () => {
+    state.chats = undefined;
+    state.chatsLoading = true;
+    const view = render(<AutomationPage name="digest" />);
+    expect(notice()!.textContent).toContain(why);
+    // Its text and its link keep their place, there for nobody.
+    const waiting = notice()!.querySelectorAll('.automation-page__finding');
+    expect(waiting).toHaveLength(2);
+    expect(
+      within(notice()!)
+        .getByRole('button')
+        .closest('.automation-page__finding'),
+    ).not.toBeNull();
+    state.chatsLoading = false;
+    state.chats = false;
+    view.rerender(<AutomationPage name="digest" />);
+    expect(notice()!.querySelector('.automation-page__finding')).toBeNull();
+    expect(
+      within(notice()!)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Edit']);
+  });
 
   test('says so and offers its own chat, which changes only the place', () => {
     render(<AutomationPage name="digest" />);

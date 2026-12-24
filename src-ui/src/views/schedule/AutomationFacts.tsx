@@ -88,11 +88,17 @@ export function PausedNotice({
 export function ToolNotAllowedNotice({
   reason,
   paused,
+  finding,
   onUseOwnChat,
   onEdit,
 }: {
   reason: string;
   paused: SchedulerJob['pausedItself'];
+  /**
+   * Station hasn't said yet whether it runs anything in chats. The step waits
+   * for it, in its place: one that turned into another could be pressed for it.
+   */
+  finding?: boolean;
   /** Absent on a Station that runs nothing in chats. */
   onUseOwnChat?: () => void;
   onEdit?: () => void;
@@ -109,14 +115,16 @@ export function ToolNotAllowedNotice({
       title={paused ? pausedTitle(paused.failures) : reason}
       action={
         step && (
-          <Button variant="ghost" tone="link" onClick={step.take}>
-            {step.label}
-          </Button>
+          <span className={finding ? 'automation-page__finding' : undefined}>
+            <Button variant="ghost" tone="link" onClick={step.take}>
+              {step.label}
+            </Button>
+          </span>
         )
       }
     >
       {paused && <p>{reason}</p>}
-      <p>
+      <p className={finding ? 'automation-page__finding' : undefined}>
         {onUseOwnChat
           ? 'In its own chat, it can ask you. Or choose Edit in the ⋯ menu.'
           : 'Change what it should do, so that it can work without this.'}

@@ -310,3 +310,8 @@ p.automation-page__muted.automation-page__notice {
 .automation-page .automation-page__callout {
   margin-bottom: var(--k-space-4);
 }
+
+/* Keeps its place, and is there for nobody, until Station knows what to offer. */
+.automation-page__finding {
+  visibility: hidden;
+}
