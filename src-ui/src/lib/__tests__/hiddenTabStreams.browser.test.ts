@@ -265,9 +265,13 @@ describe.skipIf(!CHROMIUM)('hidden tabs over HTTP/1.1 (#6937)', () => {
       await expect.poll(async () => Math.max(...(await connected()))).toBe(1);
       const keeper = (await connected()).indexOf(1);
       await tabs[keeper]!.close();
-      await expect.poll(() => fixture.streams(), settled).toBe(1);
+      // The server may count the closed tab's stream for a moment longer, so
+      // this waits for the next tab to take over and read what it missed.
       fixture.publish('two');
-      await expect.poll(async () => Math.max(...(await connected()))).toBe(2);
+      await expect
+        .poll(async () => Math.max(...(await connected())), settled)
+        .toBe(2);
+      await expect.poll(() => fixture.streams(), settled).toBe(1);
     },
     40_000,
   );
