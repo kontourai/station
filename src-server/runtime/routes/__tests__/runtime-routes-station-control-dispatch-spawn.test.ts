@@ -1234,6 +1234,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       );
     }
     expect(Object.fromEntries(observed)).toEqual({
+      'preview-off': false,
       'first-match': true,
       repeat: false,
       'other-owner': false,

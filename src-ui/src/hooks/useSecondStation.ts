@@ -1,10 +1,14 @@
 import { usePeerCredentialsQuery } from '@kontourai/station-sdk';
 import { useStationConnectionsOptional } from '../connections/StationConnectionsContext';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
+import { taskConnectionAccess } from './useTaskConnectionAccess';
 
 /**
  * Whether a second Station exists: this app has saved another one, or this
  * Station is paired with another (a peer credential). Peers are read only
- * when `ask` is true and no second Station is saved. With one Station, fleet
+ * when `ask` is true, no second Station is saved and this device may list
+ * them (the same check as the Fleet page). With one Station, fleet
  * entries stay out of the way (owner decision, 2026-12-23).
  */
 export function useSecondStation(
@@ -12,8 +16,14 @@ export function useSecondStation(
 ): boolean {
   const context = useStationConnectionsOptional()?.savedStationCount ?? 0;
   const saved = options.savedStations ?? context;
+  const { observation } = useAuthorityPersistence();
+  const scope = useHostRequestAuthorityScope();
+  const canRead = Boolean(
+    scope?.isCurrent() && taskConnectionAccess(observation).canRead,
+  );
   const peers = usePeerCredentialsQuery({
-    enabled: (options.ask ?? true) && saved <= 1,
+    enabled: (options.ask ?? true) && saved <= 1 && canRead,
+    requestScope: scope ?? undefined,
   });
   return saved > 1 || (peers.data?.length ?? 0) > 0;
 }

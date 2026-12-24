@@ -4909,7 +4909,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       );
       expect(disabledRecord.status).toBe(404);
       expect(await disabledRecord.json()).toMatchObject({
-        code: 'feature_preview_disabled',
+        code: 'setting_disabled',
       });
       for (const [path, body] of [
         ['/api/knowledge/index/rebuild', { rootId: root.id }],
@@ -4922,7 +4922,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         });
         expect(refused.status).toBe(404);
         expect(await refused.json()).toMatchObject({
-          code: 'feature_preview_disabled',
+          code: 'setting_disabled',
         });
       }
       const hidden = await request('/api/knowledge/roots', { headers });

@@ -92,6 +92,11 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => state.name,
 }));
+// One Station: the overview keeps Fleet out (useSecondStation's own tests
+// cover when it appears).
+vi.mock('../../../hooks/useSecondStation', () => ({
+  useFleetVisible: () => false,
+}));
 vi.mock('../../../components/page-frame', () => ({
   PageFrameActions: ({ children }: { children: React.ReactNode }) => children,
 }));
