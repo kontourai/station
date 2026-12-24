@@ -201,10 +201,13 @@ export function TaskRoomEditorPane({
     (room.data?.kind === 'opened' || room.data?.kind === 'existing')
       ? room.data.capabilities
       : undefined;
+  // Only a clear no counts: a reading that merely failed says nothing.
   const accessEnded =
     refused !== undefined &&
     Math.max(room.dataUpdatedAt, room.errorUpdatedAt) > refused.at &&
-    roomCapabilities?.documentWrite !== true;
+    (room.isError
+      ? refusesAccess(room.error)
+      : roomCapabilities?.documentWrite !== true);
   const saveOverdue =
     authorizationCurrent &&
     !accessEnded &&

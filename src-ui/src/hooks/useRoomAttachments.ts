@@ -61,6 +61,8 @@ export function useRoomAttachments(
   const queue = useRef(Promise.resolve());
   const generations = useRef(new Map<string, number>());
   const generation = (to: string) => generations.current.get(to) ?? 0;
+  /** Destinations whose send goes on after the page was left. */
+  const goesOnFor = useRef(new Set<string>());
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -105,7 +107,7 @@ export function useRoomAttachments(
         ),
       );
       if (
-        !mounted.current ||
+        (!mounted.current && !goesOnFor.current.has(to)) ||
         currentOwner.current !== owner ||
         generation(to) !== uploadGeneration ||
         !target.isCurrent()
@@ -169,10 +171,14 @@ export function useRoomAttachments(
     busy:
       (readingIn.get(destination) ?? 0) > 0 ||
       (upload.isPending && upload.variables === destination),
-    prepare: (to = destination) =>
-      (current.current.get(to)?.files.length ?? 0)
+    /** `evenIfLeft`: the send this is for goes on when its page is left. */
+    prepare: (to = destination, evenIfLeft = false) => {
+      if (evenIfLeft) goesOnFor.current.add(to);
+      else goesOnFor.current.delete(to);
+      return (current.current.get(to)?.files.length ?? 0)
         ? upload.mutateAsync(to)
-        : Promise.resolve([]),
+        : Promise.resolve([]);
+    },
     remove: (id: string) => {
       onChange();
       update(destination, (was) => {

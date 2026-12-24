@@ -284,6 +284,20 @@ test('one passing 404 does not lock the brief: the room says yes, and the edit i
   expect(editor().value).toBe('my words');
 }, 15_000);
 
+test('a room that cannot be read is no second no', async () => {
+  await mountRoom();
+  let answers = 0;
+  const requests = stationAnswers(() => (++answers === 1 ? GONE : SAVED));
+  mocks.discover.mockRejectedValue(new Error('offline'));
+  save('my words');
+  await waitFor(() => expect(requests).toHaveBeenCalledOnce());
+  await waitFor(() => expect(mocks.discover).toHaveBeenCalledTimes(2));
+  await act(async () => {});
+  expect(screen.queryByText(/can’t change this Task/)).toBeNull();
+  expect(screen.queryByText('This brief is read-only now.')).toBeNull();
+  expect(editor().value).toBe('my words');
+}, 15_000);
+
 test('a 404 that the room confirms stops the saving, and it goes on once access is back', async () => {
   await mountRoom();
   let gone = true;

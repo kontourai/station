@@ -25,6 +25,11 @@ export interface TaskRoomDraftRecovery {
   };
   /** Uploaded files that go with the next send. */
   attachments?: TaskRoomAttachment[];
+  /**
+   * Send was pressed, and the request has yet to leave this window. With files
+   * that only this window has: they go when it is reloaded.
+   */
+  beingSent?: 'text' | 'files';
 }
 
 function text(value: unknown, limit: number): value is string {
@@ -86,6 +91,9 @@ function entry(value: unknown): value is TaskRoomDraftRecovery {
     (value.attachments === undefined ||
       isTaskRoomAttachments(value.attachments)) &&
     typeof value.includeBrief === 'boolean' &&
+    (value.beingSent === undefined ||
+      value.beingSent === 'text' ||
+      value.beingSent === 'files') &&
     (value.reviewedBriefDigest === undefined ||
       (typeof value.reviewedBriefDigest === 'string' &&
         /^[0-9a-f]{64}$/.test(value.reviewedBriefDigest))) &&

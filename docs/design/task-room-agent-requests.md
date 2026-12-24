@@ -524,13 +524,19 @@ with one of them, so the original never ran. The composer keeps the
 text and the files, also of a request restored after a reload, and the next
 send is a new request. A retry that finds the first try still `starting` changes
 nothing: the composer keeps both and asks again by itself until the state is known.
-Opening another page while a request is being sent asks nothing and does not stop
-it. A page that was left before the answer came looks the request up when it opens
-again: sent clears the saved copy, refused gives text and files back. Station
-lists every request it has, so one still missing after five looks in about eight
-seconds was dropped by the closing page: text and files come back, and sending
-them unchanged keeps the operation ID, so a late arrival still runs once. The
-person is asked only while Station cannot be read. Concurrent views compare their last saved snapshot before a
+Send works from the first moment: lists that are not loaded yet are read then.
+From that press on, opening another page asks nothing and does not stop the
+request, also while its files upload. The saved draft carries the mark
+`beingSent` until the request leaves the window, and this window remembers which
+requests it is still sending. A box that opens for the same draft looks its
+request up: sent clears the saved copy; refused gives text and files back, with
+who has the folder when this window heard it; an unclear end (`indeterminate`)
+clears the copy and says so. Station lists every request it has, so one that
+this window no longer sends and that is missing in five looks over about eight
+seconds was dropped with its page. Text and uploaded files come back, and
+sending them unchanged keeps the operation ID, so a late arrival still runs
+once. Whatever the state, after thirty seconds the person can restore or discard
+the copy, so no box stays locked. Concurrent views compare their last saved snapshot before a
 write or removal, so a stale composer cannot overwrite newer uncertain intent.
 Explicit Discard removes only the local copy, not work
 that may already be running. Cancel keeps the saved copy.
