@@ -246,6 +246,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
 
   // Generates a synthetic frame and encodes a private WebM with real FFmpeg when available.
   'src-server/services/browser/__tests__/browser-human-recording.test.ts',
+  // Starts one idle Node child that holds a browser profile, and waits until
+  // the system no longer lists it, before the profile may go.
+  'src-server/services/browser/__tests__/browser-project-deletion.test.ts',
   // Explicit opt-in ffmpeg fixture; owns its video, children and Project home.
   'src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts',
   'src-server/services/walkthroughs/__tests__/walkthrough-media-regressions.integration.test.ts',
