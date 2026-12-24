@@ -539,7 +539,9 @@ test.describe('compatibility-aware reconnect', () => {
         await expect(
           page.getByTestId('app-toolbar-connection'),
         ).toHaveAttribute('aria-label', /Offline/);
-        const kept = home.getByText("Can't connect. Your message is kept.");
+        const kept = home.getByText(
+          'Station is offline. Your message is kept.',
+        );
         await expectNothingMoves(page, {
           control: home.locator('.start-composer__box'),
           action: () => start.click(),

@@ -826,7 +826,7 @@ describe('HomeView', () => {
   });
 
   describe('while the Station cannot be reached', () => {
-    const KEPT = "Can't connect. Your message is kept.";
+    const KEPT = 'Station is offline. Your message is kept.';
     const opened = vi.fn((event: Event) => event.preventDefault());
     const recheck = vi.fn();
     beforeEach(() => {

@@ -77,7 +77,7 @@ export function useKeptStart(start: () => void): {
       : {
           tone: 'warning',
           text: online
-            ? "Can't connect. Your message is kept."
+            ? 'Station is offline. Your message is kept.'
             : "You're offline. Your message is kept.",
           attempt: Math.max(1, kept.failures),
           action: {

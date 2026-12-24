@@ -532,7 +532,7 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   the person moves focus or clicks away (a window switch does not count).
 - **Start on Home or a Project during an outage**: nothing starts. The text
   stays in the field, and the box's last line says so in place of where the
-  chat runs: **Can't connect. Your message is kept.**, or **You're offline.
+  chat runs: **Station is offline. Your message is kept.**, or **You're offline.
   Your message is kept.** without a network. **Try again** asks for the Station
   once more and starts the message if it answers; a second failure says how
   often it was tried. A Station that returns by itself only changes the line to
