@@ -7,8 +7,10 @@ import { pairedDevicesIdentity } from './device-pairing-service.js';
 const READ_ATTEMPTS = 6;
 const READ_RETRY_MS = 20;
 /**
- * What a read can meet while another process replaces the record. Off Windows
- * the replacement is one step, so only a record that is really gone is refused.
+ * How opening the record can fail on Windows while another process replaces it.
+ * Off Windows its name always leads to a file, so there ENOENT is a record that
+ * is really gone. A look that still finds the file just replaced is not an
+ * error: `readEnvironmentSecurityRecord` looks again itself.
  */
 const REPLACING = new Set(['EPERM', 'EACCES', 'EBUSY', 'ENOENT']);
 
