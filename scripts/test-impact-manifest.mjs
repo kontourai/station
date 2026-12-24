@@ -1007,6 +1007,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/docs-snippets.test.ts',
   'scripts/__tests__/first-release-design.test.ts',
   'scripts/__tests__/dogfood-evidence-retention.test.ts',
+  // Reads the Gallery's scenes and every helper they import for a cleanup that
+  // uses the page it has already left; any of those helpers can add one.
+  'scripts/__tests__/gallery-cleanup-page-use.test.ts',
   // Checks that the UI's import graph reaches every declared screen entry. A
   // new import form in any UI file can break it (#6734).
   'scripts/__tests__/gallery-screen-coverage.test.ts',
