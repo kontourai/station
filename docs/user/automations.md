@@ -204,7 +204,8 @@ A run that saves its output to a file has nobody to ask. If it needs a tool that
 only you can allow, it stops, and the run is **Failed**. The automation's page
 and your Inbox say what it wanted to do. Choose **Use its own chat** on the page:
 from the next run, the automation asks you there. Its schedule, past runs and
-output files stay.
+output files stay. To change what it does instead, choose **Edit** in the page's
+**⋯** menu.
 
 ## Project schedules
 

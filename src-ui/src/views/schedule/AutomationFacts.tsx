@@ -118,7 +118,7 @@ export function ToolNotAllowedNotice({
       {paused && <p>{reason}</p>}
       <p>
         {onUseOwnChat
-          ? 'In its own chat, it can ask you. To change what it does instead, choose Edit in the ⋯ menu.'
+          ? 'In its own chat, it can ask you. Or choose Edit in the ⋯ menu.'
           : 'Change what it should do, so that it can work without this.'}
       </p>
     </PageCallout>

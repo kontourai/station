@@ -1552,7 +1552,7 @@ describe('when its runs stop at a tool nobody could allow', () => {
     expect(notice()!.textContent).toContain(why);
     // One step stands in the notice; it says where the other one is.
     expect(within(notice()!).getAllByRole('button')).toHaveLength(1);
-    expect(notice()!.textContent).toContain('choose Edit in the ⋯ menu');
+    expect(notice()!.textContent).toContain('Or choose Edit in the ⋯ menu.');
     fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
     const dialog = within(
       screen.getByRole('dialog', { name: 'Let it run in its own chat?' }),
