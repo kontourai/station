@@ -17,7 +17,7 @@ import {
   type CoordinatorTaskState,
 } from '@kontourai/station-contracts/project-room-coordinator';
 import { z } from 'zod/v3';
-import { eraseLeftovers, eraseRows } from '../../utils/erase-rows.js';
+import { eraseRows, overwriteDeletedText } from '../../utils/erase-rows.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
 
 const scopeSchema = z
@@ -98,6 +98,8 @@ export class ProjectRoomCoordinatorStore {
     private readonly db: DatabaseSync,
     private readonly now: () => Date = () => new Date(),
   ) {
+    // Edited and deleted text is overwritten, so that deleting is final.
+    overwriteDeletedText(db);
     db.exec(`CREATE TABLE IF NOT EXISTS coordinator_proposals (proposal_id TEXT PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, local_project_id TEXT NOT NULL, room_id TEXT NOT NULL, message_id TEXT, created_at TEXT NOT NULL, auto_start INTEGER NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS coordinator_rows (row_id TEXT PRIMARY KEY, proposal_id TEXT NOT NULL, position INTEGER NOT NULL, local_project_id TEXT NOT NULL, state TEXT NOT NULL, queued_seq INTEGER, session_id TEXT, conversation_id TEXT, task_id TEXT, record TEXT NOT NULL) STRICT;
       CREATE INDEX IF NOT EXISTS coordinator_rows_project_state ON coordinator_rows (local_project_id, state);
@@ -106,12 +108,9 @@ export class ProjectRoomCoordinatorStore {
       CREATE TABLE IF NOT EXISTS coordinator_queue (seq INTEGER PRIMARY KEY CHECK (seq = 1), next INTEGER NOT NULL) STRICT;`);
   }
 
-  eraseLeftovers(): boolean {
-    return eraseLeftovers(this.db);
-  }
   /** Removes a deleted Project's proposed and started Tasks. */
-  deleteProject(localProjectId: string): void {
-    eraseRows(this.db, () => {
+  deleteProject(localProjectId: string): boolean {
+    return eraseRows(this.db, () => {
       for (const table of ['coordinator_rows', 'coordinator_proposals'])
         this.db
           .prepare(`DELETE FROM ${table} WHERE local_project_id=?`)

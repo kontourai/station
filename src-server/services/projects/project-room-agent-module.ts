@@ -10,7 +10,7 @@ import {
   parseProjectRoomAgentRequestInput,
 } from '@kontourai/station-contracts/project-room';
 import { z } from 'zod/v3';
-import { eraseLeftovers, eraseRows } from '../../utils/erase-rows.js';
+import { eraseRows, overwriteDeletedText } from '../../utils/erase-rows.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
 import {
   type ProjectRoomTaskContext,
@@ -159,6 +159,8 @@ export class ProjectRoomAgentModule {
       'enabled' | 'frame' | 'prepare'
     >,
   ) {
+    // Edited and deleted text is overwritten, so that deleting is final.
+    overwriteDeletedText(db);
     db.exec(
       'CREATE TABLE IF NOT EXISTS project_room_agent_captures (request_id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT',
     );
@@ -166,12 +168,9 @@ export class ProjectRoomAgentModule {
       'CREATE TABLE IF NOT EXISTS project_room_agent_failures (request_id TEXT PRIMARY KEY, code TEXT NOT NULL) STRICT',
     );
   }
-  eraseLeftovers(): boolean {
-    return eraseLeftovers(this.db);
-  }
   /** Forgets what these requests sent to an Agent: it holds the discussion. */
-  forget(requestIds: readonly string[]): void {
-    eraseRows(this.db, () => {
+  forget(requestIds: readonly string[]): boolean {
+    return eraseRows(this.db, () => {
       for (const table of REQUEST_TABLES) {
         const remove = this.db.prepare(
           `DELETE FROM ${table} WHERE request_id=?`,

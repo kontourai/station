@@ -33,7 +33,7 @@ import {
   pullRequestFeedbackActive,
 } from '@kontourai/station-contracts/pull-request-feedback';
 import type { PullRequestWatchRefusalKind } from '@kontourai/station-contracts/pull-request-watch';
-import { eraseLeftovers, eraseRows } from '../../utils/erase-rows.js';
+import { eraseRows, overwriteDeletedText } from '../../utils/erase-rows.js';
 
 /** Deliveries kept per pull request; the oldest settled go past it. */
 const MAX_DELIVERIES_PER_PULL_REQUEST = 200;
@@ -555,6 +555,8 @@ export class PullRequestFeedbackStore {
     try {
       db.exec('PRAGMA journal_mode = WAL');
       db.exec('PRAGMA busy_timeout = 5000');
+      // Edited and deleted text is overwritten, so that deleting is final.
+      overwriteDeletedText(db);
       for (const statement of SCHEMA) db.exec(statement);
       const columns = db
         .prepare('PRAGMA table_info(observations)')
@@ -899,11 +901,6 @@ export class PullRequestFeedbackStore {
         )
         .run(project.slug, project.at);
     });
-  }
-
-  /** See `eraseLeftovers`: it blocks, so not while somebody waits. */
-  eraseLeftovers(): boolean {
-    return eraseLeftovers(this.db);
   }
 
   // Derived links -------------------------------------------------------------

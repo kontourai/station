@@ -1,7 +1,13 @@
-import { mkdir, readdir, readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, readFile, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import {
+  emptyProjectTrash,
+  isInProjectTrash,
+} from '../../domain/project-trash.js';
 import { JsonFileStore } from '../infra/json-store.js';
+import type { ProjectIndex } from '../knowledge/knowledge-service.js';
 
 /** A Project whose deletion began. */
 export interface DeletionNote {
@@ -9,16 +15,22 @@ export interface DeletionNote {
   slug: string;
   /** Its schedules. Their history names only the job, not the Project. */
   jobIds?: string[];
+  /** Its search indexes. Afterwards nothing says which they were. */
+  indexes?: ProjectIndex[];
   /** When Delete began. A new Project can have the same slug since then. */
   at?: string;
 }
 
 /**
  * `removed`: the Project's folder went because of this deletion, so nothing
- * has to be concluded from a folder that isn't there. `erase`: every step is
- * complete, and only what waits for a start is left.
+ * has to be concluded from a folder that isn't there.
  */
-type StoredNote = DeletionNote & { removed?: true; erase?: true };
+type StoredNote = DeletionNote & { removed?: true };
+
+const isNote = (note: unknown): note is StoredNote => {
+  const { id, slug } = (note ?? {}) as Partial<StoredNote>;
+  return typeof id === 'string' && !!id && typeof slug === 'string' && !!slug;
+};
 
 /**
  * Something of a Project that is stored outside its folder. It runs once the
@@ -70,7 +82,9 @@ const RETRY_AFTER_MS = [60_000, 10 * 60_000, 60 * 60_000];
  */
 export class ProjectDeletionCleanup {
   private readonly path: string;
-  private readonly notes: JsonFileStore<StoredNote[]>;
+  private readonly stored: JsonFileStore<unknown>;
+  /** From the hold to the answer: one Delete at a time for each Project. */
+  private readonly claimed = new Set<string>();
   /**
    * Being deleted by this process. Only their own `finish` settles these, and
    * from here: another process may have dropped the stored note meanwhile.
@@ -82,24 +96,40 @@ export class ProjectDeletionCleanup {
     private readonly homeDir: string,
     private readonly work: {
       steps: readonly DeletionStep[];
-      /** Slow work that nobody should wait for, such as rebuilding a file. */
-      atNextStart?: readonly DeletionStep[];
       report: (message: string, meta: object) => void;
     },
   ) {
     this.path = join(homeDir, 'config', 'project-deletions.json');
-    this.notes = new JsonFileStore<StoredNote[]>(this.path, [], {
+    this.stored = new JsonFileStore<unknown>(this.path, [], {
       onCorruption: 'throw',
       durableAtomicWrite: true,
     });
   }
 
+  /**
+   * Before Delete changes anything. `undefined`: this Project is being deleted
+   * already. Otherwise call the answer when Delete has ended, however it did.
+   */
+  claim(id: string): (() => void) | undefined {
+    if (this.claimed.has(id)) return undefined;
+    this.claimed.add(id);
+    return () => this.claimed.delete(id);
+  }
+
+  /** Throws when no note could be written now. */
+  async ready(): Promise<void> {
+    await this.change((notes) => notes);
+  }
+
   /** Before anything is removed. Without the note, nothing may be removed. */
-  async begin({ id, slug, jobIds }: DeletionNote): Promise<void> {
+  async begin({ id, slug, jobIds, indexes }: DeletionNote): Promise<void> {
+    if (this.active.has(id))
+      throw new Error('This Project is being deleted already');
     const note = {
       id,
       slug,
       ...(jobIds?.length ? { jobIds } : {}),
+      ...(indexes?.length ? { indexes } : {}),
       at: new Date().toISOString(),
     };
     this.active.set(id, note);
@@ -113,77 +143,97 @@ export class ProjectDeletionCleanup {
 
   /** The Project's folder is gone, by this deletion. */
   async removed(id: string): Promise<void> {
-    const note = this.active.get(id);
-    if (!note) return;
+    const note = this.begun(id);
     note.removed = true;
     await this.put(note);
   }
 
   /**
    * Delete was refused: it removed nothing, so nothing may follow from it. The
-   * note stays only when another process did remove this Project.
+   * note stays when it is another process's, or that one removed the Project.
    */
   async abandon(id: string): Promise<void> {
+    const mine = this.active.get(id);
     try {
       await this.change((notes) =>
-        notes.filter((note) => note.id !== id || note.removed || note.erase),
+        notes.filter(
+          (note) => note.id !== id || note.removed || note.at !== mine?.at,
+        ),
       );
     } finally {
       this.active.delete(id);
     }
   }
 
-  /** After Delete with its Project, whether it worked or not; at start, all. */
-  async finish(only?: string): Promise<void> {
-    if (only !== undefined) {
-      const note = this.active.get(only);
-      if (!note) return;
-      try {
-        await this.finishOne(note, false);
-      } finally {
-        this.active.delete(only);
-      }
-      return;
+  /**
+   * After Delete, whether it worked or not. `false`: something is left, and
+   * Station tries again by itself.
+   */
+  async finish(id: string): Promise<boolean> {
+    const note = this.begun(id);
+    try {
+      return await this.finishOne(note);
+    } finally {
+      this.active.delete(id);
     }
-    for (const note of this.notes.read())
-      if (!this.active.has(note.id)) await this.finishOne(note, true);
   }
 
-  private async finishOne(note: StoredNote, starting: boolean): Promise<void> {
-    const { steps, atNextStart = [], report } = this.work;
-    if (!note.erase) {
-      try {
-        const living = await livingProjects(this.homeDir);
-        if ([...living.values()].includes(note.id))
-          return await this.settle(note);
-        if (!note.removed) await this.assertReallyGone(note, living);
-      } catch (error) {
-        report('A deleted Project could not be checked', { error });
-        return;
+  /** At start: every deletion that an earlier run of Station didn't finish. */
+  async finishAll(): Promise<void> {
+    for (const note of await this.notes())
+      if (!this.active.has(note.id)) await this.finishOne(note);
+    // Also what was removed without a note.
+    const left = new Set((await this.notes()).map(({ id }) => id));
+    await emptyProjectTrash(this.homeDir, (id) => !left.has(id));
+  }
+
+  private begun(id: string): StoredNote {
+    const note = this.active.get(id);
+    if (!note) throw new Error('This deletion has no note');
+    return note;
+  }
+
+  private async finishOne(note: StoredNote): Promise<boolean> {
+    const { steps, report } = this.work;
+    try {
+      const living = await livingProjects(this.homeDir);
+      if ([...living.values()].includes(note.id)) {
+        await this.settle(note);
+        return true;
       }
-      if (!(await this.run(steps, note))) {
-        // Written again: another process may have dropped it meanwhile.
+      if (!note.removed && (await isInProjectTrash(this.homeDir, note.id))) {
+        note.removed = true;
         await this.put(note);
-        return this.retryLater(note.id);
       }
-      this.retries.delete(note.id);
+      if (!note.removed) await this.assertReallyGone(note, living);
+    } catch (error) {
+      report('A deleted Project could not be checked', { error });
+      this.retryLater(note.id);
+      return false;
     }
-    if (atNextStart.length && !starting)
-      return await this.put({ ...note, erase: true });
-    if (await this.run(atNextStart, note)) await this.settle(note);
-    else if (!note.erase) await this.put({ ...note, erase: true });
+    if (!(await this.run(steps, note))) {
+      // Written again: another process may have dropped it meanwhile.
+      await this.put(note);
+      this.retryLater(note.id);
+      return false;
+    }
+    this.retries.delete(note.id);
+    await this.settle(note);
+    return true;
   }
 
-  /** Something was in use, such as a browser that wouldn't end. */
+  /**
+   * Something was in use, such as a browser that wouldn't end, or a Project's
+   * record couldn't be read.
+   */
   private retryLater(id: string): void {
     const tried = this.retries.get(id) ?? 0;
     const delay = RETRY_AFTER_MS[Math.min(tried, RETRY_AFTER_MS.length - 1)];
     this.retries.set(id, tried + 1);
     setTimeout(() => {
       void (async () => {
-        const note = this.notes.read().find((stored) => stored.id === id);
-        if (note && !note.erase && !this.active.has(id))
-          await this.finishOne(note, false);
+        const note = (await this.notes()).find((stored) => stored.id === id);
+        if (note && !this.active.has(id)) await this.finishOne(note);
       })().catch((error: unknown) =>
         this.work.report('A deleted Project could not be cleaned up again', {
           error,
@@ -245,12 +295,53 @@ export class ProjectDeletionCleanup {
   private async change(
     edit: (notes: StoredNote[]) => StoredNote[],
   ): Promise<void> {
+    await this.locked(async () => this.stored.write(edit(await this.read())));
+  }
+
+  private notes(): Promise<StoredNote[]> {
+    if (!existsSync(dirname(this.path))) return Promise.resolve([]);
+    return this.locked(() => this.read());
+  }
+
+  private async locked<T>(work: () => Promise<T>): Promise<T> {
     await mkdir(dirname(this.path), { recursive: true });
     const release = await acquireFileMutationLockAsync(`${this.path}.mutation`);
     try {
-      this.notes.write(edit(this.notes.read()));
+      return await work();
     } finally {
       await release();
     }
+  }
+
+  /**
+   * One damaged list must not keep every Project from being deleted: it is set
+   * aside, and the version before it goes on. An entry that names no Project
+   * must reach no step, because "no ID" would fit everything without one.
+   */
+  private async read(): Promise<StoredNote[]> {
+    for (const path of [this.path, `${this.path}.previous`])
+      try {
+        const notes = this.stored.read();
+        if (!Array.isArray(notes)) throw new SyntaxError('Not a list');
+        const known = notes.filter(isNote);
+        if (known.length < notes.length)
+          this.work.report('An unfinished deletion names no Project', {
+            skipped: notes.length - known.length,
+          });
+        return known;
+      } catch (error) {
+        // One that can't be read now may be whole: nothing is known then.
+        const cause = (error as Error).cause ?? error;
+        if (!(cause instanceof SyntaxError)) throw error;
+        this.work.report('The list of unfinished deletions is damaged', {
+          path: `${path}.damaged`,
+          error,
+        });
+        await rename(path, `${path}.damaged`).catch((failure) => {
+          if ((failure as NodeJS.ErrnoException).code !== 'ENOENT')
+            throw failure;
+        });
+      }
+    return [];
   }
 }

@@ -114,7 +114,6 @@ describe('deleting a shared Project forgets who could see it', () => {
     membership.service.subscribe(({ principalId }) => told.push(principalId));
     membership.service.deleteProject(old.project.id);
     expect(told.sort()).toEqual([lena.id, mara.id, theo.id].sort());
-    expect(membership.service.eraseLeftovers()).toBe(true);
     expect(holding(EMAIL)).toEqual([]);
     expect(holding(old.project.id)).toEqual([]);
     expect(membership.sharedTasks.admission('task')).toBeUndefined();

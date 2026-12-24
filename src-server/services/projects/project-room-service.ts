@@ -200,16 +200,14 @@ export class ProjectRoomService {
    * again; the messages go last, because only they say whose the files are.
    *
    * `complete` is false when something is still to do: run it again later.
-   * Afterwards the three stores' `eraseLeftovers` clear what earlier edits
-   * left in their files, at a time when nobody waits.
    */
   async deleteProject(
     project: DeletedProject,
     outside: {
       /** Forgets what these requests sent to an Agent. */
-      forgetRequests(requestIds: readonly string[]): void;
+      forgetRequests(requestIds: readonly string[]): boolean;
       /** Forgets the coordinator's rows of this Project. */
-      forgetCoordinator(localProjectId: string): void;
+      forgetCoordinator(localProjectId: string): boolean;
       /** Members who may have left a file without ever writing a message. */
       members?: readonly { kind: string; id: string }[];
     },
@@ -237,10 +235,13 @@ export class ProjectRoomService {
       // Without the messages nobody could find these files again.
       if (!released) return { ...found, complete: false };
     }
-    outside.forgetRequests(remains.requestIds);
-    outside.forgetCoordinator(project.localProjectId);
-    this.store.deleteProject(project);
-    return { ...found, complete: true };
+    // Each is `false` while its words can still be in the file: ask again.
+    const cleared = [
+      outside.forgetRequests(remains.requestIds),
+      outside.forgetCoordinator(project.localProjectId),
+      this.store.deleteProject(project),
+    ];
+    return { ...found, complete: cleared.every(Boolean) };
   }
   /**
    * Refused input (a validation, the per-room cap) is invalid; a store that

@@ -18,6 +18,8 @@ import {
   serializeKnowledgeFrontmatter,
 } from './knowledge-storage.js';
 
+type DocumentRoot = Parameters<typeof readKnowledgeDocuments>[0];
+
 interface KnowledgeDocumentDeps {
   vectorDb: IVectorDbProvider | null;
   embeddingProvider: IEmbeddingProvider | null;
@@ -89,29 +91,38 @@ export function knowledgeSourceHash(bytes: Uint8Array): string {
  * Text that stayed in the search store when its document was deleted goes at
  * the next successful write there. Nobody finds it meanwhile: a search checks
  * every hit against the documents. Under the lock that a new document takes.
+ *
+ * That a document isn't on the list proves little: its folder can be missing,
+ * be on another branch or belong to an earlier setting, and the text here can
+ * be the only copy. So only a category in Station's own folder is cleaned, only
+ * with a list, and the store keeps text that no file has (`inFile`).
  */
 async function forgetDeletedText(
+  deps: Pick<KnowledgeDocumentDeps, 'getNamespaceConfig'>,
   vectorDb: IVectorDbProvider,
-  documents: Parameters<typeof readKnowledgeDocuments>[0],
+  documents: DocumentRoot,
 ): Promise<void> {
-  if (!vectorDb.keepOnly) return;
   const { projectSlug, namespace } = documents;
-  await readKnowledgeDocuments(documents, (transaction) =>
-    vectorDb.keepOnly!(
-      knowledgeVectorNamespace(projectSlug, namespace),
-      new Map(
-        transaction
-          .metadata()
-          .filter(({ chunkCount }) => chunkCount > 0)
-          .map(({ id, chunkCount }) => [id, chunkCount]),
-      ),
-    ),
-  );
+  if (vectorDb.shared) return;
+  const own = !deps.getNamespaceConfig(projectSlug, namespace)?.storageDir;
+  await readKnowledgeDocuments(documents, async (transaction) => {
+    const known = transaction.knownMetadata();
+    if (!known || (!own && !known.length)) return;
+    const vectorNamespace = knowledgeVectorNamespace(projectSlug, namespace);
+    const pieces = new Map(
+      known
+        .filter(({ chunkCount }) => chunkCount > 0)
+        .map(({ id, chunkCount }) => [id, chunkCount]),
+    );
+    if (own) await vectorDb.keepOnly?.(vectorNamespace, pieces);
+    await vectorDb.settle?.(vectorNamespace, pieces);
+  });
 }
 
 async function replaceDerivedVectors(
+  deps: Pick<KnowledgeDocumentDeps, 'getNamespaceConfig'>,
   vectorDb: IVectorDbProvider,
-  documents: Parameters<typeof readKnowledgeDocuments>[0],
+  documents: DocumentRoot,
   input: {
     namespace: string;
     docId: string;
@@ -120,6 +131,8 @@ async function replaceDerivedVectors(
     oldChunkCount: number;
     chunks: string[];
     vectors: number[][];
+    /** The text is in a file of the category as well. */
+    inFile: boolean;
   },
 ): Promise<void> {
   try {
@@ -147,11 +160,12 @@ async function replaceDerivedVectors(
             filename: input.filename,
             contentHash: input.contentHash,
             chunkIndex: index,
+            ...(input.inFile ? { inFile: true } : {}),
           },
         })),
       );
     }
-    await forgetDeletedText(vectorDb, documents);
+    await forgetDeletedText(deps, vectorDb, documents);
   } catch (error) {
     observeKnowledgeDerivedFailure('replace-document-vectors', error);
   }
@@ -225,7 +239,7 @@ export async function uploadKnowledgeDocument(
       return meta;
     },
   );
-  await replaceDerivedVectors(vectorDb, documentRoot, {
+  await replaceDerivedVectors(deps, vectorDb, documentRoot, {
     namespace: knowledgeVectorNamespace(projectSlug, namespace),
     docId,
     filename,
@@ -233,6 +247,7 @@ export async function uploadKnowledgeDocument(
     oldChunkCount: 0,
     chunks,
     vectors,
+    inFile: shouldWriteFiles,
   });
   return committed;
 }
@@ -240,7 +255,7 @@ export async function uploadKnowledgeDocument(
 /** The documents whose text isn't all in the search store, with their file. */
 async function documentsMissingText(
   vectorDb: IVectorDbProvider,
-  documents: Parameters<typeof readKnowledgeDocuments>[0],
+  documents: DocumentRoot,
 ) {
   const { projectSlug, namespace } = documents;
   return readKnowledgeDocuments(documents, async (transaction) => {
@@ -308,7 +323,7 @@ export async function restoreMissingText(
     // Changed outside Station since: a scan takes that in.
     if (contentHash(body) !== doc.contentHash) continue;
     const chunks = chunkKnowledgeText(body);
-    await replaceDerivedVectors(vectorDb, documentRoot, {
+    await replaceDerivedVectors(deps, vectorDb, documentRoot, {
       namespace: vectorNamespace,
       docId: doc.id,
       filename: doc.filename,
@@ -316,10 +331,11 @@ export async function restoreMissingText(
       oldChunkCount: 0,
       chunks,
       vectors: await embeddingProvider.embed(chunks),
+      inFile: true,
     });
   }
   // Nothing was missing: a damaged file that was set aside goes as well.
-  await forgetDeletedText(vectorDb, documentRoot);
+  await forgetDeletedText(deps, vectorDb, documentRoot);
 }
 
 export async function deleteKnowledgeDocument(
@@ -371,7 +387,7 @@ export async function deleteKnowledgeDocument(
         (_, index) => `${docId}:${index}`,
       ),
     );
-    await forgetDeletedText(vectorDb, documentRoot);
+    await forgetDeletedText(deps, vectorDb, documentRoot);
   } catch (error) {
     observeKnowledgeDerivedFailure('delete-document-vectors', error);
   }
@@ -547,7 +563,7 @@ export async function updateKnowledgeDocument(
     },
   );
   if (!updated.keepsVectors) {
-    await replaceDerivedVectors(vectorDb, documentRoot, {
+    await replaceDerivedVectors(deps, vectorDb, documentRoot, {
       namespace: knowledgeVectorNamespace(projectSlug, targetNs),
       docId,
       filename: updated.updatedMeta.filename,
@@ -555,6 +571,8 @@ export async function updateKnowledgeDocument(
       oldChunkCount: updated.oldChunkCount,
       chunks: updated.chunks,
       vectors: updated.vectors,
+      inFile:
+        deps.getNamespaceConfig(projectSlug, targetNs)?.writeFiles !== false,
     });
   }
   return updated.updatedMeta;

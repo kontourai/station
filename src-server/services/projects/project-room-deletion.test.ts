@@ -81,10 +81,6 @@ describe('deleting a Project deletes its channels', () => {
       forgetCoordinator: (id) => coordinator.store.deleteProject(id),
       members: [{ kind: 'person', id: 'lena' }],
     });
-  const eraseLeftovers = () => {
-    for (const store of [rooms.store, agents.module, coordinator.store])
-      expect(store.eraseLeftovers()).toBe(true);
-  };
   const attach = (
     target: typeof gone,
     roomId: string,
@@ -214,7 +210,6 @@ describe('deleting a Project deletes its channels', () => {
 
     const result = await deleteProject();
     expect(result.complete).toBe(true);
-    eraseLeftovers();
     expect(result.roomIds.sort()).toEqual([mine.roomId, mine.channelId].sort());
     expect(result.sessionIds).toEqual([mine.sessionId]);
     // The shared bytes stay for the other Project's own file, and only there.
@@ -293,7 +288,6 @@ describe('deleting a Project deletes its channels', () => {
     ).toBeGreaterThan(0);
     files.clearUnder = release;
     expect((await deleteProject()).complete).toBe(true);
-    eraseLeftovers();
     expect(holding(home, SECRET)).toEqual([]);
   });
 
@@ -349,7 +343,6 @@ describe('deleting a Project deletes its channels', () => {
     expect(projectDeletionBlock(copies, true)).toBeUndefined();
     expect(holding(home, SECRET).length).toBeGreaterThan(0);
     rooms.store.deleteProject(project);
-    expect(rooms.store.eraseLeftovers()).toBe(true);
     expect(holding(home, SECRET)).toEqual([]);
     // What proves where the channels went stays, and can never be activated.
     expect(() => rooms.store.readReplicaStage(gone, transfer, current)).toThrow(

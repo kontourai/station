@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectDeletionChannels } from '@kontourai/station-contracts/project-lifecycle';
+import { emptyProjectTrash } from '../../domain/project-trash.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import {
   deleteBrowserProject,
@@ -8,8 +9,12 @@ import {
 } from '../../services/browser/browser-project-deletion.js';
 import type { BrowserService } from '../../services/browser/browser-service.js';
 import type { DeviceShareStore } from '../../services/devices/device-shares.js';
+import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
-import { ProjectDeletionCleanup } from '../../services/projects/project-deletion-cleanup.js';
+import {
+  livingProjects,
+  ProjectDeletionCleanup,
+} from '../../services/projects/project-deletion-cleanup.js';
 import { projectStoreSteps } from '../../services/projects/project-deletion-stores.js';
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
 import type { ProjectMembershipService } from '../../services/projects/project-membership-service.js';
@@ -58,6 +63,7 @@ export function composeProjectDeletion(deps: {
   /** `undefined` while sharing Projects is switched off. */
   membership: ProjectMembershipService | undefined;
   storage: IStorageAdapter;
+  knowledge: Pick<KnowledgeService, 'removeIndexes'>;
   stationName: (stationId: string) => string | null | undefined;
   deviceName: (deviceId: string) => string | undefined;
   report: (message: string, meta: object) => void;
@@ -137,9 +143,22 @@ export function composeProjectDeletion(deps: {
     return undefined;
   }
 
-  const stores = projectStoreSteps(deps);
   const cleanup = new ProjectDeletionCleanup(deps.home, {
     steps: [
+      {
+        name: 'folder',
+        run: ({ id }) => emptyProjectTrash(deps.home, (gone) => gone === id),
+      },
+      {
+        name: 'search index',
+        run: async ({ slug, indexes }) => {
+          const names = [...(await livingProjects(deps.home)).keys()];
+          await deps.knowledge.removeIndexes(
+            indexes ?? [],
+            names.some((name) => name.toLowerCase() === slug.toLowerCase()),
+          );
+        },
+      },
       {
         name: 'browser',
         run: ({ id }) => deleteBrowserProject(deps.home, id, deps.browser()),
@@ -170,7 +189,7 @@ export function composeProjectDeletion(deps: {
           jobIds &&
           ready(deps.scheduler(), 'The scheduler').forgetJobs(id, jobIds),
       },
-      ...stores.steps,
+      ...projectStoreSteps(deps),
       {
         name: 'channels',
         run: async ({ id }) => {
@@ -178,7 +197,7 @@ export function composeProjectDeletion(deps: {
           const result = await deps.roomService.deleteProject(here(id), {
             forgetRequests: (ids) => agents.forget(ids),
             forgetCoordinator: (project) =>
-              withCoordinator((store) => store.deleteProject(project)),
+              withCoordinator((store) => store.deleteProject(project)) ?? true,
             members: (
               withMembership((membership) => membership.everMembers(id)) ?? []
             ).map((person) => ({ kind: 'person', id: person })),
@@ -192,25 +211,6 @@ export function composeProjectDeletion(deps: {
         afterAll: true,
         run: ({ id }) =>
           withMembership((membership) => membership.deleteProject(id)),
-      },
-    ],
-    // These rebuild whole files, so they wait for a start.
-    atNextStart: [
-      { name: 'channels', run: () => deps.rooms.eraseLeftovers() },
-      {
-        name: 'agents in channels',
-        run: () =>
-          ready(deps.roomAgents(), 'Agents in channels').eraseLeftovers(),
-      },
-      {
-        name: 'channel coordinator',
-        run: () => withCoordinator((store) => store.eraseLeftovers()) ?? true,
-      },
-      ...stores.atNextStart,
-      {
-        name: 'members',
-        run: () =>
-          withMembership((membership) => membership.eraseLeftovers()) ?? true,
       },
     ],
     report: deps.report,

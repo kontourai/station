@@ -22,6 +22,7 @@ import {
   ProjectDocumentRoot,
   type ProjectDocumentTransactionFaults,
 } from './project-document-transactions.js';
+import { clearTrashedProject, projectTrashPath } from './project-trash.js';
 
 export type { ProjectDocumentFiles };
 
@@ -701,7 +702,7 @@ export class ProjectFileTransactions {
     if (removingProject) {
       const trashRoot = join(this.#coordinationRoot, 'trash');
       await mkdir(trashRoot, { recursive: true, mode: 0o700 });
-      const trash = join(trashRoot, randomUUID());
+      const trash = projectTrashPath(this.projectHomeDir, path);
       try {
         await rename(projectDirectory, trash);
         fsyncDirectorySync(dirname(projectDirectory));
@@ -711,12 +712,13 @@ export class ProjectFileTransactions {
         if (!existsSync(projectDirectory) && existsSync(trash)) {
           // The rename is the authoritative deletion commit. Trash cleanup is
           // maintenance and must not make an applied delete look retryable.
-          await rm(trash, { recursive: true, force: true }).catch(() => {});
+          // What stays now goes with the deletion's clean-up, or at a start.
+          await clearTrashedProject(trash).catch(() => {});
           return;
         }
         throw error;
       }
-      await rm(trash, { recursive: true, force: true }).catch(() => {});
+      await clearTrashedProject(trash).catch(() => {});
       return;
     }
 

@@ -106,25 +106,22 @@ export class ProjectMembershipService {
    * It refuses while that Project exists, whoever asks: this would take away
    * everybody's access to a living one.
    */
-  deleteProject(localProjectId: string): void {
+  deleteProject(localProjectId: string): boolean {
     // By id among all of them, since a slug can be used again. A Project whose
     // record can't be read makes this throw: unreadable is not gone.
     if (this.storage.listProjects().some(({ id }) => id === localProjectId))
       throw new ProjectMembershipRefusal('conflict');
     const people = this.members.everMembers(localProjectId);
-    this.members.deleteProject(localProjectId);
+    const complete = this.members.deleteProject(localProjectId);
     // Whoever is still connected is asked again, and finds nothing.
     for (const principalId of people)
       this.emitChange(localProjectId, principalId, Number.MAX_SAFE_INTEGER);
+    return complete;
   }
 
   /** For the question before Delete, which only the operator is asked. */
   countMembers(localProjectId: string, ownerId: string): number {
     return this.members.countMembers(localProjectId, ownerId);
-  }
-
-  eraseLeftovers(): boolean {
-    return this.members.eraseLeftovers();
   }
 
   async enable(

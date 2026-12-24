@@ -249,6 +249,8 @@ export interface VectorSearchResult {
 export interface IVectorDbProvider {
   readonly id: string;
   readonly displayName: string;
+  /** Its folder lies outside this Station's, so others may use it too. */
+  readonly shared?: boolean;
   createNamespace(namespace: string): Promise<void>;
   deleteNamespace(namespace: string): Promise<void>;
   namespaceExists(namespace: string): Promise<boolean>;
@@ -258,11 +260,19 @@ export interface IVectorDbProvider {
   documentPieces?(namespace: string): Promise<Map<string, number>>;
   /**
    * Makes a damaged store usable again with every piece that is still whole.
-   * The damaged copy is set aside until `keepOnly` finds nothing missing.
+   * The damaged copy is set aside until `settle` finds nothing missing.
    */
   recover?(namespace: string): Promise<void>;
-  /** Removes the text of every document but these, given with their pieces. */
+  /**
+   * Removes the text of every document but these, given with their pieces.
+   * Text without `metadata.inFile` stays: it may be the only copy.
+   */
   keepOnly?(
+    namespace: string,
+    documents: ReadonlyMap<string, number>,
+  ): Promise<void>;
+  /** Removes the copy `recover` set aside, once these are all here again. */
+  settle?(
     namespace: string,
     documents: ReadonlyMap<string, number>,
   ): Promise<void>;

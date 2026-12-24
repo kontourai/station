@@ -485,6 +485,7 @@ const WORD = 'quokkalighthouse';
 /** A real Project with real files; only the embedding is computed here. */
 async function realKnowledge(earlier?: string) {
   const home = earlier ?? makeTempDir('station-source-path-');
+  vi.stubEnv('STATION_HOME', home);
   const storage = new FileStorageAdapter(home);
   if (!earlier)
     await storage.createProject({

@@ -389,14 +389,11 @@ interface ProjectRouteDeps {
     list(projectId: string): Promise<ProjectSchedule[]>;
   };
   /** Counts the documents Delete removes, and clears their search index. */
-  knowledge?: Pick<
-    KnowledgeService,
-    'countDocumentsInProject' | 'prepareIndexRemoval'
-  >;
+  knowledge?: Pick<KnowledgeService, 'countDocumentsInProject' | 'indexesOf'>;
   /** Removes what a Project left outside its folder, now or at the next start. */
   deletionCleanup?: Pick<
     ProjectDeletionCleanup,
-    'begin' | 'removed' | 'abandon' | 'finish'
+    'claim' | 'ready' | 'begin' | 'removed' | 'abandon' | 'finish'
   >;
   /** #5069: what Delete keeps, for its confirmation. */
   countProjectTasks?: (project: Pick<ProjectConfig, 'id' | 'slug'>) => number;
@@ -1849,27 +1846,39 @@ export function createProjectRoutes(
     }
   });
 
-  const finishDeletion = (projectId: string) =>
-    deps.deletionCleanup?.finish(projectId).catch((error: unknown) =>
+  /** `false`: something is left, and Station tries again by itself. */
+  const finishDeletion = async (projectId: string): Promise<boolean> => {
+    try {
+      return (await deps.deletionCleanup?.finish(projectId)) ?? true;
+    } catch (error) {
       logger.error('Finishing a Project deletion failed', {
         error: errorMessage(error),
-      }),
-    );
+      });
+      return false;
+    }
+  };
 
   // Stop work before removal. A failed revision check must leave schedules intact.
   app.delete('/:slug', async (c) => {
+    let release: (() => void) | undefined;
     try {
       const slug = param(c, 'slug');
       if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
         return c.json({ success: false, error: 'Project not found' }, 404);
+      const project = storageAdapter.getProject(slug);
+      // Two at once would each undo the other's hold and note.
+      release = deps.deletionCleanup?.claim(project.id);
+      if (deps.deletionCleanup && !release)
+        return c.json(
+          { success: false, error: 'This Project is being deleted already.' },
+          409,
+        );
       // Before the hold: a refused Delete leaves the Project as it was.
+      await deps.deletionCleanup?.ready();
       if (deps.projectChannels) {
         let channels: ProjectDeletionChannels | null = null;
         try {
-          channels = deps.projectChannels(
-            storageAdapter.getProject(slug),
-            c.req.raw,
-          );
+          channels = deps.projectChannels(project, c.req.raw);
         } catch (error) {
           logger.warn("A Project's channels can't be read", {
             error: errorMessage(error),
@@ -1896,13 +1905,14 @@ export function createProjectRoutes(
           409,
         );
       const schedules = await deps.projectSchedules?.list(projectId);
-      const removeIndex = deps.knowledge?.prepareIndexRemoval(slug);
+      const indexes = await deps.knowledge?.indexesOf(slug);
       await deps.deletionCleanup?.begin({
         id: projectId,
         slug,
         jobIds: (schedules ?? []).flatMap(
           (job) => job.unattendedPrincipal?.jobId ?? [],
         ),
+        ...(indexes ? { indexes } : {}),
       });
       try {
         // The Library folder moves aside and returns if the bound delete fails;
@@ -1938,13 +1948,8 @@ export function createProjectRoutes(
       );
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
-      await removeIndex?.().catch((error: unknown) =>
-        logger.error("Clearing a deleted Project's search index failed", {
-          error: errorMessage(error),
-        }),
-      );
       // Its schedules go here too. Until then they hold: their Project is missing.
-      await finishDeletion(projectId);
+      const cleaned = await finishDeletion(projectId);
       // The Project is gone either way; a shell that will not end is logged,
       // not reported as a failed delete.
       if (projectId && deps.endProjectTerminals)
@@ -1953,12 +1958,14 @@ export function createProjectRoutes(
             error: errorMessage(error),
           }),
         );
-      return c.json({ success: true }, 200);
+      return c.json({ success: true, data: { cleaned } }, 200);
     } catch (error: unknown) {
       return c.json(
         { success: false, error: projectMutationMessage(error) },
         projectMutationStatus(error),
       );
+    } finally {
+      release?.();
     }
   });
 

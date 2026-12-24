@@ -60,6 +60,12 @@ const DEFAULT_SCAN_NAMESPACE: KnowledgeNamespaceConfig = {
 
 // ── Service ────────────────────────────────────────────────────────
 
+/** One search index of a Project, with its documents and their pieces. */
+export interface ProjectIndex {
+  name: string;
+  documents: [id: string, pieces: number][];
+}
+
 export class KnowledgeService {
   constructor(
     private resolveVectorDb: () => IVectorDbProvider | null,
@@ -277,32 +283,71 @@ export class KnowledgeService {
     );
   }
 
-  /** The documents that go when their Project does. */
+  /**
+   * The documents that go when their Project does. A category kept in a
+   * repository or another folder stays there, except for the documents that
+   * have no file: their only text is in the search index, which goes.
+   */
   async countDocumentsInProject(projectSlug: string): Promise<number> {
     const project = join(resolve(this.dataDir), 'projects', projectSlug, sep);
     let count = 0;
     for (const { id } of this.listNamespaces(projectSlug)) {
-      // A category kept in a repository or another folder stays there.
-      if (resolve(this.resolveStorageDir(projectSlug, id)).startsWith(project))
-        count += (await this.listDocuments(projectSlug, id)).length;
+      const docs = await this.listDocuments(projectSlug, id);
+      const goes = resolve(this.resolveStorageDir(projectSlug, id)).startsWith(
+        project,
+      );
+      count += goes
+        ? docs.length
+        : docs.filter((doc) => !('storagePath' in doc)).length;
     }
     return count;
   }
 
   /**
-   * Clears a Project's search index, which holds its documents' words. The
-   * categories are read now: once the Project is deleted they are unknown.
+   * What the search index holds of a Project. Read before Delete: afterwards
+   * its categories and documents are unknown.
    */
-  prepareIndexRemoval(projectSlug: string): () => Promise<void> {
-    const namespaces = this.listNamespaces(projectSlug).map(({ id }) =>
-      knowledgeVectorNamespace(projectSlug, id),
-    );
-    return async () => {
-      const vectorDb = this.resolveVectorDb();
-      if (!vectorDb) return;
-      for (const namespace of namespaces)
-        await vectorDb.deleteNamespace(namespace);
-    };
+  async indexesOf(projectSlug: string): Promise<ProjectIndex[]> {
+    if (!this.resolveVectorDb()) return [];
+    const indexes: ProjectIndex[] = [];
+    for (const { id } of this.listNamespaces(projectSlug))
+      indexes.push({
+        name: knowledgeVectorNamespace(projectSlug, id),
+        // A folder that can't be read now: the index goes as a whole or, where
+        // others use it too, keeps what can't be told apart.
+        documents: await this.listDocuments(projectSlug, id).then(
+          (docs) => docs.map((doc) => [doc.id, doc.chunkCount]),
+          () => [],
+        ),
+      });
+    return indexes;
+  }
+
+  /**
+   * Clears a deleted Project's index, which holds its documents' words.
+   * `nameInUse`: a new Project has the same name, and so the same indexes.
+   */
+  async removeIndexes(
+    indexes: readonly ProjectIndex[],
+    nameInUse: boolean,
+  ): Promise<void> {
+    if (!indexes.length) return;
+    const vectorDb = this.resolveVectorDb();
+    if (!vectorDb) throw new Error('No search index is set up now');
+    for (const { name, documents } of indexes) {
+      if (!(await vectorDb.namespaceExists(name))) continue;
+      if (!nameInUse && !vectorDb.shared) {
+        await vectorDb.deleteNamespace(name);
+        continue;
+      }
+      await vectorDb.recover?.(name);
+      await vectorDb.deleteDocuments(
+        name,
+        documents.flatMap(([id, pieces]) =>
+          Array.from({ length: pieces }, (_, index) => `${id}:${index}`),
+        ),
+      );
+    }
   }
 
   async deleteDocument(

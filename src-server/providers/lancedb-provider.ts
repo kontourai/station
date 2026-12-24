@@ -8,7 +8,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { publishThroughOwnedFile } from '../services/orchestration/owned-staging-file.js';
 import { resolveHomeDir } from '../utils/paths.js';
 import type {
@@ -105,12 +105,15 @@ export class LanceDBProvider implements IVectorDbProvider {
   readonly id = 'lancedb-file';
   readonly displayName =
     'Pre-index File Vector Store (pre-K3 — use Knowledge stores + reindex instead)';
+  readonly shared: boolean;
   private dataDir: string;
 
   constructor({
     dataDir = join(resolveHomeDir(), 'vectordb'),
   }: { dataDir?: string } = {}) {
     this.dataDir = dataDir;
+    const inside = relative(resolve(resolveHomeDir()), resolve(dataDir));
+    this.shared = inside.startsWith('..') || isAbsolute(inside);
   }
 
   async createNamespace(namespace: string): Promise<void> {
@@ -162,9 +165,18 @@ export class LanceDBProvider implements IVectorDbProvider {
     documents: ReadonlyMap<string, number>,
   ): Promise<void> {
     const docs = loadDocs(this.dataDir, namespace);
-    const kept = docs.filter((d) => documents.has(String(d.metadata.docId)));
+    const kept = docs.filter(
+      ({ metadata }) =>
+        documents.has(String(metadata.docId)) || metadata.inFile !== true,
+    );
     if (kept.length < docs.length) saveDocs(this.dataDir, namespace, kept);
-    const here = piecesByDocument(kept);
+  }
+
+  async settle(
+    namespace: string,
+    documents: ReadonlyMap<string, number>,
+  ): Promise<void> {
+    const here = piecesByDocument(loadDocs(this.dataDir, namespace));
     if ([...documents].every(([id, count]) => (here.get(id) ?? 0) >= count))
       rmSync(`${vectorsFile(this.dataDir, namespace)}.damaged`, {
         force: true,

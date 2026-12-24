@@ -33,7 +33,7 @@ function setup() {
     /** The steps that didn't finish, by name. */
     async clean(note: { id: string; slug: string; at?: string }) {
       const open: string[] = [];
-      for (const step of steps().steps)
+      for (const step of steps())
         if ((await step.run(note)) === false) open.push(step.name);
       return open;
     },
@@ -87,17 +87,14 @@ test('every store loses the names, addresses and texts of the deleted Project, a
   const current = (all: string[]) =>
     all.filter((place) => !place.endsWith('.previous'));
   expect(current(of(birch, 'qxwombatkanne'))).toEqual(current(places));
-  // Once more is no harm, and the slow part finds a clean file.
+  // Once more is no harm.
   expect(await f.clean(pier)).toEqual([]);
-  for (const step of f.steps().atNextStart)
-    expect(await step.run(pier)).toBe(true);
 });
 
 test('makes no files where nothing was ever stored', async () => {
   const f = setup();
   const note = { id: randomUUID(), slug: 'xylopier' };
   await f.clean(note);
-  for (const step of f.steps().atNextStart) await step.run(note);
   expect(tracesInHome(f.home, [note.id, note.slug])).toEqual([]);
 });
 
@@ -164,7 +161,7 @@ test('uses the device shares that are kept in memory, so they are not written ba
       'operator',
     );
   share('id-pier');
-  const { steps } = projectStoreSteps({
+  const steps = projectStoreSteps({
     home: f.home,
     storage: new FileStorageAdapter(f.home),
     deviceShares: () => live,

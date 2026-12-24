@@ -36,7 +36,7 @@ export function projectStoreSteps({
   storage: IStorageAdapter;
   /** The one that keeps them in memory, while devices can be shared. */
   deviceShares: () => Pick<DeviceShareStore, 'forgetProject'> | undefined;
-}): { steps: DeletionStep[]; atNextStart: DeletionStep[] } {
+}): DeletionStep[] {
   /** Without a file nobody ever used it, and there is nothing to remove. */
   function withFeedback(
     use: (store: PullRequestFeedbackStore) => boolean,
@@ -56,71 +56,62 @@ export function projectStoreSteps({
     slug,
     at: at ?? new Date().toISOString(),
   });
-  return {
-    steps: [
-      {
-        name: 'folders on this computer',
-        run: ({ id }) => new ProjectBindingsStore(home).forgetProject(id),
-      },
-      {
-        name: 'S3 sources',
-        run: ({ id }) =>
-          new ProjectS3Sources(home, () => true).forgetProject(id),
-      },
-      {
-        name: 'shared devices',
-        run: ({ id }) =>
-          (deviceShares() ?? new DeviceShareStore(home)).forgetProject(id),
-      },
-      {
-        name: 'agent teams',
-        run: ({ id }) => new AgentStewardshipStore(home).forgetProject(id),
-      },
-      {
-        name: 'tools',
-        run: ({ id }) => new ToolLibraryService(home).forgetProject(id),
-      },
-      {
-        name: 'working configuration',
-        run: ({ id }) => forgetProjectWorkingConfiguration(home, id),
-      },
-      {
-        name: 'setup commands',
-        run: ({ id }) => forgetProjectSetups(home, id),
-      },
-      {
-        name: 'originals of imported documents',
-        run: ({ id }) => forgetProjectImports(home, id),
-      },
-      {
-        name: 'Factory runs',
-        run: ({ id }) => forgetProjectFactoryRuns(home, id),
-      },
-      {
-        name: 'last used models',
-        run: ({ id }) => forgetProjectChatDefaults(home, id),
-      },
-      {
-        name: 'proposed changes',
-        run: (project) =>
-          new ProposedChangeService(home).forgetProject(dated(project)),
-      },
-      {
-        name: 'creation request',
-        run: ({ id }) =>
-          new ProjectCreationService(home, storage).forgetProject(id),
-      },
-      {
-        name: 'pull request reviews',
-        run: (project) =>
-          withFeedback((store) => store.forgetProject(dated(project))),
-      },
-    ],
-    atNextStart: [
-      {
-        name: 'pull request reviews',
-        run: () => withFeedback((store) => store.eraseLeftovers()),
-      },
-    ],
-  };
+  return [
+    {
+      name: 'folders on this computer',
+      run: ({ id }) => new ProjectBindingsStore(home).forgetProject(id),
+    },
+    {
+      name: 'S3 sources',
+      run: ({ id }) => new ProjectS3Sources(home, () => true).forgetProject(id),
+    },
+    {
+      name: 'shared devices',
+      run: ({ id }) =>
+        (deviceShares() ?? new DeviceShareStore(home)).forgetProject(id),
+    },
+    {
+      name: 'agent teams',
+      run: ({ id }) => new AgentStewardshipStore(home).forgetProject(id),
+    },
+    {
+      name: 'tools',
+      run: ({ id }) => new ToolLibraryService(home).forgetProject(id),
+    },
+    {
+      name: 'working configuration',
+      run: ({ id }) => forgetProjectWorkingConfiguration(home, id),
+    },
+    {
+      name: 'setup commands',
+      run: ({ id }) => forgetProjectSetups(home, id),
+    },
+    {
+      name: 'originals of imported documents',
+      run: ({ id }) => forgetProjectImports(home, id),
+    },
+    {
+      name: 'Factory runs',
+      run: ({ id }) => forgetProjectFactoryRuns(home, id),
+    },
+    {
+      name: 'last used models',
+      run: ({ id }) => forgetProjectChatDefaults(home, id),
+    },
+    {
+      name: 'proposed changes',
+      run: (project) =>
+        new ProposedChangeService(home).forgetProject(dated(project)),
+    },
+    {
+      name: 'creation request',
+      run: ({ id }) =>
+        new ProjectCreationService(home, storage).forgetProject(id),
+    },
+    {
+      name: 'pull request reviews',
+      run: (project) =>
+        withFeedback((store) => store.forgetProject(dated(project))),
+    },
+  ];
 }

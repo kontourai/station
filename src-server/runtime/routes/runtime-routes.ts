@@ -12904,6 +12904,7 @@ export function configureRuntimeRoutes(
     scheduler: () => projectScheduler,
     membership: context.projectMembership,
     storage: context.storageAdapter,
+    knowledge: context.knowledgeService,
     stationName: (stationId) => peerCredentialStore.get(stationId)?.label,
     deviceName: (deviceId) =>
       context.environmentSecurityService.devicePairing
@@ -17119,7 +17120,7 @@ export function configureRuntimeRoutes(
   });
   roomMentionNotifications = notificationService;
   // A deletion that Station didn't finish before it stopped.
-  void projectDeletion.cleanup.finish().catch((error: unknown) =>
+  void projectDeletion.cleanup.finishAll().catch((error: unknown) =>
     context.logger.warn('Finishing earlier Project deletions failed', {
       error,
     }),

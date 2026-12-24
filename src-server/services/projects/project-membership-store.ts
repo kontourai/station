@@ -17,8 +17,8 @@ import {
 } from '@kontourai/station-contracts/project-membership';
 import { z } from 'zod/v3';
 import {
-  eraseLeftovers,
   eraseRows,
+  overwriteDeletedText,
   tableExists,
 } from '../../utils/erase-rows.js';
 import { isDeploymentAccountPrincipalId } from '../identity/deployment-authentication-service.js';
@@ -81,6 +81,8 @@ export class ProjectMembershipStore {
   ) {
     if (!stationId.trim()) throw new ProjectMembershipRefusal('unavailable');
     db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
+    // Edited and deleted text is overwritten, so that deleting is final.
+    overwriteDeletedText(db);
     this.transaction(() => {
       const tables = db
         .prepare(
@@ -154,8 +156,8 @@ export class ProjectMembershipStore {
    * is free again: a new Project of that name has another id, so nobody who was
    * let into the old one is let into it.
    */
-  deleteProject(localProjectId: string): void {
-    eraseRows(this.db, () => {
+  deleteProject(localProjectId: string): boolean {
+    return eraseRows(this.db, () => {
       const now = new Date(this.now()).toISOString();
       this.db
         .prepare('DELETE FROM ended_project_invitations WHERE expires_at<=?')
@@ -188,10 +190,6 @@ export class ProjectMembershipStore {
         .prepare('DELETE FROM shared_projects WHERE local_id=?')
         .run(localProjectId);
     });
-  }
-  /** See `eraseLeftovers`: it blocks, so not while somebody waits. */
-  eraseLeftovers(): boolean {
-    return eraseLeftovers(this.db);
   }
 
   /** Caller must hold current Project revision and independently verified operator bootstrap authority. */
