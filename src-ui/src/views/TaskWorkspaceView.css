@@ -1405,9 +1405,25 @@
   margin-block-start: auto;
 }
 .task-room-messages:has(.task-room-welcome) ~ .task-room-composer {
+  position: relative;
   width: min(100%, 48rem);
   margin-inline: auto;
   margin-block-end: auto;
+}
+/* The box stands in the middle here, so a notice in the flow would push it
+   down. It lies over the empty space above instead. */
+.task-room-messages:has(.task-room-welcome)
+  ~ .task-room-composer
+  .task-room-send-notices {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+}
+/* On a phone that space ends in the welcome's hint. It gives way, in place. */
+.task-room-messages:has(~ .task-room-composer--compact .task-room-send-notice)
+  .task-room-welcome
+  .empty__description {
+  visibility: hidden;
 }
 .task-room-messages:has(.task-room-welcome)
   ~ .task-room-composer

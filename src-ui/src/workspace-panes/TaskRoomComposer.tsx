@@ -1298,36 +1298,38 @@ export function TaskRoomComposer({
           Check saved request status
         </Button>
       )}
-      {inDoubt && (noAnswerYet || stillStarting || !sending) && (
-        <div className="task-room-send-notice">
-          <p role="status">
-            {doubt({
-              asked: !!unconfirmed,
-              trying: sending,
-              waiting: writing.waiting > 0,
-              starting: stillStarting,
-            })}
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={connectionChanged}
-            onClick={() => setShowDiscardRecovery(true)}
-          >
-            Discard
-          </Button>
-        </div>
-      )}
-      {(notSent || checkingSaved || notice) && (
-        <div className="task-room-send-notice">
-          <p role="status">
-            {notSent && <AgentRequestNotSent refusal={notSent} />}
-            {checkingSaved && 'Checking whether your request was sent…'}
-            {(notSent || checkingSaved) && notice && ' '}
-            {notice}
-          </p>
-        </div>
-      )}
+      <div className="task-room-send-notices">
+        {inDoubt && (noAnswerYet || stillStarting || !sending) && (
+          <div className="task-room-send-notice">
+            <p role="status">
+              {doubt({
+                asked: !!unconfirmed,
+                trying: sending,
+                waiting: writing.waiting > 0,
+                starting: stillStarting,
+              })}
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={connectionChanged}
+              onClick={() => setShowDiscardRecovery(true)}
+            >
+              Discard
+            </Button>
+          </div>
+        )}
+        {(notSent || checkingSaved || notice) && (
+          <div className="task-room-send-notice">
+            <p role="status">
+              {notSent && <AgentRequestNotSent refusal={notSent} />}
+              {checkingSaved && 'Checking whether your request was sent…'}
+              {(notSent || checkingSaved) && notice && ' '}
+              {notice}
+            </p>
+          </div>
+        )}
+      </div>
       <RoomComposer
         id={`${id}-message`}
         label="Message the Task"
