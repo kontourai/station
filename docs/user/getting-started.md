@@ -561,7 +561,7 @@ are verified with Station's updater signing key.
 ## Before You Install
 
 The installer needs `curl` and `tar` on macOS and Linux, and nothing beyond
-Windows itself on Windows. Station brings its own Node.js. You need no GitHub
+Windows itself on Windows. Station brings its own Node.js 24.x. You need no GitHub
 account, no developer tools and no build.
 
 Station runs on macOS and Linux (x64 and arm64) and on Windows (x64). On Linux

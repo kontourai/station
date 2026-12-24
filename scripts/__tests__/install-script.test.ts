@@ -377,7 +377,7 @@ describe('one-line Station installer', {
           STATION_INSTALL_PUBLIC_MANIFEST_URL: '',
           STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL: '',
           STATION_INSTALL_ALLOW_INSECURE_TEST_URLS: '',
-          ...env,
+          ...(env as Record<string, string> | undefined),
         },
       );
       expect(result.status).toBe(1);
