@@ -20,10 +20,10 @@ import {
   looksLikeWorkspacePath,
   normalizeWorkingDirectory,
 } from '../../components/modals/project-form-utils';
-import { NameTaken } from '../../components/NameTaken';
 import { PageRow } from '../../components/PageRow';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { ErrorState } from '../../components/state';
+import { NameTaken } from '../../components/state/NameTaken';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';

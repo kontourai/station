@@ -1,5 +1,5 @@
-import { Button } from './Button';
-import { StatusChip } from './StatusChip';
+import { Button } from '../Button';
+import { StatusChip } from '../StatusChip';
 import './NameTaken.css';
 
 /** Beside a name field: the name is taken, and one that is free. */

@@ -2,9 +2,9 @@ import type { ProjectIconCandidate } from '@kontourai/station-contracts/project'
 import { type ReactNode, type RefObject, useId } from 'react';
 import type { ProjectNameConflict } from '../../hooks/useNewProjectSubmit';
 import { ProjectIcon } from '../icons/ProjectIcon';
-import { NameTaken } from '../NameTaken';
 import { PathAutocomplete } from '../PathAutocomplete';
 import { ProjectIconPicker } from '../project-icon/ProjectIconPicker';
+import { NameTaken } from '../state/NameTaken';
 
 export { EnvironmentPicker as NewProjectEnvironmentPicker } from '../EnvironmentPicker';
 

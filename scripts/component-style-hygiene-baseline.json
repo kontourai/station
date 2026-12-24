@@ -1286,8 +1286,7 @@
       "literal-alert:p": 1
     },
     "src-ui/src/components/modals/NewProjectFormFields.tsx": {
-      "literal-alert:p": 1,
-      "literal-alert:span": 1
+      "literal-alert:p": 1
     },
     "src-ui/src/components/modals/NewProjectModal.css": {
       "legacy-token:--text-primary": 1,
@@ -1581,6 +1580,9 @@
     "src-ui/src/components/skill-experiences/SkillExperiencePicker.tsx": {
       "alert-with-action:p": 1,
       "literal-alert:p": 3
+    },
+    "src-ui/src/components/state/NameTaken.tsx": {
+      "literal-alert:span": 1
     },
     "src-ui/src/components/status/StatusGlyph.css": {
       "legacy-token:--font-mono": 1,
