@@ -1,0 +1,7 @@
+{
+  "revision": "c5bb84e9b8d6841f6683ddc472c3930bb2b730ba",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Project Library section: checked the read and listing sentences against assertBound (Linux: handle stat then stillNamed with the directory barrier and /proc/self/fd readlink; APFS/NTFS: lookup with same inode, one link, unchanged ctime; Windows SETTLE_MS 32), confirmListed (boundStats through O_PATH descriptors on Linux), and nameBinding (darwinVolumeBinding apfs only, windowsVolumeBinding 10 ms alignment) refusing with ProjectLibraryUnavailableError.","inputs":["docs/architecture/modules/work-and-projects.md"]}
+  ]
+}

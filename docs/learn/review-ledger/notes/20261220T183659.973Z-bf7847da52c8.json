@@ -1,0 +1,7 @@
+{
+  "revision": "1b6a347be6091141108cdd7d17116cc7ba19e8a8",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated bundle changes only the Project Library architecture topic text (added the held-walk paragraph from work-and-projects.md); the manual's tool list, topic catalog and access claims are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}
