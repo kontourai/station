@@ -659,12 +659,7 @@ syncBuiltinESMExports();
           ]),
         )
         .digest('hex');
-      const artifact = join(
-        live.home,
-        'task-recordings',
-        key,
-        'clip-render',
-      );
+      const artifact = join(live.home, 'task-recordings', key, 'clip-render');
       mkdirSync(artifact, { recursive: true, mode: 0o700 });
       const recording = readFileSync('docs/learn/media/inspect-request.webm');
       writeFileSync(join(artifact, 'recording.webm'), recording, {

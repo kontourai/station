@@ -213,7 +213,9 @@ it.each([
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete Project' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Delete Project' }),
+  );
   await waitFor(() => expect(onDeleted).toHaveBeenCalled());
   expect(show).toHaveBeenCalledTimes(notices);
   show.mockRestore();
