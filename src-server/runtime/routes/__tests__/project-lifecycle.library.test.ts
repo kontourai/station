@@ -55,10 +55,12 @@ test('Delete counts Tasks by slug and ID, keeps them and removes only the select
   expect(await preview.json()).toMatchObject({
     data: { removes: { libraryFiles: 1 }, keeps: { tasks: 2 } },
   });
-  const collision = await f.projects.createProject({
-    name: 'Different Project',
-    slug: f.project.id,
-  });
+  // A Task names that ID, so only bringing a Project back may take it.
+  const collision = await f.projects.createProject(
+    { name: 'Different Project', slug: f.project.id },
+    undefined,
+    'take-back',
+  );
   const unrelated = await f.operatorRequest(
     `/api/projects/${collision.slug}/deletion-preview`,
   );

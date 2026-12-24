@@ -122,7 +122,15 @@ test('prepare, transfer setup, attach and review an exact folder before offering
                   data: { takenSlug: 'local', suggestedSlug: 'local-2' },
                 },
               })
-            : success({ ...view, outcome: 'created' });
+            : // As Station does, it answers with the name it was asked for.
+              success({
+                ...view,
+                association: {
+                  ...view.association,
+                  localProjectSlug: 'local-2',
+                },
+                outcome: 'created',
+              });
         if (url.pathname === '/api/fs/browse')
           return success({ path: '/receiver/repo', entries: [] });
         return route.abort();

@@ -169,11 +169,12 @@ test('a later attempt leaves the sign-ins and the Discord access of a new Projec
   expect((await json(response)).data).toEqual({ cleaned: false });
   expect(signIns(f.home).bucketIds()).toEqual([]);
 
-  await f.projects.createProject({
-    name: slug,
-    slug,
-    workingDirectory: f.checkout,
-  });
+  // An unfinished Delete keeps the name in use, except for bringing it back.
+  await f.projects.createProject(
+    { name: slug, slug, workingDirectory: f.checkout },
+    undefined,
+    'take-back',
+  );
   await signIns(f.home).upsert(
     bucket(slug),
     TOOL_SERVER_OAUTH_CREDENTIAL_KEYS[0]!,

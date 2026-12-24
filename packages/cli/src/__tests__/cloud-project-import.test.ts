@@ -186,12 +186,17 @@ test('says that a deleted Project still uses the short name, and which one is fr
       { status: 409 },
     ),
   );
-  const refused = await runCloudCommand(f.args).catch((error) => error);
-  expect(refused.message).toContain(
+  let refused = '';
+  try {
+    await runCloudCommand(f.args);
+  } catch (error) {
+    refused = String(error);
+  }
+  expect(refused).toContain(
     "No Project was made: the target already uses 'acme'",
   );
-  expect(refused.message).toContain("'acme-2' is free");
-  expect(refused.message).not.toContain('sensitive');
+  expect(refused).toContain("'acme-2' is free");
+  expect(refused).not.toContain('sensitive');
   expect(
     readFileSync(join(f.destination, 'workspace', 'file.txt'), 'utf8'),
   ).toBe('working\n');

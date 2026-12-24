@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
@@ -219,6 +220,45 @@ test('a Project that is there is still named as before', async () => {
   expect((await json(again)).error).toBe(
     "A project called 'Pier' already exists.",
   );
+});
+
+test('a shared Project is attached under the suggested name when its own is in use', async () => {
+  const f = await projectAuthorityFixture();
+  file(f, 'workspaces/pier/notes.md', 'Of a deleted one');
+  const repo = 'git.example/acme/pier';
+  execFileSync('git', ['remote', 'add', 'origin', `https://${repo}.git`], {
+    cwd: f.checkout,
+  });
+  const attach = (name: string, slug: string) =>
+    f.operatorRequest('/api/projects/attach', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        slug,
+        workingDirectory: f.checkout,
+        identity: {
+          schemaVersion: 1,
+          id: 'prj_shared',
+          repos: [{ kind: 'git', id: repo, canonicalRemote: repo }],
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      }),
+    });
+  const refused = await attach('Pier', 'pier');
+  expect(refused.status).toBe(409);
+  const { data } = await json(refused);
+  expect(data).toEqual({ takenSlug: 'pier', suggestedSlug: 'pier-2' });
+
+  const attached = await attach('Pier 2', data.suggestedSlug);
+  expect(attached.status, await attached.clone().text()).toBe(201);
+  // The page refuses an answer about another Project than the one it asked for.
+  expect((await json(attached)).data).toMatchObject({
+    outcome: 'created',
+    identity: { id: 'prj_shared' },
+    association: { localProjectSlug: 'pier-2' },
+  });
 });
 
 test('two people make “Pier” at the same moment', async () => {

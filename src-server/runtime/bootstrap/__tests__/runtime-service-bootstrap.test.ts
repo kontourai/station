@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_GRANT_PAIRING_SCOPE } from '@kontourai/station-contracts';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
 import { afterAll, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { registerEngineConnection } from '../../../domain/agent-registry.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { providerAdapterLaunchabilitySource } from '../../../providers/registries/registry.js';
@@ -21,6 +22,7 @@ import { createRuntimeServiceBundle } from '../runtime-service-bootstrap.js';
 // platform's own answer -- `/tmp` does not exist on Windows at all -- and the
 // roots are removed below.
 const createdTempRoots: string[] = [];
+const makeTempDir = trackTempDirs();
 
 afterAll(() => {
   for (const root of createdTempRoots) {
@@ -414,8 +416,7 @@ describe('createRuntimeServiceBundle', () => {
   });
 
   test('gives the Project service what it needs to know which short names are used', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'station-runtime-bootstrap-'));
-    createdTempRoots.push(home);
+    const home = makeTempDir('station-runtime-bootstrap-');
     const nothing = () => ({});
     const { projectService } = createRuntimeServiceBundle(
       {
