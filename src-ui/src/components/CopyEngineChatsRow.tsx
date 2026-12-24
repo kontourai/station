@@ -26,7 +26,7 @@ export function CopyEngineChatsRow({
         <span id={`${id}-description`}>
           {creating
             ? 'Station copies the full text of the chats you have in this folder with Claude Code, Codex and other tools.'
-            : 'Station copies the full text of the chats you have in this folder with Claude Code, Codex and other tools. If you turn this off, chats already copied stay.'}
+            : 'Station copies the full text of the chats you have in this folder with Claude Code, Codex and other tools. If you turn this off, chats copied before stay in Station.'}
         </span>
       }
       control={

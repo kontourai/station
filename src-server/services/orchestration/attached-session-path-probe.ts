@@ -57,10 +57,11 @@ import { fileURLToPath } from 'node:url';
 import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
 import {
-  createPollRepositoryLookup,
-  locateRepository,
+  createPollRepositories,
+  type PollRepositories,
+  type RepositoryAnswer,
   type RepositoryLocation,
-  type RepositoryLookup,
+  readRepository,
 } from './attached-session-repository.js';
 
 const logger = createLogger({ name: 'attached-session-path-probe' });
@@ -101,17 +102,17 @@ interface ProbeRequest {
 
 type ProbeAnswer =
   | { ready: true }
-  | { id: number; value: string | RepositoryLocation | null };
+  | { id: number; value: string | RepositoryAnswer | null };
 
 /** The reads the child performs, injectable so a test child can make one hang. */
 export interface AttachedPathReads {
   canonical(path: string): string | null;
-  repository(path: string): Promise<RepositoryLocation | null>;
+  repository(path: string): Promise<RepositoryAnswer | null>;
 }
 
 export const realAttachedPathReads: AttachedPathReads = {
   canonical: (path) => realpathSync.native(path),
-  repository: async (path) => (await locateRepository(path)) ?? null,
+  repository: readRepository,
 };
 
 /**
@@ -153,7 +154,7 @@ export function serveAttachedPathReads(reads: AttachedPathReads): void {
 async function answer(
   reads: AttachedPathReads,
   request: ProbeRequest,
-): Promise<string | RepositoryLocation | null> {
+): Promise<string | RepositoryAnswer | null> {
   try {
     return request.op === 'canonical'
       ? reads.canonical(request.path)
@@ -190,8 +191,15 @@ export interface AttachedPollPaths {
    * filesystem.
    */
   canonical(path: string): string | undefined;
-  /** The repository a folder belongs to, read in the child; once per folder per poll. */
-  repository: RepositoryLookup;
+  /**
+   * Whether the helper answered about a prepared folder, be it "missing". At
+   * the stuck-helper limit {@link canonical} falls back to the path as
+   * written without asking anyone, which is good enough to list a chat and
+   * not to decide that one may be read.
+   */
+  answered(path: string): boolean;
+  /** The repositories folders belong to, read in the child; once per folder per poll. */
+  repositories: PollRepositories;
 }
 
 export interface AttachedPathProbeOptions {
@@ -211,7 +219,14 @@ export interface AttachedPathProbeOptions {
 
 /** A request the helper did not answer: hung, backed off, or not asked. */
 const UNREAD = Symbol('unread');
-type Answer = string | RepositoryLocation | null | typeof UNREAD;
+/** No helper may be started: read as a missing folder is, without an answer. */
+const NOT_ASKED = Symbol('not asked');
+type Answer =
+  | string
+  | RepositoryAnswer
+  | null
+  | typeof UNREAD
+  | typeof NOT_ASKED;
 
 interface PendingRequest {
   path: string;
@@ -272,8 +287,14 @@ export class AttachedPathProbe {
 
   /** The repository a folder belongs to; `undefined` when in none, hung, or could not be asked. */
   async repository(path: string): Promise<RepositoryLocation | undefined> {
+    return (await this.repositoryAnswer(path)).location;
+  }
+
+  private async repositoryAnswer(path: string): Promise<RepositoryAnswer> {
     const value = await this.request('repository', path);
-    return value !== null && typeof value === 'object' ? value : undefined;
+    return value !== null && typeof value === 'object'
+      ? value
+      : { certain: false };
   }
 
   /**
@@ -283,6 +304,7 @@ export class AttachedPathProbe {
   forPoll(): AttachedPollPaths {
     // `undefined`: the folder could not be read this poll.
     const canonical = new Map<string, string | undefined>();
+    const answered = new Set<string>();
     return {
       prepare: async (paths) => {
         const wanted = new Set<string>();
@@ -293,6 +315,7 @@ export class AttachedPathProbe {
           [...wanted].map(async (path) => {
             const absolute = lexicalPath(path);
             const answer = await this.request('canonical', absolute);
+            if (answer !== UNREAD && answer !== NOT_ASKED) answered.add(path);
             canonical.set(
               path,
               answer === UNREAD
@@ -308,7 +331,10 @@ export class AttachedPathProbe {
         if (!path) return undefined;
         return canonical.has(path) ? canonical.get(path) : lexicalPath(path);
       },
-      repository: createPollRepositoryLookup((path) => this.repository(path)),
+      answered: (path) => answered.has(path),
+      repositories: createPollRepositories((path) =>
+        this.repositoryAnswer(path),
+      ),
     };
   }
 
@@ -338,7 +364,7 @@ export class AttachedPathProbe {
       // unread; any other folder reads as a missing folder does, by its path
       // as written and with no repository, never by its real path.
       this.noteStuckLimit();
-      return this.underStuckFolder(path) ? UNREAD : null;
+      return this.underStuckFolder(path) ? UNREAD : NOT_ASKED;
     }
     const child = this.ensureChild();
     if (!child || !(await child.ready) || this.child !== child) return UNREAD;
@@ -452,7 +478,7 @@ export class AttachedPathProbe {
   private settle(
     child: RunningChild,
     id: number,
-    value: string | RepositoryLocation | null,
+    value: string | RepositoryAnswer | null,
   ): void {
     const pending = child.pending.get(id);
     if (!pending) return;

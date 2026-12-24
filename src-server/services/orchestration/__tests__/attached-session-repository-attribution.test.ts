@@ -5,7 +5,13 @@
  * real `git init` / `git worktree add` on disk; nothing about git is mocked.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import {
   PAIRING_SCOPE_ORCHESTRATION_READ,
@@ -771,6 +777,52 @@ describe('a session no project claims is followed under No project (#3386)', () 
       expect(on.read).toHaveBeenCalled();
     });
 
+    test.each([
+      [
+        'the Project is turned off',
+        (project: AttachedProjectRoot): AttachedProjectRoot[] => [
+          { ...project, copyEngineChats: false },
+        ],
+      ],
+      [
+        'a Project that says no is created inside it',
+        (project: AttachedProjectRoot): AttachedProjectRoot[] => [
+          project,
+          keepsOut('inner', join(project.workingDirectory!, 'inner')),
+        ],
+      ],
+    ])(
+      'when %s during a long copy, the rest is not read',
+      async (_name, change) => {
+        const inner = join(session.cwd, 'inner');
+        mkdirSync(inner);
+        let projects = [copies('scratch', session.cwd)];
+        const chats = ['one', 'two', 'three'].map((name) => ({
+          ...session,
+          cwd: inner,
+          sessionId: name,
+          threadId: `external:claude:${name}`,
+        }));
+        const from = source();
+        vi.mocked(from.discover).mockResolvedValue({
+          outcome: 'ok',
+          sessions: chats,
+        } as never);
+        vi.mocked(from.read).mockImplementation(async () => {
+          // Saved while the first chat is being read.
+          projects = change(projects[0]!);
+          await new Promise((resolve) => setTimeout(resolve, 1_100));
+          return { outcome: 'ok', events: [], cursor: 1 } as never;
+        });
+        const service = follow(() => projects, from);
+        await service.pollNow();
+        await service.pollNow();
+        expect(
+          vi.mocked(from.read).mock.calls.map(([chat]) => chat.threadId),
+        ).toEqual(['external:claude:one']);
+      },
+    );
+
     test('it holds after a worktree the log names was removed', async () => {
       const main = repository(join(dir, 'station'));
       const lane = worktree(main, join(dir, 'lanes', 'one'), 'one');
@@ -784,25 +836,76 @@ describe('a session no project claims is followed under No project (#3386)', () 
       expect(off.read).not.toHaveBeenCalled();
     });
 
+    /** A repository whose Project keeps chats out, away from the chat. */
+    const quietRepository = () =>
+      keepsOut('quiet', repository(join(dir, 'quiet')));
+
     test.each([
-      ['the Project folder', (cwd: string) => cwd],
-      ["the chat's folder", (cwd: string) => join(cwd, 'src')],
-    ])('it holds while %s cannot be read', async (_name, unreadable) => {
-      const root = session.cwd;
-      const inside = join(root, 'src');
-      mkdirSync(inside);
-      session = { ...session, cwd: inside };
-      const hung = unreadable(root);
-      const pathProbe = {
-        forPoll: () => ({
-          prepare: async () => {},
-          canonical: (path: string) => (path === hung ? undefined : path),
-          repository: async () => undefined,
-        }),
-      } as never;
-      expect(await copied([keepsOut('quiet', root)], { pathProbe })).toBe(
-        false,
-      );
+      [
+        'a .git file that leads nowhere',
+        (cwd: string) =>
+          writeFileSync(join(cwd, '.git'), 'gitdir: /does/not/exist\n'),
+        (cwd: string) => rmSync(join(cwd, '.git')),
+      ],
+      [
+        'a .git folder that is no repository',
+        (cwd: string) => mkdirSync(join(cwd, '.git')),
+        (cwd: string) => rmSync(join(cwd, '.git'), { recursive: true }),
+      ],
+      [
+        'such a .git in a folder above it',
+        (cwd: string) =>
+          writeFileSync(join(cwd, '..', '.git'), 'gitdir: /does/not/exist\n'),
+        (cwd: string) => rmSync(join(cwd, '..', '.git')),
+      ],
+      [
+        'no folder any more',
+        (cwd: string) => rmSync(cwd, { recursive: true }),
+        (cwd: string) => mkdirSync(cwd),
+      ],
+    ])(
+      'a chat with %s is not known to be outside, and waits until it is',
+      async (_name, spoil, settle) => {
+        const cwd = join(dir, 'elsewhere', 'work');
+        mkdirSync(cwd, { recursive: true });
+        session = { ...session, cwd };
+        const quiet = quietRepository();
+        spoil(cwd);
+        expect(await copied([quiet])).toBe(false);
+        settle(cwd);
+        expect(await copied([quiet])).toBe(true);
+        expect(summarize().projectSlug).toBeUndefined();
+      },
+    );
+
+    test('a chat in another repository is outside only while the repository of the Project that says no is known', async () => {
+      session = { ...session, cwd: repository(join(dir, 'other')) };
+      const folder = join(dir, 'quiet');
+      mkdirSync(folder);
+      writeFileSync(join(folder, '.git'), 'gitdir: /does/not/exist\n');
+      expect(await copied([keepsOut('quiet', folder)])).toBe(false);
+      rmSync(join(folder, '.git'));
+      expect(await copied([keepsOut('quiet', folder)])).toBe(true);
+    });
+
+    test('without any Project that says no, all of this is followed as before', async () => {
+      const cwd = join(dir, 'gone');
+      session = { ...session, cwd };
+      expect(await copied([copies('open', join(dir, 'open'))])).toBe(true);
+    });
+
+    test('a chat the log already files under a Project that copies goes on when its folder is gone', async () => {
+      const main = repository(join(dir, 'open'));
+      const lane = worktree(main, join(dir, 'lanes', 'two'), 'two');
+      session = { ...session, cwd: lane };
+      const projects = [copies('open', main), quietRepository()];
+      await follow(() => projects).pollNow();
+      expect(summarize().projectSlug).toBe('open');
+      git(main, 'worktree', 'remove', '--force', lane);
+      const later = source();
+      await follow(() => projects, later).pollNow();
+      expect(later.read).toHaveBeenCalled();
+      expect(summarize().projectSlug).toBe('open');
     });
 
     test('the choice survives the resolver that finds the real folder', async () => {

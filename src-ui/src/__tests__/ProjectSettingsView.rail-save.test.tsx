@@ -628,7 +628,9 @@ test("Chat defaults shows whether other tools' chats are copied, and a no is sav
   // A Project from before the switch copies them, and says so.
   expect(copyChats.getAttribute('aria-checked')).toBe('true');
   expect(
-    screen.getByText(/If you turn this off, chats already copied stay\./),
+    screen.getByText(
+      /If you turn this off, chats copied before stay in Station\./,
+    ),
   ).toBeTruthy();
   fireEvent.click(copyChats);
   expect(screen.getByText('Unsaved changes')).toBeTruthy();
