@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import {
   type Browser,
   chromium,
+  expect as expectVisible,
   type Page,
   type Route,
 } from '@playwright/test';
@@ -21,7 +22,11 @@ import {
   createDocumentTracker,
   observeGalleryRequests,
 } from '../../tests/helpers/gallery-document-tracker';
-import { leaveForEmptyPage } from '../../tests/helpers/gallery-leave-page';
+import {
+  createScreenCleanup,
+  leaveForEmptyPage,
+  runCleanups,
+} from '../../tests/helpers/gallery-leave-page';
 import {
   captureScreens,
   failedScreenFields,
@@ -267,13 +272,14 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
     options: {
       /** Keeps the screen's page through its cleanup, to observe that page. */
       stayOnPage?: boolean;
-      cleanedUp?: (page: Page) => Promise<void>;
+      cleanedUp?: (page: Page, screen: string) => Promise<void>;
     } = {},
   ) {
     const context = await browser.newContext({
       viewport: { width: 800, height: 600 },
     });
     const page = await context.newPage();
+    const cleanUp = await createScreenCleanup(page, origin);
     const documents = createDocumentTracker();
     const failedRequests = createFailedRequestLog(origin, documents);
     const stopObserving = observeGalleryRequests(page, {
@@ -321,7 +327,9 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
               await page.evaluate(
                 "window.dispatchEvent(new Event('gallery-leave'))",
               );
-              await options.cleanedUp?.(page);
+              await cleanUp(screen.name, async () => {
+                await options.cleanedUp?.(page, screen.name);
+              });
             },
             now: () => performance.now(),
             wait: (ms) => page.waitForTimeout(ms),
@@ -489,6 +497,95 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
     ]);
     expect(results.get('dialog')?.final.ok).toBe(true);
     expect(results.get('next')?.final.ok).toBe(true);
+  });
+
+  it('refuses a cleanup step that needs the app at once, names the screen, and goes on to the next', async () => {
+    const steps: [string, (page: Page) => Promise<unknown>, string][] = [
+      [
+        'click',
+        (page) => page.getByRole('button', { name: 'Expand' }).click(),
+        'locator.click()',
+      ],
+      [
+        'wait',
+        (page) => expectVisible(page.locator('nav')).toBeVisible(),
+        'locator.expect()',
+      ],
+      ['key', (page) => page.keyboard.press('Escape'), 'keyboard.press()'],
+      ['page', (page) => page.waitForSelector('nav'), 'page.waitForSelector()'],
+      // Catching the refusal does not hide it.
+      [
+        'caught',
+        (page) => page.goto('about:blank').catch(() => undefined),
+        'page.goto()',
+      ],
+    ];
+    const started = performance.now();
+    const { results } = await capture(
+      [
+        ...steps.map(([name]) => ({ name, mode: 'lazy' as const })),
+        { name: 'next', mode: 'lazy' as const },
+      ],
+      undefined,
+      {
+        cleanedUp: async (page, screen) => {
+          // Stored values, routes and requests still work.
+          await page.evaluate("localStorage.setItem('restored', '1')");
+          await page.unroute('**/nothing');
+          await steps.find(([name]) => name === screen)?.[1](page);
+        },
+      },
+    );
+    for (const [name, , used] of steps)
+      expect(results.get(name)?.errorLines, name).toEqual([
+        `cleanup failed: The cleanup of Gallery screen "${name}" used ${used} after its page was left. The app is gone by then: put back stored values, routes or server data instead.`,
+      ]);
+    // The refusal ends with the cleanup: the next screen opens and is waited for.
+    expect(results.get('next')?.final.ok).toBe(true);
+    // Not one step waited out its timeout.
+    expect(performance.now() - started).toBeLessThan(15_000);
+  });
+
+  it('runs every cleanup step and puts stored values back when one fails', async () => {
+    const seen: unknown[] = [];
+    const ran: string[] = [];
+    const { results } = await capture(
+      [
+        { name: 'broken first', mode: 'lazy' },
+        { name: 'before', mode: 'lazy' },
+        { name: 'broken', mode: 'lazy' },
+        { name: 'after', mode: 'lazy' },
+      ],
+      async (page, screen) => {
+        seen.push([screen, await page.evaluate("localStorage.getItem('map')")]);
+        if (screen.startsWith('broken'))
+          await page.evaluate("localStorage.setItem('map', 'collapsed')");
+      },
+      {
+        cleanedUp: async (page, screen) => {
+          if (screen === 'before')
+            await page.evaluate("localStorage.setItem('map', 'open')");
+          if (!screen.startsWith('broken')) return;
+          await runCleanups([
+            () => page.getByRole('button', { name: 'Expand' }).click(),
+            async () => {
+              ran.push(screen);
+            },
+          ]);
+        },
+      },
+    );
+    expect(results.get('broken')?.errorLines[0]).toContain(
+      'The cleanup of Gallery screen "broken" used locator.click()',
+    );
+    expect(ran).toEqual(['broken first', 'broken']);
+    expect(seen).toEqual([
+      ['broken first', null],
+      ['before', null],
+      ['broken', 'open'],
+      ['after', 'open'],
+    ]);
+    expect(results.get('after')?.final.ok).toBe(true);
   });
 
   it("does not count the outgoing page's history change as the next document", async () => {
