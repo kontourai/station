@@ -25,11 +25,11 @@ allowBuilds:
   esbuild@0.28.1: true
   esbuild@0.28.2: true
   fsevents@2.3.3: true
-  koffi@3.5.0: false
+  koffi@3.5.1: false
   libxmljs2@0.37.0: false
   node-pty@1.2.0-beta.18: true
   protobufjs@7.6.6: false
-  ssh2@1.17.0: false
+  ssh2@2.0.0: false
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   # Kontour-owned releases are exempt; third-party packages retain the 24-hour floor.
@@ -82,7 +82,7 @@ overrides:
   # transport, which Station never uses (copilot-sdk-port.ts). Share the one
   # reviewed koffi (config/dependency-lifecycle-allowlist.json) instead of
   # adding a second, unreviewed install hook.
-  '@github/copilot-sdk>koffi': 3.5.0
+  '@github/copilot-sdk>koffi': 3.5.1
   '@kontourai/survey>@modelcontextprotocol/server': 2.5.0
   http-cache-semantics: 4.3.0
   '@modelcontextprotocol/client': 2.5.0

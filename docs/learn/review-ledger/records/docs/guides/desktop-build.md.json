@@ -296,7 +296,7 @@
 
     "src-ui/src/views/settings/ServerUpdateStageApply.tsx",
 
-    "pnpm-lock.yaml#/packages/koffi@3.5.0",
+    "pnpm-lock.yaml#/packages/koffi@3.5.1",
 
     "src-ui/src/components/updates/UpdateAll.tsx",
 
