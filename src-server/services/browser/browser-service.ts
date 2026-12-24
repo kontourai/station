@@ -3,6 +3,7 @@
  * (#90 lane C): acquisition, the per-Project session registry, and a
  * Chromium host factory bound to this Station's listener set.
  */
+
 import { findRunning } from '@kontourai/station-shared/instance-registry';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
@@ -12,6 +13,7 @@ import type { RecordingLimiter } from '../projects/recording-limiter.js';
 import { encodeBrowserRecording } from '../projects/task-browser-recording.js';
 import type { BrowserProjectAuthorizer } from './browser-access.js';
 import type { BrowserConsoleSnapshot } from './browser-console-log.js';
+import type { BrowserFit } from './browser-fit.js';
 import {
   type BrowserHost,
   createLocalBrowserHostResolver,
@@ -87,6 +89,8 @@ export interface BrowserService {
   listeners(): StationListeners;
   /** The live-surface id of a live session, when live surfaces are wired. */
   surfaceIdFor(browserSessionId: string): string | undefined;
+  /** The page's size follows the pane of the person in control. */
+  fit?: BrowserFit;
   /** A dialog the session's page holds for a person (live surfaces only). */
   pendingDialogFor(
     browserSessionId: string,
@@ -247,6 +251,7 @@ export function createBrowserService(
     listeners,
     surfaceIdFor: (browserSessionId) =>
       surfaces?.surfaceIdFor(browserSessionId),
+    ...(surfaces ? { fit: surfaces.fit } : {}),
     pendingDialogFor: (browserSessionId) =>
       surfaces?.pendingDialogFor(browserSessionId),
     answerDialog: async (browserSessionId, dialogId, answer, actor) =>

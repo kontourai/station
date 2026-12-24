@@ -1049,10 +1049,10 @@ function BrowserFloat({
       const next = viewportToFill(window.innerWidth, window.innerHeight);
       if (!next)
         throw new Error('The client window size could not be measured.');
-      return browserPaneApi(apiBase, transport).viewport(
+      return browserPaneApi(apiBase, transport).pane(
         browserSessionId,
         next,
-        session.generation,
+        true,
       );
     },
     onSuccess: () =>
@@ -1890,8 +1890,8 @@ function FloatPlayer({
                         size="sm"
                         variant="ghost"
                         className="float-over-chat__action float-over-chat__icon"
-                        aria-label="Match my viewport"
-                        title="Match my viewport for everyone watching"
+                        aria-label="Fit to my screen"
+                        title="Fit to my screen"
                         disabled={!fitViewport}
                         onClick={fitViewport ?? undefined}
                       >

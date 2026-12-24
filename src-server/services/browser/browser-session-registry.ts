@@ -239,6 +239,10 @@ export interface BrowserSessionRecord {
   favicon?: string;
   openerBrowserSessionId?: string;
   viewport: BrowserViewport;
+  /** Who chose this size on purpose; absent, it fits whoever is in control. */
+  fixedSize?: 'person' | 'agent';
+  /** The size an agent had chosen, for when it goes on after a person. */
+  agentSize?: BrowserViewport;
   zoomFactor?: number;
   colorScheme?: BrowserColorScheme;
   generation: number;
@@ -858,7 +862,14 @@ export class BrowserSessionRegistry {
   async setViewport(
     browserSessionId: string,
     viewport: BrowserViewport,
-    options: { generation?: number; actor: BrowserSessionActor },
+    options: {
+      generation?: number;
+      actor: BrowserSessionActor;
+      /** `fit`: a pane's size. Else who chose it, and it stays. */
+      chosen: 'fit' | 'person' | 'agent';
+      /** With `fit`: the agent gets the size it had chosen back later. */
+      keepAgentSize?: boolean;
+    },
   ): Promise<BrowserSessionRecord> {
     this.assertRunning();
     if (!isValidBrowserViewport(viewport)) {
@@ -900,6 +911,15 @@ export class BrowserSessionRegistry {
       throw error;
     }
     this.requireLive(browserSessionId, record.generation);
+    if (options.chosen === 'fit') {
+      if (!options.keepAgentSize) delete record.agentSize;
+      else if (record.fixedSize === 'agent')
+        record.agentSize = { ...record.viewport };
+      delete record.fixedSize;
+    } else {
+      record.fixedSize = options.chosen;
+      delete record.agentSize;
+    }
     record.viewport = { ...viewport };
     if (zoom === 1 && this.options.experienceEnabled?.() !== true)
       delete record.zoomFactor;

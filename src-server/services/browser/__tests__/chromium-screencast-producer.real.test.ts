@@ -403,7 +403,7 @@ describe('Browser live surface against a real installed Chromium', () => {
     await sessions.setViewport(
       browserSessionId,
       { width: 393, height: 852, deviceScaleFactor: 3, mobile: true },
-      { actor: { kind: 'operator' } },
+      { actor: { kind: 'operator' }, chosen: 'person' },
     );
     await sessions.navigate(browserSessionId, `${fixtureUrl}no-meta`, {
       actor: { kind: 'operator' },

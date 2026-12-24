@@ -28,6 +28,7 @@ import {
   CameraGlyph,
   CloseGlyph,
   EditGlyph,
+  FitGlyph,
   GlobeGlyph,
   glyph,
   LockGlyph,
@@ -110,7 +111,6 @@ import {
   BROWSER_DEVICE_PRESETS,
   presetFor,
   viewportForV1Preference,
-  viewportToFill,
 } from './browserDevicePresets';
 import {
   BrowserApiError,
@@ -123,6 +123,7 @@ import {
 } from './browserPaneApi';
 import { useNativeProjectBrowser } from './NativeProjectBrowser';
 import { useBrowserArtifactIntake } from './useBrowserArtifactIntake';
+import { useBrowserFit } from './useBrowserFit';
 import './BrowserPane.css';
 
 /**
@@ -646,15 +647,11 @@ function BrowserMigration({
 }
 
 /**
- * Sessions this tab just opened from its own address field or server list. On
- * a narrow pane, the opening pane sizes the new page to itself once, as soon
- * as it is live (see `NARROW_PANE_WIDTH`). A session someone else opened, or
- * one this pane attaches to later, keeps its viewport: that is shared.
+ * Sessions this tab just opened from its own address field or server list:
+ * the page starts at this pane's size, as nobody else is watching it yet. One
+ * this pane attaches to later keeps its size until its person takes control.
  */
 const sizeToOpeningPane = new Set<string>();
-
-/** Below this stage width (CSS px) a new page opens at the pane's own size. */
-export const NARROW_PANE_WIDTH = 600;
 
 /** A pane with no session yet: open a page, or attach to an existing one. */
 function BrowserNewSession({
@@ -1124,19 +1121,23 @@ function BrowserSessionPane({
   });
   const busy = navigate.isPending || history.isPending;
   const canDriveLive = live && canDrive;
-  // A page this pane just opened, on a narrow pane: size it to the pane once,
-  // so a phone does not start on a desktop page drawn at a quarter scale.
-  // Nobody else is watching a session that has only just opened.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per live session; `viewport.mutate` is stable in effect.
-  useEffect(() => {
-    if (!canDriveLive || !sizeToOpeningPane.has(browserSessionId)) return;
-    sizeToOpeningPane.delete(browserSessionId);
-    const box = stageRef.current?.getBoundingClientRect();
-    if (!box || box.width <= 0 || box.width >= NARROW_PANE_WIDTH) return;
-    const fill = viewportToFill(box.width, box.height);
-    if (fill) viewport.mutate(fill);
-  }, [canDriveLive, browserSessionId]);
+  const [immersive, setImmersive] = useState(false);
+  const fit = useBrowserFit({
+    api,
+    record,
+    stageRef,
+    enabled: canDriveLive && ownsLiveView,
+    immersive,
+    inControl: control?.tone === 'you',
+    openedHere: (id) => sizeToOpeningPane.delete(id),
+    onSession: (next) => {
+      seenViewport.current = viewportKey(next.viewport);
+      apply(next);
+    },
+    onError: (error) => setNotice(describeBrowserFailure(error)),
+  });
   const recordViewport = record ? viewportKey(record.viewport) : null;
+  const recordSizeChosen = record?.fixedSize !== undefined;
   const recordViewportSize = record
     ? `${record.viewport.width} × ${record.viewport.height}`
     : '';
@@ -1144,11 +1145,23 @@ function BrowserSessionPane({
     if (recordViewport === null) return;
     const previous = seenViewport.current;
     seenViewport.current = recordViewport;
-    if (previous !== null && previous !== recordViewport && !viewport.isPending)
+    // A page that follows the person in control changes size by itself; only
+    // a size somebody chose is news.
+    if (
+      previous !== null &&
+      previous !== recordViewport &&
+      recordSizeChosen &&
+      !viewport.isPending
+    )
       setNotice(
         `The page size changed to ${recordViewportSize} for everyone watching.`,
       );
-  }, [recordViewport, recordViewportSize, viewport.isPending]);
+  }, [
+    recordViewport,
+    recordViewportSize,
+    recordSizeChosen,
+    viewport.isPending,
+  ]);
   const zoomFactor = record?.zoomFactor ?? 1;
   const canAnnotate = live && !floating && generation !== undefined;
   const canToggleRecording =
@@ -1166,7 +1179,6 @@ function BrowserSessionPane({
       );
   };
   const rotateViewport = () => {
-    fitToStageRef.current = false;
     if (record)
       viewport.mutate({
         ...record.viewport,
@@ -1503,39 +1515,9 @@ function BrowserSessionPane({
     navigate.mutate({ url: value, revision: draftRevision.current });
   };
 
-  /**
-   * The viewport the person chose follows the view's size ("Fit to this
-   * pane"), so going full screen or back fits it again; a preset or a
-   * rotation is a fixed size and does not.
-   */
-  const fitToStageRef = useRef(false);
-  const fitTo = (stage: Element | null | undefined) => {
-    const box = stage?.getBoundingClientRect();
-    const fill = box ? viewportToFill(box.width, box.height) : null;
-    if (fill) viewport.mutate(fill);
-    return fill !== null;
-  };
   const onViewport = (id: string) => {
-    if (id === 'fill') {
-      fitToStageRef.current = true;
-      if (!fitTo(stageRef.current))
-        setNotice('The pane size could not be measured.');
-      return;
-    }
-    fitToStageRef.current = false;
     const preset = BROWSER_DEVICE_PRESETS.find((p) => p.id === id);
     if (preset) viewport.mutate(preset.viewport);
-  };
-  const onImmersiveChange = (immersive: boolean) => {
-    if (!fitToStageRef.current) return;
-    // After the layout settles: full screen measures the live view's own
-    // stage (laid over the viewport), the pane its stage as before.
-    requestAnimationFrame(() => {
-      const stage = immersive
-        ? stageRef.current?.querySelector('.live-surface__stage')
-        : stageRef.current;
-      fitTo(stage);
-    });
   };
 
   const togglePanel = (next: 'sessions' | 'console' | 'network') =>
@@ -1669,7 +1651,8 @@ function BrowserSessionPane({
         agentActionsEnabled={experienceEnabled}
         onControlState={setControl}
         fullScreenButton
-        onImmersiveChange={onImmersiveChange}
+        onImmersiveChange={setImmersive}
+        refitsOnControl={fit.refitsOnControl}
         renderImmersiveActions={() => (
           <BrowserImmersiveNav
             part="address"
@@ -1867,24 +1850,14 @@ function BrowserSessionPane({
       choices: [
         {
           id: 'fill',
-          label: 'Match this pane',
-          checked: false,
-          onSelect: () => onViewport('fill'),
-        },
-        {
-          id: 'client',
-          label: 'Match my viewport',
-          checked: false,
-          onSelect: () => {
-            fitToStageRef.current = false;
-            const next = viewportToFill(window.innerWidth, window.innerHeight);
-            if (next) viewport.mutate(next);
-          },
+          label: 'Fit to my screen',
+          checked: fit.follows,
+          onSelect: () => void fit.fitNow(),
         },
         ...BROWSER_DEVICE_PRESETS.map((preset) => ({
           id: preset.id,
           label: preset.label,
-          checked: currentPreset?.id === preset.id,
+          checked: !fit.follows && currentPreset?.id === preset.id,
           onSelect: () => onViewport(preset.id),
         })),
       ],
@@ -2106,6 +2079,24 @@ function BrowserSessionPane({
           >
             <MessageGlyph />
           </IconButton>
+        )}
+        {fit.offersFit && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="browser-pane__fit"
+            title={
+              chipTone === 'agent'
+                ? 'The page changes for the agent too.'
+                : undefined
+            }
+            aria-label="Fit to my screen"
+            pending={fit.fitting}
+            onClick={() => void fit.fitNow()}
+          >
+            <FitGlyph />
+            {narrow ? null : 'Fit to my screen'}
+          </Button>
         )}
         <PaneOverflowMenu
           label="Capture page"

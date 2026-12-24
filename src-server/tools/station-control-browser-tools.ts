@@ -300,18 +300,45 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_resize',
-    'Resize the viewport to a device preset.',
+    'Resize the page: a preset, width and height, or fit for the screen of the person who has it open. A preset or size stays when a person takes control.',
     {
       browserSessionId: sessionId,
-      preset: z.enum(
-        Object.keys(VIEWPORT_PRESETS) as [keyof typeof VIEWPORT_PRESETS],
-      ),
+      preset: z
+        .enum(Object.keys(VIEWPORT_PRESETS) as [keyof typeof VIEWPORT_PRESETS])
+        .optional(),
+      width: z.number().int().min(100).max(4096).optional(),
+      height: z.number().int().min(100).max(4096).optional(),
+      mobile: z.boolean().optional(),
+      fit: z.literal(true).optional(),
     },
-    async (args) =>
-      callBrowser('resize', {
-        browserSessionId: args.browserSessionId,
-        viewport: VIEWPORT_PRESETS[args.preset],
-      }),
+    async ({ browserSessionId, preset, width, height, mobile, fit }) => {
+      const sized = width !== undefined && height !== undefined;
+      const partly = width !== undefined || height !== undefined;
+      if (
+        Number(!!preset) + Number(partly) + Number(!!fit) !== 1 ||
+        (partly && !sized)
+      )
+        return jsonToolResult({
+          ok: false,
+          code: 'invalid-request',
+          message: 'Give one of: preset, width with height, or fit.',
+        });
+      return callBrowser('resize', {
+        browserSessionId,
+        ...(fit
+          ? { fit }
+          : {
+              viewport: preset
+                ? VIEWPORT_PRESETS[preset]
+                : {
+                    width,
+                    height,
+                    deviceScaleFactor: 1,
+                    ...(mobile ? { mobile } : {}),
+                  },
+            }),
+      });
+    },
   );
 
   registry.tool(

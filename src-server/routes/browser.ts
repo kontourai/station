@@ -127,6 +127,19 @@ export interface BrowserRoutesDeps {
     operation: (guard: () => void) => Promise<BrowserSessionRecord>,
   ): Promise<BrowserSessionRecord>;
   /**
+   * A person's pane says how big it is: the page follows while they are in
+   * control, or at once with `fit`. Refuses an agent's request.
+   */
+  fitPane?(
+    context: Context,
+    browserSessionId: string,
+    pane: {
+      viewport: BrowserViewport;
+      fit: boolean;
+      actor: BrowserSessionActor;
+    },
+  ): Promise<void>;
+  /**
    * The live-surface id of a live session (its screencast), when live
    * surfaces are wired. Session responses carry it as `surfaceId`.
    */
@@ -884,10 +897,41 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
       body.viewport as BrowserViewport,
       {
         actor: found.actor,
+        chosen: 'person',
         ...(generation !== undefined ? { generation } : {}),
       },
     );
     return c.json({ success: true, data: present(session) });
+  });
+
+  // How big the caller's pane is. The page takes that size while its person
+  // is in control, unless somebody chose a size; `fit` overrides that one.
+  app.put('/sessions/:browserSessionId/pane', async (c) => {
+    if (!deps.fitPane)
+      return c.json({ success: false, code: 'not-supported' }, 404);
+    const body = await readJsonObject(c.req.raw, ['viewport', 'fit']);
+    if (!body || (body.fit !== undefined && body.fit !== true))
+      return c.json(invalid, 400);
+    const viewportProblem = browserViewportProblem(body.viewport);
+    if (viewportProblem)
+      return c.json({ ...invalid, error: viewportProblem }, 400);
+    const found = await sessionFor(
+      c.req.raw,
+      c.req.param('browserSessionId'),
+      'drive',
+    );
+    if (found.status !== 200) return c.json(refuse(found.status), found.status);
+    if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
+    const id = found.session.browserSessionId;
+    await deps.fitPane(c, id, {
+      viewport: body.viewport as BrowserViewport,
+      fit: body.fit === true,
+      actor: found.actor,
+    });
+    return c.json({
+      success: true,
+      data: present(deps.registry.getSession(id) ?? found.session),
+    });
   });
 
   app.post('/sessions/:browserSessionId/zoom', async (c) => {

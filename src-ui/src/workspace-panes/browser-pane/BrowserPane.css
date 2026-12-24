@@ -809,3 +809,9 @@
   margin: 0;
   text-transform: uppercase;
 }
+
+/* There only while the page is another size than this screen. */
+.browser-pane__fit {
+  flex: none;
+  gap: var(--k-space-1);
+}

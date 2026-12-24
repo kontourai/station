@@ -182,7 +182,7 @@ describe('BrowserSessionRegistry', () => {
     await registry.setViewport(
       first.browserSessionId,
       { width: 600, height: 400, deviceScaleFactor: 1 },
-      { actor: OPERATOR, generation: first.generation },
+      { actor: OPERATOR, generation: first.generation, chosen: 'person' },
     );
     expect(hosts[0]!.sent).toContainEqual({
       method: 'Emulation.setDeviceMetricsOverride',
@@ -226,7 +226,7 @@ describe('BrowserSessionRegistry', () => {
     await registry.setViewport(
       id,
       { width: 600, height: 400, deviceScaleFactor: 1 },
-      { actor: OPERATOR, generation: session.generation },
+      { actor: OPERATOR, generation: session.generation, chosen: 'person' },
     );
     // The nominal size, not 600/1.5 x 400/1.5: the earlier zoom is gone.
     expect(hosts[0]!.sent).toContainEqual({

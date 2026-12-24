@@ -370,6 +370,8 @@ export interface BrowserSessionView {
   favicon?: string;
   openerBrowserSessionId?: string;
   viewport: BrowserViewportView;
+  /** Who chose this size on purpose; absent, it fits whoever is in control. */
+  fixedSize?: 'person' | 'agent';
   zoomFactor?: number;
   colorScheme?: 'system' | 'light' | 'dark';
   generation: number;

@@ -288,7 +288,7 @@ export function createBrowserAgentRoutes(deps: BrowserAgentRoutesDeps) {
           await automation.resize(
             authority,
             id,
-            body.viewport as BrowserViewport,
+            body.fit === true ? 'fit' : (body.viewport as BrowserViewport),
           ),
         );
       case 'capture-to-task': {

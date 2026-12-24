@@ -262,6 +262,10 @@ const LOCATOR_MAX = 2_000;
 const REF_PATTERN = /^e[1-9][0-9]{0,5}$/;
 /** One CDP step (a read, a scroll, a focus) may take at most this long. */
 const STEP_DEADLINE_MS = 5_000;
+/** How long a person's change waits for an agent's current action. */
+const BETWEEN_ACTIONS_MS = 2_000;
+/** For how many pages of agents the last told size is remembered. */
+const TOLD_SIZES_MAX = 500;
 /** A navigation, reload or viewport change may take at most this long. */
 const NAVIGATE_DEADLINE_MS = 30_000;
 const URL_MAX = 2_048;
@@ -618,6 +622,8 @@ export interface BrowserAutomationDeps {
    * modal, and the answer is theirs. Absent: never.
    */
   dialogWaitingForPerson?(browserSessionId: string): boolean;
+  /** The size of the pane a person has the page open in, if any. */
+  personPane?(browserSessionId: string): BrowserViewport | undefined;
   settings: Pick<BrowserProjectSettingsStore, 'evaluateAllowed'>;
   /** Playwright's injected-script installer; undefined when unavailable. */
   locatorEngine(): Promise<string | undefined>;
@@ -758,6 +764,8 @@ const ACTIVE_ELEMENT = `${PROTO_GET('Document', 'activeElement')}.call(document)
 
 export class BrowserAutomation {
   private readonly chains = createKeyedSerialQueue();
+  /** agent and page → the size its last answer went by. */
+  private readonly toldSizes = new Map<string, string>();
   /** Ref tables by agent session AND browser session (N4). */
   private readonly snapshots = new Map<string, SnapshotTable>();
   private readonly worlds = new Map<string, IsolatedWorld>();
@@ -830,6 +838,83 @@ export class BrowserAutomation {
     });
   }
 
+  /**
+   * Run something of a person's between two actions of an agent, so that no
+   * screenshot or measurement of the agent is disturbed halfway. It does not
+   * wait long: an agent's action may itself wait for half a minute.
+   */
+  async betweenActions<T>(
+    browserSessionId: string,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let finish: () => void = () => {};
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await Promise.race([
+      new Promise<void>((turn) => {
+        void this.chains.run(browserSessionId, async () => {
+          turn();
+          await finished;
+        });
+      }),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, BETWEEN_ACTIONS_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    try {
+      return await run();
+    } finally {
+      finish();
+    }
+  }
+
+  /** After a person, an agent goes on at the size it had chosen itself. */
+  private async ownSizeBack(
+    authority: BrowserAgentAuthority,
+    selected: Selected,
+  ): Promise<void> {
+    const { agentSize, browserSessionId } = selected.record;
+    if (
+      !agentSize ||
+      this.entryFor(selected.record)?.lease.snapshot().holder?.kind === 'human'
+    )
+      return;
+    await this.deps.sessions
+      .setViewport(browserSessionId, agentSize, {
+        actor: authority.actor,
+        generation: selected.live.generation,
+        chosen: 'agent',
+      })
+      .catch(() => {});
+  }
+
+  /** An answer names the page's size when it is not the one last told. */
+  private withSize<T extends object>(
+    authority: BrowserAgentAuthority,
+    browserSessionId: string,
+    result: BrowserToolResult<T>,
+  ): BrowserToolResult<T> {
+    const viewport = this.deps.sessions.getSession(browserSessionId)?.viewport;
+    if (!result.ok || !viewport) return result;
+    const key = JSON.stringify([authority.sessionId, browserSessionId]);
+    const now = `${viewport.width} × ${viewport.height}`;
+    const told = this.toldSizes.get(key);
+    this.toldSizes.delete(key);
+    this.toldSizes.set(key, now);
+    if (this.toldSizes.size > TOLD_SIZES_MAX)
+      this.toldSizes.delete(this.toldSizes.keys().next().value!);
+    if (told === undefined || told === now || 'viewport' in result)
+      return result;
+    return {
+      ...result,
+      pageSize: { width: viewport.width, height: viewport.height },
+      pageSizeNote: `The page is ${now} now; it was ${told}. Positions from before no longer hold.`,
+    };
+  }
+
   /** Select, serialize and map failures to typed refusals. */
   private withLive<T extends object>(
     authority: BrowserAgentAuthority,
@@ -856,11 +941,13 @@ export class BrowserAutomation {
           ),
         );
       try {
-        return this.noteRefusal(
+        await this.ownSizeBack(authority, selected);
+        const result = this.noteRefusal(
           authority,
           first.browserSessionId,
           await run(selected),
         );
+        return this.withSize(authority, first.browserSessionId, result);
       } catch (error) {
         return this.noteRefusal(
           authority,
@@ -1807,9 +1894,20 @@ export class BrowserAutomation {
   async resize(
     authority: BrowserAgentAuthority,
     browserSessionId: unknown,
-    viewport: BrowserViewport,
+    size: BrowserViewport | 'fit',
   ) {
-    if (!isValidBrowserViewport(viewport))
+    const viewport =
+      size !== 'fit'
+        ? size
+        : typeof browserSessionId === 'string'
+          ? this.deps.personPane?.(browserSessionId)
+          : undefined;
+    if (size === 'fit' && !viewport)
+      return refuse(
+        'invalid-request',
+        'Nobody has this page open, so there is no screen to fit. Give a width and height, or a preset.',
+      );
+    if (!viewport || !isValidBrowserViewport(viewport))
       return refuse(
         'invalid-request',
         'That viewport is not valid (100–4096 CSS px, scale 0.5–4).',
@@ -1823,7 +1921,11 @@ export class BrowserAutomation {
             this.deps.sessions.setViewport(
               selected.record.browserSessionId,
               viewport,
-              { actor: authority.actor, generation: selected.live.generation },
+              {
+                actor: authority.actor,
+                generation: selected.live.generation,
+                chosen: size === 'fit' ? 'fit' : 'agent',
+              },
             ),
           );
           return { ok: true, viewport: session.viewport };

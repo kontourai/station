@@ -163,6 +163,12 @@ export interface LiveSurfaceCanvasProps {
    * than opening a second stream for the same lease (ADR 0018 budget).
    */
   onControlState?: (state: LiveSurfaceControlState) => void;
+  /**
+   * Taking control will lay the surface out anew, so a press that takes it
+   * does only that: everything moves under the finger, and passed on it would
+   * land on something the person did not see there.
+   */
+  refitsOnControl?: boolean;
   /** Dimensions of the most recently drawn frame, after rotation. */
   onFrameSize?: (size: { width: number; height: number }) => void;
   /**
@@ -727,6 +733,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     }
   }, [props.surfaceId, surface.status, closeVideoDecoder]);
   const { sendInput } = surface;
+  const inControlRef = useRef(false);
   const surfaceRef = useRef(surface);
   surfaceRef.current = surface;
   const inputChannel = surface.producerStatus.inputChannel;
@@ -1121,6 +1128,11 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     if (!canInteract || !mayClaim()) {
       // Not input: in immersive mode a tap on the picture shows the chrome.
       if (immersiveRef.current) revealChromeRef.current();
+      return;
+    }
+    if (props.refitsOnControl && !inControlRef.current) {
+      event.preventDefault();
+      void surface.claimControl();
       return;
     }
     const point = toSurface(event.clientX, event.clientY);
@@ -1534,6 +1546,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const { onControlState } = props;
   const { status, claimControl, releaseControl, keepControlAlive } = surface;
   const tone = controller.tone;
+  inControlRef.current = tone === 'you';
   const handoff = holding ? 'Hand back to agent' : 'Take control';
   const control =
     assistKey && props.renderHeader && !props.hostControls ? (

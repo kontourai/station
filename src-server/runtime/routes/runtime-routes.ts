@@ -11717,6 +11717,26 @@ export function configureRuntimeRoutes(
             operation,
           );
         },
+        fitPane: async (c, browserSessionId, { viewport, fit, actor }) => {
+          const caller = resolveLiveSurfaceHumanCaller?.(c);
+          const panes = browserService?.fit;
+          if (
+            !caller ||
+            !panes ||
+            mayBeAgentRequest(c.req.raw, (credential) =>
+              context.environmentSecurityService.identifyDevice(credential),
+            )
+          )
+            throw new BrowserSessionError(
+              'control-refused',
+              'Browser control is unavailable.',
+            );
+          await panes.report(browserSessionId, caller, viewport, actor);
+          if (fit)
+            await browserAutomation.betweenActions(browserSessionId, () =>
+              panes.fitNow(browserSessionId, caller, actor),
+            );
+        },
         acquisition: browserService.acquisition,
         surfaceIdFor: browserService.surfaceIdFor,
         pendingDialogFor: browserService.pendingDialogFor,
@@ -11796,6 +11816,8 @@ export function configureRuntimeRoutes(
       agentActionsEnabled: browserExperienceEnabled,
       dialogWaitingForPerson: (browserSessionId) =>
         browserService?.pendingDialogFor(browserSessionId) !== undefined,
+      personPane: (browserSessionId) =>
+        browserService?.fit?.newestPane(browserSessionId),
       settings: browserService.projectSettings,
       locatorEngine: loadLocatorEngineInstallExpression,
     });
