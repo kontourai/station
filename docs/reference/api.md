@@ -11025,9 +11025,10 @@ saved Station and still checks each against the public handshake before use
 ([Station routes](../design/station-routes.md),
 [service](../../src-server/services/connections/station-routes.ts)).
 
-Behind the `host-reachability` Feature Preview (otherwise a typed `404`; removal
-stays available while it is off), three pairing leaves explain and fix a
-missing HTTPS route
+On a personal Station (a hosted one answers `404`), three pairing leaves
+explain and fix a missing HTTPS route. They graduated from the
+`host-reachability` Feature Preview on 2026-12-21; an older host with the
+preview off answers the read and publish leaves with a typed `404`
 ([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device),
 [service](../../src-server/services/connections/tailscale-serve-exposure.ts)).
 They carry the authority of creating an invitation: the operator credential, or

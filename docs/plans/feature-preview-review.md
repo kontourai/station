@@ -2,14 +2,14 @@
 
 [Issue #6294](https://github.com/kontourai/station/issues/6294) tracks decisions.
 Use the [current records](../../config/feature-previews/) for deadlines and
-promotion criteria; the December 21 retirement below removed most of them; 16 stay previews, one over the owner's limit of 15. A build can offer fewer previews. Device experiments and
+promotion criteria; the December 21 retirement below removed most of them; 15 stay previews. A build can offer fewer previews. Device experiments and
 the desktop installer have separate controls.
 
 ## December 21 retirement
 
 On December 21, 2026 the owner retired every Feature Preview but **Chat
-workspace**; later decisions, noted below as Postponed, kept 15 more as
-previews. Seven lanes removed 113 switches, their lifecycle records and
+workspace**; later decisions, noted below as Postponed, kept 14 more as
+previews. Seven lanes removed 114 switches, their lifecycle records and
 their settings rows. Previews whose behavior can spend credits, share data,
 widen access or start work by itself became Station settings, off by default
 and carried over once from a saved "on". The rest graduated into ordinary
@@ -44,12 +44,6 @@ shortening replaces it (always on, no setting).
 
 Postponed: the four Open Factory previews stay previews pending the owner's
 decision on whether they remain in Station's screens.
-
-Postponed: Reachable from Connect a device stays a preview, off by default,
-until walker 12-13 has tried it on a real network. **Stop sharing on my
-tailnet** still works with it off, so anyone who tried it can undo it. It is
-the 16th preview, one over the owner's limit of 15; the orchestrator is
-asking the owner which way to settle that.
 
 Postponed: Work map stays a preview until Release 01's All work page.
 `work-follow-up` opened above the Inbox and a Project's "What should we do?"
@@ -111,7 +105,7 @@ preview" outcomes are superseded.
 | `github-task-updates` | GitHub Task updates | December additions | Graduated. |
 | `global-find` | Global find | Chat | Graduated. |
 | `hidden-warnings` | Hide warnings until they change | Chat | Graduated. |
-| `host-reachability` | Reachable from Connect a device | Engines | Postponed: stays a preview until tried on a real network; Stop sharing works with it off. |
+| `host-reachability` | Reachable from Connect a device | Engines | Graduated. |
 | `html-reply-choices` | Visual reply actions | Chat | Graduated. |
 | `inline-browser-activity` | Inline browser activity | Chat | Graduated. |
 | `installation-analytics` | Installation analytics | Engines | Graduated. A saved "off" stops that enrollment's sharing once. |
