@@ -395,7 +395,7 @@ export function BranchToolbar({
       push.error instanceof StationHttpError && push.error.code
         ? push.error.message.replace(/^Not pushed: /, '')
         : behind > 0
-          ? `The remote has ${commits(behind)} this folder doesn’t. Pull in Terminal, then push again.`
+          ? `The remote is ${commits(behind)} ahead. Pull in Terminal, then push again.`
           : errorMessage(push.error),
     onDismiss: () => push.reset(),
   };

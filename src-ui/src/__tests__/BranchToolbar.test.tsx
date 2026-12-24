@@ -51,6 +51,7 @@ const state = {
   files: [{ path: 'src/app.ts', change: 'changed', staged: false }],
   commitError: null as Error | null,
   checkoutError: null as Error | null,
+  pushError: null as Error | null,
   // The path the most recent useGitStatus call was made against — lets tests
   // assert which repo the toolbar is currently targeting.
   statusPath: null as string | null,
@@ -128,7 +129,12 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   },
   useGitPushMutation: (...args: unknown[]) => {
     hookArgs.push = args;
-    return { mutate: pushMutate, isPending: false, error: null };
+    return {
+      mutate: pushMutate,
+      reset: vi.fn(),
+      isPending: false,
+      error: state.pushError,
+    };
   },
 }));
 
@@ -183,6 +189,7 @@ const notice = () =>
 const said = () => notice()?.textContent ?? null;
 
 beforeEach(() => {
+  state.pushError = null;
   forgetCommitChoices();
   state.commitError = null;
   state.checkoutError = null;
@@ -584,6 +591,45 @@ describe('BranchToolbar', () => {
     rerender(bar(false));
     expect(screen.queryByText('1 commit not pushed')).toBeNull();
   });
+
+  test.each([
+    [
+      new StationHttpError(
+        409,
+        'Not pushed: origin (/srv/harbor) is not an https:// or SSH address.',
+        { code: 'remote-unsupported-transport' },
+      ),
+      0,
+      'origin (/srv/harbor) is not an https:// or SSH address.',
+    ],
+    [
+      new StationHttpError(400, '! [rejected] main -> main (fetch first)'),
+      2,
+      'The remote is 2 commits ahead. Pull in Terminal, then push again.',
+    ],
+  ])(
+    'a refused push says why at the button that asked, once: %s',
+    (error, behind, why) => {
+      state.pushError = error;
+      for (const clean of [true, false]) {
+        state.statusByRoot = {
+          '/repo': { ...makeStatus('main', !clean), unpushed: 1, behind },
+        };
+        const { container } = render(
+          <BranchToolbar projectSlug="acme" workingDir="/repo" />,
+        );
+        expect(said()).toBe(`Not pushed${why}`);
+        expect(
+          container.querySelectorAll('.attached-notice__strip[data-tone]'),
+        ).toHaveLength(1);
+        expect(notice()!.closest('.branch-toolbar__unpushed') !== null).toBe(
+          clean,
+        );
+        expect(container.querySelector('.branch-toolbar__error')).toBeNull();
+        cleanup();
+      }
+    },
+  );
 
   describe('Push and the remote it needs', () => {
     test('is disabled, and says why, when the checkout has no remote', () => {
