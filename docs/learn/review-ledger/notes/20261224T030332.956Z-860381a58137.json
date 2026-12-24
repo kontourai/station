@@ -1,0 +1,7 @@
+{
+  "revision": "fe2ee3a58733f8b959bc128e0d180b62494d259c",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Read the paragraph on updating and removing: a removed plugin's chats are still found in Chats, as the removal question now says.","inputs":["docs/guides/plugins.md"]}
+  ]
+}
