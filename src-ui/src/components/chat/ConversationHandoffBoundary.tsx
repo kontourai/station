@@ -19,6 +19,7 @@ import {
   TranscriptChangeMarker,
 } from './TranscriptChangeMarker';
 import './ConversationHandoff.css';
+import { listNames } from '../../utils/phrases';
 
 /**
  * Size of the recent-messages slice a handoff seeds the new engine with: the
@@ -29,22 +30,17 @@ const HANDOFF_SEED_BUDGET_LABEL = '8K';
 
 /** What starts fresh, in the order and words of chat-24. */
 const RESET_WORDS: ReadonlyArray<[ConversationHandoffResetField, string]> = [
-  ['sessionApprovals', 'Approvals'],
+  ['sessionApprovals', 'approvals'],
   ['mcpAndEngineConfiguration', 'tool servers'],
   ['queuedRequests', 'queued messages'],
 ];
 
-function listWords(words: readonly string[]): string {
-  if (words.length <= 1) return words.join('');
-  return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
-}
-
 function startsFreshSentence(handoff: ConversationHandoffProjection): string {
   const words = RESET_WORDS.filter(([field]) =>
     handoff.reset.includes(field),
-  ).map(([, word], index) => (index === 0 ? word : word.toLowerCase()));
+  ).map(([, word]) => word);
   if (words.length === 0) return '';
-  const subject = listWords(words);
+  const subject = listNames(words);
   return `${subject.charAt(0).toUpperCase()}${subject.slice(1)} start fresh.`;
 }
 
