@@ -317,11 +317,13 @@ span.home-projects__days {
 .home-board__card[data-list="finished"] .finished-row {
   box-sizing: border-box;
   min-inline-size: 0;
-  block-size: var(--home-row);
-  border: 0;
-  /* The line to the one before, above it or beside it; the card cuts the rest. */
-  box-shadow: calc(var(--k-border-thin) * -1) calc(var(--k-border-thin) * -1) 0
-    0 var(--k-line);
+  /* The line to the one before, above it or beside it; the card cuts the
+     lines that would be its own edge. */
+  block-size: calc(var(--home-row) + var(--k-border-thin));
+  margin-block-start: calc(var(--k-border-thin) * -1);
+  margin-inline-start: calc(var(--k-border-thin) * -1);
+  border: solid var(--k-line);
+  border-width: var(--k-border-thin) 0 0 var(--k-border-thin);
 }
 .home-board__card[data-list="finished"] .finished-row__open {
   block-size: 100%;
