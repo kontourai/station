@@ -283,6 +283,8 @@ export async function restoreMissingText(
       vectors: await embeddingProvider.embed(chunks),
     });
   }
+  // Nothing was missing: a damaged file that was set aside goes as well.
+  await forgetDeletedText(vectorDb, documentRoot);
 }
 
 export async function deleteKnowledgeDocument(

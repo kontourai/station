@@ -591,6 +591,8 @@ describe('a source, from its import to its removal', () => {
   test('it does not come back when its text could not be removed at once', async () => {
     const f = await realKnowledge();
     const { id } = await f.add('lighthouse.md', `The lighthouse: ${WORD}.`);
+    // The first search in a run of Station cleans up by itself; this is later.
+    expect(await f.search('lighthouse')).toContain(WORD);
     vi.spyOn(f.vectors, 'deleteDocuments').mockRejectedValueOnce(
       new Error('disk full'),
     );
@@ -619,5 +621,16 @@ describe('a source, from its import to its removal', () => {
     expect(turn.input).toContain(WORD);
     expect(turn.sources).toEqual(['lighthouse.md']);
     expect(readdirSync(dirname(file))).toEqual(['vectors.json']);
+  });
+
+  test('a cut-off file nobody needs any more goes', async () => {
+    const f = await realKnowledge();
+    const { id } = await f.add('lighthouse.md', `The lighthouse: ${WORD}.`);
+    await f.call(`/${id}`, 'DELETE');
+    const file = join(f.home, 'vectordb', 'project-proj-1', 'vectors.json');
+    writeFileSync(file, `[{"text":"${WORD}`);
+    const next = await realKnowledge(f.home);
+    expect(await next.search('lighthouse')).toBe('[]');
+    expect(next.holding(WORD)).toEqual([]);
   });
 });
