@@ -6159,7 +6159,9 @@ content, while retaining the observed HTTP status (usually 200).
   permission grant. A readable, confirmed independent room request adds
   `hasDispatchedRoomRequest: true`. Use it to distinguish recorded progress
   from a manual chat link. Only run evidence can establish live activity.
-  Older servers may omit both fields.
+  `allWorkChatsReadable: true` reaches only the Station's own operator, when
+  the IDs are every chat of the Task; without it, don't say that nobody works.
+  Older servers may omit these fields.
   If `openQuestionCountUnavailable` is true, keep the Task visible and
   report incomplete counts. With **Task Inbox actions** on, positive counts
   come with `openAutomationWaitIds`. Show automation questions only for

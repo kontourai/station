@@ -1359,6 +1359,13 @@
   min-height: 44px;
   padding: 0;
 }
+.task-room-title .customize-detail-title {
+  /* A long title wraps beside its icon, not below it. */
+  flex-wrap: nowrap;
+}
+.task-room-title .customize-detail-title__tile {
+  flex: none;
+}
 .task-room-title-edit {
   display: inline-flex;
   flex-wrap: wrap;

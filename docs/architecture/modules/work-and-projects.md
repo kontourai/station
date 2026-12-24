@@ -285,6 +285,10 @@ uses the same projection for one Task, rechecks the principal and Task
 identity after the lookup and copies only the dispatch flag. Home, the
 Project's Board and List, and the Task header can show progress without
 claiming a live turn. Manual links alone supply no dispatch evidence.
+Who is at work comes from the caller's own Session list, joined by these
+Conversation IDs. A chat linked to several Tasks counts for none of them. The
+operator alone also gets `allWorkChatsReadable`, which allows the page to say
+that nobody is working.
 A failed continuation's unstarted lineage tail keeps
 the chat associated when Conversation open authorizes its exact predecessor;
 the tail must still have no start/configuration metadata. A persisted control

@@ -1,6 +1,10 @@
 import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import type { LayoutMetadataReadView } from '@kontourai/station-contracts/layout';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import {
+  shownTaskWorkNow,
+  taskStateLine,
+} from '@kontourai/station-contracts/task-lane';
 import { TASK_OVERVIEW_AUTO_RESOLVE_DEFAULT_DAYS } from '@kontourai/station-contracts/task-overview';
 import {
   type OrchestrationSessionSummary,
@@ -28,6 +32,7 @@ import { ProjectFolderCard } from './ProjectFolderCard';
 import { ProjectOverviewComposer } from './ProjectOverviewComposer';
 import { ProjectViewsCard } from './ProjectViewsCard';
 import { projectOverviewGroups } from './project-overview-model';
+import { taskWorkNowAgent } from './task-run-session';
 import { TASK_TONE } from './taskStatusPresentation';
 import { useTaskBoardModel } from './useTaskBoardModel';
 import './ProjectOverviewSection.css';
@@ -116,6 +121,10 @@ export function ProjectOverviewSection({
     const tone =
       board.presentations.get(id)?.tone ?? board.derivations.get(id)?.tone;
     if (!task || !placement || !tone) return null;
+    const derivation = board.derivations.get(id);
+    const now = derivation && shownTaskWorkNow(derivation);
+    // Nobody working says nothing about work that waits for a pull request.
+    const tell = now && (now.kind !== 'nobody' || placement.group === 'idle');
     const open = () => navigate(`/tasks/${encodeURIComponent(task.id)}`);
     return (
       <li key={task.id} className="project-overview__row">
@@ -127,7 +136,15 @@ export function ProjectOverviewSection({
             Review
           </Button>
         ) : (
-          <StatusChip tone={TASK_TONE[tone].badge}>{placement.word}</StatusChip>
+          <StatusChip tone={TASK_TONE[tone].badge}>
+            {tell
+              ? taskStateLine(
+                  task.status,
+                  derivation!,
+                  taskWorkNowAgent(now, agents),
+                )
+              : placement.word}
+          </StatusChip>
         )}
       </li>
     );

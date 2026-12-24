@@ -2000,7 +2000,10 @@ delivery. It grants no access and does not modify the Task's lead assignment.
 The list includes `hasDispatchedRoomRequest: true` only when the caller can
 read a confirmed independent Agent request's Conversation. A linked chat or
 an unconfirmed request alone leaves the field absent. It gives no indication
-that a turn is running. Older servers may omit both fields.
+that a turn is running. For the Station's own operator the row carries
+`allWorkChatsReadable: true` when the list holds every chat of the Task. Nobody
+else receives it, with or without a chat they may not read. Older servers may
+omit these fields.
 
 For an `in_progress` Task without a lead Session, `GET /api/tasks/:taskId/graph`
 can include the same flag on `task`. The graph omits the Conversation ID

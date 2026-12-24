@@ -201,8 +201,8 @@ composer refreshes the journal before a fresh request and after its
 acknowledgement. Room SSE refreshes history and Task status. When the
 request settles, the SDK also refreshes the open Task graph. For an
 In progress Task without a lead Session, a readable confirmed dispatch
-clears **Not started** from the header. The status control shows progress
-once. Reconciliation is coalesced. Completed-answer
+records progress. The status control in the header says who is at work, from
+the chats this reader may see. Reconciliation is coalesced. Completed-answer
 reconciliation is scheduled after request responses and runs from canonical turn
 events. Human message/status recording
 retains its confirmed write boundary, with failures isolated from dispatch
