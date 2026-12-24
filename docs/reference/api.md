@@ -10096,7 +10096,9 @@ accounts, agents and plugins cannot use it. The Coding UI uses the
   so concurrent `adopt` requests on an empty binding share one new shell; an
   older host answers 400. Each shell record carries `ordinal`, its stable
   "Shell N" within the binding. `bindingKey` defaults to `project`; `thread:<id>` resolves
-  through the request-authorized session workspace. Absolute directories,
+  through the request-authorized session workspace. `conversation:<id>` starts where
+  that conversation's current Session works, and keeps its shells when the chat
+  changes engine. Every binding needs the same terminal authority. Absolute directories,
   traversal and symlink escapes are refused. There is no caller-selected cwd,
   executable or environment. `legacyTerminalId` imports the route Project's
   provenance-bound old history once. Unowned raw files are refused and retained
