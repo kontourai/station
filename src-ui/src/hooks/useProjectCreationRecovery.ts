@@ -25,6 +25,7 @@ const pendingSchema = z
       .object({
         name: z.string().min(1),
         slug: z.string().min(1),
+        slugFromName: z.boolean().optional(),
         icon: z.string().optional(),
         iconDisabled: z.boolean().optional(),
         description: z.string().optional(),

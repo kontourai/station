@@ -22,6 +22,8 @@ import { useProjectDraftState } from './useProjectDraftState';
 interface ProjectDraft {
   name: string;
   slug: string;
+  /** `slug` was only made from the name: Station may choose another. */
+  slugFromName?: boolean;
   icon?: string;
   description?: string;
   workingDirectory?: string;
