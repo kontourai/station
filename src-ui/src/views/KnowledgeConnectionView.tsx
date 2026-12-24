@@ -426,6 +426,7 @@ export function KnowledgeConnectionView() {
                           });
                         }}
                         pending={saving}
+                        outcome={saveError ? 'failed' : 'done'}
                         disabled={!dirty}
                       >
                         Save

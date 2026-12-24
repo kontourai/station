@@ -273,6 +273,7 @@ import { EventStore } from '../../services/orchestration/event-store.js';
 import { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
+import { settleOutsideConversationsChoice } from '../../services/orchestration/outside-conversations-choice.js';
 import type { ProjectTaskRoomRuntime } from '../../services/orchestration/project-task-room-runtime.js';
 import { projectSessionLifecycle } from '../../services/orchestration/session-lifecycle-service.js';
 import { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
@@ -5773,6 +5774,17 @@ export class StationRuntime {
             ).catch((error: unknown) => {
               this.logger.warn(
                 'Could not carry the server log approval preview choice into its setting.',
+                { error },
+              );
+            });
+            // Until it is written down, a missing value reads as off; the
+            // next start tries again.
+            await settleOutsideConversationsChoice(
+              projectHomeDir,
+              this.configLoader,
+            ).catch((error: unknown) => {
+              this.logger.warn(
+                'Could not write down whether to follow conversations outside projects.',
                 { error },
               );
             });

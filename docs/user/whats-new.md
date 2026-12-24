@@ -4,6 +4,23 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-24
 
+Nightly npm package `0.13.0-nightly.20261224.51570259614`
+
+[`6e1cb88`](https://github.com/kontourai/station/commit/6e1cb881eef8353ebcd839c78f135443443508f9)
+
+### Fixes
+
+- [#7010](https://github.com/kontourai/station/pull/7010) fix(connections): keep chats on another Station going, and refuse incomplete requests
+- [#6997](https://github.com/kontourai/station/pull/6997) fix(ui): open a Project's files, changes and terminal again
+- [#7006](https://github.com/kontourai/station/pull/7006) fix(settings): Reset Station settings no longer turns on copying chats from outside your Projects
+- [#6988](https://github.com/kontourai/station/pull/6988) fix(ui): keep keyboard focus on a busy button and say how it ended
+- [#6999](https://github.com/kontourai/station/pull/6999) fix(rooms): keep the draft and reconnect when access could not be checked
+- [#7000](https://github.com/kontourai/station/pull/7000) fix(orchestration): list conversations while a session is streaming
+- [#7005](https://github.com/kontourai/station/pull/7005) fix(chat): keep what is typed right after Enter
+- [#6991](https://github.com/kontourai/station/pull/6991) fix(chat): say in words that a reply was stopped
+
+## 2026-12-24
+
 Nightly for Android `0.2.0-nightly.20261223.3`
 
 [`f306278`](https://github.com/kontourai/station/commit/f30627821e03c451c6e297438bbc915643e5bca5)
@@ -323,23 +340,3 @@ Nightly npm package `0.13.0-nightly.20261222.51120196131`
 - [#6751](https://github.com/kontourai/station/pull/6751) fix(coding): protect unresolved merges and keep checkout review accurate
 - [#6766](https://github.com/kontourai/station/pull/6766) fix(runtime): publish the matching durable cancellation after Stop closes the relay
 - [#6783](https://github.com/kontourai/station/pull/6783) fix(chat): restore access to running tasks and Station Agent cache details
-
-## 2026-12-22
-
-Nightly desktop `0.2.0-nightly.20261222` · Nightly for Android `0.2.0-nightly.20261222`
-
-[`eec52f1`](https://github.com/kontourai/station/commit/eec52f174ce7e2ef6e4eadf3b3b6acec9e6407c0)
-
-### Features
-
-- [#6788](https://github.com/kontourai/station/pull/6788) feat(computer): add operator-approved Computer access through Cua Driver
-
-### Fixes
-
-- [#6775](https://github.com/kontourai/station/pull/6775) fix(usage): preserve saved views across tabs and guard unsaved Insights edits
-- [#6821](https://github.com/kontourai/station/pull/6821) fix(ui): move pull-to-refresh to the top of Home and soften the gesture
-- [#6748](https://github.com/kontourai/station/pull/6748) fix(knowledge): preserve drafts, deduplicate memory decisions and withdraw stale access
-- [#6785](https://github.com/kontourai/station/pull/6785) fix(mobile): lead the sample with the conversation and keep controls clear of system bars
-- [#6777](https://github.com/kontourai/station/pull/6777) fix(projects): count retained Tasks by slug and ID before deletion
-- [#6769](https://github.com/kontourai/station/pull/6769) fix(projects): keep settings panel anchors unique and focus the labelled heading
-- [#6780](https://github.com/kontourai/station/pull/6780) fix(settings): show confirmed usage sharing choices and retry status in place
