@@ -222,12 +222,7 @@ function diffFileChangeCounts(fileDiff: FileDiffMetadata): DiffChangeCounts {
  * are unaffected — the numeric stat still renders exactly as before.
  */
 type DiffFileKind =
-  | 'lines'
-  | 'renamed'
-  | 'binary'
-  | 'unknown'
-  | 'conflicted'
-  | 'combined';
+  'lines' | 'renamed' | 'binary' | 'unknown' | 'conflicted' | 'combined';
 
 function diffFileKind(
   fileDiff: PanelDiffFile,

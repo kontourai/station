@@ -107,10 +107,7 @@ type NotificationDismissalResult =
   | { outcome: 'dismissed'; notification: StoredNotification }
   | { outcome: Exclude<NotificationDismissal, 'dismissed'> };
 type NotificationActionOutcome =
-  | 'actioned'
-  | 'not-found'
-  | 'not-actionable'
-  | 'action-dispatching';
+  'actioned' | 'not-found' | 'not-actionable' | 'action-dispatching';
 type NotificationClearOutcome =
   | { outcome: 'cleared'; clearedCount: number; retainedCount: number }
   | { outcome: 'action-dispatching'; dispatchingCount: number };
@@ -135,21 +132,14 @@ type NotificationClearResult = NotificationClearMutation['result'];
  * reached anyone; dismissed/expired/actioned are already settled).
  */
 export type NotificationMarkReadOutcome =
-  | 'read'
-  | 'already-read'
-  | 'no-envelope'
-  | 'not-delivered'
-  | 'not-found';
+  'read' | 'already-read' | 'no-envelope' | 'not-delivered' | 'not-found';
 
 /**
  * Result of the trusted enveloped write. `unchanged` — the dedupe tag names a
  * dismissed (final) record or one whose action is in flight; nothing changed.
  */
 export type NotificationScheduleOutcome =
-  | 'created'
-  | 'updated'
-  | 'unchanged'
-  | 'suppressed';
+  'created' | 'updated' | 'unchanged' | 'suppressed';
 export type NotificationScheduleResult =
   | {
       notification: Notification;

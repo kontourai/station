@@ -100,8 +100,7 @@ export type GitHubWebhookAutomationSource = AutomationSourceBase &
   }>;
 
 export type AutomationSource =
-  | GitHubPollAutomationSource
-  | GitHubWebhookAutomationSource;
+  GitHubPollAutomationSource | GitHubWebhookAutomationSource;
 
 /**
  * The API-safe view of a source. The webhook secret is removed and replaced
@@ -981,10 +980,7 @@ export type AutomationDeliveryRecord = Readonly<{
 }>;
 
 export type AutomationPollOutcome =
-  | 'ok'
-  | 'partial'
-  | 'unauthorized'
-  | 'unavailable';
+  'ok' | 'partial' | 'unauthorized' | 'unavailable';
 
 export type AutomationPollStream = 'workflow_run' | GitHubNewItemResource;
 
@@ -1142,10 +1138,7 @@ export interface AutomationDeliveryPage {
  * never replayed; `closed` was resolved by `closeOn`.
  */
 export type AutomationEpisodeState =
-  | 'open'
-  | 'exhausted'
-  | 'indeterminate'
-  | 'closed';
+  'open' | 'exhausted' | 'indeterminate' | 'closed';
 
 /** One episode as `GET /automations/episodes` returns it. */
 export type AutomationEpisodeRecord = Readonly<{

@@ -44,12 +44,7 @@
  */
 
 export type ConnectionSupervisorState =
-  | 'available'
-  | 'connecting'
-  | 'connected'
-  | 'backoff'
-  | 'blocked'
-  | 'offline';
+  'available' | 'connecting' | 'connected' | 'backoff' | 'blocked' | 'offline';
 
 /**
  * Transient failures (network errors, 5xx, timeouts) are retried on the

@@ -21,8 +21,7 @@ export type ProjectTaskRoomLegacySchemaVersion =
   | 'station.project-task-room/v3'
   | 'station.project-task-room/v4';
 export type ProjectTaskRoomSchemaVersion =
-  | ProjectTaskRoomLegacySchemaVersion
-  | typeof PROJECT_TASK_ROOM_SCHEMA_VERSION;
+  ProjectTaskRoomLegacySchemaVersion | typeof PROJECT_TASK_ROOM_SCHEMA_VERSION;
 export const PROJECT_TASK_ROOM_MAX_MENTIONS = 32;
 export const PROJECT_TASK_ROOM_LOCATION_FILE_MAX_CHARS = 4096;
 export const PROJECT_TASK_ROOM_GRANT_SCHEMA_VERSION =
@@ -104,10 +103,7 @@ export interface ProjectTaskRoomPersonMention {
   principalId: string;
 }
 export type ProjectTaskRoomPresenceLocation =
-  | 'conversation'
-  | 'review'
-  | 'plan'
-  | { file: string };
+  'conversation' | 'review' | 'plan' | { file: string };
 export interface ProjectTaskRoomHumanMessage {
   kind: 'human-message';
   text: string;

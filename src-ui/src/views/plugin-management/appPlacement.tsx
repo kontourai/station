@@ -19,8 +19,7 @@ import type { PreviewData } from './types';
 
 /** The screen an install review can put in the sidebar as one Apps row. */
 export type SidebarTarget =
-  | { kind: 'layout'; layoutSlug: string }
-  | { kind: 'pane'; paneId: string };
+  { kind: 'layout'; layoutSlug: string } | { kind: 'pane'; paneId: string };
 
 /** Where the person chose to put the app, sent with the confirm. */
 export interface AppPlacement {

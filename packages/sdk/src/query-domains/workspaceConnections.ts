@@ -1217,9 +1217,7 @@ export interface AppHomeProfileStatus {
 
 /** The engine's verified sign-in state for one enrolled credential profile. */
 export type EnrolmentAuthState =
-  | 'authenticated'
-  | 'unauthenticated'
-  | 'unknown';
+  'authenticated' | 'unauthenticated' | 'unknown';
 
 /** The interactive command the user may run to enrol a credential profile. */
 export interface EnrolmentCommand {

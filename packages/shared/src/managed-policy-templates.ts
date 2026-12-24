@@ -221,8 +221,7 @@ function stableUuid(seed: string): string {
 }
 
 export type ManagedPolicyProfileResult =
-  | { ok: true; profile: string }
-  | { ok: false; reason: string };
+  { ok: true; profile: string } | { ok: false; reason: string };
 
 /**
  * A device (System scope) configuration profile whose one payload, of type

@@ -40,8 +40,7 @@ export const STANDING_AGENT_STARTERS = {
 
 export type StandingAgentStarter = keyof typeof STANDING_AGENT_STARTERS;
 export type StandingAgentHost =
-  | { kind: 'local' }
-  | { kind: 'peer'; stationId: string };
+  { kind: 'local' } | { kind: 'peer'; stationId: string };
 export type StandingAgentChannelRef = { kind: string; id: string };
 export type StandingAgentChannelOption = StandingAgentChannelRef & {
   label: string;

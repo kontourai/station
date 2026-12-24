@@ -25,9 +25,7 @@ const controllers = new WeakMap<object, LanDiscovery>();
  * tell (it failed, timed out, or found Tailscale offline, as after waking).
  */
 export type AppOriginObservation =
-  | string
-  | undefined
-  | { readonly indeterminate: true };
+  string | undefined | { readonly indeterminate: true };
 
 export const APP_ORIGIN_INDETERMINATE: { readonly indeterminate: true } =
   Object.freeze({ indeterminate: true });

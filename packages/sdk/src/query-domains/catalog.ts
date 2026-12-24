@@ -136,12 +136,7 @@ export interface IntegrationLifecycleResult extends IntegrationViewModel {
 }
 
 export type RegistryCatalogTab =
-  | 'agents'
-  | 'skills'
-  | 'integrations'
-  | 'plugins'
-  | 'layouts'
-  | 'kits';
+  'agents' | 'skills' | 'integrations' | 'plugins' | 'layouts' | 'kits';
 
 export type {
   KitExperience,

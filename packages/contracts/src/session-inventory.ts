@@ -63,8 +63,7 @@ export type SessionInventoryV1GroupId =
 export type SessionInventoryV2GroupId =
   (typeof SESSION_INVENTORY_V2_GROUP_IDS)[number];
 export type SessionInventoryVersion =
-  | typeof SESSION_INVENTORY_V1
-  | typeof SESSION_INVENTORY_V2;
+  typeof SESSION_INVENTORY_V1 | typeof SESSION_INVENTORY_V2;
 export type SessionInventoryScope =
   | { kind: 'current-answer'; sessionId: string; turnId: string }
   | { kind: 'whole-session'; sessionId: string }
@@ -277,8 +276,7 @@ export type SessionInventoryRow =
   | TaskKeptRow
   | StationResourceSummaryRow;
 export type SessionInventoryV2Row =
-  | SessionInventoryRow
-  | StationSessionWorkItemRow;
+  SessionInventoryRow | StationSessionWorkItemRow;
 export type SessionInventoryGroup = {
   id: SessionInventoryV1GroupId;
   owner: OwnerRef;
@@ -296,8 +294,7 @@ export type SessionInventoryV2Group = Omit<
   items: readonly SessionInventoryV2Row[];
 };
 export type AnySessionInventoryGroup =
-  | SessionInventoryGroup
-  | SessionInventoryV2Group;
+  SessionInventoryGroup | SessionInventoryV2Group;
 type SessionInventoryProjectionBase = {
   version: typeof SESSION_INVENTORY_V1;
   scope: SessionInventoryScope;
@@ -333,8 +330,7 @@ export type SessionInventoryV2Projection =
       basisBinding?: never;
     });
 export type AnySessionInventoryProjection =
-  | SessionInventoryProjection
-  | SessionInventoryV2Projection;
+  SessionInventoryProjection | SessionInventoryV2Projection;
 type SessionInventoryGroupPageBase = {
   version: typeof SESSION_INVENTORY_V1;
   scope: SessionInventoryScope;
@@ -368,8 +364,7 @@ export type SessionInventoryV2GroupPage =
       basisBinding?: never;
     });
 export type AnySessionInventoryGroupPage =
-  | SessionInventoryGroupPage
-  | SessionInventoryV2GroupPage;
+  SessionInventoryGroupPage | SessionInventoryV2GroupPage;
 
 /**
  * Derives a GitHub issue link only after the complete v2 row passes the same

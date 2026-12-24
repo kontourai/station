@@ -167,10 +167,7 @@ function copyAgentAnswer(answer: AgentJournalResult): AgentJournalResult {
 }
 type Owned = { readonly key: RunKey; readonly expected: Fence };
 type StepCommand =
-  | EffectCommand
-  | ApprovalCommand
-  | FrameCommand
-  | FrameBatchCommand;
+  EffectCommand | ApprovalCommand | FrameCommand | FrameBatchCommand;
 type EffectProtocol = {
   [K in StepCommand['type']]: {
     command: Extract<StepCommand, { type: K }>;

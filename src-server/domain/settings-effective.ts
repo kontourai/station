@@ -38,11 +38,7 @@ import { isStoredValue } from './settings-registry-server.js';
  * seed — a factory value nobody chose.
  */
 export type EffectiveSettingSource =
-  | 'default'
-  | 'station'
-  | 'project'
-  | 'env'
-  | 'managed';
+  'default' | 'station' | 'project' | 'env' | 'managed';
 
 export interface EffectiveAppSetting {
   value: unknown;

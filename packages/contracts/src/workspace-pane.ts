@@ -184,8 +184,7 @@ export interface WorkspacePaneStandardDataRendererRef {
 }
 
 export type WorkspacePaneRendererRef =
-  | LayoutComponentRef
-  | WorkspacePaneStandardDataRendererRef;
+  LayoutComponentRef | WorkspacePaneStandardDataRendererRef;
 
 /** Host rendering capabilities a contribution may declare for a renderer. */
 export type WorkspacePaneRendererCapability = LayoutRendererCapability;

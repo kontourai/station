@@ -37,16 +37,10 @@ import {
 } from './url-policy.js';
 
 export type BrowserSessionState =
-  | 'opening'
-  | 'live'
-  | 'closed'
-  | 'needs-reopen';
+  'opening' | 'live' | 'closed' | 'needs-reopen';
 
 export type BrowserSessionEndReason =
-  | 'closed'
-  | 'host-exited'
-  | 'server-stopped'
-  | 'server-restarted';
+  'closed' | 'host-exited' | 'server-stopped' | 'server-restarted';
 
 /** Who caused a session action. Authority is decided by the caller, not here. */
 export type BrowserSessionActor =
@@ -531,11 +525,7 @@ export interface BrowserLiveTarget {
 }
 
 export type BrowserHistoryDirection =
-  | 'back'
-  | 'forward'
-  | 'reload'
-  | 'hard-reload'
-  | 'stop';
+  'back' | 'forward' | 'reload' | 'hard-reload' | 'stop';
 
 interface StoreShape {
   version: number;

@@ -76,8 +76,7 @@ export const COORDINATOR_ACTOR = {
 
 /** How a turn ended, read from its stored terminal event. */
 export type CoordinatorTurnTerminal =
-  | { kind: 'completed' }
-  | { kind: 'failed'; reason: string };
+  { kind: 'completed' } | { kind: 'failed'; reason: string };
 
 export interface ProjectRoomCoordinatorPorts {
   /** The `project-room-coordinator` preview, read at each use. */

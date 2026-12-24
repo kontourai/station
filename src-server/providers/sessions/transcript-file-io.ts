@@ -113,10 +113,7 @@ export interface LeadingLineScanLimits {
 }
 
 export type LeadingLineScanEnd =
-  | 'stopped'
-  | 'eof'
-  | 'line_count'
-  | 'byte_budget';
+  'stopped' | 'eof' | 'line_count' | 'byte_budget';
 
 const LEADING_SCAN_CHUNK_BYTES = 32 * 1024;
 

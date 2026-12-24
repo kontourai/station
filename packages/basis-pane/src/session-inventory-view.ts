@@ -75,10 +75,7 @@ export type SessionInventorySelection = {
   itemKey?: string;
 };
 export type SessionInventoryAction =
-  | 'inspect-output'
-  | 'keep-file'
-  | 'keep-pr'
-  | 'open-work-item';
+  'inspect-output' | 'keep-file' | 'keep-pr' | 'open-work-item';
 
 export type SessionInventoryViewItem = {
   key: string;

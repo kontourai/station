@@ -31,8 +31,7 @@ export function pairingDeepLinkScheme(
 export { devPairingDeepLinkScheme };
 
 export type PairingDeepLinkParseResult =
-  | { status: 'ok'; payload: string }
-  | { status: 'error'; message: string };
+  { status: 'ok'; payload: string } | { status: 'error'; message: string };
 
 /**
  * Total, side-effect-free admission for the native URL association. The

@@ -21,9 +21,7 @@ import {
 
 /** The three executable renderer boundaries; standard-data is inert and emits no renderer lifecycle. */
 export type WorkspacePaneOperationalRendererClass =
-  | 'built-in'
-  | 'trusted-plugin'
-  | 'sandboxed-mcp-app';
+  'built-in' | 'trusted-plugin' | 'sandboxed-mcp-app';
 
 export type WorkspacePaneLifecycleEventName =
   | 'opened'
@@ -38,9 +36,7 @@ export type WorkspacePaneLifecycleEventName =
   | 'render-failed';
 
 export type WorkspacePaneOperationalCapability =
-  | 'supported'
-  | 'degraded'
-  | 'unavailable';
+  'supported' | 'degraded' | 'unavailable';
 
 /** Never put a thrown error, URL, native handle, or renderer input in an event. */
 export type WorkspacePaneOperationalFailureCode =

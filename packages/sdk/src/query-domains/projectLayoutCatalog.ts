@@ -14,10 +14,7 @@ export const LAYOUT_CATALOG_RETRY_DELAYS_MS = [1_000, 2_000, 4_000] as const;
 const LAYOUT_CATALOG_QUERY_KEY = ['projects', 'layouts', 'available'] as const;
 
 export type LayoutCatalogErrorReason =
-  | 'authentication'
-  | 'connection'
-  | 'server'
-  | 'unknown';
+  'authentication' | 'connection' | 'server' | 'unknown';
 
 interface LayoutCatalogTransition {
   reason: LayoutCatalogErrorReason;

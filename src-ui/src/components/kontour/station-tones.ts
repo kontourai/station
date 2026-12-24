@@ -92,11 +92,7 @@ export function sessionStateTone(state: SessionStateLabel): SemanticTone {
  * as words: only `ready` means usable now.
  */
 export type ConnectionVerdict =
-  | 'ready'
-  | 'degraded'
-  | 'failing'
-  | 'setup'
-  | 'off';
+  'ready' | 'degraded' | 'failing' | 'setup' | 'off';
 
 const CONNECTION_VERDICT_TONES: Record<ConnectionVerdict, SemanticTone> = {
   ready: 'positive',

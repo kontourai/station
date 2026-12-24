@@ -14,10 +14,7 @@ export type DeviceToolId = 'expo-device-hub' | 'agent-device';
 
 /** What an install is doing right now, in order. */
 export type DeviceToolInstallPhase =
-  | 'preparing'
-  | 'downloading'
-  | 'verifying'
-  | 'publishing';
+  'preparing' | 'downloading' | 'verifying' | 'publishing';
 
 export type DeviceToolFailure =
   /** A supported user Node installation with its own npm is unavailable. */

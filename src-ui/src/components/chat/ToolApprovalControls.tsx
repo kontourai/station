@@ -57,11 +57,7 @@ export type ToolApprovalHandler = (
  * `request.resolved` settles the row and unmounts this control.
  */
 type ApprovalPhase =
-  | 'idle'
-  | 'sending'
-  | 'sent'
-  | 'already-settled'
-  | 'unconfirmed';
+  'idle' | 'sending' | 'sent' | 'already-settled' | 'unconfirmed';
 
 /**
  * The decision body a gate allows: the full body once the request is loaded

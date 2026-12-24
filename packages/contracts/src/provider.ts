@@ -86,8 +86,7 @@ export const NATIVE_RESUME_IDENTITY_METADATA_KEY = 'nativeResumeIdentity';
 export const NATIVE_RESUME_BINDING_METADATA_KEY = 'nativeResumeBindingKey';
 export type NativeResumeIdentityStatus = 'matched' | 'mismatch';
 export type ProviderSessionRetirement =
-  | { status: 'retired' }
-  | { status: 'indeterminate' };
+  { status: 'retired' } | { status: 'indeterminate' };
 
 export const NO_PROVIDER_CONTINUITY: ProviderContinuityCapabilities = {
   resume: 'none',
@@ -166,8 +165,7 @@ export const MODEL_OVERRIDE_UNSUPPORTED_CODE = 'model-override-unsupported';
 export const MODEL_NOT_ADVERTISED_CODE = 'model_not_advertised';
 export const SESSION_REATTACH_CONFLICT_CODE = 'session-reattach-conflict';
 export type SessionReattachConflictReason =
-  | 'model-change'
-  | 'model-options-not-idempotent';
+  'model-change' | 'model-options-not-idempotent';
 /** Server-owned metadata key for the accepted start launch plan. */
 export const MODEL_LAUNCH_PLAN_METADATA_KEY = 'modelLaunchPlan';
 /** Server-owned boolean retained solely for bounded resolution telemetry. */
@@ -362,9 +360,7 @@ export const DELEGATION_PROVENANCE_METADATA_KEY = 'stationDelegationProvenance';
 export const DELEGATION_GRANT_METADATA_KEY = 'stationDelegationGrant';
 
 export type DelegationProvenance =
-  | 'caller-derived'
-  | 'runtime-attested'
-  | 'direct-claim';
+  'caller-derived' | 'runtime-attested' | 'direct-claim';
 
 /**
  * The approval level a delegated Session inherited from the chat that
@@ -1547,9 +1543,7 @@ export interface ResolvedAgentDefinition {
 }
 
 export type CapabilityDeliveryCapability =
-  | 'toolServers'
-  | 'skills'
-  | 'systemPrompt';
+  'toolServers' | 'skills' | 'systemPrompt';
 
 /** Receipt id for the (single, unnamed) agent prompt — receipts never carry prompt text. */
 export const SYSTEM_PROMPT_CAPABILITY_ID = 'agent-prompt';

@@ -979,10 +979,7 @@ describe('#3429: a continued attached conversation opens in the dock', () => {
   });
 
   type Kind =
-    | 'project folder'
-    | 'folder inside the project'
-    | 'worktree'
-    | 'No project';
+    'project folder' | 'folder inside the project' | 'worktree' | 'No project';
   test.each([
     ['claude', 'project folder'],
     ['codex', 'project folder'],

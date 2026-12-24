@@ -3056,8 +3056,7 @@ export interface ConsentDecisionCredentialResolver {
 }
 
 export type ConsentCredentialAuthority =
-  | 'operator-credential'
-  | 'device-consent-scope';
+  'operator-credential' | 'device-consent-scope';
 
 /**
  * Who may decide a {@link ConsentTransaction} with a device-session

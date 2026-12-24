@@ -176,8 +176,7 @@ type BoundRecord<T> = {
 };
 
 export type PasteBackResult =
-  | { ok: true; params: URLSearchParams }
-  | { ok: false; reason: string };
+  { ok: true; params: URLSearchParams } | { ok: false; reason: string };
 
 export type OAuthFailureCode =
   | 'invalid_client'

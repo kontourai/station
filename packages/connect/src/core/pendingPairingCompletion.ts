@@ -18,8 +18,7 @@ const MAX_RETRY_DELAY_MS = 5_000;
 const RATE_LIMITED_RETRY_DELAY_MS = 10_000;
 
 export type PendingPairingProgress =
-  | { status: 'waiting-for-approval' }
-  | { status: 'waiting-for-connection' };
+  { status: 'waiting-for-approval' } | { status: 'waiting-for-connection' };
 
 export type PendingPairingExchangeResult = Awaited<
   ReturnType<typeof exchangeDevicePairing>

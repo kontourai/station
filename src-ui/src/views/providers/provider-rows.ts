@@ -244,10 +244,7 @@ export function proxiedSignInCandidates(
 
 /** What Station learned about a proxied engine's own accounts. */
 export type NativeSignIn =
-  | 'signed-in'
-  | 'not-signed-in'
-  | 'pending'
-  | 'unavailable';
+  'signed-in' | 'not-signed-in' | 'pending' | 'unavailable';
 
 /**
  * The engines Station verified a sign-in for, and only those with accounts to

@@ -30,10 +30,7 @@ import { RelativeTime } from '../pull-requests/RelativeTime';
 
 type CheckSource = { target: PullRequestReviewTarget; headSha: string };
 type DisplayState =
-  | PullRequestCheckState
-  | 'blocked'
-  | 'approval'
-  | 'superseded';
+  PullRequestCheckState | 'blocked' | 'approval' | 'superseded';
 function displayState(check: PullRequestCheck): DisplayState {
   if (check.superseded) return 'superseded';
   if (check.approvalRequired) return 'approval';

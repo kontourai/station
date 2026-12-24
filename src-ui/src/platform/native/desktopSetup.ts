@@ -3,12 +3,7 @@ import { invokeTauri } from './tauriInvoke';
 
 export type DesktopSetupState = 'welcome' | 'skipped' | 'disabled' | 'ready';
 type SetupAction =
-  | 'status'
-  | 'enable'
-  | 'disable'
-  | 'skip'
-  | 'install'
-  | 'restart';
+  'status' | 'enable' | 'disable' | 'skip' | 'install' | 'restart';
 
 // The shell supplies the channel, installation root, policy and consent
 // prompt. No URL, command line or Station credential crosses this boundary.

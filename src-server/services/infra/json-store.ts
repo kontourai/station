@@ -57,9 +57,7 @@ export type JsonStoreAtomicWriteDurability = 'crash-safe' | 'tear-safe';
  * unnamed store records nothing, so the attribute cannot carry a path.
  */
 export type JsonFileStoreMetricName =
-  | 'notifications'
-  | 'notification-tombstones'
-  | 'principal-notifications';
+  'notifications' | 'notification-tombstones' | 'principal-notifications';
 
 export interface JsonFileStoreOptions {
   /** Opt-in read-owner bound. Oversize/non-regular files are not corruption. */

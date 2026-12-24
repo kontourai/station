@@ -31,9 +31,7 @@ export interface RuntimeCredentialActivityContext {
 }
 
 export type RuntimeCredentialAuthority =
-  | 'operator-credential'
-  | 'device-credential'
-  | 'operator-session';
+  'operator-credential' | 'device-credential' | 'operator-session';
 export const RUNTIME_CREDENTIAL_AUTHORITY_VAR =
   'stationRuntimeCredentialAuthority';
 
@@ -56,9 +54,7 @@ declare module 'hono' {
  * LAN / Tauri / access-request grants — it is NOT local-operator proof.
  */
 export type RuntimeDevicePairingSource =
-  | 'same-origin'
-  | 'pairing-code'
-  | 'tailnet';
+  'same-origin' | 'pairing-code' | 'tailnet';
 
 /**
  * Mint-time proof that issuance presented the local-grant secret or the
@@ -1151,10 +1147,7 @@ export class RuntimeAuthFailureLimiter {
 const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export type RuntimeMutationClass =
-  | 'unbudgeted'
-  | 'streaming'
-  | 'standard'
-  | 'performance-diagnostic';
+  'unbudgeted' | 'streaming' | 'standard' | 'performance-diagnostic';
 
 /**
  * Authenticated mutation routes that initiate a long-lived streaming response
@@ -1227,10 +1220,7 @@ function pathMatchesRoutePattern(path: string, pattern: string): boolean {
 
 /** Budget principal source — which verified credential mode derived the key. */
 export type BudgetPrincipalSource =
-  | 'bearer'
-  | 'session'
-  | 'loopback'
-  | 'native-device';
+  'bearer' | 'session' | 'loopback' | 'native-device';
 
 const BUDGET_PRINCIPAL_VAR = 'stationBudgetPrincipal';
 

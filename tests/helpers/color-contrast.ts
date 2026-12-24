@@ -53,10 +53,7 @@ import type { Locator } from '@playwright/test';
 
 /** Pseudo-elements whose own `color` can be measured against the host's backdrop. */
 export type PseudoElement =
-  | '::placeholder'
-  | '::before'
-  | '::after'
-  | '::first-line';
+  '::placeholder' | '::before' | '::after' | '::first-line';
 
 export interface ContrastOptions {
   /**

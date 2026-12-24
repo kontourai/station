@@ -70,8 +70,7 @@ interface LoadedKey {
 }
 
 type RotationExpectation =
-  | ApprovedStationConnectionTrust
-  | { generation: number; keyId: string };
+  ApprovedStationConnectionTrust | { generation: number; keyId: string };
 
 async function matchesRotation(
   current: ApprovedStationConnectionTrust,

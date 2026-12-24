@@ -23,9 +23,7 @@ export type WorkspacePaneHostPopOutAvailability =
  * command messages may contain host details and never enter React state.
  */
 export type WorkspacePaneHostPopOutRequestResult =
-  | { status: 'opened' }
-  | { status: 'unavailable' }
-  | { status: 'failed' };
+  { status: 'opened' } | { status: 'unavailable' } | { status: 'failed' };
 
 /** Resolves the current pane occurrence before the command surface enables pop-out. */
 export type WorkspacePaneHostPopOut =

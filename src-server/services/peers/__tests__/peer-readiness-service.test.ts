@@ -10,9 +10,7 @@ import { PeerReadinessService } from '../peer-readiness-service.js';
  * prober sent, so caching and "no credential" are observed on the wire.
  */
 type Answer =
-  | { status: number; body: string; contentType?: string }
-  | 'hang'
-  | 'destroy';
+  { status: number; body: string; contentType?: string } | 'hang' | 'destroy';
 const servers: Server[] = [];
 async function peer(answer: () => Answer) {
   const seen = { hits: 0, headers: [] as Record<string, unknown>[] };

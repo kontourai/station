@@ -48,10 +48,7 @@ export interface DeviceShare {
 }
 
 export type DeviceShareRefusal =
-  | 'invalid-device'
-  | 'invalid-label'
-  | 'duplicate'
-  | 'not-found';
+  'invalid-device' | 'invalid-label' | 'duplicate' | 'not-found';
 
 /**
  * A device host is too busy to answer who a device is right now (#1973 D2:

@@ -238,8 +238,7 @@ export type EngineStreamEvent =
 
 /** Events Station itself injects into a running stream. */
 export type StationInjectedStreamEvent =
-  | ToolApprovalRequestStreamEvent
-  | McpElicitationRequestStreamEvent;
+  ToolApprovalRequestStreamEvent | McpElicitationRequestStreamEvent;
 
 /** Every event a Station consumer reads by type. */
 export type StationStreamEvent = EngineStreamEvent | StationInjectedStreamEvent;

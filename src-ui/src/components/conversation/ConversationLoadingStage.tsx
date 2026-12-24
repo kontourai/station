@@ -6,10 +6,7 @@ import './ConversationLoadingStage.css';
  * catch-up refetch.
  */
 export type ConversationLoadingStep =
-  | 'opening'
-  | 'reading'
-  | 'catching-up'
-  | 'rendering';
+  'opening' | 'reading' | 'catching-up' | 'rendering';
 
 const STEP_TEXT: Record<ConversationLoadingStep, string> = {
   opening: 'Opening conversation',

@@ -15,10 +15,7 @@ export interface SkillSourceContext {
 
 export type GuidanceAssetReferenceKind = 'skill' | 'provider-capability';
 export type GuidanceAssetSourceOwner =
-  | 'user'
-  | 'registry'
-  | 'plugin'
-  | 'provider';
+  'user' | 'registry' | 'plugin' | 'provider';
 export type GuidanceAssetConversionAction = 'provider-capability-to-skill';
 
 export interface GuidanceAssetReference {
@@ -47,8 +44,7 @@ export interface RegistryCatalogSelection {
  * reported by detection but has no catalog selection yet.
  */
 export type RegistrySourceKind =
-  | RegistryCatalogSelection['kind']
-  | 'integrations';
+  RegistryCatalogSelection['kind'] | 'integrations';
 
 /** One kind a source's content was recognized as providing. */
 export interface RegistrySourceDetectedKind {
@@ -146,13 +142,9 @@ export type SkillOutcome = 'success' | 'failure';
 
 export type GuidanceAssetKind = 'skill';
 export type GuidanceAssetStorageMode =
-  | 'json-inline'
-  | 'markdown-file'
-  | 'skill-package';
+  'json-inline' | 'markdown-file' | 'skill-package';
 export type GuidanceAssetRuntimeMode =
-  | 'slash-command'
-  | 'prompt-record'
-  | 'skill-catalog';
+  'slash-command' | 'prompt-record' | 'skill-catalog';
 
 export interface GuidanceAssetPackaging {
   installable: boolean;
@@ -240,10 +232,7 @@ export type RegistryAppPlacement = 'screen' | 'project-view' | 'pane';
  * a task; and panes or layouts that need a project's files.
  */
 export type RegistryAppWorksWith =
-  | 'chats-and-agents'
-  | 'knowledge'
-  | 'tasks'
-  | 'files-and-code';
+  'chats-and-agents' | 'knowledge' | 'tasks' | 'files-and-code';
 
 /**
  * The facts of a plugin that has a screen (a layout or a Workspace Pane), or
@@ -606,11 +595,7 @@ export function deriveRegistryAppFacts(input: {
  * - `unknown`: the source does not say; only Station curation records this.
  */
 export type RegistryMcpAuthMode =
-  | 'dcr'
-  | 'pre-registered-required'
-  | 'token'
-  | 'none'
-  | 'unknown';
+  'dcr' | 'pre-registered-required' | 'token' | 'none' | 'unknown';
 
 /**
  * - `qualified`: Station checked the endpoint and authorization mode against
@@ -625,10 +610,7 @@ export type RegistryMcpAuthMode =
  *   the source claims about itself.
  */
 export type RegistryMcpQualificationState =
-  | 'qualified'
-  | 'setup-required'
-  | 'blocked'
-  | 'unqualified';
+  'qualified' | 'setup-required' | 'blocked' | 'unqualified';
 
 export interface RegistryMcpServerListing {
   /** Reverse-DNS server name from server.json, exactly as published. */
@@ -730,12 +712,7 @@ export interface SkillVariable {
  * the two apart and no surface could name the difference (#1582 D6).
  */
 export type SkillOrigin =
-  | 'user'
-  | 'project'
-  | 'registry'
-  | 'plugin'
-  | 'package'
-  | 'migrated-playbook';
+  'user' | 'project' | 'registry' | 'plugin' | 'package' | 'migrated-playbook';
 
 /**
  * Why Station will not write a skill's own package, as a code a reader may
@@ -938,20 +915,11 @@ export interface PluginRegistryProvider {
 }
 
 export type ProviderCapabilityStatus =
-  | 'ready'
-  | 'warning'
-  | 'error'
-  | 'disabled'
-  | 'unknown';
+  'ready' | 'warning' | 'error' | 'disabled' | 'unknown';
 export type ProviderCapabilityAuthStatus =
-  | 'authenticated'
-  | 'unauthenticated'
-  | 'unknown';
+  'authenticated' | 'unauthenticated' | 'unknown';
 export type ProviderCapabilityFreshness =
-  | 'live'
-  | 'cached'
-  | 'stale'
-  | 'unknown';
+  'live' | 'cached' | 'stale' | 'unknown';
 
 export interface ProviderCapabilityModel {
   id: string;
@@ -1017,9 +985,7 @@ export type ProviderDeclaredHandshakeFact =
  * `grok agent` (its `initialize` result sets `_meta.grokShell: true`).
  */
 export type ProviderDeclaredEngineVariant =
-  | 'kiro-v2'
-  | 'kiro-v3'
-  | 'grok-build';
+  'kiro-v2' | 'kiro-v3' | 'grok-build';
 
 /**
  * Feature flags an engine declared under its vendor namespace in

@@ -27,9 +27,7 @@ interface LocalUiIdentityTarget {
 type LocalUiIdentityTargetSource = () => LocalUiIdentityTarget | undefined;
 
 export type LocalUiAccessNotice =
-  | string
-  | { kind: 'removed' }
-  | { kind: 'launcher-refused'; status: number };
+  string | { kind: 'removed' } | { kind: 'launcher-refused'; status: number };
 
 type LocalUiSessionResolution =
   | { kind: 'authenticated' }

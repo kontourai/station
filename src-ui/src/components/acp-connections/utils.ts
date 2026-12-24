@@ -12,11 +12,7 @@ type ACPConnectionReadiness =
   | 'Off';
 
 type ACPConnectionStatusTone =
-  | 'ready'
-  | 'checking'
-  | 'setup-needed'
-  | 'unavailable'
-  | 'off';
+  'ready' | 'checking' | 'setup-needed' | 'unavailable' | 'off';
 
 type RecommendedAction = 'Enable' | 'Reconnect' | 'Retry check' | null;
 

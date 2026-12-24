@@ -39,11 +39,7 @@ import { findAuthoredAgentForEngineConnection } from '../modals/new-chat-modal-u
  * - `undetected` — not found on this machine. Secondary, never checked.
  */
 type FirstRunEngineState =
-  | 'available'
-  | 'detected_connect'
-  | 'enabled'
-  | 'blocked'
-  | 'undetected';
+  'available' | 'detected_connect' | 'enabled' | 'blocked' | 'undetected';
 
 interface FirstRunEngineOption {
   engineId: string;

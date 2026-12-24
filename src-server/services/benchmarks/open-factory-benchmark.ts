@@ -69,9 +69,7 @@ interface OpenFactoryConfiguration {
 }
 
 type OpenFactorySuiteTarget =
-  | { worker: string }
-  | { stage: string }
-  | { scopeMode: 'task' };
+  { worker: string } | { stage: string } | { scopeMode: 'task' };
 
 interface OpenFactorySuite {
   name: string;

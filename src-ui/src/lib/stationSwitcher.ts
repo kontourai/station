@@ -51,10 +51,7 @@ export function matchesStationFilter(
  * - `unreachable`: nothing answered before the deadline.
  */
 export type StationReachability =
-  | 'online'
-  | 'recovering'
-  | 'unconfirmed'
-  | 'unreachable';
+  'online' | 'recovering' | 'unconfirmed' | 'unreachable';
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 

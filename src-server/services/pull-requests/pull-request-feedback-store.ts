@@ -153,12 +153,7 @@ export interface StoredWatchRefusal {
 }
 
 export type StoredDeliveryState =
-  | 'pending'
-  | 'submitting'
-  | 'queued'
-  | 'sent'
-  | 'superseded'
-  | 'dismissed';
+  'pending' | 'submitting' | 'queued' | 'sent' | 'superseded' | 'dismissed';
 
 export interface StoredDelivery {
   id: string;
@@ -185,11 +180,7 @@ export interface DeliverySummary {
 }
 
 export type StoredBatchState =
-  | 'submitting'
-  | 'queued'
-  | 'sent'
-  | 'refused'
-  | 'cancelled';
+  'submitting' | 'queued' | 'sent' | 'refused' | 'cancelled';
 
 export interface StoredBatch {
   key: string;

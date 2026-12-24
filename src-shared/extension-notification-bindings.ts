@@ -330,9 +330,7 @@ export type EngineExtensionWire =
  *   identity (`resolveAcpEngineVariant`) says which engine does.
  */
 export type EngineExtensionBasis =
-  | 'declared'
-  | 'client-announced'
-  | 'undeclared-engine';
+  'declared' | 'client-announced' | 'undeclared-engine';
 
 /** The live capture in this repository the `grok-1.0.77` rows were observed in. */
 export const GROK_LIVE_CAPTURE =

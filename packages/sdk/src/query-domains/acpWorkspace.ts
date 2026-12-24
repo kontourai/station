@@ -808,8 +808,7 @@ export function useCreateACPConnectionMutation(
 
 /** An entry id, or an id with the command confirmed for a public listing. */
 export type ACPRegistryInstallRequest =
-  | string
-  | { id: string; confirmCommand?: ACPRegistryConfirmedCommand };
+  string | { id: string; confirmCommand?: ACPRegistryConfirmedCommand };
 
 export function useInstallACPConnectionRegistryEntryMutation(
   options?: ACPWriteOptions<ACPRegistryInstallRequest>,

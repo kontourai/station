@@ -62,9 +62,7 @@ import { errorMessage } from '../schemas/schemas.js';
  *   with an operator control instead.
  */
 export type PluginIdentityDisposition =
-  | 'projected'
-  | 'projected-with-residual'
-  | 'operator-only';
+  'projected' | 'projected-with-residual' | 'operator-only';
 
 export interface PluginIdentityRoute {
   method: 'GET' | 'POST';

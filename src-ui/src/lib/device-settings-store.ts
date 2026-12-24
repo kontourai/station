@@ -427,8 +427,7 @@ function validateModelPickerPreferences(
 }
 
 type ImportValidationOutcome<K extends keyof DeviceSettings> =
-  | { valid: true; value: DeviceSettings[K] }
-  | { valid: false };
+  { valid: true; value: DeviceSettings[K] } | { valid: false };
 
 /** Validates (and, for composites, default-fills) one imported value against its registry descriptor. */
 /**

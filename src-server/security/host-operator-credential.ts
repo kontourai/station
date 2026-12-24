@@ -37,9 +37,7 @@ import {
  * position. See `docs/design/operator-device-access.md`.
  */
 export type OperatorCredentialPosition =
-  | 'host-direct'
-  | 'host-ui-proxy'
-  | 'off-host';
+  'host-direct' | 'host-ui-proxy' | 'off-host';
 
 /**
  * Headers a forwarding hop adds. Any of them present means the request did

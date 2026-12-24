@@ -39,10 +39,7 @@ export interface TerminalSessionTarget {
 }
 
 export type TerminalSessionStatus =
-  | 'starting'
-  | 'running'
-  | 'exited'
-  | 'failed';
+  'starting' | 'running' | 'exited' | 'failed';
 
 /**
  * - `connecting`: waiting for the socket or the session.
@@ -53,12 +50,7 @@ export type TerminalSessionStatus =
  * - `detached`: this view stopped; the shell itself may still run.
  */
 export type TerminalSessionState =
-  | 'connecting'
-  | 'replaying'
-  | 'ready'
-  | 'reconnecting'
-  | 'failed'
-  | 'detached';
+  'connecting' | 'replaying' | 'ready' | 'reconnecting' | 'failed' | 'detached';
 
 export type TerminalSessionErrorCode =
   | 'unsupported-host'

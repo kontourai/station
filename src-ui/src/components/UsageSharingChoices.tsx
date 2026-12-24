@@ -33,10 +33,7 @@ export function kontourReceivesOnlyLite(
  * older host that settled without capabilities, ungated as before.
  */
 export type TelemetryChoiceAuthority =
-  | TelemetryChoiceCapabilities
-  | 'loading'
-  | 'error'
-  | undefined;
+  TelemetryChoiceCapabilities | 'loading' | 'error' | undefined;
 
 /**
  * The tier `PUT /config/app` compares a write for `publisher` against: the

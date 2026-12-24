@@ -36,8 +36,7 @@ export interface ShellLaunch {
  * `outputCapBytes` (see `command-process.ts`).
  */
 export type ShellSpawnKind =
-  | { kind?: 'interactive' }
-  | { kind: 'command'; outputCapBytes: number };
+  { kind?: 'interactive' } | { kind: 'command'; outputCapBytes: number };
 
 /** Handles may be local PTYs or proxies to supervisor-owned workloads. */
 export interface ShellHost {

@@ -792,9 +792,7 @@ export type LayoutComponentRef =
  * a rendering boundary only; they do not authorize a plugin or an MCP tool.
  */
 export type LayoutRendererCapability =
-  | 'trusted-plugin-react'
-  | 'sandboxed-mcp-app'
-  | 'sandboxed-plugin-frame';
+  'trusted-plugin-react' | 'sandboxed-mcp-app' | 'sandboxed-plugin-frame';
 
 /** A declared alternative renderer, selected only when its requirements hold. */
 export interface LayoutAlternativeRenderer {
@@ -1046,9 +1044,7 @@ type LayoutTypeRegistryKey = (typeof LAYOUT_TYPE_REGISTRY_KEYS)[number];
  * contributed layout alike (#2995).
  */
 export type ProjectLayoutRendererKind =
-  | 'layout-view'
-  | 'stack'
-  | LayoutTypeRegistryKey;
+  'layout-view' | 'stack' | LayoutTypeRegistryKey;
 
 /** The subset of `LayoutConfig` (as a read answers it) the dispatch reads. */
 export interface ProjectLayoutRendererFacts {

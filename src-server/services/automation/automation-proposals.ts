@@ -948,8 +948,7 @@ CREATE INDEX IF NOT EXISTS automation_proposals_created
 const OPEN_STATES = "('open', 'confirming')";
 
 export type AutomationProposalStoredState =
-  | AutomationProposalState
-  | 'confirming';
+  AutomationProposalState | 'confirming';
 
 /**
  * The verified station-control caller that proposed it, as the scope rule

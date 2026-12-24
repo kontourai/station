@@ -36,8 +36,7 @@ export type CodingGitRefusal =
   | { code: `remote-${GitRemoteRefusal}`; remote: string; url: string };
 
 export type CodingGitOutcome<T> =
-  | { ok: true; value: T }
-  | { ok: false; refusal: CodingGitRefusal };
+  { ok: true; value: T } | { ok: false; refusal: CodingGitRefusal };
 
 /** A git command that ran and failed (a hook, a rejected push, …). */
 class CodingGitCommandError extends Error {

@@ -303,10 +303,7 @@ export function resizeFloatFrame(input: {
 }
 
 export type FloatArrowKey =
-  | 'ArrowUp'
-  | 'ArrowDown'
-  | 'ArrowLeft'
-  | 'ArrowRight';
+  'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
 
 const ARROW_KEYS: ReadonlySet<string> = new Set<FloatArrowKey>([
   'ArrowUp',

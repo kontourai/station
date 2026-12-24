@@ -45,9 +45,7 @@ import { isGitMetadataName } from '../../utils/git-metadata-name.js';
 
 /** Why an entry was left out, not refused. The UI words each. */
 export type SnapshotSkipReason =
-  | 'symbolic-link'
-  | 'special-file'
-  | 'git-metadata';
+  'symbolic-link' | 'special-file' | 'git-metadata';
 
 export interface SnapshotSkip {
   path: string;

@@ -246,11 +246,7 @@ export interface MigratedAgentRow {
 }
 
 export type PlaybookSkillMigrationStatus =
-  | 'skipped'
-  | 'migrated'
-  | 'dry-run'
-  | 'pending'
-  | 'failed';
+  'skipped' | 'migrated' | 'dry-run' | 'pending' | 'failed';
 
 export interface PlaybookSkillMigrationReport {
   status: PlaybookSkillMigrationStatus;

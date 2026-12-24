@@ -22,9 +22,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 export type PinnedArtifactFailure =
-  | 'download-failed'
-  | 'size-mismatch'
-  | 'integrity-mismatch';
+  'download-failed' | 'size-mismatch' | 'integrity-mismatch';
 
 export class PinnedArtifactError extends Error {
   constructor(

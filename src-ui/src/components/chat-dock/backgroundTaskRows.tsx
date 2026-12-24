@@ -94,10 +94,7 @@ function outcomeLabel(
 
 /** Every status a background-task card or a child-work row can show. */
 export type WorkStatus =
-  | BackgroundTaskState
-  | ChildWorkDisplayStatus
-  | 'cut-off'
-  | 'needs-you';
+  BackgroundTaskState | ChildWorkDisplayStatus | 'cut-off' | 'needs-you';
 
 /**
  * One tone per status, regardless of row. An unconfirmed stop and a missing result are neutral: neither is

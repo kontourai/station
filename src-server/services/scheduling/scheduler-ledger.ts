@@ -312,19 +312,13 @@ export type SchedulerSettlementOutcome =
   | SchedulerUnavailable;
 
 export type SchedulerInvocationOutcome =
-  | { kind: 'applied' }
-  | { kind: 'stale' }
-  | SchedulerUnavailable;
+  { kind: 'applied' } | { kind: 'stale' } | SchedulerUnavailable;
 
 export type SchedulerDeferredOutcome =
-  | { kind: 'applied' }
-  | { kind: 'stale' }
-  | SchedulerUnavailable;
+  { kind: 'applied' } | { kind: 'stale' } | SchedulerUnavailable;
 
 export type SchedulerStarterReleaseOutcome =
-  | { kind: 'applied' }
-  | { kind: 'stale' }
-  | SchedulerUnavailable;
+  { kind: 'applied' } | { kind: 'stale' } | SchedulerUnavailable;
 
 export type SchedulerNotInvokedOutcome =
   | { kind: 'claimed'; receipt: SchedulerDispatchReceipt }
@@ -446,8 +440,7 @@ export class SchedulerStorageCorruptError extends Error {
 }
 
 export type SchedulerReadOutcome<T> =
-  | { kind: 'available'; value: T }
-  | SchedulerUnavailable;
+  { kind: 'available'; value: T } | SchedulerUnavailable;
 
 /** Monitor accounting is part of the scheduler authority, never a second DB. */
 export const EXTERNAL_MONITOR_LEDGER_RETENTION_DAYS = 31;
@@ -675,9 +668,7 @@ export interface MonitorTerminalAnnouncementOutbox {
  * call cannot survive the gap between changing monitor state and delivery.
  */
 export type MonitorProbeTerminalOutcome =
-  | 'terminal'
-  | 'unauthorized'
-  | 'budget-exhausted';
+  'terminal' | 'unauthorized' | 'budget-exhausted';
 
 export type MonitorProbeTerminalAnnouncement = Readonly<{
   id: string;

@@ -86,11 +86,7 @@ export type MessageDeliveryState =
 
 /** The durable outbox row's status (`lib/outboundQueue.ts`). */
 export type OutboxDeliveryStatus =
-  | 'pending'
-  | 'invoking'
-  | 'accepted'
-  | 'failed'
-  | 'may-have-started';
+  'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
 
 export interface MessageDeliverySignals {
   /** The transcript holds this message's turn (its `turn.started` matched). */

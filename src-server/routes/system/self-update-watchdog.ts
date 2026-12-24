@@ -87,9 +87,7 @@ function healthCheckUrl(host: string, port: number): string {
 }
 
 type ProbeOutcome =
-  | { kind: 'healthy' }
-  | { kind: 'unreachable' }
-  | { kind: 'identity-mismatch' };
+  { kind: 'healthy' } | { kind: 'unreachable' } | { kind: 'identity-mismatch' };
 
 /**
  * A single bounded health-probe attempt: connect, and if — and only if — the

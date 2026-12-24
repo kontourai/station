@@ -19,8 +19,7 @@ export function expandCommandTemplate(
 }
 
 type SkillVariableSubstitution =
-  | { ok: true; content: string }
-  | { ok: false; missing: string[] };
+  { ok: true; content: string } | { ok: false; missing: string[] };
 
 /**
  * Substitute a skill's `{{variables}}` — the ONE derivation shared by the
@@ -133,8 +132,7 @@ export function parseShellWords(input: string): ShellWords {
 }
 
 type SkillVariableArgs =
-  | { ok: true; provided: Record<string, string> }
-  | { ok: false; error: string };
+  { ok: true; provided: Record<string, string> } | { ok: false; error: string };
 
 /**
  * Map parsed command words onto a skill's declared variables (

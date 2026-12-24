@@ -241,9 +241,7 @@ function delegationRequestProjection(
  * Absent means the record predates this field, not `local`.
  */
 export type DelegationProjectSlugJoin =
-  | 'local'
-  | 'directory-corroborated'
-  | 'unverified-cross-machine';
+  'local' | 'directory-corroborated' | 'unverified-cross-machine';
 
 export interface DelegatedTaskHandle {
   clientTurnId?: string;

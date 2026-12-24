@@ -6,9 +6,7 @@ import type {
 } from './native-invocation-runs.js';
 
 export type VoiceTurnTransition =
-  | { kind: 'applied' }
-  | { kind: 'stale' }
-  | { kind: 'unavailable' };
+  { kind: 'applied' } | { kind: 'stale' } | { kind: 'unavailable' };
 
 type VoiceTurnState = 'running' | 'completed' | 'failed' | 'indeterminate';
 

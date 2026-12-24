@@ -93,8 +93,7 @@ interface Options<I, R> {
 }
 
 type WriteResult<R> =
-  | { ok: true; result: R | undefined }
-  | { ok: false; state: WriteState };
+  { ok: true; result: R | undefined } | { ok: false; state: WriteState };
 
 const IDLE: WriteState = { kind: 'idle' };
 const REREAD_DELAYS_MS: readonly number[] = [300, 900];

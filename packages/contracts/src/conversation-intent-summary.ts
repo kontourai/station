@@ -106,5 +106,4 @@ export interface ConversationIntentSummaryV2 {
 
 /** Public reads are always a real versioned union; do not pretend v1 is v2. */
 export type ConversationIntentSummary =
-  | ConversationIntentSummaryV1
-  | ConversationIntentSummaryV2;
+  ConversationIntentSummaryV1 | ConversationIntentSummaryV2;

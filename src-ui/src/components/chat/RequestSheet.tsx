@@ -33,10 +33,7 @@ import './RequestSheet.css';
 
 /** What the card says about the request. Derived by the caller, never stored here. */
 export type RequestCardState =
-  | 'pending'
-  | 'answered'
-  | 'declined'
-  | 'cancelled';
+  'pending' | 'answered' | 'declined' | 'cancelled';
 
 const STATE_LABEL: Record<RequestCardState, string> = {
   pending: 'Waiting for you',

@@ -37,10 +37,7 @@ export const PROJECT_OPEN_FACTORY_MAX_STAGES = 200;
  * - `unsupported`: `schemaVersion` is not the supported version; no inventory.
  */
 export type ProjectOpenFactoryStatus =
-  | 'complete'
-  | 'incomplete'
-  | 'invalid'
-  | 'unsupported';
+  'complete' | 'incomplete' | 'invalid' | 'unsupported';
 
 /**
  * - `invalid`: breaks the pinned spec or schemas.
@@ -49,10 +46,7 @@ export type ProjectOpenFactoryStatus =
  * - `refused`: not read (a link, special file, path outside the root, or a size or count limit).
  */
 export type ProjectOpenFactoryDiagnosticCategory =
-  | 'invalid'
-  | 'unsupported'
-  | 'unresolved'
-  | 'refused';
+  'invalid' | 'unsupported' | 'unresolved' | 'refused';
 
 export interface ProjectOpenFactoryDiagnostic {
   severity: 'error' | 'warning';
@@ -74,8 +68,7 @@ export interface ProjectOpenFactoryDiagnostic {
 
 /** A setting resolved locally, or one only a runtime could resolve. */
 export type ProjectOpenFactorySetting<T> =
-  | { resolved: true; value: T }
-  | { resolved: false; reason: string };
+  { resolved: true; value: T } | { resolved: false; reason: string };
 
 export interface ProjectOpenFactoryRepository {
   owner: string;
@@ -143,13 +136,7 @@ export interface ProjectOpenFactoryDigest {
 }
 
 export type ProjectOpenFactoryWorkerRole =
-  | 'foreman'
-  | 'triage'
-  | 'spec'
-  | 'implement'
-  | 'review'
-  | 'verify'
-  | 'custom';
+  'foreman' | 'triage' | 'spec' | 'implement' | 'review' | 'verify' | 'custom';
 
 export interface ProjectOpenFactorySkill {
   name: string;
@@ -181,8 +168,7 @@ export interface ProjectOpenFactoryWorker {
 }
 
 export type ProjectOpenFactoryWorkerReference =
-  | { kind: 'local'; name: string }
-  | { kind: 'shared'; reference: string };
+  { kind: 'local'; name: string } | { kind: 'shared'; reference: string };
 
 export interface ProjectOpenFactoryEdge {
   target: string;

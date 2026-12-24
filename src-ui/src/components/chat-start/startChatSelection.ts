@@ -146,10 +146,7 @@ export type SeveralModelStart = {
 };
 
 export type FirstStartOutcome =
-  | 'accepted'
-  | 'refused'
-  | 'not-sent'
-  | 'unconfirmed';
+  'accepted' | 'refused' | 'not-sent' | 'unconfirmed';
 
 export type StartAnother = {
   isCurrent: () => boolean;

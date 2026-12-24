@@ -178,10 +178,7 @@ export interface ReviewDeltaAssessment {
 }
 
 export type ReviewExecutionStatus =
-  | 'completed'
-  | 'failed'
-  | 'timed-out'
-  | 'invalid-output';
+  'completed' | 'failed' | 'timed-out' | 'invalid-output';
 
 export interface ReviewExecutionRecord {
   reviewerId: string;

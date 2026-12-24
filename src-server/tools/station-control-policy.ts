@@ -81,17 +81,11 @@ export type StationControlAssuranceRequirement =
  *   including a session with no recorded owner.
  */
 export type StationControlRoleRequirement =
-  | 'operator'
-  | 'project'
-  | 'self'
-  | 'appearance'
-  | 'none';
+  'operator' | 'project' | 'self' | 'appearance' | 'none';
 
 /** The approval class the auto-approve and platform-mutation gates read. */
 export type StationControlToolClass =
-  | 'read-only'
-  | 'bounded-write'
-  | 'mutating';
+  'read-only' | 'bounded-write' | 'mutating';
 
 /**
  * Whether only a person may take this action (decision 1: anything that runs
@@ -100,9 +94,7 @@ export type StationControlToolClass =
  * every tool trusted.
  */
 export type StationControlPersonOnly =
-  | 'never'
-  | 'always'
-  | 'when-trust-all-tools';
+  'never' | 'always' | 'when-trust-all-tools';
 
 export type StationControlHttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 

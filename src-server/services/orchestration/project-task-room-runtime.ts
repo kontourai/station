@@ -389,8 +389,7 @@ interface PendingAgentLifecycle {
 }
 
 type ProjectTaskRoomRuntimeOutcome<T> =
-  | T
-  | { readonly kind: 'not-found' | 'unavailable' };
+  T | { readonly kind: 'not-found' | 'unavailable' };
 
 type ProjectTaskRoomInspectionOutcome =
   | {

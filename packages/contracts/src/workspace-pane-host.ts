@@ -170,8 +170,7 @@ export interface WorkspacePaneHostSplit {
 }
 
 export type WorkspacePaneHostNode =
-  | WorkspacePaneHostTabGroup
-  | WorkspacePaneHostSplit;
+  WorkspacePaneHostTabGroup | WorkspacePaneHostSplit;
 
 /** A portable, data-only host shell. It never includes native handles or renderer callbacks. */
 export interface WorkspacePaneHostDocumentV1 {

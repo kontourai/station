@@ -16,10 +16,7 @@ import { RelaySetupHelp } from './RelaySetupHelp';
 const RELAY_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 type RelayTrustStatus =
-  | StationRelayRouteTrustStatus
-  | 'invalid'
-  | 'checking'
-  | 'unavailable';
+  StationRelayRouteTrustStatus | 'invalid' | 'checking' | 'unavailable';
 
 const TRUST_COPY: Record<
   Exclude<RelayTrustStatus, 'checking'>,

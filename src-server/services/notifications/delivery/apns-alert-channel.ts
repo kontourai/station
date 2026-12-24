@@ -76,11 +76,7 @@ import {
 
 /** The gateway's fixed-text vocabulary (deploy/push-gateway apns-request.ts). */
 export type ApnsAlertKind =
-  | 'attention'
-  | 'failed'
-  | 'done'
-  | 'hidden'
-  | 'hidden-urgent';
+  'attention' | 'failed' | 'done' | 'hidden' | 'hidden-urgent';
 
 /** What sounds and goes out at once; the gateway derives both from `kind`. */
 const URGENT: ReadonlySet<NotificationUrgency> = new Set([

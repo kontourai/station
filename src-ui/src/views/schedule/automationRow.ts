@@ -66,12 +66,7 @@ export function nextRunText(job: SchedulerJob, now: number): string {
 }
 
 export type AutomationStatus =
-  | 'Active'
-  | 'Held'
-  | 'Paused'
-  | 'Running'
-  | 'Done'
-  | 'Missed';
+  'Active' | 'Held' | 'Paused' | 'Running' | 'Done' | 'Missed';
 
 export function automationStatus(
   job: SchedulerJob,

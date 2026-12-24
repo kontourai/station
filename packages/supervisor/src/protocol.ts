@@ -153,10 +153,7 @@ export interface SubscribeRequest {
 }
 
 export type ControlRequest =
-  | StatusRequest
-  | HandoffRequest
-  | StopRequest
-  | SubscribeRequest;
+  StatusRequest | HandoffRequest | StopRequest | SubscribeRequest;
 
 // ---------------------------------------------------------------------------
 // Control channel: supervisor -> client
@@ -187,12 +184,7 @@ export interface ErrorMessage {
 }
 
 export type GenerationState =
-  | 'starting'
-  | 'parked'
-  | 'promoted'
-  | 'serving'
-  | 'draining'
-  | 'exited';
+  'starting' | 'parked' | 'promoted' | 'serving' | 'draining' | 'exited';
 
 export interface GenerationStatus {
   generation: number;
@@ -206,11 +198,7 @@ export interface GenerationStatus {
 }
 
 export type SupervisorState =
-  | 'starting'
-  | 'serving'
-  | 'handoff'
-  | 'restarting'
-  | 'stopping';
+  'starting' | 'serving' | 'handoff' | 'restarting' | 'stopping';
 
 export interface ListenerStatus {
   name: string;

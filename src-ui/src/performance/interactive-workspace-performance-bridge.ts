@@ -1162,10 +1162,7 @@ async function measure100kFile(
 }
 
 type FileMeasurementStage =
-  | 'PREPARE_CORPUS'
-  | 'OPEN_FILE'
-  | 'SCROLL_FILE'
-  | 'RENDER_DIFF';
+  'PREPARE_CORPUS' | 'OPEN_FILE' | 'SCROLL_FILE' | 'RENDER_DIFF';
 
 function fileMeasurementStageError(
   stage: FileMeasurementStage,

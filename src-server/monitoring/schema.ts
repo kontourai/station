@@ -13,11 +13,7 @@
 // ── GenAI operation names (OTel well-known values) ──────────────────
 
 export type GenAiOperationName =
-  | 'chat'
-  | 'invoke_agent'
-  | 'execute_tool'
-  | 'embeddings'
-  | 'text_completion';
+  'chat' | 'invoke_agent' | 'execute_tool' | 'embeddings' | 'text_completion';
 
 // ── Attribute key constants ─────────────────────────────────────────
 // Re-exported from shared — single source of truth for both UI and server.

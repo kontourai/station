@@ -80,9 +80,7 @@ export type RuntimeEventContentLookup = (
  * the per-event ceiling) the marker saying it was not kept.
  */
 export type SpillableText =
-  | string
-  | RuntimeEventContentRef
-  | RuntimeEventContentUnavailable;
+  string | RuntimeEventContentRef | RuntimeEventContentUnavailable;
 
 export function isRuntimeEventContentDigest(value: unknown): value is string {
   return typeof value === 'string' && CONTENT_DIGEST_PATTERN.test(value);

@@ -309,11 +309,7 @@ export interface BackgroundTaskNotice {
  * table in docs/design/chat-composer.md (Ephemeral notices) lists each kind.
  */
 export type EphemeralEnd =
-  | 'next-send'
-  | 'turn-idle'
-  | 'turn-started'
-  | 'retry-settled'
-  | 'dismissed';
+  'next-send' | 'turn-idle' | 'turn-started' | 'retry-settled' | 'dismissed';
 
 export type EphemeralMessage = ChatMessage & {
   /** What ends this notice; see {@link EphemeralEnd}. */

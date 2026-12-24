@@ -141,11 +141,7 @@ const TAKE_OVER =
  * nothing that exists.
  */
 export type SecuredObjectRole =
-  | 'file'
-  | 'policy-folder'
-  | 'ancestor-folder'
-  | 'policy-key'
-  | 'ancestor-key';
+  'file' | 'policy-folder' | 'ancestor-folder' | 'policy-key' | 'ancestor-key';
 
 const WRITE_MASKS: Readonly<Record<SecuredObjectRole, number>> = {
   // FILE_WRITE_DATA/ADD_FILE, FILE_APPEND_DATA/ADD_SUBDIRECTORY,

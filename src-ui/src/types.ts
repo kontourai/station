@@ -633,12 +633,7 @@ export type AppConfig = Partial<
 
 /** The Station page's sections; their paths and words live in `views/station/station-sections.ts`. */
 export type StationSection =
-  | 'overview'
-  | 'fleet'
-  | 'devices'
-  | 'people'
-  | 'stations'
-  | 'saved';
+  'overview' | 'fleet' | 'devices' | 'people' | 'stations' | 'saved';
 
 export type SkillFilter = 'written' | 'added' | 'apps' | 'command';
 
@@ -715,11 +710,7 @@ export type NavigationView =
   | { type: 'not-found'; path: string };
 
 export type DeveloperTab =
-  | 'logs'
-  | 'system'
-  | 'telemetry'
-  | 'memory'
-  | 'archive';
+  'logs' | 'system' | 'telemetry' | 'memory' | 'archive';
 
 export type DockMode = 'left' | 'bottom' | 'right';
 

@@ -1449,12 +1449,7 @@ export interface ModelReroutedEvent extends CanonicalRuntimeEventBase {
  * protocol has no MCP status). Never a claim that it started or connected.
  */
 export type EngineMcpServerState =
-  | 'starting'
-  | 'ready'
-  | 'failed'
-  | 'needs-auth'
-  | 'disabled'
-  | 'configured';
+  'starting' | 'ready' | 'failed' | 'needs-auth' | 'disabled' | 'configured';
 
 /** One MCP server as the engine reports it. Engine-attributed, never Station's own view. */
 /** The longest MCP server name an engine status names; a longer one is dropped. */
@@ -1547,11 +1542,7 @@ export interface FlowRunAttachedEvent extends CanonicalRuntimeEventBase {
 }
 
 export type FlowGateVerdict =
-  | 'pass'
-  | 'route-back'
-  | 'block'
-  | 'wait'
-  | 'not-evaluated';
+  'pass' | 'route-back' | 'block' | 'wait' | 'not-evaluated';
 
 /** The older empty-outcome fallback looked like a pass without naming a gate. */
 export function isUnevaluatedFlowGateObservation(event: {
@@ -1685,10 +1676,7 @@ export interface PolicyStopVerdictEvent extends CanonicalRuntimeEventBase {
 }
 
 export type PlatformMutationOutcome =
-  | 'allowed'
-  | 'warned'
-  | 'blocked'
-  | 'failed';
+  'allowed' | 'warned' | 'blocked' | 'failed';
 
 /**
  * Emitted by the platform-mutation gate (S3 item 4) when an agent-driven
@@ -1722,9 +1710,7 @@ export interface PlatformMutationEvent extends CanonicalRuntimeEventBase {
 }
 
 export type WorkflowStateTrigger =
-  | 'session-start'
-  | 'gate-verdict'
-  | 'completion';
+  'session-start' | 'gate-verdict' | 'completion';
 
 /** Which process is authorized to mutate a bound workflow sidecar. */
 export type WorkflowSidecarOwnership = 'station-owned' | 'read-only-join';

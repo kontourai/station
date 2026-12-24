@@ -87,8 +87,7 @@ export type CredentialSettlementOutcome =
 
 /** Receipt deletion is a durable cleanup step, never a best-effort boolean. */
 export type CredentialReceiptAcknowledgement =
-  | { kind: 'applied' }
-  | { kind: 'unavailable' };
+  { kind: 'applied' } | { kind: 'unavailable' };
 
 interface CredentialRecoveryObservation {
   intent: ConnectionRecoveryIntent;

@@ -20,11 +20,7 @@ import { classifyNotificationCategory } from '@kontourai/station-shared/notifica
 export type { SurfaceId };
 
 export type ChannelKind =
-  | 'in-app'
-  | 'desktop-os'
-  | 'web-push'
-  | 'fcm-alert'
-  | 'apns-alert';
+  'in-app' | 'desktop-os' | 'web-push' | 'fcm-alert' | 'apns-alert';
 
 export interface ChannelTarget {
   surface: SurfaceId;

@@ -518,8 +518,7 @@ export interface ChildWorkEmptyState {
 
 /** What a chat's server said about its reporters' children. */
 export type ChildWorkReporterObservability =
-  | { kind: 'reported' }
-  | { kind: 'not-reported'; reason: string };
+  { kind: 'reported' } | { kind: 'not-reported'; reason: string };
 
 /**
  * Whether to tell the reader this chat's subagents cannot appear, and in

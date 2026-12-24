@@ -44,8 +44,7 @@ import {
 } from '../../providers/provider-plan-quota.js';
 
 export type TurnIdentityAnchor =
-  | string
-  | { readonly turnId: string; readonly invocationId: string };
+  string | { readonly turnId: string; readonly invocationId: string };
 
 export { currentTurnObservationLoss };
 

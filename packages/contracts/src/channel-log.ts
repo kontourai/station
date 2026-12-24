@@ -456,8 +456,7 @@ export interface ChannelDiagnostic {
  * this module's codes or casting theirs into it.
  */
 export type ChannelValidationResult<T, D = ChannelDiagnostic> =
-  | { ok: true; record: T }
-  | { ok: false; errors: string[]; diagnostics: D[] };
+  { ok: true; record: T } | { ok: false; errors: string[]; diagnostics: D[] };
 
 /**
  * Accumulates every violation instead of stopping at the first, with the one

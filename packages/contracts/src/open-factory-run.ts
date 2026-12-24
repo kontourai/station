@@ -334,11 +334,7 @@ export interface OpenFactoryStageOutput {
 }
 
 export type OpenFactoryRunStatus =
-  | 'active'
-  | 'completed'
-  | 'failed'
-  | 'blocked'
-  | 'canceled';
+  'active' | 'completed' | 'failed' | 'blocked' | 'canceled';
 
 export interface OpenFactoryRunView {
   local?: OpenFactoryAgentReceipt;

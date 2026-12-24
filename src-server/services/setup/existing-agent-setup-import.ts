@@ -121,11 +121,7 @@ type EffectState =
   | 'compensated'
   | 'indeterminate';
 type RollbackState =
-  | 'available'
-  | 'applied'
-  | 'conflict'
-  | 'failed'
-  | 'indeterminate';
+  'available' | 'applied' | 'conflict' | 'failed' | 'indeterminate';
 type EffectRecord = {
   id: string;
   action: 'import' | 'skip';

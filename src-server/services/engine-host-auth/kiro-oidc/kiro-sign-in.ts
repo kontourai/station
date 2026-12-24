@@ -73,10 +73,7 @@ export interface KiroSignInDeps {
 
 /** Why a sign-in request was refused before anything was sent. */
 export type HostAuthLoginRefusal =
-  | 'start-url'
-  | 'region'
-  | 'identity'
-  | 'browser-not-on-host';
+  'start-url' | 'region' | 'identity' | 'browser-not-on-host';
 
 /** The fixed text a refusal shows; the request's own values never appear in it. */
 export const HOST_AUTH_LOGIN_REFUSAL_TEXT: Record<

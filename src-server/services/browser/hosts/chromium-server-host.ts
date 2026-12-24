@@ -458,8 +458,7 @@ export type ChromiumHostEvent =
 export type PausedRequestBlock = 'station-self' | 'disallowed-url' | 'popup';
 
 export type PausedRequestDecision =
-  | { action: 'continue' }
-  | { action: 'fail'; reason: PausedRequestBlock };
+  { action: 'continue' } | { action: 'fail'; reason: PausedRequestBlock };
 
 /** Pure: what to do with one request CDP Fetch paused. */
 export function decidePausedRequest(

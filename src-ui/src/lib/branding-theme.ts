@@ -98,8 +98,7 @@ export interface StationSurfaceTextViolation {
 }
 
 export type BrandingThemeViolation =
-  | BrandOverrideViolation
-  | StationSurfaceTextViolation;
+  BrandOverrideViolation | StationSurfaceTextViolation;
 
 function stationSurfaceTextViolations(
   mode: BrandingThemeMode,

@@ -160,24 +160,16 @@ export interface WorkspacePaneAvailability {
 
 /** A capability fact that has to be reported explicitly to enable a pane. */
 export type WorkspacePaneAvailabilityCapability =
-  | 'supported'
-  | 'unsupported'
-  | 'unknown';
+  'supported' | 'unsupported' | 'unknown';
 
 export type WorkspacePaneAvailabilityPresence =
-  | 'present'
-  | 'missing'
-  | 'unknown';
+  'present' | 'missing' | 'unknown';
 
 export type WorkspacePaneAvailabilityPermission =
-  | 'granted'
-  | 'required'
-  | 'unknown';
+  'granted' | 'required' | 'unknown';
 
 export type WorkspacePaneAvailabilityHealth =
-  | 'healthy'
-  | 'unavailable'
-  | 'unknown';
+  'healthy' | 'unavailable' | 'unknown';
 
 export interface WorkspacePaneAvailabilityRequirements {
   /** An additional context requirement not represented by Pane binding IDs. */

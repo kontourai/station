@@ -296,11 +296,7 @@ export interface ProjectRoomNote {
   updatedAt: string;
 }
 export type ProjectRoomRequestState =
-  | 'reserved'
-  | 'started'
-  | 'published'
-  | 'uncertain'
-  | 'cancelled';
+  'reserved' | 'started' | 'published' | 'uncertain' | 'cancelled';
 export interface ProjectRoomAgentRequestInput {
   intentId: string;
   agentId: string;

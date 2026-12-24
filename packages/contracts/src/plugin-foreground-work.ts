@@ -47,9 +47,7 @@ export type PluginForegroundWorkState =
 
 /** How far the owner is proved to have crossed its consequential boundary. */
 export type PluginForegroundWorkEffectDepth =
-  | 'uninvoked'
-  | 'possible-effect'
-  | 'confirmed-effect';
+  'uninvoked' | 'possible-effect' | 'confirmed-effect';
 
 /** Safe public projection. It contains no input, idempotency key, or host key. */
 export interface PluginForegroundRun {

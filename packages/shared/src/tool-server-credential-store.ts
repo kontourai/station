@@ -80,10 +80,7 @@ const ENGINE_FILE = 'engine-credentials.json';
 const ENGINE_HOST_AUTH_FILE = 'engine-host-auth.json';
 
 export type ToolServerCredentialStoreScope =
-  | 'instance'
-  | 'principal'
-  | 'engine'
-  | 'engine-host-auth';
+  'instance' | 'principal' | 'engine' | 'engine-host-auth';
 
 function credentialFileFor(scope: ToolServerCredentialStoreScope): string {
   return scope === 'principal'

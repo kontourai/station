@@ -9,8 +9,7 @@ import { engineSettingsForSave } from '../utils/engineSettingsForSave';
 import { useACPConnections } from './useACPConnections';
 
 type EngineSwitchTarget =
-  | AgentConnectionView
-  | { id: string; unregistered: true };
+  AgentConnectionView | { id: string; unregistered: true };
 
 export function useSetEngineEnabled() {
   const { data: acp = [] } = useACPConnections();

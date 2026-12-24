@@ -37,16 +37,10 @@ export type MemoryRoutingReason =
 
 /** `unreviewed` is the label a claim keeps until a person decides it. */
 export type MemoryReviewLabel =
-  | 'unreviewed'
-  | 'in-review'
-  | 'confirmed'
-  | 'corrected';
+  'unreviewed' | 'in-review' | 'confirmed' | 'corrected';
 
 export type MemoryPosture =
-  | 'stated'
-  | 'proposed'
-  | 'hypothetical'
-  | 'retracted';
+  'stated' | 'proposed' | 'hypothetical' | 'retracted';
 
 /** One piece of evidence for a claim: the words it came from. */
 export interface MemorySourceExcerpt {

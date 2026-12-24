@@ -128,12 +128,7 @@ export type InboxEntryKind = 'follow-up' | 'steer' | 'display';
  *   entry dismissed.
  */
 export type InboxEntryState =
-  | 'queued'
-  | 'placing'
-  | 'placed'
-  | 'unconfirmed'
-  | 'refused'
-  | 'cancelled';
+  'queued' | 'placing' | 'placed' | 'unconfirmed' | 'refused' | 'cancelled';
 
 export interface InboxEntryRecord {
   /** The queue this entry belongs to (for a host, one conversation). */

@@ -19,8 +19,7 @@ import { listVerifiedWorktrees } from './verified-worktrees.js';
 import { WorkspaceFilePreviewService } from './workspace-file-preview-service.js';
 
 export type WorkspaceVisualFileRead =
-  | { visual: WorkspaceVisualFile }
-  | { refused: WorkspaceVisualFileRefusal };
+  { visual: WorkspaceVisualFile } | { refused: WorkspaceVisualFileRefusal };
 
 /** The visual kinds this reader serves, decided by name before any I/O. */
 const VISUAL_EXTENSION = /\.(?:html?|png)$/i;

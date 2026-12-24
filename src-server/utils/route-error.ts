@@ -60,18 +60,7 @@
  * error body today, which is exactly the defect this contract removes).
  */
 export type RouteErrorStatus =
-  | 400
-  | 401
-  | 403
-  | 404
-  | 405
-  | 409
-  | 413
-  | 422
-  | 429
-  | 500
-  | 502
-  | 503;
+  400 | 401 | 403 | 404 | 405 | 409 | 413 | 422 | 429 | 500 | 502 | 503;
 
 const ROUTE_ERROR_STATUSES: ReadonlySet<number> = new Set([
   400, 401, 403, 404, 405, 409, 413, 422, 429, 500, 502, 503,

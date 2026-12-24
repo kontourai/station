@@ -110,8 +110,7 @@ export type TaskPullRequestWatchMode = 'on' | 'off';
 
 /** What a person sends to change a Task's choice; `project` clears it. */
 export type TaskPullRequestWatchModeInput =
-  | TaskPullRequestWatchMode
-  | 'project';
+  TaskPullRequestWatchMode | 'project';
 
 export const TASK_PULL_REQUEST_WATCH_MODE_INPUTS: readonly TaskPullRequestWatchModeInput[] =
   ['on', 'off', 'project'];
@@ -208,10 +207,7 @@ export function pullRequestReadyForPerson(
 
 /** What a watched Task's agent may not do; Station refuses it. */
 export type PullRequestWatchRefusalKind =
-  | 'arm-auto-merge'
-  | 'merge'
-  | 'force-push'
-  | 'ci-config';
+  'arm-auto-merge' | 'merge' | 'force-push' | 'ci-config';
 
 /** One refused (or, for CI configuration, person-asked) agent action. */
 export interface PullRequestWatchRefusal {

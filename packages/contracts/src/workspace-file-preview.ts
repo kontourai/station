@@ -91,21 +91,10 @@ export interface WorkspaceFilePreviewPaneState {
 }
 
 export type WorkspaceFilePreviewStatus =
-  | 'ready'
-  | 'binary'
-  | 'oversized'
-  | 'unsupported'
-  | 'missing'
-  | 'unreadable';
+  'ready' | 'binary' | 'oversized' | 'unsupported' | 'missing' | 'unreadable';
 
 export type WorkspaceFilePreviewRenderKind =
-  | 'source'
-  | 'text'
-  | 'markdown'
-  | 'image'
-  | 'html'
-  | 'pdf'
-  | 'unknown';
+  'source' | 'text' | 'markdown' | 'image' | 'html' | 'pdf' | 'unknown';
 
 export interface WorkspaceFilePreviewLineRange {
   /** One-based, inclusive line number. */
@@ -536,10 +525,7 @@ export const WORKSPACE_VISUAL_FILE_REFUSAL_STATUS: Readonly<
  * host's single 404.
  */
 export type WorkspaceVisualFileUnavailableReason =
-  | WorkspaceVisualFileRefusal
-  | 'unauthorized'
-  | 'server-error'
-  | 'unavailable';
+  WorkspaceVisualFileRefusal | 'unauthorized' | 'server-error' | 'unavailable';
 
 /** The refusal a visual-file response body names, or undefined. */
 export function parseWorkspaceVisualFileRefusal(

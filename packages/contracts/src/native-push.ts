@@ -82,8 +82,7 @@ export interface NativePushIosRegistrationRequest {
 }
 
 export type NativePushRegistrationRequest =
-  | NativePushAndroidRegistrationRequest
-  | NativePushIosRegistrationRequest;
+  NativePushAndroidRegistrationRequest | NativePushIosRegistrationRequest;
 
 export interface NativePushRegistrationResponse {
   /**

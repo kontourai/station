@@ -140,11 +140,7 @@ export interface UsageReceipt {
 }
 
 export type UsageCoverageState =
-  | 'complete'
-  | 'partial'
-  | 'offline'
-  | 'stale'
-  | 'unknown';
+  'complete' | 'partial' | 'offline' | 'stale' | 'unknown';
 
 export interface UsageCoverage {
   stationId: string;

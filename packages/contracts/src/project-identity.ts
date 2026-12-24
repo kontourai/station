@@ -255,8 +255,7 @@ export interface ProjectLocalOnlyResource {
 }
 
 export type ProjectRepoResource =
-  | ProjectGitRepoResource
-  | ProjectLocalOnlyResource;
+  ProjectGitRepoResource | ProjectLocalOnlyResource;
 
 /**
  * A knowledge root. `root.path` (when `kind === 'repo'`) is REPO-RELATIVE —
@@ -1141,8 +1140,7 @@ export type ProjectSelectionAmbiguityCode =
   | 'sole-resource-declared-secondary';
 
 export type ProjectPrimarySelectionFailureCode =
-  | ProjectSelectionAmbiguityCode
-  | 'no-resources-declared';
+  ProjectSelectionAmbiguityCode | 'no-resources-declared';
 
 export type ProjectPrimarySelection =
   | { ok: true; resource: ProjectRepoResource }
@@ -1222,9 +1220,7 @@ export function selectPrimaryResource(
  * sites to introduce a second channel that can drift from the first.
  */
 export type ProjectManifestDiagnosticCode =
-  | 'manifest-invalid'
-  | 'schema-version-unknown'
-  | ProjectSelectionAmbiguityCode;
+  'manifest-invalid' | 'schema-version-unknown' | ProjectSelectionAmbiguityCode;
 
 export interface ProjectManifestDiagnostic {
   code: ProjectManifestDiagnosticCode;
@@ -1460,10 +1456,7 @@ function rejectFilesystemPath(
  * copy that drifts is a directory traversal out of the repo the operator named.
  */
 export type RepoRelativePathProblem =
-  | 'not-a-string'
-  | 'not-relative'
-  | 'escapes-repo'
-  | 'empty-segment';
+  'not-a-string' | 'not-relative' | 'escapes-repo' | 'empty-segment';
 
 export function repoRelativePathProblem(
   value: unknown,

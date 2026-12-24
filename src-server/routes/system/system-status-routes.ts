@@ -155,10 +155,7 @@ const PENDING_DISCOVERY_SNAPSHOT: StatusDiscoverySnapshot = {
 };
 
 type CommandProbeState =
-  | 'ready'
-  | 'not_installed'
-  | 'sign_in_required'
-  | 'error';
+  'ready' | 'not_installed' | 'sign_in_required' | 'error';
 
 export function classifyCommandProbe(
   error:

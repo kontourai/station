@@ -166,8 +166,7 @@ export class ConsentCommitRefusedError extends Error {
 }
 
 export type ConsentEffect =
-  | ConsentEffectProjection
-  | Readonly<Record<string, unknown>>;
+  ConsentEffectProjection | Readonly<Record<string, unknown>>;
 
 export function isConsentReconciliationEffect(
   effect: ConsentEffect | undefined,

@@ -1608,10 +1608,7 @@ export interface InstanceStateRecord {
  * (station#1846).
  */
 export type IdentityProbeOutcome =
-  | 'ok'
-  | 'identity-mismatch'
-  | 'http-auth-refused'
-  | 'unreachable';
+  'ok' | 'identity-mismatch' | 'http-auth-refused' | 'unreachable';
 
 export interface CollectedChildStatus {
   /**

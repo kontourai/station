@@ -139,9 +139,7 @@ export interface PluginCommandEffectSettlementResult {
 }
 
 export type PluginCommandWithdrawalCause =
-  | 'removal'
-  | 'update'
-  | 'grant-withdrawal';
+  'removal' | 'update' | 'grant-withdrawal';
 
 /**
  * Derived, never stored:
@@ -152,10 +150,7 @@ export type PluginCommandWithdrawalCause =
  *   that its outstanding effects' outcomes are unknown. Never a completed state.
  */
 export type PluginCommandWithdrawalStatus =
-  | 'completed'
-  | 'winding-down'
-  | 'indeterminate'
-  | 'closed-indeterminate';
+  'completed' | 'winding-down' | 'indeterminate' | 'closed-indeterminate';
 
 export const PLUGIN_COMMAND_WITHDRAWAL_MAX_LISTED_EFFECTS = 16;
 

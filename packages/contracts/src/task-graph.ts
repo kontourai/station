@@ -839,10 +839,7 @@ export interface TaskAssignmentClaimActor {
  *   so it is retried, never silently marked released (review finding #3).
  */
 export type TaskAssignmentClaimOutcome =
-  | 'claimed'
-  | 'blocked'
-  | 'unavailable'
-  | 'released';
+  'claimed' | 'blocked' | 'unavailable' | 'released';
 
 /**
  * Only present when `outcome === 'blocked'` (review finding #4).
@@ -902,11 +899,7 @@ export interface TaskDispatchRecord {
  *   missing, project workspace not resolvable, malformed output).
  */
 export type TaskClaimState =
-  | 'none'
-  | 'free'
-  | 'claimed-by-me'
-  | 'claimed-by-other'
-  | 'unavailable';
+  'none' | 'free' | 'claimed-by-me' | 'claimed-by-other' | 'unavailable';
 
 export interface TaskClaimStatus {
   state: TaskClaimState;

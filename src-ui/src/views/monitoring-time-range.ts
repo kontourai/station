@@ -2,13 +2,7 @@ import { MS_PER_MINUTE } from '@kontourai/station-contracts/time';
 import { useEffect, useRef, useState } from 'react';
 
 export type RelativeTimeValue =
-  | '5m'
-  | '15m'
-  | '1h'
-  | '6h'
-  | '24h'
-  | '7d'
-  | '30d';
+  '5m' | '15m' | '1h' | '6h' | '24h' | '7d' | '30d';
 
 export type MonitoringTimeMode = 'relative' | 'absolute';
 

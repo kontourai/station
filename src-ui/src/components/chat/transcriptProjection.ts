@@ -1,9 +1,7 @@
 import type { ChatMessage } from '../../types';
 
 type TranscriptRowKind =
-  | 'message:user'
-  | 'message:assistant'
-  | 'message:system';
+  'message:user' | 'message:assistant' | 'message:system';
 
 interface TranscriptMessageRow {
   readonly id: string;

@@ -88,9 +88,7 @@ export const DEFAULT_TTL_MS = 12 * 60 * 60 * 1000;
  * channel's mints to the other on the one metric that can tell them apart.
  */
 export type StationControlMcpTokenChannel =
-  | 'url-token'
-  | 'http-header-token'
-  | 'sdk-in-process';
+  'url-token' | 'http-header-token' | 'sdk-in-process';
 
 /**
  * Station #90 lane D: how much a token's presentation says about WHO
@@ -117,9 +115,7 @@ export type StationControlMcpTokenChannel =
  * (a session-scoped browser tool, an owned child session).
  */
 export type StationControlCallerAssurance =
-  | 'bound'
-  | 'delegated-custody'
-  | 'bearer-exposed';
+  'bound' | 'delegated-custody' | 'bearer-exposed';
 
 export function stationControlTokenAssurance(
   channel: StationControlMcpTokenChannel,

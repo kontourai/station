@@ -13,13 +13,7 @@ export const LIVE_WORK_RECOVERY_SCHEMA_VERSION =
   'station.live-work-recovery/v3' as const;
 
 export type LiveWorkCapability =
-  | 'join'
-  | 'read'
-  | 'write'
-  | 'watch'
-  | 'follow'
-  | 'announce'
-  | 'history-read';
+  'join' | 'read' | 'write' | 'watch' | 'follow' | 'announce' | 'history-read';
 export interface LiveWorkScope {
   readonly projectId: string;
   readonly taskId: string;

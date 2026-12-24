@@ -98,12 +98,7 @@ export const TASK_DONE_SHELF_LIMIT = 20;
  * pull request clean); everything else is `neutral`.
  */
 export type TaskLaneTone =
-  | 'attention'
-  | 'caution'
-  | 'active'
-  | 'positive'
-  | 'broken'
-  | 'neutral';
+  'attention' | 'caution' | 'active' | 'positive' | 'broken' | 'neutral';
 
 /** One pull request kept on a Task, as its provider reported it. */
 export interface TaskPullRequestFact extends PullRequestLinkIdentity {
@@ -234,12 +229,7 @@ export type TaskNextAction =
   | { kind: 'dispatch'; label: 'Start' };
 
 export type TaskStatusGlyph =
-  | 'spinner'
-  | 'pr-open'
-  | 'pr-draft'
-  | 'pr-merged'
-  | 'pr-closed'
-  | 'dot';
+  'spinner' | 'pr-open' | 'pr-draft' | 'pr-merged' | 'pr-closed' | 'dot';
 
 export interface TaskLaneDerivation {
   taskId: string;

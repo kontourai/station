@@ -265,10 +265,7 @@ function newOpenCodeMessageId(timestamp = Date.now()): string {
 }
 
 export type OpenCodeNativeDecision =
-  | 'accept'
-  | 'acceptForSession'
-  | 'decline'
-  | 'cancel';
+  'accept' | 'acceptForSession' | 'decline' | 'cancel';
 
 export interface OpenCodeNativeSessionDeps {
   steerCustody?: { begin(id: string): void; complete(id: string): void };

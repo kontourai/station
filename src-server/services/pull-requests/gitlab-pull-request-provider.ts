@@ -21,8 +21,7 @@ import {
 } from './pull-request-review.js';
 
 type PullRequestProviderRequestContext =
-  | PullRequestRepositoryContext
-  | PullRequestRepositoryIdentityContext;
+  PullRequestRepositoryContext | PullRequestRepositoryIdentityContext;
 
 /**
  * glab runs in a fresh empty directory, never the checkout (#2363): every

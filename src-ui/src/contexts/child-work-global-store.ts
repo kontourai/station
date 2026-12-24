@@ -48,8 +48,7 @@ export const GLOBAL_CHILD_WORK_OBSERVABILITY_LIMIT = 256;
  * does not (with the server's own reason). Absent means nothing was said.
  */
 export type ReporterObservability =
-  | { kind: 'reported' }
-  | { kind: 'not-reported'; reason: string };
+  { kind: 'reported' } | { kind: 'not-reported'; reason: string };
 
 export interface GlobalChildWorkState {
   registry: ChildWorkRegistryState;

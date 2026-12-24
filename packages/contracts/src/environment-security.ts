@@ -463,9 +463,7 @@ export type PairingScopePreset = keyof typeof PAIRING_SCOPE_PRESETS;
  *   already-paired device, never at pairing time.
  */
 export type PairingScopeGrantPath =
-  | 'preset'
-  | 'default-grant'
-  | 'operator-promotion';
+  'preset' | 'default-grant' | 'operator-promotion';
 
 /**
  * Every scope token, mapped to how a human can actually obtain it
@@ -884,10 +882,7 @@ export interface StationCompatibility {
  * until the Station advertises a valid compatibility declaration.
  */
 export type StationCompatibilityVerdict =
-  | 'compatible'
-  | 'client-too-old'
-  | 'server-too-old'
-  | 'unknown';
+  'compatible' | 'client-too-old' | 'server-too-old' | 'unknown';
 
 export interface StationCompatibilityResult {
   verdict: StationCompatibilityVerdict;
@@ -1020,8 +1015,7 @@ export interface DevicePairingAccessRequestResponse {
  */
 export type PairedDeviceKind = 'device' | 'delegation';
 export type PairedDeviceActivityTracking =
-  | 'tracked-since-issued'
-  | 'unobserved-before-activity-tracking';
+  'tracked-since-issued' | 'unobserved-before-activity-tracking';
 export type PairedDeviceRevocation =
   | { state: 'not-revoked' }
   | { state: 'unobserved-before-revocation-provenance' }
@@ -1269,8 +1263,7 @@ export interface DevicePairingBrowserExchangeResponse {
 }
 
 export type DevicePairingExchangeResponse =
-  | DevicePairingBearerExchangeResponse
-  | DevicePairingBrowserExchangeResponse;
+  DevicePairingBearerExchangeResponse | DevicePairingBrowserExchangeResponse;
 
 export interface PublicStationProofRequest {
   protocolVersion: typeof STATION_PROOF_PROTOCOL_VERSION;

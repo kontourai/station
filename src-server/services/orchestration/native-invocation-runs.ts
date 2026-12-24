@@ -2,17 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { RunSummary } from '@kontourai/station-contracts/runs';
 
 export type NativeInvocationKind =
-  | 'agent-invoke'
-  | 'agent-invoke-stream'
-  | 'global-invoke'
-  | 'global-structure';
+  'agent-invoke' | 'agent-invoke-stream' | 'global-invoke' | 'global-structure';
 
 type NativeInvocationState =
-  | 'starting'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'indeterminate';
+  'starting' | 'running' | 'completed' | 'failed' | 'indeterminate';
 
 export type NativeInvocationOwner =
   | { id: string; pid: number; birth: string; identityKind: 'exact' }
@@ -43,9 +36,7 @@ interface NativeInvocationRecord {
 }
 
 type Transition =
-  | { kind: 'applied' }
-  | { kind: 'stale' }
-  | { kind: 'unavailable' };
+  { kind: 'applied' } | { kind: 'stale' } | { kind: 'unavailable' };
 
 interface Coordinator {
   begin(input: NativeInvocationRecord & { state: 'starting' }): Transition;

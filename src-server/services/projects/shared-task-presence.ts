@@ -30,9 +30,7 @@ interface PresencePorts {
 }
 
 type PresenceHint =
-  | 'presence-available'
-  | 'presence-changed'
-  | 'presence-unavailable';
+  'presence-available' | 'presence-changed' | 'presence-unavailable';
 
 type Lease = {
   principalId: string;

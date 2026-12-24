@@ -215,10 +215,7 @@ export function workspaceBrowserPaneCatalogInstance(
 // ---------------------------------------------------------------------------
 
 export type BrowserSessionStateView =
-  | 'opening'
-  | 'live'
-  | 'closed'
-  | 'needs-reopen';
+  'opening' | 'live' | 'closed' | 'needs-reopen';
 
 export type BrowserSessionActorView =
   | { kind: 'operator' }
@@ -456,8 +453,4 @@ export type BrowserLocalTargetSuggestionsView =
 
 /** Why the server refused a URL (`detail.urlRejection`). */
 export type BrowserUrlRejectionView =
-  | 'empty'
-  | 'too-long'
-  | 'malformed'
-  | 'unsupported-scheme'
-  | 'credentials';
+  'empty' | 'too-long' | 'malformed' | 'unsupported-scheme' | 'credentials';

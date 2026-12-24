@@ -148,11 +148,7 @@ export function removeFencedRecord(
  * the verified authority observation's Station, or null while it is unknown.
  */
 export type PaneFenceAdmission =
-  | 'legacy'
-  | 'admitted'
-  | 'checking'
-  | 'wrong-station'
-  | 'unknown-fence';
+  'legacy' | 'admitted' | 'checking' | 'wrong-station' | 'unknown-fence';
 
 export function paneFenceAdmission(
   fence: PaneFence,

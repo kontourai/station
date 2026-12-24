@@ -441,10 +441,7 @@ export type ChildWorkResultHandle =
   | { kind: 'session'; threadId: string; conversationId?: string };
 
 export type ChildWorkSummarySource =
-  | 'tool-return'
-  | 'provider-summary'
-  | 'child-message'
-  | 'provider-error';
+  'tool-return' | 'provider-summary' | 'child-message' | 'provider-error';
 
 export interface ChildWorkResult {
   /** Reported text, never evidence that a returned artifact was verified. */

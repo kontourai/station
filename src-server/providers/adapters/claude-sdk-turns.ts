@@ -121,9 +121,7 @@ export interface ClaudeSdkTurnContext {
 }
 
 export type ProviderTurnCloseReason =
-  | 'folded-send'
-  | 'next-turn-started'
-  | 'session-ended';
+  'folded-send' | 'next-turn-started' | 'session-ended';
 
 /** The CLI capability that makes `command_lifecycle` messages available. */
 const CLAUDE_MSG_LIFECYCLE_CAPABILITY = 'msg_lifecycle_v1';

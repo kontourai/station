@@ -4,12 +4,7 @@
  */
 
 export type TerminalViewSessionState =
-  | 'connecting'
-  | 'replaying'
-  | 'ready'
-  | 'disconnected'
-  | 'exited'
-  | 'failed';
+  'connecting' | 'replaying' | 'ready' | 'disconnected' | 'exited' | 'failed';
 
 export interface TerminalViewSessionListener {
   /**

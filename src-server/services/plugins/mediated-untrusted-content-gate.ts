@@ -123,8 +123,7 @@ function mediatedToolDefinition(
 }
 
 export type MediatedGateResult =
-  | { allowed: true }
-  | { allowed: false; reason: string };
+  { allowed: true } | { allowed: false; reason: string };
 
 const STRICTNESS = { allow: 0, ask: 1, deny: 2 } as const;
 

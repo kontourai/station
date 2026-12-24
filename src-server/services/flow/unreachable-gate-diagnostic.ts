@@ -66,8 +66,7 @@ interface ReachabilityNotEvaluable {
 }
 
 export type GateReachabilityDiagnostic =
-  | UnreachableGateClaims
-  | ReachabilityNotEvaluable;
+  UnreachableGateClaims | ReachabilityNotEvaluable;
 
 const MAX_POLICY_PROTOTYPE_DEPTH = 8;
 const MAX_ROUTABLE_CLAIM_TYPES = 1024;

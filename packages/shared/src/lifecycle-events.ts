@@ -76,10 +76,7 @@ export type LifecycleShutdownReason =
   (typeof LIFECYCLE_SHUTDOWN_REASONS)[number];
 
 export type StopIntent =
-  | 'promotion'
-  | 'operator_stop'
-  | 'recovery'
-  | 'rollback';
+  'promotion' | 'operator_stop' | 'recovery' | 'rollback';
 
 /**
  * Written by a core server generation running under the process supervisor.

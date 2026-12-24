@@ -16,11 +16,7 @@
  */
 
 export type BrowserUrlRejection =
-  | 'empty'
-  | 'too-long'
-  | 'malformed'
-  | 'unsupported-scheme'
-  | 'credentials';
+  'empty' | 'too-long' | 'malformed' | 'unsupported-scheme' | 'credentials';
 
 export type BrowserUrlDecision =
   | { ok: true; url: string }

@@ -341,8 +341,7 @@ export type BuiltInToolsCell =
  * - muse / acp / unknown: no channel exists at all.
  */
 export type BuiltInToolControlCell =
-  | { state: 'station-owned' }
-  | { state: 'none'; note?: string };
+  { state: 'station-owned' } | { state: 'none'; note?: string };
 
 /** Shared current limits. None of these cells authorizes automatic effect replay. */
 export const EXTERNAL_ENGINE_DURABILITY: ProviderDurabilityProfile = {
@@ -554,11 +553,7 @@ export interface EngineCapabilityMatrix {
  * - `nesting` — a depth or parent id distinguishing a child from a sibling.
  */
 export type SubagentSignal =
-  | 'lifecycle'
-  | 'progress'
-  | 'usage'
-  | 'result'
-  | 'nesting';
+  'lifecycle' | 'progress' | 'usage' | 'result' | 'nesting';
 
 export type SubagentObservabilityCell =
   | { state: 'none'; reason: string }
@@ -1966,9 +1961,7 @@ export interface ControlPlaneObservation {
  * only ever a proxy for it.
  */
 export type EngineControlPlaneCapability =
-  | 'full'
-  | 'chat-only'
-  | 'observation-required';
+  'full' | 'chat-only' | 'observation-required';
 
 export function engineControlPlaneCapability(
   matrix: Pick<EngineCapabilityMatrix, 'toolServers'>,

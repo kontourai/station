@@ -1,9 +1,7 @@
 import type { PrincipalRef } from './principal.js';
 
 export type ProviderPromptCacheInclusivity =
-  | 'disjoint'
-  | 'subset'
-  | 'unverified';
+  'disjoint' | 'subset' | 'unverified';
 
 /** Counts of retained measurement contributions, including an explicitly reported zero. */
 export interface TokenReports {

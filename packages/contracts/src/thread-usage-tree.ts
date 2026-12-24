@@ -35,9 +35,7 @@ export const THREAD_USAGE_TREE_MAX_DELEGATE_RECORDS = 1_000;
  *   in a form the total can use, so the total is partial.
  */
 export type ChildUsageRelation =
-  | 'added'
-  | 'included-in-parent'
-  | 'not-reported';
+  'added' | 'included-in-parent' | 'not-reported';
 
 export const CHILD_USAGE_RELATIONS: readonly ChildUsageRelation[] = [
   'added',
@@ -100,9 +98,7 @@ export interface ThreadUsageRelation {
 }
 
 export type ThreadUsageNodeKind =
-  | 'conversation'
-  | 'engine-subagent'
-  | 'station-delegate';
+  'conversation' | 'engine-subagent' | 'station-delegate';
 
 export interface ThreadUsageNode {
   kind: ThreadUsageNodeKind;

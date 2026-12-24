@@ -114,11 +114,7 @@ const KIND_VERBS: Record<ToolCallKind, KindVerbs> = {
  * infinitive: nothing observed the tool run at all.
  */
 export type ToolCallPhase =
-  | 'done'
-  | 'running'
-  | 'proposed'
-  | 'failed'
-  | 'unresolved';
+  'done' | 'running' | 'proposed' | 'failed' | 'unresolved';
 
 export interface ToolCallPhaseInput {
   needsApproval?: boolean;

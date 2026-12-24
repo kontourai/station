@@ -20,10 +20,7 @@ export interface ProjectToolDefaults {
 
 /** Initial user intent guides setup without granting execution or source access. */
 export type ProjectStartIntent =
-  | 'workspace'
-  | 'knowledge'
-  | 'connections'
-  | 'blank';
+  'workspace' | 'knowledge' | 'connections' | 'blank';
 
 export type RepositoryProvider = 'github' | 'gitlab';
 export interface RepositoryProviderSelection {

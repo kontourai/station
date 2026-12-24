@@ -97,8 +97,7 @@ export interface NativeDeviceProofPublicJwk {
 
 /** Why an active binding left the active state. */
 export type NativeDeviceProofBindingRevocationReason =
-  | 'operator-revoked'
-  | 'replaced';
+  'operator-revoked' | 'replaced';
 
 interface StoredBinding {
   readonly bindingId: string;

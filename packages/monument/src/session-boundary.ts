@@ -121,8 +121,7 @@ export type SessionTurnBoundaryTransition =
   | { kind: 'unavailable' };
 
 export type InputlessTurnDisposition =
-  | { kind: 'inputless' }
-  | { kind: 'unknown' };
+  { kind: 'inputless' } | { kind: 'unknown' };
 
 export interface SessionTurnBoundaryCoordinator<C extends BoundaryCapture, T> {
   readInputlessTurnDisposition?(threadId: string): InputlessTurnDisposition;

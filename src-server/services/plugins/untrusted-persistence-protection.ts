@@ -202,9 +202,7 @@ function gitConfigEnvironment(): NodeJS.ProcessEnv {
 }
 
 type GitConfigAnswer =
-  | { kind: 'set'; value: string }
-  | { kind: 'unset' }
-  | { kind: 'unavailable' };
+  { kind: 'set'; value: string } | { kind: 'unset' } | { kind: 'unavailable' };
 
 /**
  * Asks git for the effective `core.hooksPath` of a worktree, with `~`
@@ -513,8 +511,7 @@ export function isPersistenceRelevantTool(toolName: string): boolean {
 }
 
 export type UntrustedPersistenceVerdict =
-  | { kind: 'write'; target: string }
-  | { kind: 'shell'; target: string };
+  { kind: 'write'; target: string } | { kind: 'shell'; target: string };
 
 /**
  * Whether a tool call reaches a protected location. `toolName` must be the
