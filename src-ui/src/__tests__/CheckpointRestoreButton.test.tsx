@@ -38,6 +38,7 @@ vi.mock('../contexts/ToastContext', () => ({
 
 import { CheckpointRestoreButton } from '../components/chat/CheckpointRestoreButton';
 import TurnActionsMenu from '../components/chat/TurnActionsMenu';
+import { ConversationConnectionContext } from '../components/conversation/ConversationConnectionContext';
 
 function mount() {
   const client = new QueryClient();
@@ -369,4 +370,26 @@ test('a refused preview leaves the confirmation closed and explains why', async 
   );
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(confirm).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['another Station', 'direct-connection-required', 0],
+  ['a device without the permission', 'permission-required', 1],
+])('a chat reached through %s', (_name, reason, buttons) => {
+  const target = {
+    apiBase: 'http://station.test',
+    requestScope: { isCurrent: () => true },
+    station: {
+      isCurrent: () => true,
+      capabilities: { checkpointRestore: { state: 'denied', reason } },
+    },
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ConversationConnectionContext.Provider value={target as never}>
+        <CheckpointRestoreButton sessionId="session-1" turnId="turn-1" />
+      </ConversationConnectionContext.Provider>
+    </QueryClientProvider>,
+  );
+  expect(screen.queryAllByRole('button')).toHaveLength(buttons);
 });

@@ -12569,10 +12569,22 @@ export class EventStore extends SessionListingReader {
     );
   }
 
-  historyCurrent(revision: string, signal?: AbortSignal) {
+  /** Whether a ranked page still holds, read on the owning connection. */
+  historyCurrent(
+    ranked: Pick<
+      ReturnType<WorkerProjectionReader['rankHistory']>,
+      'revision' | 'stamp' | 'page'
+    >,
+    signal?: AbortSignal,
+  ) {
     signal?.throwIfAborted();
     if (this.isClosed) throw new Error('Session inventory reader closed');
-    return inventoryRevision(this.db) === revision;
+    return (
+      inventoryRevision(this.db) === ranked.revision ||
+      new WorkerProjectionReader(this.db).historyStamp(
+        ranked.page.records.map((row) => row.threadId),
+      ) === ranked.stamp
+    );
   }
 
   // Only cold activity seeds outlive a page. A local append already seeded

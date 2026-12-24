@@ -1,0 +1,21 @@
+{
+  "revision": "2c297b2ec475167a43786e76b674de78c3d9e673",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"ProjectRoom trims the sent text from its box itself instead of through a shared helper. After a send the box still keeps only what was typed since; nothing this page says about channels changes.","inputs":["docs/architecture/module-map.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"ProjectRoom trims the sent text from its box itself instead of through a shared helper. After a send the box still keeps only what was typed since; nothing this page says about channels changes.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"ProjectRoom trims the sent text from its box itself instead of through a shared helper. After a send the box still keeps only what was typed since; nothing this page says about channels changes.","inputs":["docs/reference/api.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"ProjectRoom trims the sent text from its box itself instead of through a shared helper. After a send the box still keeps only what was typed since; nothing this page says about channels changes.","inputs":["docs/reference/contracts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"ProjectRoom trims the sent text from its box itself instead of through a shared helper. After a send the box still keeps only what was typed since; nothing this page says about channels changes.","inputs":["docs/reference/sdk.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"ProjectRoom trims the sent text from its box itself instead of through a shared helper. After a send the box still keeps only what was typed since; nothing this page says about channels changes.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the two statements that Return belongs to the input method until its composition ends. The new tests press it in both orders browsers use, and it sends nothing.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked that a command that cannot run stays in the composer and that text typed after a command stays. The handler now does this without a shared helper, with the same result.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useSlashCommandHandler.ts"]}
+  ]
+}

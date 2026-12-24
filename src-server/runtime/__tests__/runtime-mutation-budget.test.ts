@@ -16,6 +16,7 @@ import {
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { ProjectFileTransactions } from '../../domain/project-file-transactions.js';
+import { createKnowledgeIndexRoutes } from '../../routes/knowledge/knowledge-index-routes.js';
 import { createTranscriptionRoutes } from '../../routes/transcription.js';
 import { createWalkthroughRoutes } from '../../routes/walkthroughs.js';
 import {
@@ -348,6 +349,46 @@ describe('station#514: authenticated mutation budget', () => {
       expect(response.status).toBe(200);
       expect(sideEffects.get('POST /api/projects')).toBe(1);
     });
+
+    it.each(['/api/knowledge/index/rebuild', '/api/knowledge/migrate'])(
+      'refuses a request to %s that arrives incomplete instead of treating it as empty',
+      async (path) => {
+        const { app, request } = createBudgetHarness();
+        const searched = vi.fn(async () => []);
+        const embedder = vi.fn(() => null);
+        app.route(
+          '/api/knowledge',
+          createKnowledgeIndexRoutes({
+            store: { listRoots: searched } as never,
+            indexProvider: {} as never,
+            dataDir: makeUploadHome('incomplete-request-'),
+            getEmbedder: embedder,
+          }),
+        );
+        const broken = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"rootId":"notes'));
+          },
+          pull(controller) {
+            controller.error(new Error('connection lost'));
+          },
+        });
+        const refused = await request(
+          path,
+          { ...bearerAuth(), body: broken, duplex: 'half' } as RequestInit,
+          '192.168.1.50',
+        );
+        expect([refused.status, await refused.json()]).toEqual([
+          400,
+          { error: { code: 'request_incomplete' } },
+        ]);
+        expect(embedder).not.toHaveBeenCalled();
+        expect(searched).not.toHaveBeenCalled();
+        // The control: an empty request is still a request for all of them.
+        await request(path, bearerAuth(), '192.168.1.50');
+        expect(embedder).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('handles an empty-body POST (Content-Length 0)', async () => {
       const { request, sideEffects } = createBudgetHarness();

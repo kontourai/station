@@ -295,6 +295,45 @@ describe('UsageRollupService (station#4135)', () => {
     );
   });
 
+  test.each([401, 403])(
+    'a Station that answers %s is not offline: its connection does not include usage',
+    async (status) => {
+      const source = new RemoteStationUsageReceiptSource(
+        'peer-a',
+        'https://peer.example.test',
+        'peer-bearer-credential-0123456789abcdef',
+        'orchestration:read orchestration:operate',
+        async (url) =>
+          String(url).includes('.well-known')
+            ? new Response(
+                JSON.stringify({
+                  schemaVersion: 1,
+                  environmentId: 'peer-a',
+                  authentication: { scheme: 'bearer', protocolVersion: 1 },
+                  transports: { http: 1, sse: 1, websocket: 1 },
+                  compatibility: {
+                    serverVersion: 'test',
+                    protocolVersion: 1,
+                    minClientProtocol: 1,
+                  },
+                }),
+              )
+            : new Response('{}', { status }),
+      );
+      const result = await new UsageRollupService([source]).read(
+        request,
+        authority,
+      );
+      expect(result.coverage).toEqual([
+        expect.objectContaining({
+          stationId: 'peer-a',
+          state: 'unknown',
+          reason: 'This connection does not include usage from that Station.',
+        }),
+      ]);
+    },
+  );
+
   test('requires the narrow read authority and rejects unbounded source sets', async () => {
     const source: UsageReceiptSource = {
       stationId: 'local',

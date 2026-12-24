@@ -482,6 +482,9 @@ export function configureRuntimeHttp({
   app.use('*', async (c, next) => {
     await next();
 
+    // Whoever may not make a change must not make every open window load
+    // again. Any other failure can have done part of it, so those still do.
+    if (c.res.status === 401 || c.res.status === 403) return;
     const keys = getInvalidationKeysForRequest(c.req.method, c.req.path);
     if (keys.length > 0) {
       eventBus.emit(SERVER_EVENTS.DATA_CHANGED, { keys });
@@ -730,7 +733,7 @@ async function admitNativeDeviceProofRequest(
 ): Promise<Response> {
   const { c, security, limiter, requiredCapability } = call;
   const refused = (
-    status: 401 | 403 | 413 | 429 | 503,
+    status: 400 | 401 | 403 | 413 | 429 | 503,
     code: string,
     reason: string,
   ): Response => {
@@ -806,6 +809,8 @@ async function admitNativeDeviceProofRequest(
   );
   if (bodyResult === 'too-large')
     return refused(413, 'request_too_large', 'proof_body_oversized');
+  if (bodyResult === 'incomplete')
+    return refused(400, 'request_incomplete', 'proof_body_incomplete');
   let finalRequest = c.req.raw;
   const body = bodyResult === 'no-stream' ? new Uint8Array(0) : bodyResult;
   if (bodyResult !== 'no-stream') {
@@ -1984,6 +1989,9 @@ function configureRuntimeSecurity(
       );
     }
 
+    if (bodyResult === 'incomplete')
+      return c.json({ error: { code: 'request_incomplete' } }, 400);
+
     // Replace the raw request so the handler reads the bounded body. The
     // ordinary stream was consumed above; uploads carry the lazy bound instead.
     // Even a zero-length
@@ -2084,13 +2092,13 @@ function boundUploadStream(
   return { stream, exceeded: () => exceeded };
 }
 
-type BoundedBodyResult = Uint8Array | 'too-large' | 'no-stream';
+type BoundedBodyResult = Uint8Array | 'too-large' | 'no-stream' | 'incomplete';
 
 /**
  * Reads at most `maxBytes + 1` bytes from a request body, returning the
  * buffered bytes (within the limit, possibly zero-length for an empty body
- * stream), `'too-large'` (exceeded the limit), or `'no-stream'` (no body
- * stream at all). This is the honest enforcement behind Content-Length: a
+ * stream), `'too-large'` (exceeded the limit), `'no-stream'` (no body stream
+ * at all), or `'incomplete'` (it broke off, as when a connection is lost). This is the honest enforcement behind Content-Length: a
  * lying or absent Content-Length is caught by the byte counter, not trusted.
  * The caller re-wraps the bytes into a new Request so the handler reads the
  * bounded copy.
@@ -2101,8 +2109,10 @@ async function readBoundedBody(
 ): Promise<BoundedBodyResult> {
   const result = await readBoundedRequestBodyBytes(request, maxBytes);
   if (result.status === 'ok') return result.bytes;
-  // A body stream that failed part-way reads as no stream, as it always has.
-  return result.status === 'too-large' ? 'too-large' : 'no-stream';
+  if (result.status === 'too-large') return 'too-large';
+  // A body that broke off is not an empty one: a handler with defaults for an
+  // empty body would do something nobody asked for.
+  return result.status === 'no-body' ? 'no-stream' : 'incomplete';
 }
 
 export function deviceSessionCookieName(

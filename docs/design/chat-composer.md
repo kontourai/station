@@ -773,8 +773,9 @@ source Project’s slug as a receiver selection. This is an explicit foreground
 chat under the existing personal-peer grant, not portable Task placement;
 portable Project offers retain their existing separate consent. The bridge
 allows bounded conversation, request, media and catalog reads, live events,
-typed foreground sends, inbox changes, Stop, steering, request decisions and
-checkpoint restores. It confirms the saved environment identity,
+typed foreground sends, inbox changes, Stop, steering and request decisions.
+Files are restored from a checkpoint on the Station that runs the chat. The
+bridge confirms the saved environment identity,
 forwards only the saved peer credential, refuses redirects, withholds results
 after authority or credential rotation, and publishes no remote cookies.
 
@@ -1428,7 +1429,9 @@ other cut to one line with the full text as its tooltip). Who stopped it comes
 from Station's `session.stop-settled` record and the recovery abort's marker,
 not from the reason text. Recovery's restart notice is dropped under a row that
 already says "Station restarted mid-turn"; a partial answer keeps it as its own
-line. Where it shows, the notice is one of Station's transcript markers, not a
+line. A stopped turn that has text ends with the same words in italics:
+*Canceled* for the person's own Stop, otherwise the short line. Where it shows,
+the restart notice is one of Station's transcript markers, not a
 message: **Interrupted when Station restarted**, or **Interrupted when the
 agent exited** with "Nothing is running now." when the engine process ended
 under a Station that kept running. Any other stored reason reads

@@ -92,14 +92,24 @@ export function usageTaskOutcomeKey(stationId: string, taskId: string): string {
   return JSON.stringify([stationId, taskId]);
 }
 
+/** The other Station answered: this connection may not read its usage. */
+class UsageNotSharedError extends Error {
+  constructor() {
+    super('This connection does not include usage from that Station.');
+  }
+}
+
 function sourceFailure(
   source: UsageReceiptSource,
   request: UsageRollupRequest,
   reason: string,
+  state: 'stale' | 'offline' | 'unknown' = reason === 'deadline'
+    ? 'stale'
+    : 'offline',
 ): UsageCoverage {
   return {
     stationId: source.stationId,
-    state: reason === 'deadline' ? 'stale' : 'offline',
+    state,
     reason,
     window: { from: request.from, to: request.to },
   };
@@ -220,6 +230,9 @@ export class UsageRollupService {
                 : error instanceof Error
                   ? sanitizeFreeText(error.message, 120)
                   : 'unavailable',
+              ...(error instanceof UsageNotSharedError
+                ? (['unknown'] as const)
+                : []),
             ),
           };
         } finally {
@@ -471,6 +484,8 @@ export class RemoteStationUsageReceiptSource implements UsageReceiptSource {
       `${this.apiBase}/api/analytics/usage-rollup?${params}`,
       { signal, headers },
     );
+    if (response.status === 401 || response.status === 403)
+      throw new UsageNotSharedError();
     if (!response.ok) throw new Error(`usage read failed (${response.status})`);
     const body = parseUsageRollupBody(
       await parseBoundedJson(response, 512 * 1024),

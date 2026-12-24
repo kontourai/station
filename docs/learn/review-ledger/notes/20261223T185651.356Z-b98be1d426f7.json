@@ -1,0 +1,7 @@
+{
+  "revision": "e55a8da3e1df11c78a38b07153ba42e60109a394",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"The generated topic content changed only because the orchestration page's Conversation history paragraph changed for #6915. This page describes the manual topics, their metadata and how topics are generated, none of which changed.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

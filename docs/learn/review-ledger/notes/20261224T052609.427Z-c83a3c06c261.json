@@ -1,0 +1,21 @@
+{
+  "revision": "d2afa8267cb056851cc5c9cfbf465804570e78b4",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Looked at the picture: a paired browser with the operator sign-in link and no device list. It rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Looked at the picture: a paired browser with the operator sign-in link and no device list. It rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Looked at the picture: a paired browser with the operator sign-in link and no device list. It rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Looked at the picture: signed in as operator, two devices, each with Change access and Remove. It rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Looked at the picture: signed in as operator, two devices, each with Change access and Remove. It rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Looked at the picture: the separate page that asks for the operator passkey. It rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Looked at the picture: the review with the device, its access before and after, the full-access warning and the passkey button. It rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Looked at the picture: the device list after the change, with Custom access on the second browser. It rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

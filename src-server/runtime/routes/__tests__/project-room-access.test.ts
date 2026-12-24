@@ -1,7 +1,8 @@
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { FileStorageUnavailableError } from '../../../domain/project-file-transactions.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import type { ProjectMembershipAuthority } from '../../../services/projects/project-membership-service.js';
@@ -144,3 +145,61 @@ test('real Room operations use current author, Project incarnation and separate 
   f.revokeTransport();
   expect(await f.service.current(request, discovered.admission)).toBe(false);
 });
+
+test.each([
+  ['the owner', false],
+  ['a member', true],
+] as const)(
+  'storage that cannot answer is not a no for %s, and allows nothing',
+  async (_who, shared) => {
+    const f = await fixture();
+    const request = new Request(
+      'http://station.test/api/projects/example/room',
+    );
+    const enabled = await f.membership.service.enable(
+      'example',
+      f.project.id,
+      f.authority,
+    );
+    if (shared) {
+      const offer = await f.membership.service.invite(
+        enabled.scope,
+        {
+          email: null,
+          role: 'contributor',
+          expiresAt: new Date(Date.now() + 60000).toISOString(),
+        },
+        f.authority,
+      );
+      f.actor(member, true);
+      await f.membership.service.accept(offer.token, f.authority);
+    }
+    f.rooms.store.ensureRoom(enabled.scope, () => {});
+    const { admission } = await f.service.discover(request, 'example');
+    expect(await f.service.current(request, admission)).toBe(true);
+
+    const down = vi
+      .spyOn(f.storage, 'projectRevision')
+      .mockImplementation(() => {
+        throw new FileStorageUnavailableError('Storage is unavailable');
+      });
+    await expect(f.service.current(request, admission)).rejects.toBeInstanceOf(
+      FileStorageUnavailableError,
+    );
+    const operation = vi.fn();
+    await expect(
+      f.access.withAction(request, 'example', 'view', undefined, operation),
+    ).rejects.toBeInstanceOf(FileStorageUnavailableError);
+    expect(operation).not.toHaveBeenCalled();
+    // Any other failure still means no.
+    down.mockImplementation(() => {
+      throw new Error('unexpected');
+    });
+    if (!shared)
+      expect(await f.service.current(request, admission)).toBe(false);
+    down.mockRestore();
+    expect(await f.service.current(request, admission)).toBe(true);
+    f.revokeTransport();
+    expect(await f.service.current(request, admission)).toBe(false);
+  },
+);

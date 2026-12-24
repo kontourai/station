@@ -23,7 +23,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
-import { pairingScopePresetString } from '@kontourai/station-contracts/environment-security';
+import {
+  pairingScopePresetString,
+  STATION_CONNECTION_REFUSED_CODE,
+} from '@kontourai/station-contracts/environment-security';
 import { resolveStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -48,6 +51,26 @@ import {
 } from '../../../utils/internal-api-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
 import { routeTaskGraphStub } from './helpers/route-task-graph.js';
+
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
 
 // The runtime support composition is out of scope here; the credential
 // pipeline under test is NOT mocked.
@@ -405,8 +428,22 @@ describe('project contribution routes over the REAL auth path (execution offers 
       );
     expect((await request(OPERATOR_CREDENTIAL)).status).toBe(404);
     await h.featurePreviews.setEnabled('station-fleet-dashboard', true);
-    expect((await request(h.delegation.credential)).status).toBe(403);
-    expect((await request(h.delegation.credential, edit)).status).toBe(403);
+    for (const body of [undefined, edit]) {
+      const stoppedAtGate = await request(h.delegation.credential, body);
+      expect(stoppedAtGate.status).toBe(403);
+      expect(await stoppedAtGate.json()).toMatchObject({
+        code: STATION_CONNECTION_REFUSED_CODE,
+      });
+      stationGate.open = true;
+      const refusedByRoute = await request(h.delegation.credential, body);
+      stationGate.open = false;
+      expect(refusedByRoute.status).toBe(403);
+      // The route's own rule: only the owner manages the Runner.
+      expect(await refusedByRoute.json()).toEqual({
+        success: false,
+        error: 'Forbidden',
+      });
+    }
     expect(
       (await request(OPERATOR_CREDENTIAL, { ...edit, maxConcurrent: 0 }))
         .status,
@@ -447,19 +484,33 @@ describe('project contribution routes over the REAL auth path (execution offers 
       expected: null,
       enabled: true,
     };
-    const forbidden = await h.app.request(
-      '/api/project-contributions/offer',
-      {
-        method: 'PUT',
-        headers: {
-          'content-type': 'application/json',
-          Authorization: `Bearer ${h.delegation.credential}`,
+    const offerAsStation = () =>
+      h.app.request(
+        '/api/project-contributions/offer',
+        {
+          method: 'PUT',
+          headers: {
+            'content-type': 'application/json',
+            Authorization: `Bearer ${h.delegation.credential}`,
+          },
+          body: JSON.stringify(offerBody),
         },
-        body: JSON.stringify(offerBody),
-      },
-      REMOTE_TAILNET_ENV,
-    );
+        REMOTE_TAILNET_ENV,
+      );
+    const stoppedAtGate = await offerAsStation();
+    expect(stoppedAtGate.status).toBe(403);
+    expect(await stoppedAtGate.json()).toMatchObject({
+      code: STATION_CONNECTION_REFUSED_CODE,
+    });
+    stationGate.open = true;
+    const forbidden = await offerAsStation();
+    stationGate.open = false;
     expect(forbidden.status).toBe(403);
+    // The route's own rule: only the owner offers a Project.
+    expect(await forbidden.json()).toEqual({
+      success: false,
+      error: 'Forbidden',
+    });
     expect(h.config().contribution).toBeUndefined();
 
     // #2377 slice A: the per-boot internal token is not the operator. It is

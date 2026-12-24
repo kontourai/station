@@ -614,10 +614,10 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Conversations outside projects',
     help: 'Activity lists Claude Code and Codex conversations on this machine whose folder is in no project, under No project.',
     description:
-      'List Claude Code and Codex conversations on this machine whose folder belongs to no project, under No project in Activity. Station copies what it reads into its own history and search. Turn off to stop reading them; conversations already read stay listed.',
+      'List Claude Code and Codex conversations on this machine whose folder belongs to no project, under No project in Activity. Off by default. Station copies what it reads into its own history and search. Turn off to stop reading them; conversations already read stay listed.',
     // Confirmed against attached-session-follow-service.ts:
-    // `attachedSessionsOutsideProjectsEnabled` reads `!== false`.
-    defaultValue: true,
+    // `attachedSessionsOutsideProjectsEnabled` reads `=== true`.
+    defaultValue: false,
   }),
   defineSetting({
     key: 'knowledgeStores',

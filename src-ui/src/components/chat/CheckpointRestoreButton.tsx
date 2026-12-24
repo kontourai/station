@@ -181,6 +181,13 @@ export function CheckpointRestoreButton({
     D: 'deleted',
     R: 'renamed',
   };
+  // A chat on another Station: only that Station may restore its folder.
+  const permission = target?.station?.capabilities.checkpointRestore;
+  if (
+    permission?.state === 'denied' &&
+    permission.reason === 'direct-connection-required'
+  )
+    return null;
   return (
     <>
       <Button

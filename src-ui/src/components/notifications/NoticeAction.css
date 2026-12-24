@@ -7,7 +7,7 @@
 }
 
 .button.notice-action,
-.button.notice-action:hover:not(:disabled) {
+.button.notice-action:hover:not(:disabled, .is-unavailable) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -27,32 +27,32 @@
     border-color var(--motion-fast) var(--ease-standard);
 }
 
-.button.notice-action:hover:not(:disabled) {
+.button.notice-action:hover:not(:disabled, .is-unavailable) {
   transform: translateY(-1px);
   border-color: var(--k-line-strong);
 }
 
-.button.notice-action:disabled {
+.button.notice-action:is(:disabled, .is-unavailable) {
   opacity: 0.5;
   cursor: default;
 }
 
 .button.notice-action--primary,
-.button.notice-action--primary:hover:not(:disabled) {
+.button.notice-action--primary:hover:not(:disabled, .is-unavailable) {
   background: var(--st-accent);
   border-color: var(--st-accent);
   color: var(--st-on-accent);
 }
 
 .button.notice-action--danger,
-.button.notice-action--danger:hover:not(:disabled) {
+.button.notice-action--danger:hover:not(:disabled, .is-unavailable) {
   background: var(--k-negative);
   border-color: var(--k-negative);
   color: var(--k-status-contrast);
 }
 
 .button.notice-action--ghost,
-.button.notice-action--ghost:hover:not(:disabled) {
+.button.notice-action--ghost:hover:not(:disabled, .is-unavailable) {
   background: transparent;
   color: var(--k-text-muted);
 }
