@@ -42,6 +42,8 @@ not as transcripts**.
   agent can go on without reading the whole conversation.
 - When something in a private chat would help the Project, the person's lead
   may suggest sharing it. The person says yes or no.
+- What you send to somebody else's computer can be seen by whoever runs it, and
+  Station has to say so before you send it.
 - Every agent reads what the Project already knows before it starts.
 
 ### What exists today
@@ -116,10 +118,15 @@ What "offered" means is that person's choice, for each agent and channel:
 | **Not offered** | Only its owner, and nobody else sees it. Every agent starts this way |
 | **Ask me first** | Everybody in the channel. The owner accepts or declines each question |
 | **Open for a while** | A named person or the whole channel, directly, until a time or a limit is reached |
+| **Always open** | Everybody in the channel, directly, until its owner closes it. Always with a cost limit |
 
-**An agent for the whole Project** is the same thing, offered for good by
-somebody who takes on its cost: whoever runs the Station, or a team that pays
-for a model together.
+**Whose question is it?** With *Ask me first*, an accepted question counts as the
+owner's and names its author. When the agent is open, people ask in their own
+name, within the limits the owner has set.
+
+**An agent for the whole Project** is simply an agent that is always open.
+Somebody takes on its cost: whoever runs the Station, or a team that pays for a
+model together.
 
 **A channel is honest about who is there.** If the computer an agent runs on is
 off, the channel says "Not here", and a question waits or goes to somebody else.
@@ -240,8 +247,7 @@ Where standards exist (MCP for tools, ACP for agent communication, OpenTelemetry
 
 ### What we won't do
 
-- Make a private chat readable to a team, or to the team's owner, without the
-  person's yes.
+- Make a private chat readable to a team without the person's yes.
 - Ask a single developer to think about teams, roles or permissions.
 - Collect everything automatically. Knowledge nobody trusts costs tokens
   instead of saving them.
