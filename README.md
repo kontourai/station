@@ -200,9 +200,9 @@ Working with agents:
   work on a Task with its decisions and open questions. A finished Task offers
   the decisions recorded in it as lessons, and you choose which ones the Project
   keeps. The Project needs a knowledge store for that.
-- **As a preview, off by default:** [one chat as your personal agent](docs/user/houston.md)
-  that hears when your work needs you and, on engines with Station's tools, can
-  hand out work. Also an agent that teammates can ask in a shared Task.
+- **As a preview, off by default:** a [personal agent chat](docs/user/houston.md)
+  that tells you when your work needs you and can hand out work for you, and an
+  agent that teammates can ask in a shared Task.
 - **Not yet:** one lead of your own across all your Projects, and offering your
   own agents to others. Today teammates can only ask agents of whoever runs the
   Station. The
