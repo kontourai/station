@@ -475,7 +475,7 @@ export function requireEveryScreen(
  * `page.evaluate` have no limit of their own, and a full capture's test limit
  * is longer than the CI job's, which ends a stuck capture without a log.
  */
-export const SCREEN_ATTEMPT_LIMIT_MS = 180_000;
+const SCREEN_ATTEMPT_LIMIT_MS = 180_000;
 
 /**
  * `attemptScreen` within a limit. Past it, this throws and so stops the run:
