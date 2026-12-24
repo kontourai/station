@@ -42,6 +42,7 @@ import {
   openChatsStore,
 } from '../contexts/open-chats-store';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
+import { regionSurfaceToOpen } from '../contexts/useOpenInRegion';
 import { useShowSurface, useShowSurfacePage } from '../contexts/useShowSurface';
 import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
@@ -60,7 +61,6 @@ import {
 } from '../lib/troubleshootEvents';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
-import { regionSurfaceOfPane } from '../regions/region-surface-panes';
 import { isApprovalLivePending } from '../utils/attention';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import { presentWorkspacePaneCatalogEntry } from '../workspace-panes/workspacePaneAvailabilityPresentation';
@@ -947,7 +947,7 @@ export default function CommandPalette({
         entry.instance &&
         selectedProject &&
         (!dockProject || dockProject === selectedProject)
-          ? regionSurfaceOfPane(entry.instance)
+          ? regionSurfaceToOpen(entry.instance)
           : null;
       const available =
         presentation.state === 'available' &&
