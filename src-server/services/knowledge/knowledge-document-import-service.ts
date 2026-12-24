@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -219,6 +220,28 @@ function matches(record: KitRecord, expected: CreateInput): boolean {
   );
 }
 
+const importsDirectory = (home: string) =>
+  join(home, 'knowledge-document-imports');
+
+/**
+ * The Project is gone, and with it the originals kept to recover its imports.
+ * What was imported stays in its library.
+ */
+export async function forgetProjectImports(
+  home: string,
+  projectId: string,
+): Promise<void> {
+  const directory = importsDirectory(home);
+  if (!existsSync(directory)) return;
+  for (const id of await readdir(directory)) {
+    const receipt = join(directory, id, 'operation.json');
+    if (!existsSync(receipt)) continue;
+    const saved = JSON.parse(await readFile(receipt, 'utf8'));
+    if (saved?.expectedRoot?.projectId === projectId)
+      await rm(join(directory, id), { recursive: true, force: true });
+  }
+}
+
 /** Originals and exact intent precede record publication. Unknown effects require explicit retry. */
 export class KnowledgeDocumentImportService {
   private readonly directory: string;
@@ -226,7 +249,7 @@ export class KnowledgeDocumentImportService {
     homeDir: string,
     private readonly store: KnowledgeStoreProvider,
   ) {
-    this.directory = join(homeDir, 'knowledge-document-imports');
+    this.directory = importsDirectory(homeDir);
   }
   private receiptFile(id: string) {
     z.string().uuid().parse(id);

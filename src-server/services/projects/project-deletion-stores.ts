@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { AgentStewardshipStore } from '../agents/agent-stewardship-store.js';
 import { DeviceShareStore } from '../devices/device-shares.js';
+import { forgetProjectImports } from '../knowledge/knowledge-document-import-service.js';
 import { ToolLibraryService } from '../plugins/tool-library-service.js';
 import {
   PullRequestFeedbackStore,
@@ -85,6 +86,10 @@ export function projectStoreSteps({
       {
         name: 'setup commands',
         run: ({ id }) => forgetProjectSetups(home, id),
+      },
+      {
+        name: 'originals of imported documents',
+        run: ({ id }) => forgetProjectImports(home, id),
       },
       {
         name: 'last used models',

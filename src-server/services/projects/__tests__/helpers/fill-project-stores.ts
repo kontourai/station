@@ -161,6 +161,10 @@ export async function fillProjectStores(
     projectSlug: slug,
     command: `make ${word}`,
   });
+  file(join('knowledge-document-imports', randomUUID(), 'operation.json'), {
+    expectedRoot: { projectId: id },
+    documents: [{ filename: `${word}.md` }],
+  });
   const request = randomUUID();
   file(join('project-creation-requests', request, 'operation.json'), {
     requestId: request,

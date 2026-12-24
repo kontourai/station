@@ -66,6 +66,7 @@ test('every store loses the names, addresses and texts of the deleted Project, a
   for (const folder of [
     'project-working-configuration/',
     'operator-setup/',
+    'knowledge-document-imports/',
     'project-creation-requests/',
   ])
     expect(places.some((place) => place.startsWith(folder))).toBe(true);
