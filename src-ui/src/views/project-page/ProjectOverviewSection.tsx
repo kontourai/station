@@ -111,7 +111,7 @@ export function ProjectOverviewSection({
   const openChat = (chat: OrchestrationSessionSummary) =>
     openSessionFromSummary(chat, show);
 
-  function taskRow(id: string, review = false) {
+  function taskRow(id: string) {
     const task = byTask.get(id);
     const placement = placements.get(id);
     const tone =
@@ -130,15 +130,9 @@ export function ProjectOverviewSection({
         <button type="button" className="project-overview__open" onClick={open}>
           {task.title}
         </button>
-        {review ? (
-          <Button variant="ghost" onClick={open}>
-            Review
-          </Button>
-        ) : (
-          <StatusChip tone={TASK_TONE[tone].badge}>
-            {word ?? placement.word}
-          </StatusChip>
-        )}
+        <StatusChip tone={TASK_TONE[tone].badge}>
+          {word ?? placement.word}
+        </StatusChip>
       </li>
     );
   }
@@ -183,7 +177,7 @@ export function ProjectOverviewSection({
                     actions={<Count value={waiting.length} />}
                   >
                     <ul className="project-overview__rows">
-                      {waiting.map((id) => taskRow(id, true))}
+                      {waiting.map((id) => taskRow(id))}
                     </ul>
                   </PageSection>
                 )}

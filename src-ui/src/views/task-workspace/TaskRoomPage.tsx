@@ -338,9 +338,7 @@ function TaskStatusControl({
               : "A canceled Task can't be moved back."
           }
         >
-          <StatusChip tone={currentGroup === 'done' ? 'positive' : 'neutral'}>
-            {label}
-          </StatusChip>
+          <StatusChip tone="neutral">{label}</StatusChip>
         </StatusReason>
       ) : (
         <ActionOverflowMenu
