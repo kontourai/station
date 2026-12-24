@@ -1037,7 +1037,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
   test('a hosted composer dispatch cannot deliver the verified owner’s private root', async () => {
     const login = 'owner@example.test';
     const ownerId = `human:tailscale-serve:${login}`;
-    const { base, adapter, eventStore } = await setup({
+    const { base, adapter, featurePreviews, eventStore } = await setup({
       privateMemories: [privateNote(ownerId)],
       memoryOwner: ownerId,
       hosted: true,

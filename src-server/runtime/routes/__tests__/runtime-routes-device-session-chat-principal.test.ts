@@ -4750,7 +4750,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
 
     test('private memory preview keeps pending proposals out of search', async () => {
       const embedded: string[][] = [];
-      const { app, pairing, paired, roomHomeDir } = await principalSetup({
+      const { app, pairing, paired, knowledgeProvider, roomHomeDir } = await principalSetup({
         knowledge: true,
         ownerDeviceStanding: true,
         onKnowledgeEmbed: (texts) => embedded.push(texts),
