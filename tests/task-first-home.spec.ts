@@ -3450,7 +3450,9 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
         await expect(
           projects.getByText('History session 0', { exact: true }),
         ).toHaveCount(0);
-        await expect(projects.getByText('1 Task open')).toBeVisible();
+        await expect(
+          projects.getByRole('link', { name: /^1 (Task )?open$/ }),
+        ).toBeVisible();
         await expect(composer).toHaveValue(draft);
         await expect(composer).toBeFocused();
       },
@@ -3515,7 +3517,9 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     const heldRead = projects.getByRole('status').filter({ hasText: /^From / });
     await expect(heldRead).toBeVisible();
     await expect(projects.getByText(freshTitle, { exact: true })).toBeVisible();
-    await expect(projects.getByText('1 Task open')).toBeVisible();
+    await expect(
+      projects.getByRole('link', { name: /^1 (Task )?open$/ }),
+    ).toBeVisible();
     await expect(composer).toHaveValue(draft);
     await expect(
       page
