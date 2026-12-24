@@ -129,7 +129,7 @@ describe('HomeWorkRow status line from the server projections (station#4054)', (
   });
 
   test.each([
-    ['touch', undefined, 'quiet 4m', 'Quiet for 4 minutes'],
+    ['touch', undefined, '4m', 'Quiet for 4 minutes'],
     ['hover', undefined, 'quiet 4m', 'Quiet for 4 minutes'],
     [
       'hover',

@@ -78,7 +78,7 @@ let tasks: Array<{
   projectId: string;
   title: string;
   priority: 'normal';
-  status: 'todo' | 'ready' | 'in_progress' | 'done';
+  status: 'todo' | 'ready' | 'in_progress' | 'blocked' | 'done';
   createdAt: string;
   updatedAt: string;
   description: string;
