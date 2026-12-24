@@ -485,15 +485,20 @@ describe('Your devices', () => {
 
   it.each([false, true])(
     'offers to sign out this device instead of removing it (phone %s)',
-    (isMobile) => {
+    async (isMobile) => {
       state.isMobile = isMobile;
       state.thisDeviceId = 'd1';
       renderDevices();
-      if (isMobile) fromMenu('Windows · Chrome', 'Sign out this device');
-      else
+      // The Station says which device this is a moment after the list.
+      if (isMobile)
         fireEvent.click(
-          screen.getByRole('button', { name: 'Sign out this device' }),
+          screen.getByRole('button', { name: 'More for Windows · Chrome' }),
         );
+      fireEvent.click(
+        await screen.findByRole(isMobile ? 'menuitem' : 'button', {
+          name: 'Sign out this device',
+        }),
+      );
       const confirm = screen.getByRole('alertdialog', {
         name: 'Sign out this device?',
       });

@@ -7,7 +7,10 @@ import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceCon
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 test('a browser whose access ended says so, names the Station by its address, and offers the way back', async () => {
-  renderWithIsolatedConnections(<BrowserAccessRecovery />);
+  // A browser starts with its own address saved under the seeded name.
+  renderWithIsolatedConnections(<BrowserAccessRecovery />, {
+    connection: { name: 'Default', url: window.location.origin },
+  });
 
   expect(
     screen.getByRole('heading', { name: 'This browser no longer has access' }),

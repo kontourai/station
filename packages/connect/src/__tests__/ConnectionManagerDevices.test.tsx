@@ -105,11 +105,8 @@ describe('Connection Manager paired devices', () => {
     ).toBeTruthy();
     // Let the pairing panel's own first poll settle inside the test.
     await screen.findByRole('button', { name: 'Create pairing code' });
-    // Station 19: it says where a new device shows up, and closes with Done.
-    expect(
-      screen.getByText('New devices appear in Your devices once approved.'),
-    ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+    // Nothing was added yet, so the way back is Cancel.
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
   });
 
   it('invites another device directly to the selected server and returns to connections', async () => {
@@ -129,7 +126,7 @@ describe('Connection Manager paired devices', () => {
       new URL('https://station.example.test/api/pairing/requests'),
       expect.anything(),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('button', { name: 'Add your phone' })).toBeTruthy();
   });
 
@@ -151,7 +148,7 @@ describe('Connection Manager paired devices', () => {
     await screen.findByText(/No devices are paired with this Station yet/);
     fireEvent.click(screen.getByRole('button', { name: 'Add your phone' }));
     await screen.findByRole('button', { name: 'Create pairing code' });
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(screen.getByRole('heading', { name: 'Your devices' })).toBeTruthy();
     await screen.findByText(/No devices are paired with this Station yet/);
@@ -181,7 +178,21 @@ describe('Connection Manager paired devices', () => {
           approved = true;
           return Response.json({ ...pending, status: 'confirmed' });
         case '/api/pairing/devices':
-          return Response.json({ devices: [] });
+          return Response.json({
+            devices: approved
+              ? [
+                  {
+                    id: 'casey-phone',
+                    name: 'Casey phone',
+                    scope: 'orchestration:read',
+                    kind: 'device',
+                    createdAt: Date.now(),
+                    lastUsedAt: null,
+                    revokedAt: null,
+                  },
+                ]
+              : [],
+          });
         default:
           return new Response(null, { status: 404 });
       }
@@ -190,14 +201,18 @@ describe('Connection Manager paired devices', () => {
 
     fireEvent.change(
       await screen.findByRole('textbox', {
-        name: 'Number shown on the device',
+        name: 'Type the number Casey phone shows.',
       }),
       {
         target: { value: '123456' },
       },
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    await screen.findByText('Approved — waiting for device');
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await screen.findByRole(
+      'heading',
+      { name: 'Your phone is connected' },
+      { timeout: 5000 },
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();

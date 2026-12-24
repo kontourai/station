@@ -13,6 +13,7 @@ import {
   PAIRING_SCOPE_CODING_EXEC,
   PAIRING_SCOPE_DESCRIPTIONS,
   type PairingScope,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
 import {

@@ -2227,7 +2227,7 @@ describe('device pairing panels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(
       await screen.findByText(
-        'Approving “Laptop browser” needs a trusted Station session. Run this on the Station: station environment access approve request-person --bind-person. It asks for the number the device shows.',
+        'Approving “Laptop browser” needs a trusted Station session. Run this on the Station: station environment access approve request-person --scope=orchestration:read,orchestration:operate,terminal:operate --bind-person. It asks for the number the device shows.',
       ),
     ).toBeTruthy();
   });
@@ -4394,7 +4394,7 @@ test('refuses an HTTP LAN pairing code before posting an offer and preserves exp
     target: { value: 'http://192.168.1.2:19441' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create pairing code' }));
-  expect((await screen.findByRole('alert')).textContent).toContain('HTTPS');
+  expect((await screen.findByRole('alert')).textContent).toContain('https://');
   const offers = () =>
     request.mock.calls.filter(
       ([input, init]) =>
@@ -4758,7 +4758,13 @@ describe('Add your phone (owner-device standing, 2026-11-02)', () => {
     test('asks for nothing until elevated-only access is chosen', async () => {
       const rig = quickPairRequest();
       await open(rig);
-      rig.host.requests = [asking({ scope: 'coding:exec' })];
+      rig.host.requests = [
+        asking({
+          offerId: 'offer-elsewhere',
+          scope: 'coding:exec',
+          source: 'same-origin',
+        }),
+      ];
       await nextLook();
       expect(
         screen.getByText(

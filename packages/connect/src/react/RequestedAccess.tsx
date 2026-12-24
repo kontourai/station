@@ -42,6 +42,18 @@ export function defaultKeptScope(
 }
 
 /**
+ * Whether an approval has to wait for a choice: the request asks only for
+ * elevated access and none is allowed yet. A request whose access this app
+ * cannot read has nothing to choose, so the Station decides it.
+ */
+export function awaitsAccessChoice(
+  requestedScope: string,
+  kept: ReadonlySet<PairingScope>,
+): boolean {
+  return kept.size === 0 && requestedScopeTokens(requestedScope).length > 0;
+}
+
+/**
  * The scope to send with an approval. `undefined` (the route's bodyless
  * approval) only when a request without extras is kept whole. Anything with an
  * extra is said in full, kept or not: an older Station grants a bodyless

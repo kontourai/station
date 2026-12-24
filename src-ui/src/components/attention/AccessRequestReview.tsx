@@ -1,5 +1,6 @@
 import {
   approvalRefusalRemedy,
+  awaitsAccessChoice,
   defaultKeptScope,
   elevatedLabels,
   keptScopeForApproval,
@@ -264,7 +265,7 @@ export function AccessRequestReview({
                 type="submit"
                 form={formId}
                 // Asked only for elevated access: one has to be chosen first.
-                disabled={busy || (requested !== undefined && kept.size === 0)}
+                disabled={busy || awaitsAccessChoice(requested, kept)}
               >
                 {mode === 'here' ? 'Approve' : 'Continue'}
               </Button>

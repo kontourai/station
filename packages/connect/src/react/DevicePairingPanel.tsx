@@ -132,6 +132,7 @@ import {
 import { QRDisplay } from './QRDisplay';
 import { QRScanner } from './QRScanner';
 import {
+  awaitsAccessChoice,
   defaultKeptScope,
   elevatedLabels,
   FULL_DEVICE_ACCESS_SCOPE,
@@ -3819,9 +3820,11 @@ export function HostDevicePairingPanel({
                       requestActionIds.has(request.requestId) ||
                       // Asked only for elevated access: choose one first.
                       (request.kind !== 'delegation' &&
-                        !!request.scope &&
                         !accountBindingRequests.has(request.requestId) &&
-                        keptScopeOf(request).size === 0) ||
+                        awaitsAccessChoice(
+                          request.scope,
+                          keptScopeOf(request),
+                        )) ||
                       (request.accountCandidate !== undefined &&
                         !accountBindingRequests.has(request.requestId) &&
                         !personBindingRequests.has(request.requestId) &&
@@ -3978,7 +3981,10 @@ export function HostDevicePairingPanel({
                 : { value: digits, error: null },
             );
           }}
-          nothingChosen={keptScopeOf(addingRequest).size === 0}
+          nothingChosen={awaitsAccessChoice(
+            addingRequest.scope,
+            keptScopeOf(addingRequest),
+          )}
           onConnect={() => void actOnRequest(addingRequest, 'approve')}
           onNotMine={() => {
             const { requestId, deviceName, offerId } = addingRequest;
@@ -4154,20 +4160,22 @@ export function HostDevicePairingPanel({
               <summary>More options</summary>
               <div className="pairing-quick__more-body">
                 {routeChoice}
-                <div className="pairing-quick__actions">
-                  {pairingLink && offer.expiresAt > now && (
+                {offer.expiresAt > now && (
+                  <div className="pairing-quick__actions">
+                    {pairingLink && (
+                      <CopyCommandButton
+                        command={pairingLink}
+                        label="Copy link"
+                        fieldLabel="Pairing link to copy"
+                      />
+                    )}
                     <CopyCommandButton
-                      command={pairingLink}
-                      label="Copy link"
-                      fieldLabel="Pairing link to copy"
+                      command={offer.manualCode}
+                      label="Copy code"
+                      fieldLabel="Pairing code to copy"
                     />
-                  )}
-                  <CopyCommandButton
-                    command={offer.manualCode}
-                    label="Copy code"
-                    fieldLabel="Pairing code to copy"
-                  />
-                </div>
+                  </div>
+                )}
                 <label className="pairing-quick__field">
                   Scan with
                   <select

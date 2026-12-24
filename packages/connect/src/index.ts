@@ -235,6 +235,7 @@ export { QRDisplay } from './react/QRDisplay';
 export type { QRScannerProps } from './react/QRScanner';
 export { QRScanner } from './react/QRScanner';
 export {
+  awaitsAccessChoice,
   defaultKeptScope,
   describeDeviceGrant,
   elevatedLabels,
