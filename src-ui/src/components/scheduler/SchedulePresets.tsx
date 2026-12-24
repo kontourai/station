@@ -274,8 +274,8 @@ export function SchedulePresets({
         </>
       ) : preset === 'Once' ? (
         <>
-          <label className="schedule-mode-editor__time-row">
-            <span>Run once at</span>
+          <label className="schedule__field schedule-mode-editor__once">
+            <span className="schedule__field-label">Run once at</span>
             <DateField
               type="datetime-local"
               value={at}

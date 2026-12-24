@@ -254,6 +254,10 @@ fieldset.schedule-mode-editor__presets {
 .schedule-mode-editor .picker-field--time {
   inline-size: 12rem;
 }
+/* A date and a time need more room than a time alone. */
+.schedule-mode-editor__once > .picker-field {
+  inline-size: 18rem;
+}
 .schedule-mode-editor__time-row input[type="number"] {
   inline-size: 6rem;
 }
@@ -397,7 +401,8 @@ fieldset.schedule-mode-editor__presets {
   }
 
   /* A field on a phone is as wide as the fields around it. */
-  .schedule__field > .picker-field--time {
+  .schedule__field > .picker-field--time,
+  .schedule-mode-editor__once > .picker-field {
     inline-size: 100%;
   }
 }
