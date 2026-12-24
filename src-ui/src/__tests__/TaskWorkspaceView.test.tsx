@@ -314,6 +314,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useTaskGraphQuery: () => queryResult,
   useOrchestrationSessionsQuery: () => ({ data: taskSessionSummaries }),
   useTasksQuery: () => ({ data: projectTasks }),
+  taskQueries: { list: () => ({ queryKey: ['tasks'] }) },
   useTaskRoomAgentRequestsQuery: () => ({ data: roomRequests }),
   useTaskPullRequestFactsQuery: () => ({ data: undefined }),
   useTaskWorkItemQuery: (taskId: string) => useTaskWorkItemQuery(taskId),
