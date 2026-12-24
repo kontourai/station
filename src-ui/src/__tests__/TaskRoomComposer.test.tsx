@@ -12,7 +12,7 @@ import {
   within,
 } from '@testing-library/react';
 import { Suspense, startTransition, useState } from 'react';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 function render(ui: Parameters<typeof renderView>[0]) {
   const client = new QueryClient({
