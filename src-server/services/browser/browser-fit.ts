@@ -67,6 +67,8 @@ export class BrowserFit {
   private readonly used = new Map<string, Map<string, string>>();
   /** session → the pane its page follows while that person is in control. */
   private readonly followed = new Map<string, string>();
+  /** Sessions that got the size of the pane that opened them. */
+  private readonly opened = new Set<string>();
   /** The session a call below takes control of: it sets the size itself. */
   private claiming: string | undefined;
   /** One size change at a time per session, so the newest one wins. */
@@ -175,7 +177,8 @@ export class BrowserFit {
   /**
    * A page this pane has just opened starts at the pane's size. Its person
    * does not take control by that, so their agent can use the page at once;
-   * if somebody already does, the page stays as it is.
+   * if somebody already does, the page stays as it is. Of two who open one
+   * page together the first counts, or it would jump between their screens.
    */
   async fitOpened(
     browserSessionId: string,
@@ -183,6 +186,8 @@ export class BrowserFit {
     actor: BrowserSessionActor,
     allowed: StillAllowed,
   ): Promise<void> {
+    if (this.opened.has(browserSessionId)) return;
+    this.opened.add(browserSessionId);
     await this.fitTo(
       browserSessionId,
       paneKey(viewer),
@@ -221,6 +226,7 @@ export class BrowserFit {
   forget(browserSessionId: string): void {
     this.panes.delete(browserSessionId);
     this.used.delete(browserSessionId);
+    this.opened.delete(browserSessionId);
     this.followed.delete(browserSessionId);
   }
 

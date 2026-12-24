@@ -188,11 +188,33 @@ describe('BrowserFit', () => {
     expect(h.record.viewport).toEqual(DESK);
     expect(h.now.holder).toBeNull();
     // The agent asked right after opening is in control: its page stays.
-    h.now.holder = { kind: 'agent', principal: 'me', sessionId: 'run' };
-    await h.report(desk, NARROW);
-    await h.fit.fitOpened(ID, desk, OPERATOR, yes);
+    const taken = harness();
+    taken.now.holder = { kind: 'agent', principal: 'me', sessionId: 'run' };
+    await taken.report(desk, DESK);
+    await taken.fit.fitOpened(ID, desk, OPERATOR, yes);
+    expect(taken.setViewport).not.toHaveBeenCalled();
+    expect(taken.now.holder).toMatchObject({ kind: 'agent' });
+  });
+
+  test('two people who open one page together do not make it jump: the first pane counts, once', async () => {
+    const h = harness();
+    const other = { principal: 'casey', device: 'laptop', pane: 'casey-pane' };
+    const LAPTOP = { ...DESK, width: 900 };
+    const opens = async (viewer: Viewer, viewport: BrowserViewport) => {
+      await h.report(viewer, viewport);
+      await h.fit.fitOpened(ID, viewer, OPERATOR, yes);
+    };
+    await Promise.all([opens(desk, DESK), opens(other, LAPTOP)]);
+    await h.settled();
+    expect(h.setViewport).toHaveBeenCalledTimes(1);
     expect(h.record.viewport).toEqual(DESK);
-    expect(h.now.holder).toMatchObject({ kind: 'agent' });
+    // Neither pane moves it afterwards, until somebody takes control.
+    await h.report(desk, NARROW);
+    await opens(other, { ...LAPTOP, width: 880 });
+    expect(h.setViewport).toHaveBeenCalledTimes(1);
+    expect(h.now.holder).toBeNull();
+    await h.take(other);
+    expect(h.record.viewport.width).toBe(880);
   });
 
   test('a preset takes control first and is the only size applied; without control or the right, nothing is', async () => {
