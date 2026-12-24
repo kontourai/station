@@ -33,6 +33,21 @@ export function missingFromGate(gate: FlowConsoleGateVM) {
 }
 
 /**
+ * The entries Station sent this person for one run. Only those who may accept
+ * an exception are sent one.
+ */
+export function useExceptionEntries(projectSlug: string, runId: string) {
+  const { attention } = useScopedAttention(useHostRequestAuthorityScope());
+  return (attention?.items ?? []).filter(
+    (candidate): candidate is GateExceptionAttentionItem =>
+      candidate.kind === 'gate-exception' &&
+      candidate.viewerCanAccept === true &&
+      candidate.source.projectSlug === projectSlug &&
+      candidate.source.runId === runId,
+  );
+}
+
+/**
  * Accepting an exception lets work past a failed check, so it is offered only
  * here, below the step and everything that is missing. Who may accept is the
  * server's answer: the same Inbox entry that led the person to this run.
@@ -46,15 +61,9 @@ export function AcceptException({
   runId: string;
   gate: FlowConsoleGateVM;
 }) {
-  const { attention } = useScopedAttention(useHostRequestAuthorityScope());
   const [isOpen, setIsOpen] = useState(false);
-  const item = attention?.items.find(
-    (candidate): candidate is GateExceptionAttentionItem =>
-      candidate.kind === 'gate-exception' &&
-      candidate.viewerCanAccept === true &&
-      candidate.source.projectSlug === projectSlug &&
-      candidate.source.runId === runId &&
-      candidate.source.gateId === gate.id,
+  const item = useExceptionEntries(projectSlug, runId).find(
+    ({ source }) => source.gateId === gate.id,
   );
   if (!item) return null;
   return (

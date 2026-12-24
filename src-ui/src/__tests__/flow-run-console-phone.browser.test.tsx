@@ -39,6 +39,7 @@ const answered = (runs: typeof RUNS): Plugin => ({
     const modules: Record<string, string> = {
       '@kontourai/station-sdk': `
         export const useFlowRunsQuery = () => ({ data: ${JSON.stringify(runs)}, isLoading: false, error: null });
+        export const useFlowDefinitionsQuery = () => ({ data: undefined });
         export const useFlowRunConsoleQuery = () => ({ data: undefined, isLoading: false, error: null });
         export const useTasksQuery = () => ({ data: [], isSuccess: true });
         export const isApiRequestScope = () => false;
@@ -84,7 +85,7 @@ async function consoleAt(
   // linked run is brought into view once, on opening.
   await fixture_.page.evaluate('window.showConsole()');
   await fixture_.page
-    .getByText(runs.length ? 'run-0' : 'No Flow runs yet.')
+    .getByText(runs.length ? /Small change/ : 'No Flow runs yet.')
     .first()
     .waitFor();
   return fixture_;

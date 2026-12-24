@@ -74,7 +74,6 @@
 }
 
 .flow-run-console__run-id {
-  font-family: var(--k-font-mono);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
 }
@@ -115,7 +114,6 @@
 
 .flow-run-console__detail-title {
   margin: 0;
-  font-family: var(--k-font-mono);
   font-size: var(--k-text-lg);
   color: var(--k-text);
   overflow-wrap: anywhere;
@@ -241,9 +239,30 @@
   flex-wrap: wrap;
 }
 
+/* What is missing is said in words, unlike the ids in the details. */
+.flow-run-console .flow-gate-card__missing--words li {
+  font-family: inherit;
+}
+
+.flow-run-console__more {
+  display: grid;
+  gap: var(--k-space-4);
+}
+
+.flow-run-console__more[hidden] {
+  display: none;
+}
+
 .flow-accept-exception {
   display: grid;
   gap: var(--k-space-4);
+}
+
+/* The label is a word like the others in this form, not a code. */
+.flow-accept-exception .field__label {
+  font-family: inherit;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 /* What counts as passed and what is missing read as one statement. */

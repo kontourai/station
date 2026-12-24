@@ -18,9 +18,9 @@ import {
   ReturnGlyph,
   SettingsGlyph,
   ShieldGlyph,
-  TargetGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { NeedsYouGlyph } from '../status/LiveStatusGlyph';
 import './inboxPresentation.css';
 
 /**
@@ -66,7 +66,7 @@ export function attentionKindMark(kind: AttentionItem['kind']): InboxMark {
     case 'gate-route-back':
       return { Glyph: ReturnGlyph, tone: 'caution' };
     case 'gate-exception':
-      return { Glyph: TargetGlyph, tone: 'caution' };
+      return { Glyph: NeedsYouGlyph, tone: 'active' };
     case 'session-failed':
       return { Glyph: WarningGlyph, tone: 'negative' };
     case 'gate-blocked':

@@ -14,6 +14,9 @@ export interface FlowDefinitionSummaryVM {
   version?: string;
   path: string;
   valid: boolean;
+  /** The definition's own words, where it has any. */
+  title?: string;
+  steps?: Array<{ id: string; label?: string }>;
 }
 
 export interface FlowWorkspaceStatusVM {

@@ -91,6 +91,30 @@ export interface FlowDefinitionSummary {
   version?: string;
   path: string;
   valid: boolean;
+  /** The definition's own words, for people. */
+  title?: string;
+  steps?: Array<{ id: string; label?: string }>;
+}
+
+/** A definition's title and step labels, where it has any. */
+function definitionNames(
+  definition: unknown,
+): Pick<FlowDefinitionSummary, 'title' | 'steps'> {
+  const root = definition as Record<string, any>;
+  // Flow reads both shapes: flat, and `metadata` beside `spec`.
+  const title: unknown = root.title ?? root.metadata?.title;
+  const steps: unknown = root.steps ?? root.spec?.steps;
+  const text = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value : undefined;
+  const named = (Array.isArray(steps) ? steps : []).flatMap((step) =>
+    text(step?.id) && text(step?.label)
+      ? [{ id: step.id as string, label: step.label as string }]
+      : [],
+  );
+  return {
+    ...(text(title) ? { title: title as string } : {}),
+    ...(named.length ? { steps: named } : {}),
+  };
 }
 
 export interface FlowWorkspaceStatus {
@@ -514,6 +538,7 @@ export class FlowRunService {
           version: parsed?.version ?? parsed?.spec?.version,
           path: relativePath,
           valid,
+          ...(valid ? definitionNames(parsed) : {}),
         });
       } catch {
         definitions.push({ id: entry, path: relativePath, valid: false });

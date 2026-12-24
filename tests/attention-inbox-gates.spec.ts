@@ -122,7 +122,7 @@ test.describe('Attention inbox — gate items (station#612)', () => {
     await expect(
       page
         .locator('.attention-item__type, .notification-history__eyebrow')
-        .filter({ hasText: /^Exception pending$/ }),
+        .filter({ hasText: /^Needs a decision$/ }),
     ).toBeVisible();
     const bodyText = await page
       .getByRole('tabpanel', { name: 'All', exact: true })
