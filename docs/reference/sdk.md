@@ -3554,11 +3554,26 @@ and the SDK grants nothing of its own. A write whose
 location lacks a Project or folder rejects without sending a request. A
 server refusal rejects with a `StationHttpError` carrying the HTTP status and
 the server's `code` when supplied. Its message includes validation reasons
-when available, otherwise the server's `error` sentence. A successful write invalidates that
-folder's `useGitStatusQuery`, `useGitBranchesQuery` and `useGitLogQuery`
-reads. Checkout and commit also invalidate the folder's `useCodingDiffQuery`
-so an open pane refreshes, and a closed pane refreshes when it reopens. A refused
-commit invalidates them too, because the folder may no longer be what was shown.
+when available, otherwise the server's `error` sentence. A successful write calls
+`refreshFolderReads` for that folder. A refused commit does too, because the
+folder may no longer be what was shown.
+
+### `refreshFolderReads(client, folder, options?)`
+
+`@kontourai/station-sdk/folder-reads` is the one place that knows which cached
+reads say what a folder holds: Git status, branches and log, the changes and
+their patch, repositories, the file tree and file contents. It invalidates
+those reads for one folder, and for its parents and children, because they show
+the same files. A separate copy beside the folder is left alone. A view on
+screen reads again at once, and a closed one when it opens.
+`refreshAllFolderReads(client, options?)` does the same for every folder. Pass
+`{ refetchType: 'none' }` to only mark the answers as old.
+
+Station's window calls these by itself: when an agent's step that may write
+files ends, when a run ends, after missed events, and when the window is in
+front again. Several steps in a row are read together, at most once every two
+seconds per folder. A change made outside Station while the window stays in
+front shows after the next of these.
 
 ### `useProviderCommandsQuery(provider, config?)`
 
