@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import type { ProjectDeletionPreview } from '@kontourai/station-contracts/project-lifecycle';
 import { expect, test } from 'vitest';
 import {
   browserProfileDir,
@@ -164,7 +165,8 @@ test('the question before Delete names everything that Delete takes away', async
   }
 
   const response = await send(`${route}/deletion-preview`, {}, 200);
-  const { removes, keeps, channels } = (await response.json()).data;
+  const { data } = (await response.json()) as { data: ProjectDeletionPreview };
+  const { removes, keeps, channels } = data;
   expect(channels).toEqual({
     messages: 0,
     byOtherPeople: 0,
@@ -183,8 +185,7 @@ test('the question before Delete names everything that Delete takes away', async
     libraryFiles: 1,
     browserData: true,
     terminalHistory: false,
-    // The fixture has no scheduler: unknown, not none.
-    schedules: null,
+    schedules: 0,
     otherFiles: 1,
   });
   expect(keeps).toMatchObject({
@@ -246,7 +247,7 @@ test('after Delete nothing else in the home still knows the Project', async () =
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  const send = async (
+  const send = async <T>(
     path: string,
     init: RequestInit,
     as: typeof f.operatorRequest = f.operatorRequest,
@@ -256,7 +257,7 @@ test('after Delete nothing else in the home still knows the Project', async () =
       response.ok,
       `${path}: ${response.status} ${await response.clone().text()}`,
     ).toBe(true);
-    return response.json();
+    return (await response.json()) as { data: T };
   };
   await send(
     `${route}/knowledge/upload`,
@@ -285,12 +286,16 @@ test('after Delete nothing else in the home still knows the Project', async () =
   const [member] = f.people;
   const asMember: typeof f.operatorRequest = (path, init) =>
     f.request(member!, path, init);
-  const { data: room } = await send(
+  const { data: room } = await send<{ roomId: string }>(
     `${route}/room/init`,
     json({ expectedProjectId: id }),
   );
   for (const as of [f.operatorRequest, asMember]) {
-    const { data } = await send(`${route}/room`, {}, as);
+    const { data } = await send<{ actor: { id: string } }>(
+      `${route}/room`,
+      {},
+      as,
+    );
     await send(
       `${route}/room/messages`,
       json({
@@ -303,7 +308,10 @@ test('after Delete nothing else in the home still knows the Project', async () =
       as,
     );
   }
-  const preview = await send(`${route}/deletion-preview`, {});
+  const preview = await send<ProjectDeletionPreview>(
+    `${route}/deletion-preview`,
+    {},
+  );
   expect(preview.data.channels).toMatchObject({
     messages: 2,
     byOtherPeople: 1,

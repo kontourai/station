@@ -452,6 +452,7 @@ describe('Delete', () => {
         id: 'id-atlas',
         slug: 'atlas',
         jobIds: ['digest-id', 'report-id'],
+        at: expect.any(String),
         removed: true,
       },
     ]);

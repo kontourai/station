@@ -196,10 +196,16 @@ test('a deletion under way is left to itself, also by a second Station', async (
 });
 
 test('what was in use is tried again without waiting for a start', async () => {
-  vi.useFakeTimers();
+  // Only the waiting: the note is a real file.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  let inUse = true;
+  const f = setup(() => !inUse);
+  const tried = (times: number, waiting: number) =>
+    vi.waitFor(() => {
+      expect(f.step).toHaveBeenCalledTimes(times);
+      expect(vi.getTimerCount()).toBe(waiting);
+    });
   try {
-    let inUse = true;
-    const f = setup(() => !inUse);
     const station = f.start();
     await station.begin(pier);
     f.remove();
@@ -207,12 +213,12 @@ test('what was in use is tried again without waiting for a start', async () => {
     await station.removed(pier.id);
     await station.finish(pier.id);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(f.step).toHaveBeenCalledTimes(2);
+    await tried(2, 1);
     expect(f.notes()).toMatchObject([pier]);
     inUse = false;
     await vi.advanceTimersByTimeAsync(10 * 60_000);
-    expect(f.step).toHaveBeenCalledTimes(3);
-    expect(f.notes()).toEqual([]);
+    await tried(3, 0);
+    await vi.waitFor(() => expect(f.notes()).toEqual([]));
     // Done means done.
     await vi.advanceTimersByTimeAsync(24 * 60 * 60_000);
     expect(f.step).toHaveBeenCalledTimes(3);

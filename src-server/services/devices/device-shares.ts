@@ -192,9 +192,18 @@ export class DeviceShareStore {
     return removed;
   }
 
-  /** The Project is gone. */
+  /** The Project is gone: also what only the file still says about it. */
   forgetProject(projectId: string): void {
-    if (this.#projects.delete(projectId)) this.#save();
+    const known = this.#projects.delete(projectId);
+    if (known || this.#fileNames(projectId)) this.#save();
+  }
+
+  /** `#load` passes over a share it refuses, but the file keeps it. */
+  #fileNames(projectId: string): boolean {
+    return (
+      existsSync(this.#path) &&
+      readFileSync(this.#path, 'utf8').includes(JSON.stringify(projectId))
+    );
   }
 
   #load(): void {

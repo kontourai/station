@@ -30,7 +30,7 @@ beforeEach(() => {
   });
   vi.stubGlobal(
     'fetch',
-    async (input: RequestInfo | URL, init?: RequestInit) => {
+    async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       const method = init?.method ?? 'GET';
       requests.push(`${method} ${url.pathname}`);
@@ -106,7 +106,7 @@ test('a failed count deletes nothing', async () => {
 });
 
 test('says why it is refused instead of asking', async () => {
-  const answer = await preview().json();
+  const answer = (await preview().json()) as { data: object };
   preview = () =>
     Response.json({
       ...answer,

@@ -2,7 +2,13 @@
  * D12 share keys (#1970): Android shares are keyed by AVD name, because an
  * emulator serial is assigned by port and follows whichever AVD boots there.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -62,6 +68,22 @@ describe('device share store', () => {
         'operator',
       ).deviceId,
     ).toBe('Pixel_A');
+  });
+
+  test('a deleted Project is also out of the file, whatever its shares were', () => {
+    const stationHome = home();
+    const path = join(stationHome, 'devices', 'shares.json');
+    mkdirSync(join(stationHome, 'devices'));
+    // Refused on load, so the store itself doesn't know the Project.
+    const refused = { platform: 'android', deviceId: 'emulator-5554' };
+    writeFileSync(
+      path,
+      JSON.stringify({ version: 1, projects: { 'p-gone': [refused] } }),
+    );
+    const store = new DeviceShareStore(stationHome);
+    expect(store.list('p-gone')).toEqual([]);
+    store.forgetProject('p-gone');
+    expect(readFileSync(path, 'utf8')).not.toContain('p-gone');
   });
 
   test('older serial-keyed shares are refused on load (re-shared by the operator)', () => {

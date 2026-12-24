@@ -128,6 +128,8 @@ export async function projectAuthorityFixture() {
   const app = new Hono();
   const eventBus = new EventBus();
   const searchIndex = new LanceDBProvider({ dataDir: join(home, 'vectordb') });
+  const scopedTerminals: { sessions?: { dispose(): Promise<void> } } = {};
+  closers.push(() => scopedTerminals.sessions?.dispose());
   const context = deepStub({
     app,
     port: 4321,
@@ -158,6 +160,8 @@ export async function projectAuthorityFixture() {
     fileTreeService: new FileTreeService(),
     taskGraphService: graph,
     orchestrationEventStore: store,
+    // The routes put real terminals here. A stub would claim to have history.
+    scopedTerminals,
     // No chat is running. Left to the stub, the active-turn read answers a
     // proxy whose length is never 0, so Delete would wait on invented chats.
     orchestrationService: deepStub({ listActiveTurnThreadIds: () => [] }),

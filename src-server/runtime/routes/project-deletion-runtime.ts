@@ -47,7 +47,7 @@ export function composeProjectDeletion(deps: {
   coordinator: () => ProjectRoomCoordinatorStore | null | undefined;
   /** `undefined` while this Station runs no terminals. */
   terminals: () =>
-    | Pick<TerminalSessions, 'deleteProject' | 'hasHistory'>
+    | Pick<TerminalSessions<Request>, 'deleteProject' | 'hasHistory'>
     | undefined;
   /** Kept in memory while devices can be shared. */
   deviceShares: () => Pick<DeviceShareStore, 'forgetProject'> | undefined;
