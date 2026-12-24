@@ -482,6 +482,9 @@ export function configureRuntimeHttp({
   app.use('*', async (c, next) => {
     await next();
 
+    // Whoever may not make a change must not make every open window load
+    // again. Any other failure can have done part of it, so those still do.
+    if (c.res.status === 401 || c.res.status === 403) return;
     const keys = getInvalidationKeysForRequest(c.req.method, c.req.path);
     if (keys.length > 0) {
       eventBus.emit(SERVER_EVENTS.DATA_CHANGED, { keys });
