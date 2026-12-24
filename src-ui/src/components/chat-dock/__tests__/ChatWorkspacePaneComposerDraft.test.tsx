@@ -3192,6 +3192,50 @@ test('the dock’s own draft stays with the Project it was written for, and an e
   expect(pickerProps.at(-1)!.initialPrompt).toBe('Round the tide times');
 });
 
+test('a draft started from another Project’s page leaves no text behind in its own', async () => {
+  navigationStore.navigate('/projects/pulse', { dock: 'open' });
+  renderDockedPane();
+  await act(async () => {});
+  await screen.findByRole('region', { name: 'New chat picker' });
+  // Kept once already: the dock folded over it and was opened again.
+  act(() => pickerProps.at(-1)!.onDraftChange('Round the tide times'));
+  act(() => pickerProps.at(-1)!.onClose());
+  await waitFor(() =>
+    expect(navigationStore.getSnapshot().isDockOpen).toBe(false),
+  );
+  act(() => navigationStore.setDockState(true));
+  await waitFor(() =>
+    expect(pickerProps.at(-1)!.initialPrompt).toBe('Round the tide times'),
+  );
+  act(() => pickerProps.at(-1)!.onDraftChange('Round the tide times'));
+
+  act(() => navigationStore.navigate('/projects/other'));
+  expect(pickerProps.at(-1)!.activeProjectSlug).toBe('pulse');
+  act(() => {
+    pickerProps
+      .at(-1)!
+      .onSelect(
+        { slug: 'assistant', name: 'Assistant' },
+        'pulse',
+        'Pulse',
+        'Round the tide times',
+      );
+  });
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('region', { name: 'New chat picker' }),
+    ).toBeNull(),
+  );
+
+  act(() => navigationStore.navigate('/projects/pulse'));
+  act(() => {
+    dispatchNewChatIntent({});
+  });
+  await screen.findByRole('region', { name: 'New chat picker' });
+  expect(pickerProps.at(-1)!.activeProjectSlug).toBe('pulse');
+  expect(pickerProps.at(-1)!.initialPrompt).toBeUndefined();
+});
+
 test('a file alone keeps the dock’s own draft with its Project', async () => {
   navigationStore.navigate('/projects/pulse', { dock: 'open' });
   renderDockedPane();
