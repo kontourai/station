@@ -100,7 +100,7 @@ function workNeed(
     item.kind === 'task'
       ? status.word.replace(/^Task · /, '')
       : kind === 'approval'
-        ? status.word
+        ? attentionWord('approval')
         : kind === 'answer'
           ? 'Needs an answer'
           : (status.detail ?? 'Waits for you');

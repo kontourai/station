@@ -318,7 +318,16 @@ span.home-projects__days {
 .home-board__card[data-list="finished"] .finished-row__open {
   block-size: 100%;
 }
+.home-board__link > [data-tight] {
+  display: none;
+}
 @container home-board (inline-size < 30rem) {
+  .home-board__link > [data-roomy] {
+    display: none;
+  }
+  .home-board__link > [data-tight] {
+    display: inline;
+  }
   .home-board__heading h2 {
     flex: 0 1 auto;
     min-inline-size: 0;

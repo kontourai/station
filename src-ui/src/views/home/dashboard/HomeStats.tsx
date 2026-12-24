@@ -192,10 +192,12 @@ export function HomeStats({
             variant="ghost"
             tone="link"
             className="home-board__link"
+            aria-label={tables ? 'Show charts' : 'Show tables'}
             aria-pressed={tables}
             onClick={() => setTables(!tables)}
           >
-            {tables ? 'Show charts' : 'Show tables'}
+            <span data-roomy>{tables ? 'Show charts' : 'Show tables'}</span>
+            <span data-tight>{tables ? 'Charts' : 'Tables'}</span>
           </Button>
           <InlineLink to="/usage" className="home-board__link">
             Usage

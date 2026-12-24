@@ -90,6 +90,15 @@ describe('what needs the person', () => {
     );
   });
 
+  test('says what a chat asks for, never only that it needs the person', () => {
+    const what = collectNeeds({
+      lanes: lanes([waiting('approval'), waiting('question')]),
+      workFacts: facts({ approval: 'approval', question: 'answer' }),
+      jobs: [],
+    }).map((need) => need.what);
+    expect(what).toEqual(['Needs approval', 'Needs an answer']);
+  });
+
   test('says one waiting chat once, however many places know of it', () => {
     const same = attention({
       id: 'a2',
