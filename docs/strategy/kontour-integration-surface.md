@@ -8,11 +8,11 @@ a sibling checkout or a package asset does not establish an importable API.
 
 | Responsibility | Current Station owner |
 | --- | --- |
-| Flow execution and evidence | [Flow run service](../../src-server/services/flow/flow-run-service.ts) and [Evidence Governance](../contexts/evidence-governance/CONTEXT.md) |
-| Repository readiness | [Veritas for Station](../../.veritas/README.md) and [Evidence Governance](../contexts/evidence-governance/CONTEXT.md) |
+| Flow execution and evidence | [Flow run service](../../src-server/services/flow/flow-run-service.ts) and [Evidence, reviews and gates](../architecture/modules/verification-and-evidence.md#evidence-reviews-and-gates) |
+| Repository readiness | [Veritas for Station](../../.veritas/README.md) and [Evidence, reviews and gates](../architecture/modules/verification-and-evidence.md#evidence-reviews-and-gates) |
 | Knowledge records and source observation | [Knowledge guide](../guides/knowledge.md) and the Knowledge branch of the [module map](../architecture/module-map.md) |
 | Framework lifecycle projection | [Host conformance matrix](../conformance/station-runtime-conformance.md), including its unavailable and approximated cells |
-| Extension delivery and public host contracts | [Extension Ecosystem](../contexts/extension-ecosystem/CONTEXT.md), [SDK reference](../reference/sdk.md), and [examples](../../examples/README.md) |
+| Extension delivery and public host contracts | [Plugins and extensions](../architecture/modules/plugins.md#follow-an-extension-through-station), [SDK reference](../reference/sdk.md), and [examples](../../examples/README.md) |
 
 These routes describe the current composition and its evidence limits. An
 integration must follow its real producer and consumer; matching type names or

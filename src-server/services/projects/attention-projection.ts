@@ -1821,8 +1821,8 @@ const MAX_SESSION_TITLE_LENGTH = 120;
 
 /**
  * A Flow gate's console-projected outcome, translated into the inbox's
- * verdict vocabulary (never "approval" — a gate evaluates evidence, root
- * CONTEXT.md ~624). `route-back` asks for rework at an earlier step
+ * verdict vocabulary (never "approval" — a gate evaluates evidence,
+ * docs/glossary.md). `route-back` asks for rework at an earlier step
  * (including the recovery-step-escalation case), a `block` without an
  * exhausted retry budget is a routine in-progress block (nothing for a
  * human to decide yet), and a `block` with `limit_exceeded` is the point a

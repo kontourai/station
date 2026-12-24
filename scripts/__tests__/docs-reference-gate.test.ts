@@ -156,7 +156,6 @@ describe('live documentation discovery', () => {
     'docs/architecture',
     'docs/patterns',
     'docs/design',
-    'docs/contexts',
     'docs/adr',
     'docs/decisions',
   ];
@@ -166,7 +165,6 @@ describe('live documentation discovery', () => {
     'docs/README.md',
     'README.md',
     'AGENTS.md',
-    'CONTEXT.md',
     'CONTEXT-MAP.md',
     'SECURITY.md',
     'CONTRIBUTING.md',
@@ -184,7 +182,7 @@ describe('live documentation discovery', () => {
     'docs/architecture/module-map.md',
     'docs/patterns/root.md',
     'docs/design/root.md',
-    'docs/contexts/deeper/guide.md',
+    'docs/patterns/deeper/guide.md',
     'docs/adr/root.md',
     'docs/decisions/index.md',
     ...expectedFiles,
@@ -390,10 +388,10 @@ describe('live documentation discovery', () => {
     expect(() =>
       discover(
         nulOutput(
-          validEntries.filter((file) => !file.startsWith('docs/contexts/')),
+          validEntries.filter((file) => !file.startsWith('docs/patterns/')),
         ),
       ),
-    ).toThrow("missing Markdown files for directory 'docs/contexts'");
+    ).toThrow("missing Markdown files for directory 'docs/patterns'");
     for (const path of [
       '/docs/guides/absolute.md',
       'docs\\guides\\windows.md',
