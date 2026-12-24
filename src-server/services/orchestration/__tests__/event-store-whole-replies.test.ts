@@ -54,7 +54,9 @@ function answer(
   });
   pieces.forEach((piece, item) => {
     // Engines send a text in pieces that end anywhere, also inside a word.
-    for (const [part, delta] of [piece.slice(0, 7), piece.slice(7)].entries())
+    for (const [part, delta] of (
+      piece.match(/^.{7}|[^]{1,40000}/g) ?? []
+    ).entries())
       store.appendEvent({
         ...base,
         eventId: `${threadId}-${item}-${part}`,

@@ -187,7 +187,9 @@ recency. Its candidates come from the conversation inventory (the server's one
 personal page of up to 100 chats), which also says whether each chat may be
 referenced (`referenceEligibility`). The server's message search
 (`/api/conversations/search`) adds chats found by what was said in them, below
-the title matches; a hit shows only when the inventory lists that chat, and a
+the title matches. It covers the first 256 KiB of each message; an answer is
+everything the agent wrote in that turn, whatever the engine reports as its
+closing text (`wholeReply`). A hit shows only when the inventory lists that chat, and a
 peer Station's hit is never offered
 ([candidates](../../src-ui/src/components/chat/chatMentionCandidates.ts)).
 Nothing is read until `@` opens the menu. A chat with no Project folder gets the

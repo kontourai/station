@@ -2670,7 +2670,7 @@ const NATIVE_INVOCATION_STARTUP_ATTEMPTS = 8;
  */
 export const MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE = 500;
 /** Events walked in one step; only the turns that end in it are read. */
-const WHOLE_REPLY_BACKFILL_WINDOW = 2_000;
+const WHOLE_REPLY_BACKFILL_WINDOW = 1_000;
 
 /**
  * One year adds 0.000000365 to FTS5's ascending score: enough to settle an
