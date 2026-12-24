@@ -4941,6 +4941,7 @@ function projectOverviewScreens(): Screen[] {
                   (await tabs.boundingBox())?.y ?? 0,
                 );
               }
+              const search = page.getByPlaceholder('Search reviews…');
               if (surface === 'legacy-review') {
                 await expect(
                   page.getByText('That review is no longer waiting.'),
@@ -4953,10 +4954,22 @@ function projectOverviewScreens(): Screen[] {
                 expect((await list.boundingBox())?.width).toBe(
                   (await split.boundingBox())?.width,
                 );
+                expect(
+                  (await list.locator('.empty__icon').boundingBox())?.x,
+                ).toBeCloseTo((await search.boundingBox())!.x, 0);
               } else if (surface === 'legacy-review-pending') {
                 await expect(
                   page.getByTestId('review-queue-detail'),
                 ).toContainText(project.name);
+                if (!phone)
+                  expect(
+                    (
+                      await page
+                        .locator('.split-pane__item-text')
+                        .first()
+                        .boundingBox()
+                    )?.x,
+                  ).toBeCloseTo((await search.boundingBox())!.x, 0);
                 await expect(
                   page.getByRole('button', { name: 'Approve', exact: true }),
                 ).toBeInViewport({ ratio: 0.9 });

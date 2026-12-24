@@ -1,3 +1,27 @@
+/* One edge for the search field, the notice, headings, rows and actions. A row
+   keeps its own margin, which its hover and selected fill need. */
+.review-layout {
+  --review-edge: 0.75rem;
+  --review-row-margin: 0.35rem;
+}
+
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .review-layout {
+    --review-edge: var(--space-8);
+    --review-row-margin: 0.5rem;
+  }
+}
+
+.review-layout .split-pane__section-header,
+.review-layout .split-pane__add,
+.review-layout .split-pane__list .empty--compact {
+  padding-inline: var(--review-edge);
+}
+
+.review-layout .split-pane__item {
+  padding-inline-start: calc(var(--review-edge) - var(--review-row-margin));
+}
+
 /* Deciding and starting a review are separate actions. */
 .review-layout .split-pane__add {
   display: grid;
@@ -180,22 +204,23 @@
   line-height: 1.4;
 }
 
-/* First row of the list: the linked review that is no longer in it. */
+/* First row of the list: the linked review that is no longer in it. News, not
+   a warning: somebody else decided it. */
 .review-queue__gone {
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
-  margin: var(--k-space-2);
+  margin: var(--k-space-2) var(--review-edge);
   padding-inline-start: var(--k-space-3);
-  border: 1px solid var(--k-caution);
   border-radius: var(--k-radius-sm);
-  color: var(--k-text);
+  background: var(--st-info-soft);
+  color: var(--st-on-soft);
   font-size: var(--k-text-sm);
 }
 
 .review-queue__gone > svg {
   flex: none;
-  color: var(--k-caution);
+  color: var(--st-info);
 }
 
 .review-queue__gone > span {

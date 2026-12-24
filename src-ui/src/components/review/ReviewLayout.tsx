@@ -13,7 +13,7 @@ import {
 } from '../../hooks/useRecordInboxDecision';
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
-import { CheckGlyph, CloseGlyph, WarningGlyph } from '../icons/Glyph';
+import { CheckGlyph, CloseGlyph, InfoGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { SplitPaneLayout } from '../SplitPaneLayout';
 import { ErrorState } from '../state';
@@ -458,7 +458,7 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
         listIntro={
           deepLinkMissing && !emptyRowSaysIt ? (
             <div className="review-queue__gone" role="status">
-              <WarningGlyph />
+              <InfoGlyph />
               <span>{LINK_GONE}</span>
               <IconButton
                 aria-label="Close"
