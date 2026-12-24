@@ -6,6 +6,8 @@ import { Select } from '@kontourai/ui/react';
 import {
   type ReactNode,
   type RefObject,
+  useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -21,6 +23,7 @@ import {
   composerReturnSends,
   isComposerSubmitKey,
 } from '../../lib/composerReturnKey';
+import { holdTyping, takeTypingBack } from '../../lib/typing-ahead';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import { filesFromDataTransfer } from '../../utils/attachment-file-transfer';
 import {
@@ -474,6 +477,21 @@ export function StartComposer({
   });
   const ownTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fieldRef = textareaRef ?? ownTextareaRef;
+  // Not started after all: what was typed since stands behind the message.
+  const wasPending = useRef(false);
+  const giveTypingBack = useEffectEvent(() => {
+    const typed = takeTypingBack();
+    if (!typed) return;
+    if (typed.text)
+      onPromptChange(prompt ? `${prompt}\n${typed.text}` : typed.text);
+    if (typed.focus) fieldRef.current?.focus();
+  });
+  useEffect(() => {
+    if (wasPending.current && !pending) giveTypingBack();
+    wasPending.current = pending;
+  }, [pending]);
+  // Gone without a chat: nothing may keep the focus.
+  useEffect(() => () => void takeTypingBack(), []);
   const nativeContentSizing =
     globalThis.CSS?.supports?.('field-sizing', 'content') ?? false;
   // biome-ignore lint/correctness/useExhaustiveDependencies: prompt is the trigger; the element is read from the ref.
@@ -659,6 +677,7 @@ export function StartComposer({
         event.preventDefault();
         if (!canStart || pending) return;
         setStarts((count) => count + 1);
+        if (promptReadOnly === undefined) holdTyping(fieldRef.current);
         onStart();
       }}
     >
