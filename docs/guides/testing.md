@@ -2231,10 +2231,13 @@ two merge groups; after the third failure the step exits with that attempt's
 apt status and error. The Gallery renderer image
 remains pinned by digest.
 Each caller stages that helper from the immutable workflow-definition commit
-into `RUNNER_TEMP`, independently of the application checkout. The download
-allows up to two retries for transient errors such as HTTP 429, with a
-40-second retry window and a 20-second limit per attempt. If the download
-still fails, the step exits before executing the helper. Older PR heads
+into `RUNNER_TEMP`, independently of the application checkout. The zsh
+preflight's download allows up to six retries for transient errors such as
+HTTP 429 or 503, with a 120-second retry window; Gallery's allows two, with a
+40-second window. Each attempt has a 20-second limit. If the download
+still fails, the step exits before executing the helper. A full-regression
+corpus job that stops before its tests start says "its tests did not run" in
+the run summary, so a failed installation does not read as a failed test. Older PR heads
 therefore receive base-workflow bootstrap fixes without needing the new helper
 in their tree. Full regression uses local reusable workflow references; those
 resolve at the caller's workflow commit, while `inputs.source_sha` continues to
