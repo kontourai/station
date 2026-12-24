@@ -20721,6 +20721,19 @@ export class OrchestrationService {
       readPersistedSession: (threadId) =>
         eventStore?.readSessionByThread(threadId),
     });
+    if (
+      projectedEvent.method === 'session.configured' &&
+      session?.status === 'ready'
+    ) {
+      // The event does not carry the engine's own conversation ID. Without
+      // it, a restart would start another one, and Station would take this
+      // chat's transcript for one from outside.
+      const cursor = (
+        this.sessionAdapters.get(session.threadId) ??
+        this.options.adapterRegistry.get(session.provider)
+      )?.liveResumeCursor?.(session.threadId);
+      if (cursor !== undefined) session.resumeCursor = cursor;
+    }
     const declaredOutputs =
       projectedEvent.method === 'turn.completed' &&
       projectedEvent.turnId &&

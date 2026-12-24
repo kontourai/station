@@ -1959,6 +1959,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     };
   }
 
+  liveResumeCursor(threadId: string): unknown {
+    return this.sessions.get(threadId)?.session.resumeCursor;
+  }
+
   preparedTurnBinding(threadId: string) {
     const record = this.sessions.get(threadId);
     const nativeIdentity =

@@ -582,6 +582,12 @@ export interface ProviderAdapterShape {
   preparedTurnBinding?(
     threadId: string,
   ): ProviderPreparedTurnBinding | undefined;
+  /**
+   * The live binding's resume cursor, for an engine that names its own
+   * conversation only after `startSession` returned. Station stores it with
+   * `session.configured`, so a restart right after still continues it.
+   */
+  liveResumeCursor?(threadId: string): unknown;
 
   setLiveEngineMode?(
     threadId: string,
