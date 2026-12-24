@@ -34,10 +34,10 @@ type EventHandler = (data: Record<string, unknown>) => void;
  */
 function refreshPluginRegistry(onlyIfChanged?: boolean): void {
   void import('../core/PluginRegistry')
-    .then(({ pluginRegistry }) => {
-      if (!onlyIfChanged) return pluginRegistry.reload();
-      if (pluginRegistry.turnOff) return pluginRegistry.turnOff.reconcile();
-      return pluginRegistry.readAgainQuietly();
+    .then(async ({ pluginRegistry }) => {
+      if (!onlyIfChanged) await pluginRegistry.reload();
+      else if (pluginRegistry.turnOff) await pluginRegistry.turnOff.reconcile();
+      else pluginRegistry.readAgainQuietly();
     })
     .catch(() => {});
 }
