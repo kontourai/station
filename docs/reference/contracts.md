@@ -2989,6 +2989,11 @@ machine's clock.
 answer: platform, architecture, total memory and logical CPU count. Read another
 host's answer through `parseStationMachineFacts`, which keeps only known values.
 
+`KeepAwakeStatus` (also `system-status`) is the `GET /api/system/keep-awake`
+answer: whether Station keeps its computer awake now, the running work as counts
+(`KeepAwakeWork`), the battery floor, the computer's own battery when it has one
+and its platform.
+
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory
 budget's source (`environment`, `settings` or `default`), saved settings and

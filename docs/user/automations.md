@@ -316,9 +316,9 @@ again. **Hasn’t run yet** means the read succeeded but found no runs.
   that repair, such as enabling its engine, in Customize. **Resume** sits where
   **Pause** was. A run that retried counts once. A successful run resets the count, and
   so does resuming the automation.
-- If Station was not running when a chat automation was due and it is more
-  than **6 hours** late, that run is recorded as missed instead of running
-  late.
+- If Station was not running, or its computer was asleep, when a chat
+  automation was due and it is more than **6 hours** late, that run is
+  recorded as missed instead of running late.
 - Station never repeats a run that may already have reached the engine. If a
   run's outcome is unknown (Station restarted, could not record how the turn
   ended, or the turn ran longer than 30 minutes), the run says so; open the

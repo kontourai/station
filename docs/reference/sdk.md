@@ -6612,6 +6612,9 @@ in its options to isolate readings by authority on the same Station.
 `MachineLoad` through the open Station. It refreshes every 15 seconds while
 mounted and visible, and once a minute while the peer shares nothing. A 404
 reads as `unsupported`.
+`useKeepAwakeQuery(apiBase?, config?)` and `fetchKeepAwake(apiBase?)`, from the
+package root, read whether Station keeps its computer awake and for what. They
+return `null` for a host that answers 404. The query does not poll by default.
 The Fleet preview shows drive space only when the host includes `storage`
 for that caller. A missing reading conveys no capacity or placement decision.
 
