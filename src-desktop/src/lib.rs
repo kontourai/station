@@ -2214,10 +2214,13 @@ fn station_profile_store_genesis_lock_target(
 /// materializes its channel release before the first desktop launch, and
 /// `state/` because a prebuilt server archive keeps its CLI lifecycle state
 /// there (#2675): process bookkeeping, never saved-Station history.
+#[cfg(not(mobile))]
+fn station_profile_store_genesis_admissible(root: &std::path::Path) -> Result<bool, String> {
+    station_profile_store_genesis_admissible_with_schema(root, false)
+}
 /// Whether the homes below `instances/` hold identities and nothing else: no
 /// Station ever ran there. (`holdsOnlyIdentities` in the CLI's
 /// packages/cli/src/commands/profile-store.ts says how that comes about.)
-#[cfg(not(mobile))]
 fn holds_only_identities(directory: &std::path::Path) -> Result<bool, String> {
     let inspect = |error| format!("inspect Station instances: {error}");
     let in_security = directory.file_name().is_some_and(|name| name == "security");
@@ -2243,7 +2246,6 @@ fn holds_only_identities(directory: &std::path::Path) -> Result<bool, String> {
 }
 
 /// What setting up a Station's identity writes into `<home>/security/`.
-#[cfg(not(mobile))]
 fn is_identity_file(name: &str) -> bool {
     let evidence_id = name
         .strip_prefix("revision-evidence-")
@@ -2262,10 +2264,6 @@ fn is_identity_file(name: &str) -> bool {
     }
 }
 
-#[cfg(not(mobile))]
-fn station_profile_store_genesis_admissible(root: &std::path::Path) -> Result<bool, String> {
-    station_profile_store_genesis_admissible_with_schema(root, false)
-}
 fn station_profile_store_genesis_admissible_with_schema(
     root: &std::path::Path,
     fresh_schema: bool,

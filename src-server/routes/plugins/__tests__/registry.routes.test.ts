@@ -16,8 +16,11 @@ import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runti
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { readIntegrationOrigin } from '../../../services/plugins/integration-origin.js';
 import { PluginContentLockCycleError } from '../../../services/plugins/plugin-content-integrity.js';
+import {
+  readPluginInstallAttributions,
+  recordPluginInstallAttribution,
+} from '../../../services/plugins/plugin-install-attribution.js';
 import { PluginConsentRefusedError } from '../../../services/plugins/plugin-install-consent.js';
-
 import { PluginInstallTrustRefused } from '../../../services/plugins/plugin-install-trust-recording.js';
 import {
   PluginTrustRecordNewerError,
@@ -741,6 +744,38 @@ describe('Registry Routes', () => {
       'p1',
       expect.any(Object),
     );
+  });
+
+  /**
+   * Authority model v2 §4.3: every removal path forgets the installation's
+   * attribution, so a later install starts clean.
+   */
+  test('removing a plugin through its layout or its agent id clears its install attribution', async () => {
+    const pluginLayoutCatalog = {
+      getLayout: (id: string) =>
+        id === 'plugin-layout'
+          ? { id, source: 'plugin', plugin: 'p1' }
+          : undefined,
+    } as never;
+    const { app } = setup(pluginLayoutCatalog);
+    // Each path is checked and reported, so a removal path that forgets to
+    // clear the attribution shows by name.
+    const outcomes: string[] = [];
+    for (const path of ['/layouts/plugin-layout', '/agents/p1']) {
+      await recordPluginInstallAttribution(
+        registryHome,
+        ['p1'],
+        LOCAL_OPERATOR_PRINCIPAL_ID,
+      );
+      const response = await app.request(path, { method: 'DELETE' });
+      outcomes.push(
+        `${path} ${response.status} ${readPluginInstallAttributions(registryHome)('p1').installedBy}`,
+      );
+    }
+    expect(outcomes).toEqual([
+      '/layouts/plugin-layout 200 null',
+      '/agents/p1 200 null',
+    ]);
   });
 
   test('DELETE /plugins/:id removes the installed plugin through the shared lifecycle path', async () => {

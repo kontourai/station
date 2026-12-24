@@ -29,7 +29,11 @@ export function composeProjectLibraryDeps(input: {
 }) {
   if (input.hosted) return undefined;
   const deps: ProjectLibraryDeps = {
-    uploads: new ProjectLibraryUploads({ homeDir: input.homeDir }),
+    uploads: new ProjectLibraryUploads({
+      homeDir: input.homeDir,
+      // Cleanup restores an interrupted delete's folder while its Project exists.
+      projectExists: (projectId) => input.projectById(projectId) !== undefined,
+    }),
     ...(input.outputs ? { outputs: input.outputs } : {}),
     readTask: input.readTask,
   };

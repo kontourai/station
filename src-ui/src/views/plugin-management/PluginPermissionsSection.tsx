@@ -53,8 +53,9 @@ export function PluginPermissionsSection({
   contentBinding?: PluginContentBinding;
   /** Permissions the binding is withholding, by name. */
   withheld?: string[];
-  onRevoke: (entry: PluginPermissionEntry) => void;
-  onReviewPermissions: () => void;
+  /** Absent for a viewer who may not change this plugin's permissions. */
+  onRevoke?: (entry: PluginPermissionEntry) => void;
+  onReviewPermissions?: () => void;
 }) {
   const withheldNames = withheld ?? [];
   return (
@@ -105,17 +106,19 @@ export function PluginPermissionsSection({
                   {entry.permission}
                 </span>
               </span>
-              <Button
-                size="sm"
-                onClick={() => onRevoke(entry)}
-                pending={revoking.has(entry.permission)}
-                pendingLabel="Removing…"
-                // Named for the row, so the control is unambiguous to a
-                // screen reader reading it out of context.
-                aria-label={`Remove ${describePermission(entry.permission)}`}
-              >
-                Remove
-              </Button>
+              {onRevoke && (
+                <Button
+                  size="sm"
+                  onClick={() => onRevoke(entry)}
+                  pending={revoking.has(entry.permission)}
+                  pendingLabel="Removing…"
+                  // Named for the row, so the control is unambiguous to a
+                  // screen reader reading it out of context.
+                  aria-label={`Remove ${describePermission(entry.permission)}`}
+                >
+                  Remove
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -158,10 +161,12 @@ export function PluginPermissionsSection({
               </li>
             ))}
           </ul>
-          <Button size="sm" onClick={onReviewPermissions}>
-            Review{' '}
-            {missing.length === 1 ? 'request' : `${missing.length} requests`}
-          </Button>
+          {onReviewPermissions && (
+            <Button size="sm" onClick={onReviewPermissions}>
+              Review{' '}
+              {missing.length === 1 ? 'request' : `${missing.length} requests`}
+            </Button>
+          )}
         </div>
       )}
 
@@ -169,9 +174,11 @@ export function PluginPermissionsSection({
         tiers={[...granted, ...missing].map((entry) => entry.tier)}
       />
 
-      <p className="plugin-permissions__hint">
-        Removing a permission stops new use right away.
-      </p>
+      {onRevoke && (
+        <p className="plugin-permissions__hint">
+          Removing a permission stops new use right away.
+        </p>
+      )}
     </div>
   );
 }

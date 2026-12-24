@@ -273,7 +273,7 @@ operator leaves Safe mode or the server starts without it.
 
 Station can't open before it knows whether to start in Safe mode. If that check
 fails, it asks again by itself and opens as soon as it has an answer. After a
-few seconds without one it says so and offers **Retry**, which asks at once.
+few seconds without one it says so and offers **Try now**, which asks at once.
 
 The recovery screen uses normal sign-in and Station access checks. The
 operator can see installed packages and choose **Disable browser code**
@@ -1933,17 +1933,69 @@ the grant state that was reviewed. Changed grants or replacement installation
 generations can supersede a pending operation; preview again rather than
 reusing a stale decision.
 
-Install, recovery, update, and removal are person-only lifecycle operations.
-The [route guard](../../src-server/routes/plugins/plugin-person-approval.ts)
-refuses Station's internal agent-tool identity and delegated or unconfirmed
-device identities. Agent tools can propose an operation for a person to
-complete. Install, recovery and update also run the package's code, so a paired
-device additionally needs the operator's `coding:exec` grant (`403` with
-`code: 'command-not-granted'` otherwise); the operator in person never does.
-Preview only fetches and reads a manifest and needs no grant. This is an
-authenticated Station API boundary, not isolation from arbitrary code running as
-Station's operating-system user; that code can access the same local credentials
-and files.
+Every plugin installed today is a Station plugin: one installation, with its
+settings, overrides and grants shared by everyone, and screen code that loads in
+the operator's own window. So preview, install, recovery, update (direct,
+managed and registry), removal, settings (including secret fields), contribution
+overrides, granting and withdrawing permissions, and Turn off and Turn on are
+the operator's. The caller must be the operator in person or one of their own
+devices, and never an agent. The
+[route guard](../../src-server/routes/plugins/plugin-operator-authority.ts)
+checks this before reading anything, so the answer is the same for an
+installed, a hidden and an absent plugin. Another person's paired device is
+refused with `403` and `code: 'plugin-operator-required'`, even when it holds
+`coding:exec`. Station's agent tools, Station's internal token, and delegated or
+unconfirmed devices get `code: 'person-approval-required'`. Agent tools can
+propose an operation for the operator to complete. Install, recovery and update
+still check `coding:exec` behind the guard; the operator always holds it. This
+is an authenticated Station API boundary, not isolation from arbitrary code
+running as Station's operating-system user; that code can access the same local
+credentials and files.
+
+Anyone who is not the operator gets **Ask to add** in Apps instead of install
+controls. It files the same proposal agents file
+(`POST /api/plugin-proposals`), by the app's git URL, and the operator sees it
+in Needs attention and reviews it like any install. Only the operator and
+Station's own agents may name a folder on the host as a source; a person gets
+`403` with `code: 'plugin-source-host-folder'`, before the folder is read.
+`GET /api/plugins/safe-mode` reports `canManage` from the same check, and Apps
+shows the management controls only when it is true.
+
+Every successful install, recovery or direct update records who installed the
+plugin and its scope, which is always `station` until user and project plugins
+exist. `GET /api/plugins` returns it on each row as `installAttribution`
+(`installedBy` is `null` for an installation that predates the record).
+
+A plugin's `bundle.js` and `bundle.css` are served only to callers who may see
+the plugin, the same projection as `GET /api/plugins`. A hidden plugin's bundle
+answers exactly as a missing one. So does every other read addressed by plugin
+name (settings, changelog, providers, overrides, permissions, the `fetch`
+stub and the plugin's own server routes), and a Kit that ships inside a hidden
+plugin's folder. Retained code generations, trusted-permission approvals, and
+enabling, disabling or installing layout-catalog entries and Kits are the
+operator's, refused before any lookup.
+
+`POST /api/plugins/validate` reads a folder on the Station's computer only for
+the operator in person or a device holding `coding:exec`, never an agent; anyone
+else sends the `plugin.json` text as `manifest` and nothing is read from the
+host. Conflicts with installed apps are reported only to the operator, because
+their messages name installed plugins. A managed update the rollout applies on
+its own keeps the original installer, or records `service:plugin-rollouts`.
+
+Turning a plugin off or on emits `plugins:browser-admission-changed` with its
+name, and every open shell that may see the plugin rebuilds its plugin
+registry, which unloads code that is now off. Removing a plugin, hiding it
+from a viewer, or it no longer being ready withdraws it the same way; a row
+the server is still activating (`activationInFlight`) or could not read
+counts as neither. A shell
+whose event stream opens again (after a failure, a long sleep, or a rebuilt
+stream) compares admission and rebuilds if it changed, retrying a check that
+failed. Code that may have run in a window and ignores disposal cannot be
+unloaded without a reload: that window shows "{name} is no longer available"
+with Reload, and tries to reload each time it is hidden; an unsaved-work
+prompt can keep it open. Withdrawing the Home role, removing by
+registry agent id, sight grants, marketplace sources and plugin reload are the
+operator's, and Station's internal token is refused on them.
 
 ```bash
 API_BASE="${STATION_API_BASE:-http://127.0.0.1:18141}"
