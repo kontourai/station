@@ -12,7 +12,7 @@ import {
   usePatchNotificationPreferencesMutation,
   useUpdateNotificationPreferencesMutation,
 } from '@kontourai/station-sdk';
-import { Input, Select } from '@kontourai/ui/react';
+import { Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
@@ -24,6 +24,7 @@ import {
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../../components/state';
+import { TimeField } from '../../components/TimeField';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import {
   describeFailedAction,
@@ -230,16 +231,16 @@ function NotificationDeliveryPreferences() {
                 className="settings__notification-field"
               >
                 <span>Quiet hours start</span>
-                <Input
+                <TimeField
                   id={`${id}-start`}
-                  type="time"
                   value={quiet.start}
                   disabled={disabled}
-                  onChange={(event) => {
-                    const start = event.currentTarget.value;
-                    if (start && start !== quiet.end)
-                      save({ quietHours: { start } });
-                  }}
+                  refuse={(next) =>
+                    next === quiet.end
+                      ? 'Start and end can’t be the same time.'
+                      : undefined
+                  }
+                  onChange={(start) => save({ quietHours: { start } })}
                 />
               </label>
               <label
@@ -247,16 +248,16 @@ function NotificationDeliveryPreferences() {
                 className="settings__notification-field"
               >
                 <span>Quiet hours end</span>
-                <Input
+                <TimeField
                   id={`${id}-end`}
-                  type="time"
                   value={quiet.end}
                   disabled={disabled}
-                  onChange={(event) => {
-                    const end = event.currentTarget.value;
-                    if (end && end !== quiet.start)
-                      save({ quietHours: { end } });
-                  }}
+                  refuse={(next) =>
+                    next === quiet.start
+                      ? 'Start and end can’t be the same time.'
+                      : undefined
+                  }
+                  onChange={(end) => save({ quietHours: { end } })}
                 />
               </label>
             </div>

@@ -9,7 +9,7 @@
 
 import { DEFAULT_NOTIFICATION_SOUND_PREFERENCES } from '@kontourai/station-contracts/device-settings';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -167,15 +167,18 @@ describe('VoiceFeaturesSection / NotificationsSection — one native switch per 
 
   test('Dictation and Read aloud are chosen apart, and each has an Off', () => {
     renderRows();
-    const input = screen.getByRole('combobox', { name: 'Transcribe with' });
-    const output = screen.getByRole('combobox', { name: 'Read with' });
-    expect(input).toHaveProperty('value', 'browser');
-    expect(
-      screen.getByRole('option', { name: 'Offline (not available)' }),
-    ).toHaveProperty('disabled', true);
-    fireEvent.change(input, { target: { value: 'cloud' } });
+    const input = screen.getByRole('button', { name: /^Transcribe with, / });
+    const output = screen.getByRole('button', { name: /^Read with, / });
+    fireEvent.click(input);
+    const offline = screen.getByRole('menuitemradio', { name: 'Offline' });
+    expect(offline.getAttribute('aria-disabled')).toBe('true');
+    expect(offline.textContent).toContain('Not available');
+    fireEvent.click(offline);
+    expect(selectSpeech).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Cloud words' }));
     expect(selectSpeech).toHaveBeenLastCalledWith('cloud');
-    fireEvent.change(output, { target: { value: 'station:off' } });
+    fireEvent.click(output);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Off' }));
     expect(selectPlayback).toHaveBeenCalledExactlyOnceWith('station:off');
     expect(selectSpeech).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).not.toMatch(/speech-to-|\bSTT\b|\bTTS\b/);
@@ -187,15 +190,15 @@ describe('VoiceFeaturesSection / NotificationsSection — one native switch per 
     const checking = screen.getByRole('status', {
       name: 'Checking speech on Studio',
     });
-    const input = screen.getByRole('combobox', {
-      name: 'Transcribe with',
+    const input = screen.getByRole('button', {
+      name: /^Transcribe with, /,
       description: 'Checking speech on Studio',
     });
     speech.value = ready;
     view.rerender(<VoiceFeaturesSection />);
     expect(checking.isConnected).toBe(false);
     expect(
-      screen.getByRole('combobox', { description: /decides where audio goes/ }),
+      screen.getByRole('button', { description: /decides where audio goes/ }),
     ).toBe(input);
     expect(selectSpeech).not.toHaveBeenCalled();
   });
@@ -208,11 +211,9 @@ describe('VoiceFeaturesSection / NotificationsSection — one native switch per 
       dictationChoice: 'speaches-session-input',
     };
     renderRows();
-    const input = screen.getByRole('combobox', { name: 'Transcribe with' });
-    expect(input).toHaveProperty('value', '');
     expect(
-      within(input).getByRole('option', {
-        name: 'Speaches (disconnected), unavailable',
+      screen.getByRole('button', {
+        name: 'Transcribe with, Speaches (disconnected), unavailable',
       }),
     ).toBeTruthy();
     expect(screen.getByText(/Your saved service isn’t connected/)).toBeTruthy();

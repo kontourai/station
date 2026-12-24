@@ -1,8 +1,39 @@
+/* One edge for the search field, the notice, headings, rows and actions. A row
+   keeps its own margin, which its hover and selected fill need. */
+.review-layout {
+  --review-edge: 0.75rem;
+  --review-row-margin: 0.35rem;
+}
+
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .review-layout {
+    --review-edge: var(--k-space-4);
+    --review-row-margin: 0.5rem;
+  }
+}
+
+.review-layout .split-pane__section-header,
+.review-layout .split-pane__add,
+.review-layout .split-pane__list .empty--compact {
+  padding-inline: var(--review-edge);
+}
+
+.review-layout .split-pane__item {
+  padding-inline-start: calc(var(--review-edge) - var(--review-row-margin));
+}
+
 /* Deciding and starting a review are separate actions. */
 .review-layout .split-pane__add {
   display: grid;
   grid-template-columns: minmax(0, 24rem);
   gap: var(--k-space-2);
+}
+
+/* The list is as tall as the change beside it; its actions stay in view. */
+.review-layout .split-pane__add {
+  position: sticky;
+  inset-block-end: 0;
+  background: var(--k-panel);
 }
 
 .review-queue__bulk-actions {
@@ -73,6 +104,20 @@
   justify-content: flex-end;
 }
 
+/* The page scrolls, not a box inside it: the whole change can be read down to
+   its end before deciding. */
+.review-queue-detail .file-comparison {
+  height: auto;
+  overflow: clip;
+  border: 1px solid var(--k-line);
+  border-radius: var(--st-radius-control);
+}
+.review-queue-detail .file-comparison > .diff-stat {
+  margin: 0;
+  padding: var(--k-space-2) var(--k-space-3);
+  border-block-end: 1px solid var(--k-line);
+}
+
 .review-queue-detail__meta {
   display: flex;
   flex-wrap: wrap;
@@ -105,45 +150,6 @@
   word-break: break-word;
 }
 
-.review-queue-diff {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1rem;
-  min-height: 0;
-}
-
-.review-queue-diff__panel {
-  min-width: 0;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background: var(--bg-secondary);
-  overflow: hidden;
-}
-
-.review-queue-diff__label {
-  padding: 0.6rem 0.75rem;
-  border-bottom: 1px solid var(--border-primary);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-
-.review-queue-diff pre {
-  margin: 0;
-  padding: 0.85rem;
-  min-height: 18rem;
-  max-height: 55vh;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: var(--st-meta);
-  line-height: 1.55;
-}
-
 @media (max-width: 900px) {
   .review-queue-detail__header {
     flex-direction: column;
@@ -151,15 +157,6 @@
 
   .review-queue-detail__actions {
     justify-content: flex-start;
-  }
-
-  .review-queue-diff {
-    grid-template-columns: 1fr;
-  }
-
-  /* Stacked panels fit their content, so a short Before keeps After in view. */
-  .review-queue-diff pre {
-    min-height: 0;
   }
 }
 
@@ -187,12 +184,6 @@
   .review-queue__bulk-actions > * {
     min-height: 44px;
   }
-
-  /* Diff panels already single-column via 900px query; trim heights for small screens */
-  .review-queue-diff pre {
-    max-height: 45vh;
-    font-size: var(--st-body);
-  }
 }
 
 /* Partial-source failure warning (archive#2559): visible with or
@@ -211,6 +202,37 @@
   );
   font-size: var(--st-meta);
   line-height: 1.4;
+}
+
+/* First row of the list: the linked review that is no longer in it. News, not
+   a warning: somebody else decided it. */
+.review-queue__gone {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: var(--k-space-2) var(--review-edge);
+  padding-inline-start: var(--k-space-3);
+  border-radius: var(--k-radius-sm);
+  background: var(--st-info-soft);
+  color: var(--st-on-soft);
+  font-size: var(--k-text-sm);
+}
+
+.review-queue__gone > svg {
+  flex: none;
+  color: var(--st-info);
+}
+
+.review-queue__gone > span {
+  flex: 1;
+  min-width: 0;
+  padding-block: var(--k-space-2);
+}
+
+@media (pointer: coarse) {
+  .review-queue__gone {
+    --icon-button-size: 44px;
+  }
 }
 
 .review-run-modal {

@@ -36,7 +36,7 @@ import { agentFixRoute } from '../AgentReadinessCell';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { InlineLink } from '../InlineLink';
-import { SkeletonList } from '../state';
+import { SkeletonBlock, SkeletonList } from '../state';
 import { WriteOutcome } from '../WriteOutcome';
 import { AgentPicker } from './AgentPicker';
 import {
@@ -303,6 +303,9 @@ export function JobFormModal({
             : undefined),
   );
   const runIn: RunIn = runInChoice ?? (targetsSupported ? 'dedicated' : 'file');
+  // The host has not said yet. The file run is the fallback for a "no" or a
+  // failed read, so naming it now would be a guess that may change.
+  const runInPending = !runInChoice && conversationTargets.isPending === true;
   // A Project run is a Task started on its Agent's own engine.
   const anyEngine = runIn === 'dedicated' || runIn === 'project';
   const projectId = job ? job.projectId : project?.id;
@@ -398,7 +401,7 @@ export function JobFormModal({
   // refusing to submit on it — blamed a missing Agent for a read that had not
   // happened, permanently once the read had failed. Nothing derived from an
   // unanswered catalog may reach the reader.
-  const agentRunnabilityKnown = agentsLoaded;
+  const agentRunnabilityKnown = agentsLoaded && !runInPending;
   const needsAgentSetup =
     !isEdit &&
     !init.agent &&
@@ -582,7 +585,11 @@ export function JobFormModal({
   const nameHint = followsInstructions && !nameError;
   const isChat = runIn === 'chat';
   const submitBlocker =
-    create.pending || interactionDisabled || unsettled || checkingSetup
+    create.pending ||
+    interactionDisabled ||
+    unsettled ||
+    checkingSetup ||
+    runInPending
       ? undefined
       : !isEdit && !form.prompt.trim()
         ? 'Add instructions'
@@ -644,6 +651,7 @@ export function JobFormModal({
               interactionDisabled ||
               unsettled ||
               checkingSetup ||
+              runInPending ||
               Boolean(submitBlocker)
             }
             aria-describedby={submitBlocker ? SUBMIT_BLOCKER_ID : undefined}
@@ -672,7 +680,7 @@ export function JobFormModal({
               setForm({ ...form, prompt: event.target.value })
             }
             rows={3}
-            placeholder="For example: Summarise yesterday's merged pull requests and list anything that needs review."
+            placeholder="For example: Summarize yesterday's merged pull requests and list anything that needs review."
           />
         </label>
         <section className="schedule__field" aria-labelledby="schedule-who">
@@ -684,7 +692,9 @@ export function JobFormModal({
               {userFacingErrorMessage(setupError)}
             </span>
           ) : null}
-          {!agentsSettled && <SkeletonList count={1} label="Loading agents" />}
+          {(!agentsSettled || runInPending) && (
+            <SkeletonList count={1} label="Loading agents" />
+          )}
           {agentsFailed && (
             <span className="schedule__field-error" id={AGENT_CATALOG_ERROR_ID}>
               Couldn't load the Agent catalog.{' '}
@@ -705,7 +715,7 @@ export function JobFormModal({
               {currentAgent?.name ?? job.monitor.agentId}
             </span>
           )}
-          {!job?.monitor && !isChat && (
+          {!job?.monitor && !isChat && !runInPending && (
             <div className="schedule__field">
               <AgentPicker
                 anyEngine={anyEngine}
@@ -784,6 +794,8 @@ export function JobFormModal({
             <span className="schedule__readonly-value">
               {automationDestination(job)}
             </span>
+          ) : runInPending ? (
+            <SkeletonBlock count={2} label="Loading where results go" />
           ) : runIn === 'project' ? (
             <span className="schedule__readonly-value">
               A new task in {project?.name ?? 'its project'}
