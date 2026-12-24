@@ -29,14 +29,11 @@ type DiffPaneView = 'changes' | 'pulls';
 export function CodingDiffPaneBody({
   projectSlug,
   workingDir,
-  separateCopy,
   onFolderMissing,
   onOpenLinkedAsPane,
 }: {
   projectSlug: string;
   workingDir: string;
-  /** The copy's name, when `workingDir` is a chat's separate copy. */
-  separateCopy?: string;
   /** Station answered that `workingDir` is not on the disk. */
   onFolderMissing?: () => void;
   onOpenLinkedAsPane?: (
@@ -67,7 +64,6 @@ export function CodingDiffPaneBody({
         workingDir={workingDir}
         onActiveRepoChange={setActiveRepoRoot}
         showCommit={view === 'changes'}
-        separateCopy={separateCopy}
         leading={
           <fieldset className="coding-diff-pane__switch">
             <legend className="sr-only">Diff view</legend>

@@ -29,6 +29,7 @@ import {
   type CodingGitRefusal,
   commitRepository,
   pushRepository,
+  type RepositoryScope,
   readCommitFiles,
 } from '../../services/projects/coding-git-actions.js';
 import {
@@ -602,7 +603,7 @@ export function createCodingRoutes(
     c: Context,
     slug: string | undefined,
     requested: string | undefined,
-    reach: 'project' | 'write' | 'read',
+    reach: 'write' | 'read',
   ): Promise<{ target: string; projectRoot: string } | Response> => {
     if (!slug) {
       return c.json(
@@ -655,13 +656,11 @@ export function createCodingRoutes(
       );
     }
     if (isWithin(target, projectRoot)) return { target, projectRoot };
-    if (reach !== 'project') {
-      for (const worktree of await registeredWorktrees(c, projectRoot)) {
-        if (!isWithin(target, worktree)) continue;
-        const aboveProject =
-          worktree !== projectRoot && isWithin(projectRoot, worktree);
-        if (!aboveProject || reach === 'read') return { target, projectRoot };
-      }
+    for (const worktree of await registeredWorktrees(c, projectRoot)) {
+      if (!isWithin(target, worktree)) continue;
+      const aboveProject =
+        worktree !== projectRoot && isWithin(projectRoot, worktree);
+      if (!aboveProject || reach === 'read') return { target, projectRoot };
     }
     return c.json(
       {
@@ -757,16 +756,32 @@ export function createCodingRoutes(
   /**
    * The repository a commit or push acts on: the Project's folder, or a
    * repository INSIDE it that the toolbar selected (a multi-repo
-   * workspace). Not a worktree beside it: commit and push stay where they
-   * were confined by #2363.
+   * workspace), or the root of one of its own worktrees: the separate copy a
+   * chat works in, on its own branch. A repository nested in such a copy is
+   * not the Project's.
    */
   const projectRepository = async (
     c: Context,
     slug: string,
     requested: string | undefined,
-  ): Promise<{ root: string; projectRoot: string } | Response> => {
-    const location = await projectLocation(c, slug, requested, 'project');
+  ): Promise<{ root: string; scope: RepositoryScope } | Response> => {
+    const location = await projectLocation(c, slug, requested, 'write');
     if (location instanceof Response) return location;
+    const copy = !isWithin(location.target, location.projectRoot);
+    if (
+      copy &&
+      !(await registeredWorktrees(c, location.projectRoot)).includes(
+        location.target,
+      )
+    )
+      return c.json(
+        {
+          success: false,
+          error: "Choose the copy's own folder, not one inside it",
+          code: 'outside-project',
+        },
+        403,
+      );
     if (!existsSync(join(location.target, '.git'))) {
       return c.json(
         {
@@ -778,7 +793,13 @@ export function createCodingRoutes(
       );
     }
     // Where its `.git` leads is checked by the actions themselves.
-    return { root: location.target, projectRoot: location.projectRoot };
+    return {
+      root: location.target,
+      scope: {
+        projectRoot: location.projectRoot,
+        ...(copy ? { copy: location.target } : {}),
+      },
+    };
   };
 
   // git's own output (a hook's refusal, a rejected push) reaches the operator
@@ -1497,7 +1518,7 @@ export function createCodingRoutes(
           repository.root,
           message,
           { revision, paths },
-          { projectRoot: repository.projectRoot },
+          repository.scope,
         );
         if (!outcome.ok) return refusalResponse(c, outcome.refusal);
         return c.json({ success: true, data: outcome.value });
@@ -1521,7 +1542,7 @@ export function createCodingRoutes(
           repository.root,
           { remote, branch, setUpstream },
           {
-            projectRoot: repository.projectRoot,
+            ...repository.scope,
             allowFileProtocol: deps.testOnlyAllowFileTransport === true,
           },
         );

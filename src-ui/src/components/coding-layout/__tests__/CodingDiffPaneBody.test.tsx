@@ -25,18 +25,12 @@ vi.mock('../BranchToolbar', () => ({
     leading,
     onActiveRepoChange,
     showCommit,
-    separateCopy,
   }: {
     leading: React.ReactNode;
     onActiveRepoChange?: (root: string) => void;
     showCommit?: boolean;
-    separateCopy?: string;
   }) => (
-    <div
-      data-testid="git-rows"
-      data-show-commit={String(showCommit)}
-      data-separate-copy={separateCopy}
-    >
+    <div data-testid="git-rows" data-show-commit={String(showCommit)}>
       {leading}
       <button type="button" onClick={() => onActiveRepoChange?.('/nested')}>
         pin nested
@@ -94,22 +88,18 @@ const mount = () =>
   render(<CodingDiffPaneBody projectSlug="repo" workingDir="/repo" />);
 
 describe('CodingDiffPaneBody', () => {
-  test('a separate copy is named to the git rows, and its missing folder reported', () => {
+  test('a folder that is gone is reported', () => {
     const onFolderMissing = vi.fn();
     const view = (
       <CodingDiffPaneBody
         projectSlug="repo"
         workingDir="/copies/fix-tide"
-        separateCopy="fix-tide"
         onFolderMissing={onFolderMissing}
       />
     );
     repos.asked = [];
     const { rerender } = render(view);
-    expect(screen.getByTestId('git-rows').dataset.separateCopy).toBe(
-      'fix-tide',
-    );
-    // About the copy itself, not a repository pinned inside it.
+    // About the folder itself, not a repository pinned inside it.
     fireEvent.click(screen.getByRole('button', { name: 'pin nested' }));
     expect(new Set(repos.asked.map((asked) => JSON.stringify(asked)))).toEqual(
       new Set([

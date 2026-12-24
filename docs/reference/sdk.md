@@ -3541,8 +3541,10 @@ repository inside it.
 `remote` is optional: Stations released before SDK 0.8.0 answer with `output`
 alone.
 
-Commit and push are the Station operator's act: the server answers any other
-caller with `403`, and the SDK grants nothing of its own. A write whose
+Commit and push act in the Project's folder, a repository inside it, or one of
+its own worktrees (a chat's separate copy), on that folder's branch. They are
+the Station operator's act: the server answers any other caller with `403`,
+and the SDK grants nothing of its own. A write whose
 location lacks a Project or folder rejects without sending a request. A
 server refusal rejects with a `StationHttpError` carrying the HTTP status and
 the server's `code` when supplied. Its message includes validation reasons

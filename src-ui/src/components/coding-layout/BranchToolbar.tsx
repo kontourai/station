@@ -61,7 +61,6 @@ export function BranchToolbar({
   onActiveRepoChange,
   leading,
   showCommit = true,
-  separateCopy,
 }: {
   /** The Project whose folder commit and push act on (#2363). */
   projectSlug: string;
@@ -78,12 +77,6 @@ export function BranchToolbar({
    * nothing to do with what is on screen.
    */
   showCommit?: boolean;
-  /**
-   * The name of the chat's separate copy this folder is. Station commits and
-   * pushes in the Project's own folder only, so a copy offers neither and
-   * says who can.
-   */
-  separateCopy?: string;
 }) {
   const reposQuery = useReposQuery(
     workingDir ? { projectSlug, workingDir } : null,
@@ -334,8 +327,7 @@ export function BranchToolbar({
   // The commit row exists while there may be something to commit. Only a
   // resolved, clean read takes it away; a loading or errored read keeps it,
   // because neither has earned the claim that there is nothing to do.
-  const showCommitRow =
-    showCommit && !isClean && repoLocation !== null && !separateCopy;
+  const showCommitRow = showCommit && !isClean && repoLocation !== null;
   /** Kept here because a commit that empties the tree takes the row away. */
   const [committed, setCommitted] = useState<
     (CommitResult & { root: string }) | null
@@ -667,28 +659,26 @@ export function BranchToolbar({
           </div>
 
           {/* ── Push: an icon that counts what is ahead ─────────────── */}
-          {!separateCopy && (
-            <button
-              type="button"
-              className="branch-toolbar__push"
-              aria-label={pushName}
-              title={
-                noRemote
-                  ? 'This checkout has no remote configured, so there is nowhere to push.'
-                  : pushName
-              }
-              disabled={push.isPending || !hasActions || noRemote}
-              onClick={() => push.mutate({ setUpstream: true })}
-            >
-              <ArrowUpGlyph />
-              {(ahead > 0 || behind > 0) && (
-                <span className="branch-toolbar__sync" aria-hidden="true">
-                  {ahead > 0 ? `${ahead}` : ''}
-                  {behind > 0 ? `↓${behind}` : ''}
-                </span>
-              )}
-            </button>
-          )}
+          <button
+            type="button"
+            className="branch-toolbar__push"
+            aria-label={pushName}
+            title={
+              noRemote
+                ? 'This checkout has no remote configured, so there is nowhere to push.'
+                : pushName
+            }
+            disabled={push.isPending || !hasActions || noRemote}
+            onClick={() => push.mutate({ setUpstream: true })}
+          >
+            <ArrowUpGlyph />
+            {(ahead > 0 || behind > 0) && (
+              <span className="branch-toolbar__sync" aria-hidden="true">
+                {ahead > 0 ? `${ahead}` : ''}
+                {behind > 0 ? `↓${behind}` : ''}
+              </span>
+            )}
+          </button>
         </div>
         <AttachedNotice
           place="over"
@@ -705,12 +695,6 @@ export function BranchToolbar({
           }
         />
       </div>
-
-      {separateCopy && showCommit && (dirtyCount > 0 || ahead > 0) && (
-        <p className="branch-toolbar__copy">
-          {`${separateCopy} is this chat’s separate copy. Ask the chat to commit or push its changes.`}
-        </p>
-      )}
 
       {showCommitRow && (
         <CommitChooser

@@ -548,39 +548,6 @@ describe('BranchToolbar', () => {
    * `absent` is a positive observation; `unknown` is not, and taking the
    * action away on no evidence is the mirror defect.
    */
-  test('a separate copy offers no commit or push, and says who can', () => {
-    state.statusByRoot = { '/repo': makeStatus('fix/tide-rounding') };
-    const copy = (name?: string, showCommit?: boolean) => (
-      <BranchToolbar
-        projectSlug="acme"
-        workingDir="/repo"
-        separateCopy={name}
-        showCommit={showCommit}
-      />
-    );
-    const { rerender } = render(copy('harbor-fix-tide'));
-    const line =
-      'harbor-fix-tide is this chat’s separate copy. Ask the chat to commit or push its changes.';
-    expect(screen.getByText(line)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^(Push|Commit)/ })).toBeNull();
-    expect(screen.queryByLabelText('Commit message')).toBeNull();
-    // Its branch still shows.
-    expect(
-      screen.getByRole('button', {
-        name: /Current branch: fix\/tide-rounding/,
-      }),
-    ).toBeTruthy();
-
-    // Beside pull requests, or with nothing to commit or push, no line.
-    rerender(copy('harbor-fix-tide', false));
-    expect(screen.queryByText(line)).toBeNull();
-    state.statusByRoot = {
-      '/repo': { ...makeStatus('fix/tide-rounding', false), ahead: 0 },
-    };
-    rerender(copy('harbor-fix-tide'));
-    expect(screen.queryByText(line)).toBeNull();
-  });
-
   describe('Push and the remote it needs', () => {
     test('is disabled, and says why, when the checkout has no remote', () => {
       state.statusByRoot = {

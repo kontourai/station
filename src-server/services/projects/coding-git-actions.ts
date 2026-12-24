@@ -393,6 +393,14 @@ function addPaths(
   });
 }
 
+/** Where a commit or push may act. Both folders are symlink-resolved. */
+export interface RepositoryScope {
+  /** The Project's folder; the repository is it or inside it. */
+  projectRoot: string;
+  /** The repository's own folder, when it is a worktree of the Project's. */
+  copy?: string;
+}
+
 /**
  * The refusals both actions make before running anything: a git directory
  * outside the Project (a `.git` file pointing elsewhere), then repository
@@ -400,17 +408,21 @@ function addPaths(
  */
 async function refuseByConfig(
   root: string,
-  projectRoot: string | undefined,
+  scope: Partial<RepositoryScope> | undefined,
 ): Promise<
   | { refusal: CodingGitRefusal }
   | { location: Exclude<GitDirectoryVerdict, { verdict: 'outside' }> }
 > {
-  if (typeof projectRoot !== 'string') {
+  if (typeof scope?.projectRoot !== 'string') {
     return {
       refusal: { code: 'git-dir-outside-project', reason: 'no Project folder' },
     };
   }
-  const location = await gitDirectoryInsideProject(root, projectRoot);
+  const location = await gitDirectoryInsideProject(
+    root,
+    scope.projectRoot,
+    scope.copy ? { alsoMemberWritable: [scope.copy] } : {},
+  );
   if (location.verdict === 'outside') {
     return {
       refusal: { code: 'git-dir-outside-project', reason: location.reason },
@@ -452,10 +464,9 @@ export async function commitRepository(
   root: string,
   message: string,
   choice: CommitChoice,
-  /** The Project's folder, symlink-resolved; `root` is it or inside it. */
-  scope: { projectRoot: string },
+  scope: RepositoryScope,
 ): Promise<CodingGitOutcome<CommitResult>> {
-  const checked = await refuseByConfig(root, scope?.projectRoot);
+  const checked = await refuseByConfig(root, scope);
   if ('refusal' in checked) return { ok: false, refusal: checked.refusal };
 
   const all = await readWorkspaceChangedPaths((args) => git(root, args));
@@ -572,15 +583,13 @@ export interface PushRequest {
 export async function pushRepository(
   root: string,
   request: PushRequest,
-  options: {
-    /** The Project's folder, symlink-resolved; `root` is it or inside it. */
-    projectRoot: string;
+  options: RepositoryScope & {
     /** TEST ONLY (see `createCodingRoutes`): a validated https address
      * that a test's global `insteadOf` routes to a bare repository on disk. */
     allowFileProtocol?: boolean;
   },
 ): Promise<CodingGitOutcome<{ output: string; remote: string }>> {
-  const checked = await refuseByConfig(root, options?.projectRoot);
+  const checked = await refuseByConfig(root, options);
   if ('refusal' in checked) return { ok: false, refusal: checked.refusal };
 
   let branch = request.branch;
