@@ -1119,7 +1119,11 @@ export interface PairedDevice {
    * classified honestly, or historical state predates activity tracking.
    */
   lastSeenFrom: 'loopback' | 'lan' | 'tailnet' | null;
-  /** Durable HTTP request count, or null when pre-tracking history is unknown. */
+  /**
+   * HTTP request count, or null when pre-tracking history is unknown. The
+   * Station saves it at most once a minute per device and at an orderly stop,
+   * so after a crash the requests of the last minute can be missing.
+   */
   usageCount: number | null;
   /** UTC calendar day of the latest request, or null when never/unobserved. */
   lastActiveDay: string | null;

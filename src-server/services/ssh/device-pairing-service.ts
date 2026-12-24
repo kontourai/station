@@ -3765,16 +3765,17 @@ export class DevicePairingService {
    * server-derived coarse peer class; unknown/public peers remain absent
    * rather than being converted into a plausible LAN or tailnet claim.
    *
-   * This deliberately writes each counted request. The value is described as
-   * a durable request count, so sampling or a deferred best-effort flush
-   * would make it false after a restart.
+   * Every reader in this process sees the use at once. The disk gets it at
+   * most once a minute per device and at an orderly stop, because a page that
+   * opens sends dozens of requests and each write waits for the disk. After a
+   * crash the last minute of use is missing, so nothing may be decided by
+   * these fields that needs the exact minute.
    */
   recordCredentialActivity(
     candidate: string,
     lastSeenFrom?: Exclude<PairedDevice['lastSeenFrom'], null>,
   ): boolean {
-    const nextRegistry = cloneRegistry(this.#registry);
-    const device = this.#findActiveDevice(nextRegistry, candidate);
+    const device = this.#findActiveDevice(this.#registry, candidate);
     // #3557: a personal access token's use is recorded on the token.
     if (!device) return this.#resolveToken(candidate) !== undefined;
     const now = this.#now();
@@ -3784,9 +3785,42 @@ export class DevicePairingService {
     }
     device.lastActiveDay = new Date(now).toISOString().slice(0, 10);
     device.lastSeenFrom = lastSeenFrom ?? null;
-    this.#persistRegistry(nextRegistry);
-    this.#registry = nextRegistry;
+    this.#noteActivity(device.id, now);
     return true;
+  }
+
+  /** When each device's activity last went to the disk. */
+  readonly #activitySavedAt = new Map<string, number>();
+  #activityUnsaved = false;
+
+  #noteActivity(deviceId: string, now: number): void {
+    this.#activityUnsaved = true;
+    const savedAt = this.#activitySavedAt.get(deviceId);
+    if (
+      savedAt !== undefined &&
+      Math.abs(now - savedAt) < LAST_USED_WRITE_INTERVAL_MS
+    )
+      return;
+    // Also after a failed write: a disk that refuses is not asked again by
+    // every request.
+    this.#activitySavedAt.set(deviceId, now);
+    this.saveActivity();
+  }
+
+  /**
+   * Writes activity that only this process knows. Called at an orderly stop;
+   * every other change of the registry carries it along. A failed write never
+   * refuses a request or a stop: the grant itself is unchanged, and the next
+   * write brings the same facts.
+   */
+  saveActivity(): void {
+    if (!this.#activityUnsaved) return;
+    try {
+      this.#persistRegistry();
+    } catch {
+      // This service has no logger seam (archive#3324); the disk's state is
+      // reported where a real change to a device fails.
+    }
   }
 
   /**
@@ -4108,8 +4142,8 @@ export class DevicePairingService {
 
   /**
    * Timing-safe credential -> active (non-revoked) device lookup, shared by
-   * verifyCredential and identifyDevice. Touches lastUsedAt at the same
-   * bounded write cadence either primitive is called through.
+   * verifyCredential and identifyDevice. Touches lastUsedAt once a minute,
+   * whichever of them is called.
    */
   #resolveActiveCredential(
     candidate: string,
@@ -4123,42 +4157,10 @@ export class DevicePairingService {
       (match.device.lastUsedAt == null ||
         now - match.device.lastUsedAt >= LAST_USED_WRITE_INTERVAL_MS)
     ) {
-      // This is a bookkeeping write on a READ path (archive#3324): the callers are
-      // verifyCredential and identifyDevice, whose contract is to answer a
-      // question about a credential. Two deliberate choices follow.
-      //
-      // It persists before mutating memory, like every other write here, so
-      // a failed write cannot leave a lastUsedAt that only this process
-      // believes. And it swallows the failure rather than propagating it,
-      // because these callers have no way to report one: the request-less
-      // paths (terminal and voice WebSocket authorisation, scope resolution)
-      // would turn a transiently unwritable registry — antivirus, backup, a
-      // full disk — into a refused connection over a stale timestamp.
-      //
-      // Scope, precisely: this does NOT make authenticated HTTP fault-
-      // tolerant. That path always supplies `activity`, so it authorises
-      // through recordCredentialActivity, whose durable per-request write
-      // deliberately propagates. The swallow covers the callers that reach
-      // this touch directly, and nothing more.
-      //
-      // Two disclosed costs. The failure is silent: this service has no
-      // logger seam, so a persistently unwritable home degrades lastUsedAt
-      // with no signal anywhere (archive#3324). And because the failed write
-      // leaves the in-memory timestamp stale, the cadence gate stays open, so
-      // retries happen per call rather than once per interval — self-healing
-      // for a transient fault, unbounded re-attempts under a lasting one.
-      const nextRegistry = cloneRegistry(this.#registry);
-      const pending = this.#findActiveCredential(nextRegistry, candidate);
-      if (pending) {
-        pending.device.lastUsedAt = now;
-        try {
-          this.#persistRegistry(nextRegistry);
-          this.#registry = nextRegistry;
-          return this.#findActiveCredential(this.#registry, candidate);
-        } catch {
-          // Keep serving from the unmutated registry; the next call retries.
-        }
-      }
+      // Bookkeeping on a READ path (archive#3324): the callers answer a
+      // question about a credential and could not report a failed write.
+      match.device.lastUsedAt = now;
+      this.#noteActivity(match.device.id, now);
     }
     return match;
   }
@@ -4631,6 +4633,7 @@ export class DevicePairingService {
       closeSync(descriptor);
       descriptor = undefined;
       renameFileSyncRetrying(temporaryPath, this.#registryPath);
+      this.#activityUnsaved = false;
     } finally {
       if (descriptor !== undefined) closeSync(descriptor);
       rmSync(temporaryPath, { force: true });

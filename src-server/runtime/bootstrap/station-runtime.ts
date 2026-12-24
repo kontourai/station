@@ -8080,6 +8080,8 @@ export class StationRuntime {
       }
       failures.push(error);
     }
+    // After the listeners closed: no request can change it any more.
+    this.environmentSecurityService?.saveDeviceActivity();
     try {
       const subscriptions =
         await this.pluginOperationalEventSubscriptions.close();

@@ -2304,7 +2304,7 @@ describe('DevicePairingService', () => {
     expect(restarted.identifyDevice(paired.credential)?.usageCount).toBe(1);
   });
 
-  test('persistent Windows rename locks remain failures without advancing memory or disk', () => {
+  test('persistent Windows rename locks refuse no request and leave the disk as it was', () => {
     const { service, homeDir } = harness();
     const paired = pair(service).result;
     vi.mocked(renameSync)
@@ -2312,17 +2312,68 @@ describe('DevicePairingService', () => {
       .mockImplementation(() => {
         throw Object.assign(new Error('sharing violation'), { code: 'EPERM' });
       });
-    expect(() =>
-      service.recordCredentialActivity(paired.credential, 'lan'),
-    ).toThrow('sharing violation');
+    expect(service.recordCredentialActivity(paired.credential, 'lan')).toBe(
+      true,
+    );
     expect(renameSync).toHaveBeenCalledTimes(5);
     vi.mocked(renameSync).mockImplementation(actualRename);
-    expect(service.identifyDevice(paired.credential)?.usageCount).toBe(0);
+    expect(service.listDevices()[0]?.usageCount).toBe(1);
     const restarted = new DevicePairingService({
       homeDir,
       environmentId: ENVIRONMENT_ID,
     });
     expect(restarted.identifyDevice(paired.credential)?.usageCount).toBe(0);
+  });
+
+  test('a page full of requests writes the registry once a minute, and at the stop', () => {
+    const { service, homeDir, advance } = harness();
+    const phone = pair(service).result;
+    const laptop = pair(service).result;
+    const stored = () =>
+      new DevicePairingService({ homeDir, environmentId: ENVIRONMENT_ID })
+        .listDevices()
+        .map(({ usageCount }) => usageCount)
+        .sort();
+    vi.mocked(renameSync).mockClear();
+    for (let request = 0; request < 40; request += 1) {
+      advance(100);
+      service.recordCredentialActivity(phone.credential, 'lan');
+      service.recordCredentialActivity(laptop.credential, 'lan');
+    }
+    // One write per device; every reader here sees all of it.
+    expect(renameSync).toHaveBeenCalledTimes(2);
+    expect(service.listDevices().map(({ usageCount }) => usageCount)).toEqual([
+      40, 40,
+    ]);
+    advance(60_000);
+    service.recordCredentialActivity(phone.credential, 'lan');
+    expect(renameSync).toHaveBeenCalledTimes(3);
+    expect(stored()).toEqual([40, 41]);
+
+    service.recordCredentialActivity(phone.credential, 'lan');
+    service.saveActivity();
+    expect(stored()).toEqual([40, 42]);
+    // Nothing new: nothing to write.
+    vi.mocked(renameSync).mockClear();
+    service.saveActivity();
+    expect(renameSync).not.toHaveBeenCalled();
+  });
+
+  test('removing a device and changing its rights are written at once, with its activity', () => {
+    const { service, homeDir } = harness();
+    const paired = pair(service).result;
+    service.recordCredentialActivity(paired.credential, 'lan');
+    service.recordCredentialActivity(paired.credential, 'lan');
+    service.revokeDevice(paired.device.id, 'operator-credential');
+    const restarted = new DevicePairingService({
+      homeDir,
+      environmentId: ENVIRONMENT_ID,
+    });
+    expect(restarted.verifyCredential(paired.credential)).toBe(false);
+    expect(restarted.listDevices()[0]).toMatchObject({
+      usageCount: 2,
+      revokedAt: expect.any(Number),
+    });
   });
 
   test('recorded activity survives restart', () => {

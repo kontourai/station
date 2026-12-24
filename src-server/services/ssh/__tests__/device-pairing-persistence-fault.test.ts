@@ -9,9 +9,8 @@ import {
 
 /**
  * archive#3277: the persist-before-mutate contract on the clone-and-swap
- * mutation paths (exchange, revokeDevice, removeRevokedDevice,
- * recordCredentialActivity — each builds a next registry, persists it, and
- * only then swaps it into memory). This file is the contract's only owner.
+ * mutation paths (exchange, revokeDevice, removeRevokedDevice — each builds a
+ * next registry, persists it, and only then swaps it into memory). This file is the contract's only owner.
  * It used to be proven by revoking write permission on the security
  * directory, which Windows (chmod maps onto the read-only attribute) and root
  * cannot express, so those tests skipped exactly where the write path
@@ -25,11 +24,10 @@ import {
  *
  * Scope: archive#3324 brought the remaining `#persistRegistry` callers onto
  * the same contract, so every mutation path is exercised here. The one
- * deliberate asymmetry is the `lastUsedAt` touch, which sits on a READ path
- * (verifyCredential/identifyDevice): it persists before mutating like the
- * rest, but swallows a write failure instead of propagating it, because a
- * transiently unwritable registry must not turn credential verification into
- * a thrown error. That behaviour has its own test below.
+ * deliberate asymmetry is a device's activity (recordCredentialActivity and
+ * the `lastUsedAt` touch of verifyCredential/identifyDevice): it is current in
+ * memory at once, reaches the disk at most once a minute, and a write that
+ * fails neither refuses the request nor throws. It has its own tests below.
  */
 const renameFault = vi.hoisted(() => ({ armed: false }));
 
@@ -225,28 +223,30 @@ describe('device pairing persistence faults (portable seam, station#3277/#3324)'
     expect(restarted.verifyCredential(paired.credential)).toBe(true);
   });
 
-  test('persists activity before changing live state, so failure, retry, and restart agree', () => {
+  test('a disk that refuses activity refuses no request, and gets it later', () => {
     const paired = pair('Casey phone').result;
+    const record = () =>
+      service.recordCredentialActivity(paired.credential, 'lan');
 
     renameFault.armed = true;
     try {
-      expect(() =>
-        service.recordCredentialActivity(paired.credential, 'lan'),
-      ).toThrow(/EACCES/);
+      expect(record()).toBe(true);
     } finally {
       renameFault.armed = false;
     }
-    expect(service.identifyDevice(paired.credential)?.usageCount).toBe(0);
-
-    expect(service.recordCredentialActivity(paired.credential, 'lan')).toBe(
-      true,
-    );
+    expect(service.listDevices()[0]?.usageCount).toBe(1);
+    // Not asked again by every request, but by the next one a minute later.
+    const stored = registryContents();
+    expect(record()).toBe(true);
+    expect(registryContents()).toBe(stored);
+    advanceClock(LAST_USED_WRITE_INTERVAL_MS);
+    expect(record()).toBe(true);
     const restarted = new DevicePairingService({
       homeDir,
       environmentId: ENVIRONMENT_ID,
     });
     expect(restarted.identifyDevice(paired.credential)).toMatchObject({
-      usageCount: 1,
+      usageCount: 3,
       lastSeenFrom: 'lan',
     });
   });
@@ -401,14 +401,10 @@ describe('device pairing persistence faults (portable seam, station#3277/#3324)'
       renameFault.armed = false;
     }
 
-    // The sample the disk refused must not be live in memory either —
-    // otherwise a "mutate memory, then swallow" implementation would satisfy
-    // the assertions above while leaving the two views disagreeing. Read it
-    // through listDevices, which does not itself touch lastUsedAt: going
-    // through identifyDevice would re-run the write, which now succeeds
-    // because the fault is disarmed, and measure the retry rather than the
-    // state under fault.
-    expect(service.listDevices()[0]?.lastUsedAt).toBe(lastUsedBeforeFault);
+    // This process knows the use; the disk gets it with the next write.
+    expect(service.listDevices()[0]?.lastUsedAt).toBe(
+      lastUsedBeforeFault! + LAST_USED_WRITE_INTERVAL_MS * 2,
+    );
     const restarted = new DevicePairingService({
       homeDir,
       environmentId: ENVIRONMENT_ID,
