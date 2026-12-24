@@ -229,6 +229,23 @@ describe('Project room continuity with an independent witness', () => {
       expect(await f.status()).toMatchObject({ phase: 'waiting' });
     },
   );
+  test('can’t be deleted while only the witness knows the last message', async () => {
+    const f = await witnessed();
+    const block = () =>
+      projectDeletionBlock(
+        f.source.store.copiesOf({
+          stationId: f.sourceStationId,
+          localProjectId: f.source.projectId,
+        }),
+        false,
+      );
+    await f.source.mirror.tick();
+    expect(block()).toBeUndefined();
+    await f.source.append(post('only here so far'));
+    expect(block()).toBe('unconfirmed');
+    await f.source.mirror.tick();
+    expect(block()).toBeUndefined();
+  });
   test('keeps writing during standby loss, then requires an exact copy before takeover', async () => {
     const f = await witnessed();
     expect(await f.status()).toMatchObject({

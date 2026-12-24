@@ -121,20 +121,28 @@ export function projectRoomCopies(
   db: DatabaseSync,
   project: DeletedProject,
 ): ProjectRoomCopy[] {
-  let phase: unknown;
+  let state: { phase?: unknown; version?: unknown; standbyVersion?: unknown } =
+    {};
   if (tableExists(db, 'project_room_mirrors'))
     try {
-      phase = JSON.parse(
-        String(
-          db
-            .prepare('SELECT state FROM project_room_mirrors WHERE project=?')
-            .get(project.localProjectId)?.state ?? 'null',
-        ),
-      )?.phase;
+      state =
+        JSON.parse(
+          String(
+            db
+              .prepare('SELECT state FROM project_room_mirrors WHERE project=?')
+              .get(project.localProjectId)?.state ?? 'null',
+          ),
+        ) ?? {};
     } catch {
-      phase = undefined;
+      state = {};
     }
+  const { phase, version, standbyVersion } = state;
   const moving = phase === 'moving' || phase === 'promoting';
+  // With a witness, `ready` only means that the witness knows the last message.
+  // The copy gets it with the next beat, which `standbyVersion` then says.
+  const confirmed =
+    phase === 'ready' &&
+    (standbyVersion === undefined || standbyVersion === version);
   const waiting =
     phase === 'arming' || phase === 'granted' || phase === 'settling';
   const copies = db
@@ -163,10 +171,9 @@ export function projectRoomCopies(
                 ? 'moved-here'
                 : 'copy',
         moving,
-        // Also while the state is missing or damaged: only `ready` says that
-        // the copy has everything.
-        unconfirmed: row.role === 'protected' && phase !== 'ready',
-        takesOver: row.role === 'protected' && phase === 'ready',
+        // Also while the state is missing or damaged.
+        unconfirmed: row.role === 'protected' && !confirmed,
+        takesOver: row.role === 'protected' && confirmed,
       };
     });
   // The original of a manual copy has only its journal.

@@ -21,7 +21,11 @@ import {
 } from './helpers/project-authority-fixture.js';
 import { tracesInHome } from './helpers/traces-in-home.js';
 
-/** Deletions that don't get to their end, with the steps Station really uses. */
+/**
+ * Deletions that don't get to their end, with the steps Station really uses.
+ * Two of them do nothing here: the fixture has stand-ins for notifications and
+ * schedules, which have tests of their own.
+ */
 
 type Fixture = Awaited<ReturnType<typeof projectAuthorityFixture>>;
 interface Inside {
@@ -104,41 +108,47 @@ const notes = (home: string) =>
     readFileSync(join(home, 'config', 'project-deletions.json'), 'utf8'),
   );
 
-test('after a stop behind any step, the next start leaves nothing of the Project', async () => {
-  const f = await projectAuthorityFixture();
-  let steps = 1;
-  const words: string[] = [];
-  for (let last = 0; last < steps; last++) {
-    const word = `qx${last}zimtlaterne`;
-    const { id, slug, route } = await filled(f, `xylopier-${last}`, word);
-    words.push(word, id, slug);
-    let work: Inside['work'] | undefined;
-    instead(async (cleanup, deleted) => {
-      work = cleanup.work;
-      const note = cleanup.active.get(deleted)!;
-      for (const step of work.steps.slice(0, last)) await step.run(note);
-      // The process is gone, and with it everything it knew.
-      cleanup.active.delete(deleted);
-      return false;
-    });
-    const response = await f.operatorRequest(route, { method: 'DELETE' });
-    expect(response.status).toBe(200);
-    vi.restoreAllMocks();
-    steps = work!.steps.length;
-    expect(notes(f.home)).toMatchObject([{ id, removed: true }]);
+/** Every step is in exactly one group, however many there are. */
+const GROUPS = 6;
+test.each(Array.from({ length: GROUPS }, (_, group) => group))(
+  'after a stop behind any step, the next start leaves nothing of the Project (steps %i, and every sixth after it)',
+  async (group) => {
+    const f = await projectAuthorityFixture();
+    let steps = group + 1;
+    const words: string[] = [];
+    for (let last = group; last < steps; last += GROUPS) {
+      const word = `qx${last}zimtlaterne`;
+      const { id, slug, route } = await filled(f, `xylopier-${last}`, word);
+      words.push(word, id, slug);
+      let work: Inside['work'] | undefined;
+      instead(async (cleanup, deleted) => {
+        work = cleanup.work;
+        const note = cleanup.active.get(deleted)!;
+        for (const step of work.steps.slice(0, last)) await step.run(note);
+        // The process is gone, and with it everything it knew.
+        cleanup.active.delete(deleted);
+        return false;
+      });
+      const response = await f.operatorRequest(route, { method: 'DELETE' });
+      expect(response.status).toBe(200);
+      vi.restoreAllMocks();
+      steps = work!.steps.length;
+      expect(notes(f.home)).toMatchObject([{ id, removed: true }]);
 
-    await new ProjectDeletionCleanup(f.home, work as never).finishAll();
+      await new ProjectDeletionCleanup(f.home, work as never).finishAll();
 
-    expect(notes(f.home), `stopped behind step ${last}`).toEqual([]);
-  }
-  expect(steps).toBeGreaterThan(15);
-  // A creation request keeps its bare ID, so that no repeat makes it again.
-  expect(
-    tracesInHome(f.home, words).filter(
-      (place) => !place.startsWith('project-creation-requests/'),
-    ),
-  ).toEqual([]);
-}, 120_000);
+      expect(notes(f.home), `stopped behind step ${last}`).toEqual([]);
+    }
+    expect(steps).toBeGreaterThan(15);
+    // A creation request keeps its bare ID, so that no repeat makes it again.
+    expect(
+      tracesInHome(f.home, words).filter(
+        (place) => !place.startsWith('project-creation-requests/'),
+      ),
+    ).toEqual([]);
+  },
+  60_000,
+);
 
 test('a later attempt leaves the sign-ins and the Discord access of a new Project with the same name', async () => {
   const f = await projectAuthorityFixture();
