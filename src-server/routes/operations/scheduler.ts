@@ -248,7 +248,15 @@ export function createSchedulerReadProjection(
         stoppedAtTool,
         ...redacted
       } = job;
-      return redacted;
+      // It is about one run, so that run alone decides it.
+      const mayReadStop = runs.some(
+        (run) =>
+          run.providerId === job.provider &&
+          run.sourceId === job.name &&
+          run.metadata?.legacyLogId === stoppedAtTool?.runId &&
+          canReadRunSummary(c, job, run),
+      );
+      return mayReadStop ? { ...redacted, stoppedAtTool } : redacted;
     });
   };
 

@@ -465,11 +465,18 @@ function AttentionAction({
       return <OpenModelConnectionsLink href={item.openHref} />;
     case 'automation-stopped':
       return (
-        <InboxOpenChat
+        <a
+          className="button notice-action notice-action--secondary"
           href={item.openHref}
-          label="View automation"
-          onOpen={onOpen}
-        />
+          onClick={(event) => {
+            if (!isPlainLeftClick(event)) return;
+            event.preventDefault();
+            navigateToAttentionTarget(item.openHref);
+            onOpen?.();
+          }}
+        >
+          View automation
+        </a>
       );
     case 'pull-request-feedback':
       return <PullRequestFeedbackActions item={item} />;

@@ -5,11 +5,9 @@ import {
 
 export function InboxOpenChat({
   href,
-  label = 'Open chat',
   onOpen,
 }: {
   href?: string;
-  label?: string;
   onOpen?: () => void;
 }) {
   if (!href) return null;
@@ -24,7 +22,7 @@ export function InboxOpenChat({
         onOpen?.();
       }}
     >
-      {label}
+      Open chat
     </a>
   );
 }

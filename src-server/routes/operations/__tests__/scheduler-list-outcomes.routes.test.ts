@@ -16,7 +16,10 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { BuiltinScheduler } from '../../../services/scheduling/builtin-scheduler.js';
 import type { ScheduledConversationRunOutcome } from '../../../services/scheduling/scheduled-conversation-runs.js';
 import { createSchedulerLedger } from '../../../services/scheduling/scheduler-ledger.js';
-import { createSchedulerRoutes } from '../scheduler.js';
+import {
+  createSchedulerReadProjection,
+  createSchedulerRoutes,
+} from '../scheduler.js';
 
 const makeTempDir = trackTempDirs();
 const schedulers: BuiltinScheduler[] = [];
@@ -201,6 +204,43 @@ describe('GET /jobs recent outcomes', () => {
       outcomes: ['skipped'],
       more: false,
     });
+  });
+
+  test.each([
+    ['its newest run is readable', 'new-1', true],
+    ['its newest run is not', 'old-1', false],
+  ])('says it stopped at a tool only when %s', async (_when, runId, says) => {
+    const run = (id: string, jobId: string) => ({
+      providerId: 'built-in',
+      sourceId: 'hours',
+      startedAt: '2026-12-23T08:00:00.000Z',
+      status: 'failed',
+      metadata: { legacyLogId: id, jobId },
+    });
+    const { visibleJobs } = createSchedulerReadProjection(
+      {
+        listJobs: async () => [
+          {
+            name: 'hours',
+            provider: 'built-in',
+            lastRun: '2026-12-23T08:00:00.000Z',
+            stoppedAtTool: { at: 'then', reason: 'Stopped.', runId },
+          },
+        ],
+        // An automation of the same name was deleted: its runs stay hidden.
+        listRunSummaries: async () => [
+          run('old-1', 'gone'),
+          run('new-1', 'now'),
+        ],
+      } as never,
+      {
+        mayReadAutomationJob: () => true,
+        mayReadAutomationRun: (_c, _job, { jobId }) => jobId === 'now',
+      },
+    );
+    const [job] = await visibleJobs({} as never);
+    expect(job).not.toHaveProperty('lastRun');
+    expect('stoppedAtTool' in job!).toBe(says);
   });
 
   test('a reader who may not read every run gets no outcomes or pause reason', async () => {
