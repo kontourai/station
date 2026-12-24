@@ -25,6 +25,9 @@ if (chromiumRequired() && !chromiumAvailable)
 const CSS = ['../index.css', '../views/page-layout.css']
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
+/** What a page's own stylesheet might bring along, after the shared ones. */
+const OWN_STYLE =
+  '.my-page__action { min-height: 26px; padding: 0.5rem 1rem; }';
 
 const row = (id: string, control: string, classes = '') =>
   `<div class="page-row ${classes}" id="${id}"><div class="page-row__content"><div class="page-row__label">A row</div></div><div class="page-row__aside"><div class="page-row__control">${control}</div></div></div>`;
@@ -34,11 +37,19 @@ const button = (classes: string) =>
 const MARKUP = `<section class="page-section"><div class="page-section__body">
 ${row('plain', button(''))}
 ${row('small', button('button--small'))}
+${row('own-style', button('my-page__action'))}
 ${row('beside', button(''), 'page-row--control-inline')}
 ${row('beside-small', button('button--small'), 'page-row--control-inline')}
 ${row('select', '<div class="select"><select class="control control--select"><option>Ask first</option></select></div>')}
 </div></section>`;
-const ROWS = ['plain', 'small', 'beside', 'beside-small', 'select'] as const;
+const ROWS = [
+  'plain',
+  'small',
+  'own-style',
+  'beside',
+  'beside-small',
+  'select',
+] as const;
 
 async function measure(width: number) {
   assertNoImportsSurvive(CSS);
@@ -46,7 +57,7 @@ async function measure(width: number) {
   try {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.setContent(
-      `<!doctype html><html data-theme="light"><head><style>${CSS}</style></head><body>${MARKUP}</body></html>`,
+      `<!doctype html><html data-theme="light"><head><style>${CSS}${OWN_STYLE}</style></head><body>${MARKUP}</body></html>`,
     );
     return await page.evaluate(
       (ids) =>
