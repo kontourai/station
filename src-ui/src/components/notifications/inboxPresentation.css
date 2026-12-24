@@ -22,6 +22,11 @@
   color: var(--k-negative);
 }
 
+/* A person decides: the accent a chat that needs you has. */
+.inbox-mark--decision {
+  background: var(--st-accent-soft);
+  color: var(--st-accent);
+}
 .inbox-mark--active {
   background: var(--k-active-soft);
   color: var(--k-active);

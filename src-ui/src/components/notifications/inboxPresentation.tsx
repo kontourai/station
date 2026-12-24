@@ -30,7 +30,12 @@ import './inboxPresentation.css';
  * always neutral: a stored notification's category names where it came from,
  * not whether anything went wrong, and its tone must not claim otherwise.
  */
-export type InboxTone = 'caution' | 'negative' | 'active' | 'neutral';
+export type InboxTone =
+  | 'caution'
+  | 'negative'
+  | 'active'
+  | 'decision'
+  | 'neutral';
 
 export interface InboxMark {
   Glyph: ComponentType<{ className?: string }>;
@@ -66,7 +71,7 @@ export function attentionKindMark(kind: AttentionItem['kind']): InboxMark {
     case 'gate-route-back':
       return { Glyph: ReturnGlyph, tone: 'caution' };
     case 'gate-exception':
-      return { Glyph: NeedsYouGlyph, tone: 'active' };
+      return { Glyph: NeedsYouGlyph, tone: 'decision' };
     case 'session-failed':
       return { Glyph: WarningGlyph, tone: 'negative' };
     case 'gate-blocked':

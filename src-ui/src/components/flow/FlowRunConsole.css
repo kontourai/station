@@ -280,12 +280,6 @@
   padding-inline-start: var(--k-space-4);
 }
 
-.flow-accept-exception__error {
-  padding: var(--k-space-2) var(--k-space-3);
-  border: 1px solid var(--status-error);
-  border-radius: var(--k-radius-sm);
-}
-
 /* Narrow panes, including phones, use one scroll region. The empty detail
    has no keyboard control of its own. */
 @container flow-console (max-width: 768px) {

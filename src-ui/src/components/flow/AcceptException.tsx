@@ -15,6 +15,7 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Dialog } from '../Dialog';
 import { NoticeAction } from '../notifications/NoticeAction';
+import { ErrorState } from '../state';
 
 /**
  * Flow keeps this text with the run, in the Project's folder, which can end up
@@ -185,9 +186,11 @@ function AcceptExceptionDialog({
         </div>
         {/* Below the button it answers, so nothing above it moves. */}
         {mutation.error != null && (
-          <p className="flow-accept-exception__error" role="alert">
-            {describeStationFailure(mutation.error).body}
-          </p>
+          <ErrorState
+            variant="compact"
+            title="Couldn't accept the exception"
+            description={describeStationFailure(mutation.error).body}
+          />
         )}
       </form>
     </Dialog>
