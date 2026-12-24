@@ -317,7 +317,7 @@ describe('a device asking for access, at the top of the page', () => {
     render(<PendingAccessRequests />);
     expect(
       screen.getByText(
-        /^If you approve, it can see chats, files and activity\. It also asks to run commands directly, which stays off unless you allow it\./,
+        /^If you approve, it can see chats, files and activity\. It can’t change anything\. It also asks to run commands directly, which stays off unless you allow it\./,
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/Custom access/)).toBeNull();

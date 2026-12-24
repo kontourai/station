@@ -32,6 +32,8 @@ const stationData: Plugin = {
         export const useStationCounts = () => ({devices: 0, people: 1, otherStations: 2, saved: 1});
       `,
       './useThisDevice': 'export const useThisDeviceId = () => null;',
+      '../../contexts/ApiBaseContext':
+        'export const useHostRequestAuthorityScope = () => null;',
       '../../hooks/useActiveStationName':
         "export const useThisStationName = () => 'Studio';",
       '../../hooks/useSurfaceVisibilityFlags':
