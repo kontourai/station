@@ -6,11 +6,15 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
-import { ProjectCreationService } from '../project-creation-service.js';
+import {
+  ProjectCreationService,
+  requestedProjectPublisher,
+} from '../project-creation-service.js';
 import {
   defaultedProjectWorkingDirectory,
   ProjectService,
@@ -403,4 +407,34 @@ test('an uncertain starter requires deliberate retry and cannot change Project o
   );
   expect(retry.id).toBe(f.service.get(f.id)?.starter?.layoutId);
   expect(f.storage.listLayouts(f.request.slug)).toHaveLength(1);
+});
+
+test('a cloned repository named with ~ is found by its real folder', async () => {
+  const projectSource = vi.fn(async (_id: string, directory?: string) => ({
+    workingDirectory: directory!,
+    repositorySource: { kind: 'git' } as never,
+  }));
+  const createProject = vi.fn(async (input: object) => input as never);
+  const publish = requestedProjectPublisher({ createProject } as never, {
+    projectSource,
+  });
+  const folder = join(homedir(), 'code', 'harbor');
+  await publish('reserved', {
+    name: 'Harbor',
+    slug: 'harbor',
+    repositoryAcquisitionId: 'clone-1',
+    workingDirectory: '~/code/harbor',
+  });
+  expect(projectSource).toHaveBeenCalledWith('clone-1', folder);
+  expect(createProject).toHaveBeenCalledWith(
+    expect.objectContaining({ workingDirectory: folder }),
+    'reserved',
+  );
+
+  await publish('reserved', {
+    name: 'Harbor',
+    slug: 'harbor',
+    repositoryAcquisitionId: 'clone-1',
+  });
+  expect(projectSource).toHaveBeenLastCalledWith('clone-1', undefined);
 });

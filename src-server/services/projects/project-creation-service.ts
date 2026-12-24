@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { opendir, rmdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { LayoutConfig } from '@kontourai/station-contracts/layout';
 import type {
@@ -13,6 +13,7 @@ import { z } from 'zod/v3';
 import { FileStorageNotFoundError } from '../../domain/project-file-transactions.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { createLogger } from '../../utils/logger.js';
+import { expandTilde } from '../../utils/paths.js';
 import { JsonFileStore } from '../infra/json-store.js';
 import {
   defaultedProjectWorkingDirectory,
@@ -83,7 +84,9 @@ export function requestedProjectPublisher(
     const acquired = repositoryAcquisitionId
       ? await acquisitions.projectSource(
           String(repositoryAcquisitionId),
-          input.workingDirectory as string | undefined,
+          typeof input.workingDirectory === 'string' && input.workingDirectory
+            ? resolve(expandTilde(input.workingDirectory))
+            : undefined,
         )
       : {};
     // The create route's schema admitted this request before it was saved.
