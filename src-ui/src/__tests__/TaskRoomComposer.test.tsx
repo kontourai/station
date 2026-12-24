@@ -1647,3 +1647,82 @@ test('a retry that is refused does not put the agent into its next request', asy
   expect(third.prompt).toBe(first.prompt);
   expect(third.agentId).toBe(first.agentId);
 });
+
+/** A request whose answer got lost, found again after a reload. */
+async function restoredRequest() {
+  const view = render(<TaskRoomComposer {...props} />);
+  attachScreenshot(
+    screen.getByRole('textbox', { name: 'Message the Task' }),
+    'paste',
+  );
+  await screen.findByRole('img', { name: 'screen.png' });
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await screen.findByText(/Request acknowledgement is unavailable/);
+  view.unmount();
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  return mocks.agent.mock.calls[0][0];
+}
+const STARTING = {
+  kind: 'recorded',
+  record: { state: 'starting' },
+  replayed: true,
+};
+
+test('a request that is still starting keeps its text and files until its end is known', async () => {
+  mocks.agent
+    .mockRejectedValueOnce(new Error('Lost acknowledgement'))
+    .mockResolvedValueOnce(STARTING)
+    .mockResolvedValueOnce(STARTING)
+    .mockResolvedValueOnce({ kind: 'refused', reason: 'folder-busy' });
+  const original = await restoredRequest();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry same agent request' }),
+  );
+  expect(
+    await screen.findByText(
+      'The agent is still being started. Station looks again by itself.',
+    ),
+  ).toBeTruthy();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  // Asked again without a press, as the same request.
+  await screen.findByText(/Another agent is working/, {}, { timeout: 8_000 });
+  expect(mocks.agent).toHaveBeenCalledTimes(4);
+  expect(mocks.agent.mock.calls.slice(1).map(([input]) => input)).toEqual([
+    original,
+    original,
+    original,
+  ]);
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  expect(
+    screen.getByRole('group', { name: 'Files that go with your message' })
+      .textContent,
+  ).toContain('screen.png');
+}, 15_000);
+
+test('a request that was still starting and then runs leaves an empty box', async () => {
+  mocks.agent
+    .mockRejectedValueOnce(new Error('Lost acknowledgement'))
+    .mockResolvedValueOnce(STARTING)
+    .mockResolvedValueOnce({
+      kind: 'recorded',
+      record: { state: 'dispatched' },
+      replayed: true,
+    });
+  await restoredRequest();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry same agent request' }),
+  );
+  await screen.findByText('Agent request dispatched.', {}, { timeout: 8_000 });
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  expect(
+    screen.queryByRole('group', { name: 'Files that go with your message' }),
+  ).toBeNull();
+}, 15_000);

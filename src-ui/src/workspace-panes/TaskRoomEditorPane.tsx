@@ -1,8 +1,8 @@
 import type { WorkspacePaneInstanceId } from '@kontourai/station-contracts/workspace-pane';
-import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   adoptCommittedProjectTaskRoomDocument,
   type ProjectTaskRoomDocument,
+  ProjectTaskRoomProtocolError,
   projectTaskRoomQueries,
   refetchAuthoritativeProjectTaskRoomDocument,
   usePlanProjectTaskRoomEditMutation,
@@ -98,8 +98,15 @@ export function TaskRoomEditorPane({
     /** Tries of this exact edit that ended without a clear answer. */
     unanswered: number;
   }>();
-  /** Station answered that this person cannot reach the brief any more. */
-  const [accessEnded, setAccessEnded] = useState(false);
+  /**
+   * When Station last refused this brief to the person, and how often in a
+   * row. One refusal can be a passing one, so the room is read again: only
+   * when that also says no has the access ended, and it is back as soon as a
+   * later reading says so.
+   */
+  const [refused, setRefused] = useState<{ at: number }>();
+  /** Refusals since the last answer, for the pause before the next try. */
+  const refusals = useRef(0);
   const [settlement, setSettlement] = useState<
     'unchanged' | 'committed' | 'duplicate'
   >();
@@ -188,8 +195,19 @@ export function TaskRoomEditorPane({
   const dirty = text !== authoritativeText;
   // Station repeats an exact edit by itself; the person is only told once
   // that did not help either.
+  const room = shared?.discovery ?? discovery;
+  const roomCapabilities =
+    !room.isError &&
+    (room.data?.kind === 'opened' || room.data?.kind === 'existing')
+      ? room.data.capabilities
+      : undefined;
+  const accessEnded =
+    refused !== undefined &&
+    Math.max(room.dataUpdatedAt, room.errorUpdatedAt) > refused.at &&
+    roomCapabilities?.documentWrite !== true;
   const saveOverdue =
     authorizationCurrent &&
+    !accessEnded &&
     (possibleEffect?.unanswered ?? 0) > QUIET_EDIT_RETRIES;
   const savingGeneration = useRef<number | undefined>(undefined);
   const pendingNavigation = useRef<(() => void) | undefined>(undefined);
@@ -233,7 +251,7 @@ export function TaskRoomEditorPane({
     pendingPerformanceApply.current = undefined;
     queryApplicationInitialized.current = false;
     setPossibleEffect(undefined);
-    setAccessEnded(false);
+    setRefused(undefined);
     setRejection(undefined);
     setSettlement(undefined);
     if (document.data?.kind === 'snapshot' || document.data?.kind === 'delta') {
@@ -259,7 +277,6 @@ export function TaskRoomEditorPane({
       runtime.setBeforeClose(instanceId, undefined);
     };
   }, [dirty, instanceId, runtime]);
-  const room = shared?.discovery ?? discovery;
   useLayoutEffect(() => {
     if (!shared) return;
     return shared.subscribeDocument((nextDocument) =>
@@ -550,6 +567,11 @@ export function TaskRoomEditorPane({
     setAuthoritativeText(adopted.text);
     setText((current) => (current === submittedText ? adopted.text : current));
   }
+  function askRoomAgain() {
+    refusals.current += 1;
+    setRefused({ at: Date.now() });
+    void room.refetch();
+  }
   function countUnanswered(intentId: string) {
     setPossibleEffect((current) =>
       current?.intentId === intentId
@@ -561,6 +583,7 @@ export function TaskRoomEditorPane({
     const generation = operationGeneration.current;
     if (
       !writable ||
+      refused ||
       text === authoritativeTextRef.current ||
       possibleEffect ||
       savingGeneration.current === generation ||
@@ -648,6 +671,7 @@ export function TaskRoomEditorPane({
         intentId: intent.intentId,
         intentDigest: intent.intentDigest,
       });
+      refusals.current = 0;
       if (settled.kind === 'committed' || settled.kind === 'duplicate') {
         await adoptSettledText(
           settled,
@@ -663,10 +687,8 @@ export function TaskRoomEditorPane({
       }
     } catch (error) {
       if (!isCurrentOperation(generation)) return;
-      if (endsAccess(error)) {
-        setPossibleEffect(undefined);
-        setAccessEnded(true);
-      } else if (!intent) {
+      if (refusesAccess(error)) askRoomAgain();
+      else if (!intent) {
         setPossibleEffect(undefined);
         setRejection('Station could not prepare this edit.');
       }
@@ -686,6 +708,7 @@ export function TaskRoomEditorPane({
         intentId: possibleEffect.intentId,
         intentDigest: possibleEffect.intentDigest,
       });
+      refusals.current = 0;
       if (settled.kind === 'committed' || settled.kind === 'duplicate') {
         await adoptSettledText(
           settled,
@@ -700,11 +723,9 @@ export function TaskRoomEditorPane({
         rejectSettlement(settled.reason);
       }
     } catch (error) {
-      if (isCurrentOperation(generation) && endsAccess(error)) {
-        setPossibleEffect(undefined);
-        setAccessEnded(true);
-      }
-      /* Otherwise keep the identical receipt; its effect is unknown. */
+      if (isCurrentOperation(generation) && refusesAccess(error))
+        askRoomAgain();
+      /* Keep the identical receipt; its effect is unknown. */
     } finally {
       countUnanswered(possibleEffect.intentId);
     }
@@ -723,15 +744,32 @@ export function TaskRoomEditorPane({
   const retryLatest = useRef(retry);
   retryLatest.current = retry;
   const unanswered = possibleEffect?.unanswered ?? 0;
+  const roomLatest = useRef(room);
+  roomLatest.current = room;
   useEffect(() => {
-    if (!unanswered || !authorizationCurrent) return;
+    if (!refused) return;
+    // Reading the room goes on while it says no, and a save while it says yes.
+    const timer = window.setTimeout(
+      () => {
+        if (accessEnded) {
+          refusals.current += 1;
+          setRefused({ at: refused.at });
+          void roomLatest.current.refetch();
+        } else setRefused(undefined);
+      },
+      Math.min(450 * 2 ** refusals.current, 15_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [refused, accessEnded]);
+  useEffect(() => {
+    if (!unanswered || !authorizationCurrent || refused) return;
     // The same edit under the same id is stored once, however often it is sent.
     const timer = window.setTimeout(
       () => void retryLatest.current(),
       Math.min(450 * 2 ** (unanswered - 1), 15_000),
     );
     return () => window.clearTimeout(timer);
-  }, [unanswered, authorizationCurrent]);
+  }, [unanswered, authorizationCurrent, refused]);
   useEffect(() => {
     if (
       !rejection ||
@@ -773,6 +811,7 @@ export function TaskRoomEditorPane({
       !writable ||
       possibleEffect ||
       rejection ||
+      refused ||
       plan.isPending ||
       batch.isPending
     )
@@ -785,6 +824,7 @@ export function TaskRoomEditorPane({
     writable,
     possibleEffect,
     rejection,
+    refused,
     plan.isPending,
     batch.isPending,
   ]);
@@ -859,7 +899,7 @@ export function TaskRoomEditorPane({
         <p className="task-room-hint">Changes save automatically.</p>
       )}
       <p
-        className="task-room-inline-status"
+        className={`task-room-inline-status${saveOverdue || (accessEnded && dirty) ? ' task-room-inline-status--said-below' : ''}`}
         id={`task-room-editor-status-${id}`}
         role="status"
       >
@@ -986,7 +1026,7 @@ export function TaskRoomEditorPane({
       <DiscardModal />
       {saveOverdue ? (
         <div className="task-room-editor__note">
-          <WarningNote onRetry={() => void retry()} retrying={batch.isPending}>
+          <WarningNote>
             Your last change isn’t saved yet. Keep this page open, Station keeps
             trying.
           </WarningNote>
@@ -996,10 +1036,10 @@ export function TaskRoomEditorPane({
   );
 }
 
-/** Asking again cannot help: no access, or the Task is gone. */
-function endsAccess(error: unknown): boolean {
+/** No access, or no such Task; Station also says so when it cannot tell. */
+function refusesAccess(error: unknown): boolean {
   return (
-    error instanceof StationHttpError &&
+    error instanceof ProjectTaskRoomProtocolError &&
     (error.status === 403 || error.status === 404)
   );
 }

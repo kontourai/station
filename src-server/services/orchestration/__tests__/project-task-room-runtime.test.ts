@@ -73,7 +73,7 @@ afterEach(() => {
 });
 
 test('a source room seal refuses writes from an independently running old process', {
-  timeout: 30000,
+  timeout: 90000,
 }, async () => {
   const directory = mkdtempSync(join(tmpdir(), 'station-source-process-'));
   directories.push(directory);
@@ -129,6 +129,17 @@ test('a source room seal refuses writes from an independently running old proces
   const exited = new Promise<void>((resolve) =>
     child.once('close', () => resolve()),
   );
+  /** Its first message says that it is up, however long its start took. */
+  const ready = () =>
+    Promise.race([
+      new Promise<unknown>((resolve) => {
+        if (messages.length) resolve(messages.shift());
+        else deliver = resolve;
+      }),
+      exited.then(() => {
+        throw new Error(`The old process ended early: ${stderr}`);
+      }),
+    ]);
   const next = () =>
     new Promise<unknown>((resolve, reject) => {
       if (messages.length) {
@@ -147,7 +158,7 @@ test('a source room seal refuses writes from an independently running old proces
   let store: EventStore | undefined;
   let room: ReturnType<EventStore['createProjectTaskRoomHistory']> | undefined;
   try {
-    expect(await next()).toEqual({ kind: 'committed', pid: child.pid });
+    expect(await ready()).toEqual({ kind: 'committed', pid: child.pid });
     expect(child.pid).not.toBe(process.pid);
     store = new EventStore(path);
     room = store.createProjectTaskRoomHistory({

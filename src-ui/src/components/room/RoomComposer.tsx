@@ -62,6 +62,7 @@ export function RoomComposer({
   above,
   tools,
   below,
+  notice,
   sendGlyph,
   attachments,
   className,
@@ -91,6 +92,11 @@ export function RoomComposer({
   tools?: ReactNode;
   /** Below the frame: a picker, notices. */
   below?: ReactNode;
+  /**
+   * What became of the last send. It takes over the frame's last line, beside
+   * the send button, so it covers no words and moves nothing.
+   */
+  notice?: ReactNode;
   /** Replaces the send arrow, such as a check for saving an edit. */
   sendGlyph?: ReactNode;
   attachments?: {
@@ -261,7 +267,10 @@ export function RoomComposer({
             void port?.selectFiles(files);
           }}
         />
-        <div className="room-composer__bar">
+        <div
+          className={`room-composer__bar${notice ? ' room-composer__bar--notice' : ''}`}
+        >
+          {notice && <div className="room-composer__notice">{notice}</div>}
           {port && (
             <>
               <input

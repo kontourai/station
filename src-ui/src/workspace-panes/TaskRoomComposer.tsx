@@ -1,3 +1,4 @@
+import { CHAT_ATTACHMENT_MAX_COUNT } from '@kontourai/station-contracts/chat-attachment';
 import type { TaskRoomAttachment } from '@kontourai/station-contracts/project-task-room';
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import type {
@@ -243,6 +244,8 @@ export function TaskRoomComposer({
   }>();
   const [notice, setNotice] = useState('');
   const [notSent, setNotSent] = useState<AgentRequestRefusal>();
+  /** How often an earlier try of this request was seen still starting. */
+  const [stillStarting, setStillStarting] = useState(0);
   /** Uploaded files of a request that was not sent, for the next one. */
   const [keptFiles, setKeptFiles] = useState<TaskRoomAttachment[]>();
   useEffect(() => {
@@ -746,6 +749,12 @@ export function TaskRoomComposer({
         !scope.isCurrent()
       )
         return;
+      if (selectedAttachments.length > CHAT_ATTACHMENT_MAX_COUNT) {
+        setNotice(
+          `A message takes up to ${CHAT_ATTACHMENT_MAX_COUNT} files. Remove some to send it.`,
+        );
+        return;
+      }
       if (selectedRecipient) {
         const input = unconfirmed ?? {
           operationId: randomCorrelationId(),
@@ -823,6 +832,13 @@ export function TaskRoomComposer({
                 : { id: selectedRecipient.id, name: selectedRecipient.name },
             );
             if (!attachments.files.length) setKeptFiles(input.attachments);
+          } else if (
+            outcome.kind === 'recorded' &&
+            outcome.record.state === 'starting'
+          ) {
+            // An earlier try is still starting. How it ends is not known yet,
+            // so text and files stay, and Station looks again by itself.
+            setStillStarting((looks) => looks + 1);
           } else if (outcome.kind === 'recorded') {
             setDraft((current) => (current === draft ? '' : current));
             setRecipient(undefined);
@@ -915,6 +931,7 @@ export function TaskRoomComposer({
           setUnconfirmedMessage(undefined);
         } else {
           setUnconfirmedMessage(undefined);
+          if (!attachments.files.length) setKeptFiles(selectedAttachments);
           setNotice('Message rejected. Draft retained.');
         }
       } catch {
@@ -931,6 +948,20 @@ export function TaskRoomComposer({
       setPreparing(false);
     }
   };
+  const submitLatest = useRef(submit);
+  submitLatest.current = submit;
+  useEffect(() => {
+    if (!unconfirmed) {
+      setStillStarting(0);
+      return;
+    }
+    if (!stillStarting) return;
+    const timer = window.setTimeout(
+      () => void submitLatest.current(),
+      Math.min(1_000 * stillStarting, 10_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [unconfirmed, stillStarting]);
   return (
     <div
       className={`task-room-composer${compact ? ' task-room-composer--compact' : ''}`}
@@ -1053,16 +1084,10 @@ export function TaskRoomComposer({
       )}
       {unconfirmed && (
         <p role="status">
-          This request has an unknown outcome and may already be running. Retry
-          uses the same operation; discarding only removes your local copy.
+          {stillStarting
+            ? 'The agent is still being started. Station looks again by itself.'
+            : 'This request has an unknown outcome and may already be running. Retry uses the same operation; discarding only removes your local copy.'}
         </p>
-      )}
-      {notSent && (
-        <div className="task-room-composer__note">
-          <WarningNote>
-            <AgentRequestNotSent refusal={notSent} />
-          </WarningNote>
-        </div>
       )}
       <RoomComposer
         id={`${id}-message`}
@@ -1071,6 +1096,13 @@ export function TaskRoomComposer({
         value={draft}
         textareaRef={textarea}
         disabled={!writable || locked || !scope}
+        notice={
+          notSent && (
+            <WarningNote>
+              <AgentRequestNotSent refusal={notSent} />
+            </WarningNote>
+          )
+        }
         onValueChange={(value, caret) => {
           setNotice('');
           setNotSent(undefined);

@@ -1967,6 +1967,7 @@ async function handleRequest(message: unknown) {
     parentPort!.postMessage({ id, result: { kind: 'unavailable' } });
     return;
   }
+  parentPort!.postMessage({ type: 'begun', id: message.id });
   let result: unknown;
   try {
     result =

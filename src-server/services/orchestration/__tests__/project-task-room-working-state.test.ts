@@ -946,6 +946,46 @@ describe('project task room working state', () => {
     15_000,
   );
 
+  test('requests that wait behind slow ones keep their own time and end no worker', async () => {
+    directory = makeTempDir('station-room-working-');
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+    );
+    await working.read({ scope });
+    const ended = workers.terminated;
+    const settle = (name: string, answersInTime: boolean) =>
+      working.settle({
+        scope,
+        intentId: name,
+        intentDigest: `${name}-digest`,
+        actorId: 'operator',
+        epoch: 1,
+        operations: [operation(`${name}-operation`, name)],
+        beforeCommit: async () => {
+          if (!answersInTime)
+            await new Promise((resolve) => setTimeout(resolve, 200));
+          return true;
+        },
+      });
+    try {
+      // Each slow one takes about two seconds, so the last one waits six.
+      const slow = ['one', 'two', 'three'].map((name) => settle(name, false));
+      const last = settle('last', true);
+      expect((await Promise.all(slow)).map(({ kind }) => kind)).toEqual([
+        'unavailable',
+        'unavailable',
+        'unavailable',
+      ]);
+      await expect(last).resolves.toMatchObject({
+        kind: 'committed',
+        text: 'last',
+      });
+      expect(workers.terminated).toBe(ended);
+    } finally {
+      await working.close();
+    }
+  }, 25_000);
+
   test('an edit outlasts a main process that is merely busy', async () => {
     directory = makeTempDir('station-room-working-');
     const working = createProjectTaskRoomWorkingState(

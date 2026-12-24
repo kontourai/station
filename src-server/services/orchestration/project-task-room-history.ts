@@ -1360,11 +1360,25 @@ function createWorkerStorage(
       {
         resolve: (value: unknown) => void;
         timer: ReturnType<typeof setTimeout>;
+        /** The worker has taken it up; the ones after it wait their turn. */
+        begun?: true;
         beforeCommit?: (
           phase: StorageCommitPhase,
         ) => Promise<StorageCommitDisposition>;
       }
     >();
+    /**
+     * The worker answers one request after another. A request's time counts
+     * from when the worker takes it up; while it waits behind another one,
+     * that one's own deadline notices a worker that hangs.
+     */
+    const deadline = (id: number): ReturnType<typeof setTimeout> =>
+      setTimeout(() => {
+        const entry = pending.get(id);
+        if (entry && !entry.begun && [...pending.values()].some((e) => e.begun))
+          entry.timer = deadline(id);
+        else failAll();
+      }, PROJECT_TASK_ROOM_LIMITS.workerResponseMs);
     const failAll = () => {
       if (terminal) return;
       terminal = true;
@@ -1376,6 +1390,14 @@ function createWorkerStorage(
       failed();
     };
     worker.on('message', (message: unknown) => {
+      if (isPlainOwn(message, ['type', 'id']) && message.type === 'begun') {
+        const entry = pending.get(message.id as number);
+        if (!entry) return;
+        entry.begun = true;
+        clearTimeout(entry.timer);
+        entry.timer = deadline(message.id as number);
+        return;
+      }
       if (
         isPlainOwn(message, [
           'type',
@@ -1448,10 +1470,7 @@ function createWorkerStorage(
           return;
         }
         const id = ++sequence;
-        const timer = setTimeout(() => {
-          failAll();
-        }, PROJECT_TASK_ROOM_LIMITS.workerResponseMs);
-        pending.set(id, { resolve, timer, beforeCommit });
+        pending.set(id, { resolve, timer: deadline(id), beforeCommit });
         try {
           worker.postMessage({ id, request: value });
         } catch {

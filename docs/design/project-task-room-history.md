@@ -233,6 +233,9 @@ thread may itself be waiting for that lock
   Each question has its own number, so a late answer permits nothing. A write
   that starts during a long transfer still waits for that work and its question.
   When no try is answered the result is `unavailable` and nothing was written.
+  Each room worker takes one request after another. The main process gives a
+  request five seconds from when the worker takes it up, not from when it was
+  sent.
 
 Capabilities and agent authorization are checked before work, immediately
 before a write, again whenever the worker had to wait for SQLite in between,

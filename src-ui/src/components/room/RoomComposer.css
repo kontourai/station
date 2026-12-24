@@ -132,6 +132,50 @@
   color: var(--k-text-faint);
 }
 
+/* A notice stands on the frame's last line: beside the send button, instead
+   of the tools, or on a phone below them. One or two lines of text take the
+   same height, and nothing moves. */
+.room-composer__bar--notice {
+  position: relative;
+}
+.room-composer:not(.room-composer--compact)
+  .room-composer__bar--notice
+  > :not(.room-composer__notice, .room-composer__send) {
+  visibility: hidden;
+}
+.room-composer__bar--notice .room-composer__send {
+  position: relative;
+  z-index: 1;
+}
+.room-composer__notice {
+  position: absolute;
+  inset: auto 0 0;
+}
+.room-composer__notice > .warning-note {
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  min-height: calc(var(--room-send-size) + var(--k-space-2) * 2);
+  padding-block: var(--k-space-1);
+  padding-inline: var(--k-space-3)
+    calc(var(--room-send-size) + var(--k-space-4));
+  border-width: var(--k-border-thin) 0 0;
+  border-radius: 0 0 calc(var(--composer-frame-radius) - var(--k-border-thin))
+    calc(var(--composer-frame-radius) - var(--k-border-thin));
+  background: color-mix(in oklab, var(--k-caution) 14%, var(--k-panel));
+  line-height: 1.35;
+  animation: room-composer-notice 160ms ease-out;
+}
+@keyframes room-composer-notice {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-composer__notice > .warning-note {
+    animation: none;
+  }
+}
+
 .room-composer__chip {
   display: inline-flex;
   align-items: center;

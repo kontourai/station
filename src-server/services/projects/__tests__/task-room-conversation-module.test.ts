@@ -1181,6 +1181,65 @@ test.each(['initial', 'reply'] as const)(
   },
 );
 
+test('an agent that answers at once, while the request is still being posted, is never reported as failed', async () => {
+  const f = await fixture();
+  const send = f.adapter.sendTurn.bind(f.adapter);
+  vi.spyOn(f.adapter, 'sendTurn').mockImplementation(async (input) => {
+    const turn = await send(input);
+    // The whole answer is there before the start even returns.
+    f.adapter.answer(input.threadId, turn.turnId, 'Instant answer');
+    return turn;
+  });
+  // The request's own message waits for its permission meanwhile.
+  const post = f.holdNextMessageWrite();
+  let longest = 0;
+  let last = performance.now();
+  const pulse = setInterval(() => {
+    longest = Math.max(longest, performance.now() - last);
+    last = performance.now();
+  }, 20);
+  try {
+    const asked = requestAgent(f);
+    asked.catch(() => {});
+    await post.entered;
+    await vi.waitFor(() =>
+      expect(
+        f.sessions
+          .listActiveTurnThreadIds()
+          .filter((id) => id.startsWith('task:')),
+      ).toEqual([]),
+    );
+    post.release();
+    const sessionId = await asked;
+    await f.conversation.reconcile(f.task.id);
+    expect(
+      f.store
+        .listEvents(sessionId)
+        .some((event) => event.payload.method === 'turn.completed'),
+    ).toBe(true);
+    const records = await f.history();
+    const position = (text: string) =>
+      records.findIndex(
+        ({ body }) => body.kind === 'human-message' && body.text === text,
+      );
+    expect(position('**@researcher** Investigate')).toBeGreaterThan(-1);
+    expect(position('Instant answer')).toBeGreaterThan(
+      position('**@researcher** Investigate'),
+    );
+    expect(JSON.stringify(records)).not.toContain('"failed"');
+    expect(inspect(f.warnings.mock.calls, { depth: 6 })).not.toMatch(
+      /database is locked/,
+    );
+    // Nobody else had to wait for it.
+    expect(longest).toBeLessThan(2_000);
+  } finally {
+    clearInterval(pulse);
+    post.release();
+    vi.restoreAllMocks();
+    await f.close();
+  }
+}, 20_000);
+
 test.each([undefined, 'room-reply:forged-dock-send'])(
   'the second turn from the private dock stays private, including a forged room tag (%s)',
   async (clientTurnId) => {

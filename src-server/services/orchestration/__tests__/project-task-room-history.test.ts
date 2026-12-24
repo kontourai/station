@@ -1795,6 +1795,35 @@ describe('ProjectTaskRoomHistory v2', () => {
     15_000,
   );
 
+  it('a message behind slow moves keeps its own time', async () => {
+    let answers = true;
+    const room = history(databasePath(), {
+      capabilities: {
+        async resolve(input) {
+          if (input.required === 'home-transfer' && !answers)
+            await new Promise((resolve) => setTimeout(resolve, 200));
+          return capabilities.resolve(input);
+        },
+      },
+    });
+    try {
+      await room.open({ grant: grant('discover') });
+      answers = false;
+      const moves = [1, 2, 3].map(() =>
+        room.sealSource({ grant: grant('home-transfer'), ...sealIntent }),
+      );
+      // Behind all three in the worker's line.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const sent = room.append(message('behind-the-moves'));
+      expect(await Promise.all(moves)).toEqual(
+        Array(3).fill({ kind: 'unavailable' }),
+      );
+      await expect(sent).resolves.toMatchObject({ kind: 'committed' });
+    } finally {
+      await room.close();
+    }
+  }, 25_000);
+
   it('a move that keeps waiting for the lock still ends inside its time limit', async () => {
     const path = databasePath();
     const writer = new DatabaseSync(path);

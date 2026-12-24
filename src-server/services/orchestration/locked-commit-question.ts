@@ -62,12 +62,12 @@ export async function retryUnanswered<T>(
       return await transaction();
     } catch (error) {
       if (!isUnansweredCommit(error)) throw error;
-      if (
-        pause === undefined ||
-        performance.now() - started + pause > LAST_ATTEMPT_MS
-      )
-        return undefined;
-      await new Promise<void>((resolve) => setTimeout(resolve, pause));
+      const left = LAST_ATTEMPT_MS - (performance.now() - started);
+      if (pause === undefined || left <= 0) return undefined;
+      // Rather a shorter last pause than one attempt less.
+      await new Promise<void>((resolve) =>
+        setTimeout(resolve, Math.min(pause, left)),
+      );
     }
   }
   return undefined;

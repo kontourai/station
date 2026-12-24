@@ -39,9 +39,7 @@ const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: new (path: string, options?: { timeout?: number }) => any;
 };
-const db = new DatabaseSync(workerData.databasePath, {
-  timeout: ROOM_LOCK_WAIT_MS,
-});
+const db = new DatabaseSync(workerData.databasePath, { timeout: 5_000 });
 // archive#3661: unguarded before, so a first-open race with another instance
 // killed this worker at startup on `database is locked`. Review MEDIUM-1: the
 // race no longer kills it, and every other failure still does — this worker
@@ -1261,6 +1259,8 @@ async function handle(message: any) {
 // rail a read/second settlement could run in that yield (while the parent is
 // deciding the pre-commit fence).  The fence reply itself deliberately bypasses
 // the rail: it is the one message the active settlement is waiting for.
+// Preparing the tables above may wait longer; one request may not.
+db.exec(`PRAGMA busy_timeout = ${ROOM_LOCK_WAIT_MS}`);
 let ordinaryRequests = Promise.resolve();
 parentPort?.on('message', (message: any) => {
   if (message?.type === 'before-commit-result') {
@@ -1269,6 +1269,9 @@ parentPort?.on('message', (message: any) => {
   }
   ordinaryRequests = ordinaryRequests
     .then(async () => {
+      // A watch has no number and no deadline.
+      if (Number.isSafeInteger(message?.id))
+        parentPort?.postMessage({ type: 'begun', id: message.id });
       const handled = await retryUnanswered(async () => {
         await handle(message);
         return true;
