@@ -75,7 +75,7 @@ jobs:
       - name: Check skill imports, automation saves and plugin recovery
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: >-
-          npm run test:e2e:product --
+          node scripts/e2e-public-log.mjs npm run test:e2e:product --
           --spec=tests/skills-command-surface.spec.ts
           --spec=tests/monitoring.spec.ts
           --spec=tests/schedule.spec.ts
@@ -84,7 +84,7 @@ jobs:
       - name: Check connections, device access and history recovery
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: >-
-          npm run test:e2e:product --
+          node scripts/e2e-public-log.mjs npm run test:e2e:product --
           --spec=tests/skills.spec.ts
           --spec=tests/connection-lost-access-request.spec.ts
           --spec=tests/connections-crud.spec.ts
@@ -96,7 +96,7 @@ jobs:
       - name: Check message delivery, draft recovery and Task restart
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: >-
-          npm run test:e2e:smoke-live --
+          node scripts/e2e-public-log.mjs npm run test:e2e:smoke-live --
           --spec=tests/message-delivery-recovery.spec.ts
           --spec=tests/task-room-reload-recovery.spec.ts
           --spec=tests/task-workspace.spec.ts
@@ -107,7 +107,7 @@ jobs:
           STATION_TASK_CODE_REVIEW_SHOTS: ${{ runner.temp }}/daily-driver/code-review
           STATION_REVIEW_SHOTS_DIR: ${{ runner.temp }}/daily-driver/review
         run: >-
-          npm run test:e2e:extended --
+          node scripts/e2e-public-log.mjs npm run test:e2e:extended --
           --spec=tests/task-code-review.spec.ts
           --spec=tests/task-review.spec.ts
           --grep='task-code-review.spec.ts|comments, relocates|renders a seeded Task|captures a real Browser'
@@ -173,7 +173,7 @@ jobs:
       - run: npm run dependencies:ci
       - run: npm run build:connect && npm run build:sdk
       - run: npm run typecheck:e2e && npm run test:fixtures:check
-      - run: npm run test:ui:journeys -- --browser=${{ matrix.browser }}
+      - run: node scripts/e2e-public-log.mjs npm run test:ui:journeys -- --browser=${{ matrix.browser }}
       - name: Retain browser outcomes
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -244,4 +244,4 @@ jobs:
         env:
           CARGO_PROFILE_DEV_DEBUG: '0'
           CARGO_INCREMENTAL: '0'
-        run: npm run test:tauri-shell -- --build --lane=native-relay-key-prepare
+        run: node scripts/e2e-public-log.mjs npm run test:tauri-shell -- --build --lane=native-relay-key-prepare

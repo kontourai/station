@@ -3668,7 +3668,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
       matrix: { browser: ['chromium', 'webkit'] },
     });
     expect(job.steps).toContainEqual({
-      run: `npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
+      run: `node scripts/e2e-public-log.mjs npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
     });
     expect(
       job.steps.find((step) =>
@@ -3724,6 +3724,16 @@ describe('every pinned Playwright image matches the lockfile', () => {
         if: '${{ failure() }}',
         with: { path: '${{ runner.temp }}/failed-specs/' },
       });
+      // The job log is public as well.
+      for (const step of jobs[job].steps)
+        if (
+          /test:(e2e:(product|smoke-live|extended)|ui:journeys)/.test(
+            step.run ?? '',
+          )
+        )
+          expect(step.run, step.name).toMatch(
+            /^node scripts\/e2e-public-log\.mjs npm run /,
+          );
       // The raw results hold every area's pictures and the Station log.
       for (const step of jobs[job].steps)
         expect(String(step.with?.path ?? ''), step.name).not.toContain(
@@ -3763,7 +3773,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
         (step) =>
           step.if === "matrix.check == 'keychain'" &&
           step.run ===
-            'npm run test:tauri-shell -- --build --lane=native-relay-key-prepare',
+            'node scripts/e2e-public-log.mjs npm run test:tauri-shell -- --build --lane=native-relay-key-prepare',
       ),
     ).toBe(true);
     const live = steps.filter((step) => step.env?.OPENAI_API_KEY);

@@ -9,6 +9,7 @@
 // is red. For the others it copies the failed test's own screenshots and
 // traces and quotes the first line of its error. The Station log and the full
 // Playwright report cover every area at once, so neither is ever copied.
+// The job log is public too: e2e-public-log.mjs keeps the same rule there.
 import {
   appendFileSync,
   copyFileSync,
@@ -27,13 +28,20 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 const PRIVATE_AREA =
   /access(?!ib)|account|approval|attention|auth(?!oring)|connect|credential|csp|custody|device|elicitation|guest|handoff|host-actions|member|operator|pair|passkey|portable|profile|relay|remote|(?<!pull.)request|room|secur|self-host|share|sign-?in|ssh|station-|trust/i;
 
-const surfaces = new Map(
-  e2eManifest.map(({ path, surface }) => [path, surface]),
-);
+const entries = new Map(e2eManifest.map((entry) => [entry.path, entry]));
 
 /** A spec the manifest does not know is private: nobody has sorted it yet. */
 export const isPrivateSpec = (path) =>
-  !surfaces.has(path) || PRIVATE_AREA.test(`${path} ${surfaces.get(path)}`);
+  !entries.has(path) ||
+  PRIVATE_AREA.test(`${path} ${entries.get(path).surface}`);
+
+/** All that may be said in public about a red private spec. */
+export const privateFailure = (path) => {
+  const bucket = entries.get(path)?.bucket;
+  return `\`${path}\`: red, details with the owner${
+    bucket ? `; run \`npm run test:e2e:${bucket} -- --spec=${path}\`` : ''
+  }`;
+};
 
 /** Every failed test of a Playwright JSON report, with its last attempt. */
 function failedTests(report) {
@@ -95,17 +103,15 @@ export function collectPublicFailures(resultsDir, outputDir) {
       }
     }
   for (const path of [...redAndPrivate].sort())
-    lines.push(`- \`${path}\`: red, details with the owner`);
+    lines.push(`- ${privateFailure(path)}`);
   const summary = [
     '### Failed browser specs',
     '',
-    ...(lines.length > 0
-      ? lines
-      : ['No report names a failed test; read the job log.']),
+    ...(lines.length > 0 ? lines : ['No report names a failed test.']),
     '',
   ].join('\n');
   writeFileSync(join(outputDir, 'summary.md'), summary);
-  return { summary, kept, privateSpecs: [...redAndPrivate].sort() };
+  return { summary, kept, lines };
 }
 
 if (invokedDirectly(import.meta.url)) {

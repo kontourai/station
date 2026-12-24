@@ -2421,7 +2421,10 @@ one still fails its job. The screenshots and traces of failed specs are kept for
 14 days as `daily-driver-failures-*` and `ui-journeys-failures-*`. Those artifacts
 are public, so [`e2e-public-failures.mjs`](../../scripts/e2e-public-failures.mjs)
 leaves out specs about connections, sign-in, devices, approvals and similar areas
-and says only that they are red. Reproduce such a failure locally and take it to
+and says only that they are red.
+[`e2e-public-log.mjs`](../../scripts/e2e-public-log.mjs) does the same for the job
+log: a check that may include such a spec prints counts and names, not its output.
+Reproduce such a failure locally and take it to
 the area's owner, not to an issue.
 
 To repeat the default text size check and the combined preview journey, run

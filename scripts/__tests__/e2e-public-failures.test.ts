@@ -79,7 +79,7 @@ describe('what a public workflow keeps of failed browser specs', () => {
     const { summary } = collectPublicFailures(dir, out);
     expect(files(out)).toEqual(['summary.md']);
     expect(summary).toContain(
-      '- `tests/device-pairing-mobile.spec.ts`: red, details with the owner',
+      '- `tests/device-pairing-mobile.spec.ts`: red, details with the owner; run `npm run test:e2e:product -- --spec=tests/device-pairing-mobile.spec.ts`',
     );
     expect(summary).not.toMatch(/stranger/);
   });
