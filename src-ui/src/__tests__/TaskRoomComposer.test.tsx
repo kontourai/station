@@ -2706,12 +2706,14 @@ test('a sending that takes over a minute is still not called unsent', async () =
         answer = resolve;
       }),
   );
-  const view = render(<TaskRoomComposer {...props} />);
-  askInWords();
-  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
-  const input = mocks.agent.mock.calls[0][0];
+  // Before sending: its own minute has to pass in this time, too.
   vi.useFakeTimers();
   try {
+    const view = render(<TaskRoomComposer {...props} />);
+    askInWords();
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(mocks.agent).toHaveBeenCalledOnce();
+    const input = mocks.agent.mock.calls[0][0];
     view.unmount();
     await act(() => vi.advanceTimersByTimeAsync(70_000));
     comeBack();
