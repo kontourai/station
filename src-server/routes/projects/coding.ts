@@ -18,6 +18,10 @@ import {
   type PairingScopeContextStore,
 } from '../../security/pairing-route-scopes.js';
 import {
+  branchesOpenElsewhere,
+  folderName,
+} from '../../services/projects/branches-open-elsewhere.js';
+import {
   type CheckoutRemoteReader,
   readCheckoutRemotes,
 } from '../../services/projects/checkout-remote-reader.js';
@@ -29,6 +33,7 @@ import {
 import {
   FilePreviewError,
   type FileTreeService,
+  isAccessRefusal,
 } from '../../services/projects/file-tree-service.js';
 import {
   type LiveRepository,
@@ -74,7 +79,7 @@ const fileTreeQuerySchema = z.object({
     .string()
     .regex(/^\d+$/)
     .transform(Number)
-    .pipe(z.number().int().min(1).max(5000))
+    .pipe(z.number().int().min(1).max(50_000))
     .optional(),
 });
 
@@ -799,13 +804,30 @@ export function createCodingRoutes(
           {
             success: false,
             error:
-              'depth must be an integer from 0 to 10; maxEntries must be an integer from 1 to 5000.',
+              'depth must be an integer from 0 to 10; maxEntries must be an integer from 1 to 50000.',
           },
           400,
         );
-      const data = await fileTreeService.listDirectory(dir, options.data);
-      return c.json({ success: true, data });
+      const { entries, truncated, total } = await fileTreeService.listDirectory(
+        dir,
+        options.data,
+      );
+      return c.json({
+        success: true,
+        data: entries,
+        total,
+        ...(truncated && { truncated }),
+      });
     } catch (e: unknown) {
+      if (isAccessRefusal(e))
+        return c.json(
+          {
+            success: false,
+            error: 'Station may not read this folder',
+            code: 'folder-unreadable',
+          },
+          409,
+        );
       return c.json({ success: false, error: errorMessage(e) }, 400);
     }
   });
@@ -827,7 +849,12 @@ export function createCodingRoutes(
       const maxResults = Number.isInteger(requestedMax)
         ? Math.min(Math.max(requestedMax, 1), 201)
         : 50;
-      const result = await fileTreeService.searchFiles(dir, query, maxResults);
+      const result = await fileTreeService.searchFiles(
+        dir,
+        query,
+        maxResults,
+        c.req.query('match') === 'name' ? 'name' : 'mention',
+      );
       return c.json({
         success: true,
         data: result.entries,
@@ -1153,31 +1180,34 @@ export function createCodingRoutes(
       );
       if (location instanceof Response) return location;
       return await gitRead(c, location, [], async (repository) => {
-        const raw = (
-          await execGit(
-            [
-              ...repository.repoArgs,
-              'branch',
-              '-a',
-              '--format=%(refname:short)|%(objectname:short)|%(committerdate:relative)|%(HEAD)',
-            ],
-            {
+        const git = async (args: string[]) =>
+          (
+            await execGit([...repository.repoArgs, ...args], {
               cwd: repository.top,
               encoding: 'utf-8',
               timeout: GIT_READ_TIMEOUT_MS,
-            },
-          )
-        ).stdout;
+            })
+          ).stdout;
+        const [raw, elsewhere] = await Promise.all([
+          git([
+            'branch',
+            '-a',
+            '--format=%(refname:short)|%(objectname:short)|%(committerdate:relative)|%(HEAD)',
+          ]),
+          branchesOpenElsewhere(repository, git),
+        ]);
         return raw
           .split('\n')
           .filter((l) => l.trim())
           .map((line) => {
             const [name, sha, date, head] = line.split('|');
+            const folder = elsewhere.get(name.trim());
             return {
               name: name.trim(),
               sha,
               date,
               current: head?.trim() === '*',
+              ...(folder && { openIn: folderName(folder) }),
             };
           });
       });
@@ -1345,9 +1375,30 @@ export function createCodingRoutes(
           timeout: GIT_CHECKOUT_TIMEOUT_MS,
           env: repository.env,
         };
+        const { repoArgs } = repository;
+        const holder =
+          !create &&
+          (
+            await branchesOpenElsewhere(
+              repository,
+              async (args) =>
+                (
+                  await execGit([...repoArgs, ...args], opts)
+                ).stdout,
+            )
+          ).get(branch);
+        if (holder)
+          return c.json(
+            {
+              success: false,
+              error: `${branch} is already open in another folder: ${folderName(holder)}`,
+              code: 'branch-open-elsewhere',
+            },
+            409,
+          );
         await execGit(
           [
-            ...repository.repoArgs,
+            ...repoArgs,
             ...(create
               ? ['checkout', '-b', branch, 'HEAD', '--']
               : ['checkout', branch, '--']),

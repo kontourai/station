@@ -16,7 +16,7 @@ Full product observations use the disclosed v1 envelope: stable retry IDs, produ
 times, inventory revision and allowlisted immutable build attribution on every
 event. Full product telemetry is pseudonymous: its installation hash rotates
 monthly and is never linked to an account by Station. Built-in Lite is identifier-free
-by contract and sends only the completed previous UTC day after notice. Plugin publishers default Off and require opt-in; plugin-chosen Lite counts can encode identifiers even though Station adds none. The optional [product receiver](../../packages/telemetry-broker/README.md)
+by contract and sends only the completed previous UTC day, starting with the day after a confirmed choice. Plugin publishers default Off and require opt-in; plugin-chosen Lite counts can encode identifiers even though Station adds none. The optional [product receiver](../../packages/telemetry-broker/README.md)
 authenticates separate product source keys, durably commits PostgreSQL observations,
 and deduplicates retained source/event UUIDs. Its operator queries describe received
 observations with unknown delivery coverage; these observations are separate from

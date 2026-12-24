@@ -2187,7 +2187,9 @@ reacted. The stored message row is never rewritten.
 - **When uploads are refused.** Every upload re-derives the store's health
   under the store's cross-process lock, by the same scan of `bindings/` that a
   release uses. While any record is unknown, new attachments are refused with
-  `503 project_room_files_unavailable`. Sending text, reading and downloading
+  `503 project_room_files_unavailable`. While the computer Station runs on is
+  almost full they are refused with `409 project_room_disk_low` (see
+  [chat attachments](config.md#chat-attachments)). Sending text, reading and downloading
   existing files keep working. Nothing is cached between uploads, so every
   Station process sharing the home refuses alike, and no file write is needed
   for the refusal. `reclamation-blocked.json` in the store names each problem
@@ -2347,7 +2349,12 @@ channel, and that admission is checked again before every frame about it.
 Losing access to one channel ends only its subscription with `revoked`; a
 channel the caller cannot read, or that does not exist, answers `unavailable`
 (the same frame for both); losing the Project refuses the whole request (403)
-or ends the stream. Frames are named by kind and carry `key`, the channel id:
+or ends the stream. When a check gets no answer, because storage or the
+sign-in service is unavailable, the stream sends nothing and asks again for up
+to 10 seconds. It then carries on, or closes without `revoked`, and a client
+reconnects; a new request answers 503 while the outage lasts. The per-room
+`/events` stream does the same. Frames are named by kind and carry `key`, the
+channel id:
 
 - `subscribed { roomId, lastSeq, activity }`: the room's checkpoint at
   subscription. Clients reconcile with history once on every (re)connection.
@@ -5545,7 +5552,7 @@ one and a refused new provider is never created.
 
 The body is a connection as the create route takes it (`kind: "model"`). The
 check uses only the key in the body: a saved provider's stored key is never
-read here, and an `apiKeyConfigured` marker is dropped. A saved provider is
+used here, and an `apiKeyConfigured` marker is dropped. A saved provider is
 re-checked with `POST /api/connections/:id/test`, which reads its stored
 address too.
 
@@ -8387,6 +8394,10 @@ The response's `details` is a `SkillWriteRefusal`: a reason, a fixed explanation
 and a separate `packageDirectory` when there is a known directory. Display the
 directory as labelled path data. Invalid input and missing Skills use HTTP 400
 and 404 respectively. Command word conflicts have their own HTTP 409 response.
+
+A local Skill's read returns a `revision`. Send it back to `PUT /api/skills/:name`
+as `expectedRevision` and a Skill saved since then is kept, with HTTP 409
+`code: "skill-changed"`. Without it, the save replaces what is stored.
 
 `DELETE /api/registry/skills/:id` uses the same ownership refusal code and
 details. The registry endpoint keeps its `message` field and reloads installed

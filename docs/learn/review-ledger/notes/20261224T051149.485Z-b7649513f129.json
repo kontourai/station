@@ -1,0 +1,9 @@
+{
+  "revision": "3e6b9c98fb835c71fa3c30f7d1fcc233ab814601",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Only the sentence on a refused Task upload changed; the citing pages make no claim about it.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Only the sentence on a refused Task upload changed; the citing pages make no claim about it.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

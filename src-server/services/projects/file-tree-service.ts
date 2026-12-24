@@ -1,7 +1,6 @@
 import {
   closeSync,
   constants,
-  type Dirent,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -26,11 +25,13 @@ import {
   join,
   relative,
   resolve,
+  sep,
 } from 'node:path';
 import { fileTreeOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   FileMentionIndex,
+  type PathMatch,
   WALK_SKIP_DIRS as SKIP_DIRS,
 } from './file-mention-index.js';
 
@@ -43,11 +44,35 @@ export interface FileEntry {
   size?: number;
   modified?: string;
   children?: FileEntry[];
+  /**
+   * Why a folder's `children` say nothing about what is in it: this answer
+   * did not go that far, or Station may not read the folder.
+   */
+  contents?: 'not-loaded' | 'unreadable';
 }
 
+/** The folder asked for, and whether it holds more than one answer carries. */
+export interface FolderListing {
+  entries: FileEntry[];
+  truncated: boolean;
+  /** How many entries the folder holds, those left out included. */
+  total: number;
+}
+
+/** Entries an answer may hold before it stops opening further folders. */
 const MAX_ENTRIES = 500;
+/** Entries of one folder an answer may hold. */
+const MAX_FOLDER_ENTRIES = 5_000;
+const INSPECTED_AT_ONCE = 32;
+const BY_NAME = new Intl.Collator('en', { numeric: true });
 const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
 const SEARCH_SPARE_CANDIDATES = 16;
+
+/** The operating system said no, rather than the folder being gone. */
+export function isAccessRefusal(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === 'EACCES' || code === 'EPERM';
+}
 
 export class FilePreviewError extends Error {
   constructor(
@@ -70,98 +95,120 @@ export class FileTreeService {
     this.mentionIndex = options.mentionIndex ?? new FileMentionIndex();
   }
 
+  /**
+   * What is in a folder, level by level: every entry of the folder itself,
+   * then of the folders in it, as far as `depth` and `maxEntries` go. A folder
+   * is listed whole or not at all, and one that was not is marked, so nothing
+   * is left out without a word.
+   */
   async listDirectory(
     dirPath: string,
     opts?: { depth?: number; maxEntries?: number },
-  ): Promise<FileEntry[]> {
+  ): Promise<FolderListing> {
     fileTreeOps.add(1, { operation: 'listDirectory' });
     const depth = opts?.depth ?? 3;
     const maxEntries = opts?.maxEntries ?? MAX_ENTRIES;
-    const results: FileEntry[] = [];
-    const realRoot = await realpathAsync(dirPath);
-    await this._walk(realRoot, realRoot, depth, maxEntries, results);
-    return this._buildTree(results);
+    const base = await realpathAsync(dirPath);
+    const names = await this._namesIn(base);
+    const limit = opts?.maxEntries ?? MAX_FOLDER_ENTRIES;
+    const entries = await this._inspect(base, base, names.slice(0, limit));
+    const truncated = names.length > limit;
+    let count = entries.length;
+    let level = entries.filter(({ type }) => type === 'directory');
+    for (let left = depth; level.length > 0; left -= 1) {
+      const next: FileEntry[] = [];
+      for (const folder of level) {
+        folder.children = [];
+        folder.contents = 'not-loaded';
+        if (left <= 0 || count >= maxEntries) continue;
+        const at = join(base, ...folder.path.split('/'));
+        let inside: string[];
+        try {
+          inside = await this._namesIn(at);
+        } catch (error) {
+          logger.debug('Failed to read directory', {
+            path: folder.path,
+            error,
+          });
+          if (isAccessRefusal(error)) folder.contents = 'unreadable';
+          continue;
+        }
+        if (count + inside.length > maxEntries) continue;
+        const children = await this._inspect(base, at, inside);
+        count += children.length;
+        folder.children = children;
+        delete folder.contents;
+        next.push(...children.filter(({ type }) => type === 'directory'));
+      }
+      level = next;
+    }
+    return {
+      entries,
+      truncated,
+      total: truncated ? names.length : entries.length,
+    };
   }
 
-  private _buildTree(flat: FileEntry[]): FileEntry[] {
-    const map = new Map<string, FileEntry>();
-    const roots: FileEntry[] = [];
-    // Create entries with children arrays for directories
-    for (const entry of flat) {
-      const node: FileEntry =
-        entry.type === 'directory' ? { ...entry, children: [] } : { ...entry };
-      map.set(entry.path, node);
-    }
-    for (const node of map.values()) {
-      const sep = node.path.lastIndexOf('/');
-      const parentPath = sep > 0 ? node.path.substring(0, sep) : '';
-      const parent = parentPath ? map.get(parentPath) : undefined;
-      if (parent?.children) parent.children.push(node);
-      else roots.push(node);
-    }
-    return roots;
-  }
-
-  private async _walk(
-    base: string,
-    current: string,
-    depth: number,
-    maxEntries: number,
-    results: FileEntry[],
-  ): Promise<void> {
-    if (depth < 0 || results.length >= maxEntries) return;
-    let entries: Dirent[];
-    try {
-      entries = await readdirAsync(current, { withFileTypes: true });
-    } catch (e) {
-      logger.debug('Failed to read directory', { path: current, error: e });
-      return;
-    }
-    for (const entry of entries) {
-      if (results.length >= maxEntries) break;
+  /**
+   * The names in one folder that a listing shows, in its order. Counted before
+   * any of them is inspected, so a huge folder costs one read until someone
+   * asks for more of it. Throws when the folder cannot be read.
+   */
+  private async _namesIn(folder: string): Promise<string[]> {
+    const names: string[] = [];
+    for (const entry of await readdirAsync(folder, { withFileTypes: true })) {
       if (entry.isSymbolicLink()) continue;
-      const name = entry.name;
-      const fullPath = join(current, name);
-      try {
-        if ((await lstatAsync(fullPath)).isSymbolicLink()) continue;
-      } catch (e) {
-        logger.debug('Failed to inspect directory entry', {
-          path: fullPath,
-          error: e,
-        });
-        continue;
-      }
-      let resolvedPath: string;
-      try {
-        resolvedPath = await realpathAsync(fullPath);
-        this._assertWithin(base, resolvedPath, name);
-      } catch (e) {
-        // Do not disclose an escaped symlink through the directory listing.
-        logger.debug('Skipping path outside workspace', {
-          path: fullPath,
-          error: e,
-        });
-        continue;
-      }
-      let stat: Awaited<ReturnType<typeof statAsync>>;
-      try {
-        stat = await statAsync(resolvedPath);
-      } catch (e) {
-        logger.debug('Failed to stat file', { path: fullPath, error: e });
-        continue;
-      }
+      if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) continue;
+      names.push(entry.name);
+    }
+    // The order a file system answers in differs between computers.
+    return names.sort(BY_NAME.compare);
+  }
+
+  private async _inspect(
+    base: string,
+    folder: string,
+    names: readonly string[],
+  ): Promise<FileEntry[]> {
+    const found: FileEntry[] = [];
+    for (let at = 0; at < names.length; at += INSPECTED_AT_ONCE) {
+      const entries = await Promise.all(
+        names
+          .slice(at, at + INSPECTED_AT_ONCE)
+          .map((name) => this._inspectEntry(base, folder, name)),
+      );
+      for (const entry of entries) if (entry) found.push(entry);
+    }
+    return found;
+  }
+
+  private async _inspectEntry(
+    base: string,
+    folder: string,
+    name: string,
+  ): Promise<FileEntry | undefined> {
+    const fullPath = join(folder, name);
+    try {
+      if ((await lstatAsync(fullPath)).isSymbolicLink()) return undefined;
+      const resolvedPath = await realpathAsync(fullPath);
+      // Do not disclose an escaped symlink through the directory listing.
+      this._assertWithin(base, resolvedPath, name);
+      const stat = await statAsync(resolvedPath);
       const isDir = stat.isDirectory();
-      if (isDir && SKIP_DIRS.has(name)) continue;
-      results.push({
+      if (isDir && SKIP_DIRS.has(name)) return undefined;
+      return {
         name,
-        path: relative(base, fullPath),
+        path: relative(base, fullPath).split(sep).join('/'),
         type: isDir ? 'directory' : 'file',
         size: isDir ? undefined : stat.size,
         modified: stat.mtime.toISOString(),
+      };
+    } catch (error) {
+      logger.debug('Skipping an entry that cannot be inspected', {
+        path: fullPath,
+        error,
       });
-      if (isDir && depth > 0) {
-        await this._walk(base, resolvedPath, depth - 1, maxEntries, results);
-      }
+      return undefined;
     }
   }
 
@@ -177,6 +224,7 @@ export class FileTreeService {
     dirPath: string,
     query: string,
     maxResults = 50,
+    match: PathMatch = 'mention',
   ): Promise<{ entries: FileEntry[]; scanTruncated: boolean }> {
     fileTreeOps.add(1, { operation: 'searchFiles' });
     const base = this._realWorkspaceRoot(dirPath);
@@ -186,6 +234,7 @@ export class FileTreeService {
       base,
       query,
       limit + SEARCH_SPARE_CANDIDATES,
+      match,
     );
     const verified = await Promise.all(
       ranked.candidates.map((candidate) =>

@@ -1156,7 +1156,10 @@ true, because an older host answers 404.
 On a host with the `projectRoomLive` flag (#4798), every room hook of a
 Project on one Station and authority shares one live connection
 (`GET /api/projects/:slug/rooms/live`), reopened once when the set of rooms
-changes. Instead of re-reading history on each change, `useProjectRoom` merges
+changes. A dropped connection keeps the room and its content, and reconnects.
+A refused one (401/403) makes each room read itself again: a room that is
+refused too stops, and one that can still be read tries the connection once
+more. Instead of re-reading history on each change, `useProjectRoom` merges
 an `append` into the newest window and an `update` into every window or kept
 row that holds the message, each merge taking the next `readSeq`. A message
 past the next sequence is first backfilled from history (`after` the last
@@ -1346,8 +1349,9 @@ Upload accepts `ChatAttachmentInput[]` and returns `TaskRoomAttachment[]`; fetch
 returns an authenticated binary `Response`. Pass captured request scope through
 `options` as for other room operations. The server checks current Task incarnation
 and message-write authority for uploads, history-read authority for reads.
-Upload returns HTTP 409 if the batch would add unique bytes beyond the Task room
-attachment store's size budget.
+Upload returns HTTP 409 with `code` `attachment_disk_low` if the computer Station
+runs on is almost full, or `attachment_limit_reached` if the batch would exceed
+the size limit somebody set for this Station.
 
 Pass returned descriptors as optional `attachments` on human-message append input,
 agent request input, or `taskRoomReply`. Keep these references unchanged alongside
@@ -1698,9 +1702,28 @@ access.
 ### Coding tree and text preview bounds
 
 `GET /api/coding/files` accepts integer `depth` from 0 to 10 and
-`maxEntries` from 1 to 5000; defaults are 3 and 500. Invalid values receive
+`maxEntries` from 1 to 50000; defaults are 3 and 500. Invalid values receive
 400 rather than being clamped. Listings exclude symlinks and preserve workspace
 containment while traversing asynchronously.
+
+A listing goes level by level. The folder asked for comes first and whole, up to
+5000 entries or `maxEntries`. `total` counts all of its entries, and
+`truncated: true` says when it holds more than the answer. Folders in it are
+then listed whole or not at all, until the answer holds `maxEntries`. One that
+was not listed has no children and says why in `contents`: `not-loaded`, or
+`unreadable` when Station may not read it. Asking for an unreadable folder itself
+returns 409 with code `folder-unreadable`.
+
+`useCodingFolderQuery(location, folder)` reads one folder, `''` for the
+workspace. `useCodingFileSearchQuery(location, query)` searches the whole
+workspace for names that hold the query, or paths once it has a `/`: best
+matches first, up to 200, without files that Git ignores. Both resolve to `CodingFolder` (`{ entries, truncated, total? }`) with
+paths relative to `workingDir`. Pass `limit` in the folder query's config, up to
+`CODING_FOLDER_MAX`, to read more of a folder with over 5000 entries. An older
+Station gives no `total`; there, `truncated` means the folder may hold more.
+Creating, renaming or deleting a file refreshes them. `useCodingFilesQuery`
+returns the workspace listing alone, so check `contents` before calling a folder
+empty.
 
 `createCodingFile` and `renameCodingFile` reject a name already in use by a
 file or folder with a `StationHttpError` carrying status 409 and code
@@ -3424,7 +3447,8 @@ becomes `[]`, which does not establish an empty repository history.
 
 Accepts the same `{ projectSlug, workingDir }` location and reads
 `/api/coding/git/branches`, returning `GitBranch[]` (`name`, `sha`, a relative
-committer `date`, `current`). Disabled unless both fields are nonempty. A
+committer `date`, `current`, and `openIn`, another folder that has the branch
+open). Disabled unless both fields are nonempty. A
 `success: false` envelope currently becomes `[]`, which does not establish a
 repository without branches.
 
@@ -3483,6 +3507,9 @@ Takes the same `{ projectSlug, workingDir }` location as the git reads.
 `mutate({ branch, create? })` posts to `/api/coding/git/checkout` and resolves
 to `GitCheckoutResult` (`{ branch }`, the branch HEAD now names). `create`
 creates the branch from HEAD.
+
+A branch that another folder has open returns `409 branch-open-elsewhere`, and
+the message names the folder. Nothing is switched.
 
 ### `useGitCommitMutation(location)`
 
@@ -4880,7 +4907,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 ```
 
 The SDK `Button` keeps its primary default, native submit default and `loading`
-prop. Loading now keeps the action's label visible, marks it busy and disables
+prop. Loading now keeps the action's label visible, marks it busy and refuses
 activation. Shell and SDK buttons share the `@kontourai/station-sdk/action-control`
 entry and its imported stylesheet. This changes SDK button presentation from
 inline per-instance styles to the shared token-based recipe; caller `style`,
@@ -4889,7 +4916,7 @@ inline per-instance styles to the shared token-based recipe; caller `style`,
 `ActionControl` defaults to `variant="secondary"`, `size="md"` and `type="button"`.
 It accepts `primary` (the one filled action in a view), `secondary`, `ghost` and
 `danger` variants; `sm` and `md` sizes; a `tone="link"` that gives a ghost button
-the accent as its text colour; `active`; `pending`; and an optional `pendingLabel`.
+the accent as its text colour; `active`; `pending`; and an optional `pendingLabel` and `outcome`.
 `danger` is the secondary shape in the danger ink; a confirmation dialog fills its
 confirming button. The `danger-outline`, `success` and `link` variants and the `lg`
 size are retired: they still render, as `danger`, `secondary`, `ghost` with
@@ -4900,8 +4927,16 @@ derive from otherwise: the danger ink falls back to the kit's red pulled toward
 the scheme's text colour, and every variant holds 4.5:1 at rest and on hover with
 the kit tokens alone
 ([ActionControl.kitOnly.chromium.test.tsx](../../src-ui/src/components/__tests__/ActionControl.kitOnly.chromium.test.tsx)).
-It owns disabled/busy rendering. It does not dispatch mutations,
-choose authority or retry requests. Consumers need the shared `@kontourai/ui`
+It owns disabled/busy rendering. A browser takes keyboard focus off a disabled
+button, so a control that becomes unavailable while a person is on it stays
+focused with `aria-disabled` and refuses every press. Once they leave, it is
+disabled natively, and it never takes focus back. A key held through the wait
+does not press it again. After a press, `pending` tells
+a screen reader "Save, busy" and then "Save, no longer busy". Set the optional
+`outcome` to `done` or `failed` in the update that clears `pending` to say how it
+ended instead
+([action-control-focus.browser.test.tsx](../../src-ui/src/__tests__/action-control-focus.browser.test.tsx)).
+It does not dispatch mutations, choose authority or retry requests. Consumers need the shared `@kontourai/ui`
 token stylesheet; the imported control CSS handles its own reduced-motion state.
 The `@kontourai/station-sdk/action-control.css` entry exposes the same stylesheet
 for shells that must style legacy class-based actions before any lazy component loads.

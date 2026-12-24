@@ -7,6 +7,7 @@ import {
   TIER_MEANING,
 } from '../../core/permission-vocabulary';
 import './PluginPermissionsSection.css';
+import { listNames } from '../../utils/phrases';
 
 /**
  * What this plugin can do on this Station, and how to take it back
@@ -77,7 +78,7 @@ export function PluginPermissionsSection({
         <p className="plugin-permissions__binding plugin-permissions__binding--changed">
           This plugin's code has changed since these permissions were approved.
           {withheldNames.length > 0 &&
-            ` ${withheldNames.map(describePermission).join(', ')} ${withheldNames.length === 1 ? 'is' : 'are'} not in effect until approved again for the new code.`}
+            ` Not in effect until the new code is approved: ${listNames(withheldNames.map(describePermission))}.`}
         </p>
       )}
       {contentBinding === 'unverified' && (

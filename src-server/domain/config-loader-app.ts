@@ -425,6 +425,12 @@ async function loadAppConfigFileInternal(
       }
       shouldPersist = true;
     }
+    // Cleared, as Reset Station settings does, or never stored: a prompt that
+    // names {{AGENT_NAME}} needs it. An empty list is a person's choice.
+    if (data.templateVariables === undefined) {
+      data.templateVariables = [...DEFAULT_TEMPLATE_VARIABLES];
+      shouldPersist = true;
+    }
 
     validator.validateAppConfig(data);
     assertSafeAppConfig(data);

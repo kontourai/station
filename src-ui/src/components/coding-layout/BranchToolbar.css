@@ -35,6 +35,7 @@
 
 /* Row 1: the pane's leading control, then the scope chips at the right. */
 .branch-toolbar__row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -53,6 +54,12 @@
   min-height: 44px;
   margin-left: auto;
   min-width: 0;
+}
+
+/* A branch that was not opened says so over what follows, moving nothing. */
+.branch-toolbar__row > .branch-toolbar__refused {
+  z-index: var(--layer-sticky);
+  margin-block-start: var(--k-space-1);
 }
 
 /* ── Chips (repo, branch): borderless, truncating, a caret ──────────────── */
@@ -184,6 +191,15 @@
   padding: 4px;
 }
 
+/* The list scrolls under it; the menu's own padding is covered too. */
+.branch-toolbar__menu-foot {
+  position: sticky;
+  bottom: calc(-1 * var(--k-space-1));
+  margin-block-end: calc(-1 * var(--k-space-1));
+  padding-block-end: var(--k-space-1);
+  background: var(--k-bg);
+}
+
 .branch-toolbar__repo-menu {
   min-width: 300px;
 }
@@ -239,6 +255,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
+  min-height: var(--touch-target-min, 0px);
   padding: 6px 8px;
   background: none;
   border: none;
@@ -264,6 +281,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.branch-toolbar__menu-item-note {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
 }
 
 .branch-toolbar__menu-item--new .branch-toolbar__menu-item-name {

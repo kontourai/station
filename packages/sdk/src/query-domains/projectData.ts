@@ -81,6 +81,11 @@ export interface GitBranch {
   /** Committer date, relative (`2 days ago`), as git formats it. */
   date: string;
   current: boolean;
+  /**
+   * Another folder that has this branch open. It is refused here, unless both
+   * folders already share it (`current`).
+   */
+  openIn?: string;
 }
 
 /** A discovered git repository as returned by `GET /api/coding/repos`. */
