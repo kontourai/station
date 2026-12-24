@@ -80,6 +80,8 @@
 /* A link under a field starts where the field's text around it does. */
 .schedule__field > .button--link {
   align-self: flex-start;
+  /* Past the button's own unseen edge. */
+  margin-inline-start: -1px;
   padding-inline: 0;
 }
 /* The Agent-catalog read's own retry, inline in the field's error line. */
