@@ -24,6 +24,7 @@
  *    Never a disabled button, never silently hidden.
  */
 
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 
 type HostActionReach = 'remote-safe' | 'host-hands';
@@ -235,7 +236,8 @@ export function hostLabel(p: DevicePresentation | undefined): string {
  * "This computer" there, its name from anywhere else.
  */
 export function stationComputer(p: DevicePresentation | undefined): string {
-  if (p?.deviceClass === 'host') return 'This computer';
+  if (p?.deviceClass === 'host')
+    return currentDeviceNoun().stationComputerStart;
   return p?.hostName || 'The computer Station runs on';
 }
 
