@@ -210,7 +210,10 @@ export class KnowledgeService {
 
   private readonly restored = new Map<string, Promise<void>>();
 
-  /** Before the first search in each run of Station, and again if it failed. */
+  /**
+   * Before the first search in each run of Station. One that failed is tried
+   * again, but not at every search: each would wait for it.
+   */
   private restoreMissingTextOnce(slug: string, id: string): Promise<void> {
     const key = JSON.stringify([slug, id]);
     let restoring = this.restored.get(key);
@@ -230,7 +233,7 @@ export class KnowledgeService {
         slug,
         id,
       ).catch((error) => {
-        this.restored.delete(key);
+        setTimeout(() => this.restored.delete(key), 60_000).unref();
         observeKnowledgeDerivedFailure('restore-document-vectors', error);
       });
       this.restored.set(key, restoring);

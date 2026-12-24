@@ -206,8 +206,8 @@ export function composeProjectDeletion(deps: {
       },
       {
         name: 'members',
-        // The steps before it still ask who the members were.
-        afterAll: true,
+        // Which still asks who the members were.
+        after: 'channels',
         run: ({ id }) =>
           withMembership((membership) => membership.deleteProject(id)),
       },

@@ -28,6 +28,7 @@ import {
   isMobileDeviceHostId,
   type MobileDevicePlatform,
 } from '@kontourai/station-contracts/mobile-device';
+import { forgetProjectEntry } from '../../utils/forget-project-entry.js';
 import type {
   BrowserOperatorAuthorizer,
   BrowserProjectAuthorizer,
@@ -195,16 +196,7 @@ export class DeviceShareStore {
   /** The Project is gone: also what only the file still says about it. */
   forgetProject(projectId: string): void {
     this.#projects.delete(projectId);
-    if (!existsSync(this.#path)) return;
-    const text = readFileSync(this.#path, 'utf8');
-    if (!text.includes(JSON.stringify(projectId))) return;
-    // From the file's own content: memory holds only the shares `#load` took,
-    // and none at all when it couldn't read the file. Throws then, too.
-    const stored = JSON.parse(text) as StoreShape;
-    if (!stored?.projects || typeof stored.projects !== 'object')
-      throw new Error('The shared devices can’t be read');
-    delete stored.projects[projectId];
-    this.#write(stored);
+    forgetProjectEntry(this.#path, projectId);
   }
 
   #load(): void {
@@ -239,10 +231,10 @@ export class DeviceShareStore {
   }
 
   #save(): void {
-    this.#write({ version: 1, projects: Object.fromEntries(this.#projects) });
-  }
-
-  #write(shape: StoreShape): void {
+    const shape: StoreShape = {
+      version: 1,
+      projects: Object.fromEntries(this.#projects),
+    };
     mkdirSync(join(this.#path, '..'), { recursive: true });
     const temp = `${this.#path}.${process.pid}.tmp`;
     writeFileSync(temp, `${JSON.stringify(shape, null, 2)}\n`);

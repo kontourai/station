@@ -275,13 +275,14 @@ test('without a stored note, Delete does not begin', async () => {
   expect(f.step).not.toHaveBeenCalled();
 });
 
-test('people are forgotten last', async () => {
+test('people are forgotten only after their channels, whatever else waits', async () => {
   const f = setup();
   const ran: string[] = [];
   let filesFree = false;
   const start = () =>
     new ProjectDeletionCleanup(f.home, {
       steps: [
+        { name: 'terminals', run: () => false },
         {
           name: 'channels',
           run: () => {
@@ -291,7 +292,7 @@ test('people are forgotten last', async () => {
         },
         {
           name: 'members',
-          afterAll: true,
+          after: 'channels',
           run: () => {
             ran.push('members');
           },
@@ -307,8 +308,9 @@ test('people are forgotten last', async () => {
   expect(ran).toEqual(['channels']);
   filesFree = true;
   await start().finishAll();
+  // The terminals are still not done.
   expect(ran.slice(1)).toEqual(['channels', 'members']);
-  expect(f.notes()).toEqual([]);
+  expect(f.notes()).toHaveLength(1);
 });
 
 test('of two Deletes at once, the second begins nothing and undoes nothing', async () => {

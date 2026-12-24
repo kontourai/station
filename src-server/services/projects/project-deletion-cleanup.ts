@@ -38,8 +38,8 @@ const isNote = (note: unknown): note is StoredNote => {
  */
 export interface DeletionStep {
   name: string;
-  /** Only once every step before it is complete. */
-  afterAll?: boolean;
+  /** Only once this step before it is complete. */
+  after?: string;
   run(project: DeletionNote): unknown | Promise<unknown>;
 }
 
@@ -276,20 +276,23 @@ export class ProjectDeletionCleanup {
     steps: readonly DeletionStep[],
     note: DeletionNote,
   ): Promise<boolean> {
-    let complete = true;
+    const unfinished = new Set<string>();
     for (const step of steps) {
-      if (step.afterAll && !complete) continue;
       try {
-        if ((await step.run(note)) === false) complete = false;
+        if (
+          (step.after && unfinished.has(step.after)) ||
+          (await step.run(note)) === false
+        )
+          unfinished.add(step.name);
       } catch (error) {
-        complete = false;
+        unfinished.add(step.name);
         this.work.report('Part of a deleted Project is still stored', {
           step: step.name,
           error,
         });
       }
     }
-    return complete;
+    return unfinished.size === 0;
   }
 
   private async change(

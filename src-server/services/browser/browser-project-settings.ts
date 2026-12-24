@@ -16,6 +16,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeJsonDurably } from '@kontourai/station-shared/durable-json-file';
+import { forgetProjectEntry } from '../../utils/forget-project-entry.js';
 
 export interface BrowserProjectSettings {
   browserEvaluate: boolean;
@@ -72,7 +73,8 @@ export class BrowserProjectSettingsStore {
 
   /** Drop a deleted Project's settings. */
   removeProject(projectId: string): void {
-    if (this.projects.delete(projectId)) this.persist();
+    this.projects.delete(projectId);
+    forgetProjectEntry(this.path, projectId);
   }
 
   private load(): void {

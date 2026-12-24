@@ -267,6 +267,7 @@ async function documentsMissingText(
       .filter(({ id, chunkCount }) => (here.get(id) ?? 0) < chunkCount)
       .map((doc) => ({
         doc,
+        pieces: here.get(doc.id) ?? 0,
         content: transaction.readDocument(doc.path || doc.filename),
       }));
   });
@@ -317,12 +318,14 @@ export async function restoreMissingText(
     vectorDb.recover?.(vectorNamespace),
   );
   const missing = await documentsMissingText(vectorDb, documentRoot);
-  for (const { doc, content } of missing) {
+  for (const { doc, pieces, content } of missing) {
     if (content === null) continue;
     const { body } = parseKnowledgeFrontmatter(content);
     // Changed outside Station since: a scan takes that in.
     if (contentHash(body) !== doc.contentHash) continue;
     const chunks = chunkKnowledgeText(body);
+    // Cut into fewer pieces than when it was added: all of them are there.
+    if (pieces >= chunks.length) continue;
     await replaceDerivedVectors(deps, vectorDb, documentRoot, {
       namespace: vectorNamespace,
       docId: doc.id,

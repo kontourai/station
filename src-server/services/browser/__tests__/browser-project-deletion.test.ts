@@ -68,6 +68,31 @@ function setup(...projects: string[]) {
   return { home, profile };
 }
 
+test.each(['project-settings.json', 'local-targets.json'])(
+  'what %s holds of other Projects stays, also what this version cannot use',
+  async (file) => {
+    const f = setup('pier', 'birch');
+    const path = join(f.home, 'browser', file);
+    const newer = { ...JSON.parse(readFileSync(path, 'utf8')), version: 2 };
+    writeFileSync(path, JSON.stringify(newer));
+    await deleteBrowserProject(f.home, 'pier');
+    delete newer.projects.pier;
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(newer);
+  },
+);
+
+test.each(['project-settings.json', 'local-targets.json'])(
+  'is not complete while a damaged %s names the Project',
+  async (file) => {
+    const f = setup('pier');
+    const path = join(f.home, 'browser', file);
+    const damaged = readFileSync(path, 'utf8').slice(0, -8);
+    writeFileSync(path, damaged);
+    await expect(deleteBrowserProject(f.home, 'pier')).rejects.toThrow();
+    expect(readFileSync(path, 'utf8')).toBe(damaged);
+  },
+);
+
 test('removes what an earlier run left when this Station runs no Browser', async () => {
   const f = setup('pier', 'birch');
   await deleteBrowserProject(f.home, 'pier');
