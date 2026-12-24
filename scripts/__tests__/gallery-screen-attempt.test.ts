@@ -566,6 +566,36 @@ describe('every screen of a run', () => {
     expect(green.logged).toEqual([]);
   });
 
+  it('names the app files a failed screen did not get, with no error surface', async () => {
+    const { ports } = fakePorts({ failedRequests: [chunkFailure] });
+    const outcome = await attemptScreen({
+      ...ports,
+      capture: async () => {
+        throw new Error('three icons are empty');
+      },
+    });
+    const lost = `${chunkFailure.path} ${chunkFailure.errorText}`;
+    expect(outcome).toMatchObject({
+      ok: false,
+      message: 'three icons are empty',
+      lostFiles: [lost],
+    });
+    expect(() =>
+      requireEveryScreen(
+        [
+          {
+            screen: { name: 'a' },
+            ok: false,
+            error: 'three icons are empty',
+            lostFiles: [lost],
+          },
+        ],
+        1,
+        () => {},
+      ),
+    ).toThrow(`a: three icons are empty (did not load: ${lost})`);
+  });
+
   it('ends the run red when a selected screen left no result', () => {
     expect(() =>
       requireEveryScreen([{ screen: { name: 'a' }, ok: true }], 2, () => {}),

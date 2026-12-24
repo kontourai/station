@@ -12602,6 +12602,8 @@ interface Shot {
   attempts?: 1 | 2;
   /** The final attempt's app error surface, when that is why the screen failed. */
   appError?: AppErrorObservation;
+  /** App files the page did not get, when no error surface names them. */
+  lostFiles?: string[];
   /**
    * Report only. Between the controls read just before the screenshot and
    * those read after the audit: which names changed, and how far
@@ -13577,6 +13579,7 @@ test('build gallery — capture key screens', async ({ page }) => {
               uiAudit,
               attempts,
               appError,
+              lostFiles,
               controlsAfterPhoto,
               controlMovement,
             }) => ({
@@ -13593,6 +13596,7 @@ test('build gallery — capture key screens', async ({ page }) => {
               uiAudit,
               attempts: attempts ?? 1,
               appError,
+              lostFiles,
               controlsAfterPhoto,
               controlMovement,
             }),

@@ -2675,11 +2675,15 @@ five screens in one run need a second capture.
 Each screen's page is replaced with an empty one before its `cleanup` runs, so a
 cleanup puts back stored values, routes and server data and never uses the app.
 A click, key press or wait there fails at once and names the screen
-([`gallery-leave-page.ts`](../../tests/helpers/gallery-leave-page.ts)). A cleanup
+([`gallery-leave-page.ts`](../../tests/helpers/gallery-leave-page.ts)), and
+`scripts/__tests__/gallery-cleanup-page-use.test.ts` finds one by reading the
+scenes, through the helpers a cleanup calls. A cleanup
 that fails, fails its own screen without a second capture. Its other steps still
 run (`runCleanups`), the browser's stored values go back to what they were before
 that screen, and the other screens keep their results. A screen still busy after
 three minutes stops the capture with an error that names it and what it was doing.
+A screen that fails without an error surface lists the app files its page did not
+get as `lostFiles` in `capture.json` and in the log.
 
 Not verified: none of the four hosted runs this was built from (43751068714,
 43739274329, 43704347024, 43769487439) has been shown to have had a failed

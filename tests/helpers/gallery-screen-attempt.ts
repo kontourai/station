@@ -13,6 +13,7 @@ import {
   failedScreenReason,
   formatAppErrorIdentity,
   hasAppErrorSurface,
+  lostAppFiles,
   measureControlMovement,
 } from './gallery-app-error-state';
 
@@ -83,6 +84,11 @@ export type AttemptOutcome<Audit> =
       photoTaken: boolean;
       /** Why the screen's cleanup failed, beside whatever else went wrong. */
       cleanupError?: string;
+      /**
+       * App files the page did not get, for a failure without a surface: an
+       * icon that never came fails its check without saying why.
+       */
+      lostFiles?: string[];
     };
 
 /**
@@ -226,11 +232,15 @@ async function attemptOnPage<Audit>(
     }
     // Keep the photo when one was taken; otherwise show what rendered.
     if (!photoTaken) await ports.fallbackScreenshot().catch(() => {});
+    const lostFiles = appError
+      ? []
+      : lostAppFiles(ports.evidence().failedRequests);
     return {
       ok: false,
       message: appError ? formatAppErrorIdentity(appError) : message,
       appError,
       photoTaken,
+      ...(lostFiles.length > 0 ? { lostFiles } : {}),
     };
   }
 }
@@ -423,7 +433,12 @@ export async function captureScreen<Audit>(
 export function failedScreenFields(
   result: ScreenResult<unknown>,
   browserErrors: readonly string[],
-): { ok: false; error: string; appError?: AppErrorObservation } {
+): {
+  ok: false;
+  error: string;
+  appError?: AppErrorObservation;
+  lostFiles?: string[];
+} {
   const { final } = result;
   return {
     ok: false,
@@ -434,6 +449,7 @@ export function failedScreenFields(
         : []),
     ].join('\n'),
     ...(!final.ok && final.appError ? { appError: final.appError } : {}),
+    ...(!final.ok && final.lostFiles ? { lostFiles: final.lostFiles } : {}),
   };
 }
 
@@ -448,18 +464,21 @@ export function requireEveryScreen(
     ok: boolean;
     error?: string;
     appError?: AppErrorObservation;
+    lostFiles?: string[];
   }[],
   selected: number,
   log: (line: string) => void,
 ): void {
   const reasons = shots
     .filter((shot) => !shot.ok)
-    .map((shot) =>
-      failedScreenReason(
-        shot.screen.name,
-        shot.error ?? 'screen did not render',
-        shot.appError,
-      ),
+    .map(
+      (shot) =>
+        failedScreenReason(
+          shot.screen.name,
+          shot.error ?? 'screen did not render',
+          shot.appError,
+        ) +
+        (shot.lostFiles ? ` (did not load: ${shot.lostFiles.join(', ')})` : ''),
     );
   for (const reason of reasons) log(reason);
   const ok = shots.length - reasons.length;
