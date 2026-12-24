@@ -833,6 +833,7 @@ export function TaskRoomComposer({
     focusReturnAttempt.current = focusAttempt;
     let focusReturnQueued = false;
     setNotice('');
+    setNotSent(undefined);
     sendInFlight.current = true;
     writing.ended('not-sent');
     setPreparing(true);
@@ -1021,7 +1022,6 @@ export function TaskRoomComposer({
           name: selectedRecipient.name,
         });
         setUnconfirmed(input);
-        setNotSent(undefined);
         const ask = () =>
           untilAnswered({
             send: () => {
@@ -1188,6 +1188,8 @@ export function TaskRoomComposer({
       setPreparing(false);
     }
   };
+  const checkingSaved =
+    !notSent && !!saved?.unconfirmed && lookingUp && !savedUnknown;
   return (
     <div
       className={`task-room-composer${compact ? ' task-room-composer--compact' : ''}`}
@@ -1316,20 +1318,14 @@ export function TaskRoomComposer({
           </Button>
         </div>
       )}
-      {(notSent || (saved?.unconfirmed && lookingUp && !savedUnknown)) && (
+      {(notSent || checkingSaved || notice) && (
         <div className="task-room-send-notice">
           <p role="status">
-            {notSent ? (
-              <AgentRequestNotSent refusal={notSent} />
-            ) : (
-              'Checking whether your request was sent…'
-            )}
+            {notSent && <AgentRequestNotSent refusal={notSent} />}
+            {checkingSaved && 'Checking whether your request was sent…'}
+            {(notSent || checkingSaved) && notice && ' '}
+            {notice}
           </p>
-        </div>
-      )}
-      {notice && (
-        <div className="task-room-send-notice">
-          <p role="status">{notice}</p>
         </div>
       )}
       <RoomComposer
