@@ -399,7 +399,8 @@ fingerprint, Send pauses before uploading files or delegating. **Use updated
 brief** accepts that version without sending. Closing keeps the previous choice.
 **Leave out brief** removes the attachment and resets the choice. The next Send
 still checks the saved version. Without a preview, Send uses the latest saved brief
-by default. This check applies to the initial request composer. Thread replies
+by default. **Include brief** shows once the message asks an agent, picked or
+named by hand; other messages carry no brief. This check applies to the initial request composer. Thread replies
 use their separate attachment choice.
 
 Connection or recipient changes retire an in-flight read. Unknown acknowledgements
@@ -634,11 +635,19 @@ the active tab.
 The room and thread share Enter-to-send behavior with Shift+Enter for newlines
 and IME composition preserved.
 
-After a confirmed or duplicate human-message send, the composer restores typing
-focus only if the original textarea, connection authority and Task incarnation
-remain current and the input has unlocked. Focus deliberately moved to another
-connected control takes precedence. Refused or uncertain sends retain their
-existing draft and retry behavior.
+The room and thread boxes stay open while a message is sent. Text written
+meanwhile waits: Enter puts it in line, and each message goes once the one
+before was taken in, so none overtakes another. Pressing Send keeps the focus in
+the box, so a phone's keyboard stays open. If Station answers that it did not
+take a room message in (a 4xx other than 408), the text returns in front of what was
+written since, with the reason. Only an answer that settles nothing locks the
+box on that exact message until it is retried or discarded; later text returns
+after that. A message still on its way is not called unconfirmed.
+
+After an uncertain message settles, the composer restores typing focus only if
+the original textarea, connection authority and Task incarnation remain current
+and the input has unlocked. Focus deliberately moved to another connected
+control takes precedence.
 
 Only the message scroller follows new messages;
 readers above the newest message can jump back. Hidden presence facts do not
