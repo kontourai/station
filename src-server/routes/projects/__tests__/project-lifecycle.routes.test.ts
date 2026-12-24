@@ -314,6 +314,11 @@ describe('Delete', () => {
   test.each([
     ['holds the safety copy', 'standby' as const, /safety copy .* on Studio/],
     ['is moving its channels', 'moving' as const, /being moved/],
+    [
+      'waits for its copy to get the last messages',
+      'unconfirmed' as const,
+      /haven’t reached the copy on Studio yet/,
+    ],
   ])(
     'Delete is refused while this Station %s, and nothing changes',
     async (_name, blocked, says) => {
@@ -335,6 +340,55 @@ describe('Delete', () => {
       expect(jobs.size).toBe(3);
     },
   );
+
+  test('of two Deletes at once one deletes, and the other says so and undoes nothing', async () => {
+    let second: Response | undefined;
+    const { app, jobs } = await harness({
+      // While the first waits for a chat to stop.
+      duringStop: async () => {
+        second = await app.request('/atlas', { method: 'DELETE' });
+      },
+    });
+    const first = await app.request('/atlas', { method: 'DELETE' });
+    expect(second?.status).toBe(409);
+    expect((await json(second!)).error).toContain('being deleted already');
+    expect(first.status).toBe(200);
+    expect((await json(first)).data).toEqual({ cleaned: true });
+    expect([...jobs.keys()]).toEqual(['elsewhere']);
+    // Nothing keeps a later Delete away.
+    expect((await app.request('/atlas', { method: 'DELETE' })).status).toBe(
+      404,
+    );
+  });
+
+  test('a Project that isn’t there answers so, whatever its channels say', async () => {
+    const { app } = await harness({
+      channels: () => {
+        throw new Error('Not found');
+      },
+    });
+    expect((await app.request('/pier', { method: 'DELETE' })).status).toBe(404);
+  });
+
+  test('a damaged list of deletions leaves the Project off hold and deletes it', async () => {
+    const { app, home } = await harness();
+    const list = join(home, 'config', 'project-deletions.json');
+    await mkdir(dirname(list), { recursive: true });
+    await writeFile(list, '[{"id":');
+    expect((await app.request('/atlas', { method: 'DELETE' })).status).toBe(
+      200,
+    );
+  });
+
+  test('while no note can be written, nothing is held or stopped', async () => {
+    const { app, home, storage, running } = await harness();
+    await mkdir(join(home, 'config', 'project-deletions.json'), {
+      recursive: true,
+    });
+    expect((await app.request('/atlas', { method: 'DELETE' })).ok).toBe(false);
+    expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+    expect(running.size).toBe(3);
+  });
 
   test('channels that cannot be read are neither counted as none nor deleted', async () => {
     const { app, storage } = await harness({

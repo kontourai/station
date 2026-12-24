@@ -126,7 +126,7 @@ export interface ProjectRoomAttachmentPort {
   clearUnder(
     prefix: readonly string[],
     named: readonly (readonly string[])[],
-  ): ReclaimOutcome[];
+  ): ReclaimOutcome;
   /** Releases files no standing message needs (`ProjectRoomAttachments.sweep`). */
   sweep(
     binding: readonly string[],
@@ -217,7 +217,7 @@ export class ProjectRoomService {
     const found = { roomIds, sessionIds: remains.sessionIds };
     if (this.attachments && remains.rooms.length) {
       const released = await this.underFileLock(async () => {
-        const outcomes = this.attachments!.clearUnder(
+        const outcome = this.attachments!.clearUnder(
           [project.stationId, project.localProjectId],
           remains.rooms.flatMap((room) =>
             [...room.people, ...(outside.members ?? [])].map((person) => [
@@ -230,7 +230,7 @@ export class ProjectRoomService {
             ]),
           ),
         );
-        return outcomes.every((outcome) => outcome === 'reclaimed');
+        return outcome === 'reclaimed';
       });
       // Without the messages nobody could find these files again.
       if (!released) return { ...found, complete: false };

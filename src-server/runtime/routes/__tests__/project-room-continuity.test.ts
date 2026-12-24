@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { projectDeletionBlock } from '../../../services/projects/project-room-deletion.js';
 import { pairedRoomHosts } from './fixtures/project-room-continuity.js';
 
 // Each host also ticks by itself every 10 real seconds, while these tests move
@@ -131,6 +132,7 @@ describe('Project room continuity over paired Station HTTP', () => {
         stationId: f.targetStationId,
         here: 'original',
         moving: false,
+        unconfirmed: false,
         takesOver: true,
       },
     ]);
@@ -165,6 +167,25 @@ describe('Project room continuity over paired Station HTTP', () => {
     nothing(restarted);
     await expect(restarted.discover(false)).rejects.toThrow('404');
     expect(await f.target.history()).toEqual([message.text, 'goes on here']);
+  });
+  test('an original whose last messages the copy has not confirmed can’t be deleted', async () => {
+    const f = await fixture();
+    await f.source.mirror.tick();
+    const project = {
+      stationId: f.sourceStationId,
+      localProjectId: f.source.projectId,
+    };
+    const block = () =>
+      projectDeletionBlock(f.source.store.copiesOf(project), false);
+    expect(block()).toBeUndefined();
+    f.interrupt('before-publish');
+    await f.source.append(post('not there yet')).catch(() => {});
+    expect(block()).toBe('unconfirmed');
+    expect(f.source.store.copiesOf(project)[0]?.takesOver).toBe(false);
+    // Why: without its original, the copy would never open.
+    f.interrupt(undefined);
+    await f.source.mirror.tick();
+    expect(block()).toBeUndefined();
   });
   test('refuses changed bytes, revoked pairings and disabled previews', async () => {
     const f = await fixture();

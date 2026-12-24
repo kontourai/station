@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   createProjectRoomAgentRuntime,
@@ -12,7 +12,10 @@ import { openProjectRoomCoordinatorStore } from './project-room-coordinator-stor
 import { projectDeletionBlock, ROOM_TABLES } from './project-room-deletion.js';
 import { ProjectRoomService } from './project-room-service.js';
 import { createProjectRoomRuntime } from './project-room-store.js';
-import { ProjectRoomAttachments } from './task-room-attachments.js';
+import {
+  ProjectRoomAttachments,
+  RoomAttachments,
+} from './task-room-attachments.js';
 
 const makeTempDir = trackTempDirs();
 const scope = (localProjectId: string, stationId = 'station') => ({
@@ -281,7 +284,7 @@ describe('deleting a Project deletes its channels', () => {
   it('keeps the messages while their files cannot be deleted, and finishes later', async () => {
     const { channelId } = await fill(gone, SECRET);
     const release = files.clearUnder.bind(files);
-    files.clearUnder = () => ['blocked'];
+    files.clearUnder = () => 'blocked';
     expect((await deleteProject()).complete).toBe(false);
     expect(
       rooms.store.history(gone, 0, 50, channelId).messages.length,
@@ -289,6 +292,18 @@ describe('deleting a Project deletes its channels', () => {
     files.clearUnder = release;
     expect((await deleteProject()).complete).toBe(true);
     expect(holding(home, SECRET)).toEqual([]);
+  });
+
+  it('reads each file record once, however many people and channels there are', async () => {
+    const { roomId } = rooms.store.ensureRoom(gone, current);
+    for (const person of ['a', 'b', 'c', 'd'])
+      await attach(gone, roomId, person, `${person}.txt`);
+    const scan = vi.spyOn(RoomAttachments.prototype, 'scanReferences');
+    expect((await deleteProject()).complete).toBe(true);
+    // Once to release them. The rest is proving that nothing else needs them.
+    expect(scan).toHaveBeenCalledOnce();
+    scan.mockRestore();
+    expect(holding(join(home, 'project-room-attachments'), '.txt')).toEqual([]);
   });
 
   it('empties a waiting copy, names its original, and deletes after it', () => {
@@ -322,6 +337,7 @@ describe('deleting a Project deletes its channels', () => {
           stationId: 'station',
           here: 'original',
           moving: false,
+          unconfirmed: false,
           takesOver: true,
         },
       ]);
@@ -335,6 +351,7 @@ describe('deleting a Project deletes its channels', () => {
         stationId: 'other-station',
         here: 'copy',
         moving: false,
+        unconfirmed: false,
         takesOver: false,
       },
     ]);

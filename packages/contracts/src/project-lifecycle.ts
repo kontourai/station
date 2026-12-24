@@ -115,9 +115,10 @@ export interface ProjectDeletionChannels {
   }[];
   /**
    * Why Delete is refused now. `standby`: this Station holds the safety copy.
-   * `moving`: the channels are being moved to another Station.
+   * `moving`: the channels are being moved to another Station. `unconfirmed`:
+   * the safety copy hasn't got the last messages yet, so it can't take over.
    */
-  readonly blocked?: 'standby' | 'moving';
+  readonly blocked?: 'standby' | 'moving' | 'unconfirmed';
   /** People besides the operator who can open the Project now. */
   readonly losingAccess: number;
 }
@@ -319,9 +320,14 @@ export function projectDeletionRefusal(
     return 'Station can’t read this Project’s channels now, so it can’t delete them.';
   if (!channels?.blocked) return undefined;
   const station = channels.copies[0]?.station ?? 'another Station';
-  return channels.blocked === 'standby'
-    ? `This is the safety copy for the Project on ${station}. This mirror can’t be turned off yet.`
-    : `The channels are being moved between this Station and ${station}. Delete the Project when that is done.`;
+  switch (channels.blocked) {
+    case 'standby':
+      return `This is the safety copy for the Project on ${station}. This mirror can’t be turned off yet.`;
+    case 'unconfirmed':
+      return `The last messages haven’t reached the copy on ${station} yet. Delete the Project when that Station is online again and has them.`;
+    default:
+      return `The channels are being moved between this Station and ${station}. Delete the Project when that is done.`;
+  }
 }
 
 /** Whether Delete takes more with it than the Project's own settings. */

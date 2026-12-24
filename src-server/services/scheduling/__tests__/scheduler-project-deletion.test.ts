@@ -128,3 +128,21 @@ test('one schedule that cannot be removed does not keep the others', async () =>
   expect(await f.jobs()).toEqual([]);
   f.ledger.close();
 });
+
+test('the history of a schedule somebody deleted before goes with its Project', async () => {
+  const f = setup();
+  f.create('digest', 'id-pier');
+  f.create('elsewhere', 'id-atlas');
+  f.run('digest');
+  f.run('elsewhere');
+  await f.scheduler.removeJob('digest');
+  await f.scheduler.removeJob('elsewhere');
+  // Deleting a schedule keeps its history while its Project is there.
+  expect(f.runs('digest')).toBe(1);
+
+  expect(await f.scheduler.forgetJobs('id-pier', [])).toBe(true);
+
+  expect(f.runs('digest')).toBe(0);
+  expect(f.runs('elsewhere')).toBe(1);
+  f.ledger.close();
+});

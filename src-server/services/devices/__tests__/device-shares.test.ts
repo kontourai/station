@@ -86,6 +86,31 @@ describe('device share store', () => {
     expect(readFileSync(path, 'utf8')).not.toContain('p-gone');
   });
 
+  test('deleting a Project keeps every other share, also those it can’t use', () => {
+    const stationHome = home();
+    const path = join(stationHome, 'devices', 'shares.json');
+    mkdirSync(join(stationHome, 'devices'));
+    const share = { platform: 'later', deviceId: 'x', label: 'Pier phone' };
+    // From a newer version, so this one shares nothing.
+    const stored = {
+      version: 2,
+      projects: { 'p-gone': [share], 'p-stays': [share] },
+    };
+    writeFileSync(path, JSON.stringify(stored));
+    new DeviceShareStore(stationHome).forgetProject('p-gone');
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
+      version: 2,
+      projects: { 'p-stays': [share] },
+    });
+
+    const damaged = '{"version":1,"projects":{"p-gone":[';
+    writeFileSync(path, damaged);
+    expect(() =>
+      new DeviceShareStore(stationHome).forgetProject('p-gone'),
+    ).toThrow();
+    expect(readFileSync(path, 'utf8')).toBe(damaged);
+  });
+
   test('older serial-keyed shares are refused on load (re-shared by the operator)', () => {
     const dir = home();
     mkdirSync(join(dir, 'devices'), { recursive: true });

@@ -353,17 +353,35 @@ export class RoomAttachments {
     /** Released records kept because their bytes could not be deleted. */
     kept: number;
   } {
-    // Nothing to give up: nothing to prove, and no scan (an upload's sweep
-    // usually finds nothing stale).
-    if (!ids.length) return { scanned: false, unknown: [], kept: 0 };
-    const { byRecord, unknown } = this.scanReferences();
-    if (unknown.length) return { scanned: true, unknown, kept: 0 };
     const directory = this.directory(binding);
-    const released = new Set(
+    return this.reclaimRecords(
       ids
         .filter((id) => /^[0-9a-f-]{36}$/.test(id))
         .map((id) => join(directory, `${id}.json`)),
     );
+  }
+  /** As `reclaim`, for every file of all these bindings, with one scan. */
+  reclaimAll(bindings: readonly (readonly string[])[]) {
+    return this.reclaimRecords(
+      bindings.flatMap((binding) => {
+        const directory = this.directory(binding);
+        return existsSync(directory)
+          ? readdirSync(directory)
+              .filter((name) => name.endsWith('.json'))
+              .map((name) => join(directory, name))
+          : [];
+      }),
+    );
+  }
+  private reclaimRecords(
+    records: readonly string[],
+  ): ReturnType<RoomAttachments['reclaim']> {
+    // Nothing to give up: nothing to prove, and no scan (an upload's sweep
+    // usually finds nothing stale).
+    if (!records.length) return { scanned: false, unknown: [], kept: 0 };
+    const { byRecord, unknown } = this.scanReferences();
+    if (unknown.length) return { scanned: true, unknown, kept: 0 };
+    const released = new Set(records);
     const candidates = new Set<string>();
     const named = new Set<string>();
     for (const [path, refs] of byRecord)
@@ -601,18 +619,11 @@ export class ProjectRoomAttachments {
   clearUnder(
     prefix: readonly string[],
     named: readonly (readonly string[])[],
-  ): ReclaimOutcome[] {
+  ): ReclaimOutcome {
     this.held();
-    return [...named, ...this.files.bindingsUnder(prefix)].map((binding) =>
-      this.clear(binding),
+    return this.settle(
+      this.files.reclaimAll([...named, ...this.files.bindingsUnder(prefix)]),
     );
-  }
-  private clear(binding: readonly string[]): ReclaimOutcome {
-    const all = this.files.stale(binding, Number.POSITIVE_INFINITY, () => ({
-      standing: new Set(),
-      linked: new Set(),
-    }));
-    return this.settle(this.files.reclaim(binding, all));
   }
   /** Releases the files no standing message needs (see `RoomAttachments.stale`). */
   sweep(

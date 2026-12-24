@@ -185,8 +185,7 @@ export function composeProjectDeletion(deps: {
       },
       {
         name: 'schedules',
-        run: ({ id, jobIds }) =>
-          jobIds &&
+        run: ({ id, jobIds = [] }) =>
           ready(deps.scheduler(), 'The scheduler').forgetJobs(id, jobIds),
       },
       ...projectStoreSteps(deps),

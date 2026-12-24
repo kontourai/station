@@ -104,6 +104,11 @@ export interface ProjectRoomCopy {
   here: 'original' | 'copy' | 'moved-here' | 'moved-away';
   /** The original is being handed over right now. */
   moving: boolean;
+  /**
+   * The last messages went to the copy, and it hasn't confirmed them. Until
+   * then it can't take over: it would never open.
+   */
+  unconfirmed: boolean;
   /** The other Station takes over by itself once the original is gone. */
   takesOver: boolean;
 }
@@ -130,6 +135,8 @@ export function projectRoomCopies(
       phase = undefined;
     }
   const moving = phase === 'moving' || phase === 'promoting';
+  const waiting =
+    phase === 'arming' || phase === 'granted' || phase === 'settling';
   const copies = db
     .prepare('SELECT scope_key, role, transfer FROM project_room_replicas')
     .all()
@@ -156,12 +163,18 @@ export function projectRoomCopies(
                 ? 'moved-here'
                 : 'copy',
         moving,
-        takesOver: row.role === 'protected',
+        unconfirmed: row.role === 'protected' && waiting,
+        takesOver: row.role === 'protected' && !waiting,
       };
     });
   // The original of a manual copy has only its journal.
   if (!copies.length && phase !== undefined)
-    copies.push({ here: 'original', moving, takesOver: false });
+    copies.push({
+      here: 'original',
+      moving,
+      unconfirmed: waiting,
+      takesOver: false,
+    });
   return copies;
 }
 
@@ -169,7 +182,9 @@ export function projectRoomCopies(
  * Why the Project can't be deleted now:
  * - `standby`: this Station holds the safety copy, and its original can never
  *   write again without it;
- * - `moving`: a move ends first, so that one usable set of channels remains.
+ * - `moving`: a move ends first, so that one usable set of channels remains;
+ * - `unconfirmed`: the copy confirms the last messages first, for the same
+ *   reason.
  *
  * An original whose copy takes over (`takesOver`) may go: its channels go on
  * at the other Station, which the person is told, and never come back here.
@@ -178,8 +193,9 @@ export function projectRoomCopies(
 export function projectDeletionBlock(
   copies: readonly ProjectRoomCopy[],
   manual: boolean,
-): 'moving' | 'standby' | undefined {
+): 'moving' | 'standby' | 'unconfirmed' | undefined {
   if (copies.some((copy) => copy.moving)) return 'moving';
+  if (copies.some((copy) => copy.unconfirmed)) return 'unconfirmed';
   if (!manual && copies.some((copy) => copy.here === 'copy')) return 'standby';
   return undefined;
 }

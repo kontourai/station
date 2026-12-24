@@ -2701,6 +2701,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
   }
 
   /** `false` while a run of a removed job is going: try again later. */
+  removedJobs(projectId: string): string[] {
+    return this.ledger.removedJobs(projectId);
+  }
+
   forgetJob(jobId: string): boolean {
     return this.ledger.forget(jobId);
   }

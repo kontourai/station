@@ -740,6 +740,8 @@ export interface SchedulerLedger {
    * it is going: try again later.
    */
   forget(jobId: string): boolean;
+  /** Jobs of this Project that were removed and still have a history. */
+  removedJobs(projectId: string): string[];
   list(): SchedulerReadOutcome<StoredSchedulerJob[]>;
   readProposalReceipt(
     proposalId: string,
@@ -1656,6 +1658,13 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           .prepare('DELETE FROM scheduler_jobs WHERE name = ?')
           .run(name) as { changes?: number };
         if (changed.changes === 1) {
+          // Its history stays, and goes with its Project.
+          if (job.projectId)
+            this.db
+              .prepare(
+                'INSERT OR REPLACE INTO scheduler_removed_jobs(job_id, project_id) VALUES (?, ?)',
+              )
+              .run(current.job_id, job.projectId);
           this.db
             .prepare('DELETE FROM scheduler_dedicated_intents WHERE job_id = ?')
             .run(current.job_id);
@@ -1671,6 +1680,13 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     } catch (error) {
       return unavailableFrom(error);
     }
+  }
+
+  removedJobs(projectId: string): string[] {
+    const rows = this.db
+      .prepare('SELECT job_id FROM scheduler_removed_jobs WHERE project_id = ?')
+      .all(projectId) as { job_id: string }[];
+    return rows.map((row) => row.job_id);
   }
 
   forget(jobId: string): boolean {
@@ -1689,7 +1705,11 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         this.db
           .prepare('DELETE FROM scheduler_run_conversations WHERE run_id = ?')
           .run(id.replace(/-\d+$/, ''));
-      for (const table of ['scheduler_logs', 'scheduler_fatigue_announcements'])
+      for (const table of [
+        'scheduler_logs',
+        'scheduler_fatigue_announcements',
+        'scheduler_removed_jobs',
+      ])
         this.db.prepare(`DELETE FROM ${table} WHERE job_id = ?`).run(jobId);
       // Only the name goes. The row outlives the job, so that a late approval
       // can't create a deleted job again.
@@ -5431,6 +5451,11 @@ const SCHEDULER_LEDGER_SCHEMA = `
     job_id TEXT PRIMARY KEY,
     target_identity TEXT NOT NULL,
     conversation_id TEXT NOT NULL
+  );
+  -- The Project of a job that was removed, while its history is kept.
+  CREATE TABLE IF NOT EXISTS scheduler_removed_jobs (
+    job_id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL
   );
   -- A client request key bound to what it started: a create to its job and
   -- the digest of what was asked, a manual run to its run. Kept with the job
