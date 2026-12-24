@@ -2,6 +2,7 @@
 
 import type { WorkspacePaneInstanceId } from '@kontourai/station-contracts/workspace-pane';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -85,6 +86,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   localStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -171,20 +173,75 @@ test('explicit Safe mode prompts for sign-in when there is no request scope', as
   expect(mocks.fetchRecovery).not.toHaveBeenCalled();
 });
 
-test('a failed initial recovery read offers a retry before opening the App', async () => {
-  mocks.fetchRecovery.mockResolvedValueOnce(
-    new Response(null, { status: 503 }),
+const UNANSWERED = "This Station can't open yet. It keeps trying.";
+const failure = () => new Response(null, { status: 503 });
+const pass = (milliseconds: number) =>
+  act(() => vi.advanceTimersByTimeAsync(milliseconds));
+
+test.each([
+  ['at launch', true],
+  ['after switching Stations', false],
+])(
+  'a short failure %s opens the App by itself and is never mentioned',
+  async (_when, launchSplash) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mocks.launchSplash = launchSplash;
+    mocks.fetchRecovery
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(failure());
+
+    renderShell();
+    for (let step = 0; step < 14; step += 1) {
+      await pass(100);
+      expect(screen.queryByText(UNANSWERED)).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Draft' })).toBeNull();
+      expect(admission.shellAdmitsPluginBundles()).toBe(false);
+    }
+    await pass(500);
+
+    await screen.findByRole('textbox', { name: 'Draft' });
+    expect(admission.shellAdmitsPluginBundles()).toBe(true);
+    expect(mocks.fetchRecovery).toHaveBeenCalledTimes(3);
+  },
+);
+
+test('a Station that goes on failing is named, and opens by itself once it answers', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let answers = false;
+  mocks.fetchRecovery.mockImplementation(() =>
+    answers ? recoveryResponse(false) : failure(),
   );
 
   renderShell();
+  await pass(9_000);
 
-  expect(
-    await screen.findByText('Unable to check Station recovery'),
-  ).toBeTruthy();
+  expect(await screen.findByText(UNANSWERED)).toBeTruthy();
   expect(screen.queryByRole('textbox', { name: 'Draft' })).toBeNull();
   expect(admission.shellAdmitsPluginBundles()).toBe(false);
   expect(screen.getByRole('button', { name: 'Manage stations' })).toBeTruthy();
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  const asked = mocks.fetchRecovery.mock.calls.length;
+  await pass(60_000);
+  expect(screen.getByText(UNANSWERED)).toBeTruthy();
+  expect(mocks.fetchRecovery.mock.calls.length - asked).toBeGreaterThan(5);
+  expect(mocks.fetchRecovery.mock.calls.length - asked).toBeLessThan(10);
+
+  answers = true;
+  await pass(8_500);
+  await screen.findByRole('textbox', { name: 'Draft' });
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
+});
+
+test('Retry asks at once instead of after the pause', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  mocks.fetchRecovery.mockImplementation(failure);
+  renderShell();
+  await pass(9_000);
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+
+  mocks.fetchRecovery.mockImplementation(() => recoveryResponse(false));
+  fireEvent.click(retry);
+  await pass(200);
+
   await screen.findByRole('textbox', { name: 'Draft' });
   expect(admission.shellAdmitsPluginBundles()).toBe(true);
 });
@@ -192,6 +249,7 @@ test('a failed initial recovery read offers a retry before opening the App', asy
 test.each(['pending', 'failed'])(
   'can return to the previous Station while the selected Station’s recovery check is %s',
   async (state) => {
+    if (state === 'failed') vi.useFakeTimers({ shouldAdvanceTime: true });
     const store = createConnections();
     const previous = store.add('Office', 'http://office.example.test');
     const { recordStationUse } = await import('../../lib/recentStations');
@@ -201,7 +259,9 @@ test.each(['pending', 'failed'])(
       finishRecovery = resolve;
     });
     mocks.fetchRecovery.mockImplementation((url: string) =>
-      url.startsWith(previous.url) ? recoveryResponse(false) : pending,
+      url.startsWith(previous.url)
+        ? recoveryResponse(false)
+        : pending.then((response) => response.clone()),
     );
 
     try {
@@ -214,7 +274,8 @@ test.each(['pending', 'failed'])(
       );
       if (state === 'failed') {
         finishRecovery(new Response(null, { status: 503 }));
-        await screen.findByText('Unable to check Station recovery');
+        await pass(9_000);
+        await screen.findByText(UNANSWERED);
       }
       expect(screen.queryByRole('textbox', { name: 'Draft' })).toBeNull();
       expect(admission.shellAdmitsPluginBundles()).toBe(false);
@@ -242,7 +303,6 @@ test('at launch, the recovery check stays under the splash, then the App opens',
   await waitFor(() => expect(mocks.fetchRecovery).toHaveBeenCalledTimes(1));
 
   expect(mocks.splashHolds).toEqual(['Opening Studio…']);
-  expect(screen.queryByText('Checking Station recovery…')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Manage stations' })).toBeNull();
 
   finishRecovery(recoveryResponse(false));
@@ -283,25 +343,28 @@ test('the first scoped recovery read preserves the mounted App and its draft', a
   expect(screen.getByDisplayValue('Still editing')).toBe(draft);
 });
 
-test('a late recovery failure offers Retry without replacing the mounted App', async () => {
+test('a late failure keeps the mounted App, says what is missing and recovers by itself', async () => {
   mocks.authorityKey = undefined;
   const rerender = renderShell();
   const draft = await screen.findByRole('textbox', { name: 'Draft' });
   fireEvent.change(draft, { target: { value: 'Still editing' } });
 
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   mocks.authorityKey = 'resolved';
-  mocks.fetchRecovery.mockResolvedValueOnce(
-    new Response(null, { status: 503 }),
-  );
+  mocks.fetchRecovery.mockImplementation(failure);
   rerender();
+  await pass(2_000);
+  expect(screen.queryByRole('button', { name: 'Try now' })).toBeNull();
+  await pass(7_000);
 
-  const retry = await screen.findByRole('button', { name: 'Retry' });
+  await screen.findByRole('button', { name: 'Try now' });
   expect(screen.getByDisplayValue('Still editing')).toBe(draft);
   expect(admission.shellAdmitsPluginBundles()).toBe(false);
 
-  fireEvent.click(retry);
+  mocks.fetchRecovery.mockImplementation(() => recoveryResponse(false));
+  await pass(8_500);
   await screen.findByText('Plugin discovery');
-  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Try now' })).toBeNull();
   expect(screen.getByDisplayValue('Still editing')).toBe(draft);
 });
 
