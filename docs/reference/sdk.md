@@ -1731,6 +1731,11 @@ metadata that produces `OrchestrationSessionSummary.delegation` in
 unrecognized origin evidence leaves the member absent; clients must not infer
 it from a local tab's source label or a reported device surface.
 
+`inputOrigin.askingChat` names the chat that asked for a delegated one: its
+`conversationId`, and its current `title` when it has one. Station sets it only
+from a start it derived or attested itself, and only when the reader can open
+that chat.
+
 Schedule and voice attribution are not currently projected onto conversation
 summaries. Scheduled occurrences are projected as independent run IDs by
 `src-server/services/orchestration/run-projection.ts` and read through
