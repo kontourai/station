@@ -892,6 +892,7 @@ const COMPOSITION_EDGES = Object.freeze([
     'src-server/security/**',
     'src-server/runtime/bootstrap/account-bound-device-gate.ts',
     'src-server/runtime/bootstrap/agent-audience-gate.ts',
+    'src-server/runtime/bootstrap/station-connection-gate.ts',
   ].map((pattern) =>
     Object.freeze({
       pattern,
@@ -1038,6 +1039,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/providers/__tests__/provider-honesty.test.ts',
   'src-server/providers/__tests__/turn-started-attachment-projection.test.ts',
   'src-server/routes/__tests__/sse-response-tripwire.test.ts',
+  // Walks src-server for code that signs in to another Station, and holds what
+  // it calls to the list the receiving Station keeps.
+  'src-server/security/__tests__/station-connection-calls.test.ts',
   // Walks src-server/routes/plugins for grant- or content-mutating route
   // registrations that must reach a command-effect withdrawal (#1419), the
   // same tree reserved-plugin-identities.test.ts walks.

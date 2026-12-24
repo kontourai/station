@@ -69,6 +69,7 @@ import {
   PAIRING_SCOPE_PRESETS,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
   pairingScopePresetString,
+  STATION_CONNECTION_REFUSED_CODE,
 } from '@kontourai/station-contracts/environment-security';
 import { INPUT_REQUEST_SCHEMA } from '@kontourai/station-contracts/input-request';
 import type { LocalAccountView } from '@kontourai/station-contracts/local-accounts';
@@ -82,6 +83,7 @@ import type {
 } from '@kontourai/station-contracts/project-membership';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import {
   ApplicationSessionClient,
@@ -90,6 +92,7 @@ import {
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { readJson } from '../../../__test-utils__/read-json.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
@@ -104,6 +107,7 @@ import {
 } from '../../../knowledge-store/neo4j-connection.js';
 import { NEO4J_SYNC_QUERIES } from '../../../knowledge-store/neo4j-graph-sync.js';
 import { getCachedUser } from '../../../routes/system/auth.js';
+import { SecurityAuditLog } from '../../../security/security-audit-log.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
@@ -154,6 +158,26 @@ import {
 import { mintStationControlMcpToken } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
 import { routeTaskGraphStub } from './helpers/route-task-graph.js';
+
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
 
 // Deliberately NOT mocked (unlike the room-principal composition test): this
 // suite's entire point is exercising the REAL credential pipeline
@@ -415,6 +439,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
      */
     orchestrationExtras: {
       extraOwners?: ReadonlyArray<readonly [string, string]>;
+      /** Saved model providers behind `/api/connections/models`. */
+      providers?: ConnectionConfig[];
       /** Receives every runtime log call, so a masked 500 stays visible. */
       onLog?: (entry: string) => void;
       /** The monitoring event directory `/api/insights` reads. */
@@ -687,6 +713,16 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         : { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
       agentService: { listAgents: () => [] },
+      ...(orchestrationExtras.providers
+        ? {
+            connectionService: deepStub({
+              listModelConnectionInventory: async () => ({
+                connections: orchestrationExtras.providers,
+                failures: [],
+              }),
+            }),
+          }
+        : {}),
       agentMetadataMap: new Map(),
       agentFixedTokens: new Map(),
       agentTools: new Map(),
@@ -4587,6 +4623,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     });
 
     function pairDelegationPeer(pairing: DevicePairingService) {
+      stationGate.open = true;
       const offer = pairing.createOffer({
         endpoint: 'https://station.example.test',
         scope: pairingScopePresetString('delegation'),
@@ -4612,6 +4649,125 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         requestId: request.requestId,
       });
     }
+
+    // The gate as Station itself mounts it. Everywhere else in this file it is
+    // open, so that the routes show what they refuse by themselves.
+    test('another Station is stopped before Station’s real routes, and the owner can look it up', async () => {
+      const record = vi.spyOn(SecurityAuditLog.prototype, 'recordBestEffort');
+      const { app, pairing } = await principalSetup({
+        providers: [
+          {
+            id: 'proxy',
+            kind: 'model',
+            type: 'openai-compat',
+            name: 'Proxy',
+            enabled: true,
+            status: 'ready',
+            capabilities: ['llm'],
+            prerequisites: [],
+            config: {
+              baseUrl: 'https://proxy.example.test/v1',
+              defaultModel: 'glm-5.3',
+            },
+          },
+        ],
+      });
+      const peer = pairDelegationPeer(pairing);
+      stationGate.open = false;
+      const ask = (path: string, credential: string, body?: unknown) =>
+        app.request(
+          path,
+          {
+            headers: {
+              Authorization: `Bearer ${credential}`,
+              'Content-Type': 'application/json',
+            },
+            ...(body
+              ? { method: 'POST', body: JSON.stringify(body) }
+              : { method: 'GET' }),
+          },
+          REMOTE_TAILNET_ENV,
+        );
+      for (const path of [
+        '/api/attention',
+        '/events',
+        '/api/orchestration/events?threadId=operator-owned&includeGeneral=1',
+      ]) {
+        const answer = await ask(path, peer.credential);
+        expect([answer.status, await answer.json()], path).toEqual([
+          403,
+          expect.objectContaining({ code: STATION_CONNECTION_REFUSED_CODE }),
+        ]);
+      }
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'station-connection-refused',
+          actor: `station-connection:${peer.device.id}`,
+          subject: 'GET api/attention',
+        }),
+      );
+      // What the routes further in refuse a Station is there to read as well.
+      for (const [path, body, subject] of [
+        [
+          '/api/orchestration/delegations',
+          {
+            prompt: 'x',
+            clientTurnId: 'k',
+            target: {
+              environment: { kind: 'saved', id: 'third' },
+              agent: 'planner',
+            },
+          },
+          'POST api/orchestration/delegations (for a third Station)',
+        ],
+        [
+          '/api/orchestration/commands',
+          {
+            type: 'setApprovalMode',
+            threadId: 'operator-owned',
+            approvalMode: 'auto',
+            basedOnSequence: null,
+          },
+          'POST api/orchestration/commands (command setApprovalMode)',
+        ],
+      ] as const) {
+        const answer = await ask(path, peer.credential, body);
+        expect(answer.status, await answer.clone().text()).toBe(403);
+        expect(record).toHaveBeenCalledWith(
+          expect.objectContaining({
+            action: 'station-connection-refused',
+            subject,
+          }),
+        );
+      }
+      // It gets the models of a provider, and the owner also where it is.
+      const configOf = async (credential: string) =>
+        (await readJson(await ask('/api/connections/models', credential)))
+          .data[0].config;
+      expect(await configOf(peer.credential)).toEqual({
+        defaultModel: 'glm-5.3',
+      });
+      expect(await configOf(OPERATOR_SECRET)).toEqual({
+        baseUrl: 'https://proxy.example.test/v1',
+        defaultModel: 'glm-5.3',
+      });
+      // No route answers before the gate: until then there is only middleware.
+      const gate = app.routes.findIndex(
+        ({ handler }) => handler.name === 'stationGate',
+      );
+      expect(gate).toBeGreaterThan(0);
+      expect(
+        app.routes
+          .slice(0, gate)
+          .filter(({ method, path }) => method !== 'ALL' || !path.endsWith('*'))
+          .map(({ method, path }) => `${method} ${path}`),
+      ).toEqual([]);
+      // The routes are there, and what a Station needs is open.
+      expect((await ask('/api/attention', OPERATOR_SECRET)).status).toBe(200);
+      expect((await ask('/api/auth/authority', peer.credential)).status).toBe(
+        200,
+      );
+    });
 
     // M1: the spatial board resolves pinned sessions as the requesting
     // principal, never as a fixed operator authority.
