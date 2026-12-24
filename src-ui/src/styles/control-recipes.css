@@ -80,6 +80,7 @@
     var(--touch-target-min, 0px),
     var(--st-control-h)
   );
+  padding-block: 0;
 }
 
 /* Forced colors repaint the chevron's border and this outline in system
