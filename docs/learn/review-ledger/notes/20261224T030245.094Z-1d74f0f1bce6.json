@@ -1,0 +1,33 @@
+{
+  "revision": "68d5a4a8164ef286412fb1ff0556c8ad9e72294f",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Text search, not a full read: searched this page for desktopNearbyDiscovery, Desktop nearby, conversationRetention, Archive older conversations, STATION_SAFETY_KEYS and operator-only. No passage says who may change these two settings, so making them operator-only leaves it accurate (other operator-only hits concern unrelated features).","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Text search, not a full read: searched this page for desktopNearbyDiscovery, Desktop nearby, conversationRetention, Archive older conversations, STATION_SAFETY_KEYS and operator-only. No passage says who may change these two settings, so making them operator-only leaves it accurate (other operator-only hits concern unrelated features).","inputs":["docs/decisions/telemetry-tiers.md","src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Text search, not a full read: searched this page for desktopNearbyDiscovery, Desktop nearby, conversationRetention, Archive older conversations, STATION_SAFETY_KEYS and operator-only. No passage says who may change these two settings, so making them operator-only leaves it accurate (other operator-only hits concern unrelated features).","inputs":["docs/design/ai-sdk-engine-consolidation.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Text search, not a full read: searched this page for desktopNearbyDiscovery, Desktop nearby, conversationRetention, Archive older conversations, STATION_SAFETY_KEYS and operator-only. No passage says who may change these two settings, so making them operator-only leaves it accurate (other operator-only hits concern unrelated features).","inputs":["docs/design/offline-outbound-queue.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Text search, not a full read: searched this page for desktopNearbyDiscovery, Desktop nearby, conversationRetention, Archive older conversations, STATION_SAFETY_KEYS and operator-only. No passage says who may change these two settings, so making them operator-only leaves it accurate (other operator-only hits concern unrelated features).","inputs":["docs/design/settings-architecture.md","docs/reference/config.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Text search, not a full read: searched this page for desktopNearbyDiscovery, Desktop nearby, conversationRetention, Archive older conversations, STATION_SAFETY_KEYS and operator-only. No passage says who may change these two settings, so making them operator-only leaves it accurate (other operator-only hits concern unrelated features).","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Text search, not a full read: searched this page for desktopNearbyDiscovery, Desktop nearby, conversationRetention, Archive older conversations, STATION_SAFETY_KEYS and operator-only. No passage says who may change these two settings, so making them operator-only leaves it accurate (other operator-only hits concern unrelated features).","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Text search, not a full read: searched this page for desktopNearbyDiscovery, Desktop nearby, conversationRetention, Archive older conversations, STATION_SAFETY_KEYS and operator-only. No passage says who may change these two settings, so making them operator-only leaves it accurate (other operator-only hits concern unrelated features).","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Text search, not a full read: searched this page for desktopNearbyDiscovery, Desktop nearby, conversationRetention, Archive older conversations, STATION_SAFETY_KEYS and operator-only. No passage says who may change these two settings, so making them operator-only leaves it accurate (other operator-only hits concern unrelated features).","inputs":["docs/guides/machine-relationships.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Text search, not a full read: searched this page for desktopNearbyDiscovery, Desktop nearby, conversationRetention, Archive older conversations, STATION_SAFETY_KEYS and operator-only. No passage says who may change these two settings, so making them operator-only leaves it accurate (other operator-only hits concern unrelated features).","inputs":["docs/reference/api.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the desktopNearbyDiscovery row and the Conversation database retention section: both now say only the Station operator in person can change them (PUT /config/app answers others 403). Checked against STATION_SAFETY_KEYS in src-server/routes/system/config.ts and the new route test.","inputs":["docs/reference/config.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Text search, not a full read: searched this page for desktopNearbyDiscovery, Desktop nearby, conversationRetention, Archive older conversations, STATION_SAFETY_KEYS and operator-only. No passage says who may change these two settings, so making them operator-only leaves it accurate (other operator-only hits concern unrelated features).","inputs":["docs/reference/usage-telemetry.md","src-server/routes/system/__tests__/config.routes.test.ts","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Text search for the listed terms: the hit (lines 80 to 90) says what desktopNearbyDiscovery gates and how it reads; it never said who may change it, so making it operator-only only strengthens what it describes. The other operator-only hits concern receipts and buckets.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Read Nearby Stations (Desktop Nearby discovery) and Archive settled conversations: each now says only the Station operator in person can change it. Checked against STATION_SAFETY_KEYS and the route test.","inputs":["docs/user/settings.md"]}
+  ]
+}
