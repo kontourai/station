@@ -1851,6 +1851,8 @@ an empty event list. An unavailable or refused log read remains an error in
 the evidence; it does not establish that no crash events occurred. The focused
 collector cases execute the generated PowerShell with a substituted event
 provider, rather than reading the machine's Application log.
+A second real process also keeps replacing the Station identity record while
+Station reads it, because Windows can refuse either side of that.
 The adapter suite also runs in the floor: its owned children cover
 concurrent native exits/resizes, paused silent-reader retirement, and vendor
 cancellation. Issue #4626 records the captured access violation, handle-table

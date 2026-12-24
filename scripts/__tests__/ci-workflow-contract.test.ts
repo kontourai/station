@@ -3449,6 +3449,11 @@ describe('CI verification workflow contracts', () => {
       'scripts/__tests__/room-copy-platforms.test.ts',
     ])
       expect(windowsPortable.split(/\s+/)).toContain(suite);
+    // The only Windows run in which another process replaces the identity
+    // record while Station reads it.
+    expect(windowsPortable.split(/\s+/)).toContain(
+      'src-server/services/ssh/__tests__/environment-record-replaced.process.test.ts',
+    );
     // The only real-ConPTY run of the terminal session, socket and
     // retention suites (#3994).
     for (const suite of [
