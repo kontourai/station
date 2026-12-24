@@ -325,7 +325,10 @@ test('the Project instructions, memory and usage render at 390 and 1440 in both 
               .getByRole('button', { name: /Edit note:/ })
               .boundingBox())!;
             expect(edit.x).toBeGreaterThan(label.x + label.width);
-            expect(edit.width).toBeGreaterThanOrEqual(44);
+            // Big enough for a finger on a phone; the row's height elsewhere.
+            const least = width === 390 ? 44 : 32;
+            expect(edit.width).toBeGreaterThanOrEqual(least);
+            expect(edit.height).toBeGreaterThanOrEqual(least);
             expect(edit.y).toBeLessThan(label.y + label.height);
             const filter = page.getByRole('searchbox', {
               name: 'Filter notes by title or author',
