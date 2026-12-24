@@ -6373,6 +6373,14 @@ export function configureRuntimeRoutes(
       agentDeviceAutomation = new DeviceAutomation({
         artifacts,
         agentActionsEnabled: browserExperienceEnabled,
+        chatState: (agentSessionId) =>
+          context.orchestrationService
+            .listActiveTurnThreadIds()
+            .includes(agentSessionId)
+            ? 'replying'
+            : context.orchestrationService.hasSessionStartRecord(agentSessionId)
+              ? 'idle'
+              : 'gone',
         projectRoot: (projectId) => {
           const project = context.projectService
             .listProjects()
