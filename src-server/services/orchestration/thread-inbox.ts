@@ -992,6 +992,18 @@ export function createSqliteThreadInboxStore(
 export type ThreadInboxStore = ReturnType<typeof createSqliteThreadInboxStore>;
 
 /**
+ * The files these entries name, by the hash of their content. Read from the
+ * text, so an entry Station can no longer decode still holds on to its files.
+ */
+export function threadInboxFiles(
+  entries: readonly InboxEntryRecord[],
+): string[] {
+  return entries.flatMap(
+    ({ payload }) => payload.match(/sha256-[0-9a-f]{64}/g) ?? [],
+  );
+}
+
+/**
  * Whether a stored inbox record proves its turn was never sent: refused, or
  * cancelled while still queued. Monument retains placement and outcome on
  * cancellation, so only queued entries have no placement; dismissing an

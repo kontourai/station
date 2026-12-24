@@ -344,6 +344,43 @@ describe('conversation database retention', () => {
     }
   });
 
+  test('files no chat uses are removed with archiving off too, and a failure there does not stop it', async () => {
+    const { path, store, db } = fixture();
+    const logger = createLogger({ name: 'unused-files-test' });
+    const removed = vi
+      .spyOn(store, 'removeUnusedAttachments')
+      .mockImplementationOnce(() => {
+        throw new Error('unreadable');
+      });
+    const warned = vi.spyOn(logger, 'warn');
+    let enabled = false;
+    seed(store, 'settled');
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(future());
+    const stop = startConversationRetention({
+      store,
+      path,
+      enabled: () => enabled,
+      runtimeBlocker: () => () => false,
+      idle: () => false,
+      logger,
+    });
+    try {
+      vi.advanceTimersByTime(60_000);
+      expect(removed).toHaveBeenCalledWith(Date.now());
+      expect(warned).toHaveBeenCalledOnce();
+      enabled = true;
+      vi.advanceTimersByTime(60_000);
+      expect(removed).toHaveBeenCalledTimes(2);
+      expect(hotCount(db, 'settled')).toBe(0);
+    } finally {
+      stop();
+      vi.useRealTimers();
+      db.close();
+      store.close();
+    }
+  });
+
   test('turning the preview off stops new moves and keeps archived conversations readable; turning it on again resumes', async () => {
     const { path, store, db } = fixture();
     const home = tempDir('station-retention-off-');

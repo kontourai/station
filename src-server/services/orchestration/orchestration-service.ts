@@ -20654,7 +20654,7 @@ export class OrchestrationService {
    * #3561: the append half of {@link publishCanonicalEvent}, in store-before-
    * show order. Before the append runs only what is a pure precondition or
    * has an undo: the live projection (server-only blob writes, unreferenced
-   * if the append fails and bounded by retention), the pure read-model
+   * if the append fails and removed after a week), the pure read-model
    * derivation, declared-output admissions (rolled back on failure) and the
    * provider turn boundary's preparation. The session row and a provider
    * turn's boundary row are co-commit participants of the append. In-memory

@@ -54,7 +54,7 @@ Regenerate with `npm run docs:metrics:generate`; verify exact output with `npm r
 | "station.bedrock.operations" | createCounter | "bedrockOps (exported declaration)" | "Bedrock model catalog events" | not declared |
 | "station.boot.payload\_section\_errors" | createCounter | "bootPayloadSectionErrors (exported declaration)" | "Boot payload section failures by section" | not declared |
 | "station.boot.payload\_served" | createCounter | "bootPayloadServed (exported declaration)" | "Boot payload envelopes served" | not declared |
-| "station.chat.attachment\_blob\_bytes\_reclaimed" | createCounter | "attachmentBlobBytesReclaimed (exported declaration)" | "Attachment blob bytes removed by retention" | "By" |
+| "station.chat.attachment\_blob\_bytes\_reclaimed" | createCounter | "attachmentBlobBytesReclaimed (exported declaration)" | "Attachment blob bytes removed" | "By" |
 | "station.chat.attachment\_blob\_bytes\_stored" | createCounter | "attachmentBlobBytesStored (exported declaration)" | "Attachment bytes newly written to the blob store, excluding content-addressed deduplication hits" | "By" |
 | "station.chat.attachment\_blob\_operations" | createCounter | "attachmentBlobOperations (exported declaration)" | "Attachment blob store calls by operation (write/read/reclaim) and outcome" | not declared |
 | "station.chat.attachment\_blob\_requests" | createCounter | "attachmentBlobRequests (exported declaration)" | "GET /api/attachments requests by outcome (served/not\_modified/not\_found/rejected)" | not declared |

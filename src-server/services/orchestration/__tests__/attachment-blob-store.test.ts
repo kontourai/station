@@ -6,12 +6,13 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  truncateSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   AttachmentBlobStore,
   isAttachmentBlobRef,
@@ -41,9 +42,12 @@ describe('AttachmentBlobStore', () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'attachment-blobs-'));
     root = join(dir, 'attachments');
+    vi.stubEnv('STATION_ATTACHMENT_RETENTION_DAYS', undefined);
+    vi.stubEnv('STATION_ATTACHMENT_MAX_BYTES', undefined);
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -99,6 +103,88 @@ describe('AttachmentBlobStore', () => {
     rmSync(blobFiles(root)[0]);
 
     expect(store.read(ref)).toBeUndefined();
+  });
+
+  /** `days` since the blob was last stored or read. */
+  const lastUsed = (ref: string, days: number, now: number) => {
+    const digest = ref.slice('sha256-'.length);
+    const when = new Date(now - days * DAY_MS);
+    utimesSync(join(root, digest.slice(0, 2), digest), when, when);
+  };
+  /** Takes no room on disk, but counts with its full size. */
+  const bigBlob = (bytes: number) => {
+    const digest = 'ab'.repeat(32);
+    mkdirSync(join(root, 'ab'), { recursive: true });
+    writeFileSync(join(root, 'ab', digest), '');
+    truncateSync(join(root, 'ab', digest), bytes);
+    return `sha256-${digest}`;
+  };
+
+  test.each([
+    ['unset', undefined],
+    ['not a number', 'ninety'],
+    ['zero', '0'],
+  ])('without a limit (%s) nothing is removed by age or size', (_, limit) => {
+    vi.stubEnv('STATION_ATTACHMENT_RETENTION_DAYS', limit);
+    vi.stubEnv('STATION_ATTACHMENT_MAX_BYTES', limit);
+    const now = Date.parse('2026-12-24T00:00:00.000Z');
+    const store = new AttachmentBlobStore({ rootDir: root, now: () => now });
+    const old = store.write(base64Of('a picture nobody opened since June'))!;
+    lastUsed(old, 200, now);
+    lastUsed(bigBlob(600 * 1024 * 1024), 200, now);
+
+    // The next day's first write is where a limit would be applied.
+    const later = new AttachmentBlobStore({
+      rootDir: root,
+      now: () => now + DAY_MS,
+    });
+    later.write(base64Of('a new picture'));
+    later.applyRetention({ force: true });
+
+    expect(blobFiles(root)).toHaveLength(3);
+    expect(later.read(old)).toBe(
+      base64Of('a picture nobody opened since June'),
+    );
+  });
+
+  test('a limit the operator set still applies, each on its own', () => {
+    const now = Date.parse('2026-12-24T00:00:00.000Z');
+    vi.stubEnv('STATION_ATTACHMENT_RETENTION_DAYS', '30');
+    const byAge = new AttachmentBlobStore({ rootDir: root, now: () => now });
+    const old = byAge.write(base64Of('old'))!;
+    lastUsed(old, 31, now);
+    const big = bigBlob(600 * 1024 * 1024);
+    byAge.applyRetention({ force: true });
+    expect(byAge.read(old)).toBeUndefined();
+    expect(blobFiles(root)).toHaveLength(1);
+
+    vi.stubEnv('STATION_ATTACHMENT_RETENTION_DAYS', undefined);
+    vi.stubEnv('STATION_ATTACHMENT_MAX_BYTES', '1000');
+    const bySize = new AttachmentBlobStore({ rootDir: root, now: () => now });
+    const kept = bySize.write(base64Of('small'))!;
+    lastUsed(big, 1, now);
+    lastUsed(kept, 0, now);
+    bySize.applyRetention({ force: true });
+    expect(blobFiles(root)).toEqual([
+      expect.stringContaining(kept.slice('sha256-'.length)),
+    ]);
+  });
+
+  test('unused blobs go after a week; one in use stays at any age', () => {
+    const now = Date.parse('2026-12-24T00:00:00.000Z');
+    const store = new AttachmentBlobStore({ rootDir: root, now: () => now });
+    const [used, leftBehind, justStored] = ['used', 'left', 'new'].map(
+      (text) => store.write(base64Of(text))!,
+    ) as [string, string, string];
+    lastUsed(used, 200, now);
+    lastUsed(leftBehind, 8, now);
+    lastUsed(justStored, 6, now);
+
+    expect(store.removeUnused((ref) => ref === used)).toBe(1);
+
+    expect(store.read(leftBehind)).toBeUndefined();
+    expect(store.read(used)).toBeDefined();
+    expect(store.read(justStored)).toBeDefined();
   });
 
   test('retention reclaims blobs older than the age ceiling and keeps the rest', () => {

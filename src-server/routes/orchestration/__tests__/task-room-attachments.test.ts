@@ -39,7 +39,6 @@ const image: ChatAttachmentInput = {
 test('Task attachment transport preserves history and bytes across restart and enforces current Task authority', async () => {
   const root = makeTempDir('task-attachments-');
   vi.stubEnv('STATION_ATTACHMENT_MAX_BYTES', '19');
-  vi.stubEnv('STATION_ATTACHMENT_RETENTION_DAYS', '90');
   const task: TaskRecord = {
     id: 'task',
     projectId: 'project',
@@ -147,7 +146,7 @@ test('Task attachment transport preserves history and bytes across restart and e
     };
     const day = 86_400_000;
     const now = Date.now();
-    const old = new Date(now - 91 * day);
+    const old = new Date(now - 200 * day);
     const expiredOrphan = await seedOrphan(Buffer.from('age'), old);
     await utimes(live, old, old);
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now + day);

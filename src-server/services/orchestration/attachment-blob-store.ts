@@ -25,17 +25,22 @@ interface BlobStoreLogger {
   warn: (message: string, meta?: Record<string, unknown>) => void;
 }
 
-const MIB = 1024 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const DEFAULT_ATTACHMENT_BLOB_RETENTION = {
-  maxAgeDays: 90,
-  maxBytes: 512 * MIB,
-} as const;
+/**
+ * How long bytes nothing names are kept: long enough that a file being stored
+ * right now, by any process, is never taken for one that was left behind.
+ */
+const UNUSED_BLOB_AGE_MS = 7 * DAY_MS;
 
+/**
+ * Limits somebody set for this Station. Without one, a file stays as long as
+ * what it belongs to: a chat that keeps its text and quietly loses its
+ * pictures has lost its owner's data.
+ */
 interface AttachmentBlobRetentionPolicy {
-  maxAgeDays: number;
-  maxBytes: number;
+  maxAgeDays?: number;
+  maxBytes?: number;
 }
 
 /**
@@ -59,11 +64,12 @@ interface AttachmentBlobStoreOptions {
   rootDir: string;
   logger?: BlobStoreLogger;
   /**
-   * Age and size eviction. `false` turns it off for a store whose owner
-   * deletes only bytes it has proven unreferenced (Project rooms, #4852):
-   * eviction does not know what still names a blob.
+   * Age and size eviction, off unless a limit is set here or by the operator.
+   * It does not know what still names a blob, so `false` also ignores the
+   * operator's limits for a store whose owner deletes only bytes it has proven
+   * unreferenced (rooms, #4852).
    */
-  retention?: Partial<AttachmentBlobRetentionPolicy> | false;
+  retention?: AttachmentBlobRetentionPolicy | false;
   now?: () => number;
 }
 
@@ -132,16 +138,10 @@ export class AttachmentBlobStore {
     this.retention = {
       maxAgeDays:
         policy?.maxAgeDays ??
-        readPositiveInteger(
-          process.env.STATION_ATTACHMENT_RETENTION_DAYS,
-          DEFAULT_ATTACHMENT_BLOB_RETENTION.maxAgeDays,
-        ),
+        readPositiveInteger(process.env.STATION_ATTACHMENT_RETENTION_DAYS),
       maxBytes:
         policy?.maxBytes ??
-        readPositiveInteger(
-          process.env.STATION_ATTACHMENT_MAX_BYTES,
-          DEFAULT_ATTACHMENT_BLOB_RETENTION.maxBytes,
-        ),
+        readPositiveInteger(process.env.STATION_ATTACHMENT_MAX_BYTES),
     };
   }
 
@@ -220,10 +220,10 @@ export class AttachmentBlobStore {
 
   /**
    * Resolve a reference back to its bytes, or `undefined` when the blob is
-   * gone (reclaimed by retention, or never written). Bytes whose digest does
-   * not match the reference they were fetched by are refused rather than
-   * returned — a reference names exactly one byte sequence, so anything else
-   * under that name is not the attachment, whatever put it there.
+   * gone (deleted, reclaimed under a set limit, or never written). Bytes whose
+   * digest does not match the reference they were fetched by are refused
+   * rather than returned — a reference names exactly one byte sequence, so
+   * anything else under that name is not the attachment, whatever put it there.
    */
   readBytes(ref: string): Buffer | undefined {
     if (!isAttachmentBlobRef(ref)) {
@@ -279,7 +279,7 @@ export class AttachmentBlobStore {
         outcome: 'unreferenced',
       });
     } catch {
-      // Absent already, or unlinkable; retention is the backstop either way.
+      // Absent already, or unlinkable; `removeUnused` tries again.
     }
   }
 
@@ -313,6 +313,20 @@ export class AttachmentBlobStore {
   }
 
   /**
+   * Deletes what `inUse` does not know and nobody wrote or read for a week: a
+   * file of a message that was never sent, or one a stop left behind. A blob
+   * whose use can't be told must answer true.
+   */
+  removeUnused(inUse: (ref: string) => boolean): number {
+    const before = this.now() - UNUSED_BLOB_AGE_MS;
+    let removed = 0;
+    for (const file of this.listBlobs())
+      if (file.modifiedAt < before && !inUse(file.ref) && this.remove(file) > 0)
+        removed += 1;
+    return removed;
+  }
+
+  /**
    * Admit an entire batch of room uploads, reclaiming only bytes the owner
    * can prove have no binding. The caller holds one store-wide lock across
    * admission, blob writes and binding publication.
@@ -328,26 +342,20 @@ export class AttachmentBlobStore {
       if (!stored.has(ref)) additionalBytes += size;
     let projectedBytes =
       files.reduce((total, file) => total + file.size, 0) + additionalBytes;
+    const { maxBytes = Infinity } = this.retention;
     const now = this.now();
     const today = Math.floor(now / DAY_MS);
-    if (
-      this.lastRetentionDay !== today ||
-      projectedBytes > this.retention.maxBytes
-    ) {
+    if (this.lastRetentionDay !== today || projectedBytes > maxBytes) {
       const references = readReferences();
       if (references) {
         const cutoff =
           this.lastRetentionDay === today
             ? -Infinity
-            : now - this.retention.maxAgeDays * DAY_MS;
+            : now - UNUSED_BLOB_AGE_MS;
         this.lastRetentionDay = today;
         files.sort((a, b) => a.modifiedAt - b.modifiedAt);
         for (const file of files) {
-          if (
-            file.modifiedAt >= cutoff &&
-            projectedBytes <= this.retention.maxBytes
-          )
-            break;
+          if (file.modifiedAt >= cutoff && projectedBytes <= maxBytes) break;
           if (!references.has(file.ref) && !incoming.has(file.ref))
             projectedBytes -= this.remove(file);
         }
@@ -355,16 +363,19 @@ export class AttachmentBlobStore {
     }
     // Legacy stores can already be over budget. Existing content still costs
     // no new bytes and can be attached again.
-    return additionalBytes === 0 || projectedBytes <= this.retention.maxBytes;
+    return additionalBytes === 0 || projectedBytes <= maxBytes;
   }
 
   /**
    * Age pass then size pass, oldest first — the same two axes and the same
    * order `RuntimeEventLog` and `ServerLogStore` already use. Runs at most
-   * once a day, and only on a write, so an idle Station never walks the tree.
+   * once a day, and only on a write, so an idle Station never walks the tree;
+   * never without a limit somebody set.
    */
   applyRetention(options?: { force?: boolean }): void {
-    if (!this.evicts) return;
+    const { maxAgeDays, maxBytes = Infinity } = this.retention;
+    if (!this.evicts || (maxAgeDays === undefined && maxBytes === Infinity))
+      return;
     const today = Math.floor(this.now() / DAY_MS);
     if (!options?.force && this.lastRetentionDay === today) return;
     this.lastRetentionDay = today;
@@ -377,7 +388,8 @@ export class AttachmentBlobStore {
       });
       return;
     }
-    const cutoff = this.now() - this.retention.maxAgeDays * DAY_MS;
+    const cutoff =
+      maxAgeDays === undefined ? -Infinity : this.now() - maxAgeDays * DAY_MS;
     const retained: BlobFile[] = [];
     let reclaimed = 0;
     for (const file of files) {
@@ -390,7 +402,7 @@ export class AttachmentBlobStore {
     retained.sort((a, b) => a.modifiedAt - b.modifiedAt);
     let retainedBytes = retained.reduce((total, file) => total + file.size, 0);
     for (const file of retained) {
-      if (retainedBytes <= this.retention.maxBytes) break;
+      if (retainedBytes <= maxBytes) break;
       const removed = this.remove(file);
       retainedBytes -= removed;
       reclaimed += removed;
@@ -399,7 +411,7 @@ export class AttachmentBlobStore {
       count(() => attachmentBlobBytesReclaimed, reclaimed);
       this.logger?.debug('Attachment blob retention reclaimed bytes', {
         bytes: reclaimed,
-        retentionDays: this.retention.maxAgeDays,
+        ...(maxAgeDays === undefined ? {} : { retentionDays: maxAgeDays }),
       });
     }
   }
@@ -490,10 +502,8 @@ export class AttachmentBlobStore {
   }
 }
 
-function readPositiveInteger(
-  value: string | undefined,
-  fallback: number,
-): number {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+/** Unset or unreadable is no limit: a typing error must not delete files. */
+function readPositiveInteger(value: string | undefined): number | undefined {
+  const parsed = Math.floor(Number(value));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }

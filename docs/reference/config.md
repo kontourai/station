@@ -525,17 +525,23 @@ the bytes themselves live under `<STATION_HOME>/attachments/<aa>/<sha256>`,
 addressed by the SHA-256 of their decoded content, so the same image pasted
 into many turns is stored once (station#3374).
 
-Deleting a conversation deletes its attachments' bytes, not merely its access
-to them: the binding is dropped and any blob left with no bindings is reclaimed
-immediately where filesystem removal succeeds; removal errors are swallowed and retention can retry later. A blob still shared with another conversation survives — content
-addressing means those are the same bytes, and the other conversation still
-shows them.
+A file stays as long as its conversation. Deleting a conversation deletes its
+attachments' bytes, not merely its access to them: the binding is dropped, and
+any blob no other conversation and no message waiting to be sent still names is
+removed immediately. A blob still shared with another conversation survives:
+content addressing means those are the same bytes, and the other conversation
+still shows them.
 
-Retention is age- and size-bounded, the same two axes as the event and server
-logs. When a blob has been reclaimed the transcript still shows the attachment
-as a chip carrying its name and type — it loses the preview, not the record
-that the turn carried a file, and the chat dock refuses to re-send that turn
-rather than re-sending it without the image.
+Once a day Station removes the blobs nothing names and nobody stored or read for
+a week: the file of a queued message that was taken back, one stored just before
+Station stopped, or one that could not be removed with its conversation.
+
+Station removes no other file by itself. For a Station that must stay small, the
+two variables below set a limit. A limit looks only at age and size: it also
+removes files from conversations that still exist. The transcript then still
+shows the attachment as a chip carrying its name and type, without a preview, and
+the chat dock refuses to re-send that turn rather than re-sending it without the
+image. A value that is not a positive number sets no limit.
 
 The transcript's own reads are byte-budgeted and hand on the reference rather
 than the bytes, so the browser fetches previews from
@@ -547,8 +553,8 @@ copy and caches the bytes it sent under that reference instead.
 
 | variable | default | description |
 |---|---|---|
-| `STATION_ATTACHMENT_RETENTION_DAYS` | `90` | Days an attachment blob is kept after it was last referenced — written, re-attached to another turn, or served to a transcript. A successful blob read refreshes its filesystem timestamp; merely leaving a conversation open is not a retention pin, and the size budget can still reclaim it. |
-| `STATION_ATTACHMENT_MAX_BYTES` | `536870912` (512 MiB) | Maximum total bytes retained across attachment blobs; oldest are removed first once the budget is exceeded. |
+| `STATION_ATTACHMENT_RETENTION_DAYS` | none | Days an attachment blob is kept after it was last referenced: written, re-attached to another turn, or served to a transcript. A successful blob read refreshes its filesystem timestamp; merely leaving a conversation open does not. |
+| `STATION_ATTACHMENT_MAX_BYTES` | none | Maximum total bytes kept across attachment blobs; those not referenced for longest are removed first. |
 
 Two separate ceilings still bound what may be attached at all, per chat and per
 home (`CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES`,
@@ -557,14 +563,15 @@ home (`CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES`,
 refused before it is dispatched.
 
 Task room uploads use a separate store under
-`<STATION_HOME>/task-room-attachments`, with the same retention variables and
-defaults applied to that store independently. When admitting an upload, Station
-reclaims only blobs that a complete binding scan shows are unbound. An unknown
-binding skips reclamation. A batch that would add unique bytes beyond the size
-budget returns 409. A batch that adds no new bytes can still fit when an existing
-store already exceeds the budget. Project channel uploads use another store under
-`<STATION_HOME>/project-room-attachments` that the retention variables do not
-apply to: it never evicts by age or size, deletes only bytes no file names,
+`<STATION_HOME>/task-room-attachments`. A file there stays with its Task. When
+admitting an upload, Station removes only blobs that a complete binding scan
+shows are unbound: those a week old, and all of them when the store is over
+`STATION_ATTACHMENT_MAX_BYTES`, if that is set. An unknown binding skips the
+removal. With that limit set, a batch that would add unique bytes beyond it
+returns 409; a batch that adds no new bytes still fits. The number of days does
+not apply to this store. Project channel uploads use another store under
+`<STATION_HOME>/project-room-attachments` that neither variable
+applies to: it never evicts by age or size, deletes only bytes no file names,
 and stops deleting and pauses new uploads while any file record or store
 directory cannot be read (a linked store directory counts) or an old
 `repair/` directory holds anything, re-checked on every upload; a failed

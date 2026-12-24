@@ -547,6 +547,7 @@ import {
 import {
   createSqliteThreadInboxStore,
   type ThreadInboxStore,
+  threadInboxFiles,
 } from './thread-inbox.js';
 import {
   MAX_TOOL_RESULT_DESCRIPTOR_ID_BYTES,
@@ -5626,7 +5627,7 @@ export class EventStore extends SessionListingReader {
     // A rollback below — or `appendEventIfAbsent` skipping a duplicate — can
     // therefore leave bytes on disk that no binding references. They are
     // unreachable (the route authorizes through bindings, and there are none)
-    // and bounded by retention, so they are wasted space rather than exposure.
+    // and removed after a week, so they are wasted space rather than exposure.
     let workItemAdmission: SessionWorkItemTerminalAdmission | undefined;
     // An opening failure is intentionally outside the try: no candidate has
     // been taken yet, so there is no process-local claim to settle.
@@ -18273,17 +18274,22 @@ export class EventStore extends SessionListingReader {
     // Captured before the deletes, resolved after the commit: deleting a file
     // is not transactional, so unlinking before COMMIT would destroy bytes a
     // rollback then restores reachability to. Dying between the two leaves
-    // unreferenced bytes that retention reclaims — the recoverable direction.
-    const boundRefs = (
-      this.db
-        .prepare(
-          'SELECT blob_ref FROM orchestration_attachment_refs WHERE thread_id = ?',
-        )
-        .all(threadId) as Array<{ blob_ref: string }>
-    ).map((row) => row.blob_ref);
+    // unreferenced bytes that `removeUnusedAttachments` takes — the
+    // recoverable direction.
     // #3568: opened before the transaction, because opening it migrates the
     // inbox's tables in a transaction of its own.
     const threadInbox = this.threadInboxStore();
+    const files = new Set([
+      ...(
+        this.db
+          .prepare(
+            'SELECT blob_ref FROM orchestration_attachment_refs WHERE thread_id = ?',
+          )
+          .all(threadId) as Array<{ blob_ref: string }>
+      ).map((row) => row.blob_ref),
+      // Those of messages still waiting to be sent have no row there.
+      ...threadInboxFiles(threadInbox.list(threadId)),
+    ]);
     // #3628: opened here for the same reason (its schema is created on open).
     const coordinator = this.coordinatorStore();
     this.db.exec('BEGIN IMMEDIATE');
@@ -18602,17 +18608,48 @@ export class EventStore extends SessionListingReader {
       );
     // Deleting a conversation must delete the pasted screenshot, not merely
     // make it unreachable. Content addressing means the bytes may still belong
-    // to another thread, so only a blob with no bindings left is reclaimed —
-    // and because reads and re-attachments re-date a blob, one shared with any
-    // live thread would otherwise never age out at all.
-    for (const ref of boundRefs) {
-      const stillBound = this.db
-        .prepare(
-          'SELECT 1 FROM orchestration_attachment_refs WHERE blob_ref = ? LIMIT 1',
-        )
-        .get(ref);
-      if (!stillBound) this.attachmentBlobs.removeByRef(ref);
+    // to another thread, so only a blob nothing names any more goes.
+    if (!files.size) return;
+    try {
+      const used = this.attachmentsInUse();
+      for (const ref of files)
+        if (!used(ref)) this.attachmentBlobs.removeByRef(ref);
+    } catch (error) {
+      // The conversation is gone already; the daily check takes its files.
+      logger.warn('Files of a deleted conversation are removed later', {
+        threadId,
+        error: errorMessage(error),
+      });
     }
+  }
+
+  /**
+   * Whether a chat still uses a file: by an event, or by a message that waits
+   * to be sent. The second has no event yet, so the table does not know it.
+   */
+  private attachmentsInUse(): (ref: string) => boolean {
+    const bound = this.db.prepare(
+      'SELECT 1 FROM orchestration_attachment_refs WHERE blob_ref = ? LIMIT 1',
+    );
+    const waiting = new Set(
+      threadInboxFiles(this.threadInboxStore().listOpen()),
+    );
+    return (ref) => waiting.has(ref) || !!bound.get(ref);
+  }
+
+  private unusedAttachmentsRemovedOn?: number;
+
+  /**
+   * Once a day: the files no chat uses. A message taken back before it was
+   * sent leaves its files behind, and so does a stop between storing a file
+   * and recording its event, or between deleting a chat and deleting its files.
+   */
+  removeUnusedAttachments(now: number): void {
+    const today = Math.floor(now / 86_400_000);
+    if (this.unusedAttachmentsRemovedOn === today) return;
+    const removed = this.attachmentBlobs.removeUnused(this.attachmentsInUse());
+    this.unusedAttachmentsRemovedOn = today;
+    if (removed) logger.info('Removed files no chat uses', { removed });
   }
 
   /**
