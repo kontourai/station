@@ -241,6 +241,33 @@
   flex-wrap: wrap;
 }
 
+.flow-accept-exception {
+  display: grid;
+  gap: var(--k-space-2);
+}
+
+.flow-accept-exception p,
+.flow-accept-exception ul {
+  margin: 0;
+}
+
+.flow-accept-exception textarea {
+  width: 100%;
+  min-height: 72px;
+  box-sizing: border-box;
+}
+
+.flow-accept-exception__person {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.flow-accept-exception__error {
+  padding: var(--k-space-2) var(--k-space-3);
+  border: 1px solid var(--status-error);
+  border-radius: var(--k-radius-sm);
+}
+
 /* Narrow panes, including phones, use one scroll region. The empty detail
    has no keyboard control of its own. */
 @container flow-console (max-width: 768px) {

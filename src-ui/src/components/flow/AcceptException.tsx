@@ -1,0 +1,180 @@
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
+import {
+  acceptFlowException,
+  type FlowConsoleGateVM,
+  type GateExceptionAttentionItem,
+  useQueryClient,
+} from '@kontourai/station-sdk';
+import { useMutation } from '@tanstack/react-query';
+import { useId, useState } from 'react';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
+import { useScopedAttention } from '../../hooks/useScopedAttention';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import { describeStationFailure } from '../../utils/stationFailure';
+import { Dialog } from '../Dialog';
+import { NoticeAction } from '../notifications/NoticeAction';
+
+/** What a gate still asks for, in the Flow definition's own words. */
+export function missingFromGate(gate: FlowConsoleGateVM) {
+  return gate.missing.map((id) => ({
+    id,
+    text:
+      gate.expectations.find((expected) => expected.id === id)?.description ||
+      id,
+  }));
+}
+
+/**
+ * Accepting an exception lets work past a failed check, so it is offered only
+ * here, below the step and everything that is missing. Who may accept is the
+ * server's answer: the same Inbox entry that led the person to this run.
+ */
+export function AcceptException({
+  projectSlug,
+  runId,
+  gate,
+}: {
+  projectSlug: string;
+  runId: string;
+  gate: FlowConsoleGateVM;
+}) {
+  const { attention } = useScopedAttention(useHostRequestAuthorityScope());
+  const { user } = useAuth();
+  const [isOpen, setIsOpen] = useState(false);
+  const item = attention?.items.find(
+    (candidate): candidate is GateExceptionAttentionItem =>
+      candidate.kind === 'gate-exception' &&
+      candidate.viewerCanAccept === true &&
+      candidate.source.projectSlug === projectSlug &&
+      candidate.source.runId === runId &&
+      candidate.source.gateId === gate.id,
+  );
+  if (!item || !user) return null;
+  return (
+    <div className="flow-gate-card__actions">
+      <NoticeAction type="button" onClick={() => setIsOpen(true)}>
+        Accept exception…
+      </NoticeAction>
+      {isOpen && (
+        <AcceptExceptionDialog
+          item={item}
+          gate={gate}
+          person={user.name || user.alias}
+          onClose={() => setIsOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function AcceptExceptionDialog({
+  item,
+  gate,
+  person,
+  onClose,
+}: {
+  item: GateExceptionAttentionItem;
+  gate: FlowConsoleGateVM;
+  person: string;
+  onClose: () => void;
+}) {
+  useDecisionSurface('gate-exception');
+  const [reason, setReason] = useState('');
+  const reasonId = useId();
+  const recordDecision = useRecordInboxDecision();
+  const queryClient = useQueryClient();
+  const { projectSlug, runId, gateId } = item.source;
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const record = recordDecision(
+        requestInstanceKey(item),
+        'Exception accepted.',
+      );
+      await acceptFlowException({
+        projectSlug,
+        runId,
+        gate: gateId,
+        reason: reason.trim(),
+        // Flow keeps any text here, so nobody is asked to write one.
+        authority: person,
+      });
+      record();
+    },
+    onSuccess: () => {
+      for (const queryKey of [
+        ['attention'],
+        ['flow-run-console', projectSlug, runId],
+        ['flow-runs', projectSlug],
+      ])
+        void queryClient.invalidateQueries({ queryKey });
+      onClose();
+    },
+  });
+  const step = item.step?.label ?? gate.step_id;
+  const missing = missingFromGate(gate);
+  const canSubmit = reason.trim().length > 0;
+  return (
+    <Dialog
+      title="Accept exception"
+      closeLabel="Close accept exception"
+      onClose={onClose}
+      historyMode="none"
+    >
+      <form
+        className="flow-accept-exception"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canSubmit && !mutation.isPending) mutation.mutate();
+        }}
+      >
+        {missing.length > 0 ? (
+          <>
+            <p>“{step}” will count as passed, although this is missing:</p>
+            <ul>
+              {missing.map(({ id, text }) => (
+                <li key={id}>{text}</li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p>“{step}” will count as passed, although its check failed.</p>
+        )}
+        <p>
+          The run does not go on by itself. This takes effect the next time the
+          run is checked.
+        </p>
+        <label htmlFor={reasonId}>Reason</label>
+        <textarea
+          id={reasonId}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          required
+        />
+        <p className="flow-accept-exception__person">
+          Your name is recorded with it: {person}
+        </p>
+        <div className="notice-actions">
+          <NoticeAction type="button" onClick={onClose}>
+            Cancel
+          </NoticeAction>
+          <NoticeAction
+            type="submit"
+            className="notice-action--primary"
+            disabled={!canSubmit}
+            pending={mutation.isPending}
+          >
+            Accept exception
+          </NoticeAction>
+        </div>
+        {/* Below the button it answers, so nothing above it moves. */}
+        {mutation.error != null && (
+          <p className="flow-accept-exception__error" role="alert">
+            {describeStationFailure(mutation.error).body}
+          </p>
+        )}
+      </form>
+    </Dialog>
+  );
+}

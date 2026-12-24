@@ -2,12 +2,14 @@
  * @vitest-environment jsdom
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -44,14 +46,25 @@ const evaluationState = {
   isLoading: false,
   error: null as Error | null,
 };
-let requestScopeState: { apiBase: string; authorityKey: string } | undefined = {
+type RequestScope = {
+  apiBase: string;
+  authorityKey: string;
+  isCurrent?: () => boolean;
+};
+let requestScopeState: RequestScope | undefined = {
   apiBase: 'http://station.test',
   authorityKey: 'authority-a',
 };
 
 let selectedProject: string | null = 'dev';
+const acceptFlowException = vi.fn();
+const invalidateQueries = vi.fn();
+const attentionState = { data: undefined as unknown };
 
 vi.mock('@kontourai/station-sdk', () => ({
+  acceptFlowException: (input: unknown) => acceptFlowException(input),
+  useAttentionQuery: () => ({ data: attentionState.data }),
+  useQueryClient: () => ({ invalidateQueries }),
   useFlowRunsQuery: () => runsState,
   useFlowRunConsoleQuery: (projectSlug: unknown, runId: unknown) => {
     consoleQueryArgs.push([projectSlug, runId]);
@@ -70,6 +83,10 @@ vi.mock('@kontourai/station-sdk', () => ({
 vi.mock('@kontourai/station-sdk/flow-gate-evaluations', () => ({
   useAttachTaskFlowGateEvaluationMutation: () => attachMutation,
   useProjectFlowGateEvaluationQuery: () => evaluationState,
+}));
+
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { alias: 'robin', name: 'Robin Example' } }),
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
@@ -277,6 +294,9 @@ beforeEach(() => {
     authorityKey: 'authority-a',
   };
   selectedProject = 'dev';
+  attentionState.data = undefined;
+  acceptFlowException.mockReset().mockResolvedValue({});
+  invalidateQueries.mockReset();
   clipboardAbsent();
 });
 
@@ -738,5 +758,152 @@ describe('FlowRunConsole report path copy (station#3341)', () => {
     expect(screen.getByRole('status').textContent).toContain(
       'refused clipboard access',
     );
+  });
+});
+
+describe('accepting an exception on the run’s page', () => {
+  const RUN = RUNS[0]!.run_id;
+  const gate = CONSOLE_PROJECTION.gates[0]!;
+  const stopped = {
+    ...CONSOLE_PROJECTION,
+    gates: [
+      {
+        ...gate,
+        status: 'block',
+        limit_exceeded: true,
+        expectations: [
+          ...gate.expectations,
+          {
+            id: 'review',
+            kind: 'trust.bundle',
+            required: true,
+            description: 'Someone reviewed the change.',
+          },
+        ],
+        missing: ['static-gates-green', 'review'],
+      },
+    ],
+  };
+  const entry = (overrides: object = {}) => ({
+    items: [
+      {
+        id: 'gate-exception:dev:run',
+        kind: 'gate-exception',
+        title: 'Small change stopped',
+        createdAt: '2026-06-12T02:00:00.000Z',
+        updatedAt: '2026-06-12T02:00:00.000Z',
+        source: { runId: RUN, gateId: gate.id, projectSlug: 'dev' },
+        openHref: `/projects/dev/flow-console?run=${RUN}`,
+        limitExceeded: true,
+        step: { id: 'implement', label: 'Change and tests' },
+        viewerCanAccept: true,
+        ...overrides,
+      },
+    ],
+  });
+  const openRun = () => {
+    // As most people have it: the preview is off, the Inbox leads here.
+    deviceSettingsStore.set('experimentalFlowEnabled', false);
+    requestScopeState = {
+      apiBase: 'http://station.test',
+      authorityKey: 'authority-a',
+      isCurrent: () => true,
+    };
+    runsState.data = RUNS;
+    consoleState.data = stopped;
+    const page = () => (
+      <QueryClientProvider client={new QueryClient()}>
+        <FlowRunConsole initialRunId={RUN} />
+      </QueryClientProvider>
+    );
+    const view = render(page());
+    return { refresh: () => view.rerender(page()) };
+  };
+  const button = () =>
+    screen.queryByRole('button', { name: 'Accept exception…' });
+
+  test('shows the whole decision and records the person who is signed in', async () => {
+    attentionState.data = entry();
+    openRun();
+    fireEvent.click(button()!);
+
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Accept exception' }),
+    );
+    expect(
+      dialog.getByText(
+        '“Change and tests” will count as passed, although this is missing:',
+      ),
+    ).toBeTruthy();
+    expect(
+      dialog.getAllByRole('listitem').map(({ textContent }) => textContent),
+    ).toEqual(['verify:static passes', 'Someone reviewed the change.']);
+    expect(dialog.getByText(/does not go on by itself/)).toBeTruthy();
+    expect(dialog.getByText(/Robin Example/)).toBeTruthy();
+    expect(dialog.getAllByRole('textbox')).toHaveLength(1);
+
+    const accept = dialog.getByRole('button', { name: 'Accept exception' });
+    expect(accept.matches(':disabled')).toBe(true);
+    fireEvent.change(dialog.getByLabelText('Reason'), {
+      target: { value: '  Known, tracked elsewhere ' },
+    });
+    fireEvent.click(accept);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(acceptFlowException.mock.calls).toEqual([
+      [
+        {
+          projectSlug: 'dev',
+          runId: RUN,
+          gate: gate.id,
+          reason: 'Known, tracked elsewhere',
+          authority: 'Robin Example',
+        },
+      ],
+    ]);
+    expect(invalidateQueries.mock.calls.map(([query]) => query)).toEqual([
+      { queryKey: ['attention'] },
+      { queryKey: ['flow-run-console', 'dev', RUN] },
+      { queryKey: ['flow-runs', 'dev'] },
+    ]);
+  });
+
+  test('keeps the form and says why when Station refuses', async () => {
+    attentionState.data = entry();
+    acceptFlowException.mockRejectedValue(new Error('refused'));
+    openRun();
+    fireEvent.click(button()!);
+    const reason = screen.getByLabelText('Reason') as HTMLTextAreaElement;
+    fireEvent.change(reason, { target: { value: 'Known' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept exception' }));
+    expect((await screen.findByRole('alert')).textContent).toBeTruthy();
+    expect(reason.value).toBe('Known');
+    expect(invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['nobody is sent an entry', { items: [] }],
+    ['the reader may not accept', entry({ viewerCanAccept: undefined })],
+    [
+      'the entry is for the same run name in another Project',
+      entry({ source: { runId: RUN, gateId: gate.id, projectSlug: 'other' } }),
+    ],
+    [
+      'the entry is for another step',
+      entry({ source: { runId: RUN, gateId: 'other', projectSlug: 'dev' } }),
+    ],
+  ])('shows what is missing without the button when %s', (_case, data) => {
+    attentionState.data = data;
+    openRun();
+    expect(screen.getByText('Someone reviewed the change.')).toBeTruthy();
+    expect(button()).toBeNull();
+  });
+
+  test('takes the button away once the entry is gone', () => {
+    attentionState.data = entry();
+    const view = openRun();
+    expect(button()).toBeTruthy();
+    attentionState.data = { items: [] };
+    view.refresh();
+    expect(button()).toBeNull();
   });
 });

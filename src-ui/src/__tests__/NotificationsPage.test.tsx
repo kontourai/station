@@ -1229,15 +1229,6 @@ const decideControls: Record<
     button: 'Dismiss',
     path: '/api/plugin-proposals/fixture-proposal/dismiss',
   },
-  'gate exception': {
-    button: 'Accept exception…',
-    path: '/api/projects/alpha/flow/runs/fixture-run/exception',
-    body: {
-      gate: gateSource.gateId,
-      reason: 'Reviewed',
-      authority: 'Operator',
-    },
-  },
 };
 
 function matrixServer(
@@ -1386,7 +1377,7 @@ test.each(invariantCases)(
                 ?.textContent,
               controls: within(row)
                 .queryAllByRole('button', {
-                  name: /^(Approve once|Allow once|Allow|Review|Approve|Deny|Decline|Send answer|Reject|Dismiss|Accept exception…)$/,
+                  name: /^(Approve once|Allow once|Allow|Review|Approve|Deny|Decline|Send answer|Reject|Dismiss)$/,
                 })
                 .map((button) => button.textContent),
             })),
@@ -1477,17 +1468,6 @@ test.each(invariantCases)(
         await waitFor(() => expect(control.matches(':disabled')).toBe(false));
         if (label === 'device pairing') approvePairing(reviewPairing(row));
         else fireEvent.click(control);
-        if (label === 'gate exception') {
-          fireEvent.change(screen.getByLabelText('Reason'), {
-            target: { value: 'Reviewed' },
-          });
-          fireEvent.change(screen.getByLabelText('Authority'), {
-            target: { value: 'Operator' },
-          });
-          fireEvent.click(
-            screen.getByRole('button', { name: 'Accept exception' }),
-          );
-        }
         await waitFor(() => {
           expect(
             writes,

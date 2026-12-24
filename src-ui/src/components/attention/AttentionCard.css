@@ -206,23 +206,6 @@
   color: var(--status-error);
 }
 
-.attention-exception-fields {
-  display: grid;
-  gap: 8px;
-}
-
-.attention-exception-fields textarea {
-  width: 100%;
-  min-height: 72px;
-  box-sizing: border-box;
-}
-
-.attention-exception-fields input {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 44px;
-}
-
 .attention-item__footer {
   display: flex;
   justify-content: flex-end;

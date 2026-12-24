@@ -97,7 +97,6 @@ vi.mock('../../../hooks/useActiveStationName', () => ({
 
 vi.mock('@kontourai/station-sdk', () => ({
   StationStepUpRequiredError: class extends Error {},
-  acceptFlowException: vi.fn(),
   DevicePairingRequestActionError:
     pairingMocks.MockDevicePairingRequestActionError,
   evaluateFlowGate: vi.fn(),
@@ -937,19 +936,7 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
   const cases = [
     { item: routeBack, action: 'Re-evaluate' },
     { item: blocked, action: 'Re-evaluate' },
-    { item: exception, action: 'Accept exception…' },
   ] as const;
-  /** Nobody decides on an exception without a way to the whole run. */
-  const expectRunLink = () => {
-    const link = screen.getByRole('link', { name: 'Open the run' });
-    expect(link.getAttribute('href')).toBe(FLOW_HREF);
-    expect(link.classList.contains('notice-action--primary')).toBe(true);
-    expect(
-      screen
-        .getByRole('button', { name: 'Accept exception…' })
-        .classList.contains('notice-action--primary'),
-    ).toBe(false);
-  };
 
   afterEach(() =>
     deviceSettingsStore.resetMany([
@@ -989,7 +976,6 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
       expect(
         screen.queryByRole('link', { name: 'Open flow console' }),
       ).toBeNull();
-      if (item.kind === 'gate-exception') expectRunLink();
       expect(screen.getByText(item.title)).toBeTruthy();
       expect(screen.getByRole('button', { name: action })).toBeTruthy();
       if (item.kind === 'gate-route-back')
@@ -1009,7 +995,6 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
       expect(
         screen.queryByRole('link', { name: 'Open flow console' }),
       ).toBeNull();
-      if (item.kind === 'gate-exception') expectRunLink();
       expect(screen.getByRole('button', { name: action })).toBeTruthy();
     },
   );
@@ -1021,14 +1006,22 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
       deviceSettingsStore.set('experimentalFlowEnabled', true);
       renderCard(item);
 
-      if (item.kind === 'gate-exception') expectRunLink();
-      else
-        expect(
-          screen
-            .getByRole('link', { name: 'Open flow console' })
-            .getAttribute('href'),
-        ).toBe(FLOW_HREF);
+      const link = screen.getByRole('link', { name: 'Open flow console' });
+      expect(link.getAttribute('href')).toBe(FLOW_HREF);
       expect(screen.getByRole('button', { name: action })).toBeTruthy();
+    },
+  );
+
+  test.each([true, false])(
+    'a run out of attempts leads to its page and decides nothing here (Flow preview %s)',
+    (preview) => {
+      deviceSettingsStore.set('developerToolsEnabled', preview);
+      deviceSettingsStore.set('experimentalFlowEnabled', preview);
+      renderCard({ ...exception, viewerCanAccept: true });
+
+      const link = screen.getByRole('link', { name: 'Open the run' });
+      expect(link.getAttribute('href')).toBe(FLOW_HREF);
+      expect(screen.queryByRole('button', { name: /accept/i })).toBeNull();
     },
   );
 });

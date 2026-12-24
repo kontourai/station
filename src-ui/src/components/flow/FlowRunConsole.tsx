@@ -41,6 +41,7 @@ import {
 } from '../chat/TaskPicker';
 import { flowRunStatusTone } from '../kontour/station-tones';
 import { Empty, ErrorState, Skeleton, SkeletonList } from '../state';
+import { AcceptException, missingFromGate } from './AcceptException';
 import { FlowGateDiagnostics } from './FlowGateDiagnostics';
 import './flow-events.css';
 import './FlowRunConsole.css';
@@ -217,9 +218,11 @@ function CapturedGateTaskPicker({
 function GateCard({
   gate,
   projectSlug,
+  runId,
 }: {
   gate: FlowConsoleGateVM;
   projectSlug: string;
+  runId: string;
 }) {
   const requestScope = useHostRequestAuthorityScope();
   const ref = gate.evaluation_ref
@@ -287,14 +290,14 @@ function GateCard({
         <>
           <div className="flow-gate-card__meta">Still missing:</div>
           <ul className="flow-gate-card__missing">
-            {gate.missing.map((id) => (
-              <li key={id}>
-                {gate.expectations.find((expected) => expected.id === id)
-                  ?.description || id}
-              </li>
+            {missingFromGate(gate).map(({ id, text }) => (
+              <li key={id}>{text}</li>
             ))}
           </ul>
         </>
+      )}
+      {gate.limit_exceeded && (
+        <AcceptException projectSlug={projectSlug} runId={runId} gate={gate} />
       )}
       {gate.evidence.length > 0 && (
         <ul className="flow-run-console__gate-evidence">
@@ -513,6 +516,7 @@ function RunDetailBody({
             key={JSON.stringify([gate.id, gate.evaluation_ref?.evaluationId])}
             gate={gate}
             projectSlug={projectSlug}
+            runId={data.run.run_id}
           />
         ))}
       </section>
