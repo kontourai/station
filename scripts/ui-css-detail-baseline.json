@@ -170,7 +170,7 @@
     },
     "src-ui/src/components/control-surfaces.css": {
       "letter-spacing": 1,
-      "literal-spacing": 34
+      "literal-spacing": 31
     },
     "src-ui/src/components/first-run/Coachmark.css": {
       "letter-spacing": 1,
@@ -275,7 +275,7 @@
       "font-size-scaled-down": 1,
       "font-size-small-em": 9,
       "owner-type-override": 2,
-      "literal-spacing": 217
+      "literal-spacing": 171
     },
     "src-ui/src/pages/ProfilePage.css": {
       "letter-spacing": 4,
@@ -748,6 +748,21 @@
     },
     "src-ui/src/workspace-panes/device/DeviceToolsDrawer.css": {
       "literal-spacing": 1
+    },
+    "src-ui/src/components/chat-dock/ActiveWorkContextFrame.css": {
+      "literal-spacing": 12
+    },
+    "src-ui/src/components/chat-dock/CommandLauncher.css": {
+      "literal-spacing": 6
+    },
+    "src-ui/src/components/chat-dock/DelegationLauncher.css": {
+      "literal-spacing": 16
+    },
+    "src-ui/src/components/chat/ComposerAttachmentStrip.css": {
+      "literal-spacing": 3
+    },
+    "src-ui/src/components/modals/UserDetailModal.css": {
+      "literal-spacing": 12
     }
   }
 }
