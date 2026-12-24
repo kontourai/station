@@ -12900,6 +12900,7 @@ export function configureRuntimeRoutes(
     coordinator: () => roomCoordinator?.store ?? null,
     terminals: () => context.scopedTerminals.sessions,
     deviceShares: () => deviceShareStore,
+    library: () => projectLibrary?.project.uploads,
     browser: () => browserService,
     notifications: () => roomMentionNotifications,
     scheduler: () => projectScheduler,

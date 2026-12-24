@@ -163,8 +163,10 @@ export function projectRoomCopies(
                 ? 'moved-here'
                 : 'copy',
         moving,
-        unconfirmed: row.role === 'protected' && waiting,
-        takesOver: row.role === 'protected' && !waiting,
+        // Also while the state is missing or damaged: only `ready` says that
+        // the copy has everything.
+        unconfirmed: row.role === 'protected' && phase !== 'ready',
+        takesOver: row.role === 'protected' && phase === 'ready',
       };
     });
   // The original of a manual copy has only its journal.

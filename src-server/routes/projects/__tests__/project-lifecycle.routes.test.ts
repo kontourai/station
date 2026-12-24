@@ -399,6 +399,25 @@ describe('Delete', () => {
     },
   );
 
+  test.each([
+    ['is deleted', [], 200],
+    ['stays while something unknown lies in its folder', ['code'], 409],
+  ] as const)(
+    'beside a damaged Project, another one %s',
+    async (_, inside, status) => {
+      const { app, home } = await harness();
+      await mkdir(join(home, 'projects', 'broken'), { recursive: true });
+      await writeFile(
+        join(home, 'projects', 'broken', 'project.json'),
+        '{"id"',
+      );
+      for (const name of inside)
+        await mkdir(join(home, 'projects', 'atlas', name));
+      const response = await app.request('/atlas', { method: 'DELETE' });
+      expect(response.status).toBe(status);
+    },
+  );
+
   test('a Project that isn’t there answers so, whatever its channels say', async () => {
     const { app } = await harness({
       channels: () => {

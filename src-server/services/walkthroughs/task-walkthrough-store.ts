@@ -15,6 +15,8 @@ import {
   taskRecordingsRoot,
 } from '../../domain/task-recordings.js';
 import { BROWSER_RECORD_MAX_ENCODED_BYTES } from '../../tools/station-browser-policy.js';
+import { errorMessage } from '../../utils/error-message.js';
+import { createLogger } from '../../utils/logger.js';
 import {
   assertExistingPathInside,
   isCanonicalPathWithin,
@@ -84,6 +86,8 @@ interface Stage {
   project: ReturnType<ProjectFileTransactions['readProject']>;
 }
 
+const logger = createLogger({ name: 'task-walkthrough-store' });
+
 /** Recordings of Tasks. They belong to the Task, and stay when its Project goes. */
 export class TaskWalkthroughStore {
   constructor(
@@ -111,12 +115,14 @@ export class TaskWalkthroughStore {
   }
 
   private async root(): Promise<string> {
-    // Once, for those an earlier Station left in the Projects' folders.
-    this.#moved ??= moveAllTaskRecordings(this.deps.homeDir);
-    await this.#moved.catch((error: unknown) => {
-      this.#moved = undefined;
-      throw error;
-    });
+    // Once, for those an earlier Station left in the Projects' folders. What
+    // can't be moved now is tried at the next start, or when its Project goes.
+    this.#moved ??= moveAllTaskRecordings(this.deps.homeDir, (error) =>
+      logger.warn('Recordings of Tasks could not be moved', {
+        error: errorMessage(error),
+      }),
+    );
+    await this.#moved;
     const root = taskRecordingsRoot(this.deps.homeDir);
     assertExistingPathInside(
       this.deps.homeDir,

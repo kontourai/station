@@ -280,7 +280,7 @@ export function describeProjectDeletion(
         keeps.tasks,
         'Task',
         'Tasks',
-        'Find them with Search. Review no longer opens for them',
+        'Find them with Search. Only title and status can still be opened',
       ),
       ...line(
         keeps.sessions,

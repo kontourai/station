@@ -15,7 +15,9 @@ async function folder(path: string): Promise<string[] | undefined> {
   try {
     return (await lstat(path)).isDirectory() ? await readdir(path) : undefined;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    // ENOTDIR: something else lies there, such as the .DS_Store of a Mac.
+    if (['ENOENT', 'ENOTDIR'].includes((error as { code: string }).code))
+      return undefined;
     throw error;
   }
 }
@@ -46,9 +48,15 @@ export async function moveTaskRecordings(
   }
 }
 
-/** The same for every Project of this Station. */
-export async function moveAllTaskRecordings(home: string): Promise<void> {
+/**
+ * The same for every Project of this Station. One that fails is reported, and
+ * holds up neither the others nor the recordings that are in their place.
+ */
+export async function moveAllTaskRecordings(
+  home: string,
+  failed: (error: unknown) => void,
+): Promise<void> {
   const projects = join(home, 'projects');
-  for (const slug of (await folder(projects)) ?? [])
-    await moveTaskRecordings(home, join(projects, slug));
+  for (const slug of (await folder(projects).catch(failed)) ?? [])
+    await moveTaskRecordings(home, join(projects, slug)).catch(failed);
 }

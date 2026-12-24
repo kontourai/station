@@ -27,7 +27,14 @@ export interface DeletionNote {
  * `removed`: the Project's folder went because of this deletion, so nothing
  * has to be concluded from a folder that isn't there.
  */
-type StoredNote = DeletionNote & { removed?: true };
+type StoredNote = DeletionNote & {
+  removed?: true;
+  /**
+   * Steps that are complete. They don't run again: some know the Project only
+   * by its slug, and by then a new one can have it.
+   */
+  done?: string[];
+};
 
 const isNote = (note: unknown): note is StoredNote => {
   const { id, slug } = (note ?? {}) as Partial<StoredNote>;
@@ -184,7 +191,12 @@ export class ProjectDeletionCleanup {
   /** At start: every deletion that an earlier run of Station didn't finish. */
   async finishAll(): Promise<void> {
     for (const note of await this.notes())
-      if (!this.active.has(note.id)) await this.finishOne(note);
+      if (!this.active.has(note.id))
+        await this.finishOne(note).catch((error: unknown) =>
+          this.work.report('A deleted Project could not be cleaned up', {
+            error,
+          }),
+        );
     // Also what was removed without a note.
     const left = new Set((await this.notes()).map(({ id }) => id));
     await emptyProjectTrash(this.homeDir, (id) => !left.has(id));
@@ -215,9 +227,10 @@ export class ProjectDeletionCleanup {
       return false;
     }
     if (!(await this.run(steps, note))) {
-      // Written again: another process may have dropped it meanwhile.
-      await this.put(note);
+      // First, so that a full disk doesn't end the retries.
       this.retryLater(note.id);
+      // Also when nothing is new: another process may have dropped it.
+      await this.put(note);
       return false;
     }
     this.retries.delete(note.id);
@@ -271,22 +284,30 @@ export class ProjectDeletionCleanup {
     ]);
   }
 
+  /** Also from the version kept before this one: it names the Project. */
   private settle({ id }: DeletionNote): Promise<void> {
-    return this.change((notes) => notes.filter((note) => note.id !== id));
+    return this.locked(async () =>
+      this.stored.writeForGood(
+        (await this.read()).filter((note) => note.id !== id),
+      ),
+    );
   }
 
   private async run(
     steps: readonly DeletionStep[],
-    note: DeletionNote,
+    note: StoredNote,
   ): Promise<boolean> {
     const unfinished = new Set<string>();
+    const done = new Set(note.done);
     for (const step of steps) {
+      if (done.has(step.name)) continue;
       try {
         if (
           step.after?.some((name) => unfinished.has(name)) ||
           (await step.run(note)) === false
         )
           unfinished.add(step.name);
+        else done.add(step.name);
       } catch (error) {
         unfinished.add(step.name);
         this.work.report('Part of a deleted Project is still stored', {
@@ -295,6 +316,7 @@ export class ProjectDeletionCleanup {
         });
       }
     }
+    if (done.size) note.done = [...done];
     return unfinished.size === 0;
   }
 

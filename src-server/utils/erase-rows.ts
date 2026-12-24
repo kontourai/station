@@ -18,8 +18,6 @@
  * - Copies of the text in other tables, in files next to the database, and in
  *   exports. Search the whole home for an invented word to find them.
  */
-import { statfsSync } from 'node:fs';
-import { dirname } from 'node:path';
 
 /** What these need of a database: `node:sqlite`'s own class, however it was loaded. */
 export interface EraseHandle {
@@ -109,8 +107,7 @@ export function emptyWriteAhead(db: EraseHandle): boolean {
  * `false` when the rows are gone but the write-ahead file isn't empty yet: call
  * `emptyWriteAhead` later.
  *
- * What earlier edits and deletions left in the file stays until
- * `eraseLeftovers`.
+ * What earlier edits and deletions left in the file stays there.
  */
 export function eraseRows(db: EraseHandle, remove: () => void): boolean {
   const before = pragma(db, 'secure_delete');
@@ -129,46 +126,6 @@ export function eraseRows(db: EraseHandle, remove: () => void): boolean {
     db.exec(`PRAGMA secure_delete = ${before}`);
   }
   return emptyWriteAhead(db);
-}
-
-/** Rebuilding a file can need twice its size in additional space. */
-function hasRoomToRebuild(db: EraseHandle): boolean {
-  const file = db
-    .prepare('PRAGMA database_list')
-    .all()
-    .find(({ name }) => name === 'main')?.file;
-  if (typeof file !== 'string' || !file) return true;
-  const size =
-    Number(db.prepare('PRAGMA page_size').get()?.page_size) *
-    Number(db.prepare('PRAGMA page_count').get()?.page_count);
-  const disk = statfsSync(dirname(file));
-  return disk.bavail * disk.bsize >= 2 * size;
-}
-
-/**
- * Rebuilds the file without anything earlier edits and deletions left in it.
- * It blocks its caller: about half a second for 25 MB and two or three for
- * 100 MB, so not while somebody waits, and in a worker for a large file.
- * `false`: not done, or not yet in the file itself, because another connection
- * uses it or the disk is too full. Only `true` may be written down as done.
- *
- * It may renumber the rows of a table without an INTEGER PRIMARY KEY.
- */
-export function eraseLeftovers(db: EraseHandle): boolean {
-  try {
-    return withoutWaiting(db, () => {
-      if (!hasRoomToRebuild(db) || !overwriteDeletedText(db)) return false;
-      // Merges a search table's parts, and leaves out what was deleted.
-      for (const table of searchTables(db))
-        db.exec(
-          `INSERT INTO ${quoted(table)}(${quoted(table)}) VALUES('optimize')`,
-        );
-      db.exec('VACUUM');
-      return emptyWriteAhead(db);
-    });
-  } catch {
-    return false;
-  }
 }
 
 export const tableExists = (db: EraseHandle, name: string) =>

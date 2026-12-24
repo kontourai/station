@@ -316,7 +316,8 @@ describe('deleting a Project deletes its channels', () => {
       targetLocalProjectId: 'gone',
       portableProjectId: gone.portableProjectId,
     };
-    const elsewhere = createProjectRoomRuntime(makeTempDir('original-'));
+    const original = makeTempDir('original-');
+    const elsewhere = createProjectRoomRuntime(original);
     try {
       elsewhere.store.ensureRoom(source, current);
       elsewhere.store.append(
@@ -328,20 +329,41 @@ describe('deleting a Project deletes its channels', () => {
       const packet = elsewhere.store.exportReplica(source, transfer, current);
       rooms.store.stageReplica(gone, transfer, packet, current);
       elsewhere.store.protectReplica(source, transfer, packet.digest, current);
-      const original = elsewhere.store.copiesOf({
-        stationId: 'other-station',
-        localProjectId: 'gone',
-      });
-      expect(original).toEqual([
-        {
-          stationId: 'station',
-          here: 'original',
-          moving: false,
-          unconfirmed: false,
-          takesOver: true,
-        },
-      ]);
-      expect(projectDeletionBlock(original, false)).toBeUndefined();
+      const db = new DatabaseSync(
+        join(original, 'security', 'project-rooms.sqlite'),
+      );
+      db.exec(
+        'CREATE TABLE IF NOT EXISTS project_room_mirrors (project TEXT PRIMARY KEY, binding TEXT, state TEXT)',
+      );
+      // A stop before the first entry, a damaged one, and one that says that
+      // the copy has everything.
+      for (const [state, confirmed] of [
+        [undefined, false],
+        ['{"phase":"rea', false],
+        ['{"phase":"ready"}', true],
+      ] as const) {
+        if (state)
+          db.prepare(
+            "INSERT OR REPLACE INTO project_room_mirrors VALUES ('gone', '', ?)",
+          ).run(state);
+        const copies = elsewhere.store.copiesOf({
+          stationId: 'other-station',
+          localProjectId: 'gone',
+        });
+        expect(copies).toEqual([
+          {
+            stationId: 'station',
+            here: 'original',
+            moving: false,
+            unconfirmed: !confirmed,
+            takesOver: confirmed,
+          },
+        ]);
+        expect(projectDeletionBlock(copies, false)).toBe(
+          confirmed ? undefined : 'unconfirmed',
+        );
+      }
+      db.close();
     } finally {
       elsewhere.close();
     }

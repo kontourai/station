@@ -2700,11 +2700,12 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (result.kind === 'busy') throw new Error(monitorBusyMessage(target));
   }
 
-  /** `false` while a run of a removed job is going: try again later. */
+  /** Jobs of this Project that were removed and still have a history. */
   removedJobs(projectId: string): string[] {
     return this.ledger.removedJobs(projectId);
   }
 
+  /** `false` while a run of a removed job is going: try again later. */
   forgetJob(jobId: string): boolean {
     return this.ledger.forget(jobId);
   }

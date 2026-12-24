@@ -379,12 +379,12 @@ always offered:
     with their history, saved views, reviews, proposed changes, Factory runs,
     and the messages in the Project's channels, also those other people wrote.
     With its settings go tool choices, agent teams, S3 connections, sign-ins made
-    for this Project only and open invitations.
+    for this Project only, its Discord access and open invitations.
   - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, the checkout,
     pushed branches and pull requests. They're work and settings you may still
     need. Find the Tasks with Search; they stay linked to their pull requests.
-    Their Review, with its screenshots, recordings and comments, stays stored
-    but needs the Project to open.
+    Their files, plan, screenshots and recordings stay stored, but the app
+    shows them only while the Project exists; without it, only title and status.
     - A chat that began when an agent was asked in a channel keeps what was
       said there. Every chat also keeps what it started with: the Project's
       instructions and the titles of its memory notes at that time.
@@ -399,6 +399,8 @@ always offered:
   a safety copy still waits for the last messages, or on the Station that holds
   that copy. Nor while a checkout or another folder of yours lies inside the
   folder Station keeps for the Project: Station names it, so you can move it.
+  If the Station with the safety copy never comes back, a Project whose last
+  messages it hasn't got can't be deleted.
 
   If Station can't clear everything at once, for example because a file is in
   use, it says so and keeps trying by itself.

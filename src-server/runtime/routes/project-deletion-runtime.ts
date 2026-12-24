@@ -18,6 +18,7 @@ import {
   ProjectDeletionCleanup,
 } from '../../services/projects/project-deletion-cleanup.js';
 import { projectStoreSteps } from '../../services/projects/project-deletion-stores.js';
+import type { ProjectLibraryUploads } from '../../services/projects/project-library-uploads.js';
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
 import type { ProjectMembershipService } from '../../services/projects/project-membership-service.js';
 import type { ProjectRoomAgentModule } from '../../services/projects/project-room-agent-module.js';
@@ -58,6 +59,8 @@ export function composeProjectDeletion(deps: {
     | undefined;
   /** Kept in memory while devices can be shared. */
   deviceShares: () => Pick<DeviceShareStore, 'forgetProject'> | undefined;
+  /** `undefined` on a hosted Station. */
+  library: () => Pick<ProjectLibraryUploads, 'clearDeletedProject'> | undefined;
   /** `undefined` while this Station runs no Browser. */
   browser: () => BrowserService | undefined;
   notifications: () => NotificationService | undefined;
@@ -150,6 +153,15 @@ export function composeProjectDeletion(deps: {
       {
         name: 'folder',
         run: ({ id }) => emptyProjectTrash(deps.home, (gone) => gone === id),
+      },
+      {
+        name: 'Library files',
+        run: ({ id }) => {
+          const library = deps.library();
+          if (library) return library.clearDeletedProject(id);
+          // A hosted Station has no Library, and never had one.
+          return !existsSync(join(deps.home, 'project-library'));
+        },
       },
       {
         name: 'search index',

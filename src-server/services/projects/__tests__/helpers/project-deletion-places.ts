@@ -43,7 +43,7 @@ export const GOES: Readonly<
     place: 'projects/{slug}/skills/',
   },
   'services/projects/project-library-uploads.ts': {
-    step: WITH_THE_PROJECT,
+    step: 'Library files',
     place: 'project-library/{id}/',
   },
   'services/browser/browser-local-targets.ts': {

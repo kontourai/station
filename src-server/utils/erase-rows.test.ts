@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { trackTempDirs } from '../__test-utils__/temp-dirs.js';
 import {
   emptyWriteAhead,
-  eraseLeftovers,
   eraseRows,
   overwriteDeletedText,
 } from './erase-rows.js';
@@ -37,15 +36,6 @@ it('overwrites deleted rows in the file and in the write-ahead file', () => {
   expect(db.prepare('SELECT text FROM notes').all()).toHaveLength(1);
 });
 
-it('clears what an earlier edit left behind only with the rebuild', () => {
-  db.exec(
-    "PRAGMA wal_checkpoint(TRUNCATE); UPDATE notes SET text='x' WHERE id=1",
-  );
-  eraseRows(db, () => db.exec('DELETE FROM notes WHERE id=1'));
-  expect(eraseLeftovers(db)).toBe(true);
-  expect(stored()).toBe(false);
-});
-
 it('deletes nothing when the work inside fails, and leaves the setting as it was', () => {
   expect(() =>
     eraseRows(db, () => {
@@ -64,10 +54,10 @@ it('says so when somebody is still reading, and finishes later', () => {
   expect(eraseRows(db, () => db.exec('DELETE FROM notes WHERE id=1'))).toBe(
     false,
   );
-  expect(eraseLeftovers(db)).toBe(false);
+  expect(emptyWriteAhead(db)).toBe(false);
   reader.exec('COMMIT');
   reader.close();
-  expect(eraseLeftovers(db)).toBe(true);
+  expect(emptyWriteAhead(db)).toBe(true);
   expect(stored()).toBe(false);
 });
 
@@ -104,7 +94,6 @@ it('never waits for another connection, and keeps the timeout of its own', () =>
   writer.exec("BEGIN IMMEDIATE; INSERT INTO notes VALUES (9, 'open')");
   const started = Date.now();
   expect(emptyWriteAhead(db)).toBe(false);
-  expect(eraseLeftovers(db)).toBe(false);
   expect(Date.now() - started).toBeLessThan(2500);
   expect(db.prepare('PRAGMA busy_timeout').get()?.timeout).toBe(5000);
   writer.exec('ROLLBACK');
@@ -138,12 +127,4 @@ it('takes the words out of a search table as well', () => {
       .prepare(`SELECT COUNT(*) n FROM "found text" WHERE text MATCH 'other'`)
       .get()?.n,
   ).toBe(1);
-});
-
-it('clears what a search table kept of earlier deletions with the rebuild', () => {
-  withSearchTable();
-  db.exec(`DELETE FROM "found text" WHERE "found text" MATCH 'once'`);
-  expect(inSearchTable()).toBe(true);
-  expect(eraseLeftovers(db)).toBe(true);
-  expect(inSearchTable()).toBe(false);
 });

@@ -1099,11 +1099,13 @@ Station home, other Stations may use it too: Delete then removes only this
 Project's documents from it.
 
 Delete also removes reviews, proposed changes, Factory runs, tool choices, agent
-teams, S3 connections, sign-ins made for this Project only, and open
-invitations. Tasks stay with their files and recordings, but
-their Review can't be opened without the Project.
+teams, S3 connections, sign-ins made for this Project only, its Discord access,
+and open invitations. Tasks stay, with their files, plans and recordings, but the
+app shows only their title and status without the Project.
 
-Some other places keep traces of a deleted Project. Text that an earlier Station
+Some other places keep traces of a deleted Project. An earlier Station could
+leave the search index of a Project behind; its words stay under `vectordb/` in
+Station's folder. Text that an earlier Station
 edited or deleted in a channel can remain in unused space of its files. Station's log files contain its
 name until they are removed by age. Its Tasks stay linked to their pull
 requests. An agent that was suspended or lost its maintainer stays on hold.

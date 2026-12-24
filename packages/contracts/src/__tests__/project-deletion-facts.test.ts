@@ -64,7 +64,7 @@ test('the most precious goes first, and an unknown count stays an unknown count'
     {
       count: 14,
       label: 'Tasks',
-      note: 'Find them with Search. Review no longer opens for them',
+      note: 'Find them with Search. Only title and status can still be opened',
     },
     { count: null, label: 'chats' },
     {

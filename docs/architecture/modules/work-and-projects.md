@@ -178,7 +178,8 @@ lists the steps.
 - **A note comes first.** Delete writes the Project's ID, slug, job IDs and
   search indexes to `config/project-deletions.json` before it removes anything. Without the note
   nothing is removed. The note goes once every step is complete, so a start
-  after a crash finishes what is left. If something is in use, such as a
+  after a crash finishes what is left. A complete step is written into it and
+  doesn't run again, because some steps know the Project only by its slug. If something is in use, such as a
   browser that won't end, Station tries again after a minute, ten minutes and
   then every hour, and at the next start.
 - **Gone means its ID is gone.** The steps can't be undone. They run only when

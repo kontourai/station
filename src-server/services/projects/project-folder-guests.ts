@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import { listProjectSlugs } from '../../domain/file-storage-helpers.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { isCanonicalPathWithin } from '../../utils/path-containment.js';
 import { expandTilde } from '../../utils/paths.js';
@@ -30,11 +31,8 @@ export function guestsInProjectFolder(
   project: Pick<ProjectConfig, 'id' | 'slug'>,
   sources: {
     homeDir: string;
-    storage: Pick<
-      IStorageAdapter,
-      'listProjects' | 'getProject' | 'listKnowledgeStoreRoots'
-    >;
-    /** Where the chats and Tasks of any Project work. */
+    storage: Pick<IStorageAdapter, 'getProject' | 'listKnowledgeStoreRoots'>;
+    /** Where the Tasks of any Project work. */
     workspaceRoots: readonly string[];
   },
 ): string[] {
@@ -57,7 +55,8 @@ export function guestsInProjectFolder(
       )
       .map(({ storeRoot }) => storeRoot),
   ];
-  for (const { slug } of storage.listProjects())
+  // By folder: reading them all at once would fail with the first damaged one.
+  for (const slug of listProjectSlugs(homeDir))
     try {
       const { workingDirectory, knowledgeNamespaces } =
         storage.getProject(slug);

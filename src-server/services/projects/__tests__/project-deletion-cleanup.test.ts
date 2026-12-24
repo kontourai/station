@@ -313,6 +313,29 @@ test('people are forgotten only after their channels, whatever else waits', asyn
   expect(f.notes()).toHaveLength(1);
 });
 
+test('a step that is complete doesn’t run again', async () => {
+  const f = setup();
+  const once = vi.fn();
+  let free = false;
+  const start = () =>
+    new ProjectDeletionCleanup(f.home, {
+      steps: [
+        { name: 'sign-ins', run: once },
+        { name: 'browser', run: () => free },
+      ],
+      report: f.reported,
+    });
+  const deleting = start();
+  await deleting.begin(pier);
+  f.remove();
+  await deleting.removed(pier.id);
+  expect(await deleting.finish(pier.id)).toBe(false);
+  free = true;
+  await start().finishAll();
+  expect(once).toHaveBeenCalledOnce();
+  expect(f.notes()).toEqual([]);
+});
+
 test('of two Deletes at once, the second begins nothing and undoes nothing', async () => {
   const f = setup();
   const station = f.start();

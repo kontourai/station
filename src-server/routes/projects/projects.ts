@@ -403,7 +403,7 @@ interface ProjectRouteDeps {
   /** #5069: what Delete keeps, for its confirmation. */
   countProjectTasks?: (project: Pick<ProjectConfig, 'id' | 'slug'>) => number;
   countProjectSessions?: (slug: string) => number;
-  /** Where the chats and Tasks of any Project work. */
+  /** Where the Tasks of any Project work. */
   workspaceRoots?: () => readonly string[];
   /** Channels and people, for the question before Delete and its refusal. */
   projectChannels?: (
