@@ -1302,7 +1302,7 @@ visible with its setup action.
 On a computer, an empty chat pane opens straight to **New chat**. In a
 full-screen layout such as Coding, Escape keeps that starting draft in place.
 In the dock, Escape folds the empty dock back to its toolbar. Going to another
-page does not fold it.
+page keeps it open, with your text and files, for the Project you wrote them for.
 
 If you opened a draft yourself, Escape or Back closes it. On a computer, the
 dock folds again if New chat opened it. Opening another chat leaves the draft, and collapsing the dock keeps it. On a phone the
