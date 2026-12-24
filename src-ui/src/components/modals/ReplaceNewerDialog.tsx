@@ -15,7 +15,7 @@ export interface NewerField {
 
 /** One version, with the lines the other does not have picked out. */
 function VersionText({ text, other }: { text: string; other?: string }) {
-  if (!text) return <pre className="replace-newer__empty">Empty</pre>;
+  if (!text) return <pre className="replace-newer__blank">Empty</pre>;
   const lines = text.split('\n');
   const others = new Set(other?.split('\n'));
   // Marking the only line there is would say nothing.
@@ -81,11 +81,6 @@ export function ReplaceNewerDialog({
           <Button ref={goBack} variant="secondary" onClick={onGoBack}>
             Go back
           </Button>
-          {onUseNewer && (
-            <Button variant="secondary" onClick={onUseNewer}>
-              Use the newer one
-            </Button>
-          )}
           <Button variant="primary" onClick={onReplace}>
             Replace with mine
           </Button>
@@ -93,6 +88,14 @@ export function ReplaceNewerDialog({
       }
     >
       <div className="replace-newer">
+        {onUseNewer && (
+          <p className="replace-newer__other">
+            Don’t need yours?{' '}
+            <Button variant="ghost" tone="link" onClick={onUseNewer}>
+              Use the newer one
+            </Button>
+          </p>
+        )}
         {named.length > 0 && (
           <p>Changed there: {named.map((field) => field.label).join(', ')}</p>
         )}

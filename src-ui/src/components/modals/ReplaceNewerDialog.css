@@ -26,6 +26,20 @@
   margin-bottom: var(--k-space-1);
 }
 
+/* A link in a sentence, with a thumb-sized target. */
+.replace-newer__other .button {
+  font-size: inherit;
+  min-block-size: 0;
+  padding: 0;
+  position: relative;
+}
+
+.replace-newer__other .button::after {
+  content: "";
+  inset: -13px -8px;
+  position: absolute;
+}
+
 /* Long text scrolls in its own box, so the buttons stay on screen. */
 .replace-newer pre {
   background: var(--k-bg);
@@ -43,11 +57,11 @@
 
 .replace-newer mark {
   background: var(--st-warning-soft);
-  border-radius: 3px;
+  border-radius: var(--st-radius-control);
   color: inherit;
 }
 
-.replace-newer .replace-newer__empty {
+.replace-newer .replace-newer__blank {
   color: var(--k-text-muted);
 }
 
