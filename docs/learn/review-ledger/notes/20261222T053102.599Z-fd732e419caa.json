@@ -1,0 +1,7 @@
+{
+  "revision": "ebd16257a8aa8c9062ff62cec11747d562fbb3df",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"The identity scan now excludes POST /api/registry/agents/install with a reason: a mutation naming its own target, refused for anyone but the operator before any catalog is read. That matches this reference's Install Agent from Registry section; the route-inventory paragraph and its three dispositions are unchanged.","inputs":["docs/reference/api.md","scripts/plugin-identity-enumeration-scan.mjs"]}
+  ]
+}

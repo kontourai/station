@@ -23,6 +23,11 @@ import {
   type ProjectRoomPresence,
 } from '@kontourai/station-contracts/project-room-browser';
 import { createLogger } from '../../utils/logger.js';
+import { AttachmentRefusedError } from '../orchestration/attachment-blob-store.js';
+import {
+  isProjectAccessUnanswered,
+  ProjectAccessUnansweredError,
+} from './project-access-recheck.js';
 import { ProjectRoomRefusal, ProjectRoomStore } from './project-room-store.js';
 import {
   ProjectRoomFilesUnavailable,
@@ -197,6 +202,8 @@ export class ProjectRoomService {
       // input.
       if (error instanceof ProjectRoomFilesUnavailable)
         throw new ProjectRoomRefusal('files_unavailable');
+      if (error instanceof AttachmentRefusedError)
+        throw new ProjectRoomRefusal('disk_low');
       throw new ProjectRoomRefusal('invalid');
     }
   }
@@ -995,19 +1002,23 @@ export class ProjectRoomService {
     );
   }
   async current(request: Request, admission: ProjectRoomAdmission) {
+    // A Station that is stopping cannot say; it has not taken access away.
+    if (this.closed) throw new ProjectAccessUnansweredError();
     try {
-      const current =
-        !this.closed &&
-        (await this.access.current(
-          request,
-          admission.scope,
-          admission.actorId,
-          'view',
-        ));
+      const current = await this.access.current(
+        request,
+        admission.scope,
+        admission.actorId,
+        'view',
+      );
+      // Stopping while it asked turns the answer into a no it did not mean.
+      if (!current && this.closed) throw new ProjectAccessUnansweredError();
       if (!current) this.removePresence(admission);
       return current;
     } catch (error) {
-      this.removePresence(admission);
+      // Presence outlasts a check that is asked again; the stream that gives
+      // up ends it.
+      if (!isProjectAccessUnanswered(error)) this.removePresence(admission);
       throw error;
     }
   }

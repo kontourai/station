@@ -331,6 +331,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Repository acquisition drives real hardened Git clone and checkout processes.
   'src-server/services/projects/__tests__/repository-acquisition-service.test.ts',
   'src-server/services/projects/__tests__/repository-acquisition-service.cancel.test.ts',
+  // A second process links an outside file in and out of the Library while reads race it.
+  'src-server/services/projects/__tests__/project-library-uploads.link-race.process.test.ts',
   'src-server/utils/__tests__/git-exec.cancellable.test.ts',
   // The Windows stop assertion spies on execFile without launching a child.
   'src-server/utils/__tests__/process-group-exec.test.ts',
@@ -1851,6 +1853,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Owns Chromium to render the approval pickers under a managed ceiling (#4518).
   'src-ui/src/__tests__/approval-ceiling-pickers.browser.test.tsx',
   'src-ui/src/__tests__/agent-model-picker.browser.test.tsx',
+  // Owns Chromium: jsdom keeps focus on a button that becomes disabled.
+  'src-ui/src/__tests__/action-control-focus.browser.test.tsx',
   // Owns Chromium to render the composer approval sheet under a managed ceiling (#4518).
   'src-ui/src/__tests__/composer-mode-sheet-managed.browser.test.tsx',
   // Mounted Coding tool navigation and sticky controls own a Chromium instance.

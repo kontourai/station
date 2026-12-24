@@ -1,0 +1,13 @@
+{
+  "revision": "3ac900296b5a899a1d606498b92aa1d8e0b633f6",
+
+  "notes": [
+    {"path":"docs/design/project-task-room-history.md","note":"Only the reading of the setting changed: a missing value is off. Matching to Projects, polling, storage and access are unchanged. Citing pages other than config.md, session-api.md and getting-started.md make no claim about the setting.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only the reading of the setting changed: a missing value is off. Matching to Projects, polling, storage and access are unchanged. Citing pages other than config.md, session-api.md and getting-started.md make no claim about the setting.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only the reading of the setting changed: a missing value is off. Matching to Projects, polling, storage and access are unchanged. Citing pages other than config.md, session-api.md and getting-started.md make no claim about the setting.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the reading of the setting changed: a missing value is off. Matching to Projects, polling, storage and access are unchanged. Citing pages other than config.md, session-api.md and getting-started.md make no claim about the setting.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]}
+  ]
+}

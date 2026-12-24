@@ -264,6 +264,15 @@ export class StationKitObservabilityRegistry {
     return entry ? this.toEntry(contributionRef, entry) : undefined;
   }
 
+  /**
+   * The folder a Kit was discovered in, when it came from one. Read by the
+   * registry routes to project a Kit that ships inside a plugin's folder
+   * through that plugin's visibility.
+   */
+  installationDirectory(contributionRef: string): string | undefined {
+    return this.#entries.get(contributionRef)?.directory;
+  }
+
   list(): StationKitRegistryEntry[] {
     return [...this.#entries.entries()]
       .map(([contributionRef, entry]) => this.toEntry(contributionRef, entry))

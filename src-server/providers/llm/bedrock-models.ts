@@ -55,6 +55,19 @@ const BEDROCK_PRICING_MAX_INFLIGHT_REGIONS = 8;
 const BEDROCK_PRICING_TIMEOUT_MS = 30_000;
 const BEDROCK_REGION_CATALOG_MAX_KEYS = 32;
 const BEDROCK_CACHE_TTL_MS = 15 * 60 * 1000;
+/** A request nobody waits for any more still ends. */
+const BEDROCK_LOOKUP_TIMEOUT_MS = 30_000;
+/** A request this old without an answer: nobody else waits for it. */
+export const PROVIDER_SILENT_AFTER_MS = 2_000;
+
+/** The provider gave no answer, which says nothing about its settings. */
+export class ProviderOutOfReachError extends Error {
+  constructor(provider: string, cause: unknown) {
+    super(`Station can't reach ${provider}.`, { cause });
+    this.name = 'ProviderOutOfReachError';
+  }
+}
+
 export function normalizeBedrockRegion(region: string): string {
   const normalized = region.trim();
   // archive#1557: the grammar lives in `bedrock-region.ts`
@@ -206,7 +219,7 @@ function resolveLaunchableBedrockSelector(
   const model = models.find((candidate) => candidate.modelId === modelId);
   if (!model) {
     throw new Error(
-      `Bedrock selector '${modelId}' is not present in AWS launchability evidence.`,
+      `Amazon Bedrock doesn't offer the model '${modelId}' for this account and region. Choose another one.`,
     );
   }
   if (!isLaunchableBedrockFoundationModel(model)) {
@@ -234,6 +247,16 @@ function resolveLaunchableBedrockSelector(
 export class BedrockModelCatalog {
   private bedrockClient: BedrockClient;
   private pricingClient: PricingClient;
+  /** How long `resolveModelId` waits for AWS; a start waits less. */
+  answerWithinMs = 5_000;
+  private lookup:
+    | {
+        lists: Promise<[BedrockModel[], InferenceProfile[]]>;
+        startedAt: number;
+      }
+    | undefined;
+  /** AWS last took a request and said nothing. */
+  private silent = false;
   private modelsCache: TimedCache<BedrockModel[]> | null = null;
   private profilesCache: TimedCache<InferenceProfile[]> | null = null;
   private pricingCache = new Map<string, TimedCache<ModelPricing[]>>();
@@ -304,6 +327,7 @@ export class BedrockModelCatalog {
     if (cached) {
       this.regionalCatalogs.delete(normalized);
       this.regionalCatalogs.set(normalized, cached);
+      cached.answerWithinMs = this.answerWithinMs;
       return cached;
     }
     while (this.regionalCatalogs.size >= BEDROCK_REGION_CATALOG_MAX_KEYS) {
@@ -318,6 +342,7 @@ export class BedrockModelCatalog {
       profile: this.profile,
       apiKey: this.apiKey,
     });
+    catalog.answerWithinMs = this.answerWithinMs;
     this.regionalCatalogs.set(normalized, catalog);
     return catalog;
   }
@@ -634,15 +659,68 @@ export class BedrockModelCatalog {
     }
   }
 
-  async resolveModelId(modelId: string): Promise<string> {
+  /** A lookup that nobody got an answer from yet. */
+  get answerPending(): boolean {
+    return this.lookup !== undefined;
+  }
+
+  private startLookup() {
+    // The AWS client itself waits for good on a network that says nothing.
+    const signal = AbortSignal.timeout(BEDROCK_LOOKUP_TIMEOUT_MS);
+    const lookup = {
+      startedAt: performance.now(),
+      lists: raceWithSignal(
+        Promise.all([
+          this.listModels({ signal }),
+          this.listInferenceProfiles({ signal }),
+        ]),
+        signal,
+      ).finally(() => {
+        this.silent = signal.aborted;
+        if (this.lookup === lookup) this.lookup = undefined;
+      }),
+    };
+    return lookup;
+  }
+
+  /**
+   * `patient` waits even for a provider that last said nothing. It is for a
+   * caller nobody waits for; the others go on at once until it answers.
+   */
+  async resolveModelId(
+    modelId: string,
+    { patient = false } = {},
+  ): Promise<string> {
+    let models: BedrockModel[];
+    let profiles: InferenceProfile[];
     try {
-      const [models, profiles] = await Promise.all([
-        this.listModels(),
-        this.listInferenceProfiles(),
-      ]);
+      // One request for everybody who asks meanwhile. Whoever stops waiting
+      // leaves it running, and the next one to ask finds its answer.
+      this.lookup ??= this.startLookup();
+      const { lists, startedAt } = this.lookup;
+      const age = performance.now() - startedAt;
+      this.silent ||= age >= PROVIDER_SILENT_AFTER_MS;
+      const left = this.silent && !patient ? 0 : this.answerWithinMs - age;
+      [models, profiles] = await raceWithSignal(
+        lists,
+        left > 0 ? AbortSignal.timeout(Math.ceil(left)) : AbortSignal.abort(),
+      );
+    } catch (error) {
+      this.silent ||= this.lookup !== undefined;
+      logger.debug('Could not read the Bedrock model list', { error });
+      throw new ProviderOutOfReachError('Amazon Bedrock', error);
+    }
+    // Both lists read as empty when AWS did not accept the credentials.
+    if (models.length === 0)
+      throw new Error(
+        "Amazon Bedrock didn't accept Station's AWS sign-in. Sign in to AWS again on the Station computer.",
+      );
+    try {
       return resolveLaunchableBedrockSelector(modelId, models, profiles);
     } catch (error) {
-      logger.debug('Failed to resolve model via inference profile lookup.');
+      // It may be offered by the next try, so that one asks AWS again.
+      this.modelsCache = null;
+      this.profilesCache = null;
       throw error;
     }
   }
@@ -655,6 +733,7 @@ export class BedrockModelCatalog {
       );
     }
     this.pricingInflight.clear();
+    this.lookup = undefined;
     this.modelsCache = null;
     this.profilesCache = null;
     this.pricingCache.clear();

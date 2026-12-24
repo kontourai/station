@@ -165,9 +165,22 @@ export const pluginPreviewSchema = z.object({
  */
 export const pluginValidateSchema = z
   .object({
-    source: z.string().trim().min(1).max(4096),
+    /** A plugin folder on this host: operator or command authority only. */
+    source: z.string().trim().min(1).max(4096).optional(),
+    /** Uploaded plugin.json text, validated without reading the host. */
+    manifest: z
+      .string()
+      .min(1)
+      .max(2 * 1024 * 1024)
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (body) => (body.source === undefined) !== (body.manifest === undefined),
+    {
+      message: 'Send exactly one of source or manifest',
+    },
+  );
 
 /**
  * `POST /api/plugin-proposals` (#2323 S5): an agent asks a person to install,
