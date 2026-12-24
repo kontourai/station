@@ -157,7 +157,8 @@ source and is refused for local directories. Other target sources require a
 Git URL; a shared filesystem path does not bypass the rule. Configure the
 selected Station and its credential through the CLI's normal connection flow.
 
-The HTTP flow uses authenticated `POST /api/plugins/preview`, followed by
+The HTTP flow, as the Station operator, uses authenticated
+`POST /api/plugins/preview`, followed by
 `POST /api/plugins/install` carrying the reviewed permissions, content digest,
 grant revision and dependency approvals. Do not substitute empty permission
 lists or a placeholder digest. See the SDK's

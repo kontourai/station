@@ -15,7 +15,7 @@ import {
   containsKnownCredential,
   isSecretField,
 } from '@kontourai/station-shared/redaction';
-import { Hono, type MiddlewareHandler } from 'hono';
+import { type Context, Hono, type MiddlewareHandler } from 'hono';
 import { isContextSafetyError } from '../../services/orchestration/context-safety.js';
 import type { PackageMcpAdmissionJournal } from '../../services/plugins/package-mcp-admission.js';
 import { withPluginContentLock } from '../../services/plugins/plugin-content-integrity.js';
@@ -37,6 +37,7 @@ import {
   pluginSettingsSchema,
   validate,
 } from '../schemas/schemas.js';
+import { stationPluginOperatorOnly } from './plugin-operator-authority.js';
 
 interface PluginConfigRouteDeps {
   packageMcpJournal?: PackageMcpAdmissionJournal;
@@ -46,6 +47,13 @@ interface PluginConfigRouteDeps {
   eventBus?: {
     emit: (event: ServerEventName, data?: Record<string, unknown>) => void;
   };
+  /**
+   * Whether this request's principal may see the named plugin, the
+   * projection `GET /api/plugins` applies (#2067). A plugin outside it
+   * answers every route here exactly as an absent one, before anything is
+   * read. `undefined` is a composition with no visibility: it answers none.
+   */
+  canSeePlugin: ((c: Context, name: string) => boolean) | undefined;
 }
 
 /**
@@ -203,6 +211,19 @@ function changedSettingKeys(
  */
 export const PLUGIN_SETTINGS_MAX_BODY_BYTES = 256 * 1024;
 
+function callerMaySeePlugin(
+  deps: Pick<PluginConfigRouteDeps, 'canSeePlugin'>,
+  c: Context,
+  name: string,
+): boolean {
+  try {
+    return deps.canSeePlugin?.(c, name) === true;
+  } catch {
+    // An unresolved principal sees no plugin, as in the plugin list.
+    return false;
+  }
+}
+
 export function registerPluginConfigRoutes(
   app: Hono,
   deps: PluginConfigRouteDeps,
@@ -219,6 +240,10 @@ export function registerPluginConfigRoutes(
     } catch (error) {
       return c.json({ error: errorMessage(error) }, 400);
     }
+    // Hidden equals absent: the same 404 the capture below gives a plugin
+    // nobody installed, before the installation is read.
+    if (!callerMaySeePlugin(deps, c, name))
+      return c.json({ error: 'Plugin is absent or not ready' }, 404);
     const run = async () => {
       try {
         const artifact = capturePluginRuntimeArtifact(
@@ -292,6 +317,7 @@ export function registerPluginConfigRoutes(
 
   app.put(
     '/:name/settings',
+    stationPluginOperatorOnly('change plugin settings'),
     validate(pluginSettingsSchema, {
       maxBodyBytes: PLUGIN_SETTINGS_MAX_BODY_BYTES,
     }),
@@ -477,6 +503,7 @@ export function registerPluginConfigRoutes(
 
   app.put(
     '/:name/overrides',
+    stationPluginOperatorOnly('change plugin contribution overrides'),
     validate(pluginOverridesSchema),
     capture,
     async (c) => {
