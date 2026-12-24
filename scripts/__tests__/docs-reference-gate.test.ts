@@ -218,8 +218,8 @@ describe('live documentation discovery', () => {
         { cwd: '/repo', encoding: 'buffer', windowsHide: true },
       ],
     ]);
-    expect(describeLiveDocScope()).toContain('9 recursive tracked directory');
-    expect(describeLiveDocScope()).toContain('9 named file scope');
+    expect(describeLiveDocScope()).toContain('8 recursive tracked directory');
+    expect(describeLiveDocScope()).toContain('8 named file scope');
   });
 
   it('checks tracked decision evidence separately from paths in the prose', () => {
