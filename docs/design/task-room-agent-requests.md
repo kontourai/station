@@ -510,7 +510,7 @@ immediately before returning commit admission. A late response
 cannot clear the draft after its captured authority expires. Unsaved navigation and
 close guards protect local drafts. The composer saves bounded drafts and exact
 uncertain operations in this browser tab's session storage. A reload offers
-explicit restoration; it never sends, retries, or treats a missing receipt as
+explicit restoration; it never sends or retries, and one missing receipt is no
 proof of failure. Agent retries preserve the original operation ID, recipient,
 prompt and context digest. Room-message retries preserve proposal ID, text and
 occurrence time; a new server-default timestamp would conflict with the original
@@ -523,9 +523,13 @@ with one of them, so the original never ran. The composer keeps the
 text and the files, also of a request restored after a reload, and the next
 send is a new request. A retry that finds the first try still `starting` changes
 nothing: the composer keeps both and asks again by itself until the state is known.
-A page that was left before the answer came looks the request up when it opens
-again: sent clears the saved copy, refused gives text and files back, and only
-a request Station does not know is put to the person. Concurrent views compare their last saved snapshot before a
+Opening another page while a request is being sent asks nothing and does not stop
+it. A page that was left before the answer came looks the request up when it opens
+again: sent clears the saved copy, refused gives text and files back. Station
+lists every request it has, so one still missing after five looks in about eight
+seconds was dropped by the closing page: text and files come back, and sending
+them unchanged keeps the operation ID, so a late arrival still runs once. The
+person is asked only while Station cannot be read. Concurrent views compare their last saved snapshot before a
 write or removal, so a stale composer cannot overwrite newer uncertain intent.
 Explicit Discard removes only the local copy, not work
 that may already be running. Cancel keeps the saved copy.
