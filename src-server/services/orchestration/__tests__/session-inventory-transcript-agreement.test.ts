@@ -1,10 +1,6 @@
-import { join } from 'node:path';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { describe, expect, test } from 'vitest';
-import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../event-store.js';
-
-const tempRoot = trackTempDirs();
 
 /** Seeded PRNG, so a failure names one reproducible case. */
 function mulberry32(seed: number) {
@@ -191,14 +187,16 @@ function transcriptCompletions(store: EventStore, threadId: string) {
 }
 
 describe('the Session inventory lists tool results exactly as the transcript shows them (#4178)', () => {
+  // Both cases write thousands of events, each its own transaction, but test
+  // only what is read back; those reads are the same in memory. On a file the
+  // writes took over 90 % of the time, and far more while the disk was busy.
+  // Not fewer sessions: some of the rarest shapes first occur after 700.
   test('agrees with the transcript on 1,000 seeded sessions in the shapes real writers emit', ({
     skip,
   }) => {
     // This override selects the performance case for its separate diagnostic.
     if (process.env.STATION_UNCACHED_PERFORMANCE_ONLY === '1') skip();
-    const store = new EventStore(
-      join(tempRoot('station-inventory-differential-'), 'orchestration.sqlite'),
-    );
+    const store = new EventStore(':memory:');
     try {
       const random = mulberry32(4178);
       const mismatches: string[] = [];
@@ -236,9 +234,7 @@ describe('the Session inventory lists tool results exactly as the transcript sho
     } finally {
       store.close?.();
     }
-    // 1,000 seeded sessions take ~22-25 s locally; the 30 s default left a
-    // loaded CI shard no headroom (#5741).
-  }, 60_000);
+  });
 
   test('one call id carrying 10k events reuses its projection across pages and reads only the new late result', ({
     skip,
@@ -249,9 +245,7 @@ describe('the Session inventory lists tool results exactly as the transcript sho
       process.env.STATION_UNCACHED_PERFORMANCE_ONLY !== '1'
     )
       skip();
-    const store = new EventStore(
-      join(tempRoot('station-inventory-differential-'), 'orchestration.sqlite'),
-    );
+    const store = new EventStore(':memory:');
     try {
       const threadId = 'station:1:session:one-call-id';
       store.appendEvent({
