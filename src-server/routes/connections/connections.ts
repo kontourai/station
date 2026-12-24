@@ -3,6 +3,7 @@ import { hasConfigurableEngineProgram } from '@kontourai/station-contracts/conne
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import { maySignInEngines } from '../../security/engine-login-authority.js';
@@ -25,6 +26,7 @@ import {
   EngineProxyConfigurationError,
   EngineProxyFormatError,
 } from '../../services/connections/engine-proxy-routing.js';
+import { NO_ENGINE_CHECKS } from '../../services/connections/no-engine-checks.js';
 import { ProviderCheckDestinationError } from '../../services/connections/provider-check-destination.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
@@ -458,14 +460,9 @@ export function createConnectionRoutes(
           async (beginMutation) => {
             // This read shares the configuration queue with the settings update.
             // Inspecting prerequisites here could start an engine being turned off.
-            const inspection = {
-              includePrerequisites: false,
-              includeModelCatalog: false,
-              includeCommands: false,
-            };
             const existing = await connectionService.getConnection(
               id,
-              inspection,
+              NO_ENGINE_CHECKS,
             );
             if (body.kind !== 'model') {
               const launchSettings =
@@ -474,7 +471,7 @@ export function createConnectionRoutes(
                   : hasConfigurableEngineProgram(id)
                     ? (
                         await connectionService.listRuntimeConnectionCatalog(
-                          inspection,
+                          NO_ENGINE_CHECKS,
                         )
                       ).find((candidate) => candidate.id === id)
                     : undefined;
@@ -657,6 +654,8 @@ export function createConnectionRoutes(
 
   app.post('/:id/test', async (c) => {
     try {
+      // A person asks to look again: no answer from before.
+      forgetCliProbes();
       const data = await connectionService.testConnection(param(c, 'id'));
       return c.json({ success: true, data });
     } catch (error: unknown) {

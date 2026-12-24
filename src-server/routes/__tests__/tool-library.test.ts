@@ -592,9 +592,14 @@ test.each([
           getMCPToolCatalog: () => [],
         },
         connectionService: {
-          listRuntimeConnections: async () => [
-            { id: engine, type: engine, enabled: true },
-          ],
+          listRuntimeConnections: async (options?: {
+            includePrerequisites?: boolean;
+          }) => {
+            // Which engines there are needs no check of any of them: this
+            // list is read every few seconds.
+            expect(options?.includePrerequisites).toBe(false);
+            return [{ id: engine, type: engine, enabled: true }];
+          },
         },
         agentService: {
           listAgents: async () =>
@@ -639,6 +644,10 @@ test.each([
           },
         }),
       });
+    expect((await runtime.engines()).map((row) => row.id)).toEqual([
+      'station',
+      engine,
+    ]);
     const response = await save();
     expect(response.status, await response.clone().text()).toBe(
       engine === 'acp' || transport === 'stdio' ? 409 : 200,

@@ -7,6 +7,7 @@ import {
   parseClaudeAuthStatus,
 } from '../claude-auth.js';
 import { runCliCommand } from '../cli-auth.js';
+import { forgetCliProbes } from '../shared-cli-probe.js';
 
 const makeTempDir = trackTempDirs();
 
@@ -58,6 +59,7 @@ vi.mock('node:child_process', async (original) => {
 });
 
 beforeEach(() => {
+  forgetCliProbes();
   secure.platform = 'darwin';
   secure.userInfoFailure = false;
   secure.calls = [];
@@ -97,6 +99,39 @@ describe('detectClaudeAuthState', () => {
         'Claude Code-credentials',
       ],
     ]);
+  });
+
+  test('asks the Keychain once for everyone, also after a refusal, until something changed', async () => {
+    const ask = () =>
+      detectClaudeAuthState({ USER: 'fixture-user' }, '/missing');
+    // The person said no to the dialog.
+    secure.failure = { code: 128 };
+    await expect(Promise.all([ask(), ask()])).resolves.toEqual([
+      'unknown',
+      'unknown',
+    ]);
+    await expect(ask()).resolves.toBe('unknown');
+    expect(secure.calls).toHaveLength(1);
+
+    // Check, or a change to the engine.
+    forgetCliProbes();
+    secure.failure = undefined;
+    secure.result = JSON.stringify({
+      claudeAiOauth: { refreshToken: 'fixture-token' },
+    });
+    await expect(ask()).resolves.toBe('authenticated');
+    await expect(ask()).resolves.toBe('authenticated');
+    expect(secure.calls).toHaveLength(2);
+  });
+
+  test('a login that is not there is looked for again', async () => {
+    const ask = () =>
+      detectClaudeAuthState({ USER: 'fixture-user' }, '/missing');
+    await expect(ask()).resolves.toBe('unauthenticated');
+    secure.result = JSON.stringify({
+      claudeAiOauth: { refreshToken: 'fixture-token' },
+    });
+    await expect(ask()).resolves.toBe('authenticated');
   });
 
   test.each([' fixture-user ', 'invalid/account'])(

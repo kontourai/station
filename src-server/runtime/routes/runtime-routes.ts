@@ -925,6 +925,7 @@ import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comment
 import { appHomeActive } from '../../services/connections/connection-env.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
+import { NO_ENGINE_CHECKS } from '../../services/connections/no-engine-checks.js';
 import { pinnedHostListenerFor } from '../../services/connections/pinned-host-listener.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
@@ -10990,7 +10991,7 @@ export function configureRuntimeRoutes(
         engineIdentities: () =>
           context.connectionService.listEngineConnectionIdentities(),
         runtimeConnections: () =>
-          context.connectionService.listRuntimeConnections(),
+          context.connectionService.listRuntimeConnections(NO_ENGINE_CHECKS),
         resolveToolServer: (id) =>
           context.configLoader.loadIntegration(id).catch(() => null),
       }),

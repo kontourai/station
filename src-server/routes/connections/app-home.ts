@@ -61,6 +61,7 @@ import {
   museCredentialState,
   withoutAmbientMuseApiKey,
 } from '../../providers/auth/muse-auth.js';
+import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import {
   maySignInEngines,
   maySignInSavedProfile,
@@ -109,6 +110,7 @@ import {
   loginAttempts,
   readAttemptId,
 } from '../../services/connections/login-attempts.js';
+import { NO_ENGINE_CHECKS } from '../../services/connections/no-engine-checks.js';
 import { appHomeCleared, appHomeImport } from '../../telemetry/metrics.js';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
 import { resolveHomeDir } from '../../utils/paths.js';
@@ -470,13 +472,6 @@ function importFailureMessage(reason: string | undefined): string {
  */
 const APP_HOME_ENABLED_CLEAR_REFUSAL =
   'Turn off "Run sessions in a Station-managed app home" for this connection before clearing its app home.';
-
-/** Inspection options that read a connection without running any engine. */
-const NO_ENGINE_CHECKS = {
-  includePrerequisites: false,
-  includeModelCatalog: false,
-  includeCommands: false,
-} as const;
 
 type CredentialRecoveryConnectionService = Pick<
   ConnectionService,
@@ -1205,6 +1200,8 @@ export function createAppHomeRoutes(deps?: {
       const target = await accountTarget(id, c.req.query('profileRef'));
       if (!target) return c.json(credentialRecoveryUnavailable(), 404);
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+      // What was read about this account before is about to change.
+      forgetCliProbes();
       const body: unknown = await c.req.json();
       if (
         !body ||

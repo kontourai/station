@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { CliCommandResult } from '../cli-auth.js';
-import { forgetCliProbes, shareCliProbe } from '../shared-cli-probe.js';
+import type { CliAuthState, CliCommandResult } from '../cli-auth.js';
+import {
+  forgetCliProbes,
+  keychainRefused,
+  shareCliProbe,
+  shareKeychainRead,
+} from '../shared-cli-probe.js';
 
 const ok = (stdout = 'fine'): CliCommandResult => ({
   stdout,
@@ -128,5 +133,52 @@ describe('one run for everyone who asks', () => {
     // And it stays asked, not remembered, until someone signs in.
     void ask();
     expect(runs).toHaveLength(3);
+  });
+});
+
+describe('the Keychain', () => {
+  test('a refusal holds ten minutes, a sign-in one, and a missing login not at all', async () => {
+    const read = vi.fn<() => Promise<CliAuthState | undefined>>();
+    const ask = () => shareKeychainRead('login', read);
+
+    read.mockResolvedValue(undefined);
+    await ask();
+    await ask();
+    expect(read).toHaveBeenCalledTimes(2);
+
+    read.mockResolvedValue('authenticated');
+    await Promise.all([ask(), ask()]);
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(await ask()).toBe('authenticated');
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(keychainRefused('login')).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    read.mockResolvedValue('unknown');
+    await ask();
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
+    expect(await ask()).toBe('unknown');
+    expect(read).toHaveBeenCalledTimes(4);
+    // The reader that needs the credential itself doesn't ask either.
+    expect(keychainRefused('login')).toBe(true);
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(keychainRefused('login')).toBe(false);
+    await ask();
+    expect(read).toHaveBeenCalledTimes(5);
+  });
+
+  test('an answer to a read from before a change is not kept', async () => {
+    let finish = (_answer: CliAuthState) => {};
+    const first = shareKeychainRead(
+      'login',
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    forgetCliProbes();
+    finish('unknown');
+    await first;
+    expect(keychainRefused('login')).toBe(false);
   });
 });

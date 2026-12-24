@@ -1,12 +1,20 @@
 import { createHash } from 'node:crypto';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
-import type { CliCommandResult } from './cli-auth.js';
+import type { CliAuthState, CliCommandResult } from './cli-auth.js';
 
 /**
  * How long a good answer serves later readers. Adding one engine makes the
  * agents, engines, model picker and status reads ask within a few seconds.
  */
 const REUSE_MS = 5_000;
+
+/**
+ * How long a Keychain answer serves. macOS may ask the person for access, and
+ * its dialog takes the focus: read again on every return to the app, it would
+ * ask forever. A refusal, or a dialog nobody answered, holds longest.
+ */
+const KEYCHAIN_REUSE_MS = 60_000;
+const KEYCHAIN_REFUSAL_MS = 10 * 60_000;
 
 type RunProbe = (
   command: string,
@@ -31,6 +39,60 @@ const probes = new Map<string, Probe>();
  */
 export function forgetCliProbes(): void {
   probes.clear();
+  keychainReads.clear();
+}
+
+type KeychainAnswer = CliAuthState | undefined;
+interface KeychainRead {
+  answer: Promise<KeychainAnswer>;
+  until?: number;
+  refused?: true;
+}
+const keychainReads = new Map<string, KeychainRead>();
+
+/** For a reader that needs the credential itself: don't ask again yet. */
+export function keychainRefused(login: string): boolean {
+  const known = keychainReads.get(login);
+  return known?.refused === true && Date.now() < (known.until ?? 0);
+}
+
+export function noteKeychainRefusal(login: string): void {
+  keychainReads.set(login, {
+    answer: Promise.resolve('unknown'),
+    until: Date.now() + KEYCHAIN_REFUSAL_MS,
+    refused: true,
+  });
+}
+
+/**
+ * One Keychain read for everyone who asks about the same login. Only the
+ * sign-in state is kept, never the credential. "No such login" is not reused,
+ * so a new sign-in shows at the next look.
+ */
+export function shareKeychainRead(
+  login: string,
+  read: () => Promise<KeychainAnswer>,
+): Promise<KeychainAnswer> {
+  const known = keychainReads.get(login);
+  if (known && (known.until === undefined || Date.now() < known.until))
+    return known.answer;
+  const entry: KeychainRead = {
+    answer: read().then(
+      (answer) => {
+        if (keychainReads.get(login) !== entry) return answer;
+        if (answer === undefined) keychainReads.delete(login);
+        else if (answer === 'unknown') noteKeychainRefusal(login);
+        else entry.until = Date.now() + KEYCHAIN_REUSE_MS;
+        return answer;
+      },
+      (error: unknown) => {
+        if (keychainReads.get(login) === entry) keychainReads.delete(login);
+        throw error;
+      },
+    ),
+  };
+  keychainReads.set(login, entry);
+  return entry.answer;
 }
 
 /**
