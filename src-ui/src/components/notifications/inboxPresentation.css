@@ -24,7 +24,7 @@
 
 /* A person decides: the accent a chat that needs you has. */
 .inbox-mark--decision {
-  background: var(--st-accent-soft);
+  background: color-mix(in oklab, var(--st-accent) 13%, transparent);
   color: var(--st-accent);
 }
 .inbox-mark--active {
