@@ -257,6 +257,13 @@ const basesWithSnapshot = new Set<string>();
 /** Last sequence this document applied, retained when a transport is replaced. */
 const appliedCursors = new Map<string, string>();
 const streamEpochs = new Map<string, string>();
+/**
+ * Connections (by apiBase, legacy `/events` ones prefixed) this document has
+ * opened before. Any later open, whether after a failure, a `restart()` (a
+ * long sleep, an authority change) or a rebuilt stream, may have missed
+ * general events, so it owes listeners a resumed notice.
+ */
+const generalOpened = new Set<string>();
 
 /** Re-read present-tense state when a previously viewed authority returns. */
 function notifyOrchestrationAuthorityChanged(apiBase: string): void {
@@ -892,8 +899,6 @@ function connectOrchestrationEventStream(
   // behind it has nothing newer to fetch: without this it saw the read in
   // flight, owed another, and every fresh connect read the whole list twice.
   let snapshotRestartedListRead = false;
-  // Set by a failure; the next open owes general-event listeners a notice.
-  let generalEventsMissed = false;
   // HTTP requests can stay healthy while the event endpoint sends only
   // keepalives. Those bytes satisfy the SDK's silence watchdog, but cannot
   // finish a reconnect. Give replay its own progress deadline.
@@ -963,11 +968,10 @@ function connectOrchestrationEventStream(
         // #4568: Station re-sends every wait still queued after it opens.
         clearEngineStartWaits(apiBase);
         sharedOrchestrationStreamOpened(apiBase, response);
-        if (generalEventsMissed) {
-          generalEventsMissed = false;
-          // In legacy mode the `/events` connection announces its own.
-          if (streamModes.get(apiBase)) announceGeneralEventsResumed(apiBase);
-        }
+        // In legacy mode the `/events` connection announces its own.
+        if (generalOpened.has(apiBase) && streamModes.get(apiBase))
+          announceGeneralEventsResumed(apiBase);
+        generalOpened.add(apiBase);
       },
       onMessage: (raw) => {
         if (
@@ -1306,7 +1310,6 @@ function connectOrchestrationEventStream(
           return;
         clearEngineStartWaits(apiBase);
         cancelRecovery();
-        generalEventsMissed = true;
         receiving = false;
         if (setStreamConnectionState(apiBase, 'interrupted'))
           recordReplayConnection(apiBase, 'interrupted');
@@ -1374,6 +1377,9 @@ function connectOrchestrationEventStream(
         )
           return;
         sharedOrchestrationStreamRetrying(apiBase);
+        // A tab opened in the background read its lists long before this,
+        // its first open: it owes them the same notice.
+        generalOpened.add(apiBase);
         // #6937: a tab shown again is behind until the server says otherwise.
         if (getStreamConnectionState(apiBase).phase === 'interrupted')
           setStreamConnectionState(apiBase, 'receiving');
@@ -1439,8 +1445,6 @@ function startLegacyGeneral(apiBase: string): void {
   if (station && station.routeKind !== 'host') return;
   const owned = activeSources.get(apiBase);
   if (!owned || owned.legacyGeneral) return;
-  // Set by a failure; the next open owes listeners a notice.
-  let generalEventsMissed = false;
   const current = () =>
     activeSources.get(apiBase) === owned &&
     owned.legacyGeneral === legacy &&
@@ -1454,12 +1458,14 @@ function startLegacyGeneral(apiBase: string): void {
     retryDelayMs: 3000,
     maxRetryDelayMs: 30_000,
     onOpen: () => {
-      if (!current() || !generalEventsMissed) return;
-      generalEventsMissed = false;
-      announceGeneralEventsResumed(apiBase);
+      if (!current()) return;
+      if (generalOpened.has(`legacy:${apiBase}`))
+        announceGeneralEventsResumed(apiBase);
+      generalOpened.add(`legacy:${apiBase}`);
     },
-    onError: () => {
-      generalEventsMissed = true;
+    // Held back until now, as for the main stream above.
+    onRetry: () => {
+      if (current()) generalOpened.add(`legacy:${apiBase}`);
     },
     onMessage: (message) => {
       if (!current()) return;

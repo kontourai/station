@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import {
@@ -360,6 +361,8 @@ describe('PUT /:name/settings prototype pollution (station#4307)', () => {
   function createApp(root: string, emit = vi.fn()) {
     const app = new Hono();
     registerPluginConfigRoutes(app, {
+      // The operator sees every plugin; visibility has its own route test.
+      canSeePlugin: () => true,
       eventBus: { emit } as never,
       logger: {
         debug: vi.fn(),
@@ -370,7 +373,8 @@ describe('PUT /:name/settings prototype pollution (station#4307)', () => {
       pluginsDir: join(root, 'plugins'),
       projectHomeDir: root,
     });
-    return app;
+    // Settings and overrides are the operator's; this file's caller is them.
+    return withOperatorPrincipal(app);
   }
 
   function seedPlugin(root: string, dirName: string, manifest: unknown) {
@@ -545,6 +549,8 @@ describe('PUT /:name/settings unbounded nesting (station#4307 review)', () => {
   function createApp(root: string) {
     const app = new Hono();
     registerPluginConfigRoutes(app, {
+      // The operator sees every plugin; visibility has its own route test.
+      canSeePlugin: () => true,
       logger: {
         debug: vi.fn(),
         error: vi.fn(),
@@ -554,7 +560,8 @@ describe('PUT /:name/settings unbounded nesting (station#4307 review)', () => {
       pluginsDir: join(root, 'plugins'),
       projectHomeDir: root,
     });
-    return app;
+    // Settings and overrides are the operator's; this file's caller is them.
+    return withOperatorPrincipal(app);
   }
 
   test('the OVERRIDES route is capped too, and its boundary holds', async () => {
@@ -719,13 +726,15 @@ describe('managed configuration uses captured installation authority', () => {
           phase === 'pending' ? { activationSession: session } : undefined,
         );
         unlinkSync(join(pluginsDir, 'configured'));
-        const app = new Hono();
-        registerPluginConfigRoutes(app, {
+        const routes = new Hono();
+        registerPluginConfigRoutes(routes, {
+          canSeePlugin: () => true,
           projectHomeDir: root,
           pluginsDir,
           packageMcpJournal: journal,
           logger,
         });
+        const app = withOperatorPrincipal(routes);
         for (const path of ['settings', 'providers', 'changelog', 'overrides'])
           expect((await app.request(`/configured/${path}`)).status).toBe(
             phase === 'ready' ? 200 : 404,

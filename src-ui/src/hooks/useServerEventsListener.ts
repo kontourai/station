@@ -26,9 +26,19 @@ import { subscribeSharedOrchestrationStream } from './orchestration/sharedStream
 
 type EventHandler = (data: Record<string, unknown>) => void;
 
-function reloadPluginRegistry(): void {
+/**
+ * Rebuilds the plugin registry. `onlyIfChanged` (after a reconnect, authority
+ * model E-7) rebuilds it only if a plugin changed while the stream was down,
+ * so a turn-off missed then still unloads the plugin. A window that never
+ * listed a plugin has nothing to unload, and looks for a first one.
+ */
+function refreshPluginRegistry(onlyIfChanged?: boolean): void {
   void import('../core/PluginRegistry')
-    .then(({ pluginRegistry }) => pluginRegistry.reload())
+    .then(({ pluginRegistry }) => {
+      if (!onlyIfChanged) return pluginRegistry.reload();
+      if (pluginRegistry.turnOff) return pluginRegistry.turnOff.reconcile();
+      return pluginRegistry.readAgainQuietly();
+    })
     .catch(() => {});
 }
 
@@ -245,6 +255,11 @@ function refreshEngineReadiness(queryClient: QueryClient): void {
   }
 }
 
+function invalidatePluginFrames(qc: any): void {
+  qc.invalidateQueries({ queryKey: ['projects'] });
+  qc.invalidateQueries({ queryKey: ['plugins'] });
+}
+
 const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
   [SERVER_EVENTS.AGENTS_CHANGED]: refreshEngineReadiness,
   [SERVER_EVENTS.ACP_STATUS]: (qc) => {
@@ -295,10 +310,11 @@ const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
   // invalidating the `plugins` query alone left an open frame bridging with
   // a permission the panel had just reported as removed, until some
   // unrelated reload happened to refresh the registry.
-  [SERVER_EVENTS.PLUGINS_GRANTS_CHANGED]: (qc) => {
-    qc.invalidateQueries({ queryKey: ['projects'] });
-    qc.invalidateQueries({ queryKey: ['plugins'] });
-  },
+  [SERVER_EVENTS.PLUGINS_GRANTS_CHANGED]: invalidatePluginFrames,
+  // E-7: Turn off must stop code that is already running, not only new
+  // fetches. The registry rebuild (below) unloads it; the list query is
+  // re-read so surfaces show it as off.
+  [SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED]: invalidatePluginFrames,
   [SERVER_EVENTS.PLUGINS_UPDATES_AVAILABLE]: (qc) => {
     qc.invalidateQueries({ queryKey: ['plugin-updates'] });
   },
@@ -327,6 +343,7 @@ const PLUGIN_REGISTRY_RELOAD_EVENTS: ReadonlySet<string> = new Set([
   SERVER_EVENTS.PLUGINS_REMOVED,
   SERVER_EVENTS.PLUGINS_UPDATED,
   SERVER_EVENTS.PLUGINS_GRANTS_CHANGED,
+  SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED,
 ]);
 
 export function invalidateQueriesForServerEvent(
@@ -334,7 +351,7 @@ export function invalidateQueriesForServerEvent(
   queryClient: { invalidateQueries: (options: any) => unknown },
 ) {
   EVENT_HANDLERS[event]?.(queryClient);
-  if (PLUGIN_REGISTRY_RELOAD_EVENTS.has(event)) reloadPluginRegistry();
+  if (PLUGIN_REGISTRY_RELOAD_EVENTS.has(event)) refreshPluginRegistry();
 }
 
 /**
@@ -370,9 +387,11 @@ const DATA_CHANGED_KEYS = [
  * a reconnect that follows an outage lands beside the health recovery's own
  * refetches (`useQueryCacheReconnectSync`).
  *
- * Not replayed: toasts and navigation. The registry rebuild disposes every
- * loaded plugin, which is too much to do on each reconnect, so the registry
- * first checks whether its inventory changed (`reloadIfInventoryChanged`).
+ * Not replayed: toasts, navigation and the unconditional plugin registry
+ * reload. The rebuild disposes every loaded plugin, which is too much to do on
+ * each reconnect without knowing a plugin event was missed; instead the
+ * registry compares its plugins (`PluginTurnOff.reconcile`) and rebuilds only
+ * when one changed, so a turn-off missed while disconnected still unloads it.
  */
 export function invalidateQueriesForMissedServerEvents(
   queryClient: QueryClient,
@@ -389,6 +408,7 @@ export function invalidateQueriesForMissedServerEvents(
   keepInFlight.invalidateQueries({
     queryKey: serverUpdateStateQueryKey(apiBase),
   });
+  refreshPluginRegistry(true);
 }
 
 export function useServerEventsListener(
@@ -441,11 +461,6 @@ export function useServerEventsListener(
         const event = message.event;
         if (event === GENERAL_EVENTS_RESUMED_EVENT) {
           invalidateQueriesForMissedServerEvents(queryClient, apiBase);
-          void import('../core/PluginRegistry')
-            .then(({ pluginRegistry }) =>
-              pluginRegistry.reloadIfInventoryChanged(),
-            )
-            .catch(() => {});
           return;
         }
         if (

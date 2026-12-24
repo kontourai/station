@@ -238,6 +238,60 @@ shared by the installer, lifecycle/configuration routes and distribution
 lifecycle service. See [the guide](../../guides/plugins.md#required-home-and-inboxchat-slots)
 for consent and extraction limits and the route/component evidence owners.
 
+## Station plugin lifecycle authority
+
+[The lifecycle check](../../../src-server/routes/plugins/plugin-operator-authority.ts)
+is the one rule for every verb that changes Station plugin code or its
+configuration: the operator in person or one of their own devices, never an
+agent. It is built on `isOperatorInPersonNotAgent` and reads only the principal
+the auth boundary bound to the request.
+
+**Intent and Interface.** `stationPluginOperatorOnly(what)` is route middleware;
+`refuseUnlessStationPluginOperator(c, what)` is its inline form for routes that
+decide on the target first (registry removal through an agent id);
+`isStationPluginOperator(request)` answers `canManage` on
+`GET /api/plugins/safe-mode` and the proposal route's host-folder rule.
+
+**Contract.** Install (direct, registry, and the registry's raw tree copy of
+a catalog package), recovery and its preview, preview, update (direct,
+managed and registry), removal (including plugin-provided registry layouts and
+agent ids), settings, overrides, permission grants and withdrawals, and Turn
+off and Turn on refuse any other caller before reading the plugin, so installed,
+hidden and absent plugins answer alike. A person gets
+`plugin-operator-required`; Station's agent tools, internal token and delegated
+Stations get `person-approval-required`. Bundle delivery projects through the
+caller's visibility in `plugin-public-routes.ts`. Turning a plugin off or on
+emits `plugins:browser-admission-changed` with its name. In the browser,
+[withdrawal tracking](../../../src-ui/src/core/pluginTurnOff.ts), loaded only
+once a Station lists a plugin, treats a plugin whose code may have run in the
+window and that a successfully read listing no longer admits (turned off,
+removed, hidden or not ready, but not a row still activating or unreadable)
+as withdrawn. Whenever the general stream reopens, it re-reads the list and
+rebuilds the registry if a plugin's admission, version or permissions changed. Every successful
+install, recovery or direct update records its installer and scope in
+[the attribution record](../../../src-server/services/plugins/plugin-install-attribution.ts),
+display and audit data only; removal clears it. The scope is always `station`
+until user and project plugins exist.
+
+Every read addressed by plugin name (settings, changelog, providers,
+overrides, permissions, the `fetch` stub, the plugin server mount, and Kits in
+a plugin's folder) answers a hidden plugin exactly as an absent one through
+the caller's projection. Retained generations, trusted-permission approvals and
+layout-catalog and Kit writes are operator-only. `POST /validate` reads a host
+folder only for the operator or `coding:exec` and names installed conflicts
+only to the operator; `validate_plugin` sends uploaded `plugin.json` text. A
+background rollout update keeps the original installer or records
+`service:plugin-rollouts`.
+
+**Seam, Implementation, callers, and tests.** The install, lifecycle, config,
+public, rollout, safe-mode, host-approval, validate and registry routes call
+it. The composition test
+`plugin-operator-lifecycle.routes.test.ts` drives every write through the real
+auth boundary for the operator, the operator's device, another person's device,
+a delegation, the internal token and an agent-tool request. **Do not
+reintroduce:** a person-only check for these verbs, a lookup before the refusal,
+or the internal token treated as the operator.
+
 ## InstalledPluginInventory
 
 [The inventory scanner](../../../src-server/services/plugins/installed-plugin-inventory.ts)
