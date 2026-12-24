@@ -1,13 +1,14 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
   readFileSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { LocalTargetStore } from '../browser-local-targets.js';
 import {
@@ -89,20 +90,52 @@ test('makes nothing where there was no Browser', async () => {
   expect(existsSync(join(home, 'browser'))).toBe(false);
 });
 
-test.skipIf(process.platform === 'win32')(
-  'leaves a profile that another process has open, and removes it later',
-  async () => {
+describe.skipIf(process.platform === 'win32')('a lock on the profile', () => {
+  const lockedBy = (pid: number) => {
     const f = setup('pier');
-    const lock = join(f.profile('pier'), 'SingletonLock');
-    symlinkSync(`this-computer-${process.pid}`, lock);
-    await expect(deleteBrowserProject(f.home, 'pier')).rejects.toThrow(
-      'Another process',
+    symlinkSync(
+      `this-computer-${pid}`,
+      join(f.profile('pier'), 'SingletonLock'),
     );
-    expect(hasBrowserData(f.home, 'pier')).toBe(true);
-    // The process ended, and left its lock behind.
-    rmSync(lock);
-    symlinkSync(`this-computer-${2 ** 22 + 1}`, lock);
+    return f;
+  };
+
+  test('of a browser that has it open keeps the profile until it ends', async () => {
+    const f = setup('pier');
+    // Any program, started for this profile as Station starts Chromium.
+    const browser = spawn(
+      process.execPath,
+      [
+        '-e',
+        'setInterval(() => {}, 1000)',
+        '--',
+        `--user-data-dir=${f.profile('pier')}`,
+      ],
+      { stdio: 'ignore' },
+    );
+    const ended = once(browser, 'exit');
+    try {
+      await once(browser, 'spawn');
+      symlinkSync(
+        `this-computer-${browser.pid}`,
+        join(f.profile('pier'), 'SingletonLock'),
+      );
+      await expect(deleteBrowserProject(f.home, 'pier')).rejects.toThrow(
+        'Another process',
+      );
+      expect(hasBrowserData(f.home, 'pier')).toBe(true);
+    } finally {
+      browser.kill('SIGKILL');
+      await ended;
+    }
+    // Killed, it left its lock behind.
     await deleteBrowserProject(f.home, 'pier');
     expect(hasBrowserData(f.home, 'pier')).toBe(false);
-  },
-);
+  });
+
+  test('whose number belongs to another program by now keeps nothing', async () => {
+    const f = lockedBy(process.pid);
+    await deleteBrowserProject(f.home, 'pier');
+    expect(hasBrowserData(f.home, 'pier')).toBe(false);
+  });
+});

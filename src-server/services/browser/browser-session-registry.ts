@@ -7,15 +7,17 @@
  * capture. Bounded action history counts truncation even when nobody watches (D6).
  * See docs/guides/browser-workspace.md for lifecycle and authority boundaries.
  */
+import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { readdir, readlink, rm } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { basename, join, posix } from 'node:path';
 import {
   BROWSER_PANE_TAB_LIMIT,
   type BrowserNavigationView,
 } from '@kontourai/station-contracts/workspace-browser-pane';
 import { writeJsonDurably } from '@kontourai/station-shared/durable-json-file';
+import { scrubBootInternalSecrets } from '../../utils/child-process-environment.js';
 import {
   type BrowserColorScheme,
   browserColorSchemeParams,
@@ -495,26 +497,48 @@ export function browserProjectProfilesDir(
   return join(stationHome, 'browser', 'profiles', digest(projectId));
 }
 
+/** The command line of a process, or `''` when it has ended. */
+function commandLineOf(pid: number): Promise<string> {
+  return new Promise((resolve, reject) =>
+    execFile(
+      'ps',
+      ['-ww', '-o', 'command=', '-p', String(pid)],
+      {
+        timeout: 5_000,
+        maxBuffer: 4 * 1024 * 1024,
+        env: scrubBootInternalSecrets({ ...process.env, LC_ALL: 'C' }),
+      },
+      (error, stdout) => {
+        // It answers 1, and says nothing, when there is no such process.
+        if (!error || (error.code === 1 && !stdout.trim())) resolve(stdout);
+        else reject(error);
+      },
+    ),
+  );
+}
+
 /**
  * Whether a browser this process didn't start has one of these profiles open:
  * one that outlived a crash of Station, or a second Station on this home. Its
- * lock names host and pid. Windows keeps an open file instead, and removing
+ * lock names host and pid, but stays behind when a browser is killed, and the
+ * number can be any other program's by now. So the process has to have been
+ * started for this profile. Windows keeps an open file instead, and removing
  * that fails by itself.
  */
 async function profileOpenElsewhere(profiles: string): Promise<boolean> {
   const people = await readdir(profiles).catch(() => []);
   for (const person of people) {
-    const lock = await readlink(join(profiles, person, 'SingletonLock')).catch(
-      () => '',
-    );
+    const profile = join(profiles, person);
+    const lock = await readlink(join(profile, 'SingletonLock')).catch(() => '');
     const pid = Number(lock.slice(lock.lastIndexOf('-') + 1));
     if (!lock || !Number.isInteger(pid) || pid <= 0) continue;
-    try {
-      process.kill(pid, 0);
+    const command = await commandLineOf(pid);
+    // The end of the path: another Station can reach this home by a link.
+    if (
+      command.includes('--user-data-dir=') &&
+      command.includes(join('profiles', basename(profiles), person))
+    )
       return true;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EPERM') return true;
-    }
   }
   return false;
 }
