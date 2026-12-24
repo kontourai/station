@@ -11,7 +11,6 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   readlinkSync,
@@ -21,7 +20,6 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -36,7 +34,6 @@ import {
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 const installScript = join(repoRoot, 'install.sh');
-const roots: string[] = [];
 
 /** The bound on one installer run; a hung install fails here. */
 const INSTALLER_RUN_TIMEOUT_MS = 15_000;
@@ -52,12 +49,6 @@ const MAX_INSTALLER_RUNS_PER_TEST = 6;
 function posixShellLiteral(value: string): string {
   return `'${value.replaceAll("'", `'"'"'`)}'`;
 }
-
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
 
 function executable(path: string, contents: string): void {
   mkdirSync(dirname(path), { recursive: true });
@@ -227,13 +218,12 @@ describe('one-line Station installer', {
   });
 
   it('keeps hostile launcher paths literal through install, ownership, upgrade, rollback, and uninstall', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-hostile-'));
-    roots.push(root);
+    const root = tempDir('station-installer-hostile-');
     const substitutionMarker = join(root, 'command-substitution-ran');
     const backtickMarker = join(root, 'backtick-ran');
     const hostileSuffix =
       `space ' $(touch ${substitutionMarker}) ` +
-      `\`touch ${backtickMarker}\` \\backslash\nnext-line`;
+      `\`touch ${backtickMarker}\`\nnext-line`;
     const installRoot = join(root, `install-${hostileSuffix}`);
     const stationHome = join(root, `home-${hostileSuffix}`);
     const overrides = {
@@ -499,8 +489,7 @@ describe('one-line Station installer', {
   });
 
   it('leaves an obsolete unqualified install and its data untouched', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root, 'e');
     const { legacyHome, legacyRoot, launcher } =
       createLegacyStableInstall(root);
@@ -534,8 +523,7 @@ describe('one-line Station installer', {
   });
 
   it('leaves an unrelated launcher and its install untouched when it is in the way', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root, 'h');
     const { legacyHome, legacyRoot, launcher } =
       createLegacyStableInstall(root);
@@ -561,8 +549,7 @@ describe('one-line Station installer', {
   });
 
   it('rejects the legacy unqualified preview runtime name with a remediation', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
     const rejected = runInstaller(root, fixture, [], {
       STATION_CHANNEL: 'preview',
@@ -572,8 +559,7 @@ describe('one-line Station installer', {
   });
 
   it('does not inspect or mutate a legacy preview state outside the Station root', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
     const legacyRoot = join(root, 'home', '.local', 'share', 'station');
     mkdirSync(legacyRoot, { recursive: true });
@@ -589,8 +575,7 @@ describe('one-line Station installer', {
   });
 
   it('prints the channel launcher, rather than a stale generic command, when start is deferred', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root, 'c');
     const deferred = runInstaller(root, fixture, [], {
       STATION_CHANNEL: 'stable',
@@ -604,8 +589,7 @@ describe('one-line Station installer', {
   });
 
   it('uses installer overrides ahead of lifecycle environment values for the start', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root, 'f');
     const installed = runInstaller(root, fixture, [], {
       STATION_SERVER_PORT: '19001',
@@ -620,8 +604,7 @@ describe('one-line Station installer', {
   });
 
   it('restores and restarts the previous release when an upgrade cannot start', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const firstFixture = makeFixtureArchive(root, 'a');
     const first = runInstaller(root, firstFixture);
     expect(first.result.status, first.result.stderr).toBe(0);
@@ -646,8 +629,7 @@ describe('one-line Station installer', {
   });
 
   it('restores and restarts the previous release when launcher publication fails', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const firstFixture = makeFixtureArchive(root, 'a');
     const first = runInstaller(root, firstFixture);
     expect(first.result.status, first.result.stderr).toBe(0);
@@ -670,8 +652,7 @@ describe('one-line Station installer', {
   });
 
   it('rejects traversal entries before creating the install root', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
     const unsafe = join(root, 'unsafe.tar.gz');
     execFileSync('python3', [
@@ -688,8 +669,7 @@ describe('one-line Station installer', {
   });
 
   it('rejects symlink entries before extracting release files', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
     const unsafe = join(root, 'unsafe.tar.gz');
     execFileSync('python3', [
@@ -708,8 +688,7 @@ describe('one-line Station installer', {
   });
 
   it('uninstalls program files while preserving data unless purge is explicit', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
     const installed = runInstaller(root, fixture);
     expect(installed.result.status, installed.result.stderr).toBe(0);
@@ -790,8 +769,7 @@ describe('one-line Station installer', {
   });
 
   it('refuses an unrelated launcher during uninstall', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
     const installed = runInstaller(root, fixture);
     expect(installed.result.status, installed.result.stderr).toBe(0);
@@ -810,8 +788,7 @@ describe('one-line Station installer', {
   });
 
   it('rejects canonical aliases of HOME before uninstall mutates files', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
     const installed = runInstaller(root, fixture);
     expect(installed.result.status, installed.result.stderr).toBe(0);
@@ -835,8 +812,7 @@ describe('one-line Station installer', {
   });
 
   it('rejects a data root nested inside the program root', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
     const installRoot = join(root, 'home', '.station', 'installs', 'stable');
     const nestedData = join(installRoot, 'data');
@@ -867,10 +843,7 @@ describe('one-line Station installer', {
   ])(
     'rejects protected runtime aliases without creating roots: %s',
     (_label, target) => {
-      const root = mkdtempSync(
-        join(tmpdir(), 'station-installer-containment-'),
-      );
-      roots.push(root);
+      const root = tempDir('station-installer-containment-');
       const fixture = makeFixtureArchive(root);
       const stationRoot = join(root, 'home', '.station');
       const rejected = runInstaller(root, fixture, [], {
@@ -891,10 +864,7 @@ describe('one-line Station installer', {
   ])(
     'rejects an existing non-directory root container before external paths mutate: %s',
     (container) => {
-      const root = mkdtempSync(
-        join(tmpdir(), 'station-installer-containment-'),
-      );
-      roots.push(root);
+      const root = tempDir('station-installer-containment-');
       const fixture = makeFixtureArchive(root);
       const stationRoot = join(root, 'home', '.station');
       const outsideHome = join(root, 'outside-home');
@@ -917,10 +887,7 @@ describe('one-line Station installer', {
   it.each(['STATION_HOME', 'STATION_INSTALL_ROOT'] as const)(
     'rejects a selected %s symlink before canonicalizing or creating roots',
     (selected) => {
-      const root = mkdtempSync(
-        join(tmpdir(), 'station-installer-containment-'),
-      );
-      roots.push(root);
+      const root = tempDir('station-installer-containment-');
       const fixture = makeFixtureArchive(root);
       const stationRoot = join(root, 'home', '.station');
       const outside = join(root, 'outside');
@@ -957,8 +924,7 @@ describe('one-line Station installer', {
   );
 
   it('accepts a whole-root alias and persists canonical runtime paths', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-root-alias-'));
-    roots.push(root);
+    const root = tempDir('station-installer-root-alias-');
     const fixture = makeFixtureArchive(root);
     const actualRoot = join(root, 'actual-root');
     const rootAlias = join(root, 'root-alias');
@@ -986,8 +952,7 @@ describe('one-line Station installer', {
   });
 
   it('rejects an ancestor alias into a protected runtime subtree before mutation', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-root-alias-'));
-    roots.push(root);
+    const root = tempDir('station-installer-root-alias-');
     const fixture = makeFixtureArchive(root);
     const stationRoot = join(root, 'station-root');
     const ancestorAlias = join(root, 'root-alias');
@@ -1010,10 +975,7 @@ describe('one-line Station installer', {
   ])(
     'fails closed for %s without creating data or install roots',
     (_label, dangling) => {
-      const root = mkdtempSync(
-        join(tmpdir(), 'station-installer-containment-'),
-      );
-      roots.push(root);
+      const root = tempDir('station-installer-containment-');
       const fixture = makeFixtureArchive(root);
       const stationRoot = join(root, 'home', '.station');
       const outside = join(root, dangling ? 'missing-outside' : 'outside');
@@ -1032,8 +994,7 @@ describe('one-line Station installer', {
   );
 
   it('freezes relative root, home, and install inputs into one absolute launcher contract', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-relative-'));
-    roots.push(root);
+    const root = tempDir('station-installer-relative-');
     const fixture = makeFixtureArchive(root);
     const invoke = join(root, 'invoke');
     const launchFrom = join(root, 'launch-from');
@@ -1073,8 +1034,7 @@ describe('one-line Station installer', {
   ])(
     'derives canonical default paths from a %s',
     (_label, rootInput, expectedRootSuffix) => {
-      const root = mkdtempSync(join(tmpdir(), 'station-installer-root-input-'));
-      roots.push(root);
+      const root = tempDir('station-installer-root-input-');
       const fixture = makeFixtureArchive(root);
       const invoke = join(root, 'invoke');
       const expectedRoot = join(
@@ -1126,8 +1086,7 @@ describe('one-line Station installer', {
     ['installs container', 'installs'],
     ['other channel leaf', 'installs/beta'],
   ])('refuses protected shared-root install target: %s', (_label, suffix) => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-containment-'));
-    roots.push(root);
+    const root = tempDir('station-installer-containment-');
     const fixture = makeFixtureArchive(root);
     const stationRoot = join(root, 'home', '.station');
     const installRoot = suffix ? join(stationRoot, suffix) : stationRoot;
@@ -1142,8 +1101,7 @@ describe('one-line Station installer', {
   });
 
   it('rejects a program root nested inside the data root', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
     const stationHome = join(root, 'home', '.station');
     const nestedInstall = join(stationHome, 'program');
@@ -1160,8 +1118,7 @@ describe('one-line Station installer', {
   });
 
   it('refuses to claim or delete an unrelated non-empty install root', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
     const unrelated = join(root, 'home', 'dev');
     mkdirSync(unrelated, { recursive: true });
@@ -1176,8 +1133,7 @@ describe('one-line Station installer', {
   });
 
   it('refuses purge for a pre-existing unmarked data directory', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root);
     const existingData = join(root, 'home', 'existing-station-data');
     mkdirSync(existingData, { recursive: true });
@@ -1204,8 +1160,7 @@ describe('one-line Station installer', {
   });
 
   it('fails closed when the installed Station cannot be stopped', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
+    const root = tempDir('station-installer-');
     const fixture = makeFixtureArchive(root, 'a', { failStop: true });
     const installed = runInstaller(root, fixture);
     expect(installed.result.status, installed.result.stderr).toBe(0);

@@ -586,6 +586,17 @@ download_pinned_node() {
     fail "Node.js $PINNED_NODE_VERSION, which Station runs on, does not start on this computer; update its operating system and run this command again"
 }
 
+# STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL is a TEST-ONLY override for
+# fixtures that cannot hold a pinned private key. It is refused unless
+# STATION_INSTALL_ALLOW_INSECURE_TEST_URLS=1. It substitutes only the
+# verification key bytes: the envelope's keyId must still name a pinned key,
+# and that key's channel authorization still applies.
+test_key_url="${STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL:-}"
+allow_test_urls="${STATION_INSTALL_ALLOW_INSECURE_TEST_URLS:-0}"
+if [ -n "$test_key_url" ] && [ "$allow_test_urls" != 1 ]; then
+  fail 'STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL is a test-only override and requires STATION_INSTALL_ALLOW_INSECURE_TEST_URLS=1; public installs verify against the pinned signing keys'
+fi
+
 # The signed manifest: the channel's rolling one, or, for an exact version,
 # the one that version's own release carries. Both sit in the same release
 # tree, on GitHub and on a mirror (<tree>/<release tag>/<manifest name>), so
@@ -604,6 +615,19 @@ download_signed_manifest() {
       *) fail "invalid STATION_VERSION: $version" ;;
     esac
     case "$version" in *[!0-9a-z.-]*) fail "invalid STATION_VERSION: $version" ;; esac
+    # The ring it names, before anything is downloaded; its exact shape is
+    # checked once there is a Node.js.
+    case "$version" in
+      *-rc.*) version_ring=stable ;;
+      *-*) version_ring="${version#*-}"; version_ring="${version_ring%%.*}" ;;
+      *) version_ring=stable ;;
+    esac
+    case " $INSTALLABLE_RUNTIME_CHANNELS " in
+      *" $version_ring "*) ;;
+      *) fail "invalid STATION_VERSION: $version" ;;
+    esac
+    [ "$version_ring" = "$runtime_release_channel" ] || \
+      fail "STATION_VERSION $version is a $version_ring release; it cannot be installed as STATION_CHANNEL=$requested_runtime_channel"
     case "$public_manifest_url" in
       */"portable-$runtime_release_channel/$manifest_name")
         manifest_fetch_url="${public_manifest_url%/portable-*}/$version/$manifest_name" ;;
@@ -1440,18 +1464,15 @@ if [ "$version" != latest ]; then
   # An exact pin names its ring: vX.Y.Z-<ring>.N for a prerelease ring,
   # vX.Y.Z for the unlabelled one. Every ring accepts exact pins, since a
   # rollback (STATION_INSTALL_ALLOW_ROLLBACK=1) needs an exact target.
-  version_release_channel="$(node -e '
+  node -e '
     const [version, ringsJson] = process.argv.slice(1);
     const rings = JSON.parse(ringsJson);
     const match = /^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-([a-z]+)\.([1-9][0-9]*))?$/.exec(version);
     const ring = !match ? undefined : match[1] === undefined || (match[1] === "rc" && Number(match[2]) <= 98)
       ? Object.keys(rings).find((name) => !rings[name].prerelease)
       : Object.hasOwn(rings, match[1]) && rings[match[1]].prerelease ? match[1] : undefined;
-    if (!ring) process.exit(1);
-    process.stdout.write(ring);
-  ' "$version" "$RELEASE_RINGS_JSON")" || fail "invalid STATION_VERSION: $version"
-  [ "$version_release_channel" = "$runtime_release_channel" ] || \
-    fail "STATION_VERSION $version is a $version_release_channel release; it cannot be installed as STATION_CHANNEL=$requested_runtime_channel"
+    if (ring !== process.argv[3]) process.exit(1);
+  ' "$version" "$RELEASE_RINGS_JSON" "$runtime_release_channel" || fail "invalid STATION_VERSION: $version"
   case "$version" in *-rc.*) requested_release_tag="${version%%-rc.*}" ;; esac
 fi
 
@@ -1475,17 +1496,6 @@ fi
 # in a scheduled job, and an install would stop working when that job does.
 # What a stale manifest can do is bounded instead: it is read over HTTPS from
 # GitHub or a managed mirror, and an existing install never moves backwards.
-#
-# STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL is a TEST-ONLY override for
-# fixtures that cannot hold a pinned private key. It is refused unless
-# STATION_INSTALL_ALLOW_INSECURE_TEST_URLS=1. It substitutes only the
-# verification key bytes: the envelope's keyId must still name a pinned key,
-# and that key's channel authorization still applies.
-test_key_url="${STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL:-}"
-allow_test_urls="${STATION_INSTALL_ALLOW_INSECURE_TEST_URLS:-0}"
-if [ -n "$test_key_url" ] && [ "$allow_test_urls" != 1 ]; then
-  fail 'STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL is a test-only override and requires STATION_INSTALL_ALLOW_INSECURE_TEST_URLS=1; public installs verify against the pinned signing keys'
-fi
 node -e '
   const allowTest = process.env.STATION_INSTALL_ALLOW_INSECURE_TEST_URLS === "1";
   for (const value of process.argv.slice(1)) {

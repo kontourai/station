@@ -834,9 +834,7 @@ describe('install.sh public manifest verification', () => {
     );
     const refused = runInstaller(fixture, manifestPath);
     expect(refused.status).toBe(1);
-    expect(refused.stderr).toContain(
-      'signing key is not authorized for the manifest channel',
-    );
+    expect(refused.stderr).toContain('is not authorized for channel preview');
     for (const channel of ['beta', 'preview']) {
       const result = runInstaller(fixture, manifestPath, {
         STATION_CHANNEL: channel,
@@ -1102,8 +1100,8 @@ describe('install.sh nightly channel (#2675)', () => {
       );
       expect(result.stderr).toContain(
         version.includes('-preview.')
-          ? 'signing key is not authorized for the manifest channel'
-          : 'the release offered is not a stable release',
+          ? 'is not authorized for channel preview'
+          : 'the release offered is not a nightly release',
       );
       expect(result.status).toBe(1);
       expect(existsSync(nightlyPaths(fixture).installRoot)).toBe(false);
