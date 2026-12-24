@@ -567,6 +567,9 @@
   flex-direction: column;
   gap: 0.5rem;
 }
+.settings__vars > .button {
+  align-self: flex-start;
+}
 .settings__var-row {
   display: grid;
   grid-template-columns: 1fr 7rem 1fr auto;
