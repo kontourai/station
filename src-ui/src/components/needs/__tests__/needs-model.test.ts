@@ -95,6 +95,7 @@ describe('what needs the person', () => {
       lanes: lanes([waiting('approval'), waiting('question')]),
       workFacts: facts({ approval: 'approval', question: 'answer' }),
       jobs: [],
+      projectNames: names,
     }).map((need) => need.what);
     expect(what).toEqual(['Needs approval', 'Needs an answer']);
   });

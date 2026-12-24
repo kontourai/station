@@ -205,7 +205,7 @@
   min-block-size: 4.5rem;
 }
 .home-stats__pane[data-chart="tokens"][data-full] {
-  min-block-size: 21rem;
+  min-block-size: 23.5rem;
 }
 .home-stats__pane[data-chart="automations"][data-full] {
   min-block-size: 16rem;

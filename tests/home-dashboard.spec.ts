@@ -333,8 +333,12 @@ for (const width of [390, 834, 1440, 2200]) {
         const lists = page.locator(
           '.home-board__needs, .home-board__working, .home-board__finished',
         );
-        for (const title of ['Pick the tax regions', 'Check links in the docs'])
-          await expect(lists.getByText(title, { exact: true })).toHaveCount(1);
+        await expect(
+          lists.getByText('Pick the tax regions', { exact: true }),
+        ).toHaveCount(1);
+        await expect(
+          page.getByText('Check links in the docs', { exact: true }),
+        ).toHaveCount(1);
         await expect(page.getByRole('button', { name: /Allow/ })).toHaveCount(
           0,
         );

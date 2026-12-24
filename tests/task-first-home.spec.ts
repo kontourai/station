@@ -406,7 +406,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
         const form = page.getByRole('form', { name: 'Start work' });
         const start = form.getByRole('button', { name: 'Start', exact: true });
         const loading = page.getByRole('status', {
-          name: 'Loading recent work',
+          name: 'Checking what needs you',
         });
         const history = page
           .getByText('History session 0', { exact: true })
@@ -449,7 +449,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
               exact: true,
             });
             await expect(
-              home.getByText('Nothing here yet', { exact: true }),
+              home.getByText('Nothing needs you', { exact: true }),
             ).toBeVisible();
           } else {
             await expect(history).toBeVisible();
@@ -510,7 +510,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
         form.getByRole('button', { name: 'Choose agent' }),
       ).toBeEnabled();
       await expect(
-        page.getByRole('status', { name: 'Loading recent work' }),
+        page.getByRole('status', { name: 'Checking what needs you' }),
       ).toBeVisible();
       await expect(start).toBeDisabled();
       releaseHistory();
@@ -694,7 +694,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await picker.getByRole('button', { name: /^Claude Code/ }).click();
       await expect(picker).toHaveCount(0);
       await closeRunSetup(page);
-      const loading = page.getByRole('status', { name: 'Loading recent work' });
+      const loading = page.getByRole('status', {
+        name: 'Checking what needs you',
+      });
       await expect(loading).toBeVisible();
       await expect(
         form.getByRole('button', { name: 'Start', exact: true }),
@@ -2119,9 +2121,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
           .click();
         await expect(dock).not.toHaveClass(/is-maximized/);
         const home = page.getByRole('region', { name: 'Home', exact: true });
-        const draftedChat = home.getByRole('button', {
-          name: /Prepare the release summary.*unsent draft/,
-        });
+        const draftedChat = home
+          .getByRole('region', { name: 'Working now 1' })
+          .getByRole('button', { name: /^Prepare the release summary/ });
         await expect(draftedChat).toBeInViewport();
         await draftedChat.click();
         await expect(composer).toHaveValue(draft);
@@ -3163,22 +3165,28 @@ for (const surface of ['Home', 'Task'] as const) {
         await expect
           .poll(async () => (await composer.boundingBox())?.height)
           .toBe(44);
-        const resizeBounds = await composer.boundingBox();
-        if (!resizeBounds) throw new Error('Composer has no layout');
-        await page.mouse.move(
-          resizeBounds.x + resizeBounds.width - 3,
-          resizeBounds.y + resizeBounds.height - 3,
-        );
-        await page.mouse.down();
-        await page.mouse.move(
-          resizeBounds.x + resizeBounds.width - 3,
-          resizeBounds.y + resizeBounds.height + 45,
-          { steps: 5 },
-        );
-        await page.mouse.up();
-        await expect
-          .poll(async () => (await composer.boundingBox())?.height)
-          .toBeGreaterThan(44);
+        // Home's box rests as one line and grows by itself: no grip to drag.
+        expect(
+          await composer.evaluate((field) => getComputedStyle(field).resize),
+        ).toBe(surface === 'Home' ? 'none' : 'vertical');
+        if (surface !== 'Home') {
+          const resizeBounds = await composer.boundingBox();
+          if (!resizeBounds) throw new Error('Composer has no layout');
+          await page.mouse.move(
+            resizeBounds.x + resizeBounds.width - 3,
+            resizeBounds.y + resizeBounds.height - 3,
+          );
+          await page.mouse.down();
+          await page.mouse.move(
+            resizeBounds.x + resizeBounds.width - 3,
+            resizeBounds.y + resizeBounds.height + 45,
+            { steps: 5 },
+          );
+          await page.mouse.up();
+          await expect
+            .poll(async () => (await composer.boundingBox())?.height)
+            .toBeGreaterThan(44);
+        }
         await composer.fill('');
         await expect
           .poll(async () => (await composer.boundingBox())?.height)
@@ -3524,7 +3532,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     await expect(
       page
         .locator('.home-board')
-        .getByRole('button', { name: /Retry|Refresh/ }),
+        .getByRole('button', { name: /\b(Retry|Refresh)\b/ }),
     ).toHaveCount(0);
     historyRefresh.failTasks = false;
     await expect(heldRead).toHaveCount(0, { timeout: 30_000 });
