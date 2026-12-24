@@ -1,9 +1,10 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import {
   flowNames,
   gateStandingWords,
   runStatusWords,
   runSubject,
+  runTime,
 } from '../flow-run-words';
 
 const gate = (overrides: object) =>
@@ -18,6 +19,13 @@ describe('the words of a Flow run', () => {
     );
     expect(words).toBe('Failed 3 times');
     expect(gateStandingWords(gate({ status: 'pass' }))).toBe('Passed');
+    expect(
+      gateStandingWords(gate({ limit_exceeded: true, attempt: 3 }), true),
+    ).toBe('Exception accepted · failed 3 times before');
+    // Checked again, Flow calls it a pass. It was let past, not passed.
+    expect(gateStandingWords(gate({ status: 'pass' }), true)).toBe(
+      'Exception accepted',
+    );
     expect(gateStandingWords(gate({ status: 'wait' }))).toBe('Not checked yet');
   });
 
@@ -67,5 +75,20 @@ describe('the words of a Flow run', () => {
         subject: 'secret',
       }),
     ).toBeUndefined();
+  });
+
+  test('leaves out the year of this year, and the date of today', () => {
+    vi.useFakeTimers({ now: new Date(2026, 5, 12, 18, 0) });
+    try {
+      const at = (...date: [number, number, number]) =>
+        runTime(new Date(...date, 9, 5).toISOString());
+      expect(at(2026, 5, 12)).not.toMatch(/Jun|2026/);
+      expect(at(2026, 5, 11)).toMatch(/Jun 11/);
+      expect(at(2026, 5, 11)).not.toMatch(/2026/);
+      expect(at(2025, 5, 11)).toMatch(/2025/);
+      expect(runTime(null)).toBe('unknown');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

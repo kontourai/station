@@ -32,7 +32,6 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { copyToClipboard } from '../../lib/clipboard';
-import { formatDateTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   TaskPicker,
@@ -54,6 +53,7 @@ import {
   runListName,
   runStatusWords,
   runSubject,
+  runTime,
 } from './flow-run-words';
 import './flow-events.css';
 import './FlowRunConsole.css';
@@ -82,10 +82,6 @@ function gateCardClass(status: string): string {
   return GATE_CARD_STATUSES.has(status)
     ? `flow-gate-card flow-gate-card--${status}`
     : 'flow-gate-card';
-}
-
-function formatTimestamp(value: string | null | undefined): string {
-  return formatDateTime(value, value || 'unknown');
 }
 
 /**
@@ -136,7 +132,7 @@ function RunListItem({
             {runStatusWords(run.status)}
           </StatusChip>
           {run.current_step && <span>{names.step(run.current_step)}</span>}
-          {time && <span>{formatTimestamp(run.updated_at)}</span>}
+          {time && <span>{runTime(run.updated_at)}</span>}
         </span>
       </button>
     </li>
@@ -231,11 +227,14 @@ function CapturedGateTaskPicker({
 }
 
 function GateCard({
+  excepted,
   gate,
   names,
   projectSlug,
   runId,
 }: {
+  /** Let past by an accepted exception: neither an alarm nor a pass. */
+  excepted: boolean;
   gate: FlowConsoleGateVM;
   names: FlowNames;
   projectSlug: string;
@@ -275,7 +274,7 @@ function GateCard({
   );
   return (
     <section
-      className={gateCardClass(gate.status)}
+      className={gateCardClass(excepted ? 'excepted' : gate.status)}
       aria-label={`Gate ${gate.id}`}
     >
       <div className="flow-gate-card__header">
@@ -283,7 +282,7 @@ function GateCard({
           {names.step(gate.step_id)}
         </span>
         <span className="flow-gate-card__attempt">
-          {gateStandingWords(gate)}
+          {gateStandingWords(gate, excepted)}
         </span>
       </div>
       {gate.missing.length > 0 && (
@@ -407,7 +406,7 @@ function GateCard({
               : evaluation.error
                 ? 'Gate evaluation is unavailable.'
                 : evaluation.data
-                  ? `Original verdict: ${evaluation.data.originalVerdict} · current standing: ${evaluation.data.currentStanding} · valid as of ${formatTimestamp(evaluation.data.validityAsOf)} · external revocation: ${evaluation.data.externalRevocation}`
+                  ? `Original verdict: ${evaluation.data.originalVerdict} · current standing: ${evaluation.data.currentStanding} · valid as of ${runTime(evaluation.data.validityAsOf)} · external revocation: ${evaluation.data.externalRevocation}`
                   : 'Gate evaluation is unavailable.'}
           </div>
         )}
@@ -562,7 +561,7 @@ function RunDetailBody({
           {data.current_step && data.run.status === 'active' && (
             <span>Now at {names.step(data.current_step)}</span>
           )}
-          <span>Updated {formatTimestamp(data.run.updated_at)}</span>
+          <span>Updated {runTime(data.run.updated_at)}</span>
         </p>
         <RunStanding data={data} names={names} projectSlug={projectSlug} />
       </header>
@@ -580,6 +579,9 @@ function RunDetailBody({
         {data.gates.map((gate) => (
           <GateCard
             key={JSON.stringify([gate.id, gate.evaluation_ref?.evaluationId])}
+            excepted={data.exceptions.some(
+              ({ gate_id }) => gate_id === gate.id,
+            )}
             gate={gate}
             names={names}
             projectSlug={projectSlug}
@@ -605,7 +607,7 @@ function RunDetailBody({
                 </span>
                 <span className="flow-run-console__evidence-meta">
                   Accepted by {exception.authority ?? 'unknown'} ·{' '}
-                  {formatTimestamp(exception.accepted_at)}
+                  {runTime(exception.accepted_at)}
                 </span>
               </li>
             ))}

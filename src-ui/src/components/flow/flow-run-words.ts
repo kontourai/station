@@ -7,7 +7,8 @@ import type {
   FlowDefinitionSummaryVM,
   FlowRunSummaryVM,
 } from '@kontourai/station-sdk';
-import { formatDateTime } from '../../utils/relativeTime';
+import { parseEpochMs } from '../../utils/parseEpochMs';
+import { messageTime } from '../../utils/relativeTime';
 
 const RUN_WORDS: Record<string, string> = {
   active: 'Running',
@@ -70,7 +71,18 @@ export function runSubject(run: {
     : undefined;
 }
 
-/** What tells two runs of one Flow apart comes with its name, or before it. */
+/** The time today, the date before that, and the year only if it is another. */
+export function runTime(
+  value: string | null | undefined,
+  fallback = 'unknown',
+): string {
+  const at = parseEpochMs(value);
+  return (
+    (at === undefined ? '' : messageTime(at, Date.now())) || value || fallback
+  );
+}
+
+/** What tells two runs of one Flow apart stands beside its name. */
 export function runListName(run: FlowRunSummaryVM, title: string) {
   if (isRetiredFlowDefinition(run.definition_id))
     return { name: title, time: true };
@@ -78,15 +90,28 @@ export function runListName(run: FlowRunSummaryVM, title: string) {
   return subject
     ? { name: `${title} · ${subject}`, time: true }
     : {
-        name: `${formatDateTime(run.updated_at, run.updated_at || 'No date')} · ${title}`,
+        name: `${title} · ${runTime(run.updated_at, 'no date')}`,
         time: false,
       };
 }
 
-/** How a check stands. `attempt` counts failures, so "3 of 2" is not said. */
-export function gateStandingWords(gate: FlowConsoleGateVM): string {
-  if (gate.limit_exceeded && gate.attempt)
-    return `Failed ${gate.attempt} ${gate.attempt === 1 ? 'time' : 'times'}`;
+/**
+ * How a check stands. `attempt` counts failures, so "3 of 2" is not said. An
+ * excepted check stays one: Flow reports it as a pass once it is checked again.
+ */
+export function gateStandingWords(
+  gate: FlowConsoleGateVM,
+  excepted = false,
+): string {
+  const failed =
+    gate.limit_exceeded && gate.attempt
+      ? `failed ${gate.attempt} ${gate.attempt === 1 ? 'time' : 'times'}`
+      : null;
+  if (excepted)
+    return failed
+      ? `Exception accepted · ${failed} before`
+      : 'Exception accepted';
+  if (failed) return asWords(failed);
   switch (gate.status) {
     case 'pass':
       return 'Passed';

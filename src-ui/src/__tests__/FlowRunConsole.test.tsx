@@ -366,7 +366,10 @@ describe('FlowRunConsole', () => {
     expect(
       screen.getByRole('region', { name: 'Gate implement-gate' }),
     ).toBeTruthy();
-    expect(screen.getByText('Failed, attempt 1 of 3')).toBeTruthy();
+    // Its exception was accepted: neither an alarm nor a pass.
+    const check = screen.getByRole('region', { name: 'Gate implement-gate' });
+    expect(within(check).getByText('Exception accepted')).toBeTruthy();
+    expect(check.className).not.toMatch(/--(pass|block|route-back)/);
     expect(screen.getByText(/implement-gate · route-back/)).toBeTruthy();
     expect(screen.getByText(/evidence_rejected · check_failed/)).toBeTruthy();
     expect(
@@ -790,6 +793,7 @@ describe('accepting an exception on the run’s page', () => {
   const stopped = {
     ...CONSOLE_PROJECTION,
     run: { ...CONSOLE_PROJECTION.run, status: 'blocked' },
+    exceptions: [],
     gates: [
       {
         ...gate,
@@ -996,8 +1000,9 @@ describe('the words on the run’s page', () => {
     render(<FlowRunConsole />);
     const [named, second, third] = names();
     expect(named).toBe('Release checks · invoice-export');
-    expect(second).toMatch(/2026.* · Small change$/);
-    expect(third).toMatch(/2026.* · Small change$/);
+    // The name first: that is what one looks for.
+    expect(second).toMatch(/^Small change · ./);
+    expect(third).toMatch(/^Small change · ./);
     expect(second).not.toBe(third);
     expect(screen.getByText('Change and tests')).toBeTruthy();
     expect(
