@@ -22,6 +22,7 @@ import {
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { execGitSync } from '../../../utils/git-exec.js';
@@ -107,7 +108,7 @@ async function preview(root: string, source: string) {
     pluginsDir: join(root, 'home', 'plugins'),
     projectHomeDir: join(root, 'home'),
   });
-  const response = await app.request('/preview', {
+  const response = await withOperatorPrincipal(app).request('/preview', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ source }),

@@ -1,0 +1,7 @@
+{
+  "revision": "f97a849ac27d9f5cf185583531e45fe879ade598",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Re-checked the Project Library section after reads and listings moved to withLibraryReadDirectory (same held walk as withLibraryDirectory); no claim changed.","inputs":["docs/architecture/modules/work-and-projects.md"]}
+  ]
+}

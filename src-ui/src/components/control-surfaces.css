@@ -1063,7 +1063,10 @@
       input[type="time"],
       select:not([multiple]),
       textarea:not([readonly])
-    ) {
+    ),
+  :root
+    button.choice-trigger--field
+    > :is(.choice-menu__value, .agent-picker__trigger-name) {
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 

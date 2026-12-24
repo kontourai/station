@@ -13,6 +13,7 @@ import {
 import * as publicNetwork from '@kontourai/station-shared/public-network';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { ensureStationHomeSchema } from '../../../domain/home-schema-gate.js';
@@ -168,11 +169,14 @@ async function fixture(
       writeFileSync(path, JSON.stringify(manifest));
     }
     // Obtain the source digest through the real preview. This is then signed by the fixture registry.
-    const initial = await previewApp.request('/preview', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ source }),
-    });
+    const initial = await withOperatorPrincipal(previewApp).request(
+      '/preview',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ source }),
+      },
+    );
     const preview = (await initial.json()) as {
       valid: boolean;
       contentDigest: string;
@@ -218,11 +222,14 @@ async function fixture(
         plugins: entries,
       }),
     );
-    const registryPreview = await previewApp.request('/preview', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ registryId: pluginName }),
-    });
+    const registryPreview = await withOperatorPrincipal(previewApp).request(
+      '/preview',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ registryId: pluginName }),
+      },
+    );
     const reviewed = (await registryPreview.json()) as {
       valid: boolean;
       contentDigest: string;
@@ -327,11 +334,15 @@ async function fixture(
     '/api/usage-telemetry',
     createUsageTelemetryDisclosureRoutes(() => service),
   );
-  registerPluginLifecycleRoutes(app, {
+  // Removing a plugin is the operator's, so these lifecycle calls carry the
+  // operator credential; the telemetry routes above keep their own callers.
+  const lifecycle = new Hono();
+  registerPluginLifecycleRoutes(lifecycle, {
     ...deps,
     onTelemetryRemoval: (publisher, reason) =>
       service.pluginUninstalled(publisher, reason),
   });
+  app.route('/', withOperatorPrincipal(lifecycle));
   let token: string | undefined;
   let tokenExpires = 0;
   const capability = async () => {
