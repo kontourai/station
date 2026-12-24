@@ -7,11 +7,16 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statfsSync,
   statSync,
   unlinkSync,
   utimesSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import {
+  ATTACHMENT_DISK_LOW_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
+} from '@kontourai/station-contracts/provider';
 import {
   attachmentBlobBytesReclaimed,
   attachmentBlobBytesStored,
@@ -26,6 +31,12 @@ interface BlobStoreLogger {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const GB = 1000 ** 3;
+
+/** New files stop here, so that the rest of the computer keeps working. */
+const KEEP_FREE_BYTES = 2 * GB;
+/** The same on a disk so small that 2 GB would be a large part of it. */
+const KEEP_FREE_SHARE = 0.05;
 
 /**
  * How long bytes nothing names are kept: long enough that a file being stored
@@ -36,7 +47,8 @@ const UNUSED_BLOB_AGE_MS = 7 * DAY_MS;
 /**
  * Limits somebody set for this Station. Without one, a file stays as long as
  * what it belongs to: a chat that keeps its text and quietly loses its
- * pictures has lost its owner's data.
+ * pictures has lost its owner's data. `maxAgeDays` removes files; at
+ * `maxBytes` new ones are refused, and nothing is removed.
  */
 interface AttachmentBlobRetentionPolicy {
   maxAgeDays?: number;
@@ -64,14 +76,51 @@ interface AttachmentBlobStoreOptions {
   rootDir: string;
   logger?: BlobStoreLogger;
   /**
-   * Age and size eviction, off unless a limit is set here or by the operator.
+   * Removal by age, off unless a limit is set here or by the operator.
    * It does not know what still names a blob, so `false` also ignores the
    * operator's limits for a store whose owner deletes only bytes it has proven
    * unreferenced (rooms, #4852).
    */
   retention?: AttachmentBlobRetentionPolicy | false;
   now?: () => number;
+  /** The disk `path` is on; `undefined` when it can't be read. */
+  disk?: (
+    path: string,
+  ) => { totalBytes: number; freeBytes: number } | undefined;
 }
+
+/** A new file is refused before anything of it is stored. */
+export class AttachmentRefusedError extends Error {
+  constructor(
+    readonly code:
+      | typeof ATTACHMENT_DISK_LOW_CODE
+      | typeof ATTACHMENT_LIMIT_REACHED_CODE,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'AttachmentRefusedError';
+  }
+}
+
+function readDisk(path: string) {
+  // The store's folder may not exist yet; the nearest one that does is on the
+  // same disk.
+  while (!existsSync(path) && dirname(path) !== path) path = dirname(path);
+  try {
+    const { blocks, bavail, bsize } = statfsSync(path);
+    return blocks > 0
+      ? { totalBytes: blocks * bsize, freeBytes: bavail * bsize }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** "512 MB", "1.5 GB": as the person who set the limit thinks of it. */
+const size = (bytes: number) =>
+  bytes >= GB
+    ? `${Number((bytes / GB).toFixed(1))} GB`
+    : `${Math.round(bytes / 1000 ** 2)} MB`;
 
 interface BlobFile {
   ref: string;
@@ -127,12 +176,14 @@ export class AttachmentBlobStore {
   private readonly retention: AttachmentBlobRetentionPolicy;
   private readonly evicts: boolean;
   private readonly now: () => number;
+  private readonly disk: NonNullable<AttachmentBlobStoreOptions['disk']>;
   private lastRetentionDay?: number;
 
   constructor(options: AttachmentBlobStoreOptions) {
     this.rootDir = options.rootDir;
     this.logger = options.logger;
     this.now = options.now ?? (() => Date.now());
+    this.disk = options.disk ?? readDisk;
     this.evicts = options.retention !== false;
     const policy = options.retention || undefined;
     this.retention = {
@@ -147,6 +198,42 @@ export class AttachmentBlobStore {
 
   get directory(): string {
     return this.rootDir;
+  }
+
+  /**
+   * Why the disk takes in no new file of this size. One that can't be read
+   * refuses nothing: the write says so if it fails.
+   */
+  diskRefusal(incomingBytes: number): AttachmentRefusedError | undefined {
+    const disk = this.disk(this.rootDir);
+    if (
+      disk &&
+      disk.freeBytes - incomingBytes <
+        Math.min(KEEP_FREE_BYTES, disk.totalBytes * KEEP_FREE_SHARE)
+    )
+      return new AttachmentRefusedError(
+        ATTACHMENT_DISK_LOW_CODE,
+        "The computer Station runs on is almost full, so the file wasn't added. Free up some space and add it again.",
+      );
+    return undefined;
+  }
+
+  /** Why this many new bytes are not taken in, or `undefined` when they are. */
+  refusal(incomingBytes: number): AttachmentRefusedError | undefined {
+    const disk = this.diskRefusal(incomingBytes);
+    if (disk) return disk;
+    const { maxBytes } = this.retention;
+    if (maxBytes === undefined) return undefined;
+    const stored = this.listBlobs().reduce((sum, file) => sum + file.size, 0);
+    return stored + incomingBytes > maxBytes ? this.limitRefusal() : undefined;
+  }
+
+  /** The refusal that names the limit somebody set. */
+  limitRefusal(): AttachmentRefusedError {
+    return new AttachmentRefusedError(
+      ATTACHMENT_LIMIT_REACHED_CODE,
+      `The file wasn't added: this Station keeps at most ${size(this.retention.maxBytes ?? 0)} of files, set with STATION_ATTACHMENT_MAX_BYTES. Raise that limit, or delete chats you no longer need.`,
+    );
   }
 
   /**
@@ -367,15 +454,13 @@ export class AttachmentBlobStore {
   }
 
   /**
-   * Age pass then size pass, oldest first — the same two axes and the same
-   * order `RuntimeEventLog` and `ServerLogStore` already use. Runs at most
-   * once a day, and only on a write, so an idle Station never walks the tree;
-   * never without a limit somebody set.
+   * Removes files older than the number of days somebody set, whatever still
+   * names them; never without that limit. Runs at most once a day, and only on
+   * a write, so an idle Station never walks the tree.
    */
   applyRetention(options?: { force?: boolean }): void {
-    const { maxAgeDays, maxBytes = Infinity } = this.retention;
-    if (!this.evicts || (maxAgeDays === undefined && maxBytes === Infinity))
-      return;
+    const { maxAgeDays } = this.retention;
+    if (!this.evicts || maxAgeDays === undefined) return;
     const today = Math.floor(this.now() / DAY_MS);
     if (!options?.force && this.lastRetentionDay === today) return;
     this.lastRetentionDay = today;
@@ -388,30 +473,15 @@ export class AttachmentBlobStore {
       });
       return;
     }
-    const cutoff =
-      maxAgeDays === undefined ? -Infinity : this.now() - maxAgeDays * DAY_MS;
-    const retained: BlobFile[] = [];
+    const cutoff = this.now() - maxAgeDays * DAY_MS;
     let reclaimed = 0;
-    for (const file of files) {
-      if (file.modifiedAt < cutoff) {
-        reclaimed += this.remove(file);
-        continue;
-      }
-      retained.push(file);
-    }
-    retained.sort((a, b) => a.modifiedAt - b.modifiedAt);
-    let retainedBytes = retained.reduce((total, file) => total + file.size, 0);
-    for (const file of retained) {
-      if (retainedBytes <= maxBytes) break;
-      const removed = this.remove(file);
-      retainedBytes -= removed;
-      reclaimed += removed;
-    }
+    for (const file of files)
+      if (file.modifiedAt < cutoff) reclaimed += this.remove(file);
     if (reclaimed > 0) {
       count(() => attachmentBlobBytesReclaimed, reclaimed);
       this.logger?.debug('Attachment blob retention reclaimed bytes', {
         bytes: reclaimed,
-        ...(maxAgeDays === undefined ? {} : { retentionDays: maxAgeDays }),
+        retentionDays: maxAgeDays,
       });
     }
   }

@@ -46,7 +46,6 @@ import {
   CHAT_ATTACHMENT_MAX_DATA_URL_LENGTH,
   CHAT_ATTACHMENT_MAX_NAME_LENGTH,
   CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
-  CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES,
   CHAT_ATTACHMENT_MAX_TOTAL_BYTES,
   type PersistedChatAttachment,
   parseChatAttachmentDataUrl,
@@ -81,6 +80,8 @@ import {
   type SteerTurnResult,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  ATTACHMENT_DISK_LOW_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   type ProviderSession,
   SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
   SESSION_AGENT_DISPLAY_NAME_METADATA_KEY,
@@ -2934,6 +2935,9 @@ interface NativeForkNoticeCapture {
   notices: NativeForkNotice[];
 }
 
+/** How many bytes a base64 text of this length holds. */
+const decodedBytes = (encoded: number) => Math.ceil((encoded * 3) / 4);
+
 export class EventStore extends SessionListingReader {
   private nativeForkNoticeCapture?: NativeForkNoticeCapture;
   /** The Session inventory listing currently executing, for its SQL filter. */
@@ -4808,29 +4812,32 @@ export class EventStore extends SessionListingReader {
   }
 
   /**
-   * Whether `encodedBytes` more would still fit the per-chat and per-Station
-   * attachment budget user uploads draw on. Read-only: projection decides with
-   * it, and the append writes the charge.
+   * Why `encodedBytes` more of a tool's images are not kept: this chat's
+   * budget, which user uploads draw on too, the disk, or a limit somebody set.
+   * Read-only: projection decides with it, and the append writes the charge.
    */
-  private toolImageCapacityAllows(
+  private toolImageRefusal(
     threadId: string,
     encodedBytes: number,
-  ): boolean {
+  ): string | undefined {
     const row = this.db
       .prepare(
-        `SELECT
-           COALESCE((SELECT encoded_bytes FROM orchestration_attachment_quota
-                      WHERE thread_id = ?), 0) AS thread_bytes,
-           (SELECT COALESCE(SUM(encoded_bytes), 0)
-              FROM orchestration_attachment_quota) AS store_bytes`,
+        'SELECT encoded_bytes FROM orchestration_attachment_quota WHERE thread_id = ?',
       )
-      .get(threadId) as { thread_bytes: number; store_bytes: number };
-    return (
-      Number(row.thread_bytes) + encodedBytes <=
-        CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES &&
-      Number(row.store_bytes) + encodedBytes <=
-        CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES
-    );
+      .get(threadId) as { encoded_bytes: number } | undefined;
+    if (
+      Number(row?.encoded_bytes ?? 0) + encodedBytes >
+      CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES
+    )
+      return "could not be stored: this chat's attachment storage is full";
+    switch (this.attachmentBlobs.refusal(decodedBytes(encodedBytes))?.code) {
+      case ATTACHMENT_DISK_LOW_CODE:
+        return 'could not be stored: the computer Station runs on is almost full';
+      case ATTACHMENT_LIMIT_REACHED_CODE:
+        return "could not be stored: this Station's limit for files is reached";
+      default:
+        return undefined;
+    }
   }
 
   /**
@@ -5008,17 +5015,12 @@ export class EventStore extends SessionListingReader {
       if (!pending.charges.has(ref)) {
         let planned = 0;
         for (const bytes of pending.charges.values()) planned += bytes;
-        if (
-          !this.toolImageCapacityAllows(
-            event.threadId,
-            planned + dataUrl.length,
-          )
-        ) {
-          notKept.push({
-            name: attachment.name,
-            reason:
-              "could not be stored: this chat's attachment storage is full",
-          });
+        const reason = this.toolImageRefusal(
+          event.threadId,
+          planned + dataUrl.length,
+        );
+        if (reason) {
+          notKept.push({ name: attachment.name, reason });
           return descriptor;
         }
         pending.charges.set(ref, dataUrl.length);
@@ -7870,6 +7872,10 @@ export class EventStore extends SessionListingReader {
     incomingEncodedBytes: number,
   ): void {
     if (incomingEncodedBytes <= 0) return;
+    const refusal = this.attachmentBlobs.refusal(
+      decodedBytes(incomingEncodedBytes),
+    );
+    if (refusal) throw refusal;
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const session = this.db
@@ -7879,28 +7885,13 @@ export class EventStore extends SessionListingReader {
            WHERE thread_id = ?`,
         )
         .get(threadId) as { bytes?: number } | undefined;
-      const total = this.db
-        .prepare(
-          `SELECT COALESCE(SUM(encoded_bytes), 0) AS bytes
-           FROM orchestration_attachment_quota`,
-        )
-        .get() as { bytes?: number } | undefined;
       const sessionBytes = Number(session?.bytes ?? 0);
-      const storeBytes = Number(total?.bytes ?? 0);
       if (
         sessionBytes + incomingEncodedBytes >
         CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES
       ) {
         throw new Error(
           'This chat has reached its attachment history limit. Start a new chat to attach more files.',
-        );
-      }
-      if (
-        storeBytes + incomingEncodedBytes >
-        CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES
-      ) {
-        throw new Error(
-          'Station attachment storage is full. Remove old chat history before attaching more files.',
         );
       }
       this.db

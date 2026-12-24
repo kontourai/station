@@ -1962,7 +1962,8 @@ The existing Task room, Project channels and agent-thread replies accept
 images the same way, including messages with only an image; their room composer also retains **Paste image** on supported touch devices. You can attach up to five files, 5 MiB
 each and 15 MiB combined. Keep unsent local files in the open draft; reloading
 does not restore them. A file stays as long as the chat or Task it belongs to; in
-a Project channel, as long as its message stands. If a Project channel
+a Project channel, as long as its message stands. When the computer Station runs
+on is almost full, new files are refused until there is space again. If a Project channel
 pauses attachments while its file store is repaired, it says so; remove the
 files and your text still sends.
 

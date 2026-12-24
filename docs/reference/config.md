@@ -536,12 +536,18 @@ Once a day Station removes the blobs nothing names and nobody stored or read for
 a week: the file of a queued message that was taken back, one stored just before
 Station stopped, or one that could not be removed with its conversation.
 
-Station removes no other file by itself. For a Station that must stay small, the
-two variables below set a limit. A limit looks only at age and size: it also
-removes files from conversations that still exist. The transcript then still
-shows the attachment as a chip carrying its name and type, without a preview, and
-the chat dock refuses to re-send that turn rather than re-sending it without the
-image. A value that is not a positive number sets no limit.
+Station removes no other file by itself. New files are refused while the disk
+would have less than 2 GB free afterwards, or less than 5% on a disk under
+40 GB: a send answers `attachment_disk_low`, and a tool's image is left out of
+its result with a note. A disk Station can't read refuses nothing.
+
+For a Station that must stay small, the two variables below set a limit. The
+number of days also removes files from conversations that still exist. The
+transcript then still shows the attachment as a chip carrying its name and type,
+without a preview, and the chat dock refuses to re-send that turn rather than
+re-sending it without the image. The size removes nothing: once it is reached,
+new files are refused (`attachment_limit_reached`) until it is raised or
+conversations are deleted. A value that is not a positive number sets no limit.
 
 The transcript's own reads are byte-budgeted and hand on the reference rather
 than the bytes, so the browser fetches previews from
@@ -554,13 +560,12 @@ copy and caches the bytes it sent under that reference instead.
 | variable | default | description |
 |---|---|---|
 | `STATION_ATTACHMENT_RETENTION_DAYS` | none | Days an attachment blob is kept after it was last referenced: written, re-attached to another turn, or served to a transcript. A successful blob read refreshes its filesystem timestamp; merely leaving a conversation open does not. |
-| `STATION_ATTACHMENT_MAX_BYTES` | none | Maximum total bytes kept across attachment blobs; those not referenced for longest are removed first. |
+| `STATION_ATTACHMENT_MAX_BYTES` | none | Total bytes of attachment blobs from which on new files are refused. Task rooms are counted separately. |
 
-Two separate ceilings still bound what may be attached at all, per chat and per
-home (`CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES`,
-`CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES` in
-`packages/contracts/src/chat-attachment.ts`); a turn that would exceed either is
-refused before it is dispatched.
+One conversation takes at most 64 MiB of attachments, encoded
+(`CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES` in
+`packages/contracts/src/chat-attachment.ts`); a turn that would exceed that is
+refused before it is dispatched. There is no fixed total for all of them.
 
 Task room uploads use a separate store under
 `<STATION_HOME>/task-room-attachments`. A file there stays with its Task. When
@@ -568,8 +573,8 @@ admitting an upload, Station removes only blobs that a complete binding scan
 shows are unbound: those a week old, and all of them when the store is over
 `STATION_ATTACHMENT_MAX_BYTES`, if that is set. An unknown binding skips the
 removal. With that limit set, a batch that would add unique bytes beyond it
-returns 409; a batch that adds no new bytes still fits. The number of days does
-not apply to this store. Project channel uploads use another store under
+returns 409; a batch that adds no new bytes still fits. An almost full disk
+refuses a batch the same way. The number of days does not apply to this store. Project channel uploads use another store under
 `<STATION_HOME>/project-room-attachments` that neither variable
 applies to: it never evicts by age or size, deletes only bytes no file names,
 and stops deleting and pauses new uploads while any file record or store

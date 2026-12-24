@@ -205,7 +205,7 @@ test('Task attachment transport preserves history and bytes across restart and e
     const records = (await readdir(directory)).sort();
     // Only the first file would fit. The rejected batch must publish neither.
     await expect(upload(fill, other)).rejects.toThrow(
-      'Task-room attachment store has reached its size limit',
+      'set with STATION_ATTACHMENT_MAX_BYTES',
     );
     expect((await readdir(directory)).sort()).toEqual(records);
     for (const bytes of ['ok', 'no'])
@@ -221,7 +221,7 @@ test('Task attachment transport preserves history and bytes across restart and e
     const damaged = join(directory, 'damaged.json');
     await writeFile(damaged, '{');
     await expect(upload(fill)).rejects.toThrow(
-      'Task-room attachment store has reached its size limit',
+      'set with STATION_ATTACHMENT_MAX_BYTES',
     );
     expect((await stat(unclassified)).isFile()).toBe(true);
     await rm(damaged);

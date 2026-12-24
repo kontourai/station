@@ -238,7 +238,8 @@ type's signature (a prefix check, not a full decode). Room history and durable
 agent requests store only `TaskRoomAttachment` descriptors. Each binding protects
 its content-addressed bytes from age and size reclamation. Upload can reclaim
 bytes only when a complete binding scan proves they are unbound. If the operator
-set a size limit and the batch's new unique bytes would exceed it, upload returns 409.
+set a size limit and the batch's new unique bytes would exceed it, or the disk is
+almost full, upload returns 409.
 Earlier eviction can still leave a history descriptor with unavailable bytes.
 See [attachment storage settings](../reference/config.md#chat-attachments).
 

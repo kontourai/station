@@ -231,6 +231,15 @@ export function hostLabel(p: DevicePresentation | undefined): string {
 }
 
 /**
+ * The same as the start of a sentence, for somebody who may be sitting at it:
+ * "This computer" there, its name from anywhere else.
+ */
+export function stationComputer(p: DevicePresentation | undefined): string {
+  if (p?.deviceClass === 'host') return 'This computer';
+  return p?.hostName || 'The computer Station runs on';
+}
+
+/**
  * The copy for `id` as the CURRENT device should read it.
  *
  * `presentation` is `undefined` while the server has not answered. That is

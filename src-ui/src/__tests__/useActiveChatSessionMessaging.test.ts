@@ -2993,6 +2993,34 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(chat?.input).toBe('look');
   });
 
+  it('a full disk is named by its computer, and the text can go without the file', async () => {
+    activeChatsStore.updateChat(sessionId, {
+      attachments: [stagedAttachment],
+      attachmentStages: [stagedSnapshot],
+    });
+    sendExecutionMessageMock.mockRejectedValueOnce(
+      Object.assign(
+        new Error(
+          "The computer Station runs on is almost full, so the file wasn't added. Free up some space and add it again.",
+        ),
+        { code: 'attachment_disk_low', status: 400 },
+      ),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'grok-build', undefined, 'look', [
+        stagedAttachment,
+      ]);
+    });
+    const chat = activeChatsStore.getSnapshot()[sessionId];
+    const notice = chat?.ephemeralMessages?.at(-1);
+    expect(notice?.content).toContain("**File wasn't added**");
+    expect(notice?.content).toContain('is almost full');
+    expect(notice?.action?.label).toBe('Remove attachments');
+    expect(chat?.input).toBe('look');
+    expect(chat?.attachments).toEqual([stagedAttachment]);
+  });
+
   // #3290: Station could not apply its approval mode to OpenCode. Sending
   // again is refused again until the user's configuration or the chat's mode
   // changes, so the notice names that step and offers no Retry.

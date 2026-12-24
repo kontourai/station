@@ -46,7 +46,9 @@ import {
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
 import {
+  ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   CLIENT_TURN_IN_FLIGHT_CODE,
   CLIENT_TURN_INPUT_CONFLICT_CODE,
   errorCodeOf,
@@ -1250,6 +1252,18 @@ function refusalOf(error: unknown): PlacementOutcome {
       reasonCode: code,
       reason:
         'A file in this message is no longer stored on Station. Nothing was sent.',
+    };
+  if (code === ATTACHMENT_DISK_LOW_CODE)
+    return {
+      reasonCode: code,
+      reason:
+        'The computer Station runs on is almost full, so this message with its file wasn’t sent. Free up some space and send it again.',
+    };
+  if (code === ATTACHMENT_LIMIT_REACHED_CODE)
+    return {
+      reasonCode: code,
+      reason:
+        'This Station’s limit for files is reached, so this message with its file wasn’t sent. Raise STATION_ATTACHMENT_MAX_BYTES or delete chats you no longer need.',
     };
   return {
     reasonCode: code && START_REFUSAL_CODES.has(code) ? code : 'start_refused',

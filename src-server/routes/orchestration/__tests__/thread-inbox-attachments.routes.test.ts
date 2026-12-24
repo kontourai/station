@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import {
+  AttachmentBlobStore,
+  AttachmentRefusedError,
+} from '../../../services/orchestration/attachment-blob-store.js';
 import {
   CONVERSATION,
   createInboxHarness,
@@ -196,6 +200,36 @@ describe('a busy follow-up holds its files (followUpAttachments)', () => {
       }),
     );
     expect(world.prompts()).toEqual(['read the file']);
+  });
+
+  test('a waiting message whose file no longer fits on the disk says so; nothing is sent', async () => {
+    const world = station({ queuedFiles: true });
+    await world.busy();
+    const queued = await world.send('no-room', 'needs room', {
+      whenBusy: 'queue',
+      attachments: [NOTE],
+    });
+    expect(queued.status, await queued.clone().text()).toBe(202);
+    const refusal = vi
+      .spyOn(AttachmentBlobStore.prototype, 'diskRefusal')
+      .mockReturnValue(
+        new AttachmentRefusedError('attachment_disk_low', 'full'),
+      );
+    try {
+      world.adapter.holdTurns = false;
+      world.adapter.complete();
+      await eventually(async () =>
+        expect((await entries(world))[0]).toMatchObject({
+          clientTurnId: 'no-room',
+          state: 'refused',
+          reasonCode: 'attachment_disk_low',
+          reason: expect.stringContaining('almost full'),
+        }),
+      );
+      expect(world.prompts()).toEqual(['read the file']);
+    } finally {
+      refusal.mockRestore();
+    }
   });
 
   test('a staged retry cannot acknowledge an older queued entry with no submission proof', async () => {
