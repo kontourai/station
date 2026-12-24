@@ -288,6 +288,28 @@ describe('a Task whose recorded worktree is gone is not stuck (#4507)', () => {
     expect(existsSync(f.worktree.path)).toBe(false);
   });
 
+  test('a branch the main folder has open is not opened again from a linked Project folder', async () => {
+    const f = await fixture();
+    const project = join(f.parent, 'linked-project');
+    git(f.workspace, 'worktree', 'add', '--detach', project);
+    const again = () =>
+      new WorktreeProvisioningService().provisionForTask({
+        repoPath: project,
+        taskId: 'task-from-linked-folder',
+        providerKind: 'codex',
+        isolation: { mode: 'worktree' },
+      });
+    const { metadata } = await again();
+    rmSync(metadata.path, { recursive: true, force: true });
+    git(f.workspace, 'worktree', 'prune');
+    git(f.workspace, 'checkout', metadata.branch);
+
+    await expect(again()).rejects.toMatchObject({
+      refusal: { code: 'task-worktree-branch-in-use' },
+    });
+    expect(existsSync(metadata.path)).toBe(false);
+  });
+
   test('a registration of its branch at another, missing folder is forgotten, with relative worktree paths', async () => {
     const f = await fixture();
     git(f.workspace, 'config', 'worktree.useRelativePaths', 'true');

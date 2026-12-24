@@ -1,0 +1,63 @@
+{
+  "revision": "f25a786a302afa24770583a1b3cc648c54c6270d",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Added the 409 project_room_disk_low answer to a channel upload; checked against ProjectRoomService.files and the route's status mapping.","inputs":["docs/reference/api.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added PROJECT_ROOM_DISK_LOW_CODE, checked against project-room.ts and provider-failure.ts.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts","packages/contracts/src/project-room.ts","packages/contracts/src/provider-failure.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Channels refuse new files on an almost full disk like the other stores; checked against RoomAttachments.store.","inputs":["docs/reference/config.md","src-server/services/projects/task-room-attachments.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Added the disk refusal beside the existing file-store refusal; checked against RoomAttachments.store, which looks at the disk before it writes.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/projects/project-room-schema.ts","src-server/services/projects/project-room-service.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["packages/contracts/src/__tests__/provider-failure.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["packages/contracts/src/project-room.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["src-server/services/projects/project-room-service.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["src-server/services/projects/project-room-schema.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["src-server/services/projects/task-room-attachments.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["src-server/services/projects/task-room-attachments.ts"]},
+
+    {"path":"docs/decisions/project-room-realtime.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["src-server/routes/projects/project-room-routes.test.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Only the refusal of a new channel file on an almost full disk was added. The citing pages make no claim about it, or are edited and noted on their own.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

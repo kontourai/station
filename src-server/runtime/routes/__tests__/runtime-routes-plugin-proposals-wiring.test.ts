@@ -34,7 +34,10 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { pairingScopePresetString } from '@kontourai/station-contracts';
-import { PAIRING_SCOPE_CODING_EXEC } from '@kontourai/station-contracts/environment-security';
+import {
+  PAIRING_SCOPE_CODING_EXEC,
+  STATION_CONNECTION_REFUSED_CODE,
+} from '@kontourai/station-contracts/environment-security';
 import { resolveStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -57,6 +60,26 @@ import {
 } from '../../../utils/internal-api-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
 import { routeTaskGraphStub } from './helpers/route-task-graph.js';
+
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
 
 /**
  * The Agent catalog's own install (`json-manifest-registry.ts`), which copies
@@ -385,7 +408,16 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
       ['/api/plugins/install', install],
       ['/api/plugins/installed-plugin', { method: 'DELETE' }],
     ] as const) {
+      const stoppedAtGate = await request(delegation, path, init);
+      const gateBody = await readJson<{ code?: string }>(stoppedAtGate);
+      expect({
+        path,
+        status: stoppedAtGate.status,
+        code: gateBody.code,
+      }).toEqual({ path, status: 403, code: STATION_CONNECTION_REFUSED_CODE });
+      stationGate.open = true;
       const refused = await request(delegation, path, init);
+      stationGate.open = false;
       const refusedBody = await readJson<{ code?: string }>(refused);
       expect({ path, status: refused.status, code: refusedBody.code }).toEqual({
         path,
@@ -402,6 +434,7 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
         code: personBody.code,
       }).toEqual({ path, status: 403, code: 'plugin-operator-required' });
     }
+    expect(existsSync(join(homeDir, 'plugins', 'installed-plugin'))).toBe(true);
   });
 
   /**
@@ -452,8 +485,10 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
         }),
       ],
       ['delegation', delegation, post()],
+      ['delegation behind the gate', delegation, post()],
       ['member with coding:exec', member, post()],
     ] as const) {
+      stationGate.open = caller === 'delegation behind the gate';
       const response = await request(
         credential,
         '/api/registry/agents/install',
@@ -471,7 +506,16 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
     expect(outcomes).toEqual([
       { caller: 'internal token', status: 403, refusal: notStationControl },
       { caller: 'agent tool', status: 403, refusal: notStationControl },
-      { caller: 'delegation', status: 403, refusal: notOperator },
+      {
+        caller: 'delegation',
+        status: 403,
+        refusal: STATION_CONNECTION_REFUSED_CODE,
+      },
+      {
+        caller: 'delegation behind the gate',
+        status: 403,
+        refusal: notOperator,
+      },
       { caller: 'member with coding:exec', status: 403, refusal: notOperator },
     ]);
     expect(install).not.toHaveBeenCalled();
@@ -530,6 +574,24 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
       });
     }
 
+    // Another Station reaches none of them.
+    for (const path of [
+      '/api/plugin-proposals',
+      `/api/plugin-proposals/${proposal.id}`,
+      '/api/attention',
+    ]) {
+      const stoppedAtGate = await request(delegation, path);
+      expect({ path, status: stoppedAtGate.status }).toEqual({
+        path,
+        status: 403,
+      });
+      expect(await readJson(stoppedAtGate)).toMatchObject({
+        code: STATION_CONNECTION_REFUSED_CODE,
+      });
+    }
+
+    // Behind the gate, each route hides them by itself.
+    stationGate.open = true;
     for (const [caller, credential] of nonOperators) {
       for (const path of [
         '/api/plugin-proposals',

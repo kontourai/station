@@ -24,15 +24,20 @@ import {
 
 export type AttachedFile = FilePreviewConversationContext;
 
-function fileContextKey(intent: WorkspaceOpenFilePreviewIntent): string {
-  return `${intent.projectSlug}:${intent.path}:${intent.lineRange?.start ?? ''}:${intent.lineRange?.end ?? ''}`;
+/** The same path in a chat's separate copy is another file. */
+function fileContextKey(
+  intent: WorkspaceOpenFilePreviewIntent,
+  thread: string | undefined,
+): string {
+  return `${thread ?? ''}:${intent.projectSlug}:${intent.path}:${intent.lineRange?.start ?? ''}:${intent.lineRange?.end ?? ''}`;
 }
 
 function normalizedFileContextKey(
   intent: WorkspaceOpenFilePreviewIntent,
+  thread: string | undefined,
 ): string | null {
   const normalized = parseWorkspaceOpenFilePreviewIntent(intent);
-  return normalized ? fileContextKey(normalized) : null;
+  return normalized ? fileContextKey(normalized, thread) : null;
 }
 
 class CodingFilesContextProvider
@@ -66,20 +71,21 @@ class CodingFilesContextProvider
   addFile(
     intent: WorkspaceOpenFilePreviewIntent,
     preview: WorkspaceFilePreview,
+    thread?: string,
   ): boolean {
-    const context = filePreviewConversationContext(intent, preview);
+    const context = filePreviewConversationContext(intent, preview, thread);
     if (!context) return false;
-    this._files.set(fileContextKey(context), context);
+    this._files.set(fileContextKey(context, thread), context);
     this._refresh();
     return true;
   }
 
-  removeFile(intent: WorkspaceOpenFilePreviewIntent): void {
-    const key = normalizedFileContextKey(intent);
+  removeFile(intent: WorkspaceOpenFilePreviewIntent, thread?: string): void {
+    const key = normalizedFileContextKey(intent, thread);
     if (key && this._files.delete(key)) this._refresh();
   }
 
-  removeFilesAtPath(projectSlug: string, path: string): void {
+  removeFilesAtPath(projectSlug: string, path: string, thread?: string): void {
     const normalized = parseWorkspaceOpenFilePreviewIntent({
       projectSlug,
       path,
@@ -90,7 +96,8 @@ class CodingFilesContextProvider
     for (const [key, file] of this._files) {
       if (
         file.projectSlug === normalized.projectSlug &&
-        file.path === normalized.path
+        file.path === normalized.path &&
+        file.thread === thread
       ) {
         this._files.delete(key);
         removed = true;
@@ -106,8 +113,8 @@ class CodingFilesContextProvider
     }
   }
 
-  has(intent: WorkspaceOpenFilePreviewIntent): boolean {
-    const key = normalizedFileContextKey(intent);
+  has(intent: WorkspaceOpenFilePreviewIntent, thread?: string): boolean {
+    const key = normalizedFileContextKey(intent, thread);
     return key ? this._files.has(key) : false;
   }
 
@@ -137,15 +144,16 @@ export function useCodingFilesContext() {
   );
   return {
     files,
-    has: (intent: WorkspaceOpenFilePreviewIntent) =>
-      codingFilesContextProvider.has(intent),
+    has: (intent: WorkspaceOpenFilePreviewIntent, thread?: string) =>
+      codingFilesContextProvider.has(intent, thread),
     addFile: (
       intent: WorkspaceOpenFilePreviewIntent,
       preview: WorkspaceFilePreview,
-    ) => codingFilesContextProvider.addFile(intent, preview),
-    removeFile: (intent: WorkspaceOpenFilePreviewIntent) =>
-      codingFilesContextProvider.removeFile(intent),
-    removeFilesAtPath: (projectSlug: string, path: string) =>
-      codingFilesContextProvider.removeFilesAtPath(projectSlug, path),
+      thread?: string,
+    ) => codingFilesContextProvider.addFile(intent, preview, thread),
+    removeFile: (intent: WorkspaceOpenFilePreviewIntent, thread?: string) =>
+      codingFilesContextProvider.removeFile(intent, thread),
+    removeFilesAtPath: (projectSlug: string, path: string, thread?: string) =>
+      codingFilesContextProvider.removeFilesAtPath(projectSlug, path, thread),
   };
 }

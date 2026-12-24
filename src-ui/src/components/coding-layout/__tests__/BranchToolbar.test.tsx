@@ -33,6 +33,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     isPending: false,
     error: null,
   }),
+  useCodingChangesQuery: () => ({ data: undefined, isLoading: true }),
   useGitCommitMutation: () => ({
     mutate: vi.fn(),
     isPending: false,
@@ -45,6 +46,9 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   }),
 }));
 
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
+}));
 vi.mock('../../../hooks/useGitStatus', () => ({
   useGitStatus: () => ({ data: undefined, isLoading: false, isError: false }),
 }));
