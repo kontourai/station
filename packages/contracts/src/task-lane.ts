@@ -311,11 +311,19 @@ export interface TaskLaneInput {
   chatWork?: TaskChatWork;
 }
 
+/** An agent asked to work on a Task whose work has not begun. */
+export interface TaskAgentWaiting {
+  agentId: string;
+  sessionId: string;
+  /** Other work in the Project's folder has to end first. */
+  folderBusy?: boolean;
+}
+
 export interface TaskChatWork {
   /** The current run of each chat. */
   runs: readonly TaskSessionFact[];
   /** Asked, and not started yet. */
-  waiting?: readonly { agentId: string; sessionId: string }[];
+  waiting?: readonly TaskAgentWaiting[];
   /**
    * Every chat of the Task was read. Only then can `nobody` be said: to
    * someone who may not see a chat, its agent is simply not mentioned.
@@ -331,7 +339,7 @@ export interface TaskChatWork {
 export type TaskWorkNow =
   | { kind: 'answer'; run: TaskSessionFact }
   | { kind: 'working'; run: TaskSessionFact; count: number }
-  | { kind: 'waiting'; agentId: string; sessionId: string }
+  | ({ kind: 'waiting' } & TaskAgentWaiting)
   | { kind: 'nobody' };
 
 /**
@@ -404,10 +412,12 @@ export function taskWorkNowWords(
           }
         : { text: `${agent} is working`, short: 'Agent working' };
     case 'waiting':
-      return {
-        text: `${agent} starts when it is free`,
-        short: 'Agent will start soon',
-      };
+      return now.folderBusy
+        ? {
+            text: `${agent} starts when the folder is free`,
+            short: 'Waiting for the folder',
+          }
+        : { text: `${agent} is starting`, short: 'Agent starting' };
     case 'nobody':
       return { text: 'nobody working', short: 'Nobody working' };
   }

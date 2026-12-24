@@ -981,7 +981,18 @@ describe('who is working on a Task now', () => {
         },
         'Scout',
       ),
-    ).toBe('In progress \u00b7 Scout starts when it is free');
+    ).toBe('In progress \u00b7 Scout is starting');
+    expect(
+      line(
+        {
+          chatWork: {
+            runs: [],
+            waiting: [{ agentId: 'scout', sessionId: 'c', folderBusy: true }],
+          },
+        },
+        'Scout',
+      ),
+    ).toBe('In progress \u00b7 Scout starts when the folder is free');
     expect(line({ chatWork: { runs: [], complete } })).toBe(
       'In progress \u00b7 nobody working',
     );
