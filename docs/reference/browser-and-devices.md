@@ -266,7 +266,8 @@ passthrough tokens have not been promoted to bound credentials.
 `browser_hover` accepts the same ref, locator or viewport CSS-pixel point as
 click. `browser_drag` takes `source` and `target` objects in that shape and sends
 a left-button pointer drag with twelve intermediate moves. Both ends must be
-visible together; it does not synthesize HTML drag data or transfer files.
+visible together. The page sees a real mouse drag, so sliders, text selection
+and elements it makes draggable respond; no files are transferred.
 `browser_select` takes a ref or locator for a native `<select>` and exactly one
 `value` or `label`. It selects one enabled, exact matching option, clears the
 other selections and emits `input` and `change`; duplicate matches, disabled
@@ -534,6 +535,11 @@ tab closes that server session; **Reopen tab** creates a new session from its
 last recorded, redacted URL. It does not restore POST data, secrets removed from
 the recorded URL, page history or the closed session's authority. The last tab
 can be ended through **End for everyone**.
+
+Chromium itself shows one tab per window and pauses the others, so the host
+keeps a page awake while a viewer streams it or an agent's tool runs in it, and
+for one minute after that. A page that pauses is told so
+(`document.visibilityState`), as in any browser.
 
 A `target=_blank` link or `window.open` is admitted as its actual Chromium
 target, with a separate session in the opener's Project/profile and an opener

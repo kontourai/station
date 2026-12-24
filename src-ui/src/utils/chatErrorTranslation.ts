@@ -19,7 +19,9 @@ import {
 import { PRINCIPAL_UNRESOLVED_CODE } from '@kontourai/station-contracts/principal';
 import {
   ACP_APPROVAL_GOVERNANCE_REFUSED_CODE,
+  ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   ENGINE_MEMORY_EXHAUSTED_CODE,
   ENGINE_SESSION_BINDING_DEAD_CODE,
   ENGINE_SIGN_IN_REQUIRED_CODE,
@@ -493,6 +495,23 @@ export function translateChatError(
       title: "This engine can't take these attachments",
       body: `${text || 'This engine cannot take the attached files.'} Nothing was sent.`,
       hint: 'Remove the attachments to send your text, or switch to an engine or model that accepts them.',
+      retryable: false,
+    };
+  }
+
+  // Refused before anything was sent, until somebody frees space or raises the
+  // limit: the server's sentence says which.
+  if (
+    code === ATTACHMENT_DISK_LOW_CODE ||
+    code === ATTACHMENT_LIMIT_REACHED_CODE
+  ) {
+    return {
+      title:
+        code === ATTACHMENT_DISK_LOW_CODE
+          ? 'Not enough free space'
+          : 'File limit reached',
+      body: `${text} Nothing was sent.`,
+      hint: 'To send your text now, remove the file.',
       retryable: false,
     };
   }

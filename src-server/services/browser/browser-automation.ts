@@ -801,12 +801,23 @@ export class BrowserAutomation {
     return { record, live };
   }
 
-  /** Run one action at a time per session, in call order. */
+  /**
+   * Run one action at a time per session, in call order. Its page keeps
+   * running meanwhile, watched or not.
+   */
   private serial<T>(
     browserSessionId: string,
     run: () => Promise<T>,
   ): Promise<T> {
-    return this.chains.run(browserSessionId, run);
+    return this.chains.run(browserSessionId, async () => {
+      const live = this.deps.sessions.liveTarget(browserSessionId);
+      const letSleep = await live?.host.keepAwake?.(live.target.targetId);
+      try {
+        return await run();
+      } finally {
+        letSleep?.();
+      }
+    });
   }
 
   /** Select, serialize and map failures to typed refusals. */

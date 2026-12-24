@@ -1,0 +1,7 @@
+{
+  "revision": "7ce591ba667d11aa3d69518b1a32574b4bad98e3",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Read the sharing choice, the daily snapshot rule and the evidence section. The test now also says that a yes does not send the active day before it, which is what Reports start the day after the answer states.","inputs":["src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx"]}
+  ]
+}

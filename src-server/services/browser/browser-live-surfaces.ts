@@ -320,6 +320,8 @@ export class BrowserLiveSurfaces {
         surfaceId,
         cdp,
         cdpSessionId: live.target.cdpSessionId,
+        keepAwake: async () =>
+          (await live.host.keepAwake?.(live.target.targetId)) ?? (() => {}),
         ...(this.options.dispatchTimeoutMs !== undefined
           ? { dispatchTimeoutMs: this.options.dispatchTimeoutMs }
           : {}),
