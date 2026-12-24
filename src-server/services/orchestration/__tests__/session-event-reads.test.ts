@@ -28,6 +28,7 @@ function readsFor(
     loadedSessionForThread: () => undefined,
     canReadSession: () => true,
     canUserReadSession: () => true,
+    summaryForReader: (summary) => summary,
     readTurnProgress: () => undefined,
     observeAnswerability: () => ({ state: 'unobserved' }) as never,
     readSession:
