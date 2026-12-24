@@ -161,6 +161,30 @@ describe('Custom appearance section', () => {
     });
   });
 
+  test('the last preview reports each result as its own sentence', () => {
+    query.data = doc({
+      proposal: {
+        id: 'p1',
+        appearance: appearance('Rounded'),
+        proposedAt: '2026-11-15T00:00:00.000Z',
+      },
+      renderReport: {
+        mode: 'dark',
+        contrast: [{ pass: false }, { pass: false }, { pass: true }],
+        stripped: [{}],
+        hooks: [{ matched: 0 }, { matched: 0 }, { matched: 3 }],
+      } as unknown as CustomAppearanceDocument['renderReport'],
+    });
+    render(<CustomAppearanceSection />);
+    for (const sentence of [
+      'Last preview, in dark mode:',
+      '2 contrast checks failed.',
+      '1 part of the CSS was removed.',
+      '2 styled elements were not on screen.',
+    ])
+      expect(screen.getByText(sentence)).toBeTruthy();
+  });
+
   test('a proposal previews as an agent proposal naming its id, and Dismiss dismisses', () => {
     query.data = doc({
       proposal: {

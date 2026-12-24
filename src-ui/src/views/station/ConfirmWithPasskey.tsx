@@ -39,10 +39,11 @@ export function ConfirmWithPasskey({
       }
     >
       <p>
-        {stationName} opens a page where you{' '}
-        {asksForNumber ? <>type the number {asksForNumber} shows and </> : null}
-        confirm with your passkey. To cancel, choose Cancel on that page.
+        {asksForNumber
+          ? `${stationName} opens a page. Type the number shown on ${asksForNumber}, then confirm with your passkey.`
+          : `${stationName} opens a page where you confirm with your passkey.`}
       </p>
+      <p>To cancel, choose Cancel on that page.</p>
       <p role="status" className="station-passkey__status">
         Waiting for your confirmation…
       </p>

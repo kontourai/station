@@ -43,6 +43,7 @@ import {
   dismissAppearanceProposal,
   previewAppearanceProposal,
 } from '../lib/custom-appearance/proposal-actions';
+import { countPhrase } from '../utils/phrases';
 import {
   AppearanceLibrary,
   AppearanceVisualControls,
@@ -80,12 +81,31 @@ function ReportSummary({ report }: { report: CustomAppearanceRenderReport }) {
   const failing = report.contrast.filter((r) => !r.pass);
   const unmatched = report.hooks.filter((h) => h.matched === 0);
   return (
-    <p className="appearance-custom__report">
-      Last preview ({report.mode}): {failing.length} contrast failure
-      {failing.length === 1 ? '' : 's'}, {report.stripped.length} CSS removal
-      {report.stripped.length === 1 ? '' : 's'}, {unmatched.length} hook
-      {unmatched.length === 1 ? '' : 's'} not on screen.
-    </p>
+    <>
+      <p className="appearance-custom__report">
+        {report.mode === 'dark'
+          ? 'Last preview, in dark mode:'
+          : 'Last preview, in light mode:'}
+      </p>
+      <p className="appearance-custom__report">
+        {countPhrase(failing.length, {
+          one: '{count} contrast check failed.',
+          other: '{count} contrast checks failed.',
+        })}
+      </p>
+      <p className="appearance-custom__report">
+        {countPhrase(report.stripped.length, {
+          one: '{count} part of the CSS was removed.',
+          other: '{count} parts of the CSS were removed.',
+        })}
+      </p>
+      <p className="appearance-custom__report">
+        {countPhrase(unmatched.length, {
+          one: '{count} styled element was not on screen.',
+          other: '{count} styled elements were not on screen.',
+        })}
+      </p>
+    </>
   );
 }
 

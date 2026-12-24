@@ -22,6 +22,7 @@ import {
   searchRoomEmoji,
 } from './roomEmoji';
 import './RoomReactions.css';
+import { listNames } from '../../utils/phrases';
 
 /** A smiley with a plus: "add a reaction". */
 export const ReactGlyph = /* @__PURE__ */ glyph(
@@ -43,8 +44,7 @@ const LONG_PRESS_MS = 450;
 
 /** "Maya Chen (you), Priya and Jonas" */
 export function roomReactorList(names: readonly string[]) {
-  if (names.length <= 1) return names.join('');
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return listNames(names);
 }
 
 /**

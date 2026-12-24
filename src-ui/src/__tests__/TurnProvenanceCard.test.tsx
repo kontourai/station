@@ -251,11 +251,11 @@ describe('TurnProvenanceCard', () => {
 
     const sentence = container.querySelector('.turn-provenance__not-captured');
     expect(sentence?.textContent).toBe(
-      'Routing receipt, sources and trust report are not captured by Station yet.',
+      'Not captured by Station yet: Routing receipt, Sources and Trust report.',
     );
     // Said once, not four times.
     expect(
-      (container.textContent ?? '').split('not captured by Station yet')
+      (container.textContent ?? '').split('Not captured by Station yet')
         .length - 1,
     ).toBe(1);
     expect(screen.queryByText('Not yet captured by Station')).toBeNull();
