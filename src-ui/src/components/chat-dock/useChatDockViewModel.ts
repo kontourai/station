@@ -302,18 +302,14 @@ export function useChatDockViewModel({
    *    still correct as a statement about what an unbound chat gets, and
    *    still only reached when nothing better is known.
    *
-   * In the original workspace the project's directory still owns
-   * the git badge, the composer "+" menu's file count, the
-   * mobile header's branch, and the Files panel. Those all emit or consume
-   * repo-RELATIVE paths that the Workspace File Preview pane resolves against
-   * the PROJECT's
-   * `workingDirectory` (the active-work file action opens a file from the
-   * directory its list was read in, `useChangedFileOpener`). Repointing them
-   * at a session cwd outside the project would list one repository's changed
-   * files while every deep link opened another's — the same class of lie this
-   * change removes, relocated one surface over. They are already gated on
-   * `activeSession?.projectSlug`, so they are coherently the project's git
-   * state, and they stay that way.
+   * With `readSessionGit` (the dock, with the Chat workspace preview on or
+   * off), the git badge, the composer "+" menu's file count, the mobile
+   * header's branch and the changed-files panel read the chat's own folder:
+   * a chat in a separate copy has its own branch and changed files. Those
+   * lists carry repo-RELATIVE paths, so the panel opens them from that same
+   * folder too (`ActiveWorkContextFrame`'s `readsSessionDirectory`, resolved
+   * by `useChangedFileOpener`), never the Project's file of the same name.
+   * Without it (a background draft), the project's directory keeps them.
    */
   const sessionDisplayCwd = sessionCwd || sessionWorkingDir;
   const { data: gitStatus } = useGitStatus(

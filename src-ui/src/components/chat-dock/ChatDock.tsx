@@ -1718,7 +1718,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inspectorInline = inChatsRoute && !isMobile && workspaceWidth >= 800;
   const chatViewInputs = {
     activeSessionId,
-    readSessionGit: chatWorkspace,
+    // The chat's own folder, with the preview on or off: a chat in a
+    // separate copy has its own branch and changed files (Release 08,
+    // 2026-12-24). The changed-files panel opens from that same folder.
+    readSessionGit: true,
     availableModels,
     globalModelsLoading,
     globalModelsLiveConfirmed,
@@ -7799,7 +7802,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               session: activeSession,
                               gitStatus,
                               link: markdownLinkContext,
-                              readsSessionDirectory: chatWorkspace,
+                              readsSessionDirectory: true,
                               onClose: () => setActiveWorkPanel(null),
                               onOpenProjectContext: () =>
                                 setProject(activeSession.projectSlug!),
@@ -8443,7 +8446,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     session: activeSession,
                     gitStatus,
                     link: markdownLinkContext,
-                    readsSessionDirectory: chatWorkspace,
+                    readsSessionDirectory: true,
                     returnFocusTarget: mobileChatActionsTrigger(
                       activeWorkPanelTriggerRef.current ??
                         composerMenuTriggerRef.current,

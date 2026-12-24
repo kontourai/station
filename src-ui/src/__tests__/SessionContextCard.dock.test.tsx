@@ -43,6 +43,9 @@ import type { HomeWorkItem } from '../views/home/home-view-model';
 const fixture = vi.hoisted(() => ({
   session: null as unknown,
   git: undefined as unknown,
+  // What the dock asked its view model and handed the changed-files panel.
+  viewModelArgs: undefined as { readSessionGit?: boolean } | undefined,
+  frameProps: undefined as { readsSessionDirectory?: boolean } | undefined,
   inbox: [] as unknown[],
   backgroundRunning: 0,
   backgroundFinished: 0,
@@ -371,29 +374,51 @@ vi.mock('../hooks/useExitTransition', async (importOriginal) => {
   };
 });
 
+vi.mock(
+  '../components/chat-dock/ActiveWorkContextFrame',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../components/chat-dock/ActiveWorkContextFrame')
+      >();
+    return {
+      ...actual,
+      ActiveWorkContextFrame: (
+        props: Parameters<typeof actual.ActiveWorkContextFrame>[0],
+      ) => {
+        fixture.frameProps = props;
+        return <actual.ActiveWorkContextFrame {...props} />;
+      },
+    };
+  },
+);
+
 vi.mock('../hooks/orchestration/ensureOrchestrationEventStream', () => ({
   ensureOrchestrationEventStream: () => {},
 }));
 
 vi.mock('../components/chat-dock/useChatDockViewModel', () => ({
-  useChatDockViewModel: () => ({
-    activeSession: fixture.session,
-    activeChatAgent: undefined,
-    activeChatModelLabel: undefined,
-    activeSessionForHook: null,
-    activeOrchestrationSession: fixture.orchestrationSession,
-    activeOrchestrationSessionRead: 'present',
-    gitStatus: fixture.git,
-    sessionProjectName: 'Demo project',
-    sessionDisplayCwd: fixture.cwd,
-    sessionCwdManaged: fixture.cwdManaged,
-    sessionCodingLayout: undefined,
-    dockProjectSlug: undefined,
-    mobileProjectName: undefined,
-    availableModels: [],
-    modelSupportsAttachments: false,
-    fileAttachmentsSupported: false,
-  }),
+  useChatDockViewModel: (args: { readSessionGit?: boolean }) => {
+    fixture.viewModelArgs = args;
+    return {
+      activeSession: fixture.session,
+      activeChatAgent: undefined,
+      activeChatModelLabel: undefined,
+      activeSessionForHook: null,
+      activeOrchestrationSession: fixture.orchestrationSession,
+      activeOrchestrationSessionRead: 'present',
+      gitStatus: fixture.git,
+      sessionProjectName: 'Demo project',
+      sessionDisplayCwd: fixture.cwd,
+      sessionCwdManaged: fixture.cwdManaged,
+      sessionCodingLayout: undefined,
+      dockProjectSlug: undefined,
+      mobileProjectName: undefined,
+      availableModels: [],
+      modelSupportsAttachments: false,
+      fileAttachmentsSupported: false,
+    };
+  },
 }));
 
 // The inbox's rows for this harness: one row for the active chat, so the
@@ -604,6 +629,8 @@ beforeEach(() => {
   });
   fixture.session = SESSION;
   fixture.git = GIT;
+  fixture.viewModelArgs = undefined;
+  fixture.frameProps = undefined;
   fixture.inbox = [inboxRow({})];
   fixture.backgroundRunning = 2;
   fixture.backgroundFinished = 0;
@@ -922,6 +949,33 @@ describe('Details opens from the dock', () => {
     const row = await folderRow();
     expect(row.textContent).not.toContain('Chat workspace');
     expect(row.textContent).toContain(MANAGED);
+  });
+});
+
+// Release 08, 2026-12-24: with the preview off, a chat in a separate copy
+// showed the Project's branch ("main, working tree is clean").
+describe('a chat in a separate copy, with the preview off', () => {
+  test('Details shows the copy’s branch and changed files, and the list opens them from the copy', async () => {
+    fixture.chatWorkspace = false;
+    fixture.cwd = '/work/demo-worktrees/thread-1';
+    fixture.git = { ...GIT, branch: 'station/session/thread-1' };
+    await renderDetailsDock();
+    // The dock reads the chat's own folder, not the Project's.
+    expect(fixture.viewModelArgs?.readSessionGit).toBe(true);
+    await waitFor(() =>
+      expect(card()!.textContent).toContain('station/session/thread-1'),
+    );
+    fireEvent.click(
+      await within(card()!).findByRole('button', { name: /^2 changed files/ }),
+    );
+    const panel = await screen.findByRole('complementary', {
+      name: 'Active work files',
+    });
+    expect(
+      within(panel).getByRole('button', { name: 'Changed file src/parser.ts' }),
+    ).toBeTruthy();
+    // Its rows open from the folder the list was read in.
+    expect(fixture.frameProps?.readsSessionDirectory).toBe(true);
   });
 });
 
