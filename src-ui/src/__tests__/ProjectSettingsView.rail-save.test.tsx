@@ -652,6 +652,25 @@ test("Chat defaults shows whether other tools' chats are copied, and a no is sav
   );
 });
 
+test('copying turned on again is confirmed, though Station stores only the no', async () => {
+  const { copyEngineChats: _, ...without } = fixture.project;
+  fixture.project = { ...without, copyEngineChats: false };
+  settings('chat-defaults');
+  const copyChats = await screen.findByRole('switch', {
+    name: 'Copy chats from other tools',
+  });
+  expect(copyChats.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(copyChats);
+  fixture.update.mockResolvedValue(without);
+  fixture.read.mockResolvedValue(without);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved')).toBeTruthy();
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({ copyEngineChats: true }),
+  );
+  expect(copyChats.getAttribute('aria-checked')).toBe('true');
+});
+
 test('a Project without a folder has no chats of other tools to copy', async () => {
   fixture.project = { ...fixture.project, workingDirectory: undefined };
   settings('chat-defaults');

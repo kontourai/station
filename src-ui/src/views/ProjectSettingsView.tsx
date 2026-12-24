@@ -351,6 +351,9 @@ function ProjectSettingsEditor({
           return saved.legacyRulesResolution === 'copied';
         if (field === 'rulesDismissed')
           return saved.legacyRulesResolution === 'dismissed';
+        // Only the no is stored; without it Station copies.
+        if (field === 'copyEngineChats')
+          return (saved.copyEngineChats !== false) === expected;
         const actual = Reflect.get(saved, field);
         return (
           same(actual, expected) ||
