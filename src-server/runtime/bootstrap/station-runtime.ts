@@ -1598,8 +1598,8 @@ export class StationRuntime {
     booleanSettingSwitch(this.configLoader, 'memberPasskeys').enabled();
   /** #6048: the Wi-Fi listener may open here; false in a hosted runtime. */
   private personalLanListeners = false;
-  /** #6048: Connect a device's reachability fix; false in a hosted runtime. */
-  private hostReachability = false;
+  /** #6048: Connect a device's reachability fix; never bound when hosted. */
+  private hostReachabilityPreview?: FeaturePreviewSelector;
   /** Never set on a hosted runtime, which offers no bound channel. */
   private servesCodexBoundTools = false;
   /** The `codexBoundTools` setting (was a Feature Preview), read now. */
@@ -2409,7 +2409,12 @@ export class StationRuntime {
         );
         // #6048: Connect a device sets up Tailscale Serve for this Station
         // on request. A hosted runtime has no host tailnet to publish on.
-        this.hostReachability = true;
+        this.hostReachabilityPreview = this.featurePreviews.bind({
+          id: 'host-reachability',
+          label: 'Reachable from Connect a device',
+          description:
+            'When a phone cannot reach this Station, Connect a device says why and can make it reachable on your tailnet with Tailscale Serve on a free HTTPS port.',
+        });
         this.personalLanListeners = true;
         this.composePinnedLocalHost();
         this.reviewedTariffsServed = true;
@@ -6383,7 +6388,9 @@ export class StationRuntime {
       deploymentAuthentication: this.deploymentAuthentication,
       localAccounts: this.localAccounts,
       accountSharing: () => this.accountSharingState(),
-      hostReachability: this.hostReachability,
+      ...(this.hostReachabilityPreview
+        ? { hostReachabilityPreview: this.hostReachabilityPreview }
+        : {}),
       applicationSessions: this.applicationSessions,
       nativeRelayEnrollment: this.nativeRelayEnrollment,
       nativeSurfaceRegistry: this.nativeSurfaceRegistry,

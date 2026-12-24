@@ -108,7 +108,7 @@ advertisement alone never authorizes credentials.
   handler proxies to it, no Funnel, no TCP forward), from the existing
   public-ingress resolver. A listener shared with another app is left out,
   because a page there is refused as `Origin`. When there are none, the
-  host explains why and can publish one on a
+  `host-reachability` preview lets the host explain why and publish one on a
   free Serve port; publishing invalidates the resolver's cache so the next read
   reports it ([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device)).
 

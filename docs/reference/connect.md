@@ -740,8 +740,8 @@ code card shows the QR, the manual code, a countdown, **Copy link** and
 **Copy code**; an expired code offers **New code**. The scan target, app channel,
 browser link and access sit under **More options**. If no HTTPS route exists or
 the code cannot be created, the panel says why and opens the address and access
-form. On a host that serves `GET /api/pairing/reachability`, a missing HTTPS
-route instead shows the host's diagnosis (`GET /api/pairing/reachability`) and one
+form. With the `host-reachability` Feature Preview on, a missing HTTPS route
+instead shows the host's diagnosis (`GET /api/pairing/reachability`) and one
 fix, such as **Make reachable on my tailnet**, which publishes the Station with
 Tailscale Serve and opens the code on the new origin; the address form moves
 under **Use another address**, and **More options → Stop sharing on my

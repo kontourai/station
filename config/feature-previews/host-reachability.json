@@ -1,0 +1,7 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-12-09",
+  "reviewBy": "2027-01-23",
+  "promotionCriteria": "Tried on a real network (walker 12-13): Make reachable, a phone connects, and Stop sharing undoes it; tested disabled path; then promote.",
+  "extensions": []
+}
