@@ -23,9 +23,8 @@ Limits, refusal codes, network rules and evidence live in the
 2. Type a URL, or plain words to search with DuckDuckGo, or pick a local
    server. Press Enter or the arrow button to open it. The operator shares
    local servers with a Project in **Settings → Advanced → Browser & devices**;
-   until then the pane says where to share them. A page opened from a narrow
-   pane, such as a phone, opens at that pane's size; otherwise it opens at
-   1280 × 800.
+   until then the pane says where to share them. The page opens at your
+   pane's size.
 3. Use **Back**, **Forward** and **Reload** beside the address. On phones,
    open **⋯** for **Back** and **Forward**.
 4. **New tab** opens another session. Closing a tab asks before ending
@@ -35,9 +34,27 @@ Every tab that somebody watches or an agent works in stays live, also when they
 are open on different devices. A tab nobody uses pauses after a minute, like a
 background tab in any browser, and continues when you come back.
 
-Links that open a new window appear as new tabs. A phone-sized viewport
-(**⋯ → View for everyone watching → Viewport**) only resizes the page. To test a real app on a
-simulator, use the [Device pane](mobile-device-workspace.md).
+Links that open a new window appear as new tabs.
+
+## The page's size
+
+The page fits the screen of whoever is in control. Take control on your phone,
+and it changes to its phone layout; turn the phone or go full screen, and it
+follows. What you typed into a form stays. If taking control changes the
+layout, your first tap only takes control, because everything moves under your
+finger. The next tap counts.
+
+Watching changes nothing: you see the whole page, scaled to your pane. While the
+page doesn't fit your screen, **Fit to my screen** is in the bar. One press fits
+it, for everyone watching and for an agent working in it.
+
+A size somebody chose stays when control changes: a preset or a rotation
+(**⋯ → View for everyone watching**), or a size an agent set to test something.
+**Fit to my screen** ends that. If you fitted the page while in control, an agent
+that goes on afterwards gets back the size it had set.
+
+A phone preset only resizes the page. To test a real app on a simulator, use
+the [Device pane](mobile-device-workspace.md).
 
 ## Agent authority and human input
 
@@ -93,7 +110,7 @@ chat offers a compact browser view. In the pane's **Sessions** list, toggle
 On desktop, **Float over chat** in the Browser toolbar moves the same tab
 into chat. Open the floating controls and choose **Open in Browser pane** to
 move it back. Use the size buttons or drag the marked corner to resize just
-the floating window. **Match my viewport** uses this device's browser window
+the floating window. **Fit to my screen** uses this device's browser window
 size and changes the page layout for everyone watching the session.
 
 Enable **Inline browser activity** in **Settings → Advanced → Feature
@@ -158,7 +175,7 @@ groups are available on phones and desktops.
 
 | Group | Items |
 | --- | --- |
-| View for everyone watching | **Zoom**, **Appearance**, **Viewport** (**Match this pane** or a preset), **Rotate viewport** |
+| View for everyone watching | **Zoom**, **Appearance**, **Viewport** (**Fit to my screen** or a preset), **Rotate viewport** |
 | Inspect | **Console**, **Network** |
 | Session | **Float over chat**, **Reload without cache**, **Stop loading**, **Sessions**, **Browser settings…**, **Close view** |
 | (last, on its own) | **End for everyone** |
