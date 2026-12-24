@@ -1,0 +1,13 @@
+{
+  "revision": "6613583bcbdef4b7667d29f7359a3d078fef82c8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The plan notice is now the Goal card's last part, so it does not change the layout above it. What it says is unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The plan notice is now the Goal card's last part, so it does not change the layout above it. What it says is unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The plan notice is now the Goal card's last part, so it does not change the layout above it. What it says is unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Goal card no longer clips its notice. No other size, position or colour changed.","inputs":["src-ui/src/views/task-workspace/TaskOverview.css"]}
+  ]
+}

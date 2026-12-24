@@ -34,6 +34,7 @@ const loadAddViewMenu = () => import('../../components/app-views/AddViewMenu');
 
 import { ProjectSearch } from './ProjectSearch';
 import { useProjectSearch } from './project-room-navigation';
+import { trackProjectBar } from './trackProjectBar';
 import './ProjectFrame.css';
 
 const AddViewContext = createContext<
@@ -42,32 +43,6 @@ const AddViewContext = createContext<
 
 export function useAddProjectView() {
   return useContext(AddViewContext);
-}
-
-function trackProjectBar(bar: HTMLDivElement | null) {
-  const outlet = bar?.closest('.content-view');
-  const frame = bar?.parentElement;
-  if (!bar || !frame || !outlet) return;
-
-  const property = '--notification-project-bar-edge';
-  const root = document.documentElement;
-  const update = () => {
-    root.style.setProperty(property, `${bar.getBoundingClientRect().bottom}px`);
-  };
-  update();
-
-  // The Station banner can resize the frame and move its bar down.
-  const observer =
-    typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
-  observer?.observe(frame);
-  observer?.observe(bar);
-  outlet.addEventListener('scroll', update, { passive: true });
-
-  return () => {
-    observer?.disconnect();
-    outlet.removeEventListener('scroll', update);
-    root.style.removeProperty(property);
-  };
 }
 
 interface ProjectFrameProps {

@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import legacy from '../../../domain/__fixtures__/shared-working-state-v1.json';
@@ -22,6 +23,8 @@ vi.mock('../../../utils/logger.js', () => ({
 const workers = vi.hoisted(() => ({
   constructed: 0,
   terminated: 0,
+  /** Starts and ends, in the order they happened. */
+  life: [] as string[],
 }));
 // Count construction and termination while keeping the real worker and SQLite.
 vi.mock('node:worker_threads', async (importOriginal) => {
@@ -30,6 +33,8 @@ vi.mock('node:worker_threads', async (importOriginal) => {
     constructor(...args: ConstructorParameters<typeof actual.Worker>) {
       super(...args);
       workers.constructed += 1;
+      workers.life.push('start');
+      this.once('exit', () => workers.life.push('end'));
     }
     override terminate() {
       workers.terminated += 1;
@@ -472,7 +477,7 @@ describe('project task room working state', () => {
     database.close();
   });
 
-  test('settles an owned nonresponsive worker and makes future requests fail closed', async () => {
+  test('settles an owned nonresponsive worker, and again when the next one says nothing either', async () => {
     directory = makeTempDir('station-room-working-');
     const path = join(directory, 'orchestration.sqlite');
     const workerSourceUrl = new URL(
@@ -544,6 +549,184 @@ describe('project task room working state', () => {
       }
     },
   );
+
+  /** A worker whose first start does `first`; later ones answer every read. */
+  const workerThatRecovers = (marker: string, first: string) =>
+    new URL(
+      `data:text/javascript,${encodeURIComponent(`
+        import { existsSync, writeFileSync } from 'node:fs';
+        import { parentPort } from 'node:worker_threads';
+        const answer = ({ id }) => {
+          if (id) parentPort.postMessage({ id, result: { kind: 'missing' } });
+        };
+        const started = existsSync(${JSON.stringify(marker)});
+        writeFileSync(${JSON.stringify(marker)}, '');
+        parentPort.on('message', started ? answer : (${first}));
+      `)}`,
+    );
+
+  test.each([
+    ['says nothing', '() => {}'],
+    ['exits', '() => process.exit(7)'],
+  ])(
+    'a worker that %s once does not leave every room unavailable',
+    async (_, first) => {
+      directory = makeTempDir('station-room-working-recover-');
+      const working = createProjectTaskRoomWorkingState(
+        join(directory, 'orchestration.sqlite'),
+        {
+          workerSourceUrl: workerThatRecovers(join(directory, 'seen'), first),
+          responseTimeoutMs: 300,
+        },
+      );
+      try {
+        await expect(working.read({ scope })).resolves.toEqual({
+          kind: 'unavailable',
+        });
+        await expect(working.read({ scope })).resolves.toEqual({
+          kind: 'missing',
+        });
+      } finally {
+        await working.close();
+      }
+    },
+  );
+
+  test('someone watching a room hears about it once the worker is back', async () => {
+    directory = makeTempDir('station-room-working-rewatch-');
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+      {
+        workerSourceUrl: workerThatRecovers(
+          join(directory, 'seen'),
+          '({ id }) => { if (id) process.exit(7); }',
+        ),
+        retryPauseMs: 20,
+      },
+    );
+    try {
+      const heard = vi.fn();
+      working.watch(heard);
+      expect(heard).toHaveBeenCalledTimes(1);
+      await expect(working.read({ scope })).resolves.toEqual({
+        kind: 'unavailable',
+      });
+      await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(2));
+    } finally {
+      await working.close();
+    }
+  });
+
+  test('a save whose answer was lost is not written twice by the next worker', async () => {
+    directory = makeTempDir('station-room-working-lost-reply-');
+    const lost = join(directory, 'lost');
+    const losesOneReply = join(directory, 'worker.ts');
+    const real = new URL(
+      '../project-task-room-working-state-worker.ts',
+      import.meta.url,
+    ).href;
+    // The real worker. Its first commit lands, and only the answer goes missing.
+    writeFileSync(
+      losesOneReply,
+      `import { existsSync, writeFileSync } from 'node:fs';
+       import { parentPort } from 'node:worker_threads';
+       const send = parentPort!.postMessage.bind(parentPort);
+       if (!existsSync(${JSON.stringify(lost)}))
+         parentPort!.postMessage = (message: any) => {
+           if (message?.result?.kind !== 'committed') return send(message);
+           writeFileSync(${JSON.stringify(lost)}, '');
+         };
+       void import(${JSON.stringify(real)});`,
+    );
+    workers.life = [];
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+      {
+        workerSourceUrl: pathToFileURL(losesOneReply),
+        responseTimeoutMs: 2_000,
+      },
+    );
+    const save = () =>
+      working.settle({
+        scope,
+        intentId: 'intent',
+        intentDigest: 'digest',
+        actorId: 'operator',
+        epoch: 1,
+        operations: [operation('op', 'hello')],
+      });
+    try {
+      await working.read({ scope });
+      await expect(save()).resolves.toEqual({ kind: 'unavailable' });
+      expect(existsSync(lost)).toBe(true);
+      await expect(save()).resolves.toMatchObject({
+        kind: 'duplicate',
+        text: 'hello',
+      });
+      await expect(working.read({ scope })).resolves.toMatchObject({
+        text: 'hello',
+      });
+      // The first worker had ended before the second one started.
+      expect(workers.life).toEqual(['start', 'end', 'start']);
+    } finally {
+      await working.close();
+    }
+  }, 30_000);
+
+  test('a worker that keeps failing is tried again only after a pause', async () => {
+    directory = makeTempDir('station-room-working-pause-');
+    const starts = join(directory, 'starts');
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+      {
+        workerSourceUrl: new URL(
+          `data:text/javascript,${encodeURIComponent(
+            `import { appendFileSync } from 'node:fs'; appendFileSync(${JSON.stringify(starts)}, 'x'); process.exit(7);`,
+          )}`,
+        ),
+        retryPauseMs: 60_000,
+      },
+    );
+    try {
+      for (let tries = 0; tries < 5; tries += 1)
+        await expect(working.read({ scope })).resolves.toEqual({
+          kind: 'unavailable',
+        });
+      expect(readFileSync(starts, 'utf8')).toBe('xx');
+    } finally {
+      await working.close();
+    }
+  });
+
+  test('a worker that is slow to start still answers, and is then held to the usual limit', async () => {
+    directory = makeTempDir('station-room-working-slow-start-');
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+      {
+        workerSourceUrl: new URL(
+          `data:text/javascript,${encodeURIComponent(`
+            import { parentPort } from 'node:worker_threads';
+            let asked = 0;
+            parentPort.on('message', ({ id }) => setTimeout(
+              () => parentPort.postMessage({ id, result: { kind: 'missing' } }),
+              ++asked === 1 ? 600 : 3000,
+            ));
+          `)}`,
+        ),
+        responseTimeoutMs: 400,
+      },
+    );
+    try {
+      await expect(working.read({ scope })).resolves.toEqual({
+        kind: 'missing',
+      });
+      await expect(working.read({ scope })).resolves.toEqual({
+        kind: 'unavailable',
+      });
+    } finally {
+      await working.close();
+    }
+  });
 
   test('reports a real postMessage clone failure without serializing the request payload', async () => {
     directory = makeTempDir('station-room-working-clone-');

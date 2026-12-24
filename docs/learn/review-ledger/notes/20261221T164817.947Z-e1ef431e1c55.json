@@ -1,0 +1,29 @@
+{
+  "revision": "5fac9801a5d6847f6c9b9a9eb105f4a7ee869528",
+
+  "notes": [
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Confirmed the intake route still delegates worktree and submission rules to the root. The visual review sentence leaves that route intact.","inputs":[".agents/skills/troubleshoot-report-intake/SKILL.md","AGENTS.md"]},
+
+    {"path":"AGENTS.md","note":"Checked the full-screen comparison instruction with the UI route and validated the root and combined instruction budgets.","inputs":["AGENTS.md"]},
+
+    {"path":"CLAUDE.md","note":"Verified the root still imports AGENTS.md and inherits the full-screen design review instruction.","inputs":["CLAUDE.md","AGENTS.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Traced raw checkbox findings from literal JSX input types through file-specific counts. Compared the new inventory with the original and confirmed every existing limit is unchanged.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The root edit leaves the implementation check, auto-merge and handoff process cited here unchanged.","inputs":["docs/guides/code-quality.md","AGENTS.md"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Verified the root still routes UI and verification work to the same files. The change adds a review expectation without moving owners.","inputs":["docs/guides/repository-layout.md","AGENTS.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the UI route against the shared control recipes, tokens and action limits. The new shell checkbox check leaves accent ownership and theme resolution intact.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Compared the component style row with the existing select check and the new shell checkbox check. Copy scanning and title-case scope remain separate.","inputs":["docs/guides/ui-copy.md","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked shared ActionRow ordering, choice triggers, Toggle and Checkbox against the recommendations. The review covers narrow phone and desktop views, focus and saved states.","inputs":["docs/patterns/frontend.md","src-ui/AGENTS.md"]},
+
+    {"path":"scripts/README.md","note":"Verified the hygiene guide link still describes the same retention rules. Checkbox growth is part of component style and does not affect dated evidence retention.","inputs":["scripts/README.md","docs/guides/code-hygiene.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Compared the review route with frontend control recipes and the copy guide. Switches and multi-selection have distinct uses, and the narrow screen check complements existing keyboard and theme checks.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Confirmed the UI import inherits the same review and action placement guidance.","inputs":["src-ui/CLAUDE.md","src-ui/AGENTS.md"]}
+  ]
+}

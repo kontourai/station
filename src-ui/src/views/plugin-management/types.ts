@@ -1,5 +1,6 @@
 import type {
   PermissionTier,
+  PluginInstallAttribution,
   PluginInstallationReadiness,
   PluginInstallationRevision,
   PluginPreview,
@@ -14,6 +15,8 @@ export interface ReadyPlugin {
   activationInFlight?: true;
   /** Server-persisted registry verification; absent from an older server. */
   registryTrust?: PluginRegistryTrust;
+  /** Who installed it, and its scope; absent from an older server. */
+  installAttribution?: PluginInstallAttribution;
   retainedOnRemoval?: boolean;
   name: string;
   displayName: string;

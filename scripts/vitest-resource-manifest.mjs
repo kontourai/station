@@ -331,6 +331,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Repository acquisition drives real hardened Git clone and checkout processes.
   'src-server/services/projects/__tests__/repository-acquisition-service.test.ts',
   'src-server/services/projects/__tests__/repository-acquisition-service.cancel.test.ts',
+  // A second process links an outside file in and out of the Library while reads race it.
+  'src-server/services/projects/__tests__/project-library-uploads.link-race.process.test.ts',
   'src-server/utils/__tests__/git-exec.cancellable.test.ts',
   // The Windows stop assertion spies on execFile without launching a child.
   'src-server/utils/__tests__/process-group-exec.test.ts',
@@ -1818,6 +1820,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2675: runs the Windows identity probe (System32 PowerShell) against a
   // real child node.exe; it runs only on win32, in the Windows PR job.
   'packages/cli/src/__tests__/windows-process-identity.process.test.ts',
+  // The same, for Station's permission program under foreign module paths.
+  'packages/shared/src/__tests__/windows-powershell-modules.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-worker-probe.test.ts',
   // Timing-sensitive responsive-UI suites: no child_process import, kept out
   // of the ordinary pool so a loaded host cannot turn their waits into flakes.

@@ -1,0 +1,27 @@
+{
+  "revision": "8ab457dd14555adf861e6f914643d1b2ede2dfdf",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"An unavailable plan is now shown like one that could not be read. The claims about Task tabs, sharing and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"An unavailable plan is now shown like one that could not be read. The claims about Task tabs, sharing and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"An unavailable plan is now shown like one that could not be read. The claims about Task tabs, sharing and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"An unavailable brief now offers Retry and no longer asks for a goal. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"An unavailable brief now offers Retry and no longer asks for a goal. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"An unavailable brief now offers Retry and no longer asks for a goal. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"An unavailable brief now offers Retry and no longer asks for a goal. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"An unavailable brief now offers Retry and no longer asks for a goal. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"An unavailable brief is read again every ten seconds, like a refused one. Agent requests and their calls are unchanged.","inputs":["packages/sdk/src/query-domains/projectTaskRooms.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The case for a plan that could not be read now covers both kinds of answer. The existing cases these pages cite are unchanged.","inputs":["src-ui/src/__tests__/TaskRoomPage.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The case for a plan that could not be read now covers both kinds of answer. The existing cases these pages cite are unchanged.","inputs":["src-ui/src/__tests__/TaskRoomEditorPane.test.tsx"]}
+  ]
+}
