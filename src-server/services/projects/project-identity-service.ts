@@ -18,6 +18,7 @@ import {
   FileStorageNotFoundError,
   FileStorageUnavailableError,
   ProjectIdentityNotPreparedError,
+  ProjectIdentityUnderivedError,
 } from '../../domain/project-file-transactions.js';
 import {
   ProjectIdentityValidationError,
@@ -65,7 +66,7 @@ export class ProjectIdentityService {
     return this.withProject(slug, async (project) => {
       const result = await prepare(project);
       if (result.outcome === 'unavailable')
-        throw new FileStorageUnavailableError(result.reason);
+        throw new ProjectIdentityUnderivedError(result.cause, result.reason);
       return this.view(project);
     });
   }

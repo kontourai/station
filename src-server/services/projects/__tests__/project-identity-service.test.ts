@@ -663,6 +663,53 @@ describe('portable Project attachment', () => {
     ).toBe(501);
   });
 
+  test('a Project whose folder Git could not read while it was created is prepared later, and a folder without origin says what to do', async () => {
+    let answer: Awaited<ReturnType<CheckoutRemoteReader>> = {
+      ok: false,
+      reason: 'git timed out',
+    };
+    const { projects, service } = harness({ reader: async () => answer });
+    const app = withOperatorPrincipal(createProjectIdentityRoutes(service));
+    const made = await projects.createProject({
+      name: 'Trail Notes',
+      slug: 'trail-notes',
+      workingDirectory: directory(),
+    });
+    expect(made.slug).toBe('trail-notes');
+    expect(
+      await (await app.request('/trail-notes/identity')).json(),
+    ).toMatchObject({ code: PROJECT_IDENTITY_NOT_PREPARED_CODE });
+    const prepare = () =>
+      app.request('/trail-notes/identity/prepare', { method: 'POST' });
+
+    const busy = await prepare();
+    expect(busy.status).toBe(503);
+    expect(await busy.json()).toMatchObject({
+      code: 'project_folder_unreadable',
+    });
+
+    answer = {
+      ok: true,
+      remotes: [
+        { name: 'upstream', url: 'git@git.example:acme/repo.git' },
+        { name: 'mirror', url: 'git@git.other:acme/repo.git' },
+      ],
+    };
+    const unnamed = await prepare();
+    expect(unnamed.status).toBe(409);
+    expect(await unnamed.json()).toMatchObject({
+      code: 'project_origin_missing',
+      error: expect.stringContaining('Name one of them origin'),
+    });
+
+    answer = {
+      ok: true,
+      remotes: [{ name: 'origin', url: 'git@git.example:acme/repo.git' }],
+    };
+    expect((await prepare()).status).toBe(200);
+    expect((await app.request('/trail-notes/identity')).status).toBe(200);
+  });
+
   test('HTTP identity read discriminates not-prepared from a removed Project', async () => {
     const { service, storage } = harness();
     const app = withOperatorPrincipal(createProjectIdentityRoutes(service));

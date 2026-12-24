@@ -5,14 +5,67 @@ import {
   useProjectIdentityQuery,
 } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import {
+  isProjectIdentityNotPrepared,
+  prepareProjectIdentity,
+} from '@kontourai/station-sdk/project-identity';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { NewProjectRepositorySource } from '../../components/modals/NewProjectRepositorySource';
 import { StationPath } from '../../components/StationPath';
-import { SkeletonBlock } from '../../components/state';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { errorText } from '../../utils/errorText';
 import { projectIdentityReadRetry } from './ProjectRepositorySources';
+
+/** How long after Git did not answer Station asks it again. */
+const PREPARE_AGAIN_MS = 5_000;
+
+/** Only a person can settle a 4xx; anything else passes by itself. */
+const passes = (error: unknown) => {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status !== 'number' || status >= 500;
+};
+
+/**
+ * A Project whose folder could not be read while it was created has no
+ * identity, and a repository needs one. Station makes it as soon as this form
+ * is there, and keeps trying while the cause can pass.
+ */
+function usePreparedProject(
+  slug: string,
+  projectId: string,
+  authority: ApiRequestScope,
+  missing: boolean,
+) {
+  const client = useQueryClient();
+  // Kept while Station asks again, or the reason would come and go.
+  const [failure, setFailure] = useState<Error | null>(null);
+  const prepare = useMutation({
+    retry: false,
+    mutationFn: async () => {
+      const made = await prepareProjectIdentity(authority.apiBase, slug, {
+        requestScope: authority,
+      });
+      if (made.association.localProjectId !== projectId)
+        throw new Error('This Project changed. Open it again.');
+    },
+    onError: setFailure,
+    onSuccess: () => {
+      setFailure(null);
+      return client.invalidateQueries({ queryKey: ['projects', slug] });
+    },
+  });
+  const { mutate, isIdle, error } = prepare;
+  useEffect(() => {
+    if (!missing) return;
+    if (isIdle) return mutate();
+    if (!error || !passes(error)) return;
+    const again = setTimeout(() => mutate(), PREPARE_AGAIN_MS);
+    return () => clearTimeout(again);
+  }, [error, isIdle, missing, mutate]);
+  return { failure, again: mutate };
+}
 
 export function ProjectRepositoryAttachment({
   slug,
@@ -30,6 +83,9 @@ export function ProjectRepositoryAttachment({
     expectedProjectId: projectId,
     retry: projectIdentityReadRetry,
   });
+  const missing =
+    identity.isError && isProjectIdentityNotPrepared(identity.error);
+  const prepare = usePreparedProject(slug, projectId, authority, missing);
   const client = useQueryClient();
   const [selection, setSelection] = useState<{
     acquisitionId: string;
@@ -67,13 +123,28 @@ export function ProjectRepositoryAttachment({
       className="project-sources__form"
       aria-label="Add repository source"
     >
-      {identity.isError ? (
-        <p role="alert">
-          Could not read current Project identity. {errorText(identity.error)}{' '}
-          <Button onClick={() => void identity.refetch()}>Retry</Button>
-        </p>
-      ) : identity.isPending ? (
-        <SkeletonBlock count={1} label="Checking current Project identity" />
+      {missing && prepare.failure ? (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t get this Project ready for a repository"
+          description={`${errorText(prepare.failure)}${passes(prepare.failure) ? ' Station keeps trying.' : ''}`}
+          action={
+            passes(prepare.failure) ? undefined : (
+              <Button onClick={() => prepare.again()}>Try again</Button>
+            )
+          }
+        />
+      ) : identity.isError && !missing ? (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t load this Project’s repositories"
+          description={errorText(identity.error)}
+          action={
+            <Button onClick={() => void identity.refetch()}>Try again</Button>
+          }
+        />
+      ) : missing || identity.isPending ? (
+        <SkeletonBlock count={1} label="Getting this Project ready" />
       ) : (
         <NewProjectRepositorySource
           expanded

@@ -8,6 +8,7 @@ import {
   FileStorageConflictError,
   FileStorageNotFoundError,
   ProjectIdentityNotPreparedError,
+  ProjectIdentityUnderivedError,
 } from '../../domain/project-file-transactions.js';
 import { ProjectIdentityValidationError } from '../../domain/project-identity-record.js';
 import { InvalidPathSegmentError } from '../../knowledge-index/path-safety.js';
@@ -121,6 +122,29 @@ export function createProjectIdentityRoutes(
           },
           404,
         );
+      if (error instanceof ProjectIdentityUnderivedError) {
+        logger.warn('A Project could not be prepared', {
+          reason: error.message,
+        });
+        return error.cause === 'no-origin'
+          ? c.json(
+              {
+                success: false,
+                error:
+                  'This Project’s folder has several Git remotes and none is named origin. Name one of them origin, then try again.',
+                code: 'project_origin_missing',
+              },
+              409,
+            )
+          : c.json(
+              {
+                success: false,
+                error: 'Git didn’t answer for this Project’s folder.',
+                code: 'project_folder_unreadable',
+              },
+              503,
+            );
+      }
       logger.error('Portable Project identity operation failed', { error });
       return c.json(
         {

@@ -521,7 +521,13 @@ export class ProjectService {
     // `unbound`.
     if (this.manifests) {
       try {
-        await this.manifests.ensureProjectManifest(project);
+        const made = await this.manifests.ensureProjectManifest(project);
+        // Not an error to the caller either, but it left no trace at all.
+        if (made.outcome === 'unavailable')
+          logger.warn(
+            'Project was created without an identity; it is prepared once a page needs it',
+            { project: project.slug, reason: made.reason },
+          );
       } catch (error) {
         projectManifestBackfills.add(1, { outcome: 'failed' });
         logger.warn(

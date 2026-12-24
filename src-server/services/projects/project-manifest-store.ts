@@ -214,7 +214,13 @@ export type EnsureProjectManifestResult =
       record: ProjectManifestRecord;
     }
   /** Identity could not be derived truthfully right now; nothing was written. */
-  | { outcome: 'unavailable'; reason: string };
+  | { outcome: 'unavailable'; cause: UnderivedIdentityCause; reason: string };
+
+/**
+ * `unreadable`: Git did not answer for the folder, which passes. `no-origin`:
+ * several remotes and none named origin, which only a person can settle.
+ */
+export type UnderivedIdentityCause = 'unreadable' | 'no-origin';
 
 export interface ProjectManifestStoreOptions {
   /** Host aliases come from the binding store — checkout side only (§3.3(a)). */
@@ -487,7 +493,11 @@ export class ProjectManifestStore {
     const derived = await this.deriveRepos(project);
     if (!derived.ok) {
       projectManifestBackfills.add(1, { outcome: 'unavailable' });
-      return { outcome: 'unavailable', reason: derived.reason };
+      return {
+        outcome: 'unavailable',
+        cause: derived.cause,
+        reason: derived.reason,
+      };
     }
 
     const now = new Date().toISOString();
@@ -551,7 +561,8 @@ export class ProjectManifestStore {
   private async deriveRepos(
     project: ProjectConfig,
   ): Promise<
-    { ok: true; repos: ProjectRepoResource[] } | { ok: false; reason: string }
+    | { ok: true; repos: ProjectRepoResource[] }
+    | { ok: false; cause: UnderivedIdentityCause; reason: string }
   > {
     const localOnly = {
       ok: true as const,
@@ -589,7 +600,7 @@ export class ProjectManifestStore {
     const result = await this.readRemotes(absolute);
     if (!result.ok) {
       // Decision 5: refuse to record an identity we could not read.
-      return { ok: false, reason: result.reason };
+      return { ok: false, cause: 'unreadable', reason: result.reason };
     }
     if (result.remotes.length === 0) return localOnly;
 
@@ -602,6 +613,7 @@ export class ProjectManifestStore {
       // path until an operator binds it explicitly (slice 4).
       return {
         ok: false,
+        cause: 'no-origin',
         reason: `checkout ${absolute} advertises no "origin" remote; candidates: ${result.remotes
           .map((remote) => remote.name)
           .join(', ')}`,

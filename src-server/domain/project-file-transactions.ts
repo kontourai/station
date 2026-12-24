@@ -106,6 +106,21 @@ export class FileStorageUnavailableError extends Error {
   }
 }
 
+/**
+ * A Project's folder gave no identity to record. Nothing was written. With
+ * `no-origin` a person has to name a remote; `unreadable` is worth trying
+ * again.
+ */
+export class ProjectIdentityUnderivedError extends FileStorageUnavailableError {
+  constructor(
+    readonly cause: 'unreadable' | 'no-origin',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ProjectIdentityUnderivedError';
+  }
+}
+
 export interface StoredFileRevision<T> {
   readonly value: T;
   replace(next: T): Promise<void>;
