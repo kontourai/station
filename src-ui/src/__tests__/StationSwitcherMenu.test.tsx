@@ -482,9 +482,24 @@ test('a Station this page cannot probe shows no state it has not learned', () =>
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+test('with one Station, Manage fleet does not appear', () => {
+  previews.add('station-fleet-dashboard');
+  openMenu([station]);
+  expect(screen.queryByRole('menuitem', { name: 'Manage fleet' })).toBeNull();
+});
+
+test('a second saved Station brings Manage fleet, unless the host lists the preview off', () => {
+  openMenu([station, laptop]);
+  expect(screen.queryByRole('menuitem', { name: 'Manage fleet' })).toBeNull();
+  cleanup();
+  previews.add('station-fleet-dashboard');
+  openMenu([station, laptop]);
+  expect(screen.getByRole('menuitem', { name: 'Manage fleet' })).toBeTruthy();
+});
+
 test('Manage fleet opens the current Station’s Fleet without switching profiles', () => {
   previews.add('station-fleet-dashboard');
-  const { close, select } = openMenu([station]);
+  const { close, select } = openMenu([station, laptop]);
   fireEvent.click(row('Manage fleet'));
   expect(navigationStore.getSnapshot().pathname).toBe('/station/fleet');
   expect(close).toHaveBeenCalledOnce();
@@ -500,7 +515,7 @@ test('Manage fleet explains why it kept a draft on Home', () => {
   };
   window.addEventListener('station:manage-fleet', block);
   try {
-    openMenu([station]);
+    openMenu([station, laptop]);
     const before = navigationStore.getSnapshot().pathname;
     fireEvent.click(row('Manage fleet'));
     expect(navigationStore.getSnapshot().pathname).toBe(before);

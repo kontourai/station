@@ -7,8 +7,8 @@ import {
   type ExecutionStation,
   STATION_READINESS_WATCH_MS,
 } from '../../hooks/useExecutionStationCatalog';
+import { useFleetVisibleAmong } from '../../hooks/useSecondStation';
 import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { modelChoiceKey } from '../../settings/modelPickerSelection';
 import {
@@ -24,7 +24,6 @@ import {
   peerRefusal,
   stationHealthBadges,
 } from '../../views/station/station-health';
-import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { type AgentFixRoute, agentFixRoute } from '../AgentReadinessCell';
 import { AgentModelPicker } from '../agent-model/AgentModelPicker';
 import { agentRunnability } from '../agent-runnability';
@@ -403,7 +402,9 @@ export function StartStationMenu({
   onClose: () => void;
 }) {
   const anchorRef = useRef<HTMLElement | null>(anchor);
-  const fleet = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
+  // Manage fleet shows once a second Station exists; `stations` already
+  // lists the paired ones.
+  const fleet = useFleetVisibleAmong(stations.length);
   const now = useCoarseNow(undefined, {
     intervalMs: STATION_READINESS_WATCH_MS,
   });

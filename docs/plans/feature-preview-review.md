@@ -164,7 +164,7 @@ preview" outcomes are superseded.
 | `stale-project-checkout` | Stale checkout warning | Projects | Graduated. |
 | `start-workspace-choice` | Chat workspace choice | Projects | Graduated. |
 | `station-default-tools` | Station tools in chats | Chat | Setting `stationDefaultTools`, off by default. A saved "on" carries over. |
-| `station-fleet-dashboard` | Station Fleet | Engines | Graduated. |
+| `station-fleet-dashboard` | Station Fleet | Engines | Graduated. Manage fleet, the Fleet page entry and Project → Task connections show only once a second Station exists (saved or paired); the routes stay. |
 | `station-voice` | Station Voice | Chat | Graduated. |
 | `storage-report` | Database storage report | Engines | Setting `storageSizeSamples`, off by default. A saved "on" carries over. |
 | `task-answer-handoff` | Task answer handoff | Projects | Graduated. |

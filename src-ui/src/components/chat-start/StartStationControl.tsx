@@ -3,8 +3,7 @@ import {
   effectiveExecutionStationId,
   useExecutionStations,
 } from '../../hooks/useExecutionStationCatalog';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
+import { useFleetVisibleAmong } from '../../hooks/useSecondStation';
 import { ArrowDownGlyph, MonitorGlyph } from '../icons/Glyph';
 
 /**
@@ -37,11 +36,13 @@ export function useStartStationChoice({
   canChoose,
   projectSelected = false,
 }: StationChoiceInput) {
-  const fleet = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
   const { stations, nameFor, settled, stationsUnavailable } =
     useExecutionStations({
       projectSelected,
     });
+  // Manage fleet shows once a second Station exists; `stations` already
+  // lists the paired ones.
+  const fleet = useFleetVisibleAmong(stations.length);
   const selectedId = effectiveExecutionStationId(
     environmentId,
     defaultEnvironment,

@@ -40,6 +40,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectQuery } from '../contexts/ProjectsContext';
 import { useConfirmedWrite } from '../hooks/useConfirmedWrite';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useSecondStation } from '../hooks/useSecondStation';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useSurfaceVisibility } from '../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -248,6 +249,9 @@ function ProjectSettingsEditor({
   const { navigate } = useNavigation();
   const mobile = useIsMobile();
   const { flags, previewsLoading } = useSurfaceVisibility();
+  const secondStation = useSecondStation({
+    ask: flags.has(STATION_FLEET_PREVIEW),
+  });
   // Older hosts refuse Pause while their former `project-pause-archive`
   // preview is off. Drop this check when those hosts age out.
   const pauseEnabled = graduatedOn(
@@ -498,6 +502,12 @@ function ProjectSettingsEditor({
   const previewAllowed = (id: keyof typeof PREVIEWS) =>
     flags.has(PREVIEWS[id][0]) &&
     (id !== 'coordinator' || coordinator.data === true);
+  // Task connections need another Station to connect to; with one, the
+  // section is not listed (its route stays and says why).
+  const needsSecondStation =
+    activeSection === 'task-connections' &&
+    flags.has(STATION_FLEET_PREVIEW) &&
+    !secondStation;
   const values: Record<string, string | undefined> = {
     general: form.name,
     workspace: [
@@ -521,9 +531,11 @@ function ProjectSettingsEditor({
       ? repository.isError || !!forge
       : id === 'people'
         ? people
-        : id in PREVIEWS
-          ? previewAllowed(id as keyof typeof PREVIEWS)
-          : true,
+        : id === 'task-connections'
+          ? previewAllowed(id) && secondStation
+          : id in PREVIEWS
+            ? previewAllowed(id as keyof typeof PREVIEWS)
+            : true,
   );
   const firstPreview = visible.find(
     ([id]) => id in PREVIEWS && !RETIRED_PREVIEW_SECTIONS.has(id),
@@ -545,7 +557,19 @@ function ProjectSettingsEditor({
   const title = SECTIONS.find(([id]) => id === activeSection)?.[1] ?? 'General';
 
   let unavailable: React.ReactNode;
-  if (
+  if (needsSecondStation) {
+    unavailable = (
+      <Empty
+        label="No other Station yet"
+        description="Task connections appear once this Station is paired with another."
+        action={
+          <Button onClick={() => navigate(stationSectionPath('stations'))}>
+            Add a Station
+          </Button>
+        }
+      />
+    );
+  } else if (
     previewSection &&
     !previewAllowed(activeSection as keyof typeof PREVIEWS)
   ) {

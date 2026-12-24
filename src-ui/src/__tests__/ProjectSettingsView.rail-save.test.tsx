@@ -37,6 +37,7 @@ const fixture = vi.hoisted(() => {
     repositoryError: false,
     sharing: 'unavailable',
     mobile: false,
+    secondStation: false,
     apps: [] as { name: string; displayName: string }[],
     appsError: false,
     refetchApps: vi.fn(),
@@ -103,6 +104,9 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => fixture.previews,
 }));
 vi.mock('../hooks/useIsMobile', () => ({ useIsMobile: () => fixture.mobile }));
+vi.mock('../hooks/useSecondStation', () => ({
+  useSecondStation: () => fixture.secondStation,
+}));
 vi.mock('@kontourai/station-sdk/project-task-connections', () => ({
   useTaskConnectionOwner: () => ({ isError: true, error: { status: 403 } }),
   usePrepareTaskProject: () => ({}),
@@ -192,6 +196,7 @@ afterEach(() => {
 beforeEach(() => {
   fixture.project = { ...fixture.initial };
   fixture.previews.clear();
+  fixture.secondStation = false;
   fixture.repository = { available: false, cause: 'no-remote' };
   fixture.repositoryError = false;
   fixture.sharing = 'unavailable';
@@ -262,6 +267,15 @@ test('previews off: exactly General, Workspace, Chat defaults, Tools and Views',
   ).toBeTruthy();
 });
 
+test('with one Station, Task connections is not listed and its address says why', async () => {
+  fixture.previews.add('station-fleet-dashboard');
+  settings('task-connections');
+  expect(rail().queryByRole('link', { name: 'Task connections' })).toBeNull();
+  expect(await screen.findByText('No other Station yet')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Add a Station' })).toBeTruthy();
+  expect(screen.queryByText('Owner access required')).toBeNull();
+});
+
 test('Task connections and Factory retain their own gated controls in project settings', async () => {
   const off = settings('task-connections');
   expect(rail().queryByRole('link', { name: 'Task connections' })).toBeNull();
@@ -270,6 +284,8 @@ test('Task connections and Factory retain their own gated controls in project se
 
   fixture.previews.add('station-fleet-dashboard');
   fixture.previews.add('open-factory-inspection');
+  // A second Station brings it.
+  fixture.secondStation = true;
   settings('task-connections');
   expect(await screen.findByText('Owner access required')).toBeTruthy();
   await expectSectionFocus('task-connections', 'Task connections');

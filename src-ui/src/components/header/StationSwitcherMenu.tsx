@@ -18,8 +18,8 @@ import { navigationStore } from '../../contexts/navigation-store';
 import { toastStore } from '../../contexts/ToastContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
+import { useFleetVisible } from '../../hooks/useSecondStation';
 import { useStationProbes } from '../../hooks/useStationProbes';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useThisDeviceAccess } from '../../hooks/useThisDeviceAccess';
 import { copyToClipboard } from '../../lib/clipboard';
 import { type FleetRequest, MANAGE_FLEET_EVENT } from '../../lib/newChatIntent';
@@ -38,7 +38,6 @@ import {
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   STATION_FLEET_PATH,
-  STATION_FLEET_PREVIEW,
   STATION_PATH,
 } from '../../views/station/station-sections';
 import { AnchoredMenu } from '../AnchoredMenu';
@@ -170,7 +169,8 @@ function StationMenuSurface({
   deviceAccessLine?: string;
 }) {
   const conditions = useStationConditions();
-  const fleet = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
+  // Manage fleet shows once a second Station exists (useFleetVisible).
+  const fleet = useFleetVisible(connections.length);
   const retryRef = useRef<HTMLButtonElement>(null);
   // #4519: under the managed limit "Connect a device" is disabled, and the
   // policy's sentence and Get help link show below it, as on every other

@@ -1,15 +1,11 @@
 import type { MouseEvent } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useFleetVisible } from '../../hooks/useSecondStation';
 import type { StationSection } from '../../types';
 import '../customize/customize.css';
 import { STATION_SECTION_GLYPHS } from './station-glyphs';
-import {
-  STATION_FLEET_PREVIEW,
-  STATION_SECTIONS,
-  type StationScope,
-} from './station-sections';
+import { STATION_SECTIONS, type StationScope } from './station-sections';
 import { useStationCounts } from './useStationData';
 
 const GROUPS: ReadonlyArray<{ scope: StationScope; label: string }> = [
@@ -44,7 +40,7 @@ export function stationSectionCount(
  */
 export function StationNav({ section }: { section: StationSection }) {
   const { navigate } = useNavigation();
-  const flags = useSurfaceVisibilityFlags();
+  const fleetVisible = useFleetVisible();
   const name = useThisStationName() ?? 'This Station';
   const counts = useStationCounts();
   const go = (path: string) => (event: MouseEvent<HTMLAnchorElement>) => {
@@ -88,7 +84,7 @@ export function StationNav({ section }: { section: StationSection }) {
     <nav className="customize-nav" aria-label="Station">
       <p className="customize-nav__title">{name}</p>
       {link('overview')}
-      {flags.has(STATION_FLEET_PREVIEW) ? link('fleet') : null}
+      {fleetVisible ? link('fleet') : null}
       {GROUPS.map((group) => (
         <section
           key={group.scope}

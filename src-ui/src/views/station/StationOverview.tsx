@@ -13,6 +13,7 @@ import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { Tag } from '../../components/Tag';
 import { useThisStationName } from '../../hooks/useActiveStationName';
+import { useFleetVisible } from '../../hooks/useSecondStation';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { AttachTaskProject } from '../project-settings/AttachTaskProject';
@@ -23,7 +24,6 @@ import { stationSectionCount } from './StationNav';
 import {
   STATION_FLEET_LABEL,
   STATION_FLEET_PATH,
-  STATION_FLEET_PREVIEW,
   STATION_SECTIONS,
   stationSectionPath,
 } from './station-sections';
@@ -94,6 +94,7 @@ export function StationOverview({
   const name = useThisStationName() ?? 'This Station';
   const counts = useStationCounts();
   const flags = useSurfaceVisibilityFlags();
+  const fleetVisible = useFleetVisible();
   const { devices } = useDevicesWithAccess();
   const thisDeviceId = useThisDeviceId();
   return (
@@ -129,7 +130,7 @@ export function StationOverview({
       {flags.has('linked-conversation-history') ? (
         <LinkedConversationHistory />
       ) : null}
-      {flags.has(STATION_FLEET_PREVIEW) ? (
+      {fleetVisible ? (
         <PageGroupList>
           <PageRow
             label={STATION_FLEET_LABEL}

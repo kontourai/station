@@ -743,11 +743,11 @@ The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
 **Runs on <Station>** sits below the message box.
 
-To add your first destination, turn on **Station Fleet** in **Settings →
-Advanced → Feature previews**. On a personal Station, a local desktop or
-launcher sign-in can also connect a destination. Choose
-**Runs on → Manage fleet → Connect for tasks** and ask the receiving
-Station’s operator to approve. **Open another Station**
+To add your first destination, open **Station → Other Stations** and choose
+**Connect for tasks**, then ask the receiving Station’s operator to approve.
+On a personal Station, a local desktop or launcher sign-in can also connect a
+destination. Once a second Station exists, **Runs on → Manage fleet** opens
+the same setup. **Open another Station**
 lets you switch from this device. Choose **Return to New Chat** to resume
 your draft.
 

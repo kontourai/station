@@ -196,8 +196,15 @@ describe('StartStationControl', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  test('Fleet makes setup reachable before the first remote Station is added', () => {
+  test('with one Station, Fleet adds no Runs on choice', () => {
     previews.add('station-fleet-dashboard');
+    render(<StartStationControl canChoose onOpen={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /Runs on kontour/ })).toBeNull();
+  });
+
+  test('a paired Station makes Runs on a choice that offers Manage fleet', () => {
+    previews.add('station-fleet-dashboard');
+    reads.peers = { isSuccess: true, isError: false, data: [PAIRED] };
     const open = vi.fn();
     render(<StartStationControl canChoose onOpen={open} />);
     fireEvent.click(screen.getByRole('button', { name: /Runs on kontour/ }));

@@ -530,7 +530,7 @@ open. **Not checked** means there is no recent result. **Unreachable**
 means this route failed. If you see **Identity changed**, confirm the
 address with the owner before reconnecting.
 
-Choose **Manage fleet** from this list or the Station menu. [Add a Station](machine-relationships.md) for this device
+Once a second Station exists, choose **Manage fleet** from this list or the Station menu. [Add a Station](machine-relationships.md) for this device
 or for sending work, then choose **Return to New Chat** to resume a draft
 you brought from **Runs on**.
 

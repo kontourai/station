@@ -23,8 +23,21 @@ const state = vi.hoisted(() => ({
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: state.navigate }),
 }));
+const fleet = vi.hoisted(() => ({
+  flags: new Set<string>(),
+  saved: 1,
+  peers: [] as { environmentId: string }[],
+}));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set(),
+  useSurfaceVisibilityFlags: () => fleet.flags,
+}));
+vi.mock('../../../connections/StationConnectionsContext', () => ({
+  useStationConnectionsOptional: () => ({ savedStationCount: fleet.saved }),
+}));
+vi.mock('@kontourai/station-sdk', () => ({
+  usePeerCredentialsQuery: ({ enabled }: { enabled: boolean }) => ({
+    data: enabled ? fleet.peers : undefined,
+  }),
 }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => state.name,
@@ -37,6 +50,9 @@ import { StationNav } from '../StationNav';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fleet.flags = new Set();
+  fleet.saved = 1;
+  fleet.peers = [];
   state.name = 'Studio Mac';
   state.counts = {
     devices: 3,
@@ -45,6 +61,43 @@ beforeEach(() => {
     otherStations: 1,
     saved: 4,
   };
+});
+
+describe('Fleet in the Station page’s list', () => {
+  const fleetLink = () => screen.queryByRole('link', { name: /^Fleet/ });
+
+  it('with one Station there is no Fleet entry, even where the host serves it', () => {
+    fleet.flags = new Set(['station-fleet-dashboard']);
+    render(<StationNav section="overview" />);
+    expect(fleetLink()).toBeNull();
+  });
+
+  it.each([
+    [
+      'a paired Station',
+      () => {
+        fleet.peers = [{ environmentId: 'env-peer' }];
+      },
+    ],
+    [
+      'a second saved Station',
+      () => {
+        fleet.saved = 2;
+      },
+    ],
+  ] as const)('%s brings the Fleet entry', (_label, arrange) => {
+    fleet.flags = new Set(['station-fleet-dashboard']);
+    arrange();
+    render(<StationNav section="overview" />);
+    expect(fleetLink()).toBeTruthy();
+  });
+
+  it('a host that lists the preview as off still hides it', () => {
+    fleet.saved = 2;
+    fleet.peers = [{ environmentId: 'env-peer' }];
+    render(<StationNav section="overview" />);
+    expect(fleetLink()).toBeNull();
+  });
 });
 
 describe('the Station page’s left list', () => {
