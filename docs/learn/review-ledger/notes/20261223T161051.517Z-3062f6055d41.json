@@ -1,0 +1,33 @@
+{
+  "revision": "8e6d3fe2181ab6db7c220960bd983559496b735e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"#6915 changes only EventStore.historyCurrent, which decides whether a conversation list page is still current. Searched this page for claims about the conversation list read, its revision check or its restart rule and found none affected.","inputs":["src-server/services/orchestration/event-store.ts"]}
+  ]
+}

@@ -111,7 +111,7 @@ in the panel that reported the error.
 
 | Message | Next step |
 | --- | --- |
-| **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **Couldn't load this thread**, **Couldn't load history** | Select **Retry** in the search, channel, room or history panel. |
+| **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **Couldn't load this thread**, **Couldn't load history** | Select **Retry** in the search, channel, room or history panel. A room already open stays on screen with its messages and draft while Station cannot answer; select **Refresh conversation** to try again. |
 | **Couldn't load layouts**, **Couldn't load the Library**, **Couldn't open this file** | Select **Retry** in the affected panel. |
 | **Couldn't load project knowledge**, **Couldn't load project rules**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
 | **Couldn't load knowledge libraries** | Select **Retry libraries** in the same section. |
