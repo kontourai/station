@@ -108,6 +108,12 @@
   margin: 0;
 }
 
+.chat-inspector__details button.chat-inspector__chat-link {
+  padding-inline: 0;
+  color: var(--k-action);
+  white-space: normal;
+}
+
 .chat-inspector__list:empty {
   display: none;
 }

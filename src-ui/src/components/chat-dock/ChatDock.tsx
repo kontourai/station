@@ -4965,7 +4965,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     showSurface,
     showToast,
     navigate,
-    openChat: selectChatsRouteChat,
+    showChat: (conversation: { id: string; title: string }) =>
+      void showStationChat(conversation),
   };
   const sessionContextActionsRef = useRef(sessionContextActions);
   sessionContextActionsRef.current = sessionContextActions;
@@ -5009,8 +5010,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionOriginLabel = activeOrchestrationSession?.inputOrigin
     ? delegatedTaskLabel(activeOrchestrationSession.inputOrigin)
     : undefined;
-  // Two strings for the same reason. Opened by the Chats page, which reads
-  // this Station's own chats.
+  // Two strings for the same reason. Only this Station's own chats are opened.
   const askingChat = hostConversation
     ? activeOrchestrationSession?.inputOrigin?.askingChat
     : undefined;
@@ -5101,10 +5101,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : undefined,
       origin: askingChatId ? askingChatTitle : sessionOriginLabel,
       onOpenOrigin: askingChatId
-        ? () => {
-            actions().collapseDockForNavigation();
-            actions().openChat(askingChatId);
-          }
+        ? () => actions().showChat({ id: askingChatId, title: askingChatTitle })
         : undefined,
       copyActions,
       stationTools: sessionStationToolsKey
@@ -6340,34 +6337,41 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     return undefined;
   };
 
+  /** The open tab of one of this Station's chats, if it has one. */
+  const findChatTab = (conversationId: string) =>
+    Object.entries(activeChatsStore.getSnapshot()).find(
+      ([, chat]) =>
+        chat.conversationId === conversationId && chatBelongsToStation(chat),
+    )?.[0];
   /** The side chat's parent's open tab, if it has one. */
   const findSideChatParentTab = () =>
     sideChatParent
-      ? (sideChatParent.tabId ??
-        Object.entries(activeChatsStore.getSnapshot()).find(
-          ([, chat]) =>
-            chat.conversationId === sideChatParent.conversation.id &&
-            chatBelongsToStation(chat),
-        )?.[0])
+      ? (sideChatParent.tabId ?? findChatTab(sideChatParent.conversation.id))
       : undefined;
 
-  /** The side chat's parent on screen: its open tab, or opened from Station. */
-  const returnToSideChatParent = async () => {
-    if (!sideChatParent) return;
+  /** One of this Station's chats on screen: its open tab, or opened from Station. */
+  const showStationChat = async (
+    conversation: { id: string; title: string },
+    tabId = findChatTab(conversation.id),
+  ) => {
     if (inChatsRoute) {
-      selectChatsRouteChat(sideChatParent.conversation.id);
+      selectChatsRouteChat(conversation.id);
       return;
     }
-    const open = findSideChatParentTab();
-    if (open) {
-      focusSessionInPane(open);
+    if (tabId) {
+      focusSessionInPane(tabId);
       return;
     }
-    const opened = await openSavedConversationForDock(
-      sideChatParent.conversation,
-    );
+    const opened = await openSavedConversationForDock(conversation);
     if (opened === 'unavailable')
       showToast('That chat could not be opened.', 'error');
+  };
+  const returnToSideChatParent = async () => {
+    if (sideChatParent)
+      await showStationChat(
+        sideChatParent.conversation,
+        findSideChatParentTab(),
+      );
   };
 
   // Turning the preview off retires a fork that asked to be a side chat. The

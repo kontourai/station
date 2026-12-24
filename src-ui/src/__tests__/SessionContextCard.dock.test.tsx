@@ -238,6 +238,17 @@ vi.mock('../hooks/useChatDockActions', () => ({
   useChatDockActions: () => ({}),
 }));
 
+const openSavedChat = vi.hoisted(() => vi.fn(async () => true));
+vi.mock(
+  '../components/chat-dock/conversationOpenController',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../components/chat-dock/conversationOpenController')
+    >()),
+    openConversationForDock: openSavedChat,
+  }),
+);
+
 vi.mock('../hooks/useChatInput', () => ({
   useChatInput: () => ({
     input: '',
@@ -867,6 +878,44 @@ describe('each row opens the existing surface', () => {
     );
     // A desktop dock places the Agents pane (#2050) rather than the sheet.
     expect(showSurfaceStub).toHaveBeenCalledWith('workspace-agents');
+  });
+
+  test('From opens the chat that started this one in the dock, not a page', async () => {
+    fixture.orchestrationSession = {
+      threadId: 'thread-1',
+      provider: 'codex',
+      inputOrigin: {
+        kind: 'delegation',
+        taskId: 'thread-1',
+        askingChat: { conversationId: 'lead', title: 'Plan the release' },
+      },
+    };
+    renderDock();
+    await waitFor(() => expect(card()).not.toBeNull());
+    const before = navigationStore.getSnapshot().pathname;
+    fireEvent.click(
+      screen.getByRole('button', { name: /^From Plan the release/ }),
+    );
+    await waitFor(() =>
+      expect(openSavedChat).toHaveBeenCalledWith(
+        { id: 'lead', title: 'Plan the release' },
+        expect.anything(),
+      ),
+    );
+    // Without the Chats page preview, `/chats/…` is not a page.
+    expect(navigationStore.getSnapshot().pathname).toBe(before);
+  });
+
+  test('From stays a plain note when the asking chat is not this reader’s', async () => {
+    fixture.orchestrationSession = {
+      threadId: 'thread-1',
+      provider: 'codex',
+      inputOrigin: { kind: 'delegation', taskId: 'thread-1' },
+    };
+    renderDock();
+    await waitFor(() => expect(card()).not.toBeNull());
+    expect(card()!.textContent).toContain('Driven from a delegated task');
+    expect(screen.queryByRole('button', { name: /^From / })).toBeNull();
   });
 
   test('Workspace opens the session project', async () => {
