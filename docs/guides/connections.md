@@ -3532,8 +3532,8 @@ it, instead of a blank address field:
 | --- | --- |
 | `no-tailscale` | Tailscale is missing (**Install Tailscale**), signed out or stopped (**Check again**). |
 | `magicdns-off` | MagicDNS or HTTPS certificates are off for the tailnet (**Open Tailscale DNS settings**). |
-| `serve-elsewhere` | Tailscale is sharing other apps on this computer, but not Station (**Make reachable on my tailnet**). |
-| `not-published` | Tailscale is ready and nothing serves this Station (**Make reachable on my tailnet**). |
+| `serve-elsewhere` | Tailscale is sharing other apps on this computer, but not Station (**Make reachable on my tailnet** with Developer tools on). |
+| `not-published` | Tailscale is ready and nothing serves this Station (**Make reachable on my tailnet** with Developer tools on). |
 | `lan-http-only` | Only plain HTTP local-network addresses exist; a code needs HTTPS. |
 
 When the Station listens only on this computer, the panel also says so, since
@@ -3542,6 +3542,11 @@ manual address field, and [checks a typed address](#check-a-typed-address)
 before making the code.
 When several HTTPS addresses exist, **Reach this Station through** lists each
 with a short hint.
+
+Everyone sees the diagnosis. **Make reachable on my tailnet** is one of the
+Developer tools (**Settings → Advanced**): without them the panel explains and
+offers **Use another address** only. This decides what the panel offers, not
+who may publish; the Station still allows only the operator on this computer.
 
 **Make reachable on my tailnet** calls `POST /api/pairing/reachability/tailnet`.
 The Station:

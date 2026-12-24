@@ -2152,8 +2152,14 @@ export function HostDevicePairingPanel({
   onReconnect,
   quickPair = false,
   focusRequestId,
+  developerTools = false,
 }: {
   focusRequestId?: string;
+  /**
+   * Developer tools is on in this app. Connect a device then offers Make
+   * reachable on my tailnet. Stop sharing never needs it.
+   */
+  developerTools?: boolean;
   /**
    * "Pair phone": open straight to a pairing code on the best route this
    * Station reports, with every other reachable route one tap away. The
@@ -4021,6 +4027,7 @@ export function HostDevicePairingPanel({
           <>
             <StationReachabilityFix
               reachability={reachability}
+              developerTools={developerTools}
               publishing={publishing}
               error={publishError}
               stranded={stranded}

@@ -118,10 +118,12 @@ function station(
   return { request, created, posted, removed };
 }
 
-function renderPanel(request: typeof fetch) {
+/** The app's Developer tools; on unless a test says otherwise. */
+function renderPanel(request: typeof fetch, { developerTools = true } = {}) {
   render(
     <HostDevicePairingPanel
       quickPair
+      developerTools={developerTools}
       apiBase="http://127.0.0.1:3481"
       publicEndpoint="http://127.0.0.1:3481"
       getCredential={() => 'device'}
@@ -347,7 +349,43 @@ describe('Connect a device: no reachable address (#6048)', () => {
     expect(screen.queryByText('Install Tailscale')).toBeNull();
   });
 
-  test('while this Station is sharing, Stop sharing appears and works', async () => {
+  // Make reachable is a Developer tools action in this app (2026-12-24).
+  // Everyone gets the explanation; who may publish stays the server's
+  // operator-only check.
+  test('without Developer tools, one person sees the explanation only', async () => {
+    const { request, posted } = station({ code: 'serve-elsewhere' });
+    renderPanel(request, { developerTools: false });
+    expect(
+      await screen.findByText(
+        'Tailscale is sharing other apps on this computer, but not Station.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Make reachable on my tailnet' }),
+    ).toBeNull();
+    // Not told someone else could do it: they are the operator here.
+    expect(
+      screen.queryByText(
+        'Only the person signed in on this computer can make it reachable.',
+      ),
+    ).toBeNull();
+    expect(screen.getByText('Use another address')).toBeTruthy();
+    expect(posted).toEqual([]);
+  });
+
+  test('with Developer tools on, Make reachable appears and publishes', async () => {
+    const { request, posted } = station({ code: 'not-published' });
+    renderPanel(request, { developerTools: true });
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Make reachable on my tailnet',
+      }),
+    );
+    await screen.findByTestId('pairing-qr');
+    expect(posted).toEqual(['/api/pairing/reachability/tailnet']);
+  });
+
+  test('while this Station is sharing, Stop sharing appears and works without Developer tools', async () => {
     const origin = `https://${HOST}:8444`;
     const { request, removed, posted } = station(
       { code: 'reachable' },
@@ -355,7 +393,7 @@ describe('Connect a device: no reachable address (#6048)', () => {
       undefined,
       origin,
     );
-    renderPanel(request);
+    renderPanel(request, { developerTools: false });
     await screen.findByTestId('pairing-qr');
     fireEvent.click(
       await screen.findByRole('button', {

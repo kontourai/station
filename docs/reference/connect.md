@@ -743,7 +743,8 @@ the code cannot be created, the panel says why and opens the address and access
 form. On a host that serves `GET /api/pairing/reachability`, a missing HTTPS
 route instead shows the host's diagnosis (`GET /api/pairing/reachability`) and one
 fix, such as **Make reachable on my tailnet**, which publishes the Station with
-Tailscale Serve and opens the code on the new origin; the address form moves
+Tailscale Serve and opens the code on the new origin and shows only when the
+host app passes `developerTools` (Developer tools on); the address form moves
 under **Use another address**, and **More options → Stop sharing on my
 tailnet**, shown whenever the Station shares an origin, undoes it. A change that may have left the address
 shared keeps it on screen with **Stop sharing** and the command that removes it

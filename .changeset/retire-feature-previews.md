@@ -22,6 +22,12 @@ gates collecting private memories and the brief made from them together;
 memories cannot be deleted yet, so it stays off until the operator turns it
 on.
 
+Reachable from Connect a device graduated with **Make reachable on my
+tailnet** shown only with Developer tools on: Connect's
+`ConnectionManagerModal` and `HostDevicePairingPanel` take `developerTools`,
+and Stop sharing shows whenever the Station shares an origin. The server
+keeps only its operator-only checks.
+
 The other previews are now always available. Clients released before then
 still find each one listed as a read-only `graduated` catalog entry where its
 host serves it. `PULL_REQUEST_FEEDBACK_PREVIEW_ID` and

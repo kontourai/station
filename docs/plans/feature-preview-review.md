@@ -109,7 +109,7 @@ preview" outcomes are superseded.
 | `github-task-updates` | GitHub Task updates | December additions | Graduated. |
 | `global-find` | Global find | Chat | Graduated. |
 | `hidden-warnings` | Hide warnings until they change | Chat | Graduated. |
-| `host-reachability` | Reachable from Connect a device | Engines | Graduated. Stop sharing shows whenever the Station shares. No server check; tailnet setup needs Developer tools once Add your phone lands (main merge). |
+| `host-reachability` | Reachable from Connect a device | Engines | Graduated. Everyone sees the diagnosis; Make reachable shows only with Developer tools on (Connect's `developerTools` prop, no server check); Stop sharing shows whenever the Station shares. |
 | `html-reply-choices` | Visual reply actions | Chat | Graduated. |
 | `inline-browser-activity` | Inline browser activity | Chat | Graduated. |
 | `installation-analytics` | Installation analytics | Engines | Graduated. A saved "off" stops that enrollment's sharing once. |

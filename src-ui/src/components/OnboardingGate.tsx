@@ -30,6 +30,7 @@ import {
   BANNER_PRIORITY,
   bannerStore,
 } from '../contexts/banner-store';
+import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { useToast } from '../contexts/ToastContext';
 import { useConnectionLabel } from '../hooks/useActiveStationName';
@@ -142,6 +143,8 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // authority tree): invalidating from here would mark the recovery cache
   // stale while the protected one kept serving the previous server.
   const profile = usePlatformProfile();
+  // Make reachable on my tailnet is one of the Developer tools.
+  const { developerToolsEnabled } = useDeviceSettings();
   const bundledStatus = useBundledServerStatus(profile.supervisesBundledServer);
   const { showToast, upsertToast, dismissToast } = useToast();
   const bootstrapRecoveryError = nativeProfileBootstrapRecoveryError();
@@ -904,6 +907,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         onReconnectLocalService={
           profile.isDesktop ? reconnectLocalService : undefined
         }
+        developerTools={developerToolsEnabled}
         onRestartInjectedConnection={
           // Ownership, not just "this build supervises a bundled server".
           // The banner stopped offering a Restart it cannot honour; without

@@ -23,6 +23,7 @@ import {
 import { pairingDeepLinkScheme } from '@kontourai/station-connect/pairing-deep-link';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
@@ -97,6 +98,8 @@ export function GuidedConnect({
     onError: setPairingError,
   });
   const profile = usePlatformProfile();
+  // Make reachable on my tailnet is one of the Developer tools.
+  const { developerToolsEnabled } = useDeviceSettings();
   const codeOnly =
     !profile.isTauri &&
     !!document.head.querySelector(
@@ -325,6 +328,7 @@ export function GuidedConnect({
         onReconnectLocalService={
           profile.isDesktop ? reconnectLocalService : undefined
         }
+        developerTools={developerToolsEnabled}
         onPairingSucceeded={succeeded}
       />
     </div>

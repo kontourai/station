@@ -1239,6 +1239,12 @@ your draft. Check the list before saving or deleting again.
 The operator breakdown has its own all-time scope. Its row filter leaves the
 Station totals unchanged.
 
+It also offers **Make reachable on my tailnet** in **Connect a device**, which
+shares this Station on your tailnet with Tailscale Serve. Without it the panel
+still says why a phone can't reach the Station. **Stop sharing on my tailnet**
+shows whenever this Station is sharing, with Developer tools on or off
+([Connections](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#make-this-station-reachable-from-connect-a-device)).
+
 **Enable developer tools** shows the **Developer** page in **Customize** and
 the command palette, and its **Monitoring** page in the command palette. It is
 off by default; a direct `/developer` link still opens when it is off.
