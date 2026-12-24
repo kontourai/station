@@ -39,6 +39,34 @@
   margin: 0;
   border: 0;
 }
+/* Above the box, so neither the box nor Send moves when it appears. */
+.task-room-send-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: 0 var(--k-space-4) var(--k-space-2);
+  min-height: var(--k-space-6);
+  padding: var(--k-space-1) var(--k-space-1) var(--k-space-1) var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-panel);
+  color: var(--k-text);
+  font: var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui);
+}
+.task-room-send-notice p {
+  flex: 1 1 auto;
+  margin: 0;
+}
+.task-room-send-notice .button {
+  flex: 0 0 auto;
+}
+.task-room-composer--compact .task-room-send-notice {
+  margin-inline: var(--k-space-3);
+}
+.task-room-composer--compact .task-room-send-notice .button {
+  min-height: 44px;
+  min-width: 44px;
+}
 .task-room-brief-choice {
   display: inline-flex;
   align-items: center;
@@ -50,44 +78,11 @@
   font-size: var(--k-text-sm);
   white-space: nowrap;
 }
+/* The shared checkbox draws the box and the tick (control-recipes.css). */
 .task-room-brief-choice input {
-  position: relative;
-  flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
+  inline-size: 18px;
+  block-size: 18px;
   margin: 0;
-  appearance: none;
-  border: 1.5px solid var(--k-line-strong);
-  border-radius: var(--k-radius-control);
-  background: var(--k-panel);
-  cursor: pointer;
-}
-.task-room-brief-choice input:checked {
-  border-color: var(--st-accent);
-  background: var(--st-accent);
-}
-/* The tick, drawn in the action's contrast colour. */
-.task-room-brief-choice input:checked::before {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 5.5px;
-  width: 5px;
-  height: 10px;
-  border: solid var(--st-on-accent);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-.task-room-brief-choice input:focus-visible {
-  outline: var(--k-focus-ring-width) solid var(--k-focus-ring);
-  outline-offset: var(--k-focus-ring-offset);
-}
-.task-room-brief-choice input:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.task-room-brief-short {
-  display: none;
 }
 .task-room-inline-status {
   margin: var(--k-space-1) var(--k-space-4);
@@ -110,26 +105,15 @@
   min-height: 44px;
 }
 
-.task-room-composer--compact .task-room-brief-long {
-  display: none;
-}
-
-.task-room-composer--compact .task-room-brief-short {
-  display: inline;
-}
-
 .room-composer--compact .task-room-brief-choice {
   min-height: 44px;
 }
-/* Phones: a 44px press area centred on the 20px box. */
-.room-composer--compact .task-room-brief-choice input::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 44px;
-  height: 44px;
-  transform: translate(-50%, -50%);
+/* Phones: a 44px press area. The mark stays at its centre, and the margin
+   takes the added room back, so the label stands where it did. */
+.room-composer--compact .task-room-brief-choice input {
+  inline-size: 44px;
+  block-size: 44px;
+  margin-inline: calc((18px - 44px) / 2);
 }
 
 .task-room-brief-preview {
