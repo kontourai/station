@@ -19,6 +19,7 @@ import {
 import {
   deleteKnowledgeDocument,
   getKnowledgeDocumentContent,
+  restoreMissingText,
   updateKnowledgeDocument,
   uploadKnowledgeDocument,
 } from './knowledge-documents.js';
@@ -36,7 +37,10 @@ import {
   resolveKnowledgeStorageDir,
   updateKnowledgeNamespace,
 } from './knowledge-namespaces.js';
-import { observeKnowledgeOperation } from './knowledge-observability.js';
+import {
+  observeKnowledgeDerivedFailure,
+  observeKnowledgeOperation,
+} from './knowledge-observability.js';
 import { searchKnowledgeDocuments } from './knowledge-search.js';
 import {
   DEFAULT_KNOWLEDGE_NAMESPACE,
@@ -169,6 +173,14 @@ export class KnowledgeService {
     topK = 5,
     namespace?: string,
   ) {
+    await Promise.all(
+      (namespace
+        ? [namespace]
+        : this.listNamespaces(projectSlug)
+            .filter(({ behavior }) => behavior === 'rag')
+            .map(({ id }) => id)
+      ).map((id) => this.restoreMissingTextOnce(projectSlug, id)),
+    );
     const allResults = await searchKnowledgeDocuments({
       projectSlug,
       query,
@@ -187,6 +199,36 @@ export class KnowledgeService {
     });
     observeKnowledgeOperation('query');
     return allResults;
+  }
+
+  private readonly restored = new Map<string, Promise<void>>();
+
+  /** Before the first search in each run of Station, and again if it failed. */
+  private restoreMissingTextOnce(slug: string, id: string): Promise<void> {
+    const key = JSON.stringify([slug, id]);
+    let restoring = this.restored.get(key);
+    if (!restoring) {
+      restoring = restoreMissingText(
+        {
+          vectorDb: this.resolveVectorDb(),
+          embeddingProvider: this.resolveEmbedding(),
+          dataDir: this.dataDir,
+          resolveStorageDir: (project, namespace) =>
+            this.resolveStorageDir(project, namespace),
+          getNamespaceConfig: (project, namespace) =>
+            this.getNamespaceConfig(project, namespace),
+          findDocNamespace: (project, docId) =>
+            this.findDocNamespace(project, docId),
+        },
+        slug,
+        id,
+      ).catch((error) => {
+        this.restored.delete(key);
+        observeKnowledgeDerivedFailure('restore-document-vectors', error);
+      });
+      this.restored.set(key, restoring);
+    }
+    return restoring;
   }
 
   async listDocuments(

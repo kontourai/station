@@ -16,8 +16,8 @@
  * the fabricated claim this slice exists to prevent. Decoupling the record
  * from the injection anywhere along that chain must turn this file red.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { assembleTurnProvenanceEnvelopes } from '@kontourai/station-shared/turn-provenance-fold';
 import { Hono } from 'hono';
@@ -483,16 +483,17 @@ const makeTempDir = trackTempDirs();
 const WORD = 'quokkalighthouse';
 
 /** A real Project with real files; only the embedding is computed here. */
-async function realKnowledge() {
-  const home = makeTempDir('station-source-path-');
+async function realKnowledge(earlier?: string) {
+  const home = earlier ?? makeTempDir('station-source-path-');
   const storage = new FileStorageAdapter(home);
-  await storage.createProject({
-    id: 'proj-1-id',
-    slug: 'proj-1',
-    name: 'Harbor',
-    createdAt: '2026-12-24T10:00:00.000Z',
-    updatedAt: '2026-12-24T10:00:00.000Z',
-  });
+  if (!earlier)
+    await storage.createProject({
+      id: 'proj-1-id',
+      slug: 'proj-1',
+      name: 'Harbor',
+      createdAt: '2026-12-24T10:00:00.000Z',
+      updatedAt: '2026-12-24T10:00:00.000Z',
+    });
   const vectors = new LanceDBProvider({ dataDir: join(home, 'vectordb') });
   // One number per word asked about, so a question finds what speaks of it.
   const topics = ['lighthouse', 'printer', 'ferry'];
@@ -556,7 +557,7 @@ async function realKnowledge() {
         (path) => path.includes(word) || readFileSync(path).includes(word),
       )
       .map((path) => path.slice(home.length + 1));
-  return { vectors, call, add, search, ask, holding };
+  return { home, vectors, call, add, search, ask, holding };
 }
 
 describe('a source, from its import to its removal', () => {
@@ -603,5 +604,20 @@ describe('a source, from its import to its removal', () => {
     await f.add('printer.md', 'The printer needs 65 mm of paper.');
     expect(f.holding(WORD)).toEqual([]);
     expect(await f.search('printer')).toContain('65 mm');
+  });
+
+  test('a search file that was cut off is made anew from the documents', async () => {
+    const f = await realKnowledge();
+    await f.add('lighthouse.md', `The lighthouse: ${WORD}.`);
+    // Nothing in it to search for.
+    await f.add('title.md', '---\ntitle: Pier\n---\n');
+    const file = join(f.home, 'vectordb', 'project-proj-1', 'vectors.json');
+    writeFileSync(file, readFileSync(file, 'utf8').slice(0, 40));
+    // The next start of Station.
+    const next = await realKnowledge(f.home);
+    const turn = await next.ask('When does the lighthouse open?');
+    expect(turn.input).toContain(WORD);
+    expect(turn.sources).toEqual(['lighthouse.md']);
+    expect(readdirSync(dirname(file))).toEqual(['vectors.json']);
   });
 });

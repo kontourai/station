@@ -1,13 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
   readFileSync,
   renameSync,
   rmSync,
-  writeFileSync,
 } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { publishThroughOwnedFile } from '../services/orchestration/owned-staging-file.js';
 import { resolveHomeDir } from '../utils/paths.js';
 import type {
   IVectorDbProvider,
@@ -46,14 +47,11 @@ function saveDocs(
   // Written beside it, then swapped: a full disk must not cut off what is
   // there, which would break every search in this namespace.
   const file = vectorsFile(dataDir, namespace);
-  const next = `${file}.next`;
-  try {
-    writeFileSync(next, JSON.stringify(docs), 'utf-8');
-    renameSync(next, file);
-  } catch (error) {
-    rmSync(next, { force: true, recursive: true });
-    throw error;
-  }
+  publishThroughOwnedFile(
+    `${file}.${randomUUID()}.tmp`,
+    JSON.stringify(docs),
+    (next) => renameSync(next, file),
+  );
 }
 
 /**
@@ -112,10 +110,28 @@ export class LanceDBProvider implements IVectorDbProvider {
     );
   }
 
+  async documentIds(namespace: string): Promise<string[]> {
+    try {
+      const docs = loadDocs(this.dataDir, namespace);
+      return [...new Set(docs.map((d) => String(d.metadata.docId)))];
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      const file = vectorsFile(this.dataDir, namespace);
+      renameSync(file, `${file}.damaged`);
+      return [];
+    }
+  }
+
   async keepOnly(namespace: string, docIds: readonly string[]): Promise<void> {
     const docs = loadDocs(this.dataDir, namespace);
     const kept = docs.filter((d) => docIds.includes(String(d.metadata.docId)));
     if (kept.length < docs.length) saveDocs(this.dataDir, namespace, kept);
+    // It may be the only copy of a document, until all of them are here again.
+    const here = new Set(kept.map((d) => d.metadata.docId));
+    if (docIds.every((id) => here.has(id)))
+      rmSync(`${vectorsFile(this.dataDir, namespace)}.damaged`, {
+        force: true,
+      });
   }
 
   async search(

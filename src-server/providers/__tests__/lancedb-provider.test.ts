@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
@@ -12,21 +12,20 @@ const text = (docId: string) => ({
   metadata: { docId },
 });
 
-test('a write that fails halfway leaves the search as it was', async () => {
+test('a damaged file is set aside until every document is here again', async () => {
   const dataDir = makeTempDir('station-vectors-');
   const provider = new LanceDBProvider({ dataDir });
   await provider.createNamespace('ns');
+  const files = () => readdirSync(join(dataDir, 'ns')).sort();
+  writeFileSync(join(dataDir, 'ns', 'vectors.json'), '[{"id":"ferry:0","te');
+  expect(await provider.documentIds('ns')).toEqual([]);
+  expect(files()).toEqual(['vectors.json.damaged']);
   await provider.addDocuments('ns', [text('ferry')]);
-  // Nothing can be written there, as on a full disk.
-  mkdirSync(join(dataDir, 'ns', 'vectors.json.next'));
-  await expect(
-    provider.addDocuments('ns', [text('printer')]),
-  ).rejects.toThrow();
-  expect(
-    (await provider.search('ns', [1, 0], 5)).map(({ text }) => text),
-  ).toEqual(['about ferry']);
-  await provider.addDocuments('ns', [text('printer')]);
-  expect(await provider.count('ns')).toBe(2);
+  // The other one was kept nowhere else.
+  await provider.keepOnly('ns', ['ferry', 'printer']);
+  expect(files()).toEqual(['vectors.json', 'vectors.json.damaged']);
+  await provider.keepOnly('ns', ['ferry']);
+  expect(files()).toEqual(['vectors.json']);
 });
 
 test('keeps only the text of the documents that still exist', async () => {

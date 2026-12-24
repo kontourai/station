@@ -99,7 +99,10 @@ async function forgetDeletedText(
   await readKnowledgeDocuments(documents, (transaction) =>
     vectorDb.keepOnly!(
       knowledgeVectorNamespace(projectSlug, namespace),
-      transaction.metadata().map(({ id }) => id),
+      transaction
+        .metadata()
+        .filter(({ chunkCount }) => chunkCount > 0)
+        .map(({ id }) => id),
     ),
   );
 }
@@ -230,6 +233,56 @@ export async function uploadKnowledgeDocument(
     vectors,
   });
   return committed;
+}
+
+/**
+ * Makes documents searchable again whose text is missing in the search store:
+ * its file was damaged, or their text could not be saved there. Only those
+ * that Station keeps as files can come back.
+ */
+export async function restoreMissingText(
+  deps: KnowledgeDocumentDeps,
+  projectSlug: string,
+  namespace: string,
+): Promise<void> {
+  const { vectorDb, embeddingProvider } = deps;
+  if (!vectorDb?.documentIds || !embeddingProvider) return;
+  const vectorNamespace = knowledgeVectorNamespace(projectSlug, namespace);
+  const documentRoot = {
+    storageDir: deps.resolveStorageDir(projectSlug, namespace),
+    dataDir: deps.dataDir,
+    projectSlug,
+    namespace,
+  };
+  const missing = await readKnowledgeDocuments(
+    documentRoot,
+    async (transaction) => {
+      const here = new Set(await vectorDb.documentIds!(vectorNamespace));
+      return transaction
+        .metadata()
+        .filter(({ id, chunkCount }) => chunkCount > 0 && !here.has(id))
+        .map((doc) => ({
+          doc,
+          content: transaction.readDocument(doc.path || doc.filename),
+        }));
+    },
+  );
+  for (const { doc, content } of missing) {
+    if (content === null) continue;
+    const { body } = parseKnowledgeFrontmatter(content);
+    // Changed outside Station since: a scan takes that in.
+    if (contentHash(body) !== doc.contentHash) continue;
+    const chunks = chunkKnowledgeText(body);
+    await replaceDerivedVectors(vectorDb, documentRoot, {
+      namespace: vectorNamespace,
+      docId: doc.id,
+      filename: doc.filename,
+      contentHash: doc.contentHash,
+      oldChunkCount: 0,
+      chunks,
+      vectors: await embeddingProvider.embed(chunks),
+    });
+  }
 }
 
 export async function deleteKnowledgeDocument(
