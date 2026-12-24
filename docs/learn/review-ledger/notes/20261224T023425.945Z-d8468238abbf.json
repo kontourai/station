@@ -1,0 +1,23 @@
+{
+  "revision": "3fe7b3574c770f2df7276154ad75508994fc4ce3",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant and Developer tools beside Delegation. No passage says where Delegation shows in Permissions or what Developer tools has to do with it, so the change (one line with Add a grant until the first grant, the full section after) leaves it accurate.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant and Developer tools beside Delegation. No passage says where Delegation shows in Permissions or what Developer tools has to do with it, so the change (one line with Add a grant until the first grant, the full section after) leaves it accurate.","inputs":["docs/design/ai-sdk-engine-consolidation.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant and Developer tools beside Delegation. No passage says where Delegation shows in Permissions or what Developer tools has to do with it, so the change (one line with Add a grant until the first grant, the full section after) leaves it accurate.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant and Developer tools beside Delegation. No passage says where Delegation shows in Permissions or what Developer tools has to do with it, so the change (one line with Add a grant until the first grant, the full section after) leaves it accurate.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant and Developer tools beside Delegation. No passage says where Delegation shows in Permissions or what Developer tools has to do with it, so the change (one line with Add a grant until the first grant, the full section after) leaves it accurate.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant and Developer tools beside Delegation. No passage says where Delegation shows in Permissions or what Developer tools has to do with it, so the change (one line with Add a grant until the first grant, the full section after) leaves it accurate.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Read the delegation-grants row: replaced the Developer tools condition with one line and Add a grant until the first grant, then the full section. Checked against GrantControls in DelegationGrantSettings.tsx and the PermissionsSettings tests.","inputs":["docs/plans/feature-preview-review.md"]},
+
+    {"path":"docs/reference/config.md","note":"Read the Delegation grants section: no grant now shows one line whose Add a grant opens the form; a grant shows the full section; Developer tools no longer decide it. Checked against DelegationGrantSettings.tsx and PermissionsSettings.tsx.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/user/settings.md","note":"Read the Permissions paragraph about delegation grants: with no grant, one line with Add a grant opens the form; once one exists the full Delegation section and status row show. Checked against DelegationGrantSettings.tsx (quiet PageRow, focus moves into the form) and useDelegationGrantsShown in PermissionsSettings.tsx.","inputs":["docs/user/settings.md"]}
+  ]
+}
