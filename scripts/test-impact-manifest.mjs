@@ -466,6 +466,8 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
       'scripts/__tests__/backlog-priority-policy.test.ts',
       // Derives the event-scoped env scrub list from the workflows (#2922).
       'scripts/__tests__/ci-event-environment.test.ts',
+      // Runs ci.yml's own shell on GNU tools, so it can only pass on Linux.
+      'scripts/__tests__/ci-fast-checks-job-graph.test.ts',
       'scripts/__tests__/ci-workflow-contract.test.ts',
       'scripts/__tests__/ci-workflow-governance.test.ts',
       'scripts/__tests__/container-release.test.ts',
