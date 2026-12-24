@@ -1,7 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import type { FileTreeService } from '../../../services/projects/file-tree-service.js';
 import { execGitSync } from '../../../utils/git-exec.js';
@@ -17,6 +24,7 @@ import { withShownFiles } from './fixtures/shown-commit.js';
 // The git endpoints never touch FileTreeService, so a bare stub is sufficient.
 // Commit and push are operator-only and act on the Project's own folder
 // (#2363); `coding-git-security.routes.test.ts` covers those refusals.
+const makeTempDir = trackTempDirs();
 let repo: string;
 const app = createCodingRoutes({} as unknown as FileTreeService, {
   memberCaller: async () => undefined,
@@ -192,5 +200,79 @@ describe('coding git-ops routes (real git, no mocks)', () => {
     expect(res.status).toBe(400);
     expect(res.json.success).toBe(false);
     expect(git(repo, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(head);
+  });
+
+  describe('a branch that another folder has open', () => {
+    const switchTo = (branch: string) =>
+      post('/git/checkout', { projectSlug: 'acme', path: repo, branch });
+    const listed = async () => {
+      const read = await app.request(
+        `/git/branches?projectSlug=acme&path=${encodeURIComponent(repo)}`,
+      );
+      return ((await read.json()) as any).data as Array<
+        Record<string, unknown>
+      >;
+    };
+
+    test('a branch open in another folder says which, and is not opened twice', async () => {
+      const elsewhere = join(makeTempDir('station-gitops-berths-'), 'berths');
+      git(repo, 'worktree', 'add', '-q', '-b', 'berths', elsewhere);
+      const refused = async (name: string) => {
+        const res = await switchTo(name);
+        expect(res.status).toBe(409);
+        expect(res.json).toMatchObject({
+          code: 'branch-open-elsewhere',
+          error: `berths is already open in another folder: ${basename(dirname(elsewhere))}/berths`,
+        });
+        expect(git(repo, 'symbolic-ref', '--short', 'HEAD')).toBe('main');
+      };
+      await refused('berths');
+      expect(
+        (await listed())
+          .filter(({ openIn }) => openIn)
+          .map(({ name, openIn }) => [name, openIn]),
+      ).toEqual([['berths', `${basename(dirname(elsewhere))}/berths`]]);
+      // The other way round, the first folder has `main`.
+      const first = repo;
+      repo = elsewhere;
+      try {
+        expect((await switchTo('main')).json).toMatchObject({
+          code: 'branch-open-elsewhere',
+          error: `main is already open in another folder: ${basename(dirname(first))}/${basename(first)}`,
+        });
+      } finally {
+        repo = first;
+      }
+      // While that folder rebases the branch it is on none, and still has it.
+      const entry = join(repo, '.git', 'worktrees', 'berths');
+      git(elsewhere, 'checkout', '-q', '--detach');
+      mkdirSync(join(entry, 'rebase-merge'));
+      writeFileSync(
+        join(entry, 'rebase-merge', 'head-name'),
+        'refs/heads/berths\n',
+      );
+      await refused('berths');
+      rmSync(join(entry, 'rebase-merge'), { recursive: true });
+      git(elsewhere, 'checkout', '-q', 'berths');
+      // A folder deleted without telling git holds nothing any more.
+      rmSync(elsewhere, { recursive: true });
+      expect((await switchTo('berths')).status).toBe(200);
+      expect(git(repo, 'symbolic-ref', '--short', 'HEAD')).toBe('berths');
+    });
+
+    test('two folders that already share a branch are told, and stay as they are', async () => {
+      const elsewhere = join(makeTempDir('station-gitops-shared-'), 'berths');
+      git(repo, 'worktree', 'add', '-q', '--detach', elsewhere);
+      // How it happened before Station looked: git was not told of the other.
+      git(elsewhere, 'checkout', '-q', '--ignore-other-worktrees', 'main');
+      expect(
+        (await listed()).find(({ name }) => name === 'main'),
+      ).toMatchObject({
+        current: true,
+        openIn: `${basename(dirname(elsewhere))}/berths`,
+      });
+      for (const folder of [repo, elsewhere])
+        expect(git(folder, 'symbolic-ref', '--short', 'HEAD')).toBe('main');
+    });
   });
 });
