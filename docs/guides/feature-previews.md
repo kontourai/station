@@ -435,12 +435,14 @@ and nothing reads it. Read what replaced it:
 | It became | Read instead |
 | --- | --- |
 | A setting | The setting: `booleanSettingSwitch(config, '<key>')` on the server, with the key from `RETIRED_PREVIEW_SETTINGS` in [`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts). A route answers `settingDisabledRefusal` (`setting_disabled`) while it is off. |
-| Served only by some hosts | A capability flag in [`station-capability-flags.ts`](../../src-server/capabilities/station-capability-flags.ts), which clients check with `hasCapability` ([server scope](../../src-server/AGENTS.md)). |
+| Served only by some hosts | A capability flag in [`station-capability-flags.ts`](../../src-server/capabilities/station-capability-flags.ts), which clients check with `hasCapability` ([server scope](../../src-server/AGENTS.md)). For an entry the catalog lists only where it is served, such as the personal-host Browser and Device entries, use [`servedOn(previews, id)`](../../src-ui/src/hooks/useGraduatedFeature.ts): the entry must be listed and on. A missing entry means not served. |
 | On everywhere | Nothing. Delete the check and keep the feature on (owner rule 15). |
 
-New code never reads a preview id for something that is a setting or a
-capability. Catalog entries that follow a setting or that only some hosts
-serve stay for released clients, but do not add a reader.
+No helper reads a missing entry as on: a feature on everywhere needs no read
+at all. New code never reads a preview id for something that is a setting or
+a capability. Catalog entries that follow a setting or that only some hosts
+serve stay for released clients, and their existing `servedOn` reads stay.
+New code checks the setting or a capability flag instead of adding a reader.
 
 `npm run docs:feature-previews:check` fails while source still reads a
 retired preview, and each failure names the replacement:

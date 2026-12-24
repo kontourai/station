@@ -48,7 +48,7 @@ import {
   useDeviceToolsSnapshot,
 } from './deviceToolsApi';
 import './DeviceToolsDrawer.css';
-import { graduatedOn } from '../../hooks/useGraduatedFeature';
+import { servedOn } from '../../hooks/useGraduatedFeature';
 
 /**
  * The Device pane's Tools drawer and accessibility overlay (#1971, D10).
@@ -211,7 +211,7 @@ export interface DeviceToolsDrawerProps {
 export function DeviceToolsDrawer(props: DeviceToolsDrawerProps) {
   const { requestScope, projectSlug, target, view } = props;
   const previews = useFeaturePreviewsQuery(requestScope.apiBase);
-  const deviceLoopEnabled = graduatedOn(previews.data, 'device-developer-loop');
+  const deviceLoopEnabled = servedOn(previews.data, 'device-developer-loop');
   const snapshot = useDeviceToolsSnapshot(requestScope, target, projectSlug);
   const action = useDeviceToolAction(requestScope, target, projectSlug);
   // Same cache entry the overlay polls; this observer never fetches.

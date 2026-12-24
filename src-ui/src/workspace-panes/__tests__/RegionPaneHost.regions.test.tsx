@@ -41,7 +41,18 @@ import {
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useFeaturePreviewsQuery: () => ({ data: [] }),
+  // A personal Station's catalog: it lists the Device entry it serves.
+  useFeaturePreviewsQuery: () => ({
+    data: [
+      {
+        id: 'device-developer-loop',
+        label: 'Device developer loop',
+        description: 'Now part of Station.',
+        enabled: true,
+        graduated: true,
+      },
+    ],
+  }),
 }));
 vi.mock('../../workspace-panes/AgentsWorkspacePane', () => ({
   AgentsWorkspacePane: () => <div data-testid="sessions-view" />,

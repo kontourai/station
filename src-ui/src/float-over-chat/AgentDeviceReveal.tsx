@@ -8,7 +8,7 @@ import {
   useNavigationOptional,
 } from '../contexts/NavigationContext';
 import { useOpenDeviceInRegion } from '../contexts/useOpenDeviceInRegion';
-import { graduatedOn } from '../hooks/useGraduatedFeature';
+import { servedOn } from '../hooks/useGraduatedFeature';
 import { deviceFloatSourceKey } from './floatSource';
 import { getFloatingSource, isFloatDismissed, openFloat } from './floatStore';
 
@@ -69,7 +69,7 @@ function ActiveDeviceReveal({
   const open = useOpenDeviceInRegion();
   const previews = useFeaturePreviewsQuery(scope?.apiBase, { enabled: float });
   const floatEnabled =
-    float && graduatedOn(previews.data, 'device-developer-loop');
+    float && servedOn(previews.data, 'device-developer-loop');
   const seen = useRef<{ key: string; ids: Set<string> } | null>(null);
   const query = useQuery({
     queryKey: [

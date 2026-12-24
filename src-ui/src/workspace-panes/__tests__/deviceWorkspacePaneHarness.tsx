@@ -126,6 +126,8 @@ const SCOPE = {
 export interface DeviceFetchPlan {
   deviceLoopPreview?: boolean;
   browserExperiencePreview?: boolean;
+  /** A hosted Station's catalog, which lists no Browser or Device entry. */
+  hostedCatalog?: boolean;
   inventory?: MobileDeviceInventory | (() => MobileDeviceInventory);
   inventoryThrows?: Error;
   inventoryStatus?: number;
@@ -207,46 +209,42 @@ export function stubDeviceFetch(plan: DeviceFetchPlan = {}): DeviceFetchLog {
       if (path.endsWith('/api/feature-previews') && method === 'GET')
         return json({
           success: true,
-          data: [
-            // `false`: a Station from before the 2026-12-21 graduation that
-            // lists the preview off. Absent: a current Station, which serves it.
-            ...(plan.deviceLoopPreview === false
-              ? [
-                  {
-                    id: 'device-developer-loop',
-                    label: 'Device developer loop',
-                    description: 'Device diagnostics',
-                    enabled: false,
-                  },
-                ]
-              : []),
-            ...(plan.deviceLoopPreview
-              ? [
-                  {
-                    id: 'device-developer-loop',
-                    label: 'Device developer loop',
-                    description: 'Device diagnostics',
-                    enabled: true,
-                  },
-                  {
-                    id: 'walkthroughs',
-                    label: 'Walkthroughs',
-                    description: 'Task clips',
-                    enabled: true,
-                  },
-                ]
-              : []),
-            ...(plan.browserExperiencePreview
-              ? [
-                  {
-                    id: 'browser-experience',
-                    label: 'Browser experience',
-                    description: 'Agent cursor',
-                    enabled: true,
-                  },
-                ]
-              : []),
-          ],
+          // A personal Station lists the Browser and Device entries it serves
+          // and a hosted one (`hostedCatalog`) leaves them out. `false`: a
+          // Station from before the 2026-12-21 graduation that lists the
+          // preview off.
+          data: plan.hostedCatalog
+            ? []
+            : [
+                {
+                  id: 'device-developer-loop',
+                  label: 'Device developer loop',
+                  description: 'Device diagnostics',
+                  enabled: plan.deviceLoopPreview !== false,
+                },
+                ...(plan.deviceLoopPreview
+                  ? [
+                      {
+                        id: 'walkthroughs',
+                        label: 'Walkthroughs',
+                        description: 'Task clips',
+                        enabled: true,
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'browser-experience',
+                  label: 'Browser experience',
+                  description: 'Agent cursor',
+                  enabled: plan.browserExperiencePreview !== false,
+                },
+                {
+                  id: 'device-lab',
+                  label: 'Device lab',
+                  description: 'Disposable devices',
+                  enabled: true,
+                },
+              ],
         });
       if (path.endsWith('/api/mobile-devices/hosts') && method === 'GET')
         return json({

@@ -24,12 +24,16 @@ const harness = vi.hoisted(() => ({
   openSurfaceInRegion: vi.fn(),
   regions: null as unknown,
   devicePreview: false,
+  /** A hosted Station's catalog, which lists no Device entry at all. */
+  hostedCatalog: false,
 }));
 
 vi.mock('@kontourai/station-sdk', async (load) => ({
   ...(await load<typeof import('@kontourai/station-sdk')>()),
   useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'device-developer-loop', enabled: harness.devicePreview }],
+    data: harness.hostedCatalog
+      ? []
+      : [{ id: 'device-developer-loop', enabled: harness.devicePreview }],
   }),
 }));
 
@@ -95,6 +99,7 @@ function freshArrangement(): RegionArrangement {
 beforeEach(() => {
   harness.regions = freshArrangement();
   harness.devicePreview = false;
+  harness.hostedCatalog = false;
   harness.openSurfaceInRegion.mockReset();
   harness.openSurfaceInRegion.mockImplementation(
     (surfaceId: string, options?: { region?: RegionId }) =>
@@ -446,4 +451,22 @@ test('the chooser puts Files, Changes and Terminal first and gates Device on its
     <RegionEmptyChooser regionId="right" context={ALPHA} variant="inline" />,
   );
   expect(within(list).getByRole('button', { name: /^Device/ })).toBeTruthy();
+});
+
+/**
+ * Only personal Stations serve Device: a hosted Station leaves the entry out
+ * of its catalog, and a missing entry means not served, never on.
+ */
+test('Device shows for a personal-shaped catalog and hides for a hosted one without the entry', () => {
+  harness.devicePreview = true;
+  const { rerender } = render(
+    <RegionEmptyChooser regionId="right" context={ALPHA} variant="inline" />,
+  );
+  const list = screen.getByRole('list', { name: 'Add to Right region' });
+  expect(within(list).getByRole('button', { name: /^Device/ })).toBeTruthy();
+  harness.hostedCatalog = true;
+  rerender(
+    <RegionEmptyChooser regionId="right" context={ALPHA} variant="inline" />,
+  );
+  expect(within(list).queryByRole('button', { name: /^Device/ })).toBeNull();
 });

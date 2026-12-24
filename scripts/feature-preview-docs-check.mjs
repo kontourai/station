@@ -569,6 +569,7 @@ const retiredReadAllowlist = new Map([
 const previewReadCalls = new Set([
   'has',
   'graduatedOn',
+  'servedOn',
   'isEnabled',
   'previewOn',
   'featurePreviewEnabled',

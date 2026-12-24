@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { TimeGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
-import { graduatedOn } from '../../hooks/useGraduatedFeature';
+import { servedOn } from '../../hooks/useGraduatedFeature';
 
 const loadLab = () => import('./DeviceLab');
 export function DeviceLabEntry({
@@ -18,8 +18,8 @@ export function DeviceLabEntry({
 }) {
   const previews = useFeaturePreviewsQuery(scope.apiBase);
   const [open, setOpen] = useState(false);
-  // Graduated on 2026-12-21; an older Station may list its preview off.
-  if (!graduatedOn(previews.data, 'device-lab')) return null;
+  // Only personal Stations serve Device lab; a hosted one leaves it out.
+  if (!servedOn(previews.data, 'device-lab')) return null;
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)}>
