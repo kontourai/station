@@ -445,7 +445,7 @@ Station's core owns durable product and authorization behavior as well as runtim
 
 A plugin is manifest-driven and can declare layouts, Agents, MCP integrations, providers, knowledge namespaces, engine connections, branding, and settings. Declaring a contribution is not authority to activate it: validation, permissions, grants, and host admission apply. Plugin authors build on core capabilities through the public SDK and extension contracts. The default in-process host connects configuration, models, conversation lists and chat state to their core owners; host bindings do not grant extra authority. See the SDK reference for exact bindings, remaining gaps and isolated-frame limits.
 
-The registry is the catalogue behind the sources a Station uses, not a page of its own. People find apps in **Apps → Discover** and manage them in **Apps → Library**, browse skills in **Customize → Skills → Browse**, and add tool servers in **Customize → Tools**. There is no agent catalogue. A person approves a plugin after reading its preview; other installs can need approval too, because installing something changes the Station.
+The registry is the catalogue behind the sources a Station uses, not a page of its own. People find apps in **Apps → Discover** and manage them in **Apps → Library**, browse skills in **Customize → Skills → Browse**, and add tool servers in **Customize → Tools**. There is no agent catalogue. Installing a plugin always needs a person who has approved its preview. Other additions can need approval too, because they change the Station.
 
 In **Apps → Library**, a partial update check lists the updates it found and offers a
 retry. An unavailable check gives no confirmation that updates are absent.
