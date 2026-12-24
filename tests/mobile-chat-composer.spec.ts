@@ -2709,6 +2709,11 @@ test('switching chats before autosave keeps both messages after reload', async (
   expect((await storedDrafts())['chat-review'].text).toBe(
     'Second draft after switching',
   );
+  // After a reload the list holds a chat's change to "Working" for a moment
+  // (`useHeldLifecycles`). That timer has to end before the clock stands still.
+  await expect(
+    page.locator('.chat-dock-inbox__row').filter({ hasText: 'Working' }),
+  ).toBeAttached();
   // Clearing cancels the pending edit. Neither a switch nor its old timer
   // may write it back after the user chose Clear message.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
