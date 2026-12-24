@@ -822,6 +822,10 @@ export function TaskRoomComposer({
       briefSelection.current !== selection
     )
       return;
+    if (!refreshed && sendingNow.current) {
+      setNotSent(NO_ANSWER);
+      return;
+    }
     if (!refreshed?.context) {
       setNotice('Task brief is unavailable. Try again or uncheck the brief.');
       return;

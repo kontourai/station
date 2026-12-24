@@ -2786,6 +2786,25 @@ test('a request that arrived after all is not started a second time', async () =
   );
 });
 
+test('a brief that cannot be read is said for as long as the text waits', async () => {
+  mocks.refetch.mockImplementation(() => new Promise(() => {}));
+  vi.useFakeTimers();
+  try {
+    render(<TaskRoomComposer {...props} />);
+    askInWords();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(
+    screen.getByText(/Station didn’t answer, so nothing was sent/),
+  ).toBeTruthy();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  expect(mocks.agent).not.toHaveBeenCalled();
+});
+
 test('an upload that never ends is given up after ten minutes, with the text back', async () => {
   mocks.upload.mockReset().mockImplementation(() => new Promise(() => {}));
   render(<TaskRoomComposer {...props} />);
