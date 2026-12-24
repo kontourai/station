@@ -98,7 +98,13 @@ function wasNotSent({ reason }: AgentRequestRefusal): boolean {
   return reason !== 'access' && reason !== 'conflict';
 }
 
-function AgentRequestNotSent({ refusal }: { refusal: AgentRequestRefusal }) {
+/** The page closed before the request left it; Station never had it. */
+const PAGE_CLOSED = { reason: 'page-closed' } as const;
+type NotSent = AgentRequestRefusal | typeof PAGE_CLOSED;
+/** Looks at Station's list, over about eight seconds, before saying so. */
+const LOOKS_UNTIL_LOST = 5;
+
+function AgentRequestNotSent({ refusal }: { refusal: NotSent }) {
   const navigation = useNavigationOptional();
   switch (refusal.reason) {
     case 'folder-busy': {
@@ -133,6 +139,8 @@ function AgentRequestNotSent({ refusal }: { refusal: AgentRequestRefusal }) {
       return 'This Station holds as many agent requests as it can. Nothing was sent.';
     case 'context':
       return 'The Task brief changed, so nothing was sent. Refresh the brief, then send again.';
+    case 'page-closed':
+      return 'The page closed before your request was sent. You can send it now.';
     default:
       return 'The agent couldn’t be started, so nothing was sent. You can send again.';
   }
@@ -243,7 +251,7 @@ export function TaskRoomComposer({
     attachments?: TaskRoomAttachment[];
   }>();
   const [notice, setNotice] = useState('');
-  const [notSent, setNotSent] = useState<AgentRequestRefusal>();
+  const [notSent, setNotSent] = useState<NotSent>();
   /** How often an earlier try of this request was seen still starting. */
   const [stillStarting, setStillStarting] = useState(0);
   /** Uploaded files of a request that was not sent, for the next one. */
@@ -255,6 +263,7 @@ export function TaskRoomComposer({
   }, [notice]);
   const [preparing, setPreparing] = useState(false);
   const sendInFlight = useRef(false);
+  const requestOnItsWay = useRef(false);
   const [includeBrief, setIncludeBrief] = useState(true);
   const [reviewedBriefDigest, setReviewedBriefDigest] = useState<string>();
   const [preview, setPreview] = useState<TaskRoomContextSnapshot>();
@@ -347,6 +356,9 @@ export function TaskRoomComposer({
   // The page was left before the answer to a request came. Station has a
   // record of that request, so it is looked up instead of asking the person.
   const [savedUnknown, setSavedUnknown] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  /** A request that never arrived: sent again unchanged, it keeps its id. */
+  const neverArrived = useRef<TaskRoomWorkInput>(undefined);
   const lookedUp = useRef({ requests, discardRecovery });
   lookedUp.current = { requests, discardRecovery };
   const saved =
@@ -355,10 +367,12 @@ export function TaskRoomComposer({
       : undefined;
   useEffect(() => {
     setSavedUnknown(false);
+    setLookingUp(false);
     const asked = saved?.unconfirmed;
     if (!saved || !asked || !readable || !recoveryOwner) return;
     let timer: number | undefined;
     let ended = false;
+    let missing = 0;
     const look = async (looks: number) => {
       let result: Awaited<ReturnType<typeof requests.refetch>> | undefined;
       try {
@@ -367,16 +381,19 @@ export function TaskRoomComposer({
         // Looked up again below.
       }
       if (ended) return;
-      const state =
-        result && !result.isError
-          ? result.data?.records.find(
-              (record) =>
-                record.operationId === asked.operationId &&
-                record.agentId === asked.agentId,
-            )?.state
-          : undefined;
+      const records = result?.isError ? undefined : result?.data?.records;
+      const state = records?.find(
+        (record) =>
+          record.operationId === asked.operationId &&
+          record.agentId === asked.agentId,
+      )?.state;
       if (state === 'dispatched' && lookedUp.current.discardRecovery()) return;
-      if (state === 'refused') {
+      // Station lists every request it has. One that is still not among them
+      // after several looks was dropped when the page closed.
+      if (records && !state) missing += 1;
+      const lost = missing >= LOOKS_UNTIL_LOST;
+      if (state === 'refused' || lost) {
+        neverArrived.current = lost ? asked : undefined;
         setDraft(saved.draft);
         setRecipient(
           saved.draft.trim() && saved.draft.trim() !== asked.prompt
@@ -386,13 +403,18 @@ export function TaskRoomComposer({
         setIncludeBrief(saved.includeBrief);
         setReviewedBriefDigest(saved.reviewedBriefDigest);
         setKeptFiles(asked.attachments);
-        setNotSent({ kind: 'refused', reason: 'not-started' });
+        setNotSent(
+          lost ? PAGE_CLOSED : { kind: 'refused', reason: 'not-started' },
+        );
         setDraftOwner(owner);
         setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
         return;
       }
-      // On its way or still starting for a moment; a question only after that.
-      if (looks > 0 && state !== 'starting') setSavedUnknown(true);
+      if (looks > 0) {
+        setLookingUp(true);
+        // A question only where Station cannot be read.
+        setSavedUnknown(!records || state === 'dispatched');
+      }
       timer = window.setTimeout(
         () => void look(looks + 1),
         Math.min(500 * 2 ** looks, 10_000),
@@ -412,6 +434,9 @@ export function TaskRoomComposer({
       !!keptFiles?.length ||
       attachments.files.length > 0,
     discardRecovery,
+    // A request on its way needs no answer from the person: it is sent also
+    // when they open another page, and found again when they come back.
+    () => requestOnItsWay.current,
   );
   useLayoutEffect(() => {
     if (recovery.owner !== recoveryOwner) {
@@ -628,7 +653,6 @@ export function TaskRoomComposer({
     const generation = ownerGeneration.current;
     const refreshed = await requests.refetch();
     if (
-      !mounted.current ||
       currentOwner.current !== owner ||
       ownerGeneration.current !== generation ||
       !scope?.isCurrent() ||
@@ -771,6 +795,7 @@ export function TaskRoomComposer({
       }
       let latestBrief: TaskRoomContextSnapshot | undefined;
       if (selectedRecipient) {
+        requestOnItsWay.current = true;
         const currentRecipient = options.data?.targets.find(
           (target) => target.id === selectedRecipient.id && target.ready,
         );
@@ -804,7 +829,7 @@ export function TaskRoomComposer({
           ...(await attachments.prepare()),
         ];
       if (
-        !mounted.current ||
+        (!mounted.current && !selectedRecipient) ||
         ownerGeneration.current !== sendGeneration ||
         !scope.isCurrent()
       )
@@ -816,10 +841,15 @@ export function TaskRoomComposer({
         return;
       }
       if (selectedRecipient) {
+        const prompt = selectedDraft.trim() || 'See attached files.';
+        const lost = neverArrived.current;
         const input = unconfirmed ?? {
-          operationId: randomCorrelationId(),
+          operationId:
+            lost?.agentId === selectedRecipient.id && lost.prompt === prompt
+              ? lost.operationId
+              : randomCorrelationId(),
           agentId: selectedRecipient.id,
-          prompt: selectedDraft.trim() || 'See attached files.',
+          prompt,
           ...(selectedAttachments.length
             ? { attachments: selectedAttachments }
             : {}),
@@ -867,6 +897,7 @@ export function TaskRoomComposer({
         setNotSent(undefined);
         try {
           const outcome = await request.mutateAsync(input);
+          neverArrived.current = undefined;
           if (
             !mounted.current ||
             currentOwner.current !== owner ||
@@ -1005,6 +1036,7 @@ export function TaskRoomComposer({
       if (!focusReturnQueued && focusReturnAttempt.current === focusAttempt)
         focusReturnAttempt.current = undefined;
       sendInFlight.current = false;
+      requestOnItsWay.current = false;
       setPreparing(false);
     }
   };
@@ -1154,10 +1186,16 @@ export function TaskRoomComposer({
         textareaRef={textarea}
         disabled={!writable || locked || !scope}
         notice={
-          notSent && (
+          notSent ? (
             <WarningNote>
               <AgentRequestNotSent refusal={notSent} />
             </WarningNote>
+          ) : (
+            saved?.unconfirmed &&
+            lookingUp &&
+            !savedUnknown && (
+              <WarningNote>Checking whether your request was sent…</WarningNote>
+            )
           )
         }
         onValueChange={(value, caret) => {

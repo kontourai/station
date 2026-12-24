@@ -63,6 +63,8 @@ const mocks = vi.hoisted(() => ({
   agent: vi.fn(),
   message: vi.fn(),
   messagePending: false,
+  /** Whether another page opens without a question about unsaved text. */
+  leavesFreely: (): boolean => false,
   upload: vi.fn(),
   scope: {
     apiBase: 'http://station.test',
@@ -75,7 +77,14 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => mocks.scope,
 }));
 vi.mock('../hooks/useUnsavedGuard', () => ({
-  useUnsavedGuard: () => ({ DiscardModal: () => null }),
+  useUnsavedGuard: (
+    _dirty: boolean,
+    _discard: unknown,
+    keeps: () => boolean,
+  ) => {
+    mocks.leavesFreely = keeps;
+    return { DiscardModal: () => null };
+  },
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useTaskMemoryQuery: () => ({ data: { taskId: 'task-1', records: [] } }),
@@ -1838,13 +1847,51 @@ test('coming back finds text and files when the request was refused meanwhile', 
   expect(mocks.agent).toHaveBeenCalledOnce();
 });
 
-test('a request Station does not know is asked about, and still resolves by itself', async () => {
+test('a request the closing page dropped comes back as text, and keeps its id when sent again', async () => {
+  const input = await leaveAfterSending();
+  recorded(input, '');
+  vi.useFakeTimers();
+  try {
+    render(<TaskRoomComposer {...props} />);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    // Looked for first; the person is asked nothing.
+    expect(screen.getByText(/Checking whether your request/)).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: 'Saved Task draft' }),
+    ).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(8_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(
+    await screen.findByText(/page closed before your request was sent/),
+  ).toBeTruthy();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  // Only the person sends it. Under its old id, so that a request which did
+  // arrive after all runs once.
+  expect(mocks.agent).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: /^(Ask|Send)/ }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
+  expect(mocks.agent.mock.calls[1][0]).toMatchObject({
+    operationId: input.operationId,
+    prompt: input.prompt,
+    attachments: input.attachments,
+  });
+});
+
+test('a saved request is asked about while Station cannot be read, and resolves by itself', async () => {
   const input = await leaveAfterSending();
   let known = false;
-  mocks.refetch.mockImplementation(async () => ({
-    isError: false,
-    data: { records: known ? [{ ...input, state: 'dispatched' }] : [] },
-  }));
+  mocks.refetch.mockImplementation(async () =>
+    known
+      ? {
+          isError: false,
+          data: { records: [{ ...input, state: 'dispatched' }] },
+        }
+      : { isError: true, data: undefined },
+  );
   render(<TaskRoomComposer {...props} />);
   expect(
     await screen.findByRole('region', { name: 'Saved Task draft' }),
@@ -1860,3 +1907,31 @@ test('a request Station does not know is asked about, and still resolves by itse
   // Station only looks; it never sends anything by itself after a reload.
   expect(mocks.agent).toHaveBeenCalledOnce();
 }, 10_000);
+
+test('a request is still sent when its page is left while the brief is read', async () => {
+  let read!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    read = resolve;
+  });
+  const answer = mocks.refetch.getMockImplementation()!;
+  mocks.refetch.mockImplementationOnce(async () => {
+    await gate;
+    return answer();
+  });
+  const view = render(<TaskRoomComposer {...props} />);
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  expect(mocks.leavesFreely()).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
+  expect(mocks.agent).not.toHaveBeenCalled();
+  expect(mocks.leavesFreely()).toBe(true);
+  view.unmount();
+  await act(async () => read());
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  expect(mocks.agent.mock.calls[0][0]).toMatchObject({
+    prompt: 'Check the crane times',
+  });
+  await waitFor(() => expect(mocks.leavesFreely()).toBe(false));
+});
