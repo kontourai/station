@@ -900,11 +900,8 @@ describe('Project Room explicit agent participation', () => {
     await f.module.reconcile(f.authority, handle.requestId);
     const { scope } = f.authority;
     const [answer] = f.room.store.history(scope).messages;
-    const asker = {
-      id: 'station:peer',
-      displayName: 'Theo’s Station',
-      stationId: 's',
-    };
+    // By ID alone: a name in a record would outlive the one people chose.
+    const asker = { id: 'station:peer', stationId: 's' };
     expect(
       f.room.store
         .answerFacts(scope, [answer!.messageId])
