@@ -112,7 +112,8 @@ terminal cleanup without asking the operator to delete the Project again.
 ## What a deleted Project leaves
 
 Much of a Project is stored outside its folder: channels, members, schedule
-history and notifications.
+history, notifications, terminal history, Browser profiles, and a dozen stores
+with its settings, names or texts.
 [ProjectDeletionCleanup](../../../src-server/services/projects/project-deletion-cleanup.ts)
 removes it, and
 [composeProjectDeletion](../../../src-server/runtime/routes/project-deletion-runtime.ts)
@@ -133,7 +134,9 @@ lists the steps.
   [erase-rows](../../../src-server/utils/erase-rows.ts). Rebuilding a file
   blocks its caller, so that part waits for the next start.
 
-A new store that keeps something by Project needs a step here.
+A new store that keeps something by Project needs a step here. For a file in
+the Station home that is usually one method on the store and one line in
+[projectStoreSteps](../../../src-server/services/projects/project-deletion-stores.ts).
 [The leftovers test](../../../src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts)
 deletes a filled Project and searches the whole Station home for it. It names
 what stays on purpose and which stores are still open.

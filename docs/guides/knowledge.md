@@ -1100,8 +1100,10 @@ or an index folder outside the Station home.
 A Station that received a copy of the channels from another Station can hold
 their text in unused space of its file until it starts again. Some other places
 keep traces of a deleted Project. Station's log files contain its
-name until they are removed by age. Backups and exports made earlier still hold
-everything. Alerts already sent to a phone can't be called back.
+name until they are removed by age. Its Tasks stay linked to their pull
+requests. An agent that was suspended or lost its maintainer stays on hold.
+Backups and exports made earlier still hold everything. Alerts already sent to
+a phone can't be called back.
 
 ### Import documents from your computer
 
