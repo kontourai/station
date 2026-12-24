@@ -481,4 +481,32 @@ test.describe('core journey accessibility gate', () => {
         .toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  test('the message box placeholder meets normal-text contrast in light and dark themes', async ({
+    page,
+  }) => {
+    // A placeholder is content, not inactive chrome, so WCAG 1.4.3 applies.
+    await mockCoreApp(page);
+    await page.goto('/');
+    // Each iteration measures the theme it names, not a color on its way there.
+    await page.addStyleTag({
+      content: '*, *::before, *::after { transition: none !important; }',
+    });
+    const field = page
+      .getByRole('form', { name: 'Start work' })
+      .getByRole('textbox', { name: 'What would you like done?' });
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue('');
+    await expect(field).toHaveAttribute('placeholder', /\S/);
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => {
+        document.documentElement.setAttribute('data-theme', value);
+      }, theme);
+      await expect
+        .poll(() => contrastRatio(field, { pseudo: '::placeholder' }), {
+          message: `placeholder contrast in the ${theme} theme`,
+        })
+        .toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

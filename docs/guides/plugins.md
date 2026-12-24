@@ -1215,6 +1215,16 @@ export default Main;
   host's React context
 - `@tanstack/react-query` hooks share the host's QueryClient
 
+### Styles
+
+CSS that `index.tsx` imports is built into `dist/bundle.css`. Station provides
+the shared `--k-*` tokens and the light and dark skin on every page. It does not
+load the product themes of `@kontourai/ui`. A plugin that sets a class such as
+`theme-survey` imports those styles itself, from `@kontourai/ui/themes.css` or
+from a package that contains them. The
+[Survey example](../../examples/survey-review-workbench/src/index.tsx) gets its
+theme from `@kontourai/survey/review-workbench.css`.
+
 ### Optional desktop reminders
 
 A local desktop app can offer an explicit switch for the
