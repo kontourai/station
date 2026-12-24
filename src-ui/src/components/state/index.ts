@@ -37,13 +37,15 @@ export {
   type SkeletonListProps,
   type SkeletonProps,
 } from '../Skeleton';
-// Here, so that it loads with the shell: the start box says with it that the
-// Station is offline, when nothing more can be downloaded.
-export { AttachedNotice, type AttachedNoticeMessage } from './AttachedNotice';
+export {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+  HeldReadNote,
+} from './AttachedNotice';
 export { Empty, type EmptyProps } from './Empty';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { FilteredEmpty } from './FilteredEmpty';
-export { HeldReadNote, ReadFailure } from './ReadFailure';
+export { ReadFailure } from './ReadFailure';
 export {
   readFailureRetryable,
   useRetainedReadFailure,
