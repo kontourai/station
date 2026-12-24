@@ -282,14 +282,16 @@ export function useChatDockViewModel({
         : orchestrationSessionsStatus === 'error'
           ? 'error'
           : 'absent';
-  // Read as the tools beside the chat read it (`usePanelFolder`), so that they
-  // and the chat never name two folders, also just after it changed engine.
-  const workplaceId = activeSession?.conversationId ?? sessionThreadId;
+  // A Session that has just taken over may not name its folder yet: the chat
+  // then still works where it worked, as the tools beside it say
+  // (`usePanelFolder`), so the two never name different folders.
   const sessionCwd =
     (
-      (workplaceId &&
-        conversationWorkplace(orchestrationSessions, workplaceId)?.folder) ||
-      activeOrchestrationSession?.cwd
+      activeOrchestrationSession?.cwd ||
+      conversationWorkplace(
+        orchestrationSessions,
+        activeSession?.conversationId ?? sessionThreadId ?? '',
+      )?.folder
     )?.trim() ?? '';
   /**
    * What the dock's directory label shows, in order:

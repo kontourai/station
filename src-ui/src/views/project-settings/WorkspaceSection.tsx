@@ -33,6 +33,8 @@ export default function WorkspaceSection({
   const sameFolder =
     (savedFolder ?? '') === (form.workingDirectory ?? '').trim();
   const status = sameFolder ? git.data : undefined;
+  // A folder that is away says nothing about whether it is a repository.
+  const notARepository = status?.isRepo === false && !status.folderMissing;
   const remote = repository?.available
     ? [
         repository.host,
@@ -51,7 +53,7 @@ export default function WorkspaceSection({
       ]
         .filter(Boolean)
         .join(' · ')
-    : status?.isRepo === false
+    : notARepository
       ? 'This folder has no Git repository'
       : undefined;
   const options = [
@@ -71,7 +73,7 @@ export default function WorkspaceSection({
     [
       'worktree',
       workspaceModeCopy.worktree.label,
-      status?.isRepo === false
+      notARepository
         ? 'Worktrees need a Git repository'
         : 'Each chat works on its own branch in its own copy.',
     ],
@@ -126,7 +128,7 @@ export default function WorkspaceSection({
                 type="radio"
                 name="project-workspace-mode"
                 checked={form.defaultWorkspaceIsolation === mode}
-                disabled={mode === 'worktree' && status?.isRepo === false}
+                disabled={mode === 'worktree' && notARepository}
                 onChange={() => setField('defaultWorkspaceIsolation', mode)}
               />
               <span>

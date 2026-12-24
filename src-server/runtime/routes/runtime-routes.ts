@@ -14416,6 +14416,7 @@ export function configureRuntimeRoutes(
             ? resolve(expandTilde(project.workingDirectory))
             : project.workingDirectory,
           workspaceIsolation: session?.workspaceIsolation,
+          sessionWorkingDirectory: session?.cwd,
           requestedWorkingDirectory: routeContext.req.query('workingDirectory'),
           requireBranchState: request.requireBranchState,
           ...(request.repository?.owner && request.repository.name

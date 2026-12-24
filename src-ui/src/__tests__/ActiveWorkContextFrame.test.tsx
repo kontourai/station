@@ -230,6 +230,22 @@ describe('ActiveWorkContextFrame', () => {
     expect(row.title).toBe('This chat’s files cannot open here');
   });
 
+  test('says that the folder is gone, and not that it is clean or no repository', () => {
+    render(
+      <ActiveWorkContextFrame
+        panel="files"
+        isMobile={false}
+        session={session}
+        gitStatus={{ isRepo: false, folderMissing: true }}
+        link={link}
+        onClose={vi.fn()}
+        onOpenProjectContext={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('This chat’s folder is gone')).toBeTruthy();
+    expect(screen.queryByText(/clean|no Git repository/)).toBeNull();
+  });
+
   test('uses the canonical empty state for a clean working tree', () => {
     const cleanStatus = { ...gitStatus, changes: [] };
     const { container } = render(

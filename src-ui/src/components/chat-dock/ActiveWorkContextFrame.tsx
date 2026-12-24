@@ -195,6 +195,14 @@ function FilesPanel({
 }) {
   // A folder with no Git repository is a fact about the project, not a failure
   // to read: one line, and nothing to retry.
+  if (gitStatus?.isRepo === false && gitStatus.folderMissing)
+    return (
+      <Empty
+        variant="compact"
+        label="This chat’s folder is gone"
+        description="It was removed, so there are no changes to show."
+      />
+    );
   if (gitStatus && !gitStatus.isRepo) {
     return (
       <Empty variant="compact" label="This project has no Git repository" />

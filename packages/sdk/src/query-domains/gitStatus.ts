@@ -6,7 +6,11 @@ import {
 } from '../query-core';
 
 export type GitStatusResult =
-  | { isRepo: false }
+  | {
+      isRepo: false;
+      /** Nothing is there: the folder was removed, or its disk is away. */
+      folderMissing?: true;
+    }
   | {
       isRepo: true;
       branch: string;
@@ -80,10 +84,12 @@ export function useGitStatusQuery(
       const response = await getJson(
         `${apiBase}/api/coding/git/status?${gitReadQuery(location)}`,
       );
-      if (!response.ok) return null;
-      const result = (await readJsonBody(response)) as
-        | { success?: boolean; data?: GitStatusResult }
+      const result = (await readJsonBody(response).catch(() => undefined)) as
+        | { success?: boolean; data?: GitStatusResult; code?: string }
         | undefined;
+      if (result?.code === 'folder-missing')
+        return { isRepo: false, folderMissing: true };
+      if (!response.ok) return null;
       return result?.success === true ? (result.data ?? null) : null;
     },
     {

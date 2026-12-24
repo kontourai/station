@@ -187,6 +187,27 @@ afterEach(async () => {
   }
 });
 
+test.each([
+  [
+    'a removed folder is told apart',
+    409,
+    'folder-missing',
+    {
+      isRepo: false,
+      folderMissing: true,
+    },
+  ],
+  ['any other refusal stays unknown', 403, 'outside-project', null],
+] as const)('git status: %s', async (_name, status, code, expected) => {
+  stubFetch(() => json(status, { success: false, error: 'no', code }));
+  const { result } = renderHook(
+    () => useGitStatusQuery({ projectSlug: 'acme', workingDir: '/gone' }),
+    { wrapper: wrapperFor(client()) },
+  );
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data).toEqual(expected);
+});
+
 describe('a folder that changed while its view was closed', () => {
   const location = { projectSlug: 'acme', workingDir: API_REPO.root };
   test.each<[string, () => unknown]>([
