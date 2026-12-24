@@ -214,6 +214,15 @@ interface AccessDraft {
   scope?: string;
 }
 
+/** What went wrong with one device, said in its own row. */
+function DeviceProblem({ children }: { children: string }) {
+  return (
+    <p role="alert" className="station-devices__error">
+      {children}
+    </p>
+  );
+}
+
 function AccessEditor({
   device,
   thisDevice,
@@ -321,11 +330,7 @@ function AccessEditor({
             : `Saving keeps ${permissions}.`}
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="station-devices__error">
-          {error}
-        </p>
-      ) : null}
+      {error ? <DeviceProblem>{error}</DeviceProblem> : null}
       <div className="station-access-editor__actions">
         <Button
           variant="danger"
@@ -615,11 +620,7 @@ function DeviceEntry({
         }
         onCancel={onToggleEdit}
       />
-      {editorProblem ? (
-        <p role="alert" className="station-devices__error">
-          {editorProblem}
-        </p>
-      ) : null}
+      {editorProblem ? <DeviceProblem>{editorProblem}</DeviceProblem> : null}
     </div>
   ) : (
     <AccessEditor
@@ -647,9 +648,7 @@ function DeviceEntry({
     </span>
   );
   const problemNote = rowProblem ? (
-    <p role="alert" className="station-devices__error">
-      {rowProblem}
-    </p>
+    <DeviceProblem>{rowProblem}</DeviceProblem>
   ) : null;
   if (mobile)
     return (

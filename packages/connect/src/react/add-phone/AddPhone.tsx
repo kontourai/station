@@ -4,6 +4,7 @@ import {
   primaryBtnStyle,
   secondaryBtnStyle,
 } from '../connection-manager-modal/styles';
+import { FieldError } from '../RequestedAccess';
 import { SegmentedCodeField } from '../SegmentedCodeField';
 import { DeviceAccessChoice } from './DeviceAccessChoice';
 import '../AddPhone.css';
@@ -171,15 +172,18 @@ export function AddPhoneConfirm({
             }}
           />
           {/* One line for both, so the message moves nothing. */}
-          <p id={`${id}-help`} className="add-phone__help">
-            {error ? (
-              <span role="alert" className="add-phone__error">
-                {error}
-              </span>
-            ) : (
-              'Six digits, on the phone’s own screen.'
-            )}
-          </p>
+          {error ? (
+            <FieldError
+              id={`${id}-help`}
+              className="add-phone__help add-phone__error"
+            >
+              {error}
+            </FieldError>
+          ) : (
+            <p id={`${id}-help`} className="add-phone__help">
+              Six digits, on the phone’s own screen.
+            </p>
+          )}
           {powers}
         </>
       )}
@@ -271,9 +275,9 @@ export function AddPhoneConnected({
             onChange={(event) => setDraft(event.target.value)}
           />
           {nameError && (
-            <p id={`${id}-error`} role="alert" className="add-phone__error">
+            <FieldError id={`${id}-error`} className="add-phone__error">
               {nameError}
-            </p>
+            </FieldError>
           )}
         </div>
       ) : (

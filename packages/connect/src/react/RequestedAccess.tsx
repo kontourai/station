@@ -12,7 +12,7 @@ import {
   normalizeMatchNumberEntry,
   pairingApprovalCopy,
 } from '@kontourai/station-contracts/pairing-copy';
-import { type Ref, useId, useState } from 'react';
+import { type ReactNode, type Ref, useId, useState } from 'react';
 import { describeRequestedPowers } from '../core/deviceAccessLevels';
 import { FULL_DEVICE_ACCESS_SCOPE } from '../core/deviceActivity';
 import { SegmentedCodeField } from './SegmentedCodeField';
@@ -38,6 +38,23 @@ export function defaultKeptScope(
 ): Set<PairingScope> {
   return new Set(
     requestedScopeTokens(unchosenApprovalScope({ scope, source })),
+  );
+}
+
+/** What is wrong with a field, said at the field that names it. */
+export function FieldError({
+  id,
+  className = 'pairing-error',
+  children,
+}: {
+  id: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <p id={id} role="alert" className={className}>
+      {children}
+    </p>
   );
 }
 
@@ -345,11 +362,7 @@ export function MatchNumberField({
       <p id={helpId} className="match-number__note">
         {pairingApprovalCopy.numberHelp(deviceName)}
       </p>
-      {error && (
-        <p id={errorId} role="alert" className="pairing-error">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </div>
   );
 }

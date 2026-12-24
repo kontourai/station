@@ -42,6 +42,8 @@ import {
 } from '@kontourai/station-contracts/station-routes';
 import {
   type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useId,
@@ -135,6 +137,7 @@ import {
   awaitsAccessChoice,
   defaultKeptScope,
   elevatedLabels,
+  FieldError,
   FULL_DEVICE_ACCESS_SCOPE,
   keptScopeForApproval,
   MatchNumber,
@@ -1978,6 +1981,28 @@ export function JoinDevicePairingPanel({
   );
 }
 
+/** What came of a request, with the way on where there is one. */
+function DecisionMessage({
+  decision,
+  className,
+  messageRef,
+  children,
+}: {
+  decision: { title?: string; message: string };
+  className: string;
+  messageRef?: Ref<HTMLDivElement>;
+  children?: ReactNode;
+}) {
+  const Title = children ? 'h3' : 'strong';
+  return (
+    <div className={className} role="alert" ref={messageRef}>
+      {decision.title && <Title>{decision.title}</Title>}
+      <p>{decision.message}</p>
+      {children}
+    </div>
+  );
+}
+
 /**
  * What to do when this session may not approve: keep the elevated grants out
  * (when it tried to keep one), or run the exact approval on the host, with
@@ -3330,13 +3355,9 @@ export function HostDevicePairingPanel({
           />
         </label>
         {endpointError ? (
-          <small
-            id={endpointErrorId}
-            role="alert"
-            style={{ color: 'var(--status-error, #e66)' }}
-          >
+          <FieldError id={endpointErrorId} className="pairing-field-error">
             {endpointError}
-          </small>
+          </FieldError>
         ) : endpointIsLoopback ? (
           <small role="note" style={{ color: 'var(--status-error, #e66)' }}>
             Localhost points to the phone. Use another address.
@@ -3406,10 +3427,11 @@ export function HostDevicePairingPanel({
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       {decisionMessage && focusRequestId && (
-        <div className="pairing-error" role="alert" ref={decisionMessageRef}>
-          {decisionMessage.title && <strong>{decisionMessage.title}</strong>}
-          <p>{decisionMessage.message}</p>
-        </div>
+        <DecisionMessage
+          decision={decisionMessage}
+          className="pairing-error"
+          messageRef={decisionMessageRef}
+        />
       )}
       {focusRequestId && !error && visibleRequests.length === 0 && (
         <p role="status">
@@ -4049,9 +4071,7 @@ export function HostDevicePairingPanel({
           }
         />
       ) : decisionMessage ? (
-        <div className="add-phone" role="alert">
-          {decisionMessage.title && <h3>{decisionMessage.title}</h3>}
-          <p>{decisionMessage.message}</p>
+        <DecisionMessage decision={decisionMessage} className="add-phone">
           <button
             type="button"
             style={primaryBtnStyle}
@@ -4069,7 +4089,7 @@ export function HostDevicePairingPanel({
           >
             New code
           </button>
-        </div>
+        </DecisionMessage>
       ) : offer || !showOtherOptions ? (
         <div className="pairing-quick">
           {/* A choice only when there is one to make; a single route is

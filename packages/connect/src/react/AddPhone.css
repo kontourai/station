@@ -86,7 +86,7 @@
   margin-top: calc(var(--k-space-2, 8px) * -1);
   color: var(--k-text-muted, #999);
 }
-.add-phone .add-phone__error {
+.add-phone p.add-phone__error {
   color: var(--status-error, #e66);
 }
 .add-phone__opens {
