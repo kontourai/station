@@ -3680,6 +3680,9 @@ set, it is the **only** case where the UI server injects an absolute
 `window.__API_BASE__` value into `index.html`, and that override always wins
 over the same-origin default. Leave it unset for the common case above.
 
+If another program has the voice port, `station start` still starts Station,
+names the port, and voice turns on by itself once the port is free.
+
 **Voice** connects directly to its own dedicated WS port
 (`GET /api/system/voice-port` returns the real, backend-authoritative port —
 the UI client queries it rather than assuming a fixed offset from its own
