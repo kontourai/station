@@ -1,0 +1,13 @@
+{
+  "revision": "16dd1a820948bfc1b08592a043e0a37c036ef5d9",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the 2026-12-23 amendment against hiddenTabStreams.ts, hiddenTabKeeper.ts and the listener: the policy and keeper split, and that a tab opened in the background reads missed changes again on its first connection.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/lib/hiddenTabStreams.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Checked the withdrawal tracking paragraph against pluginTurnOff.ts: it re-reads the list whenever the general stream reopens and compares admission, version, build and granted permissions.","inputs":["docs/architecture/modules/plugins.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The plugins module changed one sentence about re-reading the plugin list; every anchor the map links to is unchanged.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/plugins.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The ADR 0018 constraint it cites, resume through Last-Event-ID over SSE, is unchanged by the hidden-tab amendment.","inputs":["docs/architecture/abstraction-review.md","docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md"]}
+  ]
+}
