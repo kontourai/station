@@ -1,0 +1,11 @@
+{
+  "revision": "be8a395a2519289c999fb4190ba88dd14d2cfe86",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Changed: NewChatModalSelectDispatch.test.tsx's Station connections mock gains savedStationCount: 1, the field the Fleet change added; test-only. Method: a text search of this page for savedStationCount, second Station, the test name and private memory; the private memory rows describe routes this change does not touch, so no claim is affected.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Changed: runtime-routes-device-session-chat-principal.test.ts reads knowledgeProvider from its setup again; test-only. Method: a text search of this page for the test, private memory and knowledgeProvider found nothing, so no claim is affected.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]},
+
+    {"path":"examples/product-workshop/README.md","note":"Changed: NewChatModalSelectDispatch.test.tsx's Station connections mock gains savedStationCount: 1; test-only. Method: a text search of this page for savedStationCount, second Station and the test name found nothing, so no claim is affected.","inputs":["examples/product-workshop/README.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]}
+  ]
+}
