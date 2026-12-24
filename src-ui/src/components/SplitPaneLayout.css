@@ -1,4 +1,7 @@
 .split-pane {
+  /* Where the list's parts start, and the margin a row's fill keeps. */
+  --split-pane-edge: 0.75rem;
+  --split-pane-row-margin: 0.35rem;
   container-type: inline-size;
   min-width: 0;
   display: flex;
@@ -147,7 +150,7 @@
 }
 
 .split-pane__header {
-  padding: 0.8rem 0.75rem 0.6rem;
+  padding: 0.8rem var(--split-pane-edge) 0.6rem;
   border-bottom: 1px solid var(--border-primary);
 }
 
@@ -343,7 +346,7 @@
      the 44px touch-target minimum; consumers must not add page-local sizing. */
   min-height: 38px;
   padding: 0.3rem 0.55rem 0.3rem 0.75rem;
-  margin: 0 0.35rem 1px;
+  margin: 0 var(--split-pane-row-margin) 1px;
   cursor: pointer;
   border-radius: 6px;
   transition:
@@ -784,8 +787,13 @@
 /* Phone presentation (type and touch sizes), at the mobile breakpoint whether
    the panes are stacked or side by side. */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .split-pane {
+    --split-pane-edge: var(--space-8);
+    --split-pane-row-margin: 0.5rem;
+  }
+
   .split-pane__header {
-    padding: var(--space-10) var(--space-8) var(--space-6);
+    padding: var(--space-10) var(--split-pane-edge) var(--space-6);
   }
 
   .split-pane__heading {
@@ -808,8 +816,8 @@
   .split-pane__item {
     /* Shared mobile/coarse-pointer touch-target contract. */
     min-height: 44px;
-    margin-inline: 0.5rem;
-    width: calc(100% - 1rem);
+    margin-inline: var(--split-pane-row-margin);
+    width: calc(100% - 2 * var(--split-pane-row-margin));
   }
 
   .split-pane__add-btn {

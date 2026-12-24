@@ -1,25 +1,16 @@
 /* One edge for the search field, the notice, headings, rows and actions. A row
    keeps its own margin, which its hover and selected fill need. */
-.review-layout {
-  --review-edge: 0.75rem;
-  --review-row-margin: 0.35rem;
-}
-
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .review-layout {
-    --review-edge: var(--k-space-4);
-    --review-row-margin: 0.5rem;
-  }
-}
-
 .review-layout .split-pane__section-header,
 .review-layout .split-pane__add,
 .review-layout .split-pane__list .empty--compact {
-  padding-inline: var(--review-edge);
+  padding-inline: var(--split-pane-edge);
 }
 
 .review-layout .split-pane__item {
-  padding-inline-start: calc(var(--review-edge) - var(--review-row-margin));
+  padding-inline-start: calc(
+    var(--split-pane-edge) -
+    var(--split-pane-row-margin)
+  );
 }
 
 /* Deciding and starting a review are separate actions. */
@@ -207,10 +198,11 @@
 /* First row of the list: the linked review that is no longer in it. News, not
    a warning: somebody else decided it. */
 .review-queue__gone {
+  --icon-button-size: max(30px, var(--touch-target-min, 0px));
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
-  margin: var(--k-space-2) var(--review-edge);
+  margin: var(--k-space-2) var(--split-pane-edge);
   padding-inline-start: var(--k-space-3);
   border-radius: var(--k-radius-sm);
   background: var(--st-info-soft);
@@ -227,12 +219,6 @@
   flex: 1;
   min-width: 0;
   padding-block: var(--k-space-2);
-}
-
-@media (pointer: coarse) {
-  .review-queue__gone {
-    --icon-button-size: 44px;
-  }
 }
 
 .review-run-modal {
