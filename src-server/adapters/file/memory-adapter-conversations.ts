@@ -7,7 +7,10 @@ import type {
   ConversationQueryOptions,
 } from '../../domain/conversation-memory-storage.js';
 import { tornRecordQuarantinePath } from './memory-adapter-messages.js';
-import { MemoryAdapterPaths } from './memory-adapter-paths.js';
+import {
+  MemoryAdapterPaths,
+  SET_ASIDE_AGENT_CHATS_DIR,
+} from './memory-adapter-paths.js';
 
 export function applyConversationQueryOptions(
   conversations: Conversation[],
@@ -81,8 +84,9 @@ export interface MemoryConversationStore {
     conversationId: string,
     canDelete: (current: Conversation) => boolean,
   ): Promise<boolean>;
+  /** Everywhere: with its Agent, if it has one, and among chats put aside. */
   deleteConversationAssets(
-    resourceId: string,
+    resourceId: string | undefined,
     conversationId: string,
   ): Promise<void>;
 }
@@ -384,11 +388,26 @@ export function createMemoryConversationStore(options: {
     conversationResourceCache.delete(conversationId);
   }
 
+  /** The chat's files among those put aside, wherever they came from. */
+  async function setAsideAssetPaths(conversationId: string): Promise<string[]> {
+    const aside = join(paths.getAgentsDir(), SET_ASIDE_AGENT_CHATS_DIR);
+    if (!existsSync(aside)) return [];
+    return (await readdir(aside)).flatMap((name) =>
+      conversationAssetPaths(
+        join(SET_ASIDE_AGENT_CHATS_DIR, name),
+        conversationId,
+      ),
+    );
+  }
+
   async function deleteConversationAssets(
-    resourceId: string,
+    resourceId: string | undefined,
     conversationId: string,
   ): Promise<void> {
-    for (const path of conversationAssetPaths(resourceId, conversationId)) {
+    for (const path of [
+      ...(resourceId ? conversationAssetPaths(resourceId, conversationId) : []),
+      ...(await setAsideAssetPaths(conversationId)),
+    ]) {
       if (existsSync(path)) await unlink(path);
     }
     forgetConversation(conversationId);
@@ -401,9 +420,10 @@ export function createMemoryConversationStore(options: {
     return queueConversationMutation(conversationId, async () => {
       const current = await loadConversationFromDisk(conversationId, true);
       if (!current) return false;
+      const aside = await setAsideAssetPaths(conversationId);
       const assets = conversationAssetPaths(current.resourceId, conversationId);
       if (!existsSync(assets[0])) return false;
-      const present = assets.filter(existsSync);
+      const present = [...assets, ...aside].filter(existsSync);
       if (!canDelete(current)) return false;
 
       // Submit the admitted file deletion without yielding between its paths.

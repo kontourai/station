@@ -1,7 +1,8 @@
-import type {
-  Skill,
-  SkillWriteRefusal,
-  SkillWriteRefusalReason,
+import {
+  SKILL_CHANGED_CODE,
+  type Skill,
+  type SkillWriteRefusal,
+  type SkillWriteRefusalReason,
 } from '@kontourai/station-contracts/catalog';
 import {
   resolveSkillCommandName,
@@ -36,12 +37,14 @@ import {
 import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
+import { ChangedElsewhereLine } from '../components/ChangedElsewhere';
 import { DetailHeader } from '../components/DetailHeader';
 import { FilterChips } from '../components/FilterChips';
 import { InlineLink } from '../components/InlineLink';
 import { EngineGlyph } from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { ImportSkillsModal } from '../components/modals/ImportSkillsModal';
+import { ReplaceNewerDialog } from '../components/modals/ReplaceNewerDialog';
 import { SkillRunModal } from '../components/modals/SkillRunModal';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
@@ -79,10 +82,14 @@ import {
   formatSkillDetailStats,
   formCommandWord,
   formVariables,
+  rebaseSkillForm,
+  SKILL_FIELD_LABEL,
   SKILLS_SUBTITLE,
   type SkillForm,
+  type SkillFormField,
   skillAddedAt,
   skillDetailToForm,
+  skillFieldText,
   skillSourceLabel,
 } from './skills/skill-view-utils';
 import './editor-layout.css';
@@ -211,6 +218,15 @@ export function SkillsView({
   const [form, setForm] = useState<SkillForm>(EMPTY_SKILL_FORM);
   const formRef = useRef(form);
   formRef.current = form;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  // The saved version the draft started from, and the draft last sent.
+  const baseRef = useRef<{ name: string; form: SkillForm } | null>(null);
+  const submittedRef = useRef<SkillForm | undefined>(undefined);
+  const [changedElsewhere, setChangedElsewhere] = useState<{
+    fields: readonly SkillFormField[];
+    comparing: boolean;
+  } | null>(null);
   const selectionRef = useRef(rawSelectedId);
   selectionRef.current = rawSelectedId;
   const { navigate, pathname } = useNavigation();
@@ -447,10 +463,54 @@ export function SkillsView({
 
   useEffect(() => {
     if (isCreating) {
+      baseRef.current = null;
       setForm(newSkillForm);
       setDirty(false);
+      setChangedElsewhere(null);
       return;
     }
+    // A newer version of the skill being edited: another tab, person or agent
+    // saved it, or a run was counted. The draft stays.
+    const base = baseRef.current;
+    if (
+      selectedSkillDetail &&
+      dirtyRef.current &&
+      base !== null &&
+      base.name === selectedSkillName
+    ) {
+      const saved = skillDetailToForm(selectedSkillDetail);
+      const next = rebaseSkillForm({
+        base: base.form,
+        draft: formRef.current,
+        saved,
+        submitted: submittedRef.current,
+      });
+      baseRef.current = { name: base.name, form: saved };
+      setForm(next.form);
+      setDirty(next.dirty);
+      setChangedElsewhere((current) => {
+        // An earlier conflict stands until it is answered or disappears.
+        const fields = [
+          ...new Set([...(current?.fields ?? []), ...next.conflicts]),
+        ].filter(
+          (field) =>
+            JSON.stringify(next.form[field]) !== JSON.stringify(saved[field]),
+        );
+        return fields.length
+          ? { fields, comparing: current?.comparing ?? false }
+          : null;
+      });
+      return;
+    }
+    baseRef.current =
+      selectedSkillDetail && selectedSkillName
+        ? {
+            name: selectedSkillName,
+            form: skillDetailToForm(selectedSkillDetail),
+          }
+        : null;
+    submittedRef.current = undefined;
+    setChangedElsewhere(null);
     // No detail for the selected skill yet (in flight or failed): the
     // previously edited skill's form is NOT this skill's form, so it is
     // cleared rather than left standing under the new selection. When the
@@ -461,9 +521,14 @@ export function SkillsView({
         : EMPTY_SKILL_FORM,
     );
     setDirty(false);
-  }, [selectedSkillDetail, isCreating, newSkillForm]);
+  }, [selectedSkillDetail, selectedSkillName, isCreating, newSkillForm]);
 
-  async function handleSaveLocalSkill() {
+  async function handleSaveLocalSkill(replaceNewer = false) {
+    // Saving now would replace a version this person has not seen.
+    if (changedElsewhere && !replaceNewer) {
+      setChangedElsewhere({ ...changedElsewhere, comparing: true });
+      return;
+    }
     if (!form.name.trim() || !form.body.trim()) {
       showToast('Name and body are required');
       return;
@@ -489,7 +554,11 @@ export function SkillsView({
       if (isCreating) {
         await createLocalMutation.mutateAsync(payload);
       } else {
-        await updateLocalMutation.mutateAsync(payload);
+        submittedRef.current = submittedForm;
+        await updateLocalMutation.mutateAsync({
+          ...payload,
+          expectedRevision: selectedSkillDetail?.revision,
+        });
       }
       showToast('Skill saved');
       if (
@@ -500,6 +569,18 @@ export function SkillsView({
       if (isCreating) setPendingCreatedSkill(payload.name);
       setDirty(false);
     } catch (error) {
+      submittedRef.current = undefined;
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        error.code === SKILL_CHANGED_CODE
+      ) {
+        // The version this form was not told about. Reading it brings the
+        // draft up to date and names what differs.
+        await refetchSkillDetail();
+        showToast('This skill was changed elsewhere. Your text is kept.');
+        return;
+      }
       const refusal = skillMutationRefusal(error);
       if (
         refusal &&
@@ -795,7 +876,21 @@ export function SkillsView({
                     ? 'New skill'
                     : form.name || selected?.name || 'Edit skill'
                 }
-                subtitle={statsSummary}
+                subtitle={
+                  changedElsewhere ? (
+                    <ChangedElsewhereLine
+                      thing="This skill"
+                      onCompare={() =>
+                        setChangedElsewhere({
+                          ...changedElsewhere,
+                          comparing: true,
+                        })
+                      }
+                    />
+                  ) : (
+                    statsSummary
+                  )
+                }
                 mobileFooter={
                   mobile && !showEditor ? (
                     <>
@@ -818,7 +913,7 @@ export function SkillsView({
                       <Button
                         size="sm"
                         variant="primary"
-                        onClick={handleSaveLocalSkill}
+                        onClick={() => void handleSaveLocalSkill()}
                         disabled={savePending || detailBusy}
                         pending={savePending}
                         pendingLabel="Saving…"
@@ -1166,6 +1261,33 @@ export function SkillsView({
           />
         )}
       <DiscardModal />
+      {changedElsewhere?.comparing && selectedSkillDetail && (
+        <ReplaceNewerDialog
+          isOpen
+          what="skill"
+          newer={changedElsewhere.fields.map((field) => ({
+            label: SKILL_FIELD_LABEL[field],
+            yours: skillFieldText(form[field]),
+            text: skillFieldText(skillDetailToForm(selectedSkillDetail)[field]),
+          }))}
+          onReplace={() => {
+            setChangedElsewhere(null);
+            void handleSaveLocalSkill(true);
+          }}
+          onUseNewer={() => {
+            const saved = skillDetailToForm(selectedSkillDetail);
+            const next = { ...form };
+            for (const field of changedElsewhere.fields)
+              Object.assign(next, { [field]: saved[field] });
+            setForm(next);
+            setDirty(JSON.stringify(next) !== JSON.stringify(saved));
+            setChangedElsewhere(null);
+          }}
+          onGoBack={() =>
+            setChangedElsewhere({ ...changedElsewhere, comparing: false })
+          }
+        />
+      )}
     </div>
   );
 }

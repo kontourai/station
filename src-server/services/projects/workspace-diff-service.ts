@@ -9,6 +9,7 @@ import {
   realpathSync,
   type Stats,
 } from 'node:fs';
+import { devNull } from 'node:os';
 import { join, sep } from 'node:path';
 import { execGit } from '../../utils/git-exec.js';
 import type { ReadRepository } from './git-read-repository.js';
@@ -179,13 +180,22 @@ function additionPatch(
   return `${header}--- /dev/null\n+++ ${newPath}\n@@ -0,0 +1,${lines.length} @@\n${lines.map((line) => `+${line}\n`).join('')}${hasNewline ? '' : '\\ No newline at end of file\n'}`;
 }
 
-/** Index-relative tracked edits plus non-ignored untracked additions. Staged-only
- * edits stay excluded. Every Git call uses the caller's judged read snapshot;
- * no add, hash-object, index write or member object write is needed. */
+export interface WorkspaceDiff {
+  diff: string;
+  /** New files the patch leaves out, when the caller asked to have them named. */
+  undrawn: string[];
+}
+
+/** Tracked edits against the last commit plus non-ignored untracked additions.
+ * Every Git call uses the caller's judged read snapshot; no add, hash-object,
+ * index write or member object write is needed. A new file that cannot be
+ * drawn (a credential, a link, one that is too large) refuses the whole read,
+ * unless the caller sets `nameUndrawn` and so has somewhere to say it. */
 export async function readWorkspaceDiff(
   { top, repoArgs }: ReadRepository,
   fs: WorkspaceFilePreviewFsPort = filesystem,
-): Promise<string> {
+  { nameUndrawn = false }: { nameUndrawn?: boolean } = {},
+): Promise<WorkspaceDiff> {
   const deadline = Date.now() + DEADLINE_MS;
   const git = async (args: string[], maxBuffer: number) => {
     const remaining = deadline - Date.now();
@@ -208,6 +218,10 @@ export async function readWorkspaceDiff(
       throw error;
     }
   };
+  const list = () =>
+    git(['ls-files', '--others', '--exclude-standard', '-z'], MAX_LIST_BYTES);
+  /** Untracked repositories git itself recognizes: it lists them as folders. */
+  let nested: Set<string> | undefined;
   // Git's untracked listing omits FIFOs and sockets. Inspect non-ignored
   // directories with a bounded iterator before claiming this is a complete read.
   const pending = [top];
@@ -307,38 +321,70 @@ export async function readWorkspaceDiff(
           record.slice(tab + 1) === paths[index]
         )
           continue;
+        nested ??= new Set(
+          (await list()).split('\0').filter((path) => path.endsWith('/')),
+        );
+        // Commit never records one, so the patch is complete without it.
+        if (nested.has(`${paths[index]}/`)) continue;
         refuse('an unverified nested git marker prevents a complete read');
       }
       pending.push(child);
       if (pending.length > 128) refuse('more than 128 pending directories');
     }
   }
-  // Keep plain diff's index-relative behavior, but never emit terminal colors.
-  let patch = await git(['diff', '--no-color'], MAX_PATCH_BYTES);
-  const list = () =>
-    git(['ls-files', '--others', '--exclude-standard', '-z'], MAX_LIST_BYTES);
+  // Against the last commit, staged or not: what Commit would record. Without
+  // a commit yet, everything is new.
+  const base = await git(
+    ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'],
+    MAX_LIST_BYTES,
+  )
+    .then((sha) => sha.trim())
+    .catch(async () =>
+      (
+        await git(['hash-object', '-t', 'tree', devNull], MAX_LIST_BYTES)
+      ).trim(),
+    );
+  let patch = await git(['diff', '--no-color', base], MAX_PATCH_BYTES);
   const listing = await list();
   if (listing && !listing.endsWith('\0'))
     refuse('the untracked listing is incomplete');
-  const paths = listing ? listing.slice(0, -1).split('\0') : [];
-  if (paths.length > MAX_FILES) refuse('more than 128 untracked files');
+  const paths = (listing ? listing.slice(0, -1).split('\0') : []).filter(
+    (path) => !path.endsWith('/'),
+  );
+  const undrawn: string[] = [];
+  if (paths.length > MAX_FILES) {
+    if (!nameUndrawn) refuse('more than 128 untracked files');
+    undrawn.push(...paths.splice(MAX_FILES));
+  }
   // execGit returns UTF-8 text: refuse undecodable names rather than guessing a path.
   if (paths.some((path) => path.includes('\ufffd')))
     refuse('an untracked filename is not supported UTF-8');
   const rechecks: Array<() => void> = [];
   let contentBytes = 0;
+  const draw = (path: string) => {
+    const file = readAddition(top, path, fs);
+    if (contentBytes + file.bytes.length > MAX_CONTENT_BYTES)
+      refuse('untracked contents exceed 2 MiB');
+    const next = patch + additionPatch(path, file.bytes, file.executable);
+    if (Buffer.byteLength(next) > MAX_PATCH_BYTES)
+      refuse('the patch exceeds 4 MiB');
+    contentBytes += file.bytes.length;
+    patch = next;
+    rechecks.push(file.recheck);
+  };
   try {
     for (const path of paths) {
       if (Date.now() >= deadline)
         refuse('the 30 second read deadline was exceeded');
-      const file = readAddition(top, path, fs);
-      contentBytes += file.bytes.length;
-      if (contentBytes > MAX_CONTENT_BYTES)
-        refuse('untracked contents exceed 2 MiB');
-      patch += additionPatch(path, file.bytes, file.executable);
-      if (Buffer.byteLength(patch) > MAX_PATCH_BYTES)
-        refuse('the patch exceeds 4 MiB');
-      rechecks.push(file.recheck);
+      if (!nameUndrawn) {
+        draw(path);
+        continue;
+      }
+      try {
+        draw(path);
+      } catch {
+        undrawn.push(path);
+      }
     }
     if (paths.length && (await list()) !== listing)
       refuse('the non-ignored untracked listing changed during the read');
@@ -351,5 +397,5 @@ export async function readWorkspaceDiff(
       throw error;
     refuse('an untracked entry could not be read safely');
   }
-  return patch;
+  return { diff: patch, undrawn: undrawn.sort() };
 }

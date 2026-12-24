@@ -270,6 +270,19 @@
   min-height: var(--touch-target-min);
   padding: 0;
 }
+/* One size and colour for every icon in the bar: the list's tools are shared
+   buttons, a size smaller and greyer by default. */
+.chat-dock__mobile-header
+  :is(.app-toolbar__icon-btn, .action-overflow__trigger):not(.is-active) {
+  color: var(--k-text);
+  font-size: var(--st-prose);
+}
+/* On the others' centre line: as text it would sit on its font's baseline.
+   Dots drawn at the others' line weight look fainter than lines do. */
+.chat-dock__mobile-header .mobile-inbox__more svg {
+  display: block;
+  stroke-width: 2.6;
+}
 /* The bar's controls and the Chats list's own tools are drawn in document
    order (`dockChromeActions`): no `order` here, so focus follows the eye. */
 .chat-dock__mobile-inbox-tools {
@@ -288,6 +301,12 @@
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
+}
+/* It stands where the bar's title did, in the same type. */
+.mobile-inbox__selection-heading strong {
+  font-size: var(--st-heading);
+  font-weight: 600;
+  line-height: 1.2;
 }
 .chat-dock__mobile-header--child .chat-dock__mobile-leading:empty {
   display: none;

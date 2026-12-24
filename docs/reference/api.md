@@ -8392,6 +8392,10 @@ and a separate `packageDirectory` when there is a known directory. Display the
 directory as labelled path data. Invalid input and missing Skills use HTTP 400
 and 404 respectively. Command word conflicts have their own HTTP 409 response.
 
+A local Skill's read returns a `revision`. Send it back to `PUT /api/skills/:name`
+as `expectedRevision` and a Skill saved since then is kept, with HTTP 409
+`code: "skill-changed"`. Without it, the save replaces what is stored.
+
 `DELETE /api/registry/skills/:id` uses the same ownership refusal code and
 details. The registry endpoint keeps its `message` field and reloads installed
 Skills after a successful removal.
