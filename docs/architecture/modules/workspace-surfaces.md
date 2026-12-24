@@ -1361,6 +1361,9 @@ holds must finish within one input batch; incomplete gestures and unsupported
 kinds are refused before delivery. Input batches are serialized; observations
 may overlap. Failed dispatch cancels held input by releasing its fence.
 Input reports the post-completion lease.
+Between calls an in-memory record keeps each device with the chat that last used
+it; `chatState` says whether that chat's Agent is replying, silent or deleted.
+Another chat's Agent is refused `device-in-use`, a person never is.
 Live device tools require the operator Agent access opt-in;
 closing for everyone additionally requires operator standing and creator identity.
 Open observes without claiming input. Its optional reveal intent is scoped to
