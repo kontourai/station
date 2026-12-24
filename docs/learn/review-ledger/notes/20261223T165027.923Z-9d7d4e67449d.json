@@ -1,0 +1,43 @@
+{
+  "revision": "fa6e12f6ebaecab0b983178ae8e36bbdc1fdd7b6",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"On a Project without a Coding layout, Files, Changes and Terminal now open beside the page from Add a pane, Browse files and the command palette. Searched this page for the pane picker, Browse files and the layout requirement: it states none of them, and the parts it cites are unchanged.","inputs":["CONTEXT-MAP.md","docs/contexts/workspace-surfaces/CONTEXT.md"]},
+
+    {"path":"CONTEXT.md","note":"On a Project without a Coding layout, Files, Changes and Terminal now open beside the page from Add a pane, Browse files and the command palette. Searched this page for the pane picker, Browse files and the layout requirement: it states none of them, and the parts it cites are unchanged.","inputs":["CONTEXT.md","docs/contexts/workspace-surfaces/CONTEXT.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"On a Project without a Coding layout, Files, Changes and Terminal now open beside the page from Add a pane, Browse files and the command palette. Searched this page for the pane picker, Browse files and the layout requirement: it states none of them, and the parts it cites are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"On a Project without a Coding layout, Files, Changes and Terminal now open beside the page from Add a pane, Browse files and the command palette. Searched this page for the palette's pane rows: it describes the shared ranking and the pane catalog, which did not change.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Corrected the sentence on what the Project picker opens without a Coding layout. Preview text stays inert: links and images are still omitted, and a deleted file shows the last commit's version through the existing changes read.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/workspace-panes/FilePreviewPane.tsx","src-ui/src/workspace-panes/InertRenderedMarkdown.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the Changed files and Project start sections. The toggle, its count and the composer's behaviour are unchanged; only the list's status words and the Files tab's Browse files button changed.","inputs":["docs/design/chat-composer.md","src-ui/src/index.css","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Corrected the picker rule: Files, Changes and Terminal open in the dock without a layout, a choice made while layouts load opens afterwards, and Browse files and the palette follow it. Matches openPane in ProjectPage.tsx.","inputs":["docs/design/placement.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"On a Project without a Coding layout, Files, Changes and Terminal now open beside the page from Add a pane, Browse files and the command palette. Searched this page for the pane picker, Browse files and the layout requirement: it states none of them, and the parts it cites are unchanged.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"On a Project without a Coding layout, Files, Changes and Terminal now open beside the page from Add a pane, Browse files and the command palette. Searched this page for the pane picker, Browse files and the layout requirement: it states none of them, and the parts it cites are unchanged.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The changed-files list names what happened to each file in a word. Read the sheet and touch-target rules it cites: the phone sheet, its focus return and the 44px rows are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ActiveWorkContextFrame.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"On a Project without a Coding layout, Files, Changes and Terminal now open beside the page from Add a pane, Browse files and the command palette. Searched this page for the pane picker, Browse files and the layout requirement: it states none of them, and the parts it cites are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx","src-ui/src/index.css","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"On a Project without a Coding layout, Files, Changes and Terminal now open beside the page from Add a pane, Browse files and the command palette. Searched this page for the pane picker, Browse files and the layout requirement: it states none of them, and the parts it cites are unchanged.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"On a Project without a Coding layout, Files, Changes and Terminal now open beside the page from Add a pane, Browse files and the command palette. Searched this page for the pane picker, Browse files and the layout requirement: it states none of them, and the parts it cites are unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rewrote the Files paragraph: Browse files opens the list beside the page, and Changes and Terminal no longer need a Coding layout. Walked both on an isolated Station at 1440px and 390px.","inputs":["docs/user/getting-started.md","src-ui/src/index.css","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-reports/README.md","note":"On a Project without a Coding layout, Files, Changes and Terminal now open beside the page from Add a pane, Browse files and the command palette. This page tells the reader to choose Files, Add a pane, then its own pane; that entry and its steps are unchanged.","inputs":["examples/related-reports/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-terminal/README.md","note":"On a Project without a Coding layout, Files, Changes and Terminal now open beside the page from Add a pane, Browse files and the command palette. This page tells the reader to choose Files, Add a pane, then its own pane; that entry and its steps are unchanged.","inputs":["examples/related-terminal/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The picture shows a Project's Tasks or start screen. This change affects the Files tab's Browse files button and which panes Add a pane can open, neither of which is in the picture.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/index.css","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The picture shows a Project's Tasks or start screen. This change affects the Files tab's Browse files button and which panes Add a pane can open, neither of which is in the picture.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"The picture shows a Project's Tasks or start screen. This change affects the Files tab's Browse files button and which panes Add a pane can open, neither of which is in the picture.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/views/ProjectPage.tsx"]}
+  ]
+}

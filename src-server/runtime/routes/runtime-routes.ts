@@ -12730,6 +12730,17 @@ export function configureRuntimeRoutes(
     member: authenticatedProjectMember,
     authority: projectMembershipAuthority,
     current: (request) => !roomClosed && isRequestPrincipalCurrent(request),
+    ...(context.deploymentAuthentication
+      ? {
+          account: {
+            refresh: (request: Request) =>
+              context.deploymentAuthentication!.service.authenticate(request),
+            silent: (request: Request) =>
+              context.deploymentAuthentication!.service.current(request)
+                ?.kind === 'unavailable',
+          },
+        }
+      : {}),
     allows: (request, slug, action) => {
       if (isPrincipalScopedAgentRequest(request)) return false;
       const account =

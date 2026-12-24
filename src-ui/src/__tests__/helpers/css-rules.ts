@@ -29,7 +29,7 @@ const normalize = (value: string) => value.trim().replace(/\s+/g, ' ');
  * which is the bug that made the first version of this helper find no rule at
  * all for the selector it was consolidating around.
  */
-function splitSelectorList(list: string): string[] {
+export function splitSelectorList(list: string): string[] {
   const entries: string[] = [];
   let depth = 0;
   let start = 0;
