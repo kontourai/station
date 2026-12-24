@@ -1385,7 +1385,7 @@ test('a busy folder names its Task, keeps the text and sends again as a new requ
     'Another agent is working in this Project’s folder: Fix the checkout total. Nothing was sent.',
   );
   expect(document.body.textContent).not.toMatch(/unknown outcome|confirm/i);
-  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toContain(
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
     'Check the crane times',
   );
 

@@ -802,6 +802,8 @@ export function TaskRoomComposer({
             setNotSent({ kind: 'refused', reason: 'not-started' });
           } else if (outcome.kind === 'refused' && wasNotSent(outcome)) {
             setUnconfirmed(undefined);
+            // The agent is chosen now, so the text no longer names it.
+            setDraft((current) => (current === draft ? selectedDraft : current));
             setNotSent(outcome);
           } else if (outcome.kind === 'recorded') {
             setDraft((current) => (current === draft ? '' : current));
