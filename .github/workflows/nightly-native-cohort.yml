@@ -208,7 +208,7 @@ jobs:
       - run: npm run dependencies:ci
       - name: Fail closed before Play promotion
         run: test -n "$GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER" && test -n "$GCP_PLAY_SERVICE_ACCOUNT"
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         id: google_auth
         with:
           workload_identity_provider: ${{ env.GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
@@ -484,7 +484,7 @@ jobs:
         env:
           TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
         run: test -n "$GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER" && test -n "$GCP_PLAY_SERVICE_ACCOUNT" && test -n "$TAURI_SIGNING_PUBLIC_KEY" && printf '%s' "$TAURI_SIGNING_PUBLIC_KEY" > "$STATION_UPDATER_PUBLIC_KEY_FILE"
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ env.GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_PLAY_SERVICE_ACCOUNT }}
@@ -630,7 +630,7 @@ jobs:
         env:
           TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
         run: test -n "$GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER" && test -n "$GCP_PLAY_SERVICE_ACCOUNT" && test -n "$TAURI_SIGNING_PUBLIC_KEY" && printf '%s' "$TAURI_SIGNING_PUBLIC_KEY" > "$STATION_UPDATER_PUBLIC_KEY_FILE"
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ env.GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_PLAY_SERVICE_ACCOUNT }}
@@ -763,7 +763,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/nightly-ledger-window.mjs || echo "::warning::Queue timing unavailable. Recording the ledger now."
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: ledger_token
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
