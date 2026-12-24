@@ -471,19 +471,21 @@ export function SkillsView({
     }
     // A newer version of the skill being edited: another tab, person or agent
     // saved it, or a run was counted. The draft stays.
+    const base = baseRef.current;
     if (
       selectedSkillDetail &&
       dirtyRef.current &&
-      baseRef.current?.name === selectedSkillName
+      base !== null &&
+      base.name === selectedSkillName
     ) {
       const saved = skillDetailToForm(selectedSkillDetail);
       const next = rebaseSkillForm({
-        base: baseRef.current.form,
+        base: base.form,
         draft: formRef.current,
         saved,
         submitted: submittedRef.current,
       });
-      baseRef.current = { name: baseRef.current.name, form: saved };
+      baseRef.current = { name: base.name, form: saved };
       setForm(next.form);
       setDirty(next.dirty);
       setChangedElsewhere((current) => {

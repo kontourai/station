@@ -944,15 +944,26 @@ export class SkillService {
     if (skillNames ? skillNames.length === 0 : this.registry.size === 0)
       return null;
     const schema = toReadToolSchema([], { toolName: 'activate_skill' });
-    const { enum: _names, ...name } = schema.parametersJsonSchema.properties
-      .name as { enum?: unknown };
 
     return {
       name: schema.name,
       description: schema.description,
+      // Written out, because the library's own schema fixes the list of names.
       parameters: {
-        ...schema.parametersJsonSchema,
-        properties: { ...schema.parametersJsonSchema.properties, name },
+        type: 'object',
+        properties: {
+          name: {
+            type: 'string',
+            description: 'The name of the skill to read',
+          },
+          resource: {
+            type: 'string',
+            description:
+              'Optional: name of a specific resource within the skill',
+          },
+        },
+        required: ['name'],
+        additionalProperties: false,
       },
       execute: async (input: any) => {
         const start = Date.now();
