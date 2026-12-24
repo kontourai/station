@@ -671,6 +671,23 @@ test('copying turned on again is confirmed, though Station stores only the no', 
   expect(copyChats.getAttribute('aria-checked')).toBe('true');
 });
 
+test('a no that never arrived is not reported as saved', async () => {
+  settings('chat-defaults');
+  const copyChats = await screen.findByRole('switch', {
+    name: 'Copy chats from other tools',
+  });
+  fireEvent.click(copyChats);
+  // The answer is lost, and what is read back still copies.
+  fixture.update.mockRejectedValue(new TypeError('Failed to fetch'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(
+    await screen.findByText("Couldn't confirm", undefined, { timeout: 4_000 }),
+  ).toBeTruthy();
+  expect(fixture.read).toHaveBeenCalled();
+  expect(screen.queryByText('Saved')).toBeNull();
+  expect(copyChats.getAttribute('aria-checked')).toBe('false');
+});
+
 test('a Project without a folder has no chats of other tools to copy', async () => {
   fixture.project = { ...fixture.project, workingDirectory: undefined };
   settings('chat-defaults');
