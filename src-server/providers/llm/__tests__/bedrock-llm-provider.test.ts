@@ -805,9 +805,61 @@ describe('BedrockModelCatalog profile pagination', () => {
     ).resolves.toBe(false);
     await expect(
       catalog.resolveModelId('us.example.image-only'),
-    ).rejects.toThrow('AWS launchability evidence');
+    ).rejects.toThrow("doesn't offer the model");
     await expect(catalog.resolveModelId('unknown-selector')).rejects.toThrow(
-      'AWS launchability evidence',
+      "doesn't offer the model",
+    );
+  });
+
+  test('everybody waits once for an answer, and the late one serves the next to ask', async () => {
+    const catalog = new BedrockModelCatalog();
+    let answer: (models: never[]) => void = () => undefined;
+    const models = vi
+      .spyOn(catalog, 'listModels')
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValue([
+        {
+          modelId: 'example.model',
+          modelArn: 'arn:aws:bedrock:us-east-1::foundation-model/example.model',
+          modelName: 'Example',
+          providerName: 'Example',
+          inputModalities: ['TEXT'],
+          outputModalities: ['TEXT'],
+          responseStreamingSupported: true,
+          customizationsSupported: [],
+          inferenceTypesSupported: ['ON_DEMAND'],
+        },
+      ]);
+    vi.spyOn(catalog, 'listInferenceProfiles').mockResolvedValue([]);
+    catalog.answerWithinMs = 2_100;
+    const away = "Station can't reach Amazon Bedrock.";
+    await expect(catalog.resolveModelId('example.model')).rejects.toThrow(away);
+    expect(catalog.answerPending).toBe(true);
+
+    // The next ones do not wait again, and ask nothing new.
+    catalog.answerWithinMs = 5_000;
+    const asked = performance.now();
+    for (const _ of [1, 2, 3])
+      await expect(catalog.resolveModelId('example.model')).rejects.toThrow(
+        away,
+      );
+    expect(performance.now() - asked).toBeLessThan(1_000);
+    expect(models).toHaveBeenCalledTimes(1);
+
+    // Known to be silent, a new request is not waited for either.
+    catalog.clearCache();
+    models.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const again = performance.now();
+    await expect(catalog.resolveModelId('example.model')).rejects.toThrow(away);
+    expect(performance.now() - again).toBeLessThan(1_000);
+    const patient = catalog.resolveModelId('example.model', { patient: true });
+    expect(models).toHaveBeenCalledTimes(2);
+
+    answer([]);
+    await expect(patient).rejects.toThrow("didn't accept");
+    await vi.waitFor(() => expect(catalog.answerPending).toBe(false));
+    await expect(catalog.resolveModelId('example.model')).resolves.toBe(
+      'example.model',
     );
   });
 });

@@ -1,0 +1,13 @@
+{
+  "revision": "2e7e949b09119f791291af7b8be929db9e3ce4dd",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reread the commit and push paragraph: both act in the Project's folder, a repository inside it or one of its own worktrees, as projectRepository and its security test do. The refusals and the invalidated reads named there hold.","inputs":["docs/reference/sdk.md","src-server/routes/projects/coding.ts","src-server/services/projects/coding-git-actions.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"coding.ts now admits a Project's own worktree for commit and push. The page's claims about panes and the folder they read hold.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/development.md","note":"coding.ts changed only where commit and push may act. The page cites it for other behaviour, which is unchanged.","inputs":["docs/guides/development.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference it cites now says where commit and push act. This page makes no claim about that place, and its links hold.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]}
+  ]
+}

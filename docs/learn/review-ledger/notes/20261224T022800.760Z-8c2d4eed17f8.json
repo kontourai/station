@@ -1,0 +1,15 @@
+{
+  "revision": "7ee084650423ffeae21ba09e058d6b0ed414cc7c",
+
+  "notes": [
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Looked at the picture: StartComposer.tsx only keeps what is typed right after Start; nothing it draws changed, so the picture still shows the start box as this page describes it.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Looked at the picture: StartComposer.tsx only keeps what is typed right after Start; nothing it draws changed, so the picture still shows the start box as this page describes it.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Looked at the picture: StartComposer.tsx only keeps what is typed right after Start; nothing it draws changed, so the picture still shows the start box as this page describes it.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Looked at the picture: StartComposer.tsx only keeps what is typed right after Start; nothing it draws changed, so the picture still shows the start box as this page describes it.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Looked at the picture: it shows the Plan tab. The changes are in the chat's reply box and in the phone edges of the working row, neither of which it shows.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]}
+  ]
+}
