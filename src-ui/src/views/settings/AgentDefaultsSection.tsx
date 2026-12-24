@@ -412,7 +412,7 @@ export function AgentDefaultsSection({
                     />
                   )}
                   <Button
-                    variant="ghost"
+                    variant="danger"
                     aria-label={`Remove template variable ${index + 1}: ${variable.key || 'unnamed'}`}
                     onClick={() => {
                       const updated = (config.templateVariables || []).filter(
