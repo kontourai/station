@@ -12,10 +12,15 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { schedulerJobDialogStore } from '../../contexts/scheduler-job-dialog-store';
 import {
+  automationChatId,
+  useAutomationChat,
+} from '../../hooks/useAutomationChat';
+import {
   useScheduledConversationTargetCapability,
   useSchedulerEvents,
   useSchedulerJobs,
 } from '../../hooks/useScheduler';
+import { useWaitingChats } from '../../hooks/useWaitingChats';
 import { AutomationActionBar, AutomationDialogs } from './AutomationActions';
 import {
   AutomationWhen,
@@ -36,6 +41,7 @@ import {
   automationStatus,
   hasFinished,
 } from './automationRow';
+import { isWaiting } from './automationRuns';
 import {
   useAutomationActions,
   useRunDestinations,
@@ -107,19 +113,31 @@ function AutomationDetail({
   const { isRunning } = useSchedulerEvents(true);
   const label = jobLabel(job);
   const now = Date.now();
-  const running = isRunning(job.name);
+  const { query, rows } = useAutomationRunRows(job);
+  // The events tell of runs that started while this page was open; the list
+  // also has one that was going before.
+  const running =
+    isRunning(job.name) || rows.some((row) => row.outcome === 'running');
   const status = automationStatus(job, running, now);
   const finished = hasFinished(job, now);
+  const authority = useHostRequestAuthorityScope();
+  const chatId = automationChatId(job);
+  const chat = useAutomationChat(chatId, authority?.apiBase);
   const agent = useMemo(() => {
-    const slug = automationAgentSlug(job);
+    const slug = chatId ? chat.slug : automationAgentSlug(job);
     return slug ? agents.find((entry) => entry.slug === slug) : undefined;
-  }, [agents, job]);
+  }, [agents, job, chatId, chat.slug]);
   const actions = useAutomationActions(job, running);
   const destinations = useRunDestinations(actions.setNotice);
-  const { query, rows } = useAutomationRunRows(job);
+  const waitingChats = useWaitingChats(
+    authority,
+    rows.some((row) => row.outcome === 'running' && row.conversationId),
+  );
+  const waitingChat = rows.find((row) =>
+    isWaiting(row, waitingChats),
+  )?.conversationId;
 
   const chatsRun = useScheduledConversationTargetCapability().data === true;
-  const authority = useHostRequestAuthorityScope();
   const stoppedNotice = useRef<HTMLDivElement>(null);
   const [stoppedHeight, setStoppedHeight] = useState<number>();
 
@@ -143,10 +161,13 @@ function AutomationDetail({
     () => (
       <>
         {label}
-        <AutomationStatusPill status={status} />
+        <AutomationStatusPill
+          status={status}
+          waiting={waitingChat !== undefined}
+        />
       </>
     ),
-    [label, status],
+    [label, status, waitingChat],
   );
   usePageHeader({
     eyebrow,
@@ -162,6 +183,11 @@ function AutomationDetail({
         finished={finished}
         running={running}
         actions={actions}
+        onAnswer={
+          waitingChat
+            ? () => void destinations.openChat(waitingChat)
+            : undefined
+        }
         onSeeRun={(runId) =>
           navigate(
             `/automations/${encodeURIComponent(job.name)}?run=${encodeURIComponent(runId)}`,
@@ -231,11 +257,13 @@ function AutomationDetail({
             runTarget={runTarget}
             linkArrival={linkArrival}
             destinations={destinations}
+            waitingChats={waitingChats}
           />
         </div>
         <WhoRunsIt
           job={job}
           agent={agent}
+          chatName={chat.title}
           condition={condition}
           onOpenChat={(id) => void destinations.openChat(id)}
         />

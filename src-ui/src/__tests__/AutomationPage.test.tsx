@@ -36,6 +36,11 @@ const state = vi.hoisted(() => ({
   readFailed: false,
   /** Whether this Station runs automations in chats. */
   chats: true as boolean | null,
+  /** The Agent of the chat an automation answers in. */
+  chatAgent: undefined as string | undefined,
+  chatName: undefined as string | undefined,
+  /** The chats that ask this person something. */
+  waiting: new Set<string>() as ReadonlySet<string>,
 }));
 const run = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const toggle = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
@@ -105,6 +110,18 @@ vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
 vi.mock('../contexts/ToastContext', () => ({ useToast: () => toast }));
 vi.mock('../contexts/open-chats-store', () => ({
   openChatsStore: { openConversation },
+}));
+vi.mock('../hooks/useAutomationChat', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../hooks/useAutomationChat')>()),
+  useAutomationChat: (conversationId: string | undefined) => ({
+    slug: conversationId ? state.chatAgent : undefined,
+    title: conversationId ? state.chatName : undefined,
+    pending: false,
+  }),
+}));
+vi.mock('../hooks/useWaitingChats', () => ({
+  useWaitingChats: (_scope: unknown, enabled: boolean) =>
+    enabled ? state.waiting : new Set(),
 }));
 vi.mock('../hooks/useScheduler', () => ({
   useSchedulerJobs: () => ({
@@ -228,6 +245,9 @@ beforeEach(() => {
   state.signIn = undefined;
   state.readFailed = false;
   state.chats = true;
+  state.chatAgent = undefined;
+  state.chatName = undefined;
+  state.waiting = new Set();
   edit.error = null;
   edit.mutate.mockReset();
   startup.active = false;
@@ -265,6 +285,31 @@ beforeEach(() => {
 
 describe('what the page says about the automation', () => {
   afterEach(() => vi.unstubAllEnvs());
+
+  test('one that answers in a chat names that chat and its Agent, not one stored beside it', () => {
+    state.agents = [
+      { slug: 'helper', name: 'Helper' },
+      { slug: 'release-notes', name: 'Release notes' },
+    ];
+    state.jobs = [
+      job({ target: { kind: 'conversation', conversationId: 'chat-9' } }),
+    ];
+    const { rerender } = render(<AutomationPage name="digest" />);
+    expect(screen.getByText("The chat's agent")).toBeTruthy();
+    expect(screen.getByText('A chat')).toBeTruthy();
+    state.chatAgent = 'release-notes';
+    state.chatName = 'Notes for 2.4';
+    state.agents = [...state.agents];
+    rerender(<AutomationPage name="digest" key="again" />);
+    expect(screen.getByText('Release notes')).toBeTruthy();
+    expect(screen.queryByText('Helper')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open “Notes for 2.4”' }),
+    );
+    expect(openConversation).toHaveBeenCalledWith('chat-9', undefined, {
+      revealDock: true,
+    });
+  });
 
   test('a held Project keeps its rule without a forecast or an enabled Run now', () => {
     state.jobs = [
@@ -705,6 +750,80 @@ describe('opening the Task a project run started', () => {
   });
 });
 
+describe('one list of runs, wherever they went', () => {
+  const at = (hour: number) =>
+    `2026-11-20T${String(hour).padStart(2, '0')}:00:00.000Z`;
+  const output = (id: string) => ({
+    outputRef: {
+      source: 'schedule',
+      providerId: 'built-in',
+      runId: 'x',
+      artifactId: `${id}-1`,
+      kind: 'output',
+    },
+  });
+
+  test('after a move the older runs keep their output beside the new ones in the chat', async () => {
+    state.runs = [
+      logRun('old', at(8), output('old'), { runTarget: undefined }),
+      logRun(
+        'failed',
+        at(9),
+        { ...output('failed'), status: 'failed', failureMessage: 'No reply' },
+        { runTarget: undefined },
+      ),
+      logRun('new', at(10)),
+    ];
+    fetchOutput.mutateAsync.mockResolvedValue({ content: 'Three merged.' });
+    render(<AutomationPage name="digest" />);
+    const rows = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem');
+    expect(
+      within(rows[0]!).getByRole('button', { name: /open in chat/i }),
+    ).toBeTruthy();
+    // It says why it failed right there; its output would only repeat that.
+    expect(rows[1]!.textContent).toContain('No reply');
+    expect(within(rows[1]!).queryByRole('button')).toBeNull();
+    fireEvent.click(within(rows[2]!).getByRole('button', { name: /output/i }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.textContent).toContain('Three merged.'));
+  });
+
+  test('a run whose chat asks something says so, and leads to that chat', () => {
+    // It was going before the page was opened, so no event told of it.
+    state.runs = [
+      logRun('now', at(11), { status: 'running' }),
+      logRun('before', at(10)),
+    ];
+    const { rerender } = render(<AutomationPage name="digest" />);
+    expect(screen.queryByText('Waiting for you')).toBeNull();
+    expect(
+      (screen.getByRole('button', { name: 'Run now' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    state.waiting = new Set(['chat-1']);
+    rerender(<AutomationPage name="digest" />);
+    const rows = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem');
+    expect(within(rows[0]!).getByText('Waiting for you')).toBeTruthy();
+    // A run that ended in the same chat isn't the one waiting.
+    expect(within(rows[1]!).getByText('Worked')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
+    for (const way of [
+      within(rows[0]!).getByRole('button', { name: /answer in chat/i }),
+      screen.getByRole('button', { name: 'Answer in chat' }),
+    ]) {
+      openConversation.mockClear();
+      fireEvent.click(way);
+      expect(openConversation).toHaveBeenCalledWith('chat-1', undefined, {
+        revealDock: true,
+      });
+    }
+  });
+});
+
 describe('the log and the strip', () => {
   const day = (n: number) =>
     `2026-11-${String(n).padStart(2, '0')}T15:00:00.000Z`;
@@ -916,7 +1035,7 @@ describe('the log and the strip', () => {
     ).toBeTruthy();
   });
 
-  test('a file-output automation’s run link focuses the run in its table, by either id', async () => {
+  test('a file-output automation’s run link focuses the run in its list, by either id', async () => {
     state.jobs = [job({ target: undefined })];
     state.runs = [
       logRun(
@@ -1056,12 +1175,12 @@ describe('the log and the strip', () => {
       },
     );
 
-    test('a file-output automation says so beside its table', async () => {
+    test('a file-output automation says so beside its runs', async () => {
       fileOutput();
       window.history.replaceState({}, '', `/automations/digest?run=${missing}`);
       render(<AutomationPage name="digest" />);
       expect((await screen.findByRole('status')).textContent).toBe(gone);
-      expect(screen.getByRole('table')).toBeTruthy();
+      expect(screen.getByRole('list', { name: 'Runs' })).toBeTruthy();
     });
 
     test('says nothing for a run that is listed, by either id, nor while the read is still out', async () => {
@@ -1118,7 +1237,7 @@ describe('the log and the strip', () => {
       expect(document.activeElement).toBe(elsewhere);
     });
 
-    test('does not pull focus back to a file-output table’s row', async () => {
+    test('does not pull focus back to a file-output run’s row', async () => {
       const elsewhere = await lateResult('file');
       expect(document.activeElement).toBe(elsewhere);
     });
@@ -1270,7 +1389,7 @@ describe('the log and the strip', () => {
       );
     });
 
-    test('a file-output automation’s table row waits for the intro too', async () => {
+    test('a file-output automation’s row waits for the intro too', async () => {
       state.jobs = [job({ target: undefined })];
       state.runs = [
         logRun(
@@ -1291,7 +1410,7 @@ describe('the log and the strip', () => {
       startup.active = true;
       window.history.replaceState({}, '', '/automations/digest?run=f1-1');
       render(<AutomationPage name="digest" />);
-      await screen.findByRole('table');
+      await screen.findByRole('list', { name: 'Runs' });
       expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
       finishIntro();
       expect(document.activeElement?.getAttribute('data-run-id')).toBe(
@@ -1347,23 +1466,26 @@ describe('the log and the strip', () => {
       );
     });
 
-    test('focus the person has tabbed to inside the cached run row (its Output button) stays there', async () => {
-      state.jobs = [job({ target: undefined })];
-      state.runs = attempts().slice(0, 1);
+    test('focus the person has tabbed to inside the cached run row stays there', async () => {
+      const inChat = () =>
+        attempts().map((entry) => ({
+          ...entry,
+          metadata: {
+            ...entry.metadata,
+            runTarget: { kind: 'dedicated', conversationId: 'chat-1' },
+          },
+        }));
+      state.runs = inChat().slice(0, 1);
       window.history.replaceState({}, '', '/automations/digest?run=f1-1');
       const view = render(<AutomationPage name="digest" />);
       await waitFor(() =>
         expect(activeRun()).toBe('schedule:built-in:digest:f1-1'),
       );
-      // Tab from the focused row lands on the Output button inside it.
-      const cached = document.querySelector(
-        '[data-run-id="schedule:built-in:digest:f1-1"]',
-      ) as HTMLElement;
-      const output = within(cached).getByRole('button', { name: 'Output' });
-      output.focus();
-      expect(document.activeElement).toBe(output);
-      // The fresh read brings the newer attempt.
-      state.runs = attempts();
+      const list = screen.getByRole('list', { name: 'Runs' });
+      const link = within(list).getByRole('button', { name: /open in chat/i });
+      link.focus();
+      // The fresh read brings the newer attempt, in the same row.
+      state.runs = inChat();
       view.rerender(<AutomationPage name="digest" />);
       await waitFor(() =>
         expect(
@@ -1372,7 +1494,8 @@ describe('the log and the strip', () => {
           ),
         ).toBeTruthy(),
       );
-      expect(document.activeElement).toBe(output);
+      expect(document.activeElement).toBe(link);
+      expect(within(list).getByText(/on try 2/)).toBeTruthy();
     });
 
     test('focus the person has already moved elsewhere is left alone', async () => {

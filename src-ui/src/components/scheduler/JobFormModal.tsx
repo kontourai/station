@@ -39,6 +39,7 @@ import { InlineLink } from '../InlineLink';
 import { SkeletonList } from '../state';
 import { WriteOutcome } from '../WriteOutcome';
 import { AgentPicker } from './AgentPicker';
+import { ChatName } from './ChatName';
 import {
   freeAutomationName,
   jobLabel,
@@ -132,6 +133,9 @@ export function JobFormModal({
   setupError,
   onReadinessChange,
   project,
+  chatAgentSlug,
+  findingChatAgent = false,
+  chatName,
 }: {
   job?: SchedulerJob;
   editIdentity?: {
@@ -144,6 +148,12 @@ export function JobFormModal({
    * Task there. An existing Project job keeps its Project either way.
    */
   project?: Readonly<{ id: string; name: string }>;
+  /** The Agent of the chat it answers in, or was opened from. */
+  chatAgentSlug?: string;
+  /** That Agent is being looked up. */
+  findingChatAgent?: boolean;
+  /** What that chat is called, for somebody who isn't looking at it. */
+  chatName?: string;
   onClose: () => void;
   onSetupAgent?: (target: string) => void;
   hidden?: boolean;
@@ -361,6 +371,13 @@ export function JobFormModal({
   const currentAgent = agents.find(
     (agent) => agent.slug === (job?.monitor?.agentId ?? form.agent),
   );
+  const chatAgentRow = agents.find((agent) => agent.slug === chatAgentSlug);
+  const chatAgent =
+    init.chatAgent ??
+    (chatAgentRow && {
+      name: chatAgentRow.name,
+      engine: agentRunsOn(chatAgentRow).text,
+    });
   const runsOn = currentAgent ? agentRunsOn(currentAgent).text : '';
   const alsoSet = [
     job?.retryCount &&
@@ -397,6 +414,23 @@ export function JobFormModal({
     anyEngine,
   ]);
 
+  // A chat of its own goes on with the Agent of the chat it came from, until a
+  // person picks another.
+  const followsChatAgent =
+    !init.agent && !job?.monitor && job?.target?.kind !== 'dedicated';
+  useEffect(() => {
+    if (!followsChatAgent || !chatAgentSlug || agentPickedRef.current) return;
+    setForm((current) =>
+      current.agent === chatAgentSlug
+        ? current
+        : { ...current, agent: chatAgentSlug },
+    );
+  }, [followsChatAgent, chatAgentSlug]);
+  const waitingForChatAgent =
+    followsChatAgent &&
+    findingChatAgent &&
+    !agentPickedRef.current &&
+    runIn === 'dedicated';
   const jobAgentRunnability = schedulerAgentRunnability(agents, form.agent, {
     anyEngine,
   });
@@ -599,7 +633,8 @@ export function JobFormModal({
     interactionDisabled ||
     unsettled ||
     checkingSetup ||
-    findingPlace
+    findingPlace ||
+    waitingForChatAgent
       ? undefined
       : !isEdit && !form.prompt.trim()
         ? 'Add instructions'
@@ -662,6 +697,7 @@ export function JobFormModal({
               unsettled ||
               checkingSetup ||
               findingPlace ||
+              waitingForChatAgent ||
               Boolean(submitBlocker)
             }
             aria-describedby={submitBlocker ? SUBMIT_BLOCKER_ID : undefined}
@@ -723,7 +759,10 @@ export function JobFormModal({
               {currentAgent?.name ?? job.monitor.agentId}
             </span>
           )}
-          {!job?.monitor && !isChat && (
+          {waitingForChatAgent && (
+            <SkeletonList count={1} label="Finding this chat’s agent" />
+          )}
+          {!job?.monitor && !isChat && !waitingForChatAgent && (
             <div className="schedule__field">
               <AgentPicker
                 anyEngine={anyEngine}
@@ -769,7 +808,7 @@ export function JobFormModal({
                 )}
             </div>
           )}
-          {!isChat && runsOn && !job?.monitor && (
+          {!isChat && runsOn && !job?.monitor && !waitingForChatAgent && (
             <span className="schedule__field-hint">
               Runs on {runsOn}.{' '}
               <InlineLink
@@ -788,8 +827,8 @@ export function JobFormModal({
           )}
           {isChat && (
             <span className="schedule__field-hint">
-              {init.chatAgent
-                ? `Uses this chat’s agent: ${[init.chatAgent.name, init.chatAgent.engine === init.chatAgent.name ? undefined : init.chatAgent.engine].filter(Boolean).join(' · ')}`
+              {chatAgent
+                ? `Uses this chat’s agent: ${[chatAgent.name, chatAgent.engine === chatAgent.name ? undefined : chatAgent.engine].filter(Boolean).join(' · ')}`
                 : 'Uses this chat’s agent.'}
             </span>
           )}
@@ -828,7 +867,7 @@ export function JobFormModal({
                     aria-pressed={isChat}
                     onClick={() => setRunInChoice('chat')}
                   >
-                    This chat
+                    {chatName ? <ChatName name={chatName} /> : 'This chat'}
                   </button>
                 </fieldset>
               ) : (

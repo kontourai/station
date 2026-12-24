@@ -8,10 +8,12 @@ import { WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
 import { PageSection } from '../../components/PageSection';
 import { useCanManageProviders } from '../../components/ProviderAmbiguityRecovery';
+import { ChatName } from '../../components/scheduler/ChatName';
 import { scheduleForJob } from '../../components/scheduler/scheduleValue';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
+import { automationChatId } from '../../hooks/useAutomationChat';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 import { runInstant } from '../../utils/runTime';
@@ -177,11 +179,14 @@ export function AutomationWhen({
 export function WhoRunsIt({
   job,
   agent,
+  chatName,
   condition,
   onOpenChat,
 }: {
   job: SchedulerJob;
   agent: AgentData | undefined;
+  /** The chat it answers in, when that is one a person chose. */
+  chatName?: string;
   condition: EngineCondition;
   onOpenChat: (conversationId: string) => void;
 }) {
@@ -202,7 +207,12 @@ export function WhoRunsIt({
     >
       <dl className="automation-page__facts">
         <dt>Agent</dt>
-        <dd>{agent?.name ?? automationAgentSlug(job) ?? "The chat's agent"}</dd>
+        <dd>
+          {agent?.name ??
+            // The chat decides; an Agent stored beside it isn't used.
+            (automationChatId(job) ? undefined : automationAgentSlug(job)) ??
+            "The chat's agent"}
+        </dd>
         {agent && (
           <>
             <dt>Engine</dt>
@@ -222,14 +232,15 @@ export function WhoRunsIt({
           </>
         )}
         <dt>Results</dt>
-        <dd>
-          {results}
+        <dd className={chatName && 'automation-page__chat'}>
+          {chatName ? <ChatName name={chatName} /> : results}
           {resultsChat && (
             <>
               {' '}
               <Button
                 variant="ghost"
                 tone="link"
+                aria-label={chatName && `Open “${chatName}”`}
                 onClick={() => onOpenChat(resultsChat)}
               >
                 Open

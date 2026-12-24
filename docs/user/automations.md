@@ -91,15 +91,18 @@ no forecast while the hold lasts. You can still pause or delete it.
   interval it shows the next run and how often the automation repeats.
   A paused schedule shows when it would resume if that time is available.
 - **What it does** shows the instructions exactly as written.
-- **Runs** has a strip of the last 16 finished runs. For chat and Project
-  schedules the log starts with the newest five, with **Show more** for
-  the rest. File-output and monitor schedules show a table with **Output**
-  beside each attempt. The history shows when a run started, how it ended,
-  how long it took and any recorded failure reason. A skipped run says
+- **Runs** has a strip of the last 16 finished runs, then a list
+  that starts with the newest five, with **Show more** for the rest. It shows
+  when a run started, how it ended, how long it took and any recorded failure
+  reason. A run that Station tried again is one row, with its latest try. A
+  run that asks you something reads **Waiting for you**, and **Answer in
+  chat** beside it and at the top of the page opens the question. A skipped run says
   "It was more than 6 hours late." under "Skipped". Station records the
   lateness, not why, so the page does not say Station was off. **Open in chat** opens the
   chat the run was sent to (for a Project schedule, **Open task** opens the
   Task a run that worked started). It opens the chat, not that run's message.
+  A run that saved a file has **Output** in the same place, also after the
+  automation moved to its own chat.
   A link to a run selects it even when it is older than the 16 results in
   the strip. If the run is missing, the card says "That run is no longer
   available." Focus goes to the run only if you have not used the page since it opened
@@ -177,7 +180,8 @@ or clear it to return to the suggestion. Renaming keeps the existing runs.
 ## Where results go
 
 - **Its own chat.** The first run starts a conversation with the agent you
-  pick, on that agent's engine. Later runs continue the same chat.
+  pick, on that agent's engine. Later runs continue the same chat. When you
+  come from a chat, that chat's agent is already picked.
 - **This chat.** Available when you open **New automation** from a chat's
   Automations section. Each run adds a message to that chat.
 - Existing output-file jobs, pull request watches, retry settings, and

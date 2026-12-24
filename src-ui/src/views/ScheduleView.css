@@ -61,6 +61,10 @@
 .schedule__readonly-value {
   color: var(--k-text);
 }
+/* One line in its half of the switch, however long the chat's name is. */
+.segmented__option:has(> .chat-name) {
+  min-width: 0;
+}
 .schedule__field-hint {
   font-weight: 400;
   text-transform: none;

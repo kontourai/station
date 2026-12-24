@@ -2142,6 +2142,84 @@ describe('Run in: external engines only where the host runs chat automations', (
     });
   });
 
+  describe('moved from a chat to its own', () => {
+    const inChat = {
+      name: 'check',
+      provider: 'built-in',
+      cron: '0 8 * * *',
+      prompt: 'Check',
+      enabled: true,
+      target: {
+        kind: 'conversation' as const,
+        conversationId: 'conversation-1',
+      },
+    };
+    beforeEach(() => {
+      hostCapability.conversationTarget = true;
+      agentCatalog.agents = [
+        { slug: 'station', name: 'Station Assistant' },
+        { slug: 'release-notes', name: 'Release notes' },
+      ] as EnrichedAgentProjection[];
+    });
+
+    test("it goes on with that chat's Agent, and nothing is saved before it is known", () => {
+      const form = (props: object) => (
+        <JobFormModal onClose={vi.fn()} job={inChat} {...props} />
+      );
+      const { rerender } = render(form({ findingChatAgent: true }));
+      fireEvent.click(screen.getByRole('button', { name: 'Its own chat' }));
+      expect(screen.queryByLabelText('Agent')).toBeNull();
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Save changes',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(true);
+
+      rerender(form({ chatAgentSlug: 'release-notes' }));
+      expect((screen.getByLabelText('Agent') as HTMLInputElement).value).toBe(
+        'release-notes',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(editMutate.mock.lastCall?.[0]).toMatchObject({
+        changes: { target: { kind: 'dedicated', agent: 'release-notes' } },
+      });
+    });
+
+    test("while it stays in the chat, the form names that chat's Agent", () => {
+      render(
+        <JobFormModal
+          onClose={vi.fn()}
+          job={{ ...inChat, agent: 'station' }}
+          chatAgentSlug="release-notes"
+          chatName="Notes for 2.4"
+        />,
+      );
+      expect(
+        screen
+          .getByRole('button', { name: '“Notes for 2.4”' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(
+        screen.getByText(/^Uses this chat’s agent: Release notes/),
+      ).toBeTruthy();
+    });
+
+    test('an automation with its own chat keeps its own Agent', () => {
+      render(
+        <JobFormModal
+          onClose={vi.fn()}
+          job={{ ...inChat, target: { kind: 'dedicated', agent: 'station' } }}
+          chatAgentSlug="release-notes"
+        />,
+      );
+      expect((screen.getByLabelText('Agent') as HTMLInputElement).value).toBe(
+        'station',
+      );
+    });
+  });
+
   test('opened from a chat, it runs in that chat', () => {
     hostCapability.conversationTarget = true;
     render(
