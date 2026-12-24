@@ -882,6 +882,16 @@ which model produced them, and a matching width is not proof. Each migrated
 root is rebuilt from its records with the current embedder, so a migration
 costs one embedding pass over the migrated documents.
 
+A folder under `projects/` without its `project.json` isn't a Project, so its
+documents aren't moved and stay as they are. The command names it, and moves the
+others:
+
+```
+Failed to migrate namespace acme-old/default: Knowledge namespace migration failed.
+```
+
+Put the `project.json` back from a backup and run the command again.
+
 ### The non-destructive guarantee
 
 Migration copies records into a project Knowledge store and builds its index.

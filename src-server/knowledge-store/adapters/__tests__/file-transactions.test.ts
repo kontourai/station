@@ -26,6 +26,7 @@ import {
   lockOwnerAlive,
 } from '@kontourai/station-shared/lifecycle-events';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { expectExit, keepErrors } from '../../../__test-utils__/child-exit.js';
 import { resolveHomeDir } from '../../../utils/paths.js';
 import {
   KnowledgeFileTransactions,
@@ -107,23 +108,16 @@ function runChild(
   readyPath?: string,
   releasePath?: string,
 ) {
-  return spawn(
-    process.execPath,
-    [tsx, fixture, root, mode, readyPath ?? '', releasePath ?? ''],
-    {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    },
+  return keepErrors(
+    spawn(
+      process.execPath,
+      [tsx, fixture, root, mode, readyPath ?? '', releasePath ?? ''],
+      {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+      },
+    ),
   );
-}
-
-async function childExit(
-  child: ReturnType<typeof runChild>,
-): Promise<number | null> {
-  return new Promise((resolve, reject) => {
-    child.once('error', reject);
-    child.once('exit', resolve);
-  });
 }
 
 beforeEach(async () => {
@@ -281,7 +275,7 @@ describe('KnowledgeFileTransactions', () => {
     await writeFile(join(root, 'index.json'), 'old-index');
 
     const child = runChild(root, 'crash-after-first-publish');
-    expect(await childExit(child)).toBe(23);
+    await expectExit(child, 23);
     expect(readFileSync(join(root, 'record.md'), 'utf8')).toBe('new-record');
 
     const reopened = new KnowledgeFileTransactions(root);
@@ -300,7 +294,7 @@ describe('KnowledgeFileTransactions', () => {
     await writeFile(join(root, 'index.json'), 'old-index');
 
     const child = runChild(root, 'crash-after-final-publish');
-    expect(await childExit(child)).toBe(23);
+    await expectExit(child, 23);
 
     const reopened = new KnowledgeFileTransactions(root);
     await reopened.read(() => undefined);
@@ -324,7 +318,7 @@ describe('KnowledgeFileTransactions', () => {
       files.writeText(join(root, 'parent.txt'), 'parent');
     });
     await writeFile(release, 'release');
-    expect(await childExit(child)).toBe(0);
+    await expectExit(child, 0);
     await parent;
     expect(await readFile(join(root, 'child.txt'), 'utf8')).toBe('child');
     expect(await readFile(join(root, 'parent.txt'), 'utf8')).toBe('parent');
@@ -382,7 +376,7 @@ describe('KnowledgeFileTransactions', () => {
         expect(files.readExternalText(legacy)).toBe('original');
         files.writeText(join(root, 'metadata.json'), 'staged');
         await writeFile(release, 'release');
-        expect(await childExit(child)).toBe(0);
+        await expectExit(child, 0);
       }),
     ).rejects.toBeInstanceOf(KnowledgeStoreConflictError);
     expect(existsSync(join(root, 'metadata.json'))).toBe(false);
@@ -626,7 +620,7 @@ describe('KnowledgeFileTransactions', () => {
       await writeFile(literalPath, 'before');
 
       const child = runChild(root, 'crash-backslash-after-publish');
-      expect(await childExit(child)).toBe(23);
+      await expectExit(child, 23);
       expect(readFileSync(literalPath, 'utf8')).toBe('after');
 
       const reopened = new KnowledgeFileTransactions(root);
