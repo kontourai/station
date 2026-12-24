@@ -255,8 +255,8 @@ test.describe('Flow run console layout', () => {
       page.getByRole('region', { name: 'Gate implement-gate' }),
     ).toBeVisible();
     await expect(page.getByText('implement-gate · wait')).toBeVisible();
-    await expect(page.getByText('Open expectations:')).toBeVisible();
-    await expect(page.getByText('static-gates-green')).toBeVisible();
+    await expect(page.getByText('Still missing:')).toBeVisible();
+    await expect(page.getByText('verify:static passes')).toBeVisible();
     await expect(
       page.getByText('Next: attach evidence for implement-gate'),
     ).toBeVisible();

@@ -167,7 +167,9 @@ export function stoppedFlowRunAttention(
 ): GateExceptionAttentionItem {
   const { projectSlug, runId, gateId, missing, step, run } = stopped;
   const at = stopped.stoppedAt ?? stopped.startedAt;
-  const sentence = missing.description ?? 'A required check is missing.';
+  const sentence = missing.description
+    ? `Missing: ${missing.description}`
+    : 'A required check is missing.';
   return {
     // Run ids are only unique within a Project.
     id: `gate-exception:${projectSlug}:${runId}:${gateId}`,

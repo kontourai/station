@@ -285,10 +285,13 @@ function GateCard({
       )}
       {gate.missing.length > 0 && (
         <>
-          <div className="flow-gate-card__meta">Open expectations:</div>
+          <div className="flow-gate-card__meta">Still missing:</div>
           <ul className="flow-gate-card__missing">
-            {gate.missing.map((expectation) => (
-              <li key={expectation}>{expectation}</li>
+            {gate.missing.map((id) => (
+              <li key={id}>
+                {gate.expectations.find((expected) => expected.id === id)
+                  ?.description || id}
+              </li>
             ))}
           </ul>
         </>
@@ -711,6 +714,19 @@ function EnabledFlowRunConsole({
     selectedRunId && sortedRuns.some((run) => run.run_id === selectedRunId)
       ? selectedRunId
       : (sortedRuns[0]?.run_id ?? null);
+  const sidebar = useRef<HTMLElement>(null);
+  const detail = useRef<HTMLElement>(null);
+  // Below the list, as on a phone, a run opened by its link would be out of
+  // sight. Side by side, both are in view and nothing moves.
+  const linkedRunShown =
+    initialRunId !== undefined && activeRunId === initialRunId;
+  useEffect(() => {
+    if (!linkedRunShown || !sidebar.current || !detail.current) return;
+    const stacked =
+      detail.current.getBoundingClientRect().left <
+      sidebar.current.getBoundingClientRect().right;
+    if (stacked) detail.current.scrollIntoView({ block: 'start' });
+  }, [linkedRunShown]);
 
   if (!projectSlug) {
     return (
@@ -725,7 +741,11 @@ function EnabledFlowRunConsole({
 
   return (
     <div className="flow-run-console">
-      <aside className="flow-run-console__sidebar" aria-label="Flow runs">
+      <aside
+        ref={sidebar}
+        className="flow-run-console__sidebar"
+        aria-label="Flow runs"
+      >
         <h2 className="flow-run-console__sidebar-title">Flow runs</h2>
         {isLoading && (
           <div className="indeterminate-sweep">
@@ -747,8 +767,7 @@ function EnabledFlowRunConsole({
         )}
         {!isLoading && !error && sortedRuns.length === 0 && (
           <p className="flow-run-console__hint">
-            No Flow runs yet. Gated sessions and <code>flow start</code> runs in
-            this project workspace will appear here.
+            No Flow runs yet. Runs started in this Project’s folder appear here.
           </p>
         )}
         <ul className="flow-run-console__runs">
@@ -765,7 +784,7 @@ function EnabledFlowRunConsole({
       {/* `section`, not `main`: this renders inside the shell's `#station-main`
           landmark, and a nested second `main` makes the landmark list
           ambiguous. */}
-      <section className="flow-run-console__detail">
+      <section ref={detail} className="flow-run-console__detail">
         {activeRunId && (
           <RunDetail
             key={JSON.stringify([projectSlug, activeRunId])}

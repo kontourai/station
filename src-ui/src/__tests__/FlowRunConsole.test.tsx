@@ -338,7 +338,8 @@ describe('FlowRunConsole', () => {
     expect(
       screen.getByText('check_failed · The static check failed.'),
     ).toBeTruthy();
-    expect(screen.getAllByText('static-gates-green').length).toBeGreaterThan(0);
+    // What is missing, in the definition's own words.
+    expect(screen.getByText('verify:static passes')).toBeTruthy();
     expect(screen.getAllByText('attempt 1 of 3').length).toBeGreaterThan(0);
 
     // Exceptions + evidence manifest summary (status counts render through

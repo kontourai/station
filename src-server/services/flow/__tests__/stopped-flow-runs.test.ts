@@ -93,7 +93,7 @@ describe('a Flow run that is out of attempts', () => {
       kind: 'gate-exception',
       projectSlug: 'billing',
       title: 'Small change stopped at “Implement”',
-      body: 'The change stays within the plan.',
+      body: 'Missing: The change stays within the plan.',
       openHref: '/projects/billing/flow-console?run=run-1',
       source: { runId: 'run-1', gateId: GATE, projectSlug: 'billing' },
       missing: { description: 'The change stays within the plan.', more: 0 },
