@@ -378,7 +378,7 @@ describe('opening another Station from the page: what to allow', () => {
     expect(send.checked).toBe(false);
     expect(
       within(group).getByText(
-        'Saves it here. notes-box.example.net approves this browser first.',
+        'You ask for access on its own page. A code works from here.',
       ),
     ).toBeTruthy();
     expect(

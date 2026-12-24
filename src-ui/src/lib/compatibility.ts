@@ -148,7 +148,7 @@ export async function checkHostCompatibility(
       blocking: true,
       reason: timedOut
         ? 'Station compatibility check timed out. Check that the Station is running and reachable, then try again.'
-        : 'No Station answered at that address. Check that it’s running. If it is, open that address in a browser and ask there.',
+        : 'No Station answered at that address. Check that it’s running, or open that address in a browser and ask there.',
     };
   } finally {
     clearTimeout(timeout);

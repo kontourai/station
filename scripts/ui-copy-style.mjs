@@ -181,6 +181,7 @@ const THIRD_PARTY_NAMES = [
   'OpenAI',
   'OpenCode',
   'Sign in with Apple',
+  'Tailscale',
   'Visual Studio',
   'Visual Studio Code',
   'Wi-Fi',

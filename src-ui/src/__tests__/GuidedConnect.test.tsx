@@ -403,7 +403,7 @@ describe('GuidedConnect', () => {
       />,
     );
     const notice = screen.getByRole('alert').textContent ?? '';
-    expect(notice).toContain('as many devices as it allows');
+    expect(notice).toContain('No room for another device');
     expect(notice).toContain('station environment access devices');
     // A command reads as code, without the marks around it.
     expect(notice).not.toContain('`');

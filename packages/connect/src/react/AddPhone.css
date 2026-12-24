@@ -18,6 +18,23 @@
   justify-items: center;
   text-align: center;
 }
+.add-phone--code > p {
+  text-wrap: balance;
+}
+.add-phone__notice-place {
+  min-height: 40px;
+}
+.add-phone__notice {
+  margin: 0;
+  padding: var(--k-space-2, 8px) var(--k-space-3, 12px);
+  border: 1px solid var(--k-line, #333);
+  border-radius: var(--k-radius-md, 10px);
+  background: var(--st-sunken, rgba(128, 128, 128, 0.12));
+  font-size: var(--k-text-sm, 0.85rem);
+}
+.add-phone__notice--asking {
+  border-color: var(--k-caution, #d98e2b);
+}
 .add-phone__code {
   display: block;
   padding-top: var(--k-space-1, 4px);

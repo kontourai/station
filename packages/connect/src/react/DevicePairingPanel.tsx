@@ -4401,19 +4401,6 @@ export function HostDevicePairingPanel({
           )}
         </div>
       )}
-      {turnedAway && !adding && !addedDevice && (
-        <p role="status" className="add-phone__quiet" style={{ margin: 0 }}>
-          {turnedAway} was turned down.
-        </p>
-      )}
-      {elsewhereRequests.length > 0 && (
-        <p className="add-phone__quiet" style={{ margin: 0 }}>
-          {elsewhereRequests.length === 1
-            ? `${elsewhereRequests[0]!.deviceName} is asking too.`
-            : `${elsewhereRequests.length} more devices are asking too.`}{' '}
-          Answer at the top of Your devices.
-        </p>
-      )}
       {(focusRequestId || !(addedDevice || addingRequest)) && (
         <button
           type="button"
@@ -4429,6 +4416,21 @@ export function HostDevicePairingPanel({
         >
           {focusRequestId || decisionMessage ? 'Done' : 'Cancel'}
         </button>
+      )}
+      {!focusRequestId && !addedDevice && (
+        // Kept free from the start, so a message moves nothing.
+        <div className="add-phone__notice-place" role="status">
+          {elsewhereRequests.length > 0 ? (
+            <p className="add-phone__notice add-phone__notice--asking">
+              {elsewhereRequests.length === 1
+                ? `${elsewhereRequests[0]!.deviceName} is asking too.`
+                : `${elsewhereRequests.length} more devices are asking.`}{' '}
+              See Your devices.
+            </p>
+          ) : turnedAway && !adding ? (
+            <p className="add-phone__notice">{turnedAway} was turned down.</p>
+          ) : null}
+        </div>
       )}
     </div>
   );

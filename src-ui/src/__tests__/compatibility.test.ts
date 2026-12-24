@@ -321,7 +321,7 @@ describe('an address with no usable answer', () => {
     [
       'nothing readable answers',
       () => Promise.reject(new TypeError('Failed to fetch')),
-      'No Station answered at that address. Check that it’s running. If it is, open that address in a browser and ask there.',
+      'No Station answered at that address. Check that it’s running, or open that address in a browser and ask there.',
     ],
     [
       'something else answers',

@@ -88,7 +88,7 @@ function accessNotice(notice: LocalUiAccessNotice): string {
   if (notice.kind === 'removed')
     return `${currentDeviceNoun().sentenceStart} was removed. To use it again, add it on your computer, or use a new sign-in link.`;
   if (notice.deviceLimit)
-    return 'This Station already has as many devices as it allows. On its computer, list them with `station environment access devices`, remove one with `station environment access revoke <name>`, then sign in again.';
+    return 'No room for another device. List them with `station environment access devices`, remove one with `station environment access revoke <name>`.';
   const { status } = notice;
   const freshLink =
     'Get a fresh one with `station open`, or from Station in the menu bar or tray.';

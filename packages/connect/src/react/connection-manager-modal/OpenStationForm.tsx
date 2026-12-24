@@ -170,8 +170,14 @@ export function OpenStationForm({
               Use {called} from this device
             </span>
             <span className="station-connect-choice__detail">
-              Saves it here. {calledAtStart} approves {currentDeviceNoun().noun}{' '}
-              first.
+              {askThere ? (
+                'You ask for access on its own page. A code works from here.'
+              ) : (
+                <>
+                  Saves it here. {calledAtStart} approves{' '}
+                  {currentDeviceNoun().noun} first.
+                </>
+              )}
             </span>
           </span>
         </label>
@@ -215,12 +221,6 @@ export function OpenStationForm({
           </button>
         )}
       </div>
-      {askThere ? (
-        <p className="station-connect-open__steps">
-          A browser asks for access on the Station’s own page. A code works from
-          here.
-        </p>
-      ) : null}
       <p className="station-connect-open__steps">
         Or connect with a code:{' '}
         <button

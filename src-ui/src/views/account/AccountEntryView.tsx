@@ -123,7 +123,7 @@ function accountSubmitFailure(
   if (mode === 'sign-in' && status === 401)
     return `That ${login === 'email-password' ? 'email address' : 'username'} and password don’t match an account here. Check both and try again.`;
   if (mode === 'reset' && status === 400)
-    return 'The password wasn’t changed. This recovery link may have been used already or run out. Ask for a new one.';
+    return 'The password wasn’t changed. This recovery link was used already or has run out, so ask for a new one.';
   return undefined;
 }
 

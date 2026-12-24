@@ -1132,7 +1132,7 @@ describe('invitation entry through real account SDK requests', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'The password wasn’t changed. This recovery link may have been used already or run out. Ask for a new one.',
+      'The password wasn’t changed. This recovery link was used already or has run out, so ask for a new one.',
     );
   });
 
