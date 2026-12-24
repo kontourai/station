@@ -799,8 +799,7 @@ On a hosted Station, or for SSH destinations, **Start** opens
 **Run on a Station**. Review the destination and Project, then choose
 **Run task**. Use **Open task** in the confirmation to follow the results
 from the sending Station. Your existing chat stays on its original Station.
-With **Station Fleet** off and no other Station to choose, **Runs on** is
-plain text.
+With no other Station to choose, **Runs on** is plain text.
 
 The Project page opens on **Overview**. **Room** is shared discussion with
 people in that Project, in named channels starting with `#general`; choose the

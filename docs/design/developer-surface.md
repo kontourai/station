@@ -63,7 +63,7 @@ The Activity tab separates Activity, Tool latency, Usage, Context, and Routing.
 Activity keeps the event explorer and adds expandable current session diagnostics.
 Tool latency uses only measured result events in the loaded, filtered window;
 truncated or unreadable history is marked partial. Usage reads the receipt
-rollup and operator Station overview. The **Usage views** Feature Preview
+rollup and operator Station overview. **Usage views**
 adds charts and saved views of the selected Station's usage. Context reads
 the selected conversation's statistics, reporting missing
 occupancy explicitly and distinguishing engine observations from Station estimates.

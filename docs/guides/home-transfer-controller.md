@@ -233,8 +233,7 @@ another endpoint or start execution.
 > Only the target can become writable. Keep all three Stations and their
 > credentials intact until you have confirmed the result.
 
-1. Enable **Station Fleet** on all three personal Stations. Register HTTPS peer
-   addresses. HTTP replication is restricted to loopback. Use a trusted controller
+1. Register HTTPS peer addresses on all three personal Stations. HTTP replication is restricted to loopback. Use a trusted controller
    because it relays the room contents in memory.
 2. Prepare the transfer above. Both Stations need the same Project ID, Project
    slug and Task ID. Match title, description, priority and status (`todo` or
@@ -681,8 +680,7 @@ sequenceDiagram
 
 ### Optional independent witness
 
-Use a third personal Station on a separate failure domain. Enable
-Station Fleet there. Give the source and standby separate `home:transfer`
+Use a third personal Station on a separate failure domain. Give the source and standby separate `home:transfer`
 grants on the witness, then register its HTTPS origin and the corresponding
 credential on each peer. Keep the original direct pairing for content.
 

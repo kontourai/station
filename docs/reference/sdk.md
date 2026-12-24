@@ -8105,9 +8105,8 @@ filter; all accounts, the default profile, and a named profile remain distinct.
 Gate the connection filters on the `usageConnectionFilters` capability: an
 older host ignores them and returns unfiltered totals. `projectSlug` (with
 `localOnly`) keeps one Project's Sessions, and `groupBy: 'project'` groups by
-Project; send them only while the host's catalog lists `project-coordination`
-as on (current hosts list it as graduated), since an older host ignores the
-filter. Pass a Project's
+Project. A host from before December 21, 2026 whose `project-coordination`
+preview is off ignores the filter and returns unfiltered totals. Pass a Project's
 `groupBy: 'task'` rows to `projectUsageTotals` from
 `@kontourai/station-contracts/usage-rollup` for its total and coordinator
 share.

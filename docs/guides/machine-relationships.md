@@ -133,8 +133,7 @@ doesn’t create a return route.
 
 ### Choose a Station for a Project task
 
-Enable **Station Fleet** on the sender and on each receiver you want to
-compare. Choose **Find an available Station** in the delegation dialog.
+Choose **Find an available Station** in the delegation dialog.
 Select up to four paired Stations. **Check availability** sends the portable
 Project and folder identifiers to just those Stations. A folder identifier
 can include a private repository name. The prompt stays on the sender.
@@ -171,7 +170,7 @@ work or set a spending budget.
 
 ### Assign a ready Flow issue
 
-Enable **Station Fleet** on both Stations. Sign in as the sending owner and
+Sign in as the sending owner and
 open a Project with a local workspace. On its **Tasks** page, open
 **Assign to another Station**. Choose a
 ready GitHub issue, the destination Station, a folder if needed, and a worker.
