@@ -4,7 +4,7 @@
  * the same clock tick. File times are frozen here, so no case waits for a
  * clock or passes by luck.
  */
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -94,7 +94,8 @@ let registry: string;
 let settings: string;
 
 beforeEach(async () => {
-  home = makeTempDir('unseen-config-edit-');
+  // Without links, as on a Mac where the temp folder is behind one.
+  home = realpathSync(makeTempDir('unseen-config-edit-'));
   loader = new ConfigLoader({ projectHomeDir: home });
   await loadOrCreateAgentRegistry(loader);
   await loadAppConfigFile(home);
