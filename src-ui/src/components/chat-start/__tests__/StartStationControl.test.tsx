@@ -199,7 +199,9 @@ describe('StartStationControl', () => {
   test('with one Station, Fleet adds no Runs on choice', () => {
     previews.add('station-fleet-dashboard');
     render(<StartStationControl canChoose onOpen={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: /Runs on kontour/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Runs on kontour/ }),
+    ).toBeNull();
   });
 
   test('a paired Station makes Runs on a choice that offers Manage fleet', () => {
