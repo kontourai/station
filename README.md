@@ -193,6 +193,19 @@ Station is in active development. Install the Nightly with one command, use a
 Nightly desktop build, or run from source. The first Stable release is in
 preparation; no Stable release is published yet.
 
+Working with agents:
+
+- **Works today:** you direct your own agents and continue from another device.
+  A new chat in a Project starts with the Project's goal and instructions, and
+  work on a Task with its decisions and open questions. A finished Task offers
+  its lessons to the Project, and you decide which to keep.
+- **As a preview, off by default:** one chat as your personal lead, and an agent
+  that teammates can ask in a shared Task.
+- **Not yet:** offering your own agents to others. Today teammates can only ask
+  agents of whoever runs the Station. The
+  [constitution](docs/strategy/constitution.md#who-directs-which-agent) says
+  where this is going.
+
 ### Start alone. Bring someone in at the decision.
 
 Work privately with your coding agent. When you need a second opinion,
