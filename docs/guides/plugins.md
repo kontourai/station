@@ -1023,7 +1023,7 @@ unloading the plugin in the background.
 
 Updating or removing a plugin replaces or removes the Agents it added, never your
 chats with them, nor what the Agents know of those chats.
-After a removal the chats stay in your chat list, and installing the same plugin again
+After a removal you still find them in **Chats**, and installing the same plugin again
 brings its Agent back to them. Until then no other plugin can add an Agent with the
 same ID, so none can read them. Chats from an older Station that no longer say which
 plugin they belong to are put aside in `agents/.set-aside`, where no Agent reads them.

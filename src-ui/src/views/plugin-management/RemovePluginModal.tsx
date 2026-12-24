@@ -82,7 +82,7 @@ export function RemovePluginModal({
         {retainsData
           ? ' Its stored data and code versions will be retained.'
           : ' This cannot be undone.'}
-        {bringsAgents && ' Your chats with its agents stay in your chat list.'}
+        {bringsAgents && ' Your chats with its agents stay in Chats.'}
       </p>
       {checking && <SkeletonBlock count={1} label="Checking your apps" />}
       {removes.length > 0 && (
