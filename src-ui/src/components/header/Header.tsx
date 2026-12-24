@@ -1,3 +1,4 @@
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useProjects } from '../../contexts/ProjectsContext';
@@ -17,6 +18,19 @@ import './Header.css';
 
 const loadNavigationHistoryControls = () =>
   import('./NavigationHistoryControls');
+
+/** Back and Forward's place before they load: two toolbar buttons wide. */
+function HistoryPlace() {
+  return (
+    <span
+      aria-hidden="true"
+      style={{ display: 'flex', gap: 'var(--k-space-1)', visibility: 'hidden' }}
+    >
+      <span className="app-toolbar__icon-btn" />
+      <span className="app-toolbar__icon-btn" />
+    </span>
+  );
+}
 
 const loadHeaderBreadcrumb = () => import('./HeaderBreadcrumb');
 
@@ -125,11 +139,15 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
       </div>
 
       {!isMobile && !isMobileShell && (
-        <LazyBoundary
-          load={loadNavigationHistoryControls}
-          pending={null}
-          componentProps={{}}
-        />
+        // Graduated with Navigation history: not needed for the first view,
+        // so it loads after it, in a held place of the same size.
+        <AfterFirstView fallback={<HistoryPlace />}>
+          <LazyBoundary
+            load={loadNavigationHistoryControls}
+            pending={<HistoryPlace />}
+            componentProps={{}}
+          />
+        </AfterFirstView>
       )}
 
       {/* Breadcrumb — always show where you are: project/layout for project

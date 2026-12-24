@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { servedOn } from '../useGraduatedFeature';
+import { servedOn } from '../useSurfaceVisibilityFlags';
 
 /**
  * A feature only some hosts serve reads its catalog entry as "served" only

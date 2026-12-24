@@ -8,7 +8,7 @@ import {
   useNavigationOptional,
 } from '../contexts/NavigationContext';
 import { useOpenDeviceInRegion } from '../contexts/useOpenDeviceInRegion';
-import { servedOn } from '../hooks/useGraduatedFeature';
+import { servedOn } from '../hooks/useSurfaceVisibilityFlags';
 import { deviceFloatSourceKey } from './floatSource';
 import { getFloatingSource, isFloatDismissed, openFloat } from './floatStore';
 

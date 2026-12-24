@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { TimeGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
-import { servedOn } from '../../hooks/useGraduatedFeature';
+import { servedOn } from '../../hooks/useSurfaceVisibilityFlags';
 
 const loadLab = () => import('./DeviceLab');
 export function DeviceLabEntry({

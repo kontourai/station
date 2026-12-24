@@ -7,7 +7,6 @@ import {
   type ExecutionStation,
   STATION_READINESS_WATCH_MS,
 } from '../../hooks/useExecutionStationCatalog';
-import { useFleetVisibleAmong } from '../../hooks/useSecondStation';
 import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { modelChoiceKey } from '../../settings/modelPickerSelection';
@@ -404,7 +403,7 @@ export function StartStationMenu({
   const anchorRef = useRef<HTMLElement | null>(anchor);
   // Manage fleet shows once a second Station exists; `stations` already
   // lists the paired ones.
-  const fleet = useFleetVisibleAmong(stations.length);
+  const fleet = stations.length > 1;
   const now = useCoarseNow(undefined, {
     intervalMs: STATION_READINESS_WATCH_MS,
   });

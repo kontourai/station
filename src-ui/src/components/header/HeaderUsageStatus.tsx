@@ -1,3 +1,4 @@
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { LazyBoundary } from '../LazyBoundary';
@@ -9,7 +10,13 @@ export function HeaderUsageStatus(props: {
   onNavigate?: () => void;
 }) {
   const { observation } = useAuthorityPersistence();
-  return observation ? <ObservedUsageStatus {...props} /> : null;
+  // Graduated with the usage status capsule: it shows only with something to
+  // say, after its reads, so it loads after the first view.
+  return observation ? (
+    <AfterFirstView>
+      <ObservedUsageStatus {...props} />
+    </AfterFirstView>
+  ) : null;
 }
 
 function ObservedUsageStatus(props: {

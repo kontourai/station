@@ -23,7 +23,7 @@ import {
   regionSurfacePane,
 } from '../regions/region-surface-panes';
 import './RegionEmptyChooser.css';
-import { servedOn } from '../hooks/useGraduatedFeature';
+import { servedOn } from '../hooks/useSurfaceVisibilityFlags';
 
 /** The gap between the "+" and the panel it opens, above or below. */
 const GAP = 4;

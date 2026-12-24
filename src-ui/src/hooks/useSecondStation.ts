@@ -35,11 +35,3 @@ export function useFleetVisible(savedStations?: number): boolean {
     ...(savedStations !== undefined ? { savedStations } : {}),
   });
 }
-
-/**
- * The same rule where the caller already lists every Station it can run on
- * (this one and the paired ones), so nothing more is read.
- */
-export function useFleetVisibleAmong(stationCount: number): boolean {
-  return stationCount > 1;
-}

@@ -435,7 +435,7 @@ and nothing reads it. Read what replaced it:
 | It became | Read instead |
 | --- | --- |
 | A setting | The setting: `booleanSettingSwitch(config, '<key>')` on the server, with the key from `RETIRED_PREVIEW_SETTINGS` in [`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts). A route answers `settingDisabledRefusal` (`setting_disabled`) while it is off. |
-| Served only by some hosts | A capability flag in [`station-capability-flags.ts`](../../src-server/capabilities/station-capability-flags.ts), which clients check with `hasCapability` ([server scope](../../src-server/AGENTS.md)). For an entry the catalog lists only where it is served, such as the personal-host Browser and Device entries, use [`servedOn(previews, id)`](../../src-ui/src/hooks/useGraduatedFeature.ts): the entry must be listed and on. A missing entry means not served. |
+| Served only by some hosts | A capability flag in [`station-capability-flags.ts`](../../src-server/capabilities/station-capability-flags.ts), which clients check with `hasCapability` ([server scope](../../src-server/AGENTS.md)). For an entry the catalog lists only where it is served, such as the personal-host Browser and Device entries, use [`servedOn(previews, id)`](../../src-ui/src/hooks/useSurfaceVisibilityFlags.ts): the entry must be listed and on. A missing entry means not served. |
 | On everywhere | Nothing. Delete the check and keep the feature on (owner rule 15). |
 
 No helper reads a missing entry as on: a feature on everywhere needs no read

@@ -3,7 +3,6 @@ import {
   effectiveExecutionStationId,
   useExecutionStations,
 } from '../../hooks/useExecutionStationCatalog';
-import { useFleetVisibleAmong } from '../../hooks/useSecondStation';
 import { ArrowDownGlyph, MonitorGlyph } from '../icons/Glyph';
 
 /**
@@ -42,7 +41,7 @@ export function useStartStationChoice({
     });
   // Manage fleet shows once a second Station exists; `stations` already
   // lists the paired ones.
-  const fleet = useFleetVisibleAmong(stations.length);
+  const fleet = stations.length > 1;
   const selectedId = effectiveExecutionStationId(
     environmentId,
     defaultEnvironment,

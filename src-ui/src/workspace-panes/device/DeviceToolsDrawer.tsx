@@ -48,7 +48,7 @@ import {
   useDeviceToolsSnapshot,
 } from './deviceToolsApi';
 import './DeviceToolsDrawer.css';
-import { servedOn } from '../../hooks/useGraduatedFeature';
+import { servedOn } from '../../hooks/useSurfaceVisibilityFlags';
 
 /**
  * The Device pane's Tools drawer and accessibility overlay (#1971, D10).

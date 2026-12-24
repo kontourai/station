@@ -120,7 +120,7 @@ import {
 } from './devicePaneStateStorage';
 import { type PaneMenuItem, PaneOverflowMenu } from './PaneOverflowMenu';
 import './DeviceWorkspacePane.css';
-import { servedOn } from '../hooks/useGraduatedFeature';
+import { servedOn } from '../hooks/useSurfaceVisibilityFlags';
 
 // The Tools drawer and the accessibility overlay (#1971) load on first use:
 // most device sessions never open them.
