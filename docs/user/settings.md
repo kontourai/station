@@ -1346,8 +1346,7 @@ to create or edit a rule.
 ### Try new-issue triage on Station
 
 To review existing issues, use [Import issue](getting-started.md#bring-an-issue-into-your-backlog).
-For new arrivals, enable **GitHub automation observations** and **GitHub
-new issue and pull request triggers**. Use a GitHub polling source for
+For new arrivals, turn on **GitHub automation observations**. Use a GitHub polling source for
 `kontourai/station` with issue read access. Its grants must allow
 `dispatch-task` for the Project and Agent in the rule.
 

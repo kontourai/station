@@ -562,10 +562,9 @@ yet: Station keeps it with the run. It is one of these:
 
 ## Start a Task when an issue or pull request is opened
 
-On a personal Station, open **Settings → Advanced → Feature previews**.
-Enable **GitHub automation observations** and **GitHub new issue and pull
-request triggers**. To start Tasks, also enable **GitHub automation Tasks**.
-The new item preview is unavailable on hosted Stations.
+On a personal Station, open **Settings → Agent runs** and turn on **GitHub
+automation observations**. To start Tasks, also turn on **GitHub automation
+Tasks**. Hosted Stations do not watch for new items.
 
 The first poll sets a starting point and skips existing items. Opening a
 draft pull request counts once. Without a stored credential, Station checks

@@ -3037,7 +3037,7 @@ request found on a Task's own branch also appears in
 
 Served wherever pull request agent feedback is composed (the
 `pullRequestFeedback` capability flag; a hosted Station answers 404). While the
-Feature Preview is off the routes still answer, nothing is watched, and the
+`pullRequestAgentFeedback` setting is off the routes still answer, nothing is watched, and the
 view says `available: false`:
 
 - `GET /api/tasks/:taskId/pull-request-watch` returns the Task's

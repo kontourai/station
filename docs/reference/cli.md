@@ -2802,8 +2802,8 @@ automation observations** setting (Settings → Agent runs).
 
 `stream-reset` starts a stopped new issue or pull request stream again from
 now. Its next look takes a new baseline, so items opened while it was stopped
-never start runs. It needs the **GitHub new issue and pull request triggers**
-preview, and a stream that has not stopped is refused.
+never start runs. It needs the **GitHub automation observations** setting,
+and a stream that has not stopped is refused.
 
 `deliveries` prints `deliveries` (default 50) and `polls`: each row's outcome
 (`matched`, `no-match`, `ignored`, `suppressed` or `refused` with a reason,
@@ -4445,8 +4445,8 @@ feature is broken, it means nothing has been captured.
 
 Run `station storage` to print the targeted Station's database storage report
 as JSON. It uses the normal [target flags](#choosing-which-station-a-command-talks-to)
-and requires operator access on a personal Station. Enable **Database storage
-report** in **Settings → Advanced → Feature previews**. A refused request exits
+and requires operator access on a personal Station. Growth over time needs
+**Daily database size samples** in **Settings → Advanced → Host options**. A refused request exits
 nonzero. See the [database storage report reference](api.md#database-storage-report)
 for fields and thresholds.
 

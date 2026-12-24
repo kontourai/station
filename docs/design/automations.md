@@ -86,12 +86,12 @@ Signed push ingress and automatic publication remain separate.
 
 ### New issues and pull requests
 
-Enable **GitHub new issue and pull request triggers** alongside **GitHub
-automation observations**. Rule creation, edits and proposals for these types
-return `feature_preview_disabled` while the new preview is off. **GitHub
-automation Tasks** is also required to start a Task. Pending item intents are
-held while the new preview is off and are subject to the usual authority and
-freshness checks when it returns.
+New issue and pull request triggers follow the **GitHub automation
+observations** setting, which absorbed their preview on 2026-12-21. Rule
+creation, edits and proposals for these types are refused while it is off.
+**GitHub automation Tasks** is also required to start a Task. Pending item
+intents are held while observations are off and are subject to the usual
+authority and freshness checks when they return.
 
 Each enabled source polls the event types used by its `observe` or `live`
 rules. Workflow rules still use their pinned workflow run endpoints when
