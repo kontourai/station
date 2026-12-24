@@ -227,13 +227,9 @@ export function buildChatActions(
     rows.push({
       key: 'turn-into-task',
       group: 'chat',
-      label: workspacePreview
-        ? turnIntoTask.shaping
-          ? 'Stop shaping'
-          : 'Turn into Task'
-        : turnIntoTask.shaping
-          ? 'Stop shaping this task'
-          : 'New task from this',
+      label: turnIntoTask.shaping
+        ? 'Stop shaping this Task'
+        : 'Make this a Task',
       onSelect: turnIntoTask.onSelect,
     });
   } else if (
@@ -243,7 +239,7 @@ export function buildChatActions(
     rows.push({
       key: 'turn-into-task',
       group: 'chat',
-      label: workspacePreview ? 'Turn into Task' : 'New task from this',
+      label: 'Make this a Task',
       disabled: true,
       disabledReason: input.withheld.reason,
       onSelect: () => {},

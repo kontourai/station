@@ -313,7 +313,7 @@ describe('each folded group holds its own rows, one group open at a time', () =>
     expect(unfold(sheet, 'Continue elsewhere')).toEqual([
       'Open a side chat',
       'New chat from here',
-      'Turn into Task',
+      'Make this a Task',
       'Put in Orbit…',
     ]);
     // Opening one group folds the last one.
@@ -333,7 +333,7 @@ describe('each folded group holds its own rows, one group open at a time', () =>
   test('a chat with no finished reply leaves out the side chat and the fork, and explains Switch agent', () => {
     const sheet = mount({ answered: false, working: true }, 'phone');
     expect(unfold(sheet, 'Continue elsewhere')).toEqual([
-      'Turn into Task',
+      'Make this a Task',
       'Put in Orbit…',
     ]);
     unfold(sheet, 'Agent');
