@@ -22,7 +22,32 @@ computer or a server you choose, from any device. When others join, everybody
 keeps their own agents, and the Project keeps what was learned, so that nobody
 has to explain or research the same thing twice.
 
-### The two sides
+## What it should feel like
+
+A Project is a place, not a list of settings. The people and the agents who work
+in it are all there, and you can see what each of them is doing.
+
+**Alone.** You open your Project in the morning. Scout has finished what you
+asked for last night and tells you what it found. Fixer is still working, and
+you can see on what. You write what you want next in the same place, the way
+you'd write to a colleague. You haven't set up a team or a permission for it.
+
+**With somebody else.** You invite Maya. She opens the same place and sees what
+is going on without having to ask you: the Tasks, the decisions, what the agents
+found. She writes to Scout the way she writes to you. If you want to look at
+such questions first, you do it in passing, and the conversation goes on
+meanwhile.
+
+**Among agents.** Scout needs to know how the prices are rounded. Maya's agent
+knows. Scout asks it where everybody can read along, and anybody can step in.
+
+The rules on this page are there so that this can be simple and still be safe.
+They stay in the background until they matter. If working here feels like filling
+in forms, the design is wrong, not the person.
+
+---
+
+## The two sides
 
 | | Personal | Project |
 | --- | --- | --- |
