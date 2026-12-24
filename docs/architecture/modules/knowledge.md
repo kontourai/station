@@ -109,7 +109,7 @@ mutate the root through the Knowledge routes.
 Project Task learning and automatic Project tool discovery exclude it.
 Existing roots without the policy retain their prior access rules.
 
-The default-off Private memory preview registers a per-owner `corpus-private-memory`
+The default-off Private memory setting (`privateMemory`) registers a per-owner `corpus-private-memory`
 root through the same registry. Its adapter validates the exact private
 registration on each access and exposes ordinary record reads only. Owners
 can propose a memory or correction through the memory route.

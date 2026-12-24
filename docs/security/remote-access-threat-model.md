@@ -399,7 +399,7 @@ per-caller session reader. Registry/path management and HTTP member writes
 remain denied. No additional index, migration or host-path capability follows
 from this read allowlist.
 
-The default-off Private memory preview uses an author-private root. The
+The default-off Private memory setting (`privateMemory`) uses an author-private root. The
 operator creates proposals through its explicit endpoint; pending proposals are
 not records or search inputs. Project membership and delegation do not grant
 access. The owner or an approved personal-account device may read under the

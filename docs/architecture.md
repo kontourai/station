@@ -158,7 +158,8 @@ second canonical chat entry point. The SDK's `streamConversationTurn` and
 `streamMessage` helpers call it directly, and it serves only Station-engine
 Agents. Use the Session API when a client must support either engine kind.
 On a new session's first turn it may add a short
-brief of the person's confirmed private memory when that preview is on
+brief of the person's confirmed private memory when the default-off
+`privateMemory` setting is on
 ([Knowledge guide](guides/knowledge.md#review-recall-and-brief)). A Session in
 a Project also starts with the Project brief and memory index on every engine,
 external ones included
