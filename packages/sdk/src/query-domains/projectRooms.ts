@@ -1019,7 +1019,15 @@ export function useProjectRoom(
           return;
         case 'unavailable':
           // The room is gone or no longer readable: discovery says which.
-          await reconcile();
+          try {
+            await client.invalidateQueries(
+              { queryKey: root },
+              { throwOnError: true },
+            );
+          } catch {
+            return;
+          }
+          if (active) hub.resume();
           return;
         case 'disconnected':
           connected.current = false;

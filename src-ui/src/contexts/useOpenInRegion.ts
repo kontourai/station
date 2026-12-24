@@ -92,6 +92,18 @@ function placedPaneIds(regions: RegionArrangement): string[] {
 }
 
 /**
+ * The surface `openInRegion` would open, or null, for a caller that asks
+ * before it offers the open. The command palette asks here: importing the
+ * inventory from its own chunk splits that file into one more Home request,
+ * and a plain re-export does the same, so this stays a function.
+ */
+export function regionSurfaceToOpen(
+  instance: WorkspacePaneInstance,
+): string | null {
+  return regionSurfaceOfPane(instance);
+}
+
+/**
  * Open a pane instance in a dock region (#2048): the one producer callers
  * use for a cross-region open, generalising `showSurface(id, intent)` to an
  * instance. Resolves the instance to its surface through the pane inventory
@@ -119,7 +131,7 @@ export function openInRegion(
   instance: WorkspacePaneInstance,
   options?: OpenInRegionOptions,
 ): OpenInRegionOutcome {
-  const surfaceId = regionSurfaceOfPane(instance);
+  const surfaceId = regionSurfaceToOpen(instance);
   if (surfaceId === null) return { ok: false, reason: 'no-surface' };
   return model.openSurfaceInRegion(surfaceId, options);
 }

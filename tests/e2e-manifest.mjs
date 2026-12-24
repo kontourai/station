@@ -807,6 +807,7 @@ export const e2eManifest = [
     bucket: 'smoke-live',
     // Disabled in CI until #2318 (scripts/lib/account-requirement.mjs).
     requiresAccount: 'a signed-in Claude Code or Codex CLI',
+    sendsRealTurns: true,
     surface: 'Agents',
     tierTarget: 'full',
     primary: true,
@@ -2817,6 +2818,8 @@ export function listE2ESourceFiles(rootDir = process.cwd()) {
 /**
  * `requiresAccount` names the signed-in account a spec needs; CI skips such a
  * spec before it starts (scripts/lib/account-requirement.mjs, until #2318).
+ * `sendsRealTurns` marks one that also spends that account, which waits to be
+ * asked for everywhere.
  * A declaration that names nothing would disable coverage for no stated
  * reason, so it is refused.
  */
@@ -2828,6 +2831,28 @@ export function requiresAccountErrors(entry) {
     : [
         `${entry.path} declares requiresAccount without naming the account it needs.`,
       ];
+}
+
+/**
+ * The PR lane picks its specs by itself, some of them because a file changed.
+ * One that needs a real account must never be picked that way: a person asks
+ * for it. CI has no account either, so there it would be listed and skipped.
+ */
+export function prSmokeAccountErrors(
+  contract = PR_BROWSER_SMOKE_CONTRACT,
+  manifest = e2eManifest,
+) {
+  const needsAccount = new Set(
+    manifest
+      .filter((entry) => 'requiresAccount' in entry)
+      .map((entry) => entry.path),
+  );
+  return [...contract.journeys, ...contract.whenChanged]
+    .filter(({ path }) => needsAccount.has(path))
+    .map(
+      ({ path }) =>
+        `${path} needs a signed-in account, so the PR browser smoke cannot start it.`,
+    );
 }
 
 export function validateE2EManifest({
@@ -2924,6 +2949,7 @@ export function validateE2EManifest({
     }
   }
 
+  errors.push(...prSmokeAccountErrors());
   for (const journey of [
     ...PR_BROWSER_SMOKE_CONTRACT.journeys,
     ...PR_BROWSER_SMOKE_CONTRACT.whenChanged,

@@ -1,0 +1,29 @@
+{
+  "revision": "85758e5fe043baef7218dd128bf464e175e54897",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the new focus, refusal and announcement text against ActionControl and its browser test. Loading on the SDK Button passes through the same control. The new optional outcome is described where pending is.","inputs":["docs/reference/sdk.md","packages/sdk/src/components/ActionControl.css","packages/sdk/src/components/ActionControl.tsx","src-ui/src/__tests__/action-control-focus.browser.test.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked every citing document. None describes how a busy button handles focus; the SDK export list and tutorial are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked every citing document. None describes how a busy button handles focus; the SDK export list and tutorial are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked every citing document. The hygiene guide uses the control as the owner for standard actions, which still holds; the reference covers the new behavior.","inputs":["packages/sdk/src/components/ActionControl.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked every citing document. The hygiene guide uses the control as the owner for standard actions, which still holds; the reference covers the new behavior.","inputs":["packages/sdk/src/components/ActionControl.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked every citing document. A busy control that still has focus looks the same as a disabled one.","inputs":["packages/sdk/src/components/ActionControl.css"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked every citing document. The disabled look now also covers a decision button that keeps focus; policy delivery and decision claims are unaffected.","inputs":["src-ui/src/components/chat/InputRequestDecision.css"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked every citing document. Save now tells assistive technology whether it worked; the guide's save and test steps are unchanged.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked every citing document. Save now tells assistive technology whether it worked; the guide's save and test steps are unchanged.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked every citing document. The manifest gains one browser test in an existing category; its rules are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked every citing document. The manifest gains one browser test in an existing category; its rules are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Checked every citing document. The manifest gains one browser test in an existing category; its rules are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

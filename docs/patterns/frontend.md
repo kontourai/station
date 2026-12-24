@@ -356,7 +356,7 @@ in the shared `@media` blocks only. `WriteOutcome` renders the chip as one
 element and puts an `id` you pass on it, never on a wrapper, so `lead` makes it
 the footer's own child in every host. While the chip says **Saving…**,
 **Checking…** or **Deleting…**, the primary button keeps its resting label,
-disabled and `aria-busy`: a pending write is said once, by the chip. A tool call's outcome is derived once in
+unavailable and `aria-busy`: a pending write is said once, by the chip. A tool call's outcome is derived once in
 `toolCallOutcomes` (`components/chat/tool-call-labels`): one word and one tone
 each. A call a person or Station refused reads **User denied** or **Blocked by
 Station**, after a reload as well, and never also **No result recorded**, the one
