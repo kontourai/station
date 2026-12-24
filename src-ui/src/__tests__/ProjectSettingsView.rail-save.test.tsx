@@ -636,7 +636,7 @@ test("Chat defaults shows whether other tools' chats are copied, and a no is sav
   // Off, the row no longer says that anything is copied.
   expect(
     screen.getByText(
-      'Station copies no chats you have in this folder with Claude Code, Codex and other tools. Chats copied before stay in Station.',
+      'Chats you have in this folder with Claude Code, Codex and other tools stay out of Station. Chats copied before stay in Station.',
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/copies the full text/)).toBeNull();

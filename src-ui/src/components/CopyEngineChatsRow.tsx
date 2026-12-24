@@ -8,10 +8,10 @@ function description(creating: boolean, checked: boolean): string {
   if (creating)
     return checked
       ? 'Station copies the full text of the chats you have in this folder with Claude Code, Codex and other tools.'
-      : 'Station copies no chats you have in this folder with Claude Code, Codex and other tools.';
+      : 'Chats you have in this folder with Claude Code, Codex and other tools stay out of Station.';
   return checked
     ? 'Station copies the full text of the chats you have in this folder with Claude Code, Codex and other tools. If you turn this off, chats copied before stay in Station.'
-    : 'Station copies no chats you have in this folder with Claude Code, Codex and other tools. Chats copied before stay in Station.';
+    : 'Chats you have in this folder with Claude Code, Codex and other tools stay out of Station. Chats copied before stay in Station.';
 }
 
 /**
