@@ -2175,6 +2175,17 @@
   text-align: start;
 }
 
+/* From the left, so nothing jumps when the second line arrives. */
+.task-room-header-controls[data-phone] .task-room-status-pill {
+  justify-content: flex-start;
+  padding-inline: var(--k-space-2);
+}
+.task-room-header-controls[data-phone]
+  .task-room-status-pill
+  > [aria-hidden]:last-child {
+  margin-inline-start: auto;
+}
+
 .task-room-header-controls[data-phone] .task-room-status-now {
   display: grid;
   flex: 1;
@@ -2182,6 +2193,7 @@
 }
 
 .task-room-header-controls[data-phone] .task-room-status-now > :last-child {
+  font-size: var(--k-text-xs);
   overflow: hidden;
   color: var(--k-text-muted);
   text-overflow: ellipsis;
