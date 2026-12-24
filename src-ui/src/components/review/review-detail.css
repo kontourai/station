@@ -7,7 +7,7 @@
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   .review-layout {
-    --review-edge: var(--space-8);
+    --review-edge: var(--k-space-4);
     --review-row-margin: 0.5rem;
   }
 }
