@@ -3120,9 +3120,9 @@ describe('the bell agrees with the client fold (station#3227 B1)', () => {
   /*
    * THE AGREEMENT MATRIX. For every lifecycleState × status × pendingReview ×
    * answerability shape, what this projection emits must be the shared
-   * disposition's rendering plus exactly the three documented local rules:
-   * the `answerable` suppression on awaiting items (archive#1745), the `dead`-binding
-   * suppression on failures (archive#1914), and request-outranks-failure (archive#1548).
+   * disposition's rendering plus exactly the two documented local rules:
+   * the `answerable` suppression on awaiting items (archive#1745) and
+   * request-outranks-failure (archive#1548).
    * The client fold's own matrix test asserts its labels against the SAME
    * shared fold, so the two surfaces agreeing is transitive through these two
    * pins — a predicate that stops consulting the fold reds here with the
@@ -3202,9 +3202,7 @@ describe('the bell agrees with the client fold (station#3227 B1)', () => {
           expected =
             answerable && shape.pendingReview
               ? ['review_pending'] // archive#1548: the open request outranks the bare failure
-              : shape.status !== 'dead'
-                ? ['session-failed']
-                : []; // archive#1914: a dead binding is hopeless
+              : ['session-failed'];
         } else if (disposition.state === 'awaiting') {
           expected = answerable
             ? [disposition.via === 'blocked' ? 'needs_input' : disposition.via]

@@ -178,7 +178,7 @@ describe('the Inbox hears of a run that needs the person', () => {
         expect.objectContaining({
           kind: 'session-failed',
           title: 'Compare the price tables',
-          code: ENGINE_SESSION_BINDING_DEAD_CODE,
+          failureCode: ENGINE_SESSION_BINDING_DEAD_CODE,
         }),
       ]);
       expect(needsYouCount).toBe(1);

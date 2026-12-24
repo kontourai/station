@@ -260,7 +260,7 @@ export function explainSessionFailure(
       signInEngine: item.engine,
     };
   }
-  if (item.code === ENGINE_SESSION_BINDING_DEAD_CODE)
+  if (item.failureCode === ENGINE_SESSION_BINDING_DEAD_CODE)
     return {
       cause:
         'The engine lost its session for this chat. Send your message again to go on.',

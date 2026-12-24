@@ -20,6 +20,7 @@ import type {
   GateReviewAttentionItem,
   GateRouteBackAttentionItem,
   NeedsInputAttentionItem,
+  PluginLifecycleProposalAttentionItem,
   ProposedChangeAttentionItem,
   PullRequestFeedbackAttentionItem,
   ReviewPendingAttentionItem,
