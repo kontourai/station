@@ -29,7 +29,7 @@ import {
 } from '../../../src-shared/interactive-workspace-performance-timing.js';
 import { AttachmentRefusedError } from '../../services/orchestration/attachment-blob-store.js';
 import type { ProjectTaskRoomRuntime } from '../../services/orchestration/project-task-room-runtime.js';
-import { getBody, param, validate } from '../schemas/schemas.js';
+import { errorMessage, getBody, param, validate } from '../schemas/schemas.js';
 import { SSE_KEEPALIVE_FRAME, streamSSE } from '../sse-response.js';
 import {
   taskRecordResponse,
@@ -639,7 +639,7 @@ export function createProjectTaskRoomRoutes(
       } catch (error) {
         if (error instanceof AttachmentRefusedError)
           return c.json(
-            { success: false, error: error.message, code: error.code },
+            { success: false, error: errorMessage(error), code: error.code },
             409,
           );
         throw error;
