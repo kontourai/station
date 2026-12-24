@@ -164,7 +164,8 @@
 
 .chat-inspector__checkout {
   display: grid;
-  gap: var(--k-space-3);
+  /* One block: the folder, branch and changed files sit close together. */
+  gap: var(--k-space-2);
   margin: 0;
 }
 
@@ -200,8 +201,62 @@
   font-family: var(--k-font-mono);
 }
 
-.chat-inspector__checkout > div:has(.chat-inspector__folder) {
+.chat-inspector__checkout
+  > div:has(.chat-inspector__folder:not(.chat-inspector__folder--stacked)) {
   align-items: center;
+}
+
+/* A chat with its own folder: the name and path, then its actions on the
+   same left edge, close together; the icon stays on the name's line. */
+.chat-inspector__folder--stacked {
+  display: grid;
+  justify-content: stretch;
+  gap: 0;
+}
+
+.chat-inspector__folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-3);
+}
+
+.chat-inspector__folder--stacked .chat-inspector__folder-actions {
+  /* The first ghost button's inline padding moves outside the text edge. */
+  margin-inline-start: calc(-1 * var(--k-space-1));
+}
+
+.chat-inspector__checkout code {
+  overflow-wrap: anywhere;
+}
+
+.chat-inspector__base {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* The changed files open Changes: a full-width row with a chevron. */
+.chat-inspector__changes-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  inline-size: 100%;
+  min-block-size: var(--touch-target-min, 44px);
+  margin-block: calc((1lh - var(--touch-target-min, 44px)) / 2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.chat-inspector__changes-link > svg {
+  flex: none;
+  margin-inline-end: calc(-1em * 4.6 / 16);
+  color: var(--k-text-muted);
 }
 
 .chat-inspector__checkout dt {

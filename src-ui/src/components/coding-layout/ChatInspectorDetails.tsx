@@ -28,6 +28,7 @@ import {
   ArrowRightGlyph,
   BranchGlyph,
   ChartGlyph,
+  DiffGlyph,
   EngineGlyph,
   FolderGlyph,
 } from '../icons/Glyph';
@@ -258,6 +259,10 @@ function Running({
   const project = details.workspace?.projectName;
   const directory = details.workspace?.directory ?? undefined;
   const managed = details.workspace?.managed === true;
+  // The folder's path shows under its name for a chat with its own folder;
+  // then its actions sit under it, on the same left edge.
+  const showsPath = Boolean(directory && (project || checkout));
+  const stacked = showsPath || Boolean(checkout);
   const branch = git?.isRepo && git.branch;
   return (
     <>
@@ -293,7 +298,9 @@ function Running({
                 <FolderGlyph />
                 <span className="sr-only">Workspace</span>
               </dt>
-              <dd className="chat-inspector__folder">
+              <dd
+                className={`chat-inspector__folder${stacked ? ' chat-inspector__folder--stacked' : ''}`}
+              >
                 {/* One folder line: its name, then where it is, as main's
                     Workspace row said it. A folder Station made is named,
                     its hashed path kept as the tooltip; any other prints
@@ -304,8 +311,7 @@ function Running({
                       checkout?.projectSlug ||
                       (managed ? MANAGED_WORKSPACE_LABEL : directory)}
                   </span>
-                  {directory &&
-                    (project || checkout) &&
+                  {showsPath &&
                     (managed ? (
                       <span
                         className="chat-inspector__folder-path"
@@ -319,27 +325,31 @@ function Running({
                       </span>
                     ))}
                 </span>
-                {details.workspace?.action && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={details.workspace.action.onSelect}
-                  >
-                    {details.workspace.action.label}
-                  </Button>
-                )}
-                {checkout && (
-                  <ChatInspectorOpenIn
-                    key={JSON.stringify([
-                      data.apiBase,
-                      data.requestScope?.authorityKey,
-                      data.conversationId,
-                      checkout.workingDir,
-                    ])}
-                    data={data}
-                    folder={checkout.workingDir}
-                    onOpenFiles={onOpenFiles}
-                  />
+                {(details.workspace?.action || checkout) && (
+                  <span className="chat-inspector__folder-actions">
+                    {details.workspace?.action && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={details.workspace.action.onSelect}
+                      >
+                        {details.workspace.action.label}
+                      </Button>
+                    )}
+                    {checkout && (
+                      <ChatInspectorOpenIn
+                        key={JSON.stringify([
+                          data.apiBase,
+                          data.requestScope?.authorityKey,
+                          data.conversationId,
+                          checkout.workingDir,
+                        ])}
+                        data={data}
+                        folder={checkout.workingDir}
+                        onOpenFiles={onOpenFiles}
+                      />
+                    )}
+                  </span>
                 )}
               </dd>
             </div>
@@ -355,24 +365,14 @@ function Running({
               </dd>
             </div>
           )}
-        </dl>
-      )}
-      {checkout && data.requestScope && git?.isRepo && (
-        <dl className="chat-inspector__facts">
-          <div>
-            <dt>Project remote base</dt>
-            <dd>
-              {base.isError ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void base.refetch()}
-                >
-                  Retry base comparison
-                </Button>
-              ) : base.isFetching ? (
-                <SkeletonBlock count={1} label="Loading Project base" />
-              ) : comparison ? (
+          {/* The base comparison is a fact only when it has a value: no
+              "Unavailable" row, and no Retry a person must press. */}
+          {branch && comparison && (
+            <div>
+              <dt>
+                <span className="sr-only">Project remote base</span>
+              </dt>
+              <dd className="chat-inspector__base">
                 <span
                   role="img"
                   aria-label={`${comparison.ref} · ${comparison.ahead} ahead, ${comparison.behind} behind`}
@@ -380,19 +380,33 @@ function Running({
                   {comparison.ref.slice('refs/remotes/'.length)} · ↑
                   {comparison.ahead} ↓{comparison.behind}
                 </span>
-              ) : (
-                'Unavailable'
-              )}
-            </dd>
-          </div>
+              </dd>
+            </div>
+          )}
+          {git?.isRepo && git.changes.length > 0 && (
+            <div>
+              <dt>
+                <DiffGlyph />
+              </dt>
+              <dd>
+                {/* A row that opens Changes, with the chevron the other
+                    lines that open something carry. */}
+                <button
+                  type="button"
+                  className="chat-inspector__changes-link"
+                  onClick={onOpenChanges}
+                >
+                  <span>
+                    {git.changes.length} changed{' '}
+                    {git.changes.length === 1 ? 'file' : 'files'}
+                    {counts && ` · +${counts.additions} −${counts.deletions}`}
+                  </span>
+                  <ArrowRightGlyph />
+                </button>
+              </dd>
+            </div>
+          )}
         </dl>
-      )}
-      {git?.isRepo && git.changes.length > 0 && (
-        <Button size="sm" variant="ghost" onClick={onOpenChanges}>
-          {git.changes.length} changed{' '}
-          {git.changes.length === 1 ? 'file' : 'files'}
-          {counts && ` · +${counts.additions} −${counts.deletions}`}
-        </Button>
       )}
     </>
   );

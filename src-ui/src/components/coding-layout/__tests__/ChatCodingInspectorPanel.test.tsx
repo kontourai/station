@@ -4,7 +4,14 @@ import type { EngineAccountUsageWindow } from '@kontourai/station-contracts/engi
 import type { SessionGoalRead } from '@kontourai/station-contracts/session-goal';
 import { type ApiRequestScope, getJson } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { setShowEstimatedCosts } from '../../../lib/cost-formatting';
@@ -516,6 +523,24 @@ test('Details reads the compared base from the inspector checkout on its Station
     'https://station.example/api/coding/git/status?projectSlug=station&path=%2Frepo%2Fstation&compareProjectBase=1',
     expect.objectContaining({ requestScope: scope }),
   );
+});
+
+test('the compared base shows only with a value: no Unavailable row and no Retry to press', async () => {
+  vi.mocked(getJson).mockRejectedValue(new Error('Couldn’t read Project base'));
+  mount('conv', 'codex', true);
+  await waitFor(() => expect(getJson).toHaveBeenCalled());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(screen.queryByText('Unavailable')).toBeNull();
+  expect(screen.queryByText(/↑\d+ ↓\d+/)).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Retry base comparison' }),
+  ).toBeNull();
+  // The changed files are a row that opens Changes.
+  expect(
+    screen.getByRole('button', { name: '2 changed files · +2 −1' }),
+  ).toBeTruthy();
 });
 
 test('Details shows the active execution, lineage, child-inclusive usage, provider limit and checks', async () => {
