@@ -65,7 +65,7 @@ cannot establish release readiness.
 
 ## Relationships
 
-- **Agent Runtime -> Evidence Governance**: Sessions emit execution events. A caller can explicitly request an eligible Flow definition; its bound run evaluates the relevant evidence. A definition's presence in the workspace does not create that binding, and Session completion alone is not a gate verdict.
+- **Agent Runtime -> Evidence Governance**: Sessions emit execution events. A Session bound to an eligible Flow definition has its run evaluate the relevant evidence, but the public start command does not accept a definition today. A definition's presence in the workspace does not create that binding, and Session completion alone is not a gate verdict.
 - **Agent Runtime -> Workspace Surfaces**: Sessions, turns, runs, approvals, and terminal state are rendered inside project layouts and session-context surfaces.
 - **Extension Ecosystem -> Agent Runtime**: Plugins contribute Agents, engine connections, skills, integrations, and supported providers. Delivery depends on engine capabilities and grants.
 - **Extension Ecosystem -> Workspace Surfaces**: Plugins can contribute layouts, layout tabs, Workspace Panes, built-in-compatible components, and MCP-UI panels.

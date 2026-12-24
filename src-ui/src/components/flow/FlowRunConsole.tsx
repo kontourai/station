@@ -665,7 +665,9 @@ interface FlowRunConsoleProps {
 
 export function FlowRunConsole(props: FlowRunConsoleProps = {}) {
   const features = useDeveloperFeatures();
-  if (!features.flow)
+  // A link to one run always opens it: the Inbox says a run stopped and sends
+  // people here to see why, whatever this device's preview says.
+  if (!features.flow && !props.initialRunId)
     return (
       <Empty
         label="Flow delivery preview is off"

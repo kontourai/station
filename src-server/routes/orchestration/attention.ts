@@ -47,6 +47,20 @@ export function createAttentionRoutes(
       mayShareLoad?: true;
     };
     /**
+     * The slugs of the Projects THIS request's caller may read. Absent fails
+     * closed: no item found by its Project alone.
+     */
+    viewerReadableProjectSlugs?: (c: Context) => Promise<ReadonlySet<string>>;
+    /**
+     * Whether THIS request's caller is a person whom the exception route of
+     * this Flow run admits. Absent: no item claims the caller can.
+     */
+    viewerMayAcceptFlowException?: (
+      c: Context,
+      projectSlug: string,
+      runId: string,
+    ) => Promise<boolean>;
+    /**
      * #2323 S5: whether THIS request's caller is the Station operator, the
      * one person plugin lifecycle proposals are addressed to. Absent fails
      * closed: no proposal items.
@@ -89,6 +103,17 @@ export function createAttentionRoutes(
           }) => options.viewerPairingDecisionFor!(c.req.raw, pending),
         }
       : {}),
+    ...(options.viewerReadableProjectSlugs
+      ? {
+          readableProjectSlugs: () => options.viewerReadableProjectSlugs!(c),
+        }
+      : {}),
+    ...(options.viewerMayAcceptFlowException
+      ? {
+          mayAcceptFlowException: (projectSlug: string, runId: string) =>
+            options.viewerMayAcceptFlowException!(c, projectSlug, runId),
+        }
+      : {}),
     isOperator: options.viewerIsOperator?.(c) ?? false,
     ...(options.viewerMayRespondToPeerTask
       ? {
@@ -121,10 +146,12 @@ export function createAttentionRoutes(
   );
   app.post('/:id/ack', async (c) => {
     const id = param(c, 'id');
-    const authority = options.readAuthorityForRequest?.(c.req.raw);
-    const acknowledged = authority
-      ? await attention.acknowledge(id, authority)
-      : await attention.acknowledge(id);
+    const acknowledged = await attention.acknowledge(
+      id,
+      options.readAuthorityForRequest?.(c.req.raw),
+      undefined,
+      viewerFor(c),
+    );
     if (!acknowledged) {
       return c.json(
         { success: false, error: 'Attention item is not acknowledgeable' },
@@ -144,6 +171,7 @@ export function createAttentionRoutes(
       param(c, 'id'),
       options.readAuthorityForRequest?.(c.req.raw),
       version,
+      viewerFor(c),
     );
     return c.json({ success: true, data: { saved } });
   });

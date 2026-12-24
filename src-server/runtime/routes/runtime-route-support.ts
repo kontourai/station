@@ -41,6 +41,10 @@ import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FlowRunService } from '../../services/flow/flow-run-service.js';
+import {
+  type FlowRunProject,
+  listStoppedFlowRuns,
+} from '../../services/flow/stopped-flow-runs.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { createEnvironmentRuntimeResourcePostureProbe } from '../../services/infra/resource-posture.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
@@ -657,7 +661,10 @@ export function resolveRuntimeConnectionRoutesEnabled(
 
 export function configureRuntimeSupportServices(
   context: ConfigureRuntimeRoutesContext,
-  flowRunService: Pick<FlowRunService, 'getRunConsole'>,
+  flowRunService: Pick<
+    FlowRunService,
+    'decisionCount' | 'getRunConsole' | 'listRuns'
+  >,
   options: {
     webPushEnabled?: boolean;
     threadInbox?: () =>
@@ -692,6 +699,8 @@ export function configureRuntimeSupportServices(
      * reads). Absent means gate-review attention is simply unavailable.
      */
     listGateReviews?: () => Promise<PausedGateReviewAggregate>;
+    /** The live project inventory, for Flow runs found by their Project. */
+    flowRunProjects?: () => readonly FlowRunProject[];
     /**
      * #2620: focus presence and which focused surfaces can show the in-app
      * toast. Absent: delivery treats nothing as focused (interrupt all).
@@ -1338,7 +1347,19 @@ export function configureRuntimeSupportServices(
           'Temporarily hide attention items until a chosen time. New source activity resurfaces immediately.',
       }),
     },
-    { pullRequestFeedback: options.pullRequestFeedback },
+    {
+      pullRequestFeedback: options.pullRequestFeedback,
+      ...(options.flowRunProjects
+        ? {
+            stoppedFlowRuns: () =>
+              listStoppedFlowRuns(
+                flowRunService,
+                options.flowRunProjects!(),
+                context.logger,
+              ),
+          }
+        : {}),
+    },
   );
   return {
     schedulerService,

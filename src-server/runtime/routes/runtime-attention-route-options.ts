@@ -35,6 +35,13 @@ export interface RuntimeAttentionRouteDependencies {
     credentialMintKind?(credential: string): CredentialMintKind | undefined;
   };
   stationControlDispatchScope: StationControlDispatchScope | undefined;
+  /** A member's own Projects, by slug; every Project for anybody else. */
+  readableProjectSlugs: (request: Request) => Promise<ReadonlySet<string>>;
+  /**
+   * Whether the Project guard holds this request to a Project membership.
+   * A member may read a Project's Flow runs and change none of them.
+   */
+  isProjectMemberCaller: (request: Request) => Promise<boolean>;
   /** Absent on a hosted Station, which composes no pull request feedback. */
   pullRequestFeedback?: {
     viewerMayChange(request: Request, conversationId: string): boolean;
@@ -55,20 +62,39 @@ export interface RuntimeAttentionRouteDependencies {
 export function runtimeAttentionRouteOptions(
   deps: RuntimeAttentionRouteDependencies,
 ): AttentionRouteOptions {
+  // #2323 S5 review M6: plugin proposals are addressed to the operator,
+  // decided by the same resolver `/api/plugin-proposals` reads. Station's own
+  // agents and a delegated Station resolve as the operator too; neither is one
+  // (#2323 S5 delta review).
+  const isOperator = (c: Context) => {
+    if (isNonPersonCaller(c.req.raw)) return false;
+    try {
+      return deps.resolvePrincipal(c).id === LOCAL_OPERATOR_PRINCIPAL_ID;
+    } catch {
+      return false;
+    }
+  };
   return {
     readAuthorityForRequest: deps.readAuthorityForRequest,
-    // #2323 S5 review M6: plugin proposals are addressed to the operator,
-    // decided by the same resolver `/api/plugin-proposals` reads.
-    // Station's own agents resolve as the operator too; they see none
-    // (#2323 S5 delta review).
-    viewerIsOperator: (c) => {
-      if (isNonPersonCaller(c.req.raw)) return false;
-      try {
-        return deps.resolvePrincipal(c).id === LOCAL_OPERATOR_PRINCIPAL_ID;
-      } catch {
-        return false;
-      }
-    },
+    // The operator reads every Project; anybody else the ones their membership
+    // names. A caller that is neither, such as another Station, reads none.
+    viewerReadableProjectSlugs: async (c) =>
+      isOperator(c) || (await deps.isProjectMemberCaller(c.req.raw))
+        ? deps.readableProjectSlugs(c.req.raw)
+        : new Set(),
+    // Accepting an exception lets work past a failed check, so it is offered
+    // to a person only: never to an agent, a delegation or Station itself.
+    // Then the gates in front of the route: the HTTP boundary (credential and
+    // pairing scope for that path) and the Project guard, which refuses a
+    // member every write to a run.
+    viewerMayAcceptFlowException: async (c, projectSlug, runId) =>
+      !isNonPersonCaller(c.req.raw) &&
+      runtimeRequestPrincipalMayAccessHttpRoute(c.req.raw, deps.security, {
+        method: 'POST',
+        path: `/api/projects/${encodeURIComponent(projectSlug)}/flow/runs/${encodeURIComponent(runId)}/exception`,
+      }) &&
+      !(await deps.isProjectMemberCaller(c.req.raw)),
+    viewerIsOperator: isOperator,
     // Models the two gates this Station applies before the handler of the
     // route that answers a paired-Station request: the HTTP boundary
     // (credential + pairing scope for that exact path), then the

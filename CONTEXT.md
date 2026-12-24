@@ -56,8 +56,9 @@ A configured **Flow run** owns its gates, route-backs, exceptions, and reports.
 At Session start, the [Flow policy owner](src-server/services/orchestration/flow-policy-sidecar.ts)
 attempts to attach a run only when the caller explicitly selects a non-retired
 definition through `metadata.flowDefinition`, with a working directory and
-Flow service available. A Flow definition merely existing in the workspace
-does not bind an ordinary chat. Command output, review records,
+Flow service available. The public start command does not accept that field, so
+no chat or Task can be started with a Flow today. A Flow definition merely
+existing in the workspace does not bind an ordinary chat. Command output, review records,
 and Veritas readiness can supply evidence through their respective bridges.
 The receiving gate still decides what that evidence satisfies.
 

@@ -80,7 +80,9 @@ _Avoid_: compliance folder
 
 - [Flow policy](../../../src-server/services/orchestration/flow-policy-sidecar.ts)
   attempts a Session binding only for an explicitly selected, non-retired
-  `metadata.flowDefinition`; a workspace definition alone is insufficient.
+  `metadata.flowDefinition`; a workspace definition alone is insufficient. The
+  public start command does not accept it, so no chat or Task can be started
+  with a Flow today.
   [Session attachment](../../../src-server/services/flow/orchestration-flow-gate.ts)
   resumes a saved run only when its Session ID, subject and definition ID
   match. A conflict emits a warning and leaves the saved run and its exceptions
@@ -110,6 +112,11 @@ _Avoid_: compliance folder
   validates finding structure and exact Git locations. Reviewer confidence and
   reproduction labels remain declarations unless separate execution evidence
   supports them; a readable receipt is not an independent proof of the defect.
+- [Stopped runs](../../../src-server/services/flow/stopped-flow-runs.ts) finds
+  runs that are out of attempts by Project, with or without a chat. The
+  [Inbox](../../../src-server/services/projects/attention-projection.ts) lists
+  and counts them only for a person who may read that Project and accept the
+  exception, until the run goes on or somebody accepts it.
 - [Exception recording](../../../src-server/services/flow/flow-run-service.ts)
   forwards the gate, reason and authority to Flow. Its route and configured
   policy own access; the displayed authority label is not an identity attestation.

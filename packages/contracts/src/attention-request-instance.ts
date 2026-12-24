@@ -13,12 +13,14 @@ export const proposedChangeInstance = (id: string) => `proposed-change:${id}`;
 export const pluginProposalInstance = (id: string) => `plugin-proposal:${id}`;
 export const gateReviewInstance = (id: string, pause?: string) =>
   `gate-review:${id}${pause === undefined ? '' : `:${pause}`}`;
+/** Run ids are only unique within a Project, so the Project is part of it. */
 export const gateExceptionInstance = (
+  project: string,
   run: string,
   gate: string,
   attempt?: number,
 ) =>
-  `gate-exception:${run}:${gate}${attempt === undefined ? '' : `:${attempt}`}`;
+  `gate-exception:${project}:${run}:${gate}${attempt === undefined ? '' : `:${attempt}`}`;
 
 export function peerRequestInstance(
   environmentId: string,
@@ -100,7 +102,11 @@ export function requestInstanceKey(item: AttentionItem): string {
     case 'gate-review':
       return gateReviewInstance(item.source.reviewSessionRef);
     case 'gate-exception':
-      return gateExceptionInstance(item.source.runId, item.source.gateId);
+      return gateExceptionInstance(
+        item.source.projectSlug,
+        item.source.runId,
+        item.source.gateId,
+      );
     case 'session-failed':
     case 'setup-incomplete':
     case 'gate-route-back':

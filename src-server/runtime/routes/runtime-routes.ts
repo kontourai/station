@@ -6627,25 +6627,7 @@ export function configureRuntimeRoutes(
       isRequestPrincipalCurrent,
       usesOperatorProjectRules: async (request) =>
         !(await memberCallerForRequest(request)),
-      async readableProjects(request) {
-        try {
-          const admissions = await readableProjectAdmissions(request);
-          const projects = context.projectService.listProjects();
-          if (!admissions) return projects;
-          const admittedSlugs = new Map(
-            admissions.map(({ scope }) => [
-              scope.localProjectId,
-              scope.localProjectSlug,
-            ]),
-          );
-          return projects.filter(
-            ({ id, slug }) => admittedSlugs.get(id) === slug,
-          );
-        } catch (error) {
-          if (error instanceof ProjectMembershipRefusal) return [];
-          throw error;
-        }
-      },
+      readableProjects: (request) => readableProjectsForRequest(request),
       ...(automationChatHold ? { automationChatHold } : {}),
     }),
   );
@@ -12179,6 +12161,26 @@ export function configureRuntimeRoutes(
       ? context.projectMembership!.readableProjectAdmissions(authority)
       : undefined;
   };
+  // The one answer to "which Projects may this caller read", for every list
+  // that spans Projects: a member's own, none for a refused caller, all of
+  // them under operator rules.
+  const readableProjectsForRequest = async (request: Request) => {
+    try {
+      const admissions = await readableProjectAdmissions(request);
+      const projects = context.projectService.listProjects();
+      if (!admissions) return projects;
+      const admittedSlugs = new Map(
+        admissions.map(({ scope }) => [
+          scope.localProjectId,
+          scope.localProjectSlug,
+        ]),
+      );
+      return projects.filter(({ id, slug }) => admittedSlugs.get(id) === slug);
+    } catch (error) {
+      if (error instanceof ProjectMembershipRefusal) return [];
+      throw error;
+    }
+  };
   // #5065: Project memory, the owner's until multiplayer Projects decide
   // its audience. Every leaf requires the Station operator.
   if (context.projectCoordination) {
@@ -17019,6 +17021,7 @@ export function configureRuntimeRoutes(
       surveyReview.listAll(
         context.projectService.listProjects().map((project) => project.slug),
       ),
+    flowRunProjects: () => context.projectService.listProjects(),
   });
   roomMentionNotifications = notificationService;
   agentOfferNotifications = notificationService;
@@ -17726,12 +17729,21 @@ export function configureRuntimeRoutes(
       isFeedDevice: isNotificationFeedDevice,
     }),
   );
+  // The Project membership of a reader is judged on the person resolved here.
+  // This pattern covers the list itself too.
+  context.app.use('/api/attention/*', primeRoomRequestPrincipal);
   context.app.route(
     '/api/attention',
     createAttentionRoutes(
       attentionProjection,
       runtimeAttentionRouteOptions({
         readAuthorityForRequest: conversationReadAuthorityForRequest,
+        readableProjectSlugs: async (request) =>
+          new Set(
+            (await readableProjectsForRequest(request)).map(({ slug }) => slug),
+          ),
+        isProjectMemberCaller: async (request) =>
+          Boolean(await memberCallerForRequest(request)),
         resolvePrincipal: resolveOrchestrationRequestPrincipal,
         security: context.environmentSecurityService,
         stationControlDispatchScope,

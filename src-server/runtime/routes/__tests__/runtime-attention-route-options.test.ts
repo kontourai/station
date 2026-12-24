@@ -8,7 +8,7 @@ import {
   PAIRING_SCOPE_ORCHESTRATION_READ,
 } from '@kontourai/station-contracts/environment-security';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
-import { Hono } from 'hono';
+import { Context, Hono } from 'hono';
 import { afterEach, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createAttentionRoutes } from '../../../routes/orchestration/attention.js';
@@ -199,6 +199,8 @@ async function peerItemAs(
       projection,
       options === 'runtime'
         ? runtimeAttentionRouteOptions({
+            readableProjectSlugs: async () => new Set(),
+            isProjectMemberCaller: async () => false,
             readAuthorityForRequest: () =>
               sessionReadAuthorityFromRequest('default', undefined, undefined),
             resolvePrincipal: () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID }),
@@ -270,6 +272,51 @@ test('a bound operator station-control caller may respond (control)', async () =
   expect((await peerItemAs({ assurance: 'bound' }))?.viewerCanRespond).toBe(
     true,
   );
+});
+
+/**
+ * Accepting an exception lets work past a failed check, so the Inbox offers it
+ * to a person who may post it and to nobody else.
+ */
+test('only a person who may post a Flow exception is offered it', async () => {
+  const mayAccept = async (
+    principal: RuntimeAuthenticatedRequestPrincipal,
+    member = false,
+  ) => {
+    const request = new Request('http://station.test/api/attention', {
+      headers: { [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken() },
+    });
+    setRuntimeAuthenticatedRequestPrincipal(request, principal);
+    return runtimeAttentionRouteOptions({
+      readableProjectSlugs: async () => new Set(),
+      isProjectMemberCaller: async () => member,
+      readAuthorityForRequest: () =>
+        sessionReadAuthorityFromRequest('default', undefined, undefined),
+      resolvePrincipal: () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID }),
+      security,
+      stationControlDispatchScope: undefined,
+    }).viewerMayAcceptFlowException?.(new Context(request), 'billing', 'run-1');
+  };
+  expect(await mayAccept(principalFor(OPERATOR))).toBe(true);
+  expect(await mayAccept(principalFor(OPERATE_DEVICE))).toBe(true);
+  expect(await mayAccept(principalFor(READ_DEVICE))).toBe(false);
+  // The Project guard refuses a member, whatever their device may do.
+  expect(await mayAccept(principalFor(OPERATE_DEVICE), true)).toBe(false);
+  // The same grant held by another Station, and an agent's own tool call.
+  expect(
+    await mayAccept({
+      ...principalFor(OPERATE_DEVICE),
+      deviceKind: 'delegation',
+    }),
+  ).toBe(false);
+  expect(
+    await mayAccept({
+      kind: 'internal',
+      credential: 'internal',
+      authority: undefined,
+      source: 'bearer',
+    }),
+  ).toBe(false);
 });
 
 test('peer request instance survives enrichment and changes only at a new opening', async () => {

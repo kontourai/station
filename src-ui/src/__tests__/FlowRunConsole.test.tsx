@@ -290,6 +290,19 @@ describe('FlowRunConsole', () => {
     expect(consoleQueryArgs).toEqual([]);
     expect(screen.queryByRole('button', { name: /dogfood-005/ })).toBeNull();
   });
+  test('a link to one run opens it without the opt-in', () => {
+    deviceSettingsStore.set('experimentalFlowEnabled', false);
+    runsState.data = RUNS;
+    consoleState.data = CONSOLE_PROJECTION;
+    render(
+      <FlowRunConsole
+        projectSlug="dev"
+        initialRunId="dogfood-005-trust-surfaces"
+      />,
+    );
+    expect(screen.queryByText('Flow delivery preview is off')).toBeNull();
+    expect(consoleQueryArgs.length).toBeGreaterThan(0);
+  });
   test('renders the run list and the most recent run detail', () => {
     runsState.data = RUNS;
     consoleState.data = CONSOLE_PROJECTION;

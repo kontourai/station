@@ -104,7 +104,7 @@ const fixtures = {
         gateId: 'gate',
       },
     },
-    key: 'gate-exception:run:gate',
+    key: 'gate-exception:project:run:gate',
   },
   'session-failed': null,
   'setup-incomplete': null,
