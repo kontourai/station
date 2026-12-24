@@ -27,6 +27,8 @@ import {
   withOperatorPrincipal,
 } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
+import { UsageAggregator } from '../../../analytics/usage-aggregator.js';
 import { loadOrCreateAgentRegistry } from '../../../domain/agent-registry.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import {
@@ -34,6 +36,7 @@ import {
   saveIntegrationConfig,
 } from '../../../domain/config-loader-storage.js';
 import { ensureStationHomeSchema } from '../../../domain/home-schema-gate.js';
+import { pluginAgentOwner } from '../../../domain/plugin-agent-ownership.js';
 import { JsonManifestRegistryProvider } from '../../../providers/registries/json-manifest-registry.js';
 import { getIntegrationRegistryProvider } from '../../../providers/registries/registry.js';
 import * as pluginBundles from '../../../routes/plugins/plugin-bundles.js';
@@ -108,6 +111,7 @@ import {
   pluginInstallationGeneration,
 } from '../plugin-runtime-artifact.js';
 import {
+  detectPluginConflicts,
   fetchPluginSource,
   installPluginDependency,
 } from '../plugin-source.js';
@@ -4527,6 +4531,204 @@ describe('installPluginFromSource', () => {
       'replace-plugin',
       [],
     );
+  });
+
+  describe('chats with a plugin Agent outlive its definition', () => {
+    const WHOLE_CHAT = {
+      summary: 'We said hello.',
+      text: 'hello',
+      file: 'note.txt',
+    };
+    function writeAgentPlugin(root: string, name: string, version: string) {
+      const source = join(root, 'registry', name);
+      rmSync(source, { recursive: true, force: true });
+      writePlugin(source, { name, version, agents: [{ slug: 'writer' }] });
+      mkdirSync(join(source, 'agents', 'writer'), { recursive: true });
+      writeFileSync(
+        join(source, 'agents', 'writer', 'agent.json'),
+        JSON.stringify({ name: `Writer ${version}`, prompt: 'Write.' }),
+      );
+      writeFileSync(join(source, 'agents', 'writer', 'NOTES.md'), version);
+      return source;
+    }
+    async function setUp() {
+      const root = trackedTempDir('station-plugin-agent-chats-');
+      const install = async (name: string, version: string) => {
+        const source = writeAgentPlugin(root, name, version);
+        return installPluginFromSource(source, [], deps(root), {
+          consent: await approvedConsent(source, root),
+        });
+      };
+      const agentDir = join(root, 'agents', 'writer');
+      // The store an Agent on Station's own engine writes its chats with.
+      const sayHello = async () => {
+        const store = new FileMemoryAdapter({ projectHomeDir: root });
+        await store.createConversation({
+          id: 'chat-1',
+          resourceId: 'writer',
+          userId: 'person',
+          title: 'Hello',
+          metadata: { summary: 'We said hello.' },
+        });
+        await store.addMessage(
+          {
+            id: 'm1',
+            role: 'user',
+            parts: [
+              { type: 'text', text: 'hello' },
+              {
+                type: 'file',
+                mediaType: 'text/plain',
+                filename: 'note.txt',
+                url: 'data:text/plain;base64,bm90ZQ==',
+              },
+            ],
+          },
+          'person',
+          'chat-1',
+        );
+      };
+      // A new store each time, as after a restart: nothing from memory.
+      const chat = async () => {
+        const store = new FileMemoryAdapter({ projectHomeDir: root });
+        const messages = await store.getMessages('person', 'chat-1');
+        const parts = messages.flatMap((message) => message.parts);
+        return {
+          summary: (await store.getConversation('chat-1'))?.metadata?.summary,
+          text: parts.find((part) => part.type === 'text')?.text,
+          file: parts.find((part) => part.type === 'file')?.filename,
+        };
+      };
+      const agentName = () =>
+        JSON.parse(readFileSync(join(agentDir, 'agent.json'), 'utf-8')).name;
+      return { root, install, agentDir, chat, sayHello, agentName };
+    }
+
+    test('a chat that is open during an update goes on with everything said, and its usage still counts', async () => {
+      const { root, install, sayHello } = await setUp();
+      const usage = async () =>
+        (await new UsageAggregator(root).fullRescan()).lifetime.totalMessages;
+      await install('chat-plugin', '1.0.0');
+      await sayHello();
+      const open = new FileMemoryAdapter({ projectHomeDir: root });
+      expect(await open.getMessages('person', 'chat-1')).toHaveLength(1);
+      expect(await usage()).toBe(1);
+      await install('chat-plugin', '2.0.0');
+      expect(await usage()).toBe(1);
+      // What the Agent is handed for the next turn, then the turn itself.
+      expect(await open.getMessages('person', 'chat-1')).toHaveLength(1);
+      await open.addMessage(
+        { id: 'm2', role: 'user', parts: [{ type: 'text', text: 'and?' }] },
+        'person',
+        'chat-1',
+      );
+      const later = new FileMemoryAdapter({ projectHomeDir: root });
+      const said = await later.getMessages('person', 'chat-1');
+      expect(said.map((message) => message.id)).toEqual(['m1', 'm2']);
+    });
+
+    test('an update replaces the definition and keeps the chats', async () => {
+      const { install, agentDir, chat, sayHello, agentName } = await setUp();
+      await install('chat-plugin', '1.0.0');
+      await sayHello();
+      await install('chat-plugin', '2.0.0');
+      expect(agentName()).toBe('Writer 2.0.0');
+      expect(await chat()).toEqual(WHOLE_CHAT);
+      expect(readFileSync(join(agentDir, 'NOTES.md'), 'utf-8')).toBe('2.0.0');
+      expect(pluginAgentOwner(agentDir)).toBe('chat-plugin');
+    });
+
+    test('a removal takes the Agent away, keeps the chats, and the same plugin gets them back', async () => {
+      const { root, install, agentDir, chat, sayHello, agentName } =
+        await setUp();
+      await install('chat-plugin', '1.0.0');
+      await sayHello();
+      await uninstallInstalledPlugin('chat-plugin', deps(root));
+      expect(readdirSync(agentDir).sort()).toEqual([
+        '.station-kept-chats.json',
+        'memory',
+      ]);
+      expect(await chat()).toEqual(WHOLE_CHAT);
+
+      await install('chat-plugin', '1.0.0');
+      expect(agentName()).toBe('Writer 1.0.0');
+      expect(await chat()).toEqual(WHOLE_CHAT);
+      expect(existsSync(join(agentDir, '.station-kept-chats.json'))).toBe(
+        false,
+      );
+    });
+
+    test('a removal leaves nothing of an Agent nobody chatted with', async () => {
+      const { root, install, agentDir } = await setUp();
+      await install('chat-plugin', '1.0.0');
+      mkdirSync(join(agentDir, 'memory', 'sessions'), { recursive: true });
+      await uninstallInstalledPlugin('chat-plugin', deps(root));
+      expect(existsSync(agentDir)).toBe(false);
+    });
+
+    test('a plugin that ships a file where the chats go can still be removed', async () => {
+      const { root, install, agentDir } = await setUp();
+      await install('chat-plugin', '1.0.0');
+      writeFileSync(join(agentDir, 'memory'), 'not a folder');
+      await uninstallInstalledPlugin('chat-plugin', deps(root));
+      expect(existsSync(agentDir)).toBe(false);
+    });
+
+    test('a folder a chat wrote after the removal does not stop a reinstall', async () => {
+      const { root, install, chat, sayHello, agentName } = await setUp();
+      await install('chat-plugin', '1.0.0');
+      await uninstallInstalledPlugin('chat-plugin', deps(root));
+      await sayHello();
+      await install('chat-plugin', '1.0.0');
+      expect(agentName()).toBe('Writer 1.0.0');
+      expect(await chat()).toEqual(WHOLE_CHAT);
+    });
+
+    test('another plugin with the same Agent id is refused and cannot read them', async () => {
+      const { root, install, agentDir, chat, sayHello } = await setUp();
+      await install('chat-plugin', '1.0.0');
+      await sayHello();
+      await uninstallInstalledPlugin('chat-plugin', deps(root));
+      await expect(install('other-plugin', '1.0.0')).rejects.toThrow(
+        /Chats with that Agent of the plugin 'chat-plugin' are still on this Station/,
+      );
+      expect(existsSync(join(agentDir, 'agent.json'))).toBe(false);
+      expect(existsSync(join(root, 'plugins', 'other-plugin'))).toBe(false);
+      expect(await chat()).toEqual(WHOLE_CHAT);
+      // The review says so before anyone agrees to an install.
+      const clash = (name: string) =>
+        detectPluginConflicts(
+          { name, version: '1.0.0', agents: [{ slug: 'writer', source: '' }] },
+          join(root, 'agents'),
+          join(root, 'plugins'),
+          deps(root).logger,
+        );
+      expect(clash('chat-plugin')).toEqual([]);
+      expect(clash('other-plugin')).toEqual([
+        {
+          type: 'agent',
+          id: 'writer',
+          existingSource: 'chats with the agent of chat-plugin',
+        },
+      ]);
+      await install('chat-plugin', '1.0.0');
+      expect(pluginAgentOwner(agentDir)).toBe('chat-plugin');
+    });
+
+    test('a publication that ended before agent.json arrived is finished by the next install', async () => {
+      const { root, install, agentDir, chat, sayHello, agentName } =
+        await setUp();
+      await install('chat-plugin', '1.0.0');
+      await sayHello();
+      await uninstallInstalledPlugin('chat-plugin', deps(root));
+      rmSync(join(agentDir, '.station-kept-chats.json'));
+      markPluginAgentOwner(agentDir, 'chat-plugin');
+      writeFileSync(join(agentDir, 'NOTES.md'), 'half');
+      await install('chat-plugin', '1.0.0');
+      expect(agentName()).toBe('Writer 1.0.0');
+      expect(readFileSync(join(agentDir, 'NOTES.md'), 'utf-8')).toBe('1.0.0');
+      expect(await chat()).toEqual(WHOLE_CHAT);
+    });
   });
 
   describe('project ownership preservation across plugin sync (station#1004 review HIGH-1)', () => {

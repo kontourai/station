@@ -1021,6 +1021,12 @@ does. The CLI prints the same
 outcome. A removal saved this way needs nothing from you: Station finishes
 unloading the plugin in the background.
 
+Updating or removing a plugin replaces or removes the Agents it added, never your
+chats with them. An updated Agent goes on with everything said in a chat so far.
+After a removal the chats stay in your chat list, and installing the same plugin again
+brings its Agent back to them. Until then no other plugin can add an Agent with the
+same ID, so none can read them.
+
 A **Needs recovery** plugin retains its code and data while its runtime
 contributions remain unavailable. Open **Apps › Library** and select it: the recovery
 review loads with the row. Review the permissions and retained dependencies,
