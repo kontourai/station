@@ -3,11 +3,11 @@
 '@kontourai/station-cli': patch
 ---
 
-Retire most Feature Previews (owner decision, December 21, 2026). Fourteen
+Retire most Feature Previews (owner decision, December 21, 2026). Fifteen
 stay previews: `chat-workspace`, `work-follow-up`, the four Open Factory
 previews, `context-compaction`, `visual-assistance`, `walkthroughs`,
-`apps-library`, `pane-apps`, `standing-agents`, `private-memory` and
-`learning-lifecycle-review`. Previews whose behavior can spend credits, share data, widen access
+`apps-library`, `pane-apps`, `standing-agents`, `private-memory`,
+`learning-lifecycle-review` and `task-capabilities`. Previews whose behavior can spend credits, share data, widen access
 or start work by itself become Station settings, each added to `AppConfig`
 and the settings registry, off by default: `continueUnattendedAfterRestart`,
 `coordinatorChat`, `projectSchedules`, `githubAutomationObservations`,

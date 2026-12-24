@@ -3188,9 +3188,11 @@ describe('TaskWorkspaceView', () => {
   });
 
   test('Details holds the capability path and its Linked chats affordance opens Overview', () => {
-    render(<TaskWorkspaceView taskId="task-alpha" />, {
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
       openDetails: false,
     });
+    featurePreviews = [{ id: 'task-capabilities', enabled: true }];
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
     expect(
       screen.queryByRole('region', { name: 'Capabilities and evidence' }),
     ).toBeNull();

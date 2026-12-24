@@ -3754,6 +3754,8 @@ function taskCapabilityScreens(): Screen[] {
     [DESKTOP, MOBILE].map((viewport): Screen => {
       const slug = `gallery-task-tools-${theme}-${viewport.width}`;
       let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+      let previousEnabled = false;
+      let previewChanged = false;
       let releasePreview!: () => void;
       let previewRequested!: Promise<void>;
       let previewRoute: ((route: Route) => Promise<void>) | undefined;
@@ -3768,6 +3770,22 @@ function taskCapabilityScreens(): Screen[] {
           pageForCleanup = page;
           // Task review graduated; its tab is always offered.
           request = createAuthenticatedE2ERequest(page.request);
+          const previews = await request.get(
+            `${resolveE2EApiBase()}/api/feature-previews`,
+          );
+          expect(previews.ok()).toBe(true);
+          const catalog = await previews.json();
+          const preview = catalog.data.find(
+            (entry: { id: string }) => entry.id === 'task-capabilities',
+          );
+          expect(preview).toBeDefined();
+          previousEnabled = preview.enabled;
+          const enabled = await request.put(
+            `${resolveE2EApiBase()}/api/feature-previews/task-capabilities`,
+            { data: { enabled: true } },
+          );
+          expect(enabled.ok()).toBe(true);
+          previewChanged = true;
           const project = await request.post(
             `${resolveE2EApiBase()}/api/projects`,
             { data: { name: slug, slug } },
@@ -4092,6 +4110,13 @@ function taskCapabilityScreens(): Screen[] {
                 '**/api/feature-previews',
                 previewRoute,
               );
+            if (previewChanged) {
+              const restored = await request.put(
+                `${resolveE2EApiBase()}/api/feature-previews/task-capabilities`,
+                { data: { enabled: previousEnabled } },
+              );
+              expect(restored.ok()).toBe(true);
+            }
           }
         },
       };

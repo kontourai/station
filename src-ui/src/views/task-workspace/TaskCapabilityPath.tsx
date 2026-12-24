@@ -15,6 +15,7 @@ import {
   SkeletonList,
 } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import './TaskCapabilityPath.css';
 import { StatusChip } from '../../components/StatusChip';
 import { Tag } from '../../components/Tag';
@@ -28,7 +29,9 @@ interface TaskCapabilityPathProps {
 }
 
 export function TaskCapabilityPath(props: TaskCapabilityPathProps) {
+  const flags = useSurfaceVisibilityFlags();
   const authority = useHostRequestAuthorityScope();
+  if (!flags.has('task-capabilities')) return null;
   return (
     <CapabilityPath
       key={JSON.stringify([

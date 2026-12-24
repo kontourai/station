@@ -485,7 +485,6 @@ describe('feature preview routes', () => {
         'several-model-start',
         'start-workspace-choice',
         'staged-agent-changes',
-        'task-capabilities',
         'task-collaboration',
         'task-inbox-actions',
         'citations',

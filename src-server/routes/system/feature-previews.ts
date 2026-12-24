@@ -305,12 +305,6 @@ const GRADUATED_PREVIEWS: readonly {
       'Now part of Station, so it stays on. Switch agent stages the change for your next message. This switch can no longer be changed.',
   },
   {
-    id: 'task-capabilities',
-    label: 'Task capabilities',
-    description:
-      'Now part of Task Details. This switch can no longer be changed.',
-  },
-  {
     id: 'task-collaboration',
     label: 'Task collaboration',
     description:

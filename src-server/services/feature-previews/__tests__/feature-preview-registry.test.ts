@@ -82,11 +82,13 @@ describe('FeaturePreviewRegistry', () => {
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
+      expect.objectContaining({ id: 'task-capabilities', enabled: false }),
     ]);
     const probe = bindProbe(registry);
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
+      expect.objectContaining({ id: 'task-capabilities', enabled: false }),
       expect.objectContaining({ id: 'probe', enabled: false }),
     ]);
     expect(selectProbe(probe)).toBe('skipped');
@@ -169,6 +171,7 @@ describe('FeaturePreviewRegistry', () => {
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
+      expect.objectContaining({ id: 'task-capabilities', enabled: false }),
     ]);
     await expect(registry.setEnabled('orphaned', false)).rejects.toBeInstanceOf(
       FeaturePreviewNotOfferedError,

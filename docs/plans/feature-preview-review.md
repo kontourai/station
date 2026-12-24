@@ -2,14 +2,14 @@
 
 [Issue #6294](https://github.com/kontourai/station/issues/6294) tracks decisions.
 Use the [current records](../../config/feature-previews/) for deadlines and
-promotion criteria; the December 21 retirement below removed most of them; 14 stay previews. A build can offer fewer previews. Device experiments and
+promotion criteria; the December 21 retirement below removed most of them; 15 stay previews. A build can offer fewer previews. Device experiments and
 the desktop installer have separate controls.
 
 ## December 21 retirement
 
 On December 21, 2026 the owner retired every Feature Preview but **Chat
-workspace**; later decisions, noted below as Postponed, kept 13 more as
-previews. Seven lanes removed 115 switches, their lifecycle records and
+workspace**; later decisions, noted below as Postponed, kept 14 more as
+previews. Seven lanes removed 114 switches, their lifecycle records and
 their settings rows. Previews whose behavior can spend credits, share data,
 widen access or start work by itself became Station settings, off by default
 and carried over once from a saved "on". The rest graduated into ordinary
@@ -31,6 +31,10 @@ Its brief has no separate setting.
 
 Postponed: Learning lifecycle review stays a preview; Release 06 turns it
 into Project memory.
+
+Postponed: Task capabilities stays a preview; its evidence panel would be a
+second place beside Release 05's "Was it checked?" on the Task, which takes
+over whatever is useful in it.
 
 Postponed: Visual assistance and Walkthroughs stay previews; they become one
 feature, "Show it", after the first Stable.
@@ -164,7 +168,6 @@ preview" outcomes are superseded.
 | `station-voice` | Station Voice | Chat | Graduated. |
 | `storage-report` | Database storage report | Engines | Setting `storageSizeSamples`, off by default. A saved "on" carries over. |
 | `task-answer-handoff` | Task answer handoff | Projects | Graduated. |
-| `task-capabilities` | Task capabilities | Projects | Graduated. |
 | `task-collaboration` | Task collaboration | Projects | Graduated. |
 | `task-inbox-actions` | Task Inbox actions | Projects | Graduated. |
 | `task-resume` | Resume ended Tasks | Projects | Graduated. |

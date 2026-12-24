@@ -81,9 +81,11 @@ lessons for the Project. **Details** contains identity, workspace metadata,
 Basis, references and inspection. Subtask completion leaves the parent's
 status for its owner to decide.
 
+With **Task capabilities** enabled in **Settings → Advanced → Feature previews**,
 Details includes the capability and evidence path. Open **Inspect Project
 tools** to search the existing catalog. Project Agent management access is
-required. Closing inspection or leaving Details stops its reads. While open, the SDK refreshes access and catalog setup every five
+required. Closing inspection, leaving Details, or disabling the preview stops
+its reads. While open, the SDK refreshes access and catalog setup every five
 seconds.
 
 For example, define a documentation change and its acceptance checks in Plan.

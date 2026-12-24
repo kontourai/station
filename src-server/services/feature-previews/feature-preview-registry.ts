@@ -136,6 +136,15 @@ export class FeaturePreviewRegistry {
       description:
         'Browse, search and personalize your Boards in an app launcher.',
     });
+    // UI-only: Task Details shows the capability and evidence path while
+    // this reads on. It stays a preview; Release 05's "Was it checked?" on
+    // the Task takes over what is useful in it.
+    this.rememberConsumer({
+      id: 'task-capabilities',
+      label: 'Task capabilities',
+      description:
+        'Inspect Project tool setup and follow Task work to its artifacts and receipts.',
+    });
     this.state = featurePreviewStateStore(homeDir);
   }
 
