@@ -18,6 +18,7 @@ import { HomeWorking } from './HomeWorking';
 import { homeProjects } from './home-board-model';
 import { projectTaskRows } from './home-dashboard-model';
 import { KeepPlace } from './KeepPlace';
+import { StatsBoundary } from './StatsBoundary';
 import './HomeBoard.css';
 
 export interface HomeBoardProps {
@@ -119,12 +120,13 @@ export function HomeBoard({
           now={lanes.now}
           onNewProject={onNewProject}
         />
-        <HomeStats
-          key={apiBase}
-          apiBase={apiBase}
-          fullCharts={held.charts}
-          onFull={setFull}
-        />
+        <StatsBoundary key={apiBase}>
+          <HomeStats
+            apiBase={apiBase}
+            fullCharts={held.charts}
+            onFull={setFull}
+          />
+        </StatsBoundary>
       </div>
     </KeepPlace>
   );

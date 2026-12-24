@@ -568,6 +568,27 @@ describe('The last 14 days', () => {
     expect(screen.queryByRole('slider')).toBeNull();
   });
 
+  test('figures that cannot be drawn leave the rest of Home, and come back by themselves', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+    reads.usage.mockResolvedValue([]);
+    const { client } = mount({
+      needsYou: [work('Which region?', { lifecycleLabel: 'Needs attention' })],
+    });
+    const stats = part('The last 14 days');
+    expect((await stats.findByRole('status')).textContent).toBe(
+      "Couldn't show the figures · Trying again",
+    );
+    expect(part(/^Needs you/).getByText('Which region?')).toBeTruthy();
+    reads.usage.mockImplementation(async () => rollup(usageRows));
+    await act(() => client.refetchQueries({ queryKey: ['usage'] }));
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(
+      await tokens().findByRole('heading', { name: /^5\.2k/ }),
+    ).toBeTruthy();
+    report.mockRestore();
+  });
+
   test('without an automation there is a way to make one', async () => {
     const open = vi.spyOn(schedulerJobDialogStore, 'open');
     mount();
