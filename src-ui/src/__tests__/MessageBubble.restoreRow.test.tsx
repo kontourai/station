@@ -132,6 +132,35 @@ function remote({
   };
 }
 
+/** An answer whose turn changed files: its own ⋯ menu offers Restore. */
+const answer: ChatMessage = {
+  role: 'assistant',
+  content: 'Changed two files.',
+  sessionId: 'session-1',
+  turnId: 'turn-1',
+  sourceEventId: 'event-2',
+  answerEligible: true,
+  changedFiles: {
+    status: 'available',
+    files: [{ path: 'src/a.ts', status: 'modified' }],
+  },
+} as ChatMessage;
+
+/** A chat reached through another Station's relay: restore needs a direct one. */
+function relayOnly(): StationConnection {
+  const station = remote({});
+  return {
+    ...station,
+    capabilities: {
+      ...station.capabilities,
+      checkpointRestore: {
+        state: 'denied',
+        reason: 'direct-connection-required',
+      },
+    },
+  };
+}
+
 async function restoreRowFor({
   canContinue = true,
   canMutate = true,
@@ -143,6 +172,8 @@ async function restoreRowFor({
   station?: StationConnection;
   msg?: ChatMessage;
 }) {
+  const menuName =
+    msg.role === 'assistant' ? 'More answer actions' : 'More message actions';
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ChatDetailsIntentContext.Provider value={vi.fn()}>
@@ -172,14 +203,34 @@ async function restoreRowFor({
       </ChatDetailsIntentContext.Provider>
     </QueryClientProvider>,
   );
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'More message actions' }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: menuName }));
+  // The menu opened with its other rows: never an empty menu.
   expect(
     await screen.findByRole('menuitem', { name: 'Copy text' }),
   ).toBeTruthy();
   return screen.queryByRole('menuitem', { name: 'Restore files to here…' });
 }
+
+// Main's CheckpointRestoreButton draws nothing for a chat on another Station
+// (`direct-connection-required`). The bubble decides once whether there is a
+// restore action, so neither menu keeps an empty row or counts one.
+test.each([
+  ['the message menu', message],
+  ['the answer menu', answer],
+] as const)(
+  '%s: a chat here offers Restore files; one on another Station has no row',
+  async (_menu, msg) => {
+    expect(await restoreRowFor({ msg })).toBeTruthy();
+    cleanup();
+    expect(await restoreRowFor({ msg, station: relayOnly() })).toBeNull();
+    const menu = screen.getByRole('menu');
+    expect(
+      [...menu.querySelectorAll('[role="menuitem"]')].every(
+        (row) => (row.textContent ?? '').trim().length > 0,
+      ),
+    ).toBe(true);
+  },
+);
 
 test('a person who may continue the chat gets the Restore files row', async () => {
   expect(await restoreRowFor({})).toBeTruthy();
