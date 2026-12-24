@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
-import { deriveTaskLane } from '@kontourai/station-contracts/task-lane';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {

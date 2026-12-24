@@ -102,7 +102,7 @@ async function fixture(
   });
   const work = new TaskRoomWorkModule(join(home, 'room-requests.json'));
   const inbox = createTaskInboxProjection({
-    isOperator: (request) => request.headers.get('principal') === 'operator',
+    isOperator: (request) => request.headers.get('operator') === 'yes',
     graph,
     work,
     events: store,
@@ -549,4 +549,26 @@ test('task list omits chats whose Task admission disappeared and propagates unex
       workChatConversationIds: ['chat'],
     }),
   ]);
+});
+
+test('only the operator is told that every chat of a Task was read, and only when it was', async () => {
+  const h = await fixture();
+  const read = async (headers: Record<string, string>) => {
+    const response = await h.app.request('/api/tasks', { headers });
+    const body = (await response.json()) as {
+      data: { id: string; allWorkChatsReadable?: true }[];
+    };
+    const task = body.data.find((row) => row.id === h.task.id);
+    ok(task, 'Task list omitted the requested Task');
+    return task.allWorkChatsReadable;
+  };
+  const operator = { principal: 'owner', operator: 'yes' };
+  // A Task without any chat: everyone else is told nothing at all.
+  expect(await read(operator)).toBe(true);
+  expect(await read({ principal: 'owner' })).toBeUndefined();
+  expect((await h.link('chat')).status).toBe(200);
+  expect(await read(operator)).toBe(true);
+  expect(await read({ principal: 'owner' })).toBeUndefined();
+  // Someone who may not read that chat cannot claim to have read them all.
+  expect(await read({ principal: 'other', operator: 'yes' })).toBeUndefined();
 });
