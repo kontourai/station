@@ -1556,7 +1556,9 @@ The server also checks the expected Task incarnation.
 `@kontourai/station-sdk/project-task-rooms` exports
 `useTaskRoomAgentOptionsQuery(projectSlug, scope, enabled?)`,
 `useTaskRoomAgentRequestsQuery(taskId, taskCreatedAt, scope, enabled?)` and
-`useSubmitTaskRoomAgentRequestMutation(taskId, taskCreatedAt, projectSlug, scope)`.
+`useSubmitTaskRoomAgentRequestMutation(taskId, taskCreatedAt, projectSlug, scope, signalOf?)`.
+`signalOf(input)` returns the signal that ends that one sending. Offline, the
+mutation fails at once instead of going out when the connection returns.
 The captured scope requires `apiBase`, `authorityKey` and `isCurrent()`; absent
 or stale scope never falls back to the ambient connection. Request caches
 include connection authority, Task identity and incarnation. Request cards

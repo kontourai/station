@@ -318,9 +318,10 @@ test('a 404 that the room confirms stops the saving, and it goes on once access 
   expect(requests).toHaveBeenCalledTimes(sent);
 
   gone = false;
+  // The next reading of the room and the next try each wait up to 15 seconds.
   await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy(), {
-    timeout: 20_000,
+    timeout: 35_000,
   });
   expect(screen.queryByText(/can’t change this Task/)).toBeNull();
   expect(editor().readOnly).toBe(false);
-}, 40_000);
+}, 60_000);

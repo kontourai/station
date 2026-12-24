@@ -26,10 +26,16 @@ export interface TaskRoomDraftRecovery {
   /** Uploaded files that go with the next send. */
   attachments?: TaskRoomAttachment[];
   /**
-   * Send was pressed, and the request has yet to leave this window. With files
-   * that only this window has: they go when it is reloaded.
+   * The number this text got at the first press on Send. Sent again unchanged,
+   * it keeps it, so whatever may still arrive runs once.
    */
-  beingSent?: 'text' | 'files';
+  request?: {
+    operationId: string;
+    text: string;
+    agentId?: string;
+    /** It has yet to leave the window; `files` go when that is reloaded. */
+    going?: 'text' | 'files';
+  };
 }
 
 function text(value: unknown, limit: number): value is string {
@@ -91,9 +97,16 @@ function entry(value: unknown): value is TaskRoomDraftRecovery {
     (value.attachments === undefined ||
       isTaskRoomAttachments(value.attachments)) &&
     typeof value.includeBrief === 'boolean' &&
-    (value.beingSent === undefined ||
-      value.beingSent === 'text' ||
-      value.beingSent === 'files') &&
+    (value.request === undefined ||
+      (isRecord(value.request) &&
+        text(value.request.operationId, 160) &&
+        !!value.request.operationId.trim() &&
+        text(value.request.text, 20_000) &&
+        (value.request.agentId === undefined ||
+          text(value.request.agentId, 160)) &&
+        (value.request.going === undefined ||
+          value.request.going === 'text' ||
+          value.request.going === 'files'))) &&
     (value.reviewedBriefDigest === undefined ||
       (typeof value.reviewedBriefDigest === 'string' &&
         /^[0-9a-f]{64}$/.test(value.reviewedBriefDigest))) &&

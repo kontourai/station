@@ -117,6 +117,8 @@ export function useRoomAttachments(
       return attachments;
     },
     retry: false,
+    // Offline it fails at once, instead of going out whenever that ends.
+    networkMode: 'always',
   });
   const selectFiles = (selected: File[]) => {
     onChange();

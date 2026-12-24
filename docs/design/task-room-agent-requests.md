@@ -524,19 +524,25 @@ with one of them, so the original never ran. The composer keeps the
 text and the files, also of a request restored after a reload, and the next
 send is a new request. A retry that finds the first try still `starting` changes
 nothing: the composer keeps both and asks again by itself until the state is known.
-Send works from the first moment: lists that are not loaded yet are read then.
-From that press on, opening another page asks nothing and does not stop the
-request, also while its files upload. The saved draft carries the mark
-`beingSent` until the request leaves the window, and this window remembers which
-requests it is still sending. A box that opens for the same draft looks its
-request up: sent clears the saved copy; refused gives text and files back, with
-who has the folder when this window heard it; an unclear end (`indeterminate`)
-clears the copy and says so. Station lists every request it has, so one that
-this window no longer sends and that is missing in five looks over about eight
-seconds was dropped with its page. Text and uploaded files come back, and
-sending them unchanged keeps the operation ID, so a late arrival still runs
-once. Whatever the state, after thirty seconds the person can restore or discard
-the copy, so no box stays locked. Concurrent views compare their last saved snapshot before a
+A request gets its number at the press on Send, and the draft is saved with it.
+Sent again unchanged, also after a reload or from a duplicated tab, it keeps the
+number, so whatever may still arrive runs once. Send works from the first moment:
+lists that are not loaded yet are read then, for at most fifteen seconds each.
+Without an answer the text is back and nothing goes out later by itself. A
+sending ends ten minutes after the press at the latest.
+
+From the press on, opening another page asks nothing and does not stop the
+request, also while its files upload. The window remembers by number what it is
+still sending, until the sending itself has ended. A box that opens for the same
+draft looks its request up: sent clears the saved copy; refused gives text and
+files back, with who has the folder when this window heard it; an unclear end
+(`indeterminate`) clears the copy and says so. Station lists every request it
+has, so one that this window no longer sends and that is missing in six looks
+over about fifteen seconds was dropped with its page; text and uploaded files
+come back. After thirty seconds the person can restore or discard the copy,
+also while no reading ends, so no box stays locked. One case is left: a request
+that arrives after that, when the person has changed the text meanwhile, runs
+beside the new one. Concurrent views compare their last saved snapshot before a
 write or removal, so a stale composer cannot overwrite newer uncertain intent.
 Explicit Discard removes only the local copy, not work
 that may already be running. Cancel keeps the saved copy.

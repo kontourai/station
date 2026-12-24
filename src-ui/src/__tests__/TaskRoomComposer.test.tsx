@@ -86,22 +86,19 @@ vi.mock('../workspace-panes/until-answered', async (original) => {
   return { ...real, untilAnswered: once };
 });
 // A request on its way is known to its window alone; a reload is a new one.
-vi.mock(
-  '../workspace-panes/task-room-requests-on-their-way',
-  async (original) => {
-    const real =
-      await original<
-        typeof import('../workspace-panes/task-room-requests-on-their-way')
-      >();
-    return {
-      ...real,
-      requestGoesOut: (owner: string) =>
-        real.requestGoesOut(`${mocks.window} ${owner}`),
-      requestIsOnItsWay: (owner: string) =>
-        real.requestIsOnItsWay(`${mocks.window} ${owner}`),
-    };
-  },
-);
+vi.mock('../workspace-panes/task-room-request-sending', async (original) => {
+  const real =
+    await original<
+      typeof import('../workspace-panes/task-room-request-sending')
+    >();
+  const here = (operationId: string) => `${mocks.window} ${operationId}`;
+  return {
+    ...real,
+    startSending: (id: string) => real.startSending(here(id)),
+    isBeingSent: (id: string) => real.isBeingSent(here(id)),
+    stopSending: (id: string) => real.stopSending(here(id)),
+  };
+});
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => mocks.scope,
 }));
@@ -2277,7 +2274,7 @@ test('a request the closing page dropped comes back as text, and keeps its id wh
     expect(
       screen.queryByRole('region', { name: 'Saved Task draft' }),
     ).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(8_000));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
   } finally {
     vi.useRealTimers();
   }
@@ -2585,10 +2582,228 @@ test('agents that cannot be read are said, and the text stays', async () => {
   mocks.readAgents.mockResolvedValue({ isError: true, data: undefined });
   render(<TaskRoomComposer {...props} />);
   askInWords();
-  expect(await screen.findByText(/agents could not be read/)).toBeTruthy();
+  expect(await screen.findByText(/Station didn’t answer/)).toBeTruthy();
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
     '@researcher Check the crane times',
   );
   expect(mocks.agent).not.toHaveBeenCalled();
   await waitFor(() => expect(mocks.leavesFreely()).toBe(false));
+});
+
+test('a reading that never ends gives the way out after thirty seconds', async () => {
+  await leaveAfterSending();
+  mocks.refetch.mockImplementation(() => new Promise(() => {}));
+  vi.useFakeTimers();
+  try {
+    comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByText(/Checking whether your request/)).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(29_500));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(
+    screen.getByRole('button', { name: 'Restore saved draft' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Discard saved draft' }),
+  ).toBeTruthy();
+});
+
+test('Send with a Station that never answers gives the text back, and nothing goes out later', async () => {
+  let answer!: (result: unknown) => void;
+  mocks.agentsLoaded = false;
+  mocks.readAgents.mockReset().mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  vi.useFakeTimers();
+  try {
+    render(<TaskRoomComposer {...props} />);
+    askInWords();
+    await act(() => vi.advanceTimersByTimeAsync(7_000));
+    expect(screen.getByText(/Station isn’t answering yet/)).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(9_000));
+    expect(
+      screen.getByText(/Station didn’t answer, so nothing was sent/),
+    ).toBeTruthy();
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      '@researcher Check the crane times',
+    );
+    // An hour later the connection is back.
+    await act(() => vi.advanceTimersByTimeAsync(3_600_000));
+    await act(async () =>
+      answer({
+        isError: false,
+        data: {
+          targets: [{ id: 'researcher', name: 'Researcher', ready: true }],
+        },
+      }),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(mocks.agent).not.toHaveBeenCalled();
+});
+
+test('coming back during the upload and waiting past the handover, Discard still frees the box', async () => {
+  let uploaded!: () => void;
+  mocks.upload.mockReset().mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        uploaded = () =>
+          resolve([
+            {
+              id: '00000000-0000-4000-8000-000000000001',
+              kind: 'image',
+              name: 'screen.png',
+              mimeType: 'image/png',
+              size: 8,
+            },
+          ]);
+      }),
+  );
+  mocks.agent.mockImplementationOnce(() => new Promise(() => {}));
+  const view = render(<TaskRoomComposer {...props} />);
+  attachScreenshot(
+    screen.getByRole('textbox', { name: 'Message the Task' }),
+    'paste',
+  );
+  await screen.findByRole('img', { name: 'screen.png' });
+  askInWords();
+  await waitFor(() => expect(mocks.upload).toHaveBeenCalledOnce());
+  view.unmount();
+  vi.useFakeTimers();
+  try {
+    comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await act(async () => uploaded());
+    await act(() => vi.advanceTimersByTimeAsync(40_000));
+    expect(mocks.agent).toHaveBeenCalledOnce();
+    expect(screen.getByText(/unknown outcome/)).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Discard saved draft' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard' }),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const box = screen.getByRole('textbox') as HTMLTextAreaElement;
+  expect(box.disabled).toBe(false);
+  expect(box.value).toBe('');
+});
+
+test('a sending that takes over a minute is still not called unsent', async () => {
+  let answer!: (outcome: unknown) => void;
+  mocks.keepsTrying = true;
+  mocks.agent.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  const view = render(<TaskRoomComposer {...props} />);
+  askInWords();
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  const input = mocks.agent.mock.calls[0][0];
+  vi.useFakeTimers();
+  try {
+    view.unmount();
+    await act(() => vi.advanceTimersByTimeAsync(70_000));
+    comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(screen.queryByText(/wasn’t sent/)).toBeNull();
+    recorded(input, 'dispatched');
+    await act(async () =>
+      answer({
+        kind: 'recorded',
+        record: { ...input, state: 'dispatched' },
+        replayed: false,
+      }),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+  } finally {
+    vi.useRealTimers();
+    mocks.keepsTrying = false;
+  }
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(
+    false,
+  );
+  expect(mocks.agent).toHaveBeenCalledOnce();
+});
+
+test('"was not sent" and one more reload: the unchanged text keeps its number', async () => {
+  const input = await leaveAfterSending();
+  mocks.window += 1;
+  recorded(input, '');
+  vi.useFakeTimers();
+  try {
+    comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(screen.getByText(/wasn’t sent when you left/)).toBeTruthy();
+  cleanup();
+  mocks.window += 1;
+  mocks.refetch.mockResolvedValue({
+    data: { records: [], context: mocks.brief },
+    isError: false,
+  });
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
+  expect(mocks.agent.mock.calls[1][0].operationId).toBe(input.operationId);
+});
+
+test('a request that arrived after all is not started a second time', async () => {
+  const input = await leaveAfterSending();
+  mocks.window += 1;
+  recorded(input, '');
+  vi.useFakeTimers();
+  try {
+    comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  mocks.refetch.mockResolvedValue({
+    data: { records: [], context: mocks.brief },
+    isError: false,
+  });
+  mocks.agent.mockResolvedValueOnce({ kind: 'refused', reason: 'conflict' });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  expect(await screen.findByText(/isn’t clear whether the agent/)).toBeTruthy();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(
+    false,
+  );
+});
+
+test('an upload that never ends is given up after ten minutes, with the text back', async () => {
+  mocks.upload.mockReset().mockImplementation(() => new Promise(() => {}));
+  render(<TaskRoomComposer {...props} />);
+  attachScreenshot(
+    screen.getByRole('textbox', { name: 'Message the Task' }),
+    'paste',
+  );
+  await screen.findByRole('img', { name: 'screen.png' });
+  vi.useFakeTimers();
+  try {
+    askInWords();
+    await act(() => vi.advanceTimersByTimeAsync(601_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(screen.getByText(/Station didn’t answer/)).toBeTruthy();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  expect(mocks.agent).not.toHaveBeenCalled();
 });
