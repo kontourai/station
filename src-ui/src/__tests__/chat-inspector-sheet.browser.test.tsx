@@ -14,6 +14,8 @@ const fixture = `
   import {ChatInspectorPanel} from './src-ui/src/components/coding-layout/ChatCodingInspectorPanel';
   import {ChatDetailsCustomize, ChatDetailsNow, ChatDetailsOverview} from './src-ui/src/components/coding-layout/ChatDetailsInspectorBlocks';
   import {DialogHistoryHostBoundary} from './src-ui/src/components/DialogHistoryHost';
+  import {ApiBaseProvider} from './src-ui/src/contexts/ApiBaseContext';
+  import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
   const client = new QueryClient({defaultOptions:{queries:{retry:false,enabled:false}}});
   function Inspector({desktop=false}){
     const [tab, setTab] = useState('details');
@@ -33,7 +35,7 @@ const fixture = `
   }
   function mount(content) {
   createRoot(document.getElementById('root')).render(
-    <QueryClientProvider client={client}><ConnectionsProvider defaultUrl={location.origin}><DialogHistoryHostBoundary>{content}</DialogHistoryHostBoundary></ConnectionsProvider></QueryClientProvider>);
+    <ApiBaseProvider><QueryClientProvider client={client}><ConnectionsProvider defaultUrl={location.origin}><NavigationProvider><DialogHistoryHostBoundary>{content}</DialogHistoryHostBoundary></NavigationProvider></ConnectionsProvider></QueryClientProvider></ApiBaseProvider>);
   }
 `;
 
