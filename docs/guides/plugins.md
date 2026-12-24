@@ -1022,7 +1022,7 @@ outcome. A removal saved this way needs nothing from you: Station finishes
 unloading the plugin in the background.
 
 Updating or removing a plugin replaces or removes the Agents it added, never your
-chats with them. An updated Agent goes on with everything said in a chat so far.
+chats with them, nor what the Agents know of those chats.
 After a removal the chats stay in your chat list, and installing the same plugin again
 brings its Agent back to them. Until then no other plugin can add an Agent with the
 same ID, so none can read them.
@@ -1851,7 +1851,7 @@ Report package readiness, visible controls and any Chat handoff separately.
 | What you see | What to check |
 | --- | --- |
 | The app is missing from Library | Check the Station menu and account. A local folder belongs on the machine hosting the selected Station. |
-| A reinstall lists an Agent conflict | Check the existing Agent’s owner before choosing what to keep. Preview recognizes the app’s own Agent when the ownership marker and installed manifest agree. Skipping an Agent omits it from the replacement. |
+| A reinstall lists an Agent conflict | Check the existing Agent’s owner before choosing what to keep. Preview recognizes the app’s own Agent when the ownership marker and installed manifest agree. Skipping an Agent omits it from the replacement. **chats with the agent of …** means that another plugin's removed Agent had this ID and its chats are still here. |
 | No sidebar entry | Look under **What it adds** for **Add to my apps**. For a Project-only pane, open the Project and choose **Files → Add a pane**. |
 | **Extensions are off on this device** | Review the origin in **Apps › Discover**. Permission applies to all extensions from that Station on this device. The same page offers **Turn off extensions**. |
 | **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |
@@ -2140,8 +2140,8 @@ still being current. Install, update, reload, and removal coordinate runtime
 configuration activation; Station waits for displaced provider adapters to
 stop before reporting completion. An accepted mutation that still needs runtime
 reconciliation returns HTTP `202` with a `configurationActivation` receipt.
-Replacement removes owned Agent definitions no longer declared and refuses a
-changed manifest name.
+Replacement removes owned Agent definitions no longer declared, keeps what those
+Agents know of their chats, and refuses a changed manifest name.
 
 A portable [update](../../src-server/routes/plugins/plugin-lifecycle-routes.ts)
 captures the expected installation identity, generation, artifact, materialization,
@@ -2605,7 +2605,8 @@ updating to the current schema. Older Agent definitions still load. Layouts
 can continue passing an explicit `AgentQuickPrompt` to `onLaunchPrompt`.
 
 Installed Agent IDs remain clean and globally unique; the installer refuses an
-existing ID rather than adding a namespace prefix. Choose a unique ID if the
+existing ID, or one whose Agent of another plugin left chats here, rather than adding a
+namespace prefix. Choose a unique ID if the
 scaffold's `assistant` is already owned. The `'<plugin>:<agent>'` form accepted
 by `useSendToChat` is an ownership-checked reference, not the stored Agent ID.
 
