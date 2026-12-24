@@ -97,6 +97,9 @@ export function ToolNotAllowedNotice({
   onUseOwnChat?: () => void;
   onEdit?: () => void;
 }) {
+  const step = onUseOwnChat
+    ? { label: 'Use its own chat', take: onUseOwnChat }
+    : onEdit && { label: 'Edit', take: onEdit };
   return (
     <PageCallout
       calloutId="automation-tool-not-allowed"
@@ -105,20 +108,17 @@ export function ToolNotAllowedNotice({
       ariaLabel="Why it stopped"
       title={paused ? pausedTitle(paused.failures) : reason}
       action={
-        <>
-          {onEdit && <Button onClick={onEdit}>Edit</Button>}
-          {onUseOwnChat && (
-            <Button variant="primary" onClick={onUseOwnChat}>
-              Use its own chat
-            </Button>
-          )}
-        </>
+        step && (
+          <Button variant="ghost" tone="link" onClick={step.take}>
+            {step.label}
+          </Button>
+        )
       }
     >
       {paused && <p>{reason}</p>}
       <p>
         {onUseOwnChat
-          ? 'Let it run in its own chat, where it can ask you, or change what it should do.'
+          ? 'In its own chat, it can ask you. To change what it does instead, choose Edit in the ⋯ menu.'
           : 'Change what it should do, so that it can work without this.'}
       </p>
     </PageCallout>
