@@ -33,6 +33,7 @@ import {
 } from '../../hooks/useStartSelection';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
+  dispatchNewChatIntent,
   type FleetRequest,
   MANAGE_FLEET_EVENT,
   type NewChatHandoff,
@@ -502,43 +503,51 @@ export function HomeStartComposer({
    * dock that took it may empty this field; if the dock's draft is then
    * dismissed (closed, or its setup journey cancelled), the text comes back.
    */
-  const handOff = async (handoff: NewChatHandoff, agentSlug = agent?.slug) => {
+  const handOff = (handoff: NewChatHandoff, agentSlug = agent?.slug) => {
     const target = agentSlug
       ? viewModel.flatList.find((candidate) => candidate.slug === agentSlug)
       : undefined;
     setMenu(null);
     if (inFlight.current) return;
-    inFlight.current = true;
-    const accepted = await openNewChatDraft(
-      {
-        initialPrompt: prompt,
-        ...(startFiles.length ? { initialFiles: startFiles } : {}),
-        selection: start.startSelection(target ?? agent),
-        handoff,
-        // Dismissed: the dock's draft as it last read (edits included) comes
-        // back; started: it lives in its chat now.
-        onClosed: (outcome, dockDraft) => {
-          if (outcome === 'dismissed') draftStore.hold(dockDraft ?? prompt);
-          else clearSentOptions();
-        },
+    const intent: NewChatIntent = {
+      initialPrompt: prompt,
+      ...(startFiles.length ? { initialFiles: startFiles } : {}),
+      selection: start.startSelection(target ?? agent),
+      handoff,
+      // Dismissed: the dock's draft as it last read (edits included) comes
+      // back; started: it lives in its chat now.
+      onClosed: (outcome, dockDraft) => {
+        if (outcome === 'dismissed') draftStore.hold(dockDraft ?? prompt);
+        else clearSentOptions();
       },
+    };
+    const taken = () => {
+      // Only the text that was sent leaves the field. An earlier draft that
+      // came back during this dispatch (its dock draft dismissed by this one)
+      // then takes the emptied field.
+      clearSent(prompt);
+      setNotice({
+        text: 'Your draft moved to the chat dock to finish there.',
+        tone: 'status',
+      });
+    };
+    if (projectSlug) setDockState(true);
+    if (dispatchNewChatIntent(intent)) {
+      taken();
+      return;
+    }
+    // No chat is listening yet: show it, then offer the draft again.
+    inFlight.current = true;
+    void openNewChatDraft(
+      intent,
       showChat,
       undefined,
       () => mounted.current,
-    );
-    inFlight.current = false;
-    if (!mounted.current) return;
-    if (!accepted) {
-      noDock();
-      return;
-    }
-    // Only the text that was sent leaves the field. An earlier draft that
-    // came back during this dispatch (its dock draft dismissed by this one)
-    // then takes the emptied field.
-    clearSent(prompt);
-    setNotice({
-      text: 'Your draft moved to the chat dock to finish there.',
-      tone: 'status',
+    ).then((accepted) => {
+      inFlight.current = false;
+      if (!mounted.current) return;
+      if (accepted) taken();
+      else noDock();
     });
   };
 

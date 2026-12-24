@@ -658,6 +658,19 @@ export function translateChatError(
     };
   }
 
+  // The refusal lists the files too; those stay in Details.
+  const uncommitted =
+    code === WORKTREE_UNAVAILABLE_CODE &&
+    /: the Project folder has (\d+ uncommitted changes?) \(/.exec(text)?.[1];
+  if (uncommitted) {
+    return {
+      title: 'Chat could not start',
+      body: `A new worktree starts from the last commit, and this folder has ${uncommitted}.`,
+      hint: 'Commit your changes, or start in the current checkout.',
+      disclosureRaw: true,
+    };
+  }
+
   if (code && CONTINUATION_WORKSPACE_CODES.has(code)) {
     return {
       title: 'This chat can’t continue',
