@@ -51,6 +51,9 @@ export function flowNames(
   };
 }
 
+/** An id Flow made up, as `run.1798092164101`; a chosen one is a name. */
+const MADE_UP_ID = /^run\.\d+$/;
+
 /**
  * Whom a run belongs to: the Task, feature or name it was started for. Flow
  * writes the run's own id there when it was given none.
@@ -62,7 +65,7 @@ export function runSubject(run: {
 }): string | undefined {
   if (isRetiredFlowDefinition(run.definition_id)) return undefined;
   const subject = run.subject?.trim();
-  return subject && subject !== run.run_id && subject !== run.definition_id
+  return subject && !MADE_UP_ID.test(subject) && subject !== run.definition_id
     ? subject
     : undefined;
 }

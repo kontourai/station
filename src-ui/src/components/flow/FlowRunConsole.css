@@ -244,6 +244,28 @@
   font-family: inherit;
 }
 
+/* Both parts that open look the same and stand apart from the actions. */
+.flow-run-console .disclosure-toggle {
+  justify-self: start;
+  align-self: flex-start;
+  min-height: 32px;
+  font-size: var(--k-text-sm);
+}
+
+.flow-run-console .flow-gate-card .disclosure-toggle {
+  margin-top: var(--k-space-2);
+}
+
+.flow-run-console .flow-gate-card .disclosure-toggle + div:not([hidden]) {
+  padding-top: var(--k-space-2);
+}
+
+@media (pointer: coarse) {
+  .flow-run-console .disclosure-toggle {
+    min-height: 44px;
+  }
+}
+
 .flow-run-console__more {
   display: grid;
   gap: var(--k-space-4);

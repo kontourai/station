@@ -46,12 +46,20 @@ describe('the words of a Flow run', () => {
     expect(flowNames('release-checks', undefined).title).toBe('Release checks');
   });
 
-  test('does not show a run’s own id as what it was started for', () => {
+  test('shows a chosen name, and never an id that Flow made up', () => {
     const run = { run_id: 'run.1', definition_id: 'small-change' };
     expect(runSubject({ ...run, subject: 'run.1' })).toBeUndefined();
     expect(runSubject({ ...run, subject: 'invoice-export' })).toBe(
       'invoice-export',
     );
+    // Started under a name of its own: Flow writes it as the subject too.
+    expect(
+      runSubject({
+        ...run,
+        run_id: 'invoice-export',
+        subject: 'invoice-export',
+      }),
+    ).toBe('invoice-export');
     expect(
       runSubject({
         run_id: 'x',
