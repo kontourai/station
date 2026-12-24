@@ -50,7 +50,7 @@ export interface OwnedSearchReadWorker {
 }
 
 /** How long a shutdown goes on asking whether a reader has ended. */
-export const SEARCH_READER_SHUTDOWN_BUDGET_MS = 2_000;
+const SEARCH_READER_SHUTDOWN_BUDGET_MS = 2_000;
 
 /**
  * Closes a reader for good. One `close()` answers within 100 ms, and ending a

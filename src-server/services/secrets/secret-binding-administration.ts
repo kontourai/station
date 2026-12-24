@@ -567,11 +567,7 @@ export class SecretBindingIntegrationService
   private async bindInternal(
     input: SecretBindingConsumerInput,
   ): Promise<SecretBindingIntegrationOutcome> {
-    const def = await this.assertConsumer(input.integrationId, input.envName);
-    const configured = def.secretEnvRefs?.[input.envName];
-    if (configured && configured !== input.id) {
-      throw new SecretBindingRefusedError('bound_elsewhere');
-    }
+    await this.assertConsumer(input);
     const current = await this.requiredBindingAtRevision(
       input.id,
       input.expectedRevision,
@@ -636,11 +632,7 @@ export class SecretBindingIntegrationService
   private async unbindInternal(
     input: SecretBindingConsumerInput,
   ): Promise<SecretBindingIntegrationOutcome> {
-    const def = await this.assertConsumer(input.integrationId, input.envName);
-    const configured = def.secretEnvRefs?.[input.envName];
-    if (configured && configured !== input.id) {
-      throw new SecretBindingRefusedError('bound_elsewhere');
-    }
+    await this.assertConsumer(input);
     const current = await this.requiredBindingAtRevision(
       input.id,
       input.expectedRevision,
@@ -706,7 +698,12 @@ export class SecretBindingIntegrationService
     }
   }
 
-  private async assertConsumer(integrationId: string, envName: string) {
+  /** The variable exists there, and no other secret binding fills it. */
+  private async assertConsumer({
+    id,
+    integrationId,
+    envName,
+  }: SecretBindingConsumerInput): Promise<void> {
     assertIntegrationId(integrationId);
     assertEnvName(envName);
     const def = await this.savedIntegration(integrationId);
@@ -731,7 +728,9 @@ export class SecretBindingIntegrationService
     if (!declared.has(envName)) {
       throw new SecretBindingRefusedError('env_name_undeclared');
     }
-    return def;
+    const configured = def.secretEnvRefs?.[envName];
+    if (configured && configured !== id)
+      throw new SecretBindingRefusedError('bound_elsewhere');
   }
 
   private async requiredVisibleBinding(
