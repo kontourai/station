@@ -1589,7 +1589,9 @@ describe('when its runs stop at a tool nobody could allow', () => {
       screen.getByRole('dialog', { name: 'Let it run in its own chat?' }),
     );
     expect(
-      dialog.getByText(/files it already wrote stay where they are/),
+      dialog.getByText(
+        'From the next run, results and questions come into that chat. Its schedule, past runs and files stay.',
+      ),
     ).toBeTruthy();
     expect(edit.mutate).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole('button', { name: 'Use its own chat' }));
@@ -1649,7 +1651,12 @@ describe('when its runs stop at a tool nobody could allow', () => {
     expect(notice()!.textContent).toContain(why);
     expect(screen.queryByLabelText('Why it paused')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
-    expect(screen.getByText(/stays paused until you resume it/)).toBeTruthy();
+    // Moving it doesn't resume it: the question says so.
+    expect(
+      screen.getByText(
+        /^Once you resume it, results and questions come into that chat\./,
+      ),
+    ).toBeTruthy();
   });
 
   test('says what the move changed, in the same place, and offers a run', () => {
