@@ -13,7 +13,15 @@ import {
   within,
 } from '@testing-library/react';
 import { Suspense, startTransition, useState } from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 
 function render(ui: Parameters<typeof renderView>[0]) {
   const client = new QueryClient({
@@ -2786,6 +2794,104 @@ test('a request that arrived after all is not started a second time', async () =
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(
     false,
   );
+});
+
+describe('a request that waits for the connection after its page was left', () => {
+  const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const online = vi.spyOn(navigator, 'onLine', 'get');
+  /** Send while offline, leave, and come back for long enough to decide. */
+  async function leaveOfflineAndComeBack() {
+    mocks.keepsTrying = true;
+    online.mockReturnValue(false);
+    const view = render(<TaskRoomComposer {...props} />);
+    askInWords();
+    await later(500);
+    const { operationId } = JSON.parse(
+      window.sessionStorage.getItem('station-task-room-draft-recovery-v1')!,
+    ).entries[0].unconfirmed;
+    view.unmount();
+    requestsCannotBeRead();
+    comeBack();
+    await later(31_000);
+    return {
+      operationId,
+      async connect() {
+        online.mockReturnValue(true);
+        window.dispatchEvent(new Event('online'));
+        await later(120_000);
+      },
+    };
+  }
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    online.mockReturnValue(true);
+  });
+  afterAll(() => online.mockRestore());
+
+  test('goes out by itself once the connection is back', async () => {
+    const { connect, operationId } = await leaveOfflineAndComeBack();
+    expect(mocks.agent).not.toHaveBeenCalled();
+    await connect();
+    expect(mocks.agent.mock.calls.map(([sent]) => sent.operationId)).toEqual([
+      operationId,
+    ]);
+  });
+
+  test('never goes out after Discard', async () => {
+    const { connect } = await leaveOfflineAndComeBack();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Discard saved draft' }),
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Discard',
+      }),
+    );
+    await connect();
+    expect(mocks.agent).not.toHaveBeenCalled();
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  test('waits for a press after Restore, and then goes out once', async () => {
+    const { connect, operationId } = await leaveOfflineAndComeBack();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Restore saved draft' }),
+    );
+    await connect();
+    expect(mocks.agent).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same agent request' }),
+    );
+    await later(60_000);
+    expect(mocks.agent.mock.calls.map(([sent]) => sent.operationId)).toEqual([
+      operationId,
+    ]);
+  });
+});
+
+test('Discard while the brief is read leaves an empty box without a report', async () => {
+  mocks.refetch.mockImplementation(() => new Promise(() => {}));
+  vi.useFakeTimers();
+  try {
+    render(<TaskRoomComposer {...props} />);
+    askInWords();
+    await act(() => vi.advanceTimersByTimeAsync(7_000));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Discard',
+      }),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  expect(screen.queryByText(/didn’t answer|unavailable/)).toBeNull();
+  expect(mocks.agent).not.toHaveBeenCalled();
 });
 
 test('a brief that cannot be read is said for as long as the text waits', async () => {

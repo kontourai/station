@@ -66,6 +66,7 @@ import {
   type RequestSending,
   startSending,
   stopped,
+  stoppedByPerson,
   stopSending as stopSendingRequest,
   TOO_LATE,
   within,
@@ -264,6 +265,13 @@ function doubt({
     : 'Station isn’t answering yet. It keeps trying to send your message.';
 }
 
+/** Ends what a page that was left still prepares, waits with or sends. */
+function stopLeftPage(saved?: TaskRoomDraftRecovery) {
+  const operationId =
+    saved?.unconfirmed?.operationId ?? saved?.request?.operationId;
+  if (operationId) stopSendingRequest(operationId);
+}
+
 function recoveryAt(owner?: string) {
   try {
     return {
@@ -460,8 +468,7 @@ export function TaskRoomComposer({
     try {
       removeTaskRoomDraft(recoveryOwner, recoveryBaseline.current.saved);
       stopSending.current?.abort();
-      // Also where a page that was left is still sending it.
-      if (saved?.request?.going) stopSendingRequest(saved.request.operationId);
+      stopLeftPage(saved);
       recoveryBaseline.current = { owner: recoveryOwner, saved: undefined };
       setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
       // What was typed after the discarded message was not discarded.
@@ -822,8 +829,9 @@ export function TaskRoomComposer({
       briefSelection.current !== selection
     )
       return;
-    if (!refreshed && sendingNow.current) {
-      setNotSent(NO_ANSWER);
+    const sendingStop = sendingNow.current?.stop.signal;
+    if (!refreshed && sendingStop) {
+      if (!stoppedByPerson(sendingStop)) setNotSent(NO_ANSWER);
       return;
     }
     if (!refreshed?.context) {
@@ -1032,7 +1040,7 @@ export function TaskRoomComposer({
           (!!requests.data && !requests.isError) ||
           !!(await readNow(requests));
         if (!listed || !scope?.isCurrent()) {
-          setNotSent(NO_ANSWER);
+          if (!stoppedByPerson(stop.signal)) setNotSent(NO_ANSWER);
           return;
         }
         if (readsBrief) {
@@ -1338,8 +1346,7 @@ export function TaskRoomComposer({
                   );
                   return;
                 }
-                if (saved.request?.going)
-                  stopSendingRequest(saved.request.operationId);
+                stopLeftPage(saved);
                 restore(saved);
                 setRecipient(saved.recipient);
                 setUnconfirmed(saved.unconfirmed);

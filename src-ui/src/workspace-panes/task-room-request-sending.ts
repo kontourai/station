@@ -6,6 +6,10 @@ type Refusal = Extract<TaskRoomWorkOutcome, { kind: 'refused' }>;
 /** Why a sending ended that nobody stopped. */
 export const TOO_LATE = 'too late';
 
+/** Discarded or taken back, so there is nothing to report about it. */
+export const stoppedByPerson = (stop: AbortSignal) =>
+  stop.aborted && stop.reason !== TOO_LATE;
+
 /** One agent request, from the press on Send until its sending has ended. */
 export interface RequestSending {
   readonly since: number;
