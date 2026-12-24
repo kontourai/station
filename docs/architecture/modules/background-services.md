@@ -115,8 +115,9 @@ principals; launch facts are injected at bootstrap.
 Remote task engines ([the decision](../../decisions/remote-task-engines.md)) send
 work to cloud coding agents.
 [`services/remote-task-engines/service.ts`](../../../src-server/services/remote-task-engines/service.ts)
-owns connections, the vendor-naming acknowledgement, the gate (Feature Preview,
-`limits.engines.remoteTasks`, acknowledgement, credential, capability) and every
+owns connections, the vendor-naming acknowledgement, the gate
+(`limits.engines.remoteTasks`, acknowledgement, credential, capability; the
+Feature Preview graduated on 2026-12-21) and every
 vendor call. The credential sits in the engine host-auth vault, one bucket per
 `remote-task-` connection
 ([`credentials.ts`](../../../src-server/services/remote-task-engines/credentials.ts)).
@@ -536,10 +537,11 @@ the next cursor from Telltale's `githubPollStep`, and records each run through t
 [normalizer](../../../src-server/services/automation/github-workflow-run.ts) (over
 Telltale's `normalizeGitHubWorkflowRun`) and
 [intake](../../../src-server/services/automation/automation-intake.ts) as matched,
-no-match, refused or duplicate, opening and closing episodes. With the GitHub
-new issue and pull request preview on, the same poll also reads each armed new
-item stream through Telltale's listers and keeps that stream's cursor in the
-ledger ([new issues and pull requests](../../design/automations.md#new-issues-and-pull-requests)).
+no-match, refused or duplicate, opening and closing episodes. With the
+`githubAutomationObservations` setting on (it absorbed the new issue and pull
+request triggers preview on 2026-12-21), the same poll also reads each armed
+new item stream through Telltale's listers and keeps that stream's cursor in
+the ledger ([new issues and pull requests](../../design/automations.md#new-issues-and-pull-requests)).
 Observation alone starts nothing. Each rule has a mode: `off`, `observe` or `live`.
 Only a `live` rule opens an episode or retains an intent. For every matched rule,
 intake also records a per-rule decision with a bounded action snapshot. An
@@ -578,8 +580,8 @@ provider effect just to obtain a clean log.
 consumes only `isolated-repair` intents. The native
 [Automation action runtime](../../../src-server/runtime/automation-actions-runtime.ts)
 continues to own `dispatch-task`; Docker execution never fabricates its native
-Session/inbox contracts. Runtime support binds one default-off preview and
-scheduler consumer. [Operator routes](../../../src-server/routes/operations/repairs.ts)
+Session/inbox contracts. Runtime support binds one default-off setting
+(`isolatedGitHubRepairs`) and scheduler consumer. [Operator routes](../../../src-server/routes/operations/repairs.ts)
 are unavailable when hosted and require current in-person operator authority;
 MCP/unattended and paired-device authority cannot grant publication.
 
@@ -600,9 +602,9 @@ checkpoints with file-lock CAS. The [publisher](../../../src-server/services/aut
 uses GitHub REST APIs, including Git Data APIs for blobs/trees/commits/refs, after
 separate reviewed-grant consumption and
 worker-stop checks; App keys never enter the worker. A grant is usable only
-under the preview choice it was given in: turning the preview off and on
-again refuses it, and each tick revokes an unconsumed grant the current
-choice no longer covers, returning the run to review. Only draft PR publication
+under the `isolatedGitHubRepairs` setting generation it was given in: turning
+the setting off and on again refuses it, and each tick revokes an unconsumed
+grant the current generation no longer covers, returning the run to review. Only draft PR publication
 is authorized. Operation ids/process identities fence concurrent and late
 callbacks. Unknown effects never replay. Explicit operator resolution releases
 ledger admission before recording its release receipt, preserving the unknown

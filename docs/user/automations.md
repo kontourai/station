@@ -666,7 +666,7 @@ rule's approval and budget apply to that one conversation.
 
 A chat started by an automation rule stays its own: its work isn't copied
 into another chat, Task or share link, and other chats' Agents can't read it.
-These hold whether or not the preview is on:
+These hold for every such chat:
 
 - Fork, edit and resend, side chat, **New Task from this**, **Add to Task**,
   **Save to Project** and **Put in Orbit** show as unavailable, with the

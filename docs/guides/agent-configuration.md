@@ -37,8 +37,9 @@ on **Shared Task models** to inspect the exact IDs. Station keeps the
 list when you change approval settings. It locks the engine and model
 selection while the list is present. A copy starts without the list.
 
-To try a shared answer on a personal Station, enable **Settings → Advanced
-→ Feature previews → Shared Task agents**. Use a dedicated Project Agent
+Shared answers work on a personal Station and are set up in **Project
+settings → Agents** (they graduated from the Shared Task agents Feature
+Preview on 2026-12-21). Use a dedicated Project Agent
 with instructions safe for the whole audience. An answer can reflect those
 instructions. Keep secrets out of them.
 
@@ -72,8 +73,8 @@ To stop shared requests, choose **Turn off…** and confirm **Turn off**.
 This works even when Ollama is offline. The Agent, its personal model,
 audience and past answers stay in place. Either change invalidates waiting
 requests. Work that has started may continue. If the last model goes
-offline or is removed, eligible Contributors can open **Past answers**
-while the preview stays enabled. They can still use **Reply**.
+offline or is removed, eligible Contributors can still open **Past answers**
+and use **Reply**.
 
 After you turn sharing off, the settings page links to the retained Agent
 for the rest of this visit. **Set up** creates a new Agent and suggests an
@@ -107,7 +108,7 @@ your connection ID and the exact model tag.
 The editor displays the selection even when the Agent is ineligible.
 If the list changed elsewhere, reload before saving. Older configurations
 may need to be saved through Station to establish the Agent and provider
-versions. The preview excludes plugin Agents, external engines, custom
+versions. Shared answers exclude plugin Agents, external engines, custom
 endpoints, provider credentials, model options and runtime options.
 Changes to a selection require a fresh thread. See the
 [access checks](../plans/multiplayer-access-control.md#release-conditions-for-shared-agent-work).
@@ -503,7 +504,8 @@ The **Crash-durable Station Agent** setting (`durableStationAgent`, in
 **Settings → Agent runs**) is off by default and replaced a Feature Preview of
 the same name on 2026-12-21; a home whose saved preview choice was on starts
 with it on. Only the operator in person can change it. Every step is written
-to private storage, which can add latency, and a resumed turn can spend
+to private storage, which adds latency (measured on 2026-12-23: a median of
+1.44× per step, up to 1.5 s more); a resumed turn can spend
 credits by itself. When on,
 Station's VoltAgent and Strands adapters record text turns in the private
 `data/agent-runtime/steps.sqlite` journal through `@kontourai/agent-runtime`.
@@ -513,7 +515,7 @@ current Session access and a proven-dead prior owner. A pending approval keeps
 its identity and absolute deadline and needs an explicit answer. New durable waits default to ten minutes. Operators can set `STATION_DURABLE_APPROVAL_TIMEOUT_MS` (1000–86400000 ms) for new waits; restarting or changing the setting preserves the deadline already recorded. Interrupted
 unsafe tools return an indeterminate result; only declared safe tools retry.
 A model request that might have been dispatched is never automatically resent.
-The preview refuses unsupported non-text inputs. External engines keep their
+With the setting on, unsupported non-text inputs are refused. External engines keep their
 existing lifecycle. See the [runtime contract](../../packages/agent-runtime/README.md).
 
 Read health through the Agent health endpoint. This guide does not promise a
@@ -710,7 +712,7 @@ approve or reject; only an approved plan replaces the
 Session's plan. Station doesn't resume the engine after approval: send a
 message to continue. A plan too long to show whole lists its todos as a count,
 and only as a last resort is cut with a note saying how much was left out. ACP reports no other escalation signal. Codex, Muse and the
-GitHub Copilot (SDK) preview engine do not honour `autoApprove`. Station reads why Claude Code asks from the engine's
+GitHub Copilot (SDK) engine do not honour `autoApprove`. Station reads why Claude Code asks from the engine's
 own request, and a request it cannot read counts as an escalation, so a
 pattern never answers one. A pattern such as `Bash` covers chained commands
 too, and the engine does not report what their parts raise. So the first

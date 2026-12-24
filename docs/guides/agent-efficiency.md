@@ -5,7 +5,8 @@ source, authority and result of each operation visible. Reviewed Project working
 configuration is available on personal hosts without a preview switch. Learning
 lifecycle review and Context compaction are independent, default-off
 [Feature previews](../user/settings.md#feature-previews). Task supervision (with
-Coordinator chat) and GitHub automations are independent, default-off
+Coordinator chat), GitHub automation observations, GitHub automation Tasks and
+Isolated GitHub repairs are independent, default-off
 [Station settings](../user/settings.md#settings-that-replaced-feature-previews).
 Turning one on grants no additional tool permission.
 
@@ -118,9 +119,7 @@ gain the family-loading line. The instructions and the Session start share one
 admission answer per start (one version probe at most), so the line appears
 when the listing starts at the index. A start whose instructions were composed
 without the line, including one composed for the bound catalog, holds a no, so
-a preview change before the engine starts cannot admit it. The one exception
-narrows: if this preview is switched off between composing the instructions
-and starting the engine, the Session gets the full catalog. Knowledge keeps its
+nothing that changes before the engine starts can admit it. Knowledge keeps its
 full listing.
 
 Every start and resume mints a new credential, and loaded families belong to a
@@ -130,11 +129,11 @@ family tool the model still holds from the thread's history with
 continues (the qualification's resume case). A resume keeps families only when
 its thread started with them (the resume cursor's `toolFamilies`); a thread
 started with the full catalog keeps it, so its tools never disappear under it.
-Changing the preview applies to new and resumed Sessions. A running Session
-keeps what its credential was minted with: Codex re-lists only after
-`list_changed`, which a switch-off could not send, so withdrawing families
-mid-Session would leave it holding an index whose tools no longer answer. A
-resume after the preview is off starts with the full catalog.
+Admission is decided again for each new and resumed Session, for example after
+a Codex upgrade. A running Session keeps what its credential was minted with:
+Codex re-lists only after `list_changed`, so families are never withdrawn
+mid-Session, which would leave it holding an index whose tools no longer
+answer.
 
 ## Qualify tool-family loading
 
@@ -317,7 +316,8 @@ mapping; the host operator must review an applicable owner observation first.
 
 [Automation actions](../design/automations.md) reuse the same Task dispatcher,
 budgets and inbox. Observing GitHub runs alone invokes no model. Action rules
-need their own preview, enabled source and matching source grant. Automatic
+need the **GitHub automation Tasks** setting, an enabled source and a matching
+source grant. Automatic
 repair publication additionally needs a proven credential-free repair execution
 boundary and a separate deterministic publisher; a prompt or scrubbed environment
 cannot establish that separation on a host with ambient write credentials.
@@ -392,7 +392,7 @@ run the Project's setup commands while preparing it.
    its dedupe key, so turning the rule `live` later does not act on that run. When those decisions look right, send
    `{kind:"rule",id,mode:"live",expectedFingerprint}`. Earlier observed events
    are not replayed. Read a new fingerprint between writes. A stale one
-   refuses the change. Source, rule, profile and preview checks remain separate.
+   refuses the change. Source, rule, profile and setting checks remain separate.
    A repair is bound to the rule's authority-bearing fields only (see
    [policy changes](../design/automations.md#policy-changes-and-the-start-mandate)):
    renaming the rule or changing its rate limit does not stop it, while any
@@ -415,8 +415,8 @@ Review. `POST /<run>/review` takes bindingDigest, resultDigest, verdict
 (`approve`/`reject`) and rationale. Approval completes the Task. Read the artifact again to obtain `review.id`. It still cannot
 publish: `POST /<run>/grant` separately pins bindingDigest, resultDigest, reviewId
 and publisherId for fifteen minutes. `POST /<run>/publish` consumes that grantId
-once. Turning the preview off ends an unused grant, so grant again after turning
-it back on. The trusted publisher opens a draft PR; ordinary checks, human review and
+once. Turning the **Isolated GitHub repairs** setting off ends an unused grant,
+so grant again after turning it back on. The trusted publisher opens a draft PR; ordinary checks, human review and
 the normal landing policy still apply. Main moving requires new reviewable
 source; publication never silently rebases or overwrites a different branch.
 
@@ -433,7 +433,8 @@ bound retention; export retained state through normal operator home-management
 procedures before exceeding the archive ceiling. Repair-run history is not automatically
 pruned to make room.
 
-Preview/source revocation stops future execution and publication. Current
+Turning the setting off, or revoking the source, stops future execution and
+publication. Current
 operators can still inspect retained evidence and disable, revoke, cancel,
 resolve or archive it. Every route is private/no-store. Windows execution,
 desktop host UID mapping, live model/account billing and causal savings need

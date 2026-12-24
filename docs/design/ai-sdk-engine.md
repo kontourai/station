@@ -493,6 +493,9 @@ at every consuming branch and never a cached boot value (lines 89–93), but
   `createModel`, and uses the AI SDK engine only when `runtime` is `ai-sdk`
   and the preview is on. Turning the preview off triggers the existing agent
   reload. Running agents keep their engine until they are rebuilt.
+  Station offers at most 15 previews and offers 14 since the December 2026
+  retirement, so adding this one takes the last place
+  ([preview budget](../guides/feature-previews.md#preview-budget)).
 - Refuse writes of `runtime: "ai-sdk"` while the preview is off, the way
   the retired `engine-launch-settings` preview once refused program changes
   in [engine-launch-write.ts](../../src-server/routes/connections/engine-launch-write.ts).

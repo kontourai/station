@@ -167,7 +167,7 @@ the adapter mechanisms below do not by themselves establish the dock capability:
 
 Send-while-busy uses `sessionAdapterSupportsSteering`, not a connection
 `capabilities` string. The dock currently enables native steering for Claude
-Code, Codex, Muse and the GitHub Copilot (SDK) preview engine. Station-owned
+Code, Codex, Muse and the GitHub Copilot (SDK) engine. Station-owned
 steering waits for an observed post-tool boundary in the accepted turn. ACP reports native channels from the live
 handshake; otherwise an explicit Steer uses cancel-and-reprompt after waiting
 for cancellation to finish, with a continuation instruction. Queue is the
@@ -203,7 +203,7 @@ The pending-message section starts collapsed. Expanding it reveals each mode,
 status and its explicit Send now action. Send remains separate from Stop. The
 Send-mode picker defaults to Queue for every engine (#5194); Steer is an
 explicit choice, additive on engines whose matrix declares native steering
-(Claude Code, Codex, Muse and the GitHub Copilot (SDK) preview engine). Other
+(Claude Code, Codex, Muse and the GitHub Copilot (SDK) engine). Other
 engines hold steering until a supported safe boundary can be proven, and
 currently wait for turn completion. Send now explicitly overrides
 that waiting, stopping immediately and sending after a settled receipt.

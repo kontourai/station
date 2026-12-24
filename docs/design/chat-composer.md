@@ -2011,7 +2011,7 @@ Station-owned steering waits durably for the next post-tool boundary in the
 turn Station accepted. A pending steer appears in an outlined message bubble,
 then fills when delivery is acknowledged. A steer whose turn ended before
 handoff can be restored to the composer.
-Claude, Codex and the GitHub Copilot (SDK) preview engine retain engine-defined native placement. The composer reads the
+Claude, Codex and the GitHub Copilot (SDK) engine retain engine-defined native placement. The composer reads the
 current adapter declaration sent by session snapshots and conversation-open
 responses. A missing declaration is unknown; the client does not infer it from
 provider names. While the Session projection is pending, the mode picker and
