@@ -129,6 +129,7 @@ function derive(
           ? session({ threadId: named.sessionId, lifecycleState: 'completed' })
           : undefined,
     pullRequests: input.pullRequests,
+    chatWork: input.chatWork,
   });
 }
 
@@ -426,7 +427,7 @@ describe('the lane table, one row at a time', () => {
       { task: task({ status: 'ready' }), pullRequests: [] },
       'lane:idle',
       'notStarted',
-      'Not started',
+      'To do',
       'Start',
     ],
   ])('%s', (_name, input, placement, rung, word, action) => {

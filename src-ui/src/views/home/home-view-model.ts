@@ -415,7 +415,10 @@ export function buildHomeWorkItems({
   );
   const taskItems = taskStatus
     ? tasks.map((task) =>
-        buildDurableTaskItem(task, sessionsById, taskStatus, agents),
+        buildDurableTaskItem(
+          task,
+          taskStatus(task, sessionsById, agents, tasks),
+        ),
       )
     : [];
   const orchestrationItems = buildOrchestrationItems(
@@ -958,11 +961,8 @@ function isPersistedTaskCorrelation(
 /** A durable Task, worded by the Tasks board's derivation (#5057). */
 function buildDurableTaskItem(
   task: TaskListRecord,
-  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
-  taskStatus: HomeTaskStatus,
-  agents: AgentSummary[],
+  { word, lifecycleLabel }: ReturnType<HomeTaskStatus>,
 ): HomeWorkItem {
-  const { word, lifecycleLabel } = taskStatus(task, sessionsById, agents);
   return {
     id: task.id,
     kind: 'task',

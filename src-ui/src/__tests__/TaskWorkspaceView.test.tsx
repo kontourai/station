@@ -5,7 +5,10 @@
 import { createHash, webcrypto } from 'node:crypto';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type { TaskCodeReviewView } from '@kontourai/station-contracts/task-review';
-import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
+import type {
+  OrchestrationSessionSummary,
+  TaskListRecord,
+} from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import type { FlowGateEvaluationProjection } from '@kontourai/station-sdk/flow-gate-evaluations';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
@@ -196,6 +199,22 @@ const starterQueryClient = vi.hoisted(() => ({
   setQueryData: vi.fn(),
   invalidateQueries: vi.fn(async () => {}),
 }));
+const completed: OrchestrationSessionSummary = {
+  threadId: 'session-alpha',
+  provider: 'claude',
+  status: 'ready',
+  lifecycleState: 'completed',
+  displayTitle: 'Release checks',
+  lifecycleChangedAt: '2026-07-19T00:04:00.000Z',
+  controlMode: 'station-owned',
+  answerability: { answerable: true },
+  isLoaded: true,
+  isPersisted: true,
+  eventCount: 2,
+  createdAt: '2026-07-19T00:00:00.000Z',
+  updatedAt: '2026-07-19T00:04:00.000Z',
+};
+let projectTasks: TaskListRecord[] | undefined;
 let taskSessionSummaries: OrchestrationSessionSummary[] | undefined = [];
 let taskExecutionEvents: CanonicalRuntimeEvent[] = [];
 vi.mock('../hooks/orchestration/useSessionTranscriptEvents', () => ({
@@ -380,6 +399,7 @@ vi.mock(
       isLoading: false,
       isError: false,
     }),
+    useTasksQuery: () => ({ data: projectTasks }),
     useTaskRoomAgentRequestsQuery: () => ({
       data: { records: [] },
       isError: false,
@@ -696,6 +716,7 @@ describe('TaskWorkspaceView', () => {
     chatHold.held = false;
     chatHold.reads = [];
     taskSessionSummaries = [];
+    projectTasks = undefined;
     taskExecutionEvents = [];
     featurePreviews = [];
     flowPreview = false;
@@ -1647,26 +1668,38 @@ describe('TaskWorkspaceView', () => {
     expect(screen.getByText(/Task room is unavailable/i)).toBeTruthy();
   });
 
-  test('the Task header drops Not started after a confirmed room request without repeating the stored status', () => {
+  test('the status button says who is working, and nobody only when every chat was read', () => {
     const unassigned = { sessionId: undefined, agentId: undefined };
     queryResult.data = graph(unassigned);
     const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
       openDetails: false,
     });
-    expect(screen.getByText('Not started')).toBeTruthy();
-    queryResult.data = graph({ ...unassigned, hasDispatchedRoomRequest: true });
+    const status = (words: string) =>
+      screen.getByRole('button', { name: `Status: ${words}. Change status` });
+    const list = (over: object) => {
+      projectTasks = [{ ...queryResult.data.task, ...over }];
+      view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    };
+    expect(status('In progress')).toBeTruthy();
+    list({ workChatConversationIds: [] });
+    expect(status('In progress')).toBeTruthy();
+    list({ workChatConversationIds: [], allWorkChatsReadable: true });
+    expect(status('In progress · nobody working')).toBeTruthy();
+
+    taskSessionSummaries = [
+      {
+        ...completed,
+        threadId: 'asked',
+        lifecycleState: 'running',
+        hasActiveTurn: true,
+      },
+    ];
+    list({ workChatConversationIds: ['asked'] });
+    expect(status('In progress · Claude Code is working')).toBeTruthy();
+    // The same chat on two Tasks says nothing about either.
+    projectTasks = [...projectTasks!, { ...projectTasks![0], id: 'task-beta' }];
     view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
-    expect(screen.queryByText('Not started')).toBeNull();
-    expect(
-      screen.getByRole('button', {
-        name: 'Status: In progress. Change status',
-      }),
-    ).toBeTruthy();
-    const activity = within(
-      view.container.querySelector<HTMLElement>('.task-room-attention')!,
-    );
-    expect(activity.queryByText('In progress')).toBeNull();
-    expect(activity.getByText('agent/task-alpha')).toBeTruthy();
+    expect(status('In progress')).toBeTruthy();
   });
 
   test('an unassigned To do Task starts one request for the explicitly chosen agent in the same Project and Task', async () => {
@@ -3423,7 +3456,11 @@ describe('TaskWorkspaceView', () => {
         render(<TaskWorkspaceView taskId="task-alpha" />, {
           openDetails: false,
         });
-        expect(screen.getByText('Waiting on you')).toBeTruthy();
+        expect(
+          screen.getByRole('button', {
+            name: /^Status: .* · Claude Code needs your approval/,
+          }),
+        ).toBeTruthy();
         if (source === 'unrelated') {
           expect(
             screen.queryByRole('region', { name: 'Approvals waiting on you' }),
@@ -3464,42 +3501,20 @@ describe('TaskWorkspaceView', () => {
     },
   );
 
-  const completed: OrchestrationSessionSummary = {
-    threadId: 'session-alpha',
-    provider: 'claude',
-    status: 'ready',
-    lifecycleState: 'completed',
-    displayTitle: 'Release checks',
-    lifecycleChangedAt: '2026-07-19T00:04:00.000Z',
-    controlMode: 'station-owned',
-    answerability: { answerable: true },
-    isLoaded: true,
-    isPersisted: true,
-    eventCount: 2,
-    createdAt: '2026-07-19T00:00:00.000Z',
-    updatedAt: '2026-07-19T00:04:00.000Z',
-  };
-
   test('a canceled Task keeps its status while its current run is unreadable and after it finishes', () => {
     queryResult.data = graph({ status: 'canceled' });
     taskSessionSummaries = undefined;
     const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
       openDetails: false,
     });
-    const activity = within(
-      view.container.querySelector<HTMLElement>('.task-room-attention')!,
-    );
-    expect.soft(activity.queryByText('Not started')).toBeNull();
     const original = { ...completed, currentSessionId: 'session-beta' };
     taskSessionSummaries = [original];
     view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
-    expect.soft(activity.queryByText('Run status unavailable')).toBeTruthy();
     taskSessionSummaries = [
       original,
       { ...completed, threadId: 'session-beta' },
     ];
     view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
-    expect(activity.getByText('Idle')).toBeTruthy();
     expect(
       screen.getByText('Canceled', { selector: 'summary span' }),
     ).toBeTruthy();

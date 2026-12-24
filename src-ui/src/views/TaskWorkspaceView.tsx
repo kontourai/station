@@ -736,7 +736,8 @@ function TaskWorkspaceContent({
   );
   // The Project's Task list names the chats this reader may see, and with
   // them who is at work. The Task's own graph leaves them out.
-  const listed = useTasksQuery(projectSlug).data?.find(
+  const projectTasks = useTasksQuery(projectSlug).data;
+  const listed = projectTasks?.find(
     (row) => row.id === taskId && row.createdAt === task.createdAt,
   );
   const workChats = listed?.workChatConversationIds;
@@ -771,6 +772,7 @@ function TaskWorkspaceContent({
     agents,
     readPullRequests: true,
     taskId,
+    among: projectTasks,
     asked,
     live: true,
   });

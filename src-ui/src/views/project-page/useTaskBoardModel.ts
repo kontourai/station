@@ -25,6 +25,7 @@ import { taskSessionDeliveryTurns, type WorkFacts } from '../home/work-facts';
 import {
   currentExecution,
   sessionsByChat,
+  sharedChats,
   taskChatWork,
   taskWorkNowAgent,
 } from './task-run-session';
@@ -87,6 +88,7 @@ export function useTaskBoardModel({
   needsYou = false,
   live = false,
   taskId,
+  among = tasks,
   asked,
 }: {
   projectSlug: string;
@@ -97,6 +99,8 @@ export function useTaskBoardModel({
   needsYou?: boolean;
   live?: boolean;
   taskId?: string;
+  /** The whole list `tasks` is from, to know chats several Tasks share. */
+  among?: readonly TaskListRecord[];
   /** Agents asked in `taskId`'s chat that have not started, where it is read. */
   asked?: TaskChatWork['waiting'];
 }): TaskBoardModel {
@@ -167,7 +171,7 @@ export function useTaskBoardModel({
         pullRequests = 'unavailable';
       }
       const work = sessionsKnown
-        ? taskChatWork(task, sessionsById, chatSessions)
+        ? taskChatWork(task, sessionsById, chatSessions, sharedChats(among))
         : undefined;
       const derivation = deriveTaskLane({
         task,
@@ -203,6 +207,7 @@ export function useTaskBoardModel({
     factsFailed,
     automationNewItems,
     taskId,
+    among,
     asked,
   ]);
 

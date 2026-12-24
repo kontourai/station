@@ -481,7 +481,7 @@ describe('ProjectTasksSection', () => {
     ).toBe(false);
   });
 
-  test('Start on a Not started card dispatches it exactly as Dispatch does', async () => {
+  test('Start on a To do card dispatches it exactly as Dispatch does', async () => {
     dispatchTask.mockResolvedValue({ task: { ...tasks[0] } });
     render(
       <ProjectTasksSection
@@ -491,7 +491,6 @@ describe('ProjectTasksSection', () => {
       />,
     );
     const idle = screen.getByRole('region', { name: 'To do' });
-    expect(within(idle).getByText('Not started')).toBeTruthy();
     fireEvent.click(
       within(idle).getByRole('button', { name: 'Start Existing task' }),
     );
@@ -620,7 +619,7 @@ describe('ProjectTasksSection', () => {
     expect(screen.queryByText('Room request')).toBeNull();
     expect(
       within(screen.getByRole('region', { name: 'In progress' })).getByText(
-        'Waiting on you',
+        /needs your approval|needs your answer/,
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'List' }));
@@ -649,14 +648,16 @@ describe('ProjectTasksSection', () => {
     const row = screen
       .getByRole('link', { name: 'Open Task: Existing task' })
       .closest('article')!;
-    expect(within(row).getByText('Working')).toBeTruthy();
-    expect(within(row).queryByText('To do')).toBeNull();
+    // A list has no lane to say the status, so the row does.
+    expect(
+      within(row).getByText('To do · Claude Code is working'),
+    ).toBeTruthy();
     unmount();
     render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
     const lane = screen.getByRole('region', { name: 'To do' });
     const card = within(lane).getByRole('article');
     expect(within(card).getByText('Existing task')).toBeTruthy();
-    expect(within(card).getByText('Working')).toBeTruthy();
+    expect(within(card).getByText('Claude Code is working')).toBeTruthy();
   });
 
   test.each([false, true])(
@@ -1663,9 +1664,9 @@ describe('ProjectTasksSection', () => {
     // gone, and selection falls back to the local task instead of leaving
     // the pane stuck rendering nothing for the vanished item forever.
     expect(screen.queryByTestId('source-chip-detail')).toBeNull();
-    // The local Task is still on the board, as Not started.
+    // The local Task is still on the board, under its status.
     await waitFor(() =>
-      expect(screen.getAllByText('Not started').length).toBeGreaterThan(0),
+      expect(screen.getAllByText('To do').length).toBeGreaterThan(0),
     );
   });
 
@@ -1687,7 +1688,7 @@ describe('ProjectTasksSection', () => {
         name: 'Open Task: Existing task',
       });
       const row = link.closest('article')!;
-      expect(within(row).getByText(`Not started · ${REASON}`)).toBeTruthy();
+      expect(within(row).getByText(`To do · ${REASON}`)).toBeTruthy();
       expect(
         within(row).queryByRole('button', { name: /Start|Dispatch/ }),
       ).toBeNull();
@@ -1713,7 +1714,7 @@ describe('ProjectTasksSection', () => {
     test('with the preview off, Start dispatches the Task', async () => {
       dispatchTask.mockResolvedValue({ task: tasks[0] });
       render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-      expect(screen.queryByText(`Not started · ${REASON}`)).toBeNull();
+      expect(screen.queryByText(new RegExp(REASON.slice(0, 40)))).toBeNull();
       fireEvent.click(
         screen.getByRole('button', { name: 'Start Existing task' }),
       );

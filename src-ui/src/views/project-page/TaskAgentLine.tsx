@@ -1,4 +1,8 @@
 import {
+  type TaskStatus,
+  taskStatusLabel,
+} from '@kontourai/station-contracts/task-graph';
+import {
   shownTaskWorkNow,
   type TaskBoardDerivation,
 } from '@kontourai/station-contracts/task-lane';
@@ -11,12 +15,21 @@ import {
 export function TaskAgentLine({
   derivation,
   presentation = derivation,
+  status,
 }: {
   derivation: TaskBoardDerivation;
   presentation?: TaskStatusPresentation;
+  /** The Task's own status, where no lane says it. */
+  status?: TaskStatus;
 }) {
-  if (!presentation.word) return null;
   const now = shownTaskWorkNow(derivation) !== undefined;
+  const label = status && taskStatusLabel(status);
+  const word =
+    now && label && presentation.beside
+      ? `${label} · ${presentation.beside.text}`
+      : presentation.word || label || '';
+  const line = [word, presentation.detail].filter(Boolean).join(' · ');
+  if (!line) return null;
   return (
     <span
       title={
@@ -38,10 +51,8 @@ export function TaskAgentLine({
             Waiting on you
             <span className="sr-only"> · {presentation.word}</span>
           </>
-        ) : presentation.detail ? (
-          `${presentation.word} · ${presentation.detail}`
         ) : (
-          presentation.word
+          line
         )}
       </StatusChip>
     </span>

@@ -241,7 +241,7 @@ describe('ProjectTaskBoard', () => {
     render(<Harness tasks={tasks} />);
     expect(cardTitles('In progress')).toEqual(['Work approval']);
     expect(
-      within(lane('In progress')).getByText('Waiting on you'),
+      within(lane('In progress')).getByText('Claude Code needs your approval'),
     ).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Needs you' })).toBeNull();
     const shelf = screen.getByRole('button', {
@@ -284,7 +284,7 @@ describe('ProjectTaskBoard', () => {
     expect(
       within(card).getByRole('button', { name: /Check delivery/ }),
     ).toBeTruthy();
-    expect(within(card).getByText('Working')).toBeTruthy();
+    expect(within(card).getByText('Claude Code is working')).toBeTruthy();
     expect(card.textContent).not.toContain('private fixture message');
     view.unmount();
     activeChatsStore.removeChat('delivery-chat');
@@ -303,7 +303,9 @@ describe('ProjectTaskBoard', () => {
       ],
     });
     render(<Harness tasks={tasks} />);
-    expect(within(lane('In progress')).getByText('Working')).toBeTruthy();
+    expect(
+      within(lane('In progress')).getByText('Claude Code is working'),
+    ).toBeTruthy();
     expect(screen.queryByText('Failed')).toBeNull();
   });
 

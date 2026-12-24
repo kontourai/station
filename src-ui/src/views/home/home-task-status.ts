@@ -11,6 +11,7 @@ import type { AgentSummary } from '../../types';
 import {
   currentExecution,
   sessionsByChat,
+  sharedChats,
   taskChatWork,
   taskWorkNowAgent,
 } from '../project-page/task-run-session';
@@ -26,6 +27,7 @@ export type HomeTaskStatus = (
   task: TaskListRecord,
   sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
   agents: readonly AgentSummary[],
+  tasks: readonly TaskListRecord[],
 ) => HomeTaskStatusResult;
 
 /** One session list words many Tasks, so its chats are looked up once. */
@@ -40,7 +42,12 @@ const chatsOf = new WeakMap<object, ReturnType<typeof sessionsByChat>>();
  * Loaded by `home-task-status-loader.ts` only once there is a Task to word,
  * so the board's derivation stays out of the Cold Home first paint.
  */
-export const homeTaskStatus: HomeTaskStatus = (task, sessionsById, agents) => {
+export const homeTaskStatus: HomeTaskStatus = (
+  task,
+  sessionsById,
+  agents,
+  tasks,
+) => {
   const sessionId = task.sessionId?.trim();
   let chats = chatsOf.get(sessionsById);
   if (!chats)
@@ -49,7 +56,7 @@ export const homeTaskStatus: HomeTaskStatus = (task, sessionsById, agents) => {
     task,
     session: sessionId ? currentExecution(sessionsById, sessionId) : undefined,
     pullRequests: undefined,
-    chatWork: taskChatWork(task, sessionsById, chats),
+    chatWork: taskChatWork(task, sessionsById, chats, sharedChats(tasks)),
   });
   return {
     word: taskStateLine(

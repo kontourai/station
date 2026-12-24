@@ -1,3 +1,5 @@
+import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type {
   TaskChatWork,
@@ -46,7 +48,31 @@ export function taskWorkNowAgent(
 ): string | undefined {
   if (!now || now.kind === 'nobody') return undefined;
   const slug = now.kind === 'waiting' ? now.agentId : now.run.assignedAgentSlug;
-  return agents.find((agent) => agent.slug === slug)?.name;
+  const name = agents.find((agent) => agent.slug === slug)?.name;
+  if (name || now.kind === 'waiting') return name;
+  // A run without an agent of its own is known by its engine.
+  const engine = parseEngineId(now.run.provider);
+  return (engine && engineDisplayLabel(engine)) || undefined;
+}
+
+type ChatNames = Pick<TaskLaneInput['task'], 'workChatConversationIds'>;
+const sharedChatsOf = new WeakMap<readonly ChatNames[], ReadonlySet<string>>();
+
+/**
+ * Chats that belong to more than one of `tasks`. Which of them an agent there
+ * works for is not known, so it is shown as a chat and counted for none.
+ */
+export function sharedChats(tasks: readonly ChatNames[]): ReadonlySet<string> {
+  let shared = sharedChatsOf.get(tasks);
+  if (!shared) {
+    const seen = new Set<string>();
+    const twice = new Set<string>();
+    for (const task of tasks)
+      for (const chat of new Set(task.workChatConversationIds))
+        (seen.has(chat) ? twice : seen).add(chat);
+    sharedChatsOf.set(tasks, (shared = twice));
+  }
+  return shared;
 }
 
 /**
@@ -59,10 +85,11 @@ export function taskChatWork(
   task: TaskLaneInput['task'],
   sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
   chats: ReadonlyMap<string, readonly OrchestrationSessionSummary[]>,
+  shared: ReadonlySet<string>,
 ): TaskChatWork | undefined {
   if (!task.workChatConversationIds) return undefined;
   const runs = task.workChatConversationIds.flatMap((chat) => {
-    const [session] = chats.get(chat) ?? [];
+    const [session] = shared.has(chat) ? [] : (chats.get(chat) ?? []);
     if (!session) return [];
     const run = currentExecution(sessionsById, session.threadId);
     return run === 'unreadable' ? [] : [run];

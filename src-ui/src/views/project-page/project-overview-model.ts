@@ -12,6 +12,7 @@ import type {
 import {
   currentExecution,
   sessionsByChat,
+  sharedChats,
   taskChatWork,
 } from './task-run-session';
 
@@ -86,7 +87,7 @@ export function projectWaitingOnYouCounts({
         : undefined,
       pullRequests: undefined,
       chatWork: sessionsKnown
-        ? taskChatWork(task, sessionsById, chats)
+        ? taskChatWork(task, sessionsById, chats, sharedChats(tasks))
         : undefined,
     });
     if (derivation.waitingOnYou)
