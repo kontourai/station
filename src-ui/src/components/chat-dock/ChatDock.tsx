@@ -136,7 +136,10 @@ import {
   conversationCanMutate as canMutateConversation,
   conversationOpenPhase,
 } from '../../contexts/conversation-open-policy';
-import { useDeviceSettingsActions } from '../../contexts/DeviceSettingsContext';
+import {
+  useDeviceSettings,
+  useDeviceSettingsActions,
+} from '../../contexts/DeviceSettingsContext';
 import {
   setShortcutContext,
   useKeyboardShortcuts,
@@ -6587,6 +6590,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     onOpenFailed: showInboxOpenFailure,
   };
 
+  const { developerToolsEnabled } = useDeviceSettings();
   const usageSource =
     (chatWorkspace ||
       usageRoute ||
@@ -6594,6 +6598,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       contextMeterShown) &&
     (hostConversation || conversationConnection)
       ? chatUsageSource({
+          developerTools: developerToolsEnabled,
           chat: activeSession,
           session: activeOrchestrationSession,
           execution: activeExecutionAgent?.execution,

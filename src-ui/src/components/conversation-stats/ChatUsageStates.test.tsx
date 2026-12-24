@@ -116,16 +116,46 @@ test('context inspection honors the current execution, host and replay boundarie
   const chat = { orchestrationProvider: 'station-agent' };
   const relay = { routeKind: 'relay' } as const;
   const replay = { sourceThreadId: 'previous', tapeEventCount: 2 };
-  expect(canShowContextCache(chat, { provider: 'claude' })).toBe(false);
-  expect(canShowContextCache(chat, null, relay)).toBe(false);
-  expect(canShowContextCache({ ...chat, replay })).toBe(false);
+  expect(canShowContextCache(chat, { provider: 'claude' }, null, true)).toBe(
+    false,
+  );
+  expect(canShowContextCache(chat, null, relay, true)).toBe(false);
+  expect(canShowContextCache({ ...chat, replay }, null, null, true)).toBe(
+    false,
+  );
   expect(
     canShowContextCache(
       {},
       { provider: 'station-agent' },
       { routeKind: 'host' },
+      true,
     ),
   ).toBe(true);
+});
+
+test('cache numbers show only with Developer tools on', () => {
+  const session = { provider: 'station-agent' } as const;
+  const host = { routeKind: 'host' } as const;
+  // One person with Developer tools off sees none.
+  expect(canShowContextCache({}, session, host, false)).toBe(false);
+  expect(canShowContextCache({}, session, host, true)).toBe(true);
+  const source = (developerTools: boolean) =>
+    chatUsageSource({
+      apiBase: scope.apiBase,
+      scope,
+      poll: false,
+      developerTools,
+      session: {
+        provider: 'station-agent',
+      } as unknown as Parameters<typeof chatUsageSource>[0]['session'],
+      chat: {
+        id: 'chat',
+        conversationId: 'chat/a',
+        orchestrationProvider: 'station-agent',
+      } as Parameters<typeof chatUsageSource>[0]['chat'],
+    });
+  expect(source(false)?.showContextCache).toBe(false);
+  expect(source(true)?.showContextCache).toBe(true);
 });
 
 test('Usage loads the memory breakdown for the selected chat and retries a failed read', async () => {
@@ -161,6 +191,7 @@ test('Usage loads the memory breakdown for the selected chat and retries a faile
     apiBase: scope.apiBase,
     scope,
     poll: false,
+    developerTools: true,
     chat: {
       id: 'chat',
       conversationId: 'chat/a',

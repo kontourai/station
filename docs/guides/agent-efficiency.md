@@ -263,8 +263,9 @@ summary compaction.
 
 ### Inspect context and cache
 
-On a personal Station, open the Usage tab from the context meter in a
-Station Agent chat. **Context and cache**
+On a personal Station, turn on **Developer tools** (**Settings → Advanced**),
+then open the Usage tab from the context meter in a Station Agent chat. Without
+Developer tools the cache numbers stay hidden. **Context and cache**
 refreshes while Usage is open and shows the latest observed model step for the current turn. The token
 breakdown estimates prompt parts independently of the provider's token count.
 Delegated work counts delegation tool content included in the prompt. The

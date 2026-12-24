@@ -79,7 +79,7 @@ preview" outcomes are superseded.
 | `codex-bound-browser-device-tools` | Codex browser and device tools | Engines | Setting `codexBoundTools`, off by default. A saved "on" carries over. |
 | `codex-tool-families` | Codex tool families | Engines | Graduated. |
 | `connected-app-data` | Connected app data | December additions | Graduated. |
-| `context-cache-inspector` | Context and cache inspector | Chat | Graduated. |
+| `context-cache-inspector` | Context and cache inspector | Chat | Graduated. The cache numbers in a chat's Usage show only with Developer tools on. |
 | `context-tool-folding` | Tool folding | Chat | Graduated. |
 | `continue-in-project` | Save to Project | Projects | Graduated. |
 | `continue-unattended-after-restart` | Continue unattended work after restart | Projects | Setting `continueUnattendedAfterRestart`, off by default. A saved "on" carries over. |

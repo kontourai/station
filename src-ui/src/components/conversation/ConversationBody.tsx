@@ -46,6 +46,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { conversationOpenPhase } from '../../contexts/conversation-open-policy';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useMessageContextContext } from '../../contexts/MessageContextContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useScopedProjectChatDefaultsQuery } from '../../contexts/ProjectsContext';
@@ -705,10 +706,12 @@ function LiveConversationBody({
     record: connectionRecord,
   } = connection;
   const visibilityFlags = useSurfaceVisibilityFlags();
+  const { developerToolsEnabled } = useDeviceSettings();
   const showContextCache = canShowContextCache(
     activeSession,
     activeOrchestrationSession,
     station,
+    developerToolsEnabled,
   );
   const { transport, transcript, streamStatus, turnInFlight } =
     useConversationController(activeSession, readerPositionProject);
