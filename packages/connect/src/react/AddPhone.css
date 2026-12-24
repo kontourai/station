@@ -154,7 +154,7 @@
 }
 .add-phone__steps li[data-state="current"] > span:first-child {
   background: var(--accent-primary, #3b82f6);
-  color: var(--text-on-accent, #fff);
+  color: var(--text-on-accent);
 }
 .add-phone__steps li[data-state="done"] > span:first-child {
   color: var(--k-positive, #1fb35c);
