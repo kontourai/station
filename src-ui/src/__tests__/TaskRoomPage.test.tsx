@@ -348,7 +348,10 @@ test('Done and Starting explain why the status cannot change', () => {
   expect(screen.getByText('Done')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Status:/ })).toBeNull();
   fireEvent.click(screen.getByText('Done'));
-  expect(screen.getByText("A done Task can't be moved back.")).toBeTruthy();
+  // Resume (on its page) is a separate action; this menu cannot change it.
+  expect(
+    screen.getByText("A done Task's status can't be changed here."),
+  ).toBeTruthy();
   done.unmount();
   mount(header({ statusLocked: true }));
   expect(screen.queryByRole('button', { name: /^Status:/ })).toBeNull();

@@ -296,7 +296,7 @@ function TaskStatusControl({ task }: { task: TaskRecord }) {
         <StatusReason
           reason={
             task.status === 'done'
-              ? "A done Task can't be moved back."
+              ? "A done Task's status can't be changed here."
               : "A canceled Task can't be moved back."
           }
         >
