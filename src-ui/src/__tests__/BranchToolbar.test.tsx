@@ -56,6 +56,7 @@ const state = {
       sha: string;
       date: string;
       current: boolean;
+      openIn?: string;
     }>,
     isLoading: false,
     error: null as Error | null,
@@ -176,6 +177,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+/** What the notice at the branch button says; null when none is shown. */
+const said = () =>
+  document.querySelector('.attached-notice__strip[data-tone]')?.textContent ??
+  null;
+
 describe('BranchToolbar', () => {
   test('shows the current branch from git status', () => {
     render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
@@ -196,6 +202,69 @@ describe('BranchToolbar', () => {
     fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
     fireEvent.click(screen.getByRole('menuitemradio', { name: /feature\/x/ }));
     expect(checkoutMutate).toHaveBeenCalledWith({ branch: 'feature/x' });
+  });
+
+  test('a branch another folder has open says so before the click, and is refused at the button', () => {
+    state.branches = {
+      ...state.branches,
+      data: [
+        { name: 'main', sha: 'aaa', date: 'now', current: true },
+        {
+          name: 'tides',
+          sha: 'bbb',
+          date: 'now',
+          current: false,
+          openIn: 'work/harbor-tides',
+        },
+      ],
+    };
+    const view = render(
+      <BranchToolbar projectSlug="acme" workingDir="/repo" />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
+    expect(
+      screen.getAllByRole('menuitemradio').map((item) => item.textContent),
+    ).toEqual(['main', 'tidesOpen in harbor-tides']);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /tides/ }));
+
+    state.checkoutError = new StationHttpError(
+      409,
+      'tides is already open in another folder: work/harbor-tides',
+      { code: 'branch-open-elsewhere' },
+    );
+    view.rerender(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+    expect(said()).toBe(
+      'Still on maintides is already open in another folder: work/harbor-tides',
+    );
+    // Opening the list again takes it away from the first entries.
+    resetCheckout.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
+    expect(resetCheckout).toHaveBeenCalledOnce();
+  });
+
+  test('folders that already share a branch are told, with the way out below', () => {
+    state.branches = {
+      ...state.branches,
+      data: [
+        {
+          name: 'main',
+          sha: 'aaa',
+          date: 'now',
+          current: true,
+          openIn: 'work/harbor-tides',
+        },
+      ],
+    };
+    render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+    fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
+    expect(screen.getByRole('menuitemradio').textContent).toBe(
+      'mainAlso open in harbor-tides',
+    );
+    expect(
+      screen.getByRole('menu', { name: 'Branches' }).textContent,
+    ).toContain('Make a new branch to keep them apart.');
+    expect(screen.getByRole('menuitem', { name: /New branch/ })).toBeTruthy();
+    expect(checkoutMutate).not.toHaveBeenCalled();
   });
 
   test('a failed checkout points to local changes and does not mask the next commit', () => {

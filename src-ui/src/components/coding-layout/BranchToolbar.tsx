@@ -29,6 +29,11 @@ import {
 import { resolveActiveRepo } from './activeRepo';
 import './BranchToolbar.css';
 import { SkeletonList } from '../state';
+import { AttachedNotice } from '../state/AttachedNotice';
+
+/** `work/harbor-tides` is shown by its last part; that names the folder. */
+const folderNamed = (openIn: string) =>
+  openIn.slice(openIn.lastIndexOf('/') + 1);
 
 /**
  * In-app git toolbar for the coding layout. It is multi-repo aware: it discovers
@@ -185,6 +190,8 @@ export function BranchToolbar({
   }, [menuOpen, repoMenuOpen]);
 
   const openMenu = () => {
+    // What the last choice met lay where the list is about to open.
+    if (checkout.error) checkout.reset();
     setNewBranchMode(false);
     setActiveIndex(
       Math.max(
@@ -309,8 +316,21 @@ export function BranchToolbar({
     );
   };
 
+  /** Refused at the branch button, where the choice was made. */
+  const heldElsewhere =
+    checkout.error instanceof StationHttpError &&
+    checkout.error.code === 'branch-open-elsewhere'
+      ? checkout.error
+      : null;
   const error =
-    checkout.error || commit.error || push.error || branchesQuery.error;
+    (heldElsewhere ? null : checkout.error) ||
+    commit.error ||
+    push.error ||
+    branchesQuery.error;
+  /** The other folder this one already shares its branch with. */
+  const sharedWith = branches.find(
+    ({ name }) => name === currentBranch,
+  )?.openIn;
 
   function errorMessage(error: Error) {
     if (error instanceof StationHttpError) {
@@ -585,54 +605,68 @@ export function BranchToolbar({
                     <span className="branch-toolbar__menu-item-name">
                       {branch.name}
                     </span>
+                    {branch.openIn && (
+                      <span className="branch-toolbar__menu-item-note">
+                        {`${branch.name === currentBranch ? 'Also open' : 'Open'} in ${folderNamed(branch.openIn)}`}
+                      </span>
+                    )}
                   </button>
                 ))}
 
-                <div className="branch-toolbar__menu-divider" />
+                {/* Stays in sight however long the list is: the way out. */}
+                <div className="branch-toolbar__menu-foot">
+                  <div className="branch-toolbar__menu-divider" />
 
-                {newBranchMode ? (
-                  <form
-                    className="branch-toolbar__new-branch"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      createBranch();
-                    }}
-                  >
-                    <input
-                      ref={newBranchInputRef}
-                      type="text"
-                      className="branch-toolbar__new-branch-input"
-                      aria-label="New branch name"
-                      placeholder="new-branch-name"
-                      value={newBranchName}
-                      onChange={(e) => setNewBranchName(e.target.value)}
-                    />
+                  {sharedWith && (
+                    <div className="branch-toolbar__menu-status">
+                      {`Changes committed here and in ${folderNamed(sharedWith)} go to the same branch. Make a new branch to keep them apart.`}
+                    </div>
+                  )}
+
+                  {newBranchMode ? (
+                    <form
+                      className="branch-toolbar__new-branch"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        createBranch();
+                      }}
+                    >
+                      <input
+                        ref={newBranchInputRef}
+                        type="text"
+                        className="branch-toolbar__new-branch-input"
+                        aria-label="New branch name"
+                        placeholder="new-branch-name"
+                        value={newBranchName}
+                        onChange={(e) => setNewBranchName(e.target.value)}
+                      />
+                      <button
+                        type="submit"
+                        className="branch-toolbar__new-branch-create"
+                        disabled={!newBranchName.trim()}
+                      >
+                        Create
+                      </button>
+                    </form>
+                  ) : (
                     <button
-                      type="submit"
-                      className="branch-toolbar__new-branch-create"
-                      disabled={!newBranchName.trim()}
+                      type="button"
+                      role="menuitem"
+                      className="branch-toolbar__menu-item branch-toolbar__menu-item--new"
+                      onClick={() => setNewBranchMode(true)}
                     >
-                      Create
+                      <span
+                        className="branch-toolbar__menu-item-check"
+                        aria-hidden="true"
+                      >
+                        +
+                      </span>
+                      <span className="branch-toolbar__menu-item-name">
+                        New branch…
+                      </span>
                     </button>
-                  </form>
-                ) : (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="branch-toolbar__menu-item branch-toolbar__menu-item--new"
-                    onClick={() => setNewBranchMode(true)}
-                  >
-                    <span
-                      className="branch-toolbar__menu-item-check"
-                      aria-hidden="true"
-                    >
-                      +
-                    </span>
-                    <span className="branch-toolbar__menu-item-name">
-                      New branch…
-                    </span>
-                  </button>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -659,6 +693,20 @@ export function BranchToolbar({
             )}
           </button>
         </div>
+        <AttachedNotice
+          place="over"
+          className="branch-toolbar__refused"
+          notice={
+            heldElsewhere && {
+              tone: 'warning',
+              text: currentBranch
+                ? `Still on ${currentBranch}`
+                : 'Not switched',
+              detail: heldElsewhere.message,
+              onDismiss: () => checkout.reset(),
+            }
+          }
+        />
       </div>
 
       {showCommitRow && (
