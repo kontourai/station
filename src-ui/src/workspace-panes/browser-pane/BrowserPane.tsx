@@ -216,13 +216,16 @@ function MoreGlyph() {
 }
 
 /**
- * Who drives, in one word: "Agent" (a breathing dot while an agent drove
- * recently) or "You". Taking control needs no button: a click or a key on
+ * Who drives, in a word or two: "Agent" (a breathing dot while an agent drove
+ * recently), "You", or whether it is you on another device or somebody else.
+ * Taking control needs no button: a click or a key on
  * the page takes it. When this person holds control, the chip opens a tiny
  * menu to hand it back (disabled while the page's dialog waits).
  */
 function BrowserDriverChip({
   tone,
+  elsewhere,
+  narrow,
   canRelease,
   releaseLabel,
   releaseBlocked,
@@ -232,6 +235,8 @@ function BrowserDriverChip({
   browserSessionId,
 }: {
   tone: LiveSurfaceControllerTone;
+  elsewhere: boolean;
+  narrow: boolean;
   canRelease: boolean;
   releaseLabel: string;
   releaseBlocked: boolean;
@@ -255,10 +260,25 @@ function BrowserDriverChip({
         {DRIVER_TEXT.none}
       </span>
     );
-  const word = tone === 'agent' ? 'Agent' : tone === 'you' ? 'You' : 'Other';
+  const word =
+    tone === 'agent'
+      ? 'Agent'
+      : tone === 'you'
+        ? 'You'
+        : elsewhere
+          ? narrow
+            ? 'Elsewhere'
+            : 'You, elsewhere'
+          : narrow
+            ? 'Someone'
+            : 'Someone else';
+  const says =
+    tone === 'other' && elsewhere
+      ? 'You are in control on another device'
+      : DRIVER_TEXT[tone];
   const live = (
     <span className="sr-only" aria-live="polite">
-      {DRIVER_TEXT[tone]}
+      {says}
     </span>
   );
   return (
@@ -267,11 +287,11 @@ function BrowserDriverChip({
         type="button"
         className="browser-pane__chip browser-pane__chip--button"
         data-tone={tone}
-        aria-label={`${DRIVER_TEXT[tone]}. ${canRelease ? 'Control options' : 'Recent actions'}`}
+        aria-label={`${says}. ${canRelease ? 'Control options' : 'Recent actions'}`}
         title={
           tone === 'agent'
             ? `${DRIVER_TEXT.agent}. ${coarsePointer ? 'Tap' : 'Click'} the page to take over.`
-            : DRIVER_TEXT[tone]
+            : says
         }
         aria-haspopup="menu"
         aria-expanded={open}
@@ -2063,6 +2083,8 @@ function BrowserSessionPane({
         </div>
         <BrowserDriverChip
           tone={chipTone}
+          elsewhere={control?.elsewhere === true}
+          narrow={narrow}
           api={api}
           apiBase={apiBase}
           browserSessionId={browserSessionId}

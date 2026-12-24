@@ -295,6 +295,8 @@ function largestBoxAtAspect(
 export interface LiveSurfaceControlState {
   status: UseLiveSurfaceResult['status'];
   tone: LiveSurfaceControllerTone;
+  /** With `other`: it is this same person, on another device of theirs. */
+  elsewhere?: boolean;
   claimControl: () => Promise<void>;
   /** Give control up explicitly (only meaningful while `tone` is `you`). */
   releaseControl: () => Promise<void>;
@@ -425,6 +427,7 @@ function controllerLine(
 ): {
   text: string;
   tone: LiveSurfaceControllerTone;
+  elsewhere?: boolean;
 } {
   const verb = touch ? 'Tap' : 'Click or type';
   const holder = surface.lease?.holder;
@@ -447,6 +450,7 @@ function controllerLine(
     return {
       text: `You are in control from another device. ${verb} here to take control.`,
       tone: 'other',
+      elsewhere: true,
     };
   }
   return {
@@ -1544,7 +1548,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const controller = controllerLine(surface, touchPointer);
   const { onControlState } = props;
   const { status, claimControl, releaseControl, keepControlAlive } = surface;
-  const tone = controller.tone;
+  const { tone, elsewhere } = controller;
   const handoff = holding ? 'Hand back to agent' : 'Take control';
   const control =
     assistKey && props.renderHeader && !props.hostControls ? (
@@ -1635,6 +1639,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     onControlState?.({
       status,
       tone,
+      ...(elsewhere ? { elsewhere } : {}),
       claimControl,
       releaseControl,
       keepControlAlive,
@@ -1646,6 +1651,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     onControlState,
     status,
     tone,
+    elsewhere,
     claimControl,
     releaseControl,
     keepControlAlive,

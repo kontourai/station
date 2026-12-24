@@ -327,6 +327,39 @@ describe('BrowserPane honest states', () => {
     expect(calls.filter((call) => call.method !== 'GET')).toEqual([]);
   });
 
+  test.each([
+    [true, 'You, elsewhere', 'You are in control on another device'],
+    [false, 'Someone else', 'Someone else is in control'],
+  ])(
+    'the driver chip tells this person on another device (%s) from somebody else',
+    async (elsewhere, word, says) => {
+      renderPane({
+        'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+        [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(
+          sessionView(),
+        ),
+      });
+      await screen.findByTestId('live-canvas');
+      act(() =>
+        canvasState.report?.({
+          status: 'live',
+          tone: 'other',
+          elsewhere,
+          claimControl: async () => {},
+          releaseControl: async () => {},
+          keepControlAlive: async () => {},
+          immersive: false,
+          enterImmersive: () => {},
+          exitImmersive: () => {},
+        }),
+      );
+      const chip = await screen.findByRole('button', {
+        name: `${says}. Recent actions`,
+      });
+      expect(chip.textContent).toBe(word);
+    },
+  );
+
   test('the driver chip loads the latest twenty session actions', async () => {
     const entries = Array.from({ length: 25 }, (_, i) => ({
       seq: i + 1,

@@ -290,9 +290,11 @@ human reclaims control without advancing the epoch. A read without a bound
 lease also returns no usable refs. These snapshots omit actionable ref labels
 from their text. Take a fresh snapshot after hand-back to act
 by ref again. Watching needs no control lease. The pane's control line
-says who is driving in one word (**Agent** or **You**) with the float-over-chat's
-rule (the lease holder, or an Agent whose last input is under ten seconds old).
-There is no Take control button: a click or key on the page takes control, and
+says who is driving (**Agent**, **You**, **You, elsewhere** for another device of
+yours, or **Someone else**) with the float-over-chat's rule (the lease holder, or
+an Agent whose last input is under ten seconds old). There is no Take control
+button: a click or key on the page takes control. A click that also changes the
+page's layout does only that and is not passed on; and
 while an Agent drives, hovering the page says so. While a person holds control,
 the chip opens **Hand back to agent** (**Release control** when no Agent has
 driven the session), which releases the lease explicitly and is recorded as
