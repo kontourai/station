@@ -684,7 +684,7 @@ function ProjectSettingsEditor({
               pending={pending}
             />
             {fields.form.workingDirectory && (
-              <PageSection title="Chats from other tools">
+              <PageSection>
                 <CopyEngineChatsRow
                   id="project-copy-engine-chats"
                   checked={fields.form.copyEngineChats}
