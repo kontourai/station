@@ -4,12 +4,29 @@ import {
   useRunIndependentReviewMutation,
 } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useEffect, useRef, useState } from 'react';
+import { Field, Input } from '@kontourai/ui/react';
+import { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useAgentCatalogRead } from '../../contexts/AgentsContext';
 import { useScopedProjectsQuery } from '../../contexts/ProjectsContext';
 import { Button } from '../Button';
+import { ChoiceMenu } from '../ChoiceMenu';
 import { Dialog } from '../Dialog';
+import { AgentPicker } from '../scheduler/AgentPicker';
+import { ErrorState } from '../state';
 import './review-detail.css';
+
+type RequiredField = 'reviewers' | 'prior-review' | 'findings';
+
+const REVIEW_MODES = [
+  { id: 'initial', label: 'Initial review' },
+  { id: 'delta', label: 'Delta review' },
+] as const;
+
+/** The form scrolls behind its footer, so an error brings itself into view. */
+function reveal(element: HTMLElement | null) {
+  element?.scrollIntoView?.({ block: 'nearest' });
+}
 
 /**
  * #2064 (D4): the "Run independent review" form, extracted from the retired
@@ -27,28 +44,22 @@ export function IndependentReviewRunModal({
   isOpen,
   onClose,
   onCompleted,
-  lockedProjectSlug,
+  projectSlug,
 }: {
   isOpen: boolean;
   onClose: () => void;
   onCompleted: (receiptId: string, projectSlug: string) => void;
-  /**
-   * #2064 (D4): a project-owned host (the Review layout) runs a review for
-   * the project it is already showing, so the project picker would be a
-   * second, contradictable answer to a question the host has already
-   * answered. When set, the form shows the project as fixed text and submits
-   * exactly it. Unset, the form keeps the picker.
-   */
-  lockedProjectSlug?: string;
+  /** The Project its host already shows (#2064 D4), so the form never asks. */
+  projectSlug: string;
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const { data: projectData = [] } = useScopedProjectsQuery();
   const { data: agentData = [] } = useAgentsQuery();
   const projects = projectData as Array<{ slug: string; name?: string }>;
   const agents = agentData as Array<{ slug: string }>;
+  const agentRead = useAgentCatalogRead();
   const mutation = useRunIndependentReviewMutation();
   const [mode, setMode] = useState<'initial' | 'delta'>('initial');
-  const [projectSlug, setProjectSlug] = useState(lockedProjectSlug ?? '');
   const [baseRevision, setBaseRevision] = useState('origin/main');
   const [headRevision, setHeadRevision] = useState('HEAD');
   const [implementerAgentSlug, setImplementerAgentSlug] = useState('station');
@@ -59,47 +70,53 @@ export function IndependentReviewRunModal({
   );
   const [priorReceiptId, setPriorReceiptId] = useState('');
   const [claimedFindingIds, setClaimedFindingIds] = useState('');
-  const [validationError, setValidationError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (lockedProjectSlug) {
-      setProjectSlug(lockedProjectSlug);
-      return;
-    }
-    if (!projectSlug && projects[0]?.slug) setProjectSlug(projects[0].slug);
-  }, [lockedProjectSlug, projectSlug, projects]);
+  const [invalid, setInvalid] = useState<{
+    field: RequiredField;
+    message: string;
+  } | null>(null);
+  const formId = useId();
+  const projectName =
+    projects.find((project) => project.slug === projectSlug)?.name ??
+    projectSlug;
 
   if (!isOpen) return null;
 
+  function refuse(field: RequiredField, message: string) {
+    setInvalid({ field, message });
+    document.getElementById(`${formId}-${field}`)?.focus();
+  }
+
+  /** Focus moves to the refused control, which announces its description. */
+  function errorFor(field: RequiredField) {
+    if (invalid?.field !== field) return undefined;
+    return (
+      <span key={invalid.message} id={`${formId}-error`} ref={reveal}>
+        {invalid.message}
+      </span>
+    );
+  }
+
+  function control(field: RequiredField) {
+    const refused = invalid?.field === field;
+    return {
+      id: `${formId}-${field}`,
+      'aria-invalid': refused || undefined,
+      'aria-describedby': refused ? `${formId}-error` : undefined,
+    };
+  }
+
   function submit() {
     const agentSlugs = commaList(executorAgentSlugs);
-    if (
-      !projectSlug ||
-      !implementerAgentSlug.trim() ||
-      agentSlugs.length === 0
-    ) {
-      setValidationError(
-        'Project, implementing Agent, and reviewer Agents are required.',
-      );
-      return;
-    }
-    if (new Set(agentSlugs).size !== agentSlugs.length) {
-      setValidationError(
-        'Every independent reviewer must use a distinct Agent.',
-      );
-      return;
-    }
+    if (agentSlugs.length === 0)
+      return refuse('reviewers', 'Add at least one reviewer Agent.');
+    if (new Set(agentSlugs).size !== agentSlugs.length)
+      return refuse('reviewers', 'Use a distinct Agent for each reviewer.');
     const deltaFindingIds = commaList(claimedFindingIds);
-    if (
-      mode === 'delta' &&
-      (!priorReceiptId.trim() || deltaFindingIds.length === 0)
-    ) {
-      setValidationError(
-        'Delta reviews need a prior review ID and finding IDs.',
-      );
-      return;
-    }
-    setValidationError(null);
+    if (mode === 'delta' && !priorReceiptId.trim())
+      return refuse('prior-review', 'Add the prior review ID.');
+    if (mode === 'delta' && deltaFindingIds.length === 0)
+      return refuse('findings', 'Add the finding IDs to check again.');
+    setInvalid(null);
     const request: IndependentReviewRequest = {
       requestId: randomCorrelationId(),
       mode,
@@ -153,67 +170,74 @@ export function IndependentReviewRunModal({
         </>
       }
     >
-      <div className="review-request-fields">
-        {lockedProjectSlug ? (
-          <p className="station-dialog__message">Project {lockedProjectSlug}</p>
-        ) : (
-          <label>
-            Project
-            <select
-              value={projectSlug}
-              onChange={(event) => setProjectSlug(event.target.value)}
-            >
-              <option value="">Select a project</option>
-              {projects.map((project) => (
-                <option key={project.slug} value={project.slug}>
-                  {project.name ?? project.slug}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label>
-          Mode
-          <select
+      <div className="review-request-fields" onChange={() => setInvalid(null)}>
+        <p className="station-dialog__message">Project {projectName}</p>
+        <Field label="Mode" htmlFor={`${formId}-mode`}>
+          <ChoiceMenu
+            fieldId={`${formId}-mode`}
+            label="Mode"
             value={mode}
-            onChange={(event) =>
-              setMode(event.target.value as 'initial' | 'delta')
-            }
-          >
-            <option value="initial">Initial review</option>
-            <option value="delta">Delta review</option>
-          </select>
-        </label>
-        <label>
-          Base revision
-          <input
+            options={REVIEW_MODES}
+            onChange={(next) => {
+              setInvalid(null);
+              setMode(next);
+            }}
+          />
+        </Field>
+        <Field label="Base revision" htmlFor={`${formId}-base`}>
+          <Input
+            id={`${formId}-base`}
             value={baseRevision}
             onChange={(event) => setBaseRevision(event.target.value)}
           />
-        </label>
-        <label>
-          Head revision
-          <input
+        </Field>
+        <Field label="Head revision" htmlFor={`${formId}-head`}>
+          <Input
+            id={`${formId}-head`}
             value={headRevision}
             onChange={(event) => setHeadRevision(event.target.value)}
           />
-        </label>
-        <label>
-          Implementing Agent
-          <select
+        </Field>
+        <Field
+          label="Implementing agent"
+          htmlFor={`${formId}-implementer`}
+          error={
+            agentRead.failed && (
+              <span id={`${formId}-agents-error`}>
+                Couldn't load agents.{' '}
+                <Button
+                  size="sm"
+                  disabled={agentRead.retrying}
+                  onClick={agentRead.retry}
+                >
+                  Retry
+                </Button>
+              </span>
+            )
+          }
+        >
+          <AgentPicker
+            id={`${formId}-implementer`}
+            label="Implementing agent"
+            anyEngine
+            allowUnavailable
+            catalogErrorId={
+              agentRead.failed ? `${formId}-agents-error` : undefined
+            }
             value={implementerAgentSlug}
-            onChange={(event) => setImplementerAgentSlug(event.target.value)}
-          >
-            {agents.map((agent) => (
-              <option key={agent.slug} value={agent.slug}>
-                {agent.slug}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Reviewer Agent slugs
-          <input
+            onChange={(slug) => {
+              setInvalid(null);
+              setImplementerAgentSlug(slug);
+            }}
+          />
+        </Field>
+        <Field
+          label="Reviewer agent slugs"
+          htmlFor={`${formId}-reviewers`}
+          error={errorFor('reviewers')}
+        >
+          <Input
+            {...control('reviewers')}
             list="review-run-agent-slugs"
             value={executorAgentSlugs}
             onChange={(event) => setExecutorAgentSlugs(event.target.value)}
@@ -224,49 +248,61 @@ export function IndependentReviewRunModal({
               <option key={agent.slug} value={agent.slug} />
             ))}
           </datalist>
-        </label>
-        <label>
-          Lens ID
-          <input
+        </Field>
+        <Field label="Lens ID" htmlFor={`${formId}-lens`}>
+          <Input
+            id={`${formId}-lens`}
             value={lensId}
             onChange={(event) => setLensId(event.target.value)}
           />
-        </label>
-        <label>
-          Lens instructions
+        </Field>
+        <Field label="Lens instructions" htmlFor={`${formId}-instructions`}>
           <textarea
+            id={`${formId}-instructions`}
+            className="editor-textarea"
             value={lensInstructions}
             onChange={(event) => setLensInstructions(event.target.value)}
           />
-        </label>
+        </Field>
         {mode === 'delta' ? (
           <>
-            <label>
-              Prior review ID
-              <input
+            <Field
+              label="Prior review ID"
+              htmlFor={`${formId}-prior-review`}
+              error={errorFor('prior-review')}
+            >
+              <Input
+                {...control('prior-review')}
                 value={priorReceiptId}
                 onChange={(event) => setPriorReceiptId(event.target.value)}
               />
-            </label>
-            <label>
-              Finding IDs
+            </Field>
+            <Field
+              label="Finding IDs"
+              htmlFor={`${formId}-findings`}
+              error={errorFor('findings')}
+            >
               <textarea
+                {...control('findings')}
+                className="editor-textarea"
                 value={claimedFindingIds}
                 onChange={(event) => setClaimedFindingIds(event.target.value)}
                 placeholder="finding ID, finding ID"
               />
-            </label>
+            </Field>
           </>
         ) : null}
         <p className="station-dialog__message">
           Findings are advisory. They don't approve or block a gate.
         </p>
-        {validationError ? <p role="alert">{validationError}</p> : null}
         {mutation.isError ? (
-          <p role="alert">
-            The review couldn't finish. Check Review for a result before running
-            it again.
-          </p>
+          <div ref={reveal} className="review-request-fields__error">
+            <ErrorState
+              variant="compact"
+              title="The review couldn't finish"
+              description="Check Review for a result before running it again."
+            />
+          </div>
         ) : null}
       </div>
     </Dialog>,

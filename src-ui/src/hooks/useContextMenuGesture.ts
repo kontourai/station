@@ -8,13 +8,71 @@ const HOLD_MS = 500;
 const MOVE_TOLERANCE_PX = 8;
 
 /**
- * How long after a hold the trailing click is still swallowed. A bound rather
- * than a flag that waits for "the" click: iOS and Android disagree about
- * whether a completed hold produces a click at all, and a flag left standing
- * would eat the user's next keyboard activation of the same row. A new press
- * on the item ends it early (`onPointerDown`).
+ * How long after a hold's finger lifts its click is still swallowed. A bound,
+ * because iOS and Android disagree about whether a completed hold produces a
+ * click at all.
  */
 const SUPPRESS_CLICK_MS = 700;
+
+/** Ends the guard of the hold before, if one still stands. */
+let endHoldGuard = () => {};
+
+/**
+ * Lets the finger that completed a hold do nothing else until it has lifted.
+ *
+ * What the hold opened can move the page under the finger: a list starts a
+ * selection, a sheet or a bar arrives. The platform hit-tests its own long
+ * press and the click of the lift afresh, so either can land on ANOTHER item
+ * and act there (a held chat selected its neighbour too). They are this hold's
+ * wherever they land, so they are taken at the document. It ends with the
+ * click, with the person's next press or key, or shortly after the lift.
+ *
+ * `reopen` runs for the platform's long press: it can move focus onto the
+ * backdrop of the menu that just opened, which closes the menu. `false` leaves
+ * the event to the platform.
+ */
+function guardHold(reopen: () => boolean | undefined) {
+  endHoldGuard();
+  const listening = new AbortController();
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    clearTimeout(expiry);
+    listening.abort();
+  };
+  endHoldGuard = stop;
+  const listen = <Type extends keyof DocumentEventMap>(
+    type: Type,
+    listener: (event: DocumentEventMap[Type]) => void,
+  ) =>
+    document.addEventListener(type, listener, {
+      capture: true,
+      signal: listening.signal,
+    });
+  const swallow = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  let lifted = false;
+  const lift = () => {
+    lifted = true;
+    clearTimeout(expiry);
+    expiry = setTimeout(stop, SUPPRESS_CLICK_MS);
+  };
+  listen('contextmenu', (event) => {
+    if (reopen() !== false) swallow(event);
+  });
+  listen('click', (event) => {
+    swallow(event);
+    stop();
+  });
+  listen('pointerup', lift);
+  listen('pointercancel', lift);
+  // A second finger beside the one still holding is not a new press.
+  listen('pointerdown', (event) => {
+    if (lifted || event.isPrimary) stop();
+  });
+  listen('keydown', stop);
+}
 
 export interface ContextMenuPoint {
   x: number;
@@ -28,14 +86,14 @@ export interface ContextMenuGestureHandlers {
   onPointerMove: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerUp: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerCancel: (event: React.PointerEvent<HTMLElement>) => void;
-  onClickCapture: (event: React.MouseEvent<HTMLElement>) => void;
+  onDragStartCapture: (event: React.DragEvent<HTMLElement>) => void;
 }
 
 /**
  * Whether the event happened in the item's own DOM. React delivers a portal's
  * events through the component tree, so a menu or sheet the item opened (body
- * portals) bubbles its presses and clicks through the item too; those are the
- * menu's, never a new hold on the item or the trailing click of the last one.
+ * portals) bubbles its presses through the item too; those are the menu's,
+ * never a new hold on the item.
  */
 function inItem(event: React.SyntheticEvent<HTMLElement>): boolean {
   return (
@@ -49,15 +107,15 @@ function inItem(event: React.SyntheticEvent<HTMLElement>): boolean {
  *
  * Not `useLongPress`, which is a single control whose CLICK it owns and whose
  * hold any pointer (a mouse too) can complete. An item here keeps its own
- * click handlers untouched — the swallow is a capture-phase `click` listener
- * on the item — and only a finger or pen holds, because a mouse already has a
- * right button and a 500ms mouse hold on a row is the start of a drag.
+ * click handlers untouched (`guardHold` takes the click a hold ends in), and
+ * only a finger or pen holds, because a mouse already has a right button and a
+ * 500ms mouse hold on a row is the start of a drag.
  *
  * `onOpen` gets the item and, where there is one, the point the gesture
  * happened at. Engines report the keyboard's context-menu key either at (0, 0)
  * or at the focused element; (0, 0) arrives as `null` so a point-anchored menu
  * can fall back to the item instead of opening in the corner. `onOpen` must be
- * an OPEN, not a toggle: one hold can reach it twice (see `onContextMenu`).
+ * an OPEN, not a toggle: one hold can reach it twice (see `guardHold`).
  *
  * The native menu still wins where it is the useful one
  * (`wantsNativeContextMenu`): selected text, an editable field, Shift.
@@ -87,11 +145,14 @@ export function useContextMenuGesture({
 }): ContextMenuGestureHandlers {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const origin = useRef<ContextMenuPoint | null>(null);
-  /** This press's hold has opened the menu and the finger is still down. */
-  const holding = useRef(false);
   /** A finger is down on the item (for `touchHold: false`). */
   const touchDown = useRef(false);
-  const suppressUntil = useRef(0);
+  /**
+   * The item under a finger, its text unselectable until the finger lifts. iOS
+   * and Android otherwise select the text under a hold and show their Copy menu
+   * over the item's own; iOS raises no `selectstart` that could be refused.
+   */
+  const held = useRef<HTMLElement | null>(null);
 
   const cancel = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -103,8 +164,7 @@ export function useContextMenuGesture({
 
   const end = useCallback(() => {
     cancel();
-    if (holding.current) suppressUntil.current = Date.now() + SUPPRESS_CLICK_MS;
-    holding.current = false;
+    held.current?.style.removeProperty('-webkit-user-select');
     touchDown.current = false;
   }, [cancel]);
 
@@ -118,54 +178,38 @@ export function useContextMenuGesture({
         event.clientX === 0 && event.clientY === 0
           ? null
           : { x: event.clientX, y: event.clientY };
-      // Android (and Chromium's own gesture recogniser) fires a `contextmenu`
-      // from the SAME long-press, usually after the timer below has opened
-      // the menu, and it hit-tests whatever is under the finger by then: the
-      // row, or the menu's own backdrop (a portal, which React bubbles here).
-      // Either way it is this hold's, so it is refused to the platform and
-      // opens again rather than being ignored: the long-press can move focus
-      // onto the backdrop first, and the menu closes on that focus move.
-      if (holding.current) {
-        if (onOpen(event.currentTarget, origin.current ?? point) === false)
-          return;
-        event.preventDefault();
-        event.stopPropagation();
-        return;
-      }
-      // Otherwise a right-click inside something the item opened (its menu,
-      // its sheet, a dialog from a menu row) is that surface's business.
+      // A right-click inside something the item opened (its menu, its sheet, a
+      // dialog from a menu row) is that surface's business.
       if (!inItem(event)) return;
+      const item = event.currentTarget;
       const midPress = origin.current !== null;
       cancel();
-      if (onOpen(event.currentTarget, point) === false) return;
-      if (midPress) {
-        holding.current = true;
-        suppressUntil.current = Date.now() + SUPPRESS_CLICK_MS;
-      }
+      if (onOpen(item, point) === false) return;
+      // The platform's long press came before the timer below.
+      if (midPress) guardHold(() => onOpen(item, point));
       event.preventDefault();
       // Stopped so a nested item (a row inside a pane) opens ITS menu and not
       // every ancestor's as well.
       event.stopPropagation();
     },
     onPointerDown: (event) => {
-      // Any new press the item sees — on it, or on a surface it renders (its
-      // portals bubble here): whatever click the last hold ended in is not
-      // coming now.
-      suppressUntil.current = 0;
       if (!inItem(event)) return;
-      holding.current = false;
       touchDown.current = event.pointerType === 'touch';
       if (!enabled || !touchHold) return;
       if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
       if (event.button !== 0) return;
       cancel();
       const item = event.currentTarget;
+      if (touchDown.current && !wantsNativeContextMenu(event)) {
+        held.current = item;
+        item.style.webkitUserSelect = 'none';
+      }
       const point = { x: event.clientX, y: event.clientY };
       origin.current = point;
       timer.current = setTimeout(() => {
         timer.current = null;
-        holding.current = true;
-        suppressUntil.current = Date.now() + SUPPRESS_CLICK_MS;
+        // First, so what `onOpen` moves is already out of the finger's reach.
+        guardHold(() => onOpen(item, point));
         onOpen(item, point);
       }, HOLD_MS);
     },
@@ -185,15 +229,12 @@ export function useContextMenuGesture({
     onPointerCancel: (event) => {
       if (inItem(event)) end();
     },
-    // Not limited to the item's DOM: the click a hold ends in is hit-tested
-    // where the finger lifts, which can be the menu or sheet the hold just
-    // opened under it — reached here when the item renders that surface (a
-    // portal). A deliberate tap there starts with a press, which closed the
-    // window above. A surface the item does not render (the file tree's
-    // menu, a sibling) never reaches this handler either way.
-    onClickCapture: (event) => {
-      if (Date.now() >= suppressUntil.current) return;
-      suppressUntil.current = 0;
+    // Android starts a draggable item's drag from the same long-press, just
+    // before the hold completes, and cancels the touch. The finger's hold is
+    // the menu's; a mouse on the same device still drags, and so does a finger
+    // where no hold is wired. Captured, so the item's own drag never begins.
+    onDragStartCapture: (event) => {
+      if (!enabled || !touchHold || !touchDown.current) return;
       event.preventDefault();
       event.stopPropagation();
     },

@@ -6,6 +6,8 @@ import { Select } from '@kontourai/ui/react';
 import {
   type ReactNode,
   type RefObject,
+  useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -21,6 +23,7 @@ import {
   composerReturnSends,
   isComposerSubmitKey,
 } from '../../lib/composerReturnKey';
+import { holdTyping, takeTypingBack } from '../../lib/typing-ahead';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import { filesFromDataTransfer } from '../../utils/attachment-file-transfer';
 import {
@@ -45,6 +48,11 @@ import './StartComposer.css';
 
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
+const loadStartDictation = () => import('./StartDictation');
+/** Between leaving the field and the press on Start that caused it. */
+const JUST_LEFT_MS = 700;
+/** A press on Start that begins something shows as pending well before. */
+const NOTHING_BEGAN_MS = 400;
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
 const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
   shared: 'Current checkout',
@@ -104,6 +112,19 @@ export interface StartComposerVoice {
   error?: string;
   onStart: () => void;
   onStop: () => void;
+  /** Discards a recording without adding its words. */
+  onCancel?: () => void;
+}
+
+/**
+ * Dictation the mic's own chunk runs, for a surface whose first paint should
+ * not wait for it. Words are appended to the draft as it reads on arrival.
+ */
+export interface StartComposerDictation {
+  readDraft: () => string;
+  onDraft: (next: string) => void;
+  /** Keeps a recording under way while another composer has the screen. */
+  hidden?: boolean;
 }
 
 // The chat composer's picker list (FileAttachmentInput): images, including
@@ -420,7 +441,7 @@ export function StartComposer({
   note?: ReactNode;
   /** Attach, paste or drop files for the first message. */
   files?: StartComposerFiles;
-  voice?: StartComposerVoice | 'pending';
+  voice?: StartComposerVoice | StartComposerDictation | 'pending';
   /** Feedback and setup that belong to this draft. */
   children?: ReactNode;
 }) {
@@ -441,6 +462,12 @@ export function StartComposer({
     return setup ?? trigger;
   };
   const [fileError, setFileError] = useState<string | null>(null);
+  const [starts, setStarts] = useState(0);
+  const [dictationError, setDictationError] = useState<string>();
+  const ownVoice =
+    voice && voice !== 'pending' && 'state' in voice ? voice : undefined;
+  const voiceError =
+    ownVoice?.state === 'error' ? ownVoice.error : dictationError;
   const drop = useChatPaneFileDrop({
     rootRef,
     enabled: !!files && !pending,
@@ -454,6 +481,28 @@ export function StartComposer({
   });
   const ownTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fieldRef = textareaRef ?? ownTextareaRef;
+  const leftFieldAt = useRef(0);
+  // Not started after all: what was typed since stands behind the message.
+  const wasPending = useRef(false);
+  const giveTypingBack = useEffectEvent(() => {
+    const typed = takeTypingBack();
+    if (!typed) return;
+    if (typed.text)
+      onPromptChange(prompt ? `${prompt}\n${typed.text}` : typed.text);
+    if (typed.focus) fieldRef.current?.focus();
+  });
+  useEffect(() => {
+    if (wasPending.current && !pending) giveTypingBack();
+    wasPending.current = pending;
+  }, [pending]);
+  // The press led nowhere (a folder to choose first, a sign-in): the same.
+  useEffect(() => {
+    if (!starts || pending) return;
+    const timer = setTimeout(giveTypingBack, NOTHING_BEGAN_MS);
+    return () => clearTimeout(timer);
+  }, [starts, pending]);
+  // Gone without a chat: nothing may keep the focus.
+  useEffect(() => () => void takeTypingBack(), []);
   const nativeContentSizing =
     globalThis.CSS?.supports?.('field-sizing', 'content') ?? false;
   // biome-ignore lint/correctness/useExhaustiveDependencies: prompt is the trigger; the element is read from the ref.
@@ -530,16 +579,40 @@ export function StartComposer({
       setModelCut(false);
       return;
     }
-    const observer = new ResizeObserver(() =>
-      setModelCut(name.scrollWidth > name.clientWidth),
-    );
+    // Updating the location line can resize the same control in WebKit.
+    // Measure its settled width after resize delivery.
+    let frame: number | undefined;
+    const observer = new ResizeObserver(() => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        setModelCut(name.scrollWidth > name.clientWidth);
+      });
+    });
     observer.observe(name);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [modelNameKey]);
   const locationModel =
     modelCut && !firstRun && agentModel
       ? shortModelLabel(agentModel, offeredModelLabels)
       : undefined;
+  const modelName = locationModel ? (
+    <span
+      className="start-composer__folder start-composer__model"
+      title={agentModel}
+    >
+      Uses {locationModel}
+    </span>
+  ) : null;
+  const folderTip =
+    project.status === 'ready' && project.folder && project.folderIsHelp ? (
+      <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
+    ) : null;
+  // With no workspace choice between them, the folder's help follows the name.
+  const tipBesideModel = Boolean(modelName && folderTip && !workspace);
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
@@ -613,7 +686,16 @@ export function StartComposer({
       aria-label="Start work"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canStart && !pending) onStart();
+        if (!canStart || pending) return;
+        setStarts((count) => count + 1);
+        // A press on Start takes the focus from the field first. On a phone
+        // whose keyboard was away already, it stays away.
+        const writing =
+          document.activeElement === fieldRef.current ||
+          Date.now() - leftFieldAt.current < JUST_LEFT_MS;
+        if (promptReadOnly === undefined && (writing || !coarsePointer))
+          holdTyping();
+        onStart();
       }}
     >
       {!hideHeading && (
@@ -702,6 +784,9 @@ export function StartComposer({
               : undefined
           }
           className="editor-textarea start-composer__input"
+          onBlur={() => {
+            leftFieldAt.current = Date.now();
+          }}
           aria-label="What would you like done?"
           placeholder={placeholder}
           rows={compact ? 1 : 3}
@@ -765,9 +850,9 @@ export function StartComposer({
             {fileError}
           </p>
         )}
-        {voice !== 'pending' && voice?.state === 'error' && voice.error && (
+        {voiceError && (
           <p className="start-composer__alert" role="alert">
-            {voice.error}
+            {voiceError}
           </p>
         )}
         {startUnavailableReason && (
@@ -789,16 +874,30 @@ export function StartComposer({
                   disabledReason={pendingReasonId}
                 />
               )}
-              {voice === 'pending'
-                ? pendingMic
-                : voice && (
-                    <LazyBoundary
-                      load={loadVoiceOrb}
-                      shareAcrossMounts
-                      pending={pendingMic}
-                      componentProps={voice}
-                    />
-                  )}
+              {voice === 'pending' && pendingMic}
+              {ownVoice && (
+                <LazyBoundary
+                  // A press still checking the Station was for the draft
+                  // that just started, not the next one here.
+                  key={starts}
+                  load={loadVoiceOrb}
+                  shareAcrossMounts
+                  pending={pendingMic}
+                  componentProps={ownVoice}
+                />
+              )}
+              {voice && voice !== 'pending' && 'onDraft' in voice && (
+                <LazyBoundary
+                  load={loadStartDictation}
+                  shareAcrossMounts
+                  pending={pendingMic}
+                  componentProps={{
+                    ...voice,
+                    starts,
+                    onError: setDictationError,
+                  }}
+                />
+              )}
               {!promptReadOnly &&
                 overflowActions &&
                 overflowActions.length > 0 && (
@@ -946,14 +1045,16 @@ export function StartComposer({
       {(!hideLocation || workspace || locationModel) && (
         <div className="start-composer__location">
           {!hideLocation && stationControl}
-          {locationModel && (
-            <span
-              className="start-composer__folder start-composer__model"
-              title={agentModel}
-            >
-              Uses {locationModel}
-            </span>
-          )}
+          {locationModel &&
+            (tipBesideModel ? (
+              // The folder's "i" moves with the name: alone it took a line.
+              <span className="start-composer__model-help">
+                {modelName}
+                {folderTip}
+              </span>
+            ) : (
+              modelName
+            ))}
           {/* Where the chat runs is one line: the Station, the checkout or
               worktree, then the folder. In the bar this choice took a row of
               its own on a phone and pushed Start off the tools' row. */}
@@ -1005,7 +1106,7 @@ export function StartComposer({
             project.status === 'ready' &&
             project.folder &&
             (project.folderIsHelp ? (
-              <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
+              !tipBesideModel && folderTip
             ) : (
               <span
                 className="start-composer__folder"

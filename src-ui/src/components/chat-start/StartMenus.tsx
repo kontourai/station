@@ -353,7 +353,7 @@ export function StartProjectMenu({
         />
       </div>
       {onCreate && (
-        <ResponsiveSurfaceActions>
+        <ResponsiveSurfaceActions className="start-menu__actions">
           <Button onClick={onCreate}>
             <PlusGlyph /> Create project
           </Button>
@@ -493,7 +493,7 @@ export function StartStationMenu({
         )}
       </div>
       {fleet && onManageFleet && (
-        <ResponsiveSurfaceActions className="station-choices__manage">
+        <ResponsiveSurfaceActions className="start-menu__actions">
           <Button onClick={onManageFleet}>
             <BranchGlyph /> Manage fleet
           </Button>

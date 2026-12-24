@@ -746,6 +746,14 @@ needs for *defect escapes per human-review-minute*: review minutes per lineage
 (`reviewSeconds / 60` for its first human review, zero when never routed) and the
 routed set.
 
+## Check where the search index is stored
+
+Open **Customize → Knowledge → Advanced**. Station's built-in store needs no
+setup. If a saved vector store appears instead, you can edit its **Data
+directory**. **Test connection** checks the saved directory, so save an edit
+before testing it. Saving clears the earlier result. If a save fails, your edit
+stays in the field so you can choose **Save** again.
+
 ## `./station knowledge reindex` — (re)build the index
 
 Run this any time you want the semantic-search index brought up to date with what's currently in
@@ -1046,11 +1054,12 @@ For adapters without a validation hook, including the default adapter, a
 successful check does not confirm that the directory exists or contains
 readable records.
 
-To start without a folder, go to **Knowledge → Browse knowledge libraries →
-Create library**. This action appears when you can manage sources and the
-Project has no libraries or only read-only Markdown folders.
+To start without a folder, choose **Knowledge libraries → Create library**.
+This action appears when you can manage sources and the Project has no
+libraries or only read-only Markdown folders.
 
-Refresh rereads the registry. Registration does not prove successful indexing,
+**Refresh libraries** rereads the registry. If that read fails, the same button
+becomes **Retry libraries**. Registration does not prove successful indexing,
 live reads, or Agent access. **Disconnect** confirms the exact observed source
 and removes its registry entry while retaining files. If the source changed,
 refresh and review it before disconnecting again.
@@ -1229,7 +1238,8 @@ Project's [Tool permissions](agent-configuration.md#shared-projects) and operato
 Defaults cannot broaden the Owner's selected source ceiling.
 
 The [Project Knowledge panel](../../src-ui/src/views/project-page/ProjectKnowledgeStores.tsx)
-detects connected libraries and offers **Create library** as described above. Expand a
+shows **Browse knowledge libraries** once the Project has a connected library.
+The Knowledge libraries section reports loading, failed and empty reads. Expand a
 store to browse its derived record graph; selecting a record reads it through
 the canonical store adapter. Detection never creates, imports, or migrates a
 store automatically, and records are not added wholesale to Agent prompts.

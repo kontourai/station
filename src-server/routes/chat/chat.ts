@@ -292,6 +292,7 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
       }
       let optionsForPreparation = { ...rawOptions, clientTurnId };
       delete optionsForPreparation[WORKSPACE_PANE_HOST_ACTION_METADATA_KEY];
+      await ctx.waitForAgentTools?.(runtimeAgentKey(slug));
       const configurationLease = captureRuntimeConfigurationLease(ctx);
       requireCurrentRuntimeConfiguration(ctx, configurationLease);
       let agentModelConnectionId: string | undefined;
@@ -855,6 +856,10 @@ async function resolveUnavailablePersistedAgent(
       // Fall through to the Station-engine lens below.
     }
   }
+
+  // What kept it from loading, before a guess about its engine and model.
+  const failure = ctx.getAgentActivationFailure?.(slug);
+  if (failure) return { kind: 'unavailable', reason: failure.reason };
 
   // Delta review DM1: the one reader every availability surface goes through,
   // on live inputs. This site was the sixth caller and the last one still

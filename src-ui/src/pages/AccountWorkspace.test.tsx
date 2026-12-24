@@ -181,12 +181,16 @@ test('daily views filter, compare, persist and restore without exposing operator
     screen.getByRole('img', { name: 'Messages by day, 1 of 30 days recorded' }),
   ).toBeTruthy();
   expect(screen.queryByText('2020-01-03')).toBeNull();
-  fireEvent.change(screen.getByLabelText('Daily metric'), {
-    target: { value: 'Input tokens' },
-  });
+  expect(
+    page.container.querySelector('select, input[type=checkbox]'),
+  ).toBeNull();
+  click('Daily metric, Messages');
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Input tokens' }));
   expect(screen.getByText('71')).toBeTruthy();
   fireEvent.click(screen.getByText('Customize and save views'));
   fireEvent.click(screen.getByLabelText('Comparison'));
+  click('Reorder Comparison');
+  click('Move to position 1');
   expect(screen.getByText('Previous period')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('View name'), {
     target: { value: 'Review' },
@@ -196,6 +200,28 @@ test('daily views filter, compare, persist and restore without exposing operator
   open('?section=usage');
   fireEvent.click(screen.getByText('Customize and save views'));
   click('Review');
+  const shown = () =>
+    screen
+      .getAllByRole('heading', { name: /^(Summary|Previous period)$/ })
+      .map((el) => el.textContent);
+  expect(shown()).toEqual(['Previous period', 'Summary']);
+  const records = screen.getByRole('switch', { name: 'Daily records' });
+  const preview = () =>
+    records.querySelector('svg.section-layout__preview')?.innerHTML;
+  const spaced = preview();
+  expect(spaced).toBeTruthy();
+  click('Compact rows');
+  expect(preview()).not.toEqual(spaced);
+  expect(
+    screen
+      .getAllByRole('img', { name: /Input tokens by day/ })
+      .map((el) => el.getAttribute('aria-label')),
+  ).toEqual([
+    'Input tokens by day, 0 of 30 days recorded',
+    'Input tokens by day, 1 of 30 days recorded',
+  ]);
+  click('Show bars');
+  expect(screen.queryByRole('img', { name: /Input tokens by day/ })).toBeNull();
   expect(screen.getByText('71')).toBeTruthy();
   expect(screen.getByText('Previous period')).toBeTruthy();
   click('Restore defaults');
@@ -227,7 +253,9 @@ test('saving and deleting from two open usage editors preserve each other’s ch
   fireEvent.click(
     second.controls.getByRole('button', { name: 'Delete Review' }),
   );
-  fireEvent.click(second.controls.getByLabelText('Compact rows'));
+  fireEvent.click(
+    second.controls.getByRole('button', { name: 'Compact rows' }),
+  );
   second.save('Review');
   fireEvent.click(
     first.controls.getByRole('button', { name: 'Delete Review' }),
@@ -235,8 +263,10 @@ test('saving and deleting from two open usage editors preserve each other’s ch
   expect(first.controls.getByText(/Saved views changed/)).toBeTruthy();
   fireEvent.click(first.controls.getByRole('button', { name: 'Review' }));
   expect(
-    first.controls.getByLabelText<HTMLInputElement>('Compact rows').checked,
-  ).toBe(true);
+    first.controls
+      .getByRole('button', { name: 'Compact rows' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
   fireEvent.click(
     second.controls.getByRole('button', { name: 'Delete Review' }),
   );

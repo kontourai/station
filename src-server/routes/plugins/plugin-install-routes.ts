@@ -32,6 +32,7 @@ import {
   pluginContentLockCycleMessage,
 } from '../../services/plugins/plugin-content-integrity.js';
 import { resolveInstalledPluginRoot } from '../../services/plugins/plugin-incarnation.js';
+import { readPluginInstallAttributions } from '../../services/plugins/plugin-install-attribution.js';
 import {
   derivePluginConsentBasis,
   isPluginConsentRefusedError,
@@ -103,7 +104,10 @@ import { commandChoiceOnly } from '../working-directory-authority.js';
 import { buildPlugin } from './plugin-bundles.js';
 import { capturePluginConfigurationMutation } from './plugin-configuration-activation.js';
 import { pluginInstallTrustErrorResponse } from './plugin-install-trust-errors.js';
-import { personOnly } from './plugin-person-approval.js';
+import {
+  attributeStationPluginInstall,
+  stationPluginOperatorOnly,
+} from './plugin-operator-authority.js';
 import { recordProposalCompletion } from './plugin-proposal-routes.js';
 
 /**
@@ -293,6 +297,13 @@ export function registerPluginInstallRoutes(
     }
   });
 
+  // A maintenance read of one installation's retained code generations: the
+  // operator's, refused before the journal is read, so it names nothing.
+  app.on(
+    'GET',
+    '/:name/retained-generations',
+    stationPluginOperatorOnly('read plugin installation history'),
+  );
   app.get('/:name/retained-generations', (c) => {
     const history = deps.packageMcpJournal?.history(c.req.param('name'), {
       after: c.req.query('cursor') ? Number(c.req.query('cursor')) : undefined,
@@ -367,6 +378,7 @@ export function registerPluginInstallRoutes(
         }
       }
       const plugins = [];
+      const installAttribution = readPluginInstallAttributions(projectHomeDir);
       for (const entry of readEntries().values()) {
         if (entry.state === 'rejected') {
           plugins.push(rejectedInstalledPluginRecord(entry));
@@ -421,6 +433,8 @@ export function registerPluginInstallRoutes(
               ? { browserDisabled: true }
               : {}),
             ...(catalog.retained ? { retainedOnRemoval: true } : {}),
+            // Authority model v2 §4.3: who installed it, and its scope.
+            installAttribution: installAttribution(manifest.name),
             hasSettings:
               catalog.readiness.state === 'ready' &&
               Array.isArray(manifest.settings) &&
@@ -530,6 +544,13 @@ export function registerPluginInstallRoutes(
     reconcileEngineConnections,
     quiesceEventSubscriptions,
   };
+  // Recovery reinstalls Station-wide plugin code, so its preview is the
+  // operator's too, refused before the installation is read.
+  app.on(
+    'GET',
+    '/:name/recovery-preview',
+    stationPluginOperatorOnly('preview a plugin recovery'),
+  );
   app.get('/:name/recovery-preview', async (c) => {
     try {
       return c.json(
@@ -549,13 +570,20 @@ export function registerPluginInstallRoutes(
       );
     }
   });
-  // #2323 S5: recover and install are person-only. Registered as path
-  // middleware ahead of each handler (and its body validation), so an
-  // internal caller learns what to do instead of which field it got wrong.
-  app.use('/:name/recover', personOnly('recover a plugin'));
-  app.use('/install', personOnly('install a plugin'));
-  // Installing runs the package's code, so a device also needs command
-  // authority (the person check above is not that).
+  // #2323 S5, authority model E-1/E-2: preview, recover and install are the
+  // Station operator's (`plugin-operator-authority.ts`). Registered as path
+  // middleware ahead of each handler (and its body validation), so a refused
+  // caller learns what to do instead of which field it got wrong, and
+  // nothing is staged, cloned or read first.
+  app.on(
+    'POST',
+    '/preview',
+    stationPluginOperatorOnly('preview a plugin install'),
+  );
+  app.use('/:name/recover', stationPluginOperatorOnly('recover a plugin'));
+  app.use('/install', stationPluginOperatorOnly('install a plugin'));
+  // Installing runs the package's code, so command authority is checked too:
+  // the operator always holds it, and the older gate stays as a floor.
   app.use('/install', commandChoiceOnly);
   app.use('/:name/recover', commandChoiceOnly);
   app.post('/:name/recover', validate(pluginRecoverySchema), async (c) => {
@@ -581,6 +609,12 @@ export function registerPluginInstallRoutes(
             },
           ),
         { rediscoverSkills: true },
+      );
+      await attributeStationPluginInstall(
+        c.req.raw,
+        projectHomeDir,
+        mutation.value,
+        logger,
       );
       // LP-C: the recovery released its locks.
       const settled = await settlePluginCommandEffectsForResponse(
@@ -1193,6 +1227,12 @@ export function registerPluginInstallRoutes(
           });
         }
       }
+      await attributeStationPluginInstall(
+        c.req.raw,
+        projectHomeDir,
+        mutation.value,
+        logger,
+      );
       const proposalOutcome = await recordProposalCompletion(
         deps.proposals,
         proposalId,

@@ -177,7 +177,7 @@ These are navigation entry points, not an exhaustive inventory:
 | Session commands, reads and recovery | `src-server/services/orchestration/` | [Module map](architecture/module-map.md#sessioncommandmodule) |
 | Engine adaptation | `src-server/providers/adapters/` | [Agent guide](guides/agent-configuration.md) |
 | Station-engine stream composition | `src-server/runtime/conversation/stream-orchestrator.ts` | [Streaming pipeline](#streaming-pipeline) |
-| MCP connection and tool adaptation | `src-server/runtime/mcp/mcp-manager.ts` | [Plugin and tool contracts](guides/plugins.md) |
+| MCP connection and tool adaptation | `src-server/runtime/mcp/mcp-manager.ts`; shared connections: `src-server/runtime/mcp/tool-server-connections.ts` | [Plugin and tool contracts](guides/plugins.md) |
 | Agent configuration | `src-server/services/agents/agent-service.ts`, `src-server/domain/config-loader.ts` | [Agent guide](guides/agent-configuration.md) |
 | Scheduling | `src-server/services/scheduling/scheduler-service.ts` | [Scheduler ledger](architecture/module-map.md#schedulerledger-and-builtinscheduler) |
 | Browser sessions and streamed input | `src-server/services/browser/browser-service.ts`, `src-server/services/live-surface/registry.ts` | [Browser workspace](guides/browser-workspace.md) |

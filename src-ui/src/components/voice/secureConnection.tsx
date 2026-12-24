@@ -81,6 +81,7 @@ function useRecovery(onNavigate?: () => void): SecureConnectionRecovery | null {
       'The microphone needs HTTPS, and this Station reports no HTTPS address yet.',
     action: (
       <InlineLink
+        className="button button--secondary"
         to="/settings?view=devices&highlight=station-routes"
         onNavigate={onNavigate}
       >

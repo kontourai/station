@@ -651,6 +651,9 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   // the workspace or temp fixture object.
   'scripts/__tests__/heavy-check-slots.test.ts': TEMP_VIA_FIXTURE,
   'scripts/__tests__/verification-coordinator.test.ts': TEMP_VIA_FIXTURE,
+  // Lists the trackTempDirs folders it hands the runner as PATH and as the
+  // probe directory, to prove what the run could reach.
+  'scripts/__tests__/e2e-host-engines.test.ts': TEMP_VIA_FIXTURE,
   // Walks fixture homes that `buildSourceHome()` creates under trackTempDirs.
   'scripts/__tests__/seed-dev-home.test.ts': TEMP_VIA_FIXTURE,
   // Lists the trackTempDirs scratch directory a producer CLI ran in, to
@@ -931,7 +934,7 @@ describe('whole-tree scans are run or classified (#2176)', () => {
     expect(new Set(REPO_SCAN_SUITES).size).toBe(REPO_SCAN_SUITES.length);
   });
 
-  it('the repo-scans CI job runs exactly the one list, on same-repository pull requests', () => {
+  it('the repo-scans CI job runs exactly the one list, on same-repository pull requests and merge groups', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     // publish-surface packs packages/cli and asserts the built entrypoint is
     // in the tarball, so the scans build the CLI they inspect first; the
@@ -950,8 +953,8 @@ describe('whole-tree scans are run or classified (#2176)', () => {
     );
     // The checkout's own `ref:` line, not the concurrency group (which also
     // names the head sha).
-    expect(job).toMatch(
-      /\n {10}ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}\n/,
+    expect(job).toContain(
+      `\n          ref: \${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}\n`,
     );
   });
 });

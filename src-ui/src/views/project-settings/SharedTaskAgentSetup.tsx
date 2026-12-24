@@ -27,6 +27,10 @@ import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import {
+  SharedRequestsFix,
+  sharedRequestsProblem,
+} from './shared-requests-issue';
 
 import './SharedTaskAgentSetup.css';
 
@@ -76,7 +80,8 @@ function needsPolicyReview(agent: EnrichedAgentProjection) {
   return (
     agent.audience?.version !== audienceVersion ||
     policy?.version !== sharedTurnsVersion ||
-    policy.mode !== 'model-only'
+    policy.mode !== 'model-only' ||
+    agent.sharedRequestsIssue !== undefined
   );
 }
 
@@ -242,7 +247,11 @@ function OperatorSetup({
               className="page-row--control-inline shared-model-row"
               statusPlacement="label"
               title={agent.name}
-              description="Shared Task agent"
+              description={
+                'sharedRequestsIssue' in agent && agent.sharedRequestsIssue
+                  ? sharedRequestsProblem(agent.sharedRequestsIssue)
+                  : 'Shared Task agent'
+              }
               to={`/agents/${encodeURIComponent(agent.slug)}`}
               control={
                 'definitionFingerprint' in agent &&
@@ -280,6 +289,12 @@ function OperatorSetup({
             project={project}
             scope={scope}
             review={review}
+            issue={
+              (
+                existing.find(({ slug }) => slug === review.agent.slug) ??
+                review.agent
+              ).sharedRequestsIssue
+            }
             checkProject={() => checkProject(review)}
             onClose={() => setReview(undefined)}
             onSaved={(off) => {
@@ -371,6 +386,7 @@ function ManageModelsDialog({
   project,
   scope,
   review,
+  issue,
   checkProject,
   onClose,
   onSaved,
@@ -378,6 +394,8 @@ function ManageModelsDialog({
   project: SetupProject;
   scope: Scope;
   review: Review;
+  /** From the current catalog, not the reviewed copy. */
+  issue: EnrichedAgentProjection['sharedRequestsIssue'];
   checkProject: () => Promise<boolean>;
   onClose: () => void;
   onSaved: (off: boolean) => void;
@@ -527,25 +545,31 @@ function ManageModelsDialog({
             className="page-row--control-inline shared-model-row"
             title={provider?.name ?? 'Local models'}
             description={
-              unsupported ? (
-                'This agent needs a local model without extra options.'
-              ) : provider &&
-                tags.length &&
-                provider.config.defaultModel === undefined ? undefined : (
+              issue ? (
                 <>
-                  {provider?.config.defaultModel !== undefined
-                    ? 'Change the default in '
-                    : 'Check Ollama in '}
-                  <InlineLink to="/customize/providers">Connections</InlineLink>
-                  .
+                  {sharedRequestsProblem(issue)}{' '}
+                  <SharedRequestsFix issue={issue} managing />
                 </>
-              )
+              ) : !models.isSuccess ? undefined : !tags.length ? (
+                <>
+                  Can't find these models. Check Ollama in{' '}
+                  <InlineLink to="/customize/providers">Providers</InlineLink>.
+                </>
+              ) : provider?.config.defaultModel !== undefined ? (
+                <>
+                  Only the default model can be used. Change it in{' '}
+                  <InlineLink to="/customize/providers">Providers</InlineLink>.
+                </>
+              ) : undefined
             }
             control={
               <Button
                 variant="ghost"
                 disabled={pending || models.isFetching}
-                onClick={() => void models.refetch()}
+                onClick={() => {
+                  void models.refetch();
+                  void client.invalidateQueries({ queryKey: ['agents'] });
+                }}
               >
                 Refresh
               </Button>
@@ -631,7 +655,7 @@ function ManageModelsDialog({
         variant="danger"
         title="Turn off shared requests?"
         message={`New and waiting requests for ${agent.name} will stop. Work in progress may continue.`}
-        details="The agent, its audience and past answers stay in place."
+        details="You can't turn shared requests back on for this agent. Its audience and past answers stay in place."
         confirmLabel="Turn off"
         onCancel={() => {
           if (!submitting.current) {
@@ -810,7 +834,7 @@ function SetupDialog({
     }
   }
   const connections = (
-    <InlineLink to="/customize/providers">Connections</InlineLink>
+    <InlineLink to="/customize/providers">Providers</InlineLink>
   );
   const refresh = (
     <Button

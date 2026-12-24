@@ -5,7 +5,7 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const useAgents = vi.hoisted(() => vi.fn());
@@ -198,6 +198,30 @@ describe('scheduler Agent options', () => {
     expect(stationRow.textContent).toContain('No model resolves yet.');
     fireEvent.click(stationRow);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test('offers an agent that cannot run now when the choice only records it', () => {
+    const onChange = vi.fn();
+    useAgents.mockReturnValue([
+      agent('station', {
+        name: 'Station',
+        available: false,
+        unavailableReason: 'No model resolves yet.',
+      }),
+      agent('reviewer', { name: 'Reviewer' }),
+    ]);
+
+    render(
+      <AgentPicker value="station" onChange={onChange} allowUnavailable />,
+    );
+    const trigger = screen.getByRole('button', { name: /^Station/ });
+    expect(trigger.textContent).not.toContain('Not runnable here');
+    fireEvent.click(trigger);
+
+    const list = screen.getByRole('dialog');
+    expect(list.textContent).not.toContain('Not runnable here');
+    fireEvent.click(within(list).getByRole('button', { name: /^Station/ }));
+    expect(onChange).toHaveBeenCalledWith('station');
   });
 
   test('withholds the "no runnable agents" verdict until the catalog answers', () => {

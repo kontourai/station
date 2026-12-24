@@ -85,7 +85,13 @@ This conservative rendering subset is not full VT/emulator fidelity; extending
 it requires a rendering contract and security review.
 
 Journal limits are constructor configuration: disk defaults to 16 MiB and 5,000
-lines; memory to 2 MiB and 5,000 lines, with 64 KiB disk segments. Whole records
+lines; memory to 2 MiB and 5,000 lines. The size is a ceiling and the lines are
+a floor. Up to 5,000 lines always stay unless they pass the size limit, and the
+oldest piece goes once 5,000 newer lines exist. So the line limit applies first
+until lines average about 3,300 characters on disk, or 400 in memory. A disk
+segment ends at 64 KiB or 313 lines, so trimming one drops a small share.
+Trimming deletes the oldest segment first and never the newest. A segment that
+cannot be deleted is kept and tried again on the next append. Whole records
 and oldest segments are evicted, so retained history can be smaller than a limit.
 `persist: false` keeps only the memory tail. Output records never split Unicode
 code points. A resume older than retained output reports `reset`; the caller
@@ -447,6 +453,13 @@ Settings › Appearance › Terminal screen reader mode (`terminalScreenReader`)
 off by default and restored by Restore device defaults. Shell-integration
 marks, images and ligatures remain deferred.
 
+The engine keeps scrollback in memory pages and frees a whole page at a time.
+Station sets its limit to 8,000 rows and 64 MiB, so at least 5,000 rows remain
+at any width from 20 columns, as many lines as the journal keeps. Wrapped lines
+count once per row. After 20,000 plain lines an engine holds about 4 MiB at 45
+columns and 14 MiB at 200; dense colour and wide characters roughly double
+that. Each mounted view has its own engine, which ends with the view.
+
 Output reaches the worker under the socket's credit: the SDK store
 acknowledges output only after each view's worker reports it parsed, so a
 flooding program waits for the emulator instead of queueing in front of it.
@@ -790,9 +803,12 @@ had scrolled; the view therefore parses replayed output at its recorded size
 and then returns to its own. Journals written before resize records replay as
 before, at the view's size. An older Station cannot read a journal with
 resize records. Resize metadata counts against the pending-write, memory and
-read budgets. With history off, the tail evicts whole older replay windows
-and restates the effective size before retained output, so replay keeps its
-recorded grid even after the original resize has been evicted. An incremental
+read budgets. With history off, the tail drops its oldest records one at a
+time, within the same 5,000-line floor and 2 MiB ceiling. The size in effect
+takes the place of the last record dropped, so replay keeps its recorded grid
+even after the original resize has been evicted. A reader that had not reached
+that record is reset, and the view says "Some earlier output is no longer
+kept." An incremental
 reconnect resumes after the last applied sequence, which may omit the size
 record effective there. The view retains that size across the disconnect and
 applies it before replay output, including when the program exited or failed
@@ -808,7 +824,7 @@ Retention is configurable in Settings › Host options (implemented, #3994):
 | Keep terminal history (`terminalHistoryEnabled`) | On | | Off: terminals opened afterwards keep only the in-memory tail and write nothing to disk |
 | Terminal history location (`terminalHistoryDirectory`) | `<home>/terminal-journals` | absolute path | Ended terminals' journals move there; a running one moves after it ends |
 | Terminal history maximum age (`terminalHistoryMaxAgeDays`) | 30 days | 1–3650 | An ended terminal's journal is deleted this long after it ended |
-| Maximum history per terminal (`terminalHistoryMaxTerminalMiB`) | 16 MiB | 1 MiB–1 GiB | Oldest segments are compacted away first |
+| Maximum history per terminal (`terminalHistoryMaxTerminalMiB`) | 16 MiB | 1 MiB–1 GiB | Oldest segments are compacted away first, also once 5,000 newer lines exist |
 | Maximum total history (`terminalHistoryMaxTotalMiB`) | 1024 MiB | 16 MiB–1 TiB, at least the per-terminal maximum | The oldest ended terminals are expired first; running ones are pinned |
 
 The service reads them before each open and each usage read, and on start,
@@ -902,7 +918,11 @@ documentation. The WebAssembly is built from a pinned Ghostty revision by a
 reproducible Zig script, committed as a vendored asset with Ghostty's MIT
 license, and its revision is checked by a test. The engine loads only that
 vendored file, and only when its bytes match the SHA-256 recorded beside it;
-no SDK option names a different module. The adapter owns:
+no SDK option names a different module. The digest uses WebCrypto where the
+page has it and the adapter's own SHA-256 where it does not: a page served
+over plain HTTP from a network address is not a secure context and has no
+`crypto.subtle`, and before 2026-12-18 every terminal there failed to start
+with "Cannot read properties of undefined (reading 'digest')". The adapter owns:
 
 - A per-terminal handle over the C ABI and a render snapshot of rows and
   styles.

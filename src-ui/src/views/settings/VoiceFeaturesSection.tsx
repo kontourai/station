@@ -1,14 +1,17 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
-import type { STTProvider, TTSProvider } from '@kontourai/station-sdk';
-import { Select } from '@kontourai/ui/react';
 import { MicGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
-import { useMessageContextContext } from '../../contexts/MessageContextContext';
+import { PageRow } from '../../components/PageRow';
+import { PageSectionGroup } from '../../components/PageSection';
+import { DictationDestination } from '../../components/voice/DictationDestination';
+import { SpeechServiceSelect } from '../../components/voice/SpeechServiceSelect';
+import { speechRecipient } from '../../components/voice/speechRecipient';
+import { VoiceDiagnostics } from '../../components/voice/VoiceDiagnostics';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useVoiceProviderContext } from '../../contexts/VoiceProviderContext';
-import type { BooleanFeatureSetting } from '../../hooks/useFeatureSettings';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
+import { SPEECH_OFF } from '../../providers/voice/speechChoice';
 import { AgentActivitySetting } from './AgentActivitySetting';
 import { BrowserPushStatus } from './BrowserPushStatus';
 import { FeatureToggle, SettingsToggle } from './feature-toggle';
@@ -21,166 +24,115 @@ import { VoicePreferences } from './VoicePreferences';
 const loadNotificationDeliverySettings = () =>
   import('./NotificationDeliverySettings');
 
-// The `key` literals here trip gitleaks' generic-api-key rule, and the
-//gitleaks.toml allowlist for this file only masks identifiers matching
-// ^[a-z][A-Za-z0-9]{2,40}Enabled$ — a new key NOT ending in `Enabled` will
-// fail the secret scan until that regex is widened alongside it.
-const FEATURE_META: Array<{
-  catalogId: 'voice-pill' | 'tts-readback';
-  key: BooleanFeatureSetting;
-  description: string;
-  privacyNote?: string;
-}> = [
-  {
-    catalogId: 'voice-pill',
-    key: 'voiceS2SEnabled',
-    description:
-      'Show a floating control for two-way voice conversations and app control.',
-  },
-  {
-    catalogId: 'tts-readback',
-    key: 'ttsReadbackEnabled',
-    description:
-      'Read replies from this Station’s chats with the selected speech service.',
-  },
-];
-
-function VoiceService({
-  kind,
-  providers,
-  selected,
-  onSelect,
+function VoiceToggle({
+  catalogId,
+  feature,
+  description,
 }: {
-  kind: 'stt' | 'tts';
-  providers: (STTProvider | TTSProvider)[];
-  selected: string | undefined;
-  onSelect: (id: string) => void;
+  catalogId: 'voice-pill' | 'tts-readback';
+  feature: 'voiceS2SEnabled' | 'ttsReadbackEnabled';
+  description: string;
 }) {
-  const row =
-    kind === 'stt'
-      ? settingsRow('speech-to-text')
-      : settingsRow('text-to-speech');
-  const id = `${kind}-provider`;
+  const { settings, toggle } = useFeatureSettings();
+  const row = settingsRow(catalogId);
   return (
-    <div className="voice-provider-section" {...row} tabIndex={-1}>
-      <label className="voice-provider-section__label" htmlFor={id}>
-        {row.title}
-      </label>
-      <Select
-        id={id}
-        data-testid={`${id}-select`}
-        disabled={!providers.some((provider) => provider.isSupported)}
-        value={selected ?? ''}
-        onChange={(event) => onSelect(event.currentTarget.value)}
-      >
-        {!selected && (
-          <option value="" disabled>
-            {providers.length ? 'Choose a service' : 'No services available'}
-          </option>
-        )}
-        {providers.map((provider) => (
-          <option
-            key={provider.id}
-            value={provider.id}
-            disabled={!provider.isSupported}
-          >
-            {provider.name}
-            {provider.isSupported ? '' : ' (not available)'}
-          </option>
-        ))}
-      </Select>
-      {kind === 'stt' && (
-        <div className="voice-provider-section__hint">
-          Using a dictation app? Focus the chat input and use its shortcut.
-        </div>
-      )}
+    <div {...row} tabIndex={-1}>
+      <FeatureToggle
+        featureKey={feature}
+        label={row.title}
+        description={description}
+        checked={settings[feature]}
+        onToggle={toggle}
+      />
     </div>
   );
 }
 
-export function VoiceFeaturesSection() {
-  const { settings, toggle } = useFeatureSettings();
-  const {
-    availableSTT,
-    availableTTS,
-    activeSTT,
-    activeTTS,
-    setSTTProvider,
-    setTTSProvider,
-  } = useVoiceProviderContext();
-  const { providers: contextProviders, toggleProvider } =
-    useMessageContextContext();
+function ReadAloud() {
+  const voice = useVoiceProviderContext();
+  const row = settingsRow('text-to-speech');
+  const { activeTTS, playbackChoice, stationName } = voice;
+  return (
+    <PageSectionGroup title={row.title}>
+      <div className="voice-provider-section" {...row} tabIndex={-1}>
+        <SpeechServiceSelect
+          id="tts-provider"
+          testId="tts-provider-select"
+          label="Read with"
+          services={voice.availableTTS}
+          selected={activeTTS?.id}
+          choice={playbackChoice}
+          station={stationName}
+          onSelect={voice.setTTSProvider}
+          describedBy="tts-provider-hint"
+        />
+        <p id="tts-provider-hint" className="voice-provider-section__hint">
+          {activeTTS
+            ? speechRecipient(activeTTS, stationName).reads
+            : playbackChoice === SPEECH_OFF
+              ? 'Nothing is read aloud.'
+              : 'Your saved service isn’t connected. Nothing replaces it until you choose.'}
+        </p>
+      </div>
+      <div className="content-stack">
+        <VoicePreferences />
+        <VoiceToggle
+          catalogId="tts-readback"
+          feature="ttsReadbackEnabled"
+          description="Read each finished reply from this Station’s chats without being asked."
+        />
+      </div>
+    </PageSectionGroup>
+  );
+}
 
+// Station Voice graduated on 2026-12-21: its preferences and Talk are always
+// offered.
+export function VoiceFeaturesSection() {
+  const voice = useVoiceProviderContext();
   return (
     <SettingsSection icon={<MicGlyph />} title="Voice" id="section-voice">
-      <VoiceService
-        kind="stt"
-        providers={availableSTT}
-        selected={activeSTT?.id}
-        onSelect={setSTTProvider}
-      />
-      <VoiceService
-        kind="tts"
-        providers={availableTTS}
-        selected={activeTTS?.id}
-        onSelect={setTTSProvider}
-      />
-
-      <VoicePreferences />
-      <div
-        className="context-provider-section"
-        {...settingsRow('message-context')}
-        tabIndex={-1}
-      >
-        {contextProviders.length > 0 && (
-          <>
-            <div className="context-provider-section__label">
-              {settingsRow('message-context').title}
-            </div>
-            {contextProviders.map((provider) => (
-              <SettingsToggle
-                key={provider.id}
-                className="settings__feature-toggle"
-                checked={provider.enabled}
-                onChange={() => toggleProvider(provider.id)}
-                label={provider.name}
-              >
-                <div>
-                  <div className="settings__toggle-name">{provider.name}</div>
-                  {provider.description && (
-                    <div className="settings__toggle-detail">
-                      {provider.description}
-                    </div>
-                  )}
-                </div>
-              </SettingsToggle>
-            ))}
-          </>
-        )}
-      </div>
-
-      <div>
-        {FEATURE_META.map((feature) => (
-          <div
-            key={feature.key}
-            {...settingsRow(feature.catalogId)}
-            tabIndex={-1}
-          >
-            <FeatureToggle
-              featureKey={feature.key}
-              label={settingsRow(feature.catalogId).title}
-              description={feature.description}
-              privacyNote={feature.privacyNote}
-              checked={settings[feature.key]}
-              onToggle={toggle}
-            />
+      <PageSectionGroup title={settingsRow('speech-to-text').title}>
+        <div
+          className="voice-provider-section"
+          {...settingsRow('speech-to-text')}
+          tabIndex={-1}
+        >
+          <DictationDestination label="Transcribe with" />
+          <div className="voice-provider-section__hint">
+            Using a dictation app? Focus the chat input and use its shortcut.
           </div>
-        ))}
-      </div>
+        </div>
+        <div {...settingsRow('voice-tests')} tabIndex={-1}>
+          <VoiceDiagnostics />
+        </div>
+      </PageSectionGroup>
+
+      <ReadAloud />
+
+      <PageSectionGroup title={settingsRow('talk').title}>
+        <div {...settingsRow('talk')} tabIndex={-1}>
+          <PageRow
+            label="Talk with an agent in a chat"
+            description={
+              voice.activeSTT && voice.activeTTS
+                ? 'You review your words before sending, unless you allow automatic sending for one call.'
+                : 'Choose a service for both Dictation and Read aloud first.'
+            }
+          />
+        </div>
+      </PageSectionGroup>
+
+      <PageSectionGroup title="Realtime voice">
+        <VoiceToggle
+          catalogId="voice-pill"
+          feature="voiceS2SEnabled"
+          description="Show a floating control for a separate realtime session. It does not use the services above."
+        />
+      </PageSectionGroup>
 
       <span className="form-help settings__form-help-block">
-        Voice service choices are saved on this device. Message context choices
-        apply until you reload Station. Install plugins to add voice services.
+        Voice choices are saved on this device. Install plugins to add services.
       </span>
     </SettingsSection>
   );

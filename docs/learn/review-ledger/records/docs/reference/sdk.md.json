@@ -500,6 +500,8 @@
 
     "src-ui/src/contexts/VoiceProviderContext.tsx",
 
+    "src-ui/src/providers/voice/VoiceRuntime.tsx",
+
     "src-ui/src/contexts/chat-drafts-store.ts",
 
     "src-ui/src/core/PluginRegistry.ts",
@@ -1004,7 +1006,15 @@
 
     "packages/sdk/src/query-domains/coding-write-response.ts",
 
-    "packages/sdk/src/query-domains/gitStatus.ts"
+    "packages/sdk/src/query-domains/gitStatus.ts",
+
+    "packages/sdk/src/query-domains/plugin-home-role.ts",
+
+    "packages/sdk/src/query-domains/plugins.ts",
+
+    "packages/sdk/src/__tests__/analytics-refresh.test.tsx",
+
+    "src-ui/src/__tests__/action-control-focus.browser.test.tsx"
   ],
 
   "checks": [

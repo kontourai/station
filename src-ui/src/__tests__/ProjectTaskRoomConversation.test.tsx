@@ -447,6 +447,79 @@ test('an uncertain reply retains its draft and offers full-run inspection', asyn
     within(thread).getAllByRole('button', { name: 'Open full run' }).length,
   ).toBeGreaterThan(0);
 });
+/** A thread's reply box, with replies that end when the test says so. */
+function replyBox() {
+  const replies: {
+    text: string;
+    sent(): Promise<void>;
+    fail(error: Error): Promise<void>;
+  }[] = [];
+  mocks.records = [record(1, true)];
+  mocks.continue.mockImplementation(
+    (_base: string, _session: string, input: { message: string }) =>
+      new Promise((resolve, reject) => {
+        replies.push({
+          text: input.message,
+          sent: () => act(async () => resolve({ sessionId: 'session-1' })),
+          fail: (error) => act(async () => reject(error)),
+        });
+      }),
+  );
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Reply in thread' }));
+  const thread = screen.getByRole('region', { name: 'Agent thread' });
+  const box = within(thread).getByRole('textbox') as HTMLTextAreaElement;
+  return {
+    replies,
+    box,
+    write: (value: string) => fireEvent.change(box, { target: { value } }),
+    enter: () => fireEvent.keyDown(box, { key: 'Enter' }),
+  };
+}
+
+test('writing on while a reply is sent keeps every word and sends replies in order', async () => {
+  const { replies, box, write, enter } = replyBox();
+  write('First reply');
+  enter();
+  await waitFor(() => expect(replies).toHaveLength(1));
+  expect(box.value).toBe('');
+  expect(box.readOnly).toBe(false);
+  write('Second reply');
+  enter();
+  write('Third half');
+  expect(replies).toHaveLength(1);
+  await replies[0]!.sent();
+  await waitFor(() => expect(replies).toHaveLength(2));
+  await replies[1]!.sent();
+  await waitFor(() => expect(box.value).toBe('Third half'));
+  expect(replies.map(({ text }) => text)).toEqual([
+    'First reply',
+    'Second reply',
+  ]);
+});
+
+test.each([
+  ['refused', { code: 'task_room_reply_refused' }, false],
+  ['unclear', {}, true],
+])(
+  'a reply that was %s comes back before what was written since',
+  async (_how, detail, readOnly) => {
+    const { replies, box, write, enter } = replyBox();
+    write('First reply');
+    enter();
+    await waitFor(() => expect(replies).toHaveLength(1));
+    write('Second reply');
+    enter();
+    write('Third half');
+    await replies[0]!.fail(Object.assign(new Error('No'), detail));
+    await waitFor(() =>
+      expect(box.value).toBe('First reply\nSecond reply\nThird half'),
+    );
+    expect(box.readOnly).toBe(readOnly);
+    expect(replies).toHaveLength(1);
+  },
+);
+
 test('brief revisions and presence never fill Chat; status changes remain visible and Keep cannot repeat', async () => {
   mocks.records = [
     record(1, true),
@@ -559,7 +632,7 @@ test('a shortened brief is disclosed before sending a thread reply and can be de
     within(thread).getByText(/brief exceeds 16,000 characters/),
   ).toBeTruthy();
   fireEvent.click(
-    within(thread).getByRole('checkbox', { name: 'Brief attached' }),
+    within(thread).getByRole('checkbox', { name: 'Include brief' }),
   );
   expect(
     within(thread).queryByText(/brief exceeds 16,000 characters/),

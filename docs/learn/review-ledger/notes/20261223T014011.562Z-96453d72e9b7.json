@@ -1,0 +1,7 @@
+{
+  "revision": "934af5abe3563b3b8b268fe61904c12331cbfd06",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"The way into the pull request list named the Diff pane of the retired Coding page. The pane is called Changes in the descriptor, the Project rail and the rest of the user docs. Checked against a rendered Project stack at 1440px, whose rail lists Changes and Files, and the pane's Changes and Pull requests switch in the inspected list captures.","inputs":["docs/user/pull-request-guides.md"]}
+  ]
+}

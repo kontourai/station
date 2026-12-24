@@ -248,9 +248,9 @@ test('filtering the rail keeps the same review mounted through a list reload', a
   const review = await screen.findByRole('region', {
     name: 'Pull request review',
   });
-  const filter = screen.getByRole('combobox', { name: 'Pull request state' });
+  const filter = screen.getByRole('group', { name: 'Pull request state' });
   contextQuery = { isLoading: true, refetch };
-  fireEvent.change(filter, { target: { value: 'ALL' } });
+  fireEvent.click(within(filter).getByRole('button', { name: 'All' }));
   expect(screen.getByRole('region', { name: 'Pull request review' })).toBe(
     review,
   );
@@ -299,10 +299,11 @@ test('a pull request linked to the chat earlier reopens in the review', async ()
 test('shows Closed for a formerly draft pull request', () => {
   listQuery.data = result([pullRequest({ state: 'CLOSED', draft: true })]);
   mount();
-  fireEvent.change(
-    screen.getByRole('combobox', { name: 'Pull request state' }),
-    { target: { value: 'CLOSED' } },
-  );
+  const filter = screen.getByRole('group', { name: 'Pull request state' });
+  fireEvent.click(within(filter).getByRole('button', { name: 'Closed' }));
+  expect(
+    within(filter).getByRole('button', { name: 'Closed', pressed: true }),
+  ).toBeTruthy();
   expect(screen.getByRole('img', { name: 'Closed' })).toBeTruthy();
   expect(screen.queryByRole('img', { name: 'Draft' })).toBeNull();
 });

@@ -8,7 +8,10 @@ import { expectProviderTouchArea } from './helpers/lane-q-capture';
 import { openHeaderSettings } from './helpers/orchestration';
 import { checkPhoneTextSize } from './helpers/phone-settings';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
-import { stageStoredInstruction } from './helpers/stored-station-instruction';
+import {
+  stageStoredInstruction,
+  waitForSavedProvenance,
+} from './helpers/stored-station-instruction';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
 
@@ -250,8 +253,8 @@ test.describe('Settings', () => {
         (element) => element.scrollWidth <= element.clientWidth,
       ),
     ).toBe(true);
-    // Overview first, then the eleven topics.
-    await expect(nav.getByRole('link')).toHaveCount(12);
+    // Overview first, then the twelve topics (Voice has its own since #6888).
+    await expect(nav.getByRole('link')).toHaveCount(13);
     await expect(
       nav.getByRole('link', { name: 'Permissions and safety', exact: true }),
     ).toHaveAttribute('href', '/settings?view=permissions');
@@ -449,6 +452,74 @@ test.describe('Settings', () => {
     await expect(page.locator('#section-knowledge')).toBeInViewport();
   });
 
+  test('Permissions summary keeps the lower edge of each phone action usable', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/settings?view=permissions');
+    const facts = page.getByLabel('At a glance', { exact: true });
+    const safety = page.getByLabel('Safety status', { exact: true });
+    await expect(safety).toBeVisible();
+    await expect(page.locator('.station-startup-frame')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await safety.scrollIntoViewIfNeeded();
+
+    for (const control of [
+      facts.getByRole('link', { name: 'Devices with access' }),
+      facts.getByRole('button', { name: 'Managed limit' }),
+      safety.getByRole('button', { name: 'More about Autopilot' }),
+    ]) {
+      await expect(control).toBeInViewport();
+      // Include the tip's expanded touch area outside its visible icon.
+      const reachable = await control.evaluate((element, floor) => {
+        const { left, width, top, height } = element.getBoundingClientRect();
+        const bottom = top + (height + Math.max(height, floor)) / 2 - 2;
+        return [6, width / 2, width - 6].every((offset) =>
+          element.contains(document.elementFromPoint(left + offset, bottom)),
+        );
+      }, MIN_TOUCH_TARGET_PX);
+      expect(reachable, String(control)).toBe(true);
+    }
+  });
+
+  test('Permissions cards and their contents stay visibly apart', async ({
+    page,
+  }) => {
+    const panel = page.locator('#section-permissions');
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/settings?view=permissions');
+      for (const name of [
+        'Exceptions',
+        'Always-allowed rules',
+        'Guard rails and safety',
+      ])
+        await expect(panel.getByRole('heading', { name })).toBeVisible();
+      await expect(panel.getByText('Default modes apply.')).toBeVisible();
+
+      const gaps = await panel.evaluate((element) =>
+        Array.from(element.querySelectorAll('.page-section__body')).flatMap(
+          (body) => {
+            const boxes = Array.from(body.children)
+              .map((child) => child.getBoundingClientRect())
+              .filter(({ height }) => height > 0);
+            return boxes
+              .slice(1)
+              .map((box, index) => Math.round(box.top - boxes[index].bottom));
+          },
+        ),
+      );
+      // The two outer cards, the three setting cards and what each contains.
+      expect(gaps.length).toBeGreaterThanOrEqual(8);
+      expect(Math.min(...gaps), `${viewport.width}px: ${gaps}`).toBeGreaterThan(
+        7,
+      );
+    }
+  });
+
   test('Approval guardian has a click-safe explanation', async ({ page }) => {
     await settingsTopic(page, 'Permissions and safety').click();
     await page
@@ -592,6 +663,9 @@ test.describe('Settings', () => {
   test('reset shows a confirm modal that states what it does and does not touch', async ({
     page,
   }) => {
+    // The setting is stored elsewhere after this browser saved its last read,
+    // so the dialog is only right if a reload reads it again.
+    await waitForSavedProvenance(page);
     await stageStoredInstruction(page);
     try {
       await page.goto('/settings?view=advanced');

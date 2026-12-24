@@ -226,6 +226,72 @@ export class TelemetryPublisherService {
         via: origin,
       };
     }
+    this.settleSharingSince(state);
+  }
+  /**
+   * The day `publisher` has shared since without a break, or undefined while it
+   * does not share. Not the receipt's own time: that is renewed when the same
+   * choice is confirmed again, and it survives Do Not Track and a managed off.
+   */
+  private sharingSince(
+    state: TelemetryDailyState,
+    publisher: Publisher,
+  ): string | undefined {
+    const receipt = state.confirmations?.[publisher];
+    if (
+      !receipt ||
+      receipt.tier === 'off' ||
+      this.options.configuration().publishers[publisher].tier === 'off'
+    )
+      return;
+    const today = new Date().toISOString().slice(0, 10);
+    const since = state.sharingSince
+      ? state.sharingSince[publisher]
+      : receipt.confirmedAt.slice(0, 10);
+    // A backward clock correction must not hold reports until a future day.
+    return since && since < today ? since : today;
+  }
+  private settleSharingSince(state: TelemetryDailyState): void {
+    const settled: NonNullable<TelemetryDailyState['sharingSince']> = {};
+    for (const publisher of PUBLISHERS) {
+      const since = this.sharingSince(state, publisher);
+      if (since) settled[publisher] = since;
+    }
+    state.sharingSince = settled;
+  }
+  /** Whether a report for `day` holds nothing from before sharing was on. */
+  private mayReport(
+    state: TelemetryDailyState,
+    publisher: Publisher,
+    day: string,
+  ): boolean {
+    const since = this.sharingSince(state, publisher);
+    return since !== undefined && since < day;
+  }
+  /**
+   * The first report after a yes must not say, with a "no", that Station was
+   * already used earlier in that week or month.
+   */
+  private firstActive(
+    state: TelemetryDailyState,
+    publisher: Publisher,
+    { day, ping }: NonNullable<TelemetryDailyState['previous']>,
+  ): Pick<
+    StationDailyPing,
+    'first_active_this_week' | 'first_active_this_month'
+  > {
+    const since = this.sharingSince(state, publisher);
+    const reported = state.reported[publisher];
+    const firstIn = (period: (day: string) => string) =>
+      !!since &&
+      period(since) === period(day) &&
+      (!reported || period(reported) !== period(day));
+    return {
+      first_active_this_week:
+        ping.first_active_this_week || firstIn((d) => utcWeek(new Date(d))),
+      first_active_this_month:
+        ping.first_active_this_month || firstIn((d) => d.slice(0, 7)),
+    };
   }
   private seed(now: Date, prior?: TelemetryDailyState): TelemetryDailyState {
     const channel =
@@ -249,6 +315,7 @@ export class TelemetryPublisherService {
       engineFailures: {},
       notices: prior?.notices ?? {},
       confirmations: prior?.confirmations ?? {},
+      ...(prior?.sharingSince ? { sharingSince: prior.sharingSince } : {}),
       ping: {
         event: 'station_daily',
         event_id: randomUUID(),
@@ -286,6 +353,8 @@ export class TelemetryPublisherService {
         !prior || prior.day !== today
           ? this.seed(now, prior ?? undefined)
           : prior;
+      // Use counted while sharing is off ends an earlier yes, however short.
+      this.settleSharingSince(state);
       update?.(state.ping);
       if (active) {
         state.lastActiveDay = today;
@@ -443,13 +512,15 @@ export class TelemetryPublisherService {
         : stateBeforeFlush?.day;
     const choices = this.options.configuration().publishers;
     const tokens =
+      stateBeforeFlush &&
       snapshotDay === yesterday &&
       PUBLISHERS.some(
         (publisher) =>
           choices[publisher].tier !== 'off' &&
           choices[publisher].confirmationTier &&
           this.endpoint(publisher) &&
-          stateBeforeFlush?.attempted[publisher] !== today,
+          this.mayReport(stateBeforeFlush, publisher, yesterday) &&
+          stateBeforeFlush.attempted[publisher] !== today,
       )
         ? this.readTokenBuckets(yesterday)
         : undefined;
@@ -488,7 +559,8 @@ export class TelemetryPublisherService {
         if (
           !confirmation ||
           !this.confirmed(publisher, confirmation) ||
-          !this.endpoint(publisher)
+          !this.endpoint(publisher) ||
+          !this.mayReport(state, publisher, snapshot.day)
         )
           continue;
         // A backward clock correction must not retain a reservation in the future.
@@ -505,6 +577,7 @@ export class TelemetryPublisherService {
         // reserve nothing on them.
         if (this.local.pendingConsent()) continue;
         // Reserve before I/O: concurrent processes cannot duplicate an attempt.
+        const firstActive = this.firstActive(state, publisher, snapshot);
         state.attempted[publisher] = today;
         state.reported[publisher] = snapshot.day;
         const { engine_tokens_today: _previousTokens, ...daily } = ping;
@@ -513,6 +586,7 @@ export class TelemetryPublisherService {
           payload: parseStationDailyPing(
             {
               ...daily,
+              ...firstActive,
               ...(tokens?.length ? { engine_tokens_today: tokens } : {}),
               version: mapRuntimeVersionToTelemetryVersion(
                 snapshot.ping.version,

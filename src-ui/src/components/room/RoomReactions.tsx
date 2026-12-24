@@ -22,6 +22,7 @@ import {
   searchRoomEmoji,
 } from './roomEmoji';
 import './RoomReactions.css';
+import { listNames } from '../../utils/phrases';
 
 /** A smiley with a plus: "add a reaction". */
 export const ReactGlyph = /* @__PURE__ */ glyph(
@@ -40,12 +41,6 @@ export interface RoomReactionView {
 }
 
 const LONG_PRESS_MS = 450;
-
-/** "Maya Chen (you), Priya and Jonas" */
-export function roomReactorList(names: readonly string[]) {
-  if (names.length <= 1) return names.join('');
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-}
 
 /**
  * Reaction pills under a message: the emoji, its count, and the reader's own
@@ -80,7 +75,7 @@ export function RoomReactionBar({
     // biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a form fieldset.
     <div className="room-reactions" role="group" aria-label="Reactions">
       {reactions.map((reaction) => {
-        const who = roomReactorList(reaction.names);
+        const who = listNames(reaction.names);
         const pill = (
           <button
             key={reaction.emoji}
@@ -305,7 +300,7 @@ export function RoomReactionsSheet({
             </span>
             <span>
               <span className="sr-only">{reaction.emoji} </span>
-              {roomReactorList(reaction.names)}
+              {listNames(reaction.names)}
             </span>
           </li>
         ))}

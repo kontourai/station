@@ -6,6 +6,7 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { MarkdownLinkContextValue } from '../components/chat/MarkdownLinkContext';
 import { ActiveWorkBackground } from '../components/chat-dock/ActiveWorkBackground';
 import { ActiveWorkContextFrame } from '../components/chat-dock/ActiveWorkContextFrame';
 import type { ChatSession } from '../types';
@@ -65,6 +66,17 @@ const gitStatus: GitStatusResult = {
   behind: 0,
 };
 
+/** A chat whose files a contributed layout opens; there is no dock model here. */
+const link: MarkdownLinkContextValue = {
+  projectSlug: 'station',
+  projectId: 'project-station',
+  dockProjectSlug: 'station',
+  projectRoots: ['/workspace/station'],
+  sessionDirectory: '/workspace/station',
+  threadId: 'thread-1',
+  openPathInMain: () => {},
+};
+
 describe('ActiveWorkContextFrame', () => {
   test('shows sourced task, branch, changed files, attachments, and explicit unavailable checks', () => {
     const onOpenProjectContext = vi.fn();
@@ -87,9 +99,9 @@ describe('ActiveWorkContextFrame', () => {
         isMobile={false}
         session={withRepeatedAttachment}
         gitStatus={gitStatus}
-        canOpenFiles
+        link={link}
+        readsSessionDirectory={false}
         onClose={vi.fn()}
-        onOpenFile={vi.fn()}
         onOpenProjectContext={onOpenProjectContext}
       />,
     );
@@ -111,16 +123,17 @@ describe('ActiveWorkContextFrame', () => {
   });
 
   test('shows honest unknown states and opens real editor file paths', () => {
-    const onOpenFile = vi.fn();
+    const openPathInMain = vi.fn();
+    const openable = { ...link, openPathInMain };
     const { rerender } = render(
       <ActiveWorkContextFrame
         panel="files"
         isMobile={false}
         session={session}
         gitStatus={null}
-        canOpenFiles
+        link={openable}
+        readsSessionDirectory={false}
         onClose={vi.fn()}
-        onOpenFile={onOpenFile}
         onOpenProjectContext={vi.fn()}
       />,
     );
@@ -136,9 +149,9 @@ describe('ActiveWorkContextFrame', () => {
         isMobile={false}
         session={session}
         gitStatus={{ isRepo: false }}
-        canOpenFiles
+        link={openable}
+        readsSessionDirectory={false}
         onClose={vi.fn()}
-        onOpenFile={onOpenFile}
         onOpenProjectContext={vi.fn()}
       />,
     );
@@ -162,23 +175,26 @@ describe('ActiveWorkContextFrame', () => {
             ' M ../outside.ts',
           ],
         }}
-        canOpenFiles
+        link={openable}
+        readsSessionDirectory={false}
         onClose={vi.fn()}
-        onOpenFile={onOpenFile}
         onOpenProjectContext={vi.fn()}
       />,
     );
     fireEvent.click(
       screen.getByRole('button', { name: /Open src-ui\/src\/App.tsx/ }),
     );
-    expect(onOpenFile).toHaveBeenCalledWith('src-ui/src/App.tsx');
-    // Each row's badge is the change's git status code.
+    expect(openPathInMain).toHaveBeenCalledWith(
+      'src-ui/src/App.tsx',
+      undefined,
+    );
+    // Each row says what happened to the file, not git's status letters.
     expect(
       Array.from(
         document.querySelectorAll('.active-work-frame__file-status'),
         (badge) => badge.textContent,
       ).slice(0, 2),
-    ).toEqual(['M', 'R']);
+    ).toEqual(['Changed', 'Moved']);
     // A rename, a quoted path, and a traversal stay listed but never deep-link.
     for (const displayPath of [
       'old.ts -> new.ts',
@@ -189,11 +205,39 @@ describe('ActiveWorkContextFrame', () => {
         name: `Changed file ${displayPath}`,
       }) as HTMLButtonElement;
       expect(unsafe.disabled).toBe(true);
-      expect(unsafe.title).toBe(
-        'Editor navigation is unavailable for this path',
-      );
+      expect(unsafe.title).toBe('This path cannot be opened from the list');
     }
   });
+
+  test.each([
+    ['no dock and no layout', { openPathInMain: null }, false],
+    [
+      'a session folder outside the checkout, which the layout cannot read',
+      { sessionDirectory: '/worktrees/chat-1' },
+      true,
+    ],
+  ] as const)(
+    'lists files without offering to open them: %s',
+    (_, change, readsSessionDirectory) => {
+      render(
+        <ActiveWorkContextFrame
+          panel="files"
+          isMobile={false}
+          session={session}
+          gitStatus={gitStatus}
+          link={{ ...link, ...change }}
+          readsSessionDirectory={readsSessionDirectory}
+          onClose={vi.fn()}
+          onOpenProjectContext={vi.fn()}
+        />,
+      );
+      const row = screen.getByRole('button', {
+        name: 'Changed file src-ui/src/App.tsx',
+      }) as HTMLButtonElement;
+      expect(row.disabled).toBe(true);
+      expect(row.title).toBe('This chat’s files cannot open here');
+    },
+  );
 
   test('uses the canonical empty state for a clean working tree', () => {
     const cleanStatus = { ...gitStatus, changes: [] };
@@ -203,9 +247,9 @@ describe('ActiveWorkContextFrame', () => {
         isMobile={false}
         session={session}
         gitStatus={cleanStatus}
-        canOpenFiles
+        link={link}
+        readsSessionDirectory={false}
         onClose={vi.fn()}
-        onOpenFile={vi.fn()}
         onOpenProjectContext={vi.fn()}
       />,
     );
@@ -235,9 +279,9 @@ describe('ActiveWorkContextFrame', () => {
         isMobile
         session={session}
         gitStatus={gitStatus}
-        canOpenFiles
+        link={link}
+        readsSessionDirectory={false}
         onClose={onClose}
-        onOpenFile={vi.fn()}
         onOpenProjectContext={vi.fn()}
       />,
     );
@@ -278,9 +322,9 @@ describe('ActiveWorkContextFrame', () => {
         isMobile
         session={session}
         gitStatus={gitStatus}
-        canOpenFiles
+        link={link}
+        readsSessionDirectory={false}
         onClose={onClose}
-        onOpenFile={vi.fn()}
         onOpenProjectContext={vi.fn()}
       />,
     );
@@ -323,9 +367,9 @@ describe('ActiveWorkContextFrame', () => {
         isMobile
         session={session}
         gitStatus={gitStatus}
-        canOpenFiles
+        link={link}
+        readsSessionDirectory={false}
         onClose={vi.fn()}
-        onOpenFile={vi.fn()}
         onOpenProjectContext={vi.fn()}
       />,
     );
@@ -355,9 +399,9 @@ describe('ActiveWorkContextFrame', () => {
           isMobile
           session={session}
           gitStatus={gitStatus}
-          canOpenFiles
+          link={link}
+          readsSessionDirectory={false}
           onClose={vi.fn()}
-          onOpenFile={vi.fn()}
           onOpenProjectContext={vi.fn()}
         />
       </>,

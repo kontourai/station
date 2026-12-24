@@ -2683,6 +2683,10 @@ station notifications action <id> <actionId> [--api-base=<url>]
 station notifications snooze <id> --until=<iso> [--api-base=<url>]
 ```
 
+For `snooze`, supply a future UTC time with milliseconds
+(`YYYY-MM-DDTHH:mm:ss.sssZ`). This changes delivery for everyone who can
+read the [stored notification](sdk.md#attention-and-notification-snooze-hooks).
+
 ### `monitoring`
 
 ```
@@ -3674,6 +3678,9 @@ set, it is the **only** case where the UI server injects an absolute
 `window.__API_BASE__` value into `index.html`, and that override always wins
 over the same-origin default. Leave it unset for the common case above.
 
+If another program has the voice port, `station start` still starts Station,
+names the port, and voice turns on by itself once the port is free.
+
 **Voice** connects directly to its own dedicated WS port
 (`GET /api/system/voice-port` returns the real, backend-authoritative port —
 the UI client queries it rather than assuming a fixed offset from its own
@@ -3805,7 +3812,9 @@ station environment peers remove <environment-id>
 ```
 
 - `environment show` prints the schema version, stable environment ID, and the
-  non-secret marker `"credential":"configured"`.
+  non-secret marker `"credential":"configured"`. It only reads, as does
+  `environment credential show`: a Station that has never started has no
+  identity yet, and both commands then say to start it first.
 - `environment credential show` prints the raw
   credential so it can be entered in Station Connect's masked field. Do not
   redirect, log, screenshot, or paste this output into a URL.

@@ -44,11 +44,18 @@ import {
 } from '../system/configuration-activation.js';
 import { engineLaunchWriteRefusal } from './engine-launch-write.js';
 import {
+  providerForStation,
+  providerToCheck,
   redactConnectionSecrets,
   restoreConnectionSecrets,
 } from './provider-secrets.js';
 
 const CONNECTION_INVENTORY_DEADLINE_MS = 5_000;
+/**
+ * Less than the whole read has, so a connection that does not answer is listed
+ * as not checked, where a person can turn it off, instead of ending the list.
+ */
+const CONNECTION_INVENTORY_CHECK_TIMEOUT_MS = 3_500;
 
 async function readEngineInventory<T extends object>(
   c: Context,
@@ -108,6 +115,8 @@ export function createConnectionRoutes(
     maySignIn?: (c: Context) => boolean;
     /** Whether the request's credential is still the one the boundary admitted. */
     requestCurrent?: (request: Request) => boolean;
+    /** Whether another Station is asking. It is shown less. */
+    isStation?: (c: Context) => boolean;
   } = {},
 ) {
   const app = new Hono();
@@ -242,9 +251,12 @@ export function createConnectionRoutes(
 
   app.get('/', (c) =>
     readEngineInventory(c, async (signal) => ({
-      data: (await connectionService.listConnections({ signal })).map(
-        redactConnectionSecrets,
-      ),
+      data: (
+        await connectionService.listConnections({
+          signal,
+          checkTimeoutMs: CONNECTION_INVENTORY_CHECK_TIMEOUT_MS,
+        })
+      ).map(redactConnectionSecrets),
     })),
   );
 
@@ -257,10 +269,17 @@ export function createConnectionRoutes(
   app.get('/models', async (c) => {
     try {
       const { connections, failures } =
-        await connectionService.listModelConnectionInventory();
+        await connectionService.listModelConnectionInventory(
+          undefined,
+          AbortSignal.timeout(CONNECTION_INVENTORY_CHECK_TIMEOUT_MS),
+        );
       return c.json({
         success: true,
-        data: connections.map(redactConnectionSecrets),
+        data: connections.map((connection) =>
+          options.isStation?.(c)
+            ? providerForStation(connection)
+            : redactConnectionSecrets(connection),
+        ),
         failures,
       });
     } catch (error: unknown) {
@@ -271,7 +290,10 @@ export function createConnectionRoutes(
   app.get('/agents', (c) =>
     readEngineInventory(c, async (signal) => {
       const { connections, failures } =
-        await connectionService.listRuntimeConnectionInventory({ signal });
+        await connectionService.listRuntimeConnectionInventory({
+          signal,
+          checkTimeoutMs: CONNECTION_INVENTORY_CHECK_TIMEOUT_MS,
+        });
       return { data: connections.map(redactConnectionSecrets), failures };
     }),
   );
@@ -279,7 +301,10 @@ export function createConnectionRoutes(
   app.get('/agents/catalog', (c) =>
     readEngineInventory(c, async (signal) => ({
       data: (
-        await connectionService.listRuntimeConnectionCatalog({ signal })
+        await connectionService.listRuntimeConnectionCatalog({
+          signal,
+          checkTimeoutMs: CONNECTION_INVENTORY_CHECK_TIMEOUT_MS,
+        })
       ).map(redactConnectionSecrets),
     })),
   );
@@ -347,7 +372,11 @@ export function createConnectionRoutes(
           503,
         );
       }
-      if (read.status === 'absent') {
+      // Another Station asks only for an engine it wants to run work on.
+      if (
+        read.status === 'absent' ||
+        (read.connection.kind === 'model' && options.isStation?.(c))
+      ) {
         return c.json({ success: false, error: 'Connection not found' }, 404);
       }
       return c.json({
@@ -558,9 +587,10 @@ export function createConnectionRoutes(
    * settings with the create or update route, after a `passed` answer.
    *
    * The check uses only the key in the body. A saved provider's stored key is
-   * never read here (a saved provider is re-checked with its Test route, which
-   * reads its stored address too), and a marker that says a key exists is
-   * dropped, so this route cannot send a saved key anywhere.
+   * never used here (a saved provider is re-checked with its Test route), and a
+   * marker that says a key exists is dropped, so this route cannot send a saved
+   * key anywhere. Of what is saved under the body's id, only the hidden part of
+   * the address is put back, and only when the shown address is unchanged.
    *
    * The address is held to the check's destination policy: link-local and
    * cloud metadata addresses are refused, and a redirect is never followed.
@@ -596,10 +626,10 @@ export function createConnectionRoutes(
             400,
           );
         }
-        const candidate = restoreConnectionSecrets({
-          ...body,
-          id: 'unsaved-check',
-        });
+        const candidate = providerToCheck(
+          body,
+          connectionService.savedProvider(body.id),
+        );
         const data = await connectionService.checkBeforeSave(
           {
             id: candidate.id,

@@ -7,6 +7,7 @@ import {
   ConnectionsProvider,
 } from '@kontourai/station-connect';
 import {
+  createWorkspaceCodingTerminalPaneInstance,
   WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
   WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
 } from '@kontourai/station-contracts/workspace-coding-panels';
@@ -15,6 +16,7 @@ import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/worksp
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -1611,6 +1613,53 @@ describe('CommandPalette', () => {
     expect(navigateMock).toHaveBeenCalledWith(
       '/projects/alpha/layouts/coding/panes/pane%3Abuiltin%3Acoding%3Afile-browser/workspace-files',
     );
+  });
+
+  test('Terminal opens beside a Project without a layout, unless the dock shows another Project', async () => {
+    const instance = createWorkspaceCodingTerminalPaneInstance('project-uuid');
+    if (!instance) throw new Error('Expected a Terminal occurrence');
+    paneCatalogMock = {
+      projectId: 'project-uuid',
+      descriptors: [WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR],
+      instances: [instance],
+      availability: [
+        {
+          descriptorId: instance.descriptorId,
+          instanceId: instance.instanceId,
+          input: {
+            rollout: 'available',
+            distribution: 'enabled',
+            context: { project: 'present', workspace: 'present' },
+          },
+          availability: {
+            state: 'available',
+            reason: { code: 'ready', source: 'resolver' },
+          },
+        },
+      ],
+    };
+    deviceSettingsStore.set('chatDockProjectSlug', 'another-project');
+    try {
+      await renderCommandPalette();
+      await open();
+      await typeQuery('Terminal');
+      expect(
+        screen.getByRole('option', { name: /^Terminal/ }).textContent,
+      ).toContain('Layout needed');
+      cleanup();
+
+      deviceSettingsStore.set('chatDockProjectSlug', null);
+      await renderCommandPalette();
+      await open();
+      await typeQuery('Terminal');
+      const option = screen.getByRole('option', { name: /^Terminal/ });
+      expect(option.getAttribute('aria-disabled')).not.toBe('true');
+      fireEvent.click(option);
+      expect(openInRegionMock).toHaveBeenCalledWith('coding:terminal', 'right');
+      expect(navigateMock).not.toHaveBeenCalled();
+    } finally {
+      deviceSettingsStore.set('chatDockProjectSlug', null);
+    }
   });
 
   test('opens the Coding renderer through its exact selected Project layout', async () => {

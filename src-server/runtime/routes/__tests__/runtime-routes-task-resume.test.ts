@@ -10,7 +10,7 @@
  * paired devices from a real `DevicePairingService`) and the assignment
  * claim provider, which grants every claim.
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
@@ -346,6 +346,7 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
     const graphBytes = () =>
       readFileSync(join(homeDir, 'task-graph.json'), 'utf8');
     return {
+      homeDir,
       taskGraph,
       featurePreviews,
       taskFollowUps,
@@ -360,6 +361,37 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
       graphBytes,
     };
   }
+
+  test('a personal Station checks the current Factory policy on dispatch and resume', async () => {
+    const e = await setup();
+    const directory = join(e.homeDir, 'open-factory');
+    mkdirSync(directory, { recursive: true });
+    const requireReview = (projectId: string) =>
+      writeFileSync(
+        join(directory, 'runs.json'),
+        JSON.stringify({
+          version: 1,
+          grants: [],
+          runs: [],
+          policies: [{ projectId, slug: projectId, runId: 'missing', at: AT }],
+        }),
+      );
+    // With a store present, an unbound graph refuses even unrelated Tasks.
+    requireReview('another-project');
+    const done = await e.doneTask();
+    const resume = () =>
+      e.asOperator('POST', `/api/tasks/${done.id}/resume`, e.body(done));
+    const bytes = e.graphBytes();
+    requireReview(PROJECT);
+    expect(await resume()).toMatchObject({
+      status: 403,
+      json: { code: 'task_resume_not_permitted' },
+    });
+    expect(e.graphBytes()).toBe(bytes);
+    requireReview('another-project');
+    expect((await resume()).status).toBe(200);
+    expect(e.taskGraph.readTask(done.id)?.status).toBe('ready');
+  });
 
   test('the operator in person resumes, the retry replays, and a dispatch starts a new lead', async () => {
     const e = await setup();

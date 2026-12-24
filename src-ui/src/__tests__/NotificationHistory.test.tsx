@@ -23,7 +23,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { NotificationHistory } from '../components/notifications/NotificationHistory';
+import NotificationHistory from '../components/notifications/NotificationHistory';
 import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { PreviewProvider } from '../contexts/PreviewContext';

@@ -3,6 +3,7 @@ import {
   copyFileSync,
   existsSync,
   constants as fsConstants,
+  lstatSync,
   realpathSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -2066,6 +2067,44 @@ export class TaskGraphService {
     workspaceRoots?: readonly string[];
   };
   private readonly storePath: string;
+  private readonly factoryStorePath: string;
+  private factoryAdmission?: (
+    task: TaskRecord,
+  ) => Promise<(current: TaskRecord) => boolean>;
+
+  bindFactoryAdmission(
+    prepare: NonNullable<TaskGraphService['factoryAdmission']>,
+  ) {
+    this.factoryAdmission = prepare;
+  }
+
+  // Never await Git, model discovery or a Project lookup under the graph's
+  // mutation lock. The returned witness rechecks the durable decision there.
+  private async prepareFactoryAdmission(id: string) {
+    const absent = () => {
+      try {
+        return !lstatSync(this.factoryStorePath, { throwIfNoEntry: false });
+      } catch {
+        // Inaccessible policy storage is not proof the Project opted out.
+        return false;
+      }
+    };
+    if (absent()) return absent;
+    const task = this.readTaskView(id);
+    if (!task || !this.factoryAdmission) return () => false;
+    try {
+      const permits = await this.factoryAdmission(task);
+      return (current: TaskRecord) => {
+        try {
+          return permits(current);
+        } catch {
+          return false;
+        }
+      };
+    } catch {
+      return () => false;
+    }
+  }
   private readonly store: JsonFileStore<TaskGraphStoreData>;
   private readonly acquireMutationLock: FileMutationLock;
   private readonly projectService?: Pick<ProjectService, 'getProject'>;
@@ -2126,6 +2165,7 @@ export class TaskGraphService {
     this.workflowSidecarReader = deps.workflowSidecarReader;
     this.logger = deps.logger;
     this.storePath = join(projectHomeDir, 'task-graph.json');
+    this.factoryStorePath = join(projectHomeDir, 'open-factory', 'runs.json');
     this.store = createTaskGraphStore(this.storePath);
     this.acquireMutationLock =
       deps.acquireMutationLock ?? acquireFileMutationLockAsync;
@@ -3574,6 +3614,7 @@ export class TaskGraphService {
   async resumeTask(input: TaskResumeInput): Promise<TaskResumeResult> {
     const { taskId, request } = input;
     const now = input.now ?? Date.now;
+    const permits = await this.prepareFactoryAdmission(taskId);
     const result = await this.withTaskWorktreeCustody(taskId, () =>
       this.mutateStore<TaskResumeResult>((data) => {
         const task = data.tasks.find((item) => item.id === taskId);
@@ -3676,6 +3717,8 @@ export class TaskGraphService {
         }
         if (busy) throw new TaskResumeRefusedError('task_resume_turn_running');
 
+        if (!permits(task))
+          throw new TaskResumeRefusedError('task_resume_not_permitted');
         const resumedAt = new Date(nowMs).toISOString();
         let previousLeadOwner: string | undefined;
         if (task.sessionId) {
@@ -4910,6 +4953,13 @@ export class TaskGraphService {
         const task = this.readTaskView(taskId);
         // A missing Task is answered by the reservation (`not-found`).
         if (!task) return { kind: 'ready' as const };
+        const permits = await this.prepareFactoryAdmission(taskId);
+        if (!permits(task))
+          return {
+            kind: 'refused' as const,
+            reason:
+              'Open Factory requires a current Task approval. Review the Task in Project settings → Factory runs.',
+          };
         const agentId = normalizeText(input.agentId) || task.agentId;
         const explicitProvider = requestedDispatchProvider(input);
         if (
@@ -5150,9 +5200,10 @@ export class TaskGraphService {
               );
             }
           }
-          await this.assertDispatchReservationProviderStarting(
-            reservation as TaskDispatchReservation,
-          );
+          const assertFactoryCurrent =
+            await this.assertDispatchReservationProviderStarting(
+              reservation as TaskDispatchReservation,
+            );
           const session = (await refuseDefiniteStartRejection(
             orchestrationService.dispatch(
               {
@@ -5214,9 +5265,10 @@ export class TaskGraphService {
                   taskId: reservation.task.id,
                 },
                 ...(brief ? { taskBrief: brief } : {}),
-                ...(input.monitor?.beforeProviderStart
-                  ? { beforeProviderStart: input.monitor.beforeProviderStart }
-                  : {}),
+                beforeProviderStart: (sessionId: string) => {
+                  assertFactoryCurrent();
+                  input.monitor?.beforeProviderStart?.(sessionId);
+                },
                 // The dispatched Session is the root of its own conversation.
                 conversationIdentity: {
                   conversationId: reservation.sessionId,
@@ -5316,6 +5368,7 @@ export class TaskGraphService {
     input: DispatchIntent,
     agentStart?: TaskDispatchAgentStart,
   ): Promise<TaskDispatchReservation> {
+    const permits = await this.prepareFactoryAdmission(taskId);
     return await this.mutateStore((data) => {
       const task = data.tasks.find((item) => item.id === taskId);
       if (!task) {
@@ -5334,6 +5387,11 @@ export class TaskGraphService {
             : 'Task dispatch start is indeterminate; explicit reconciliation is required',
         );
       }
+      if (!permits(task))
+        throw new TaskDispatchAdmissionError(
+          'terminal',
+          'Open Factory requires a current Task approval. Review the Task in Project settings → Factory runs.',
+        );
       const allowed = input.recurringAutomationTask
         ? task.status === 'done' &&
           task.createdBy === 'automation-rule' &&
@@ -5556,6 +5614,7 @@ export class TaskGraphService {
   private async markDispatchReservationProviderStarting(
     reservation: TaskDispatchReservation,
   ): Promise<void> {
+    const permits = await this.prepareFactoryAdmission(reservation.task.id);
     await this.mutateStore((data) => {
       const current = data.tasks.find(
         (item) => item.id === reservation.task.id,
@@ -5563,6 +5622,10 @@ export class TaskGraphService {
       if (!current?.dispatchReservation) {
         throw new Error('Task dispatch reservation was superseded');
       }
+      if (!permits(current))
+        throw new TaskDispatchStartRefusedError(
+          'Open Factory approval changed before dispatch.',
+        );
       const currentReservation = current.dispatchReservation;
       if (
         currentReservation.phase !== 'pre_provider' ||
@@ -5594,7 +5657,8 @@ export class TaskGraphService {
 
   private async assertDispatchReservationProviderStarting(
     reservation: TaskDispatchReservation,
-  ): Promise<void> {
+  ): Promise<() => void> {
+    const permits = await this.prepareFactoryAdmission(reservation.task.id);
     const release = await this.acquireMutationLock(
       `${this.storePath}.mutation`,
     );
@@ -5605,6 +5669,10 @@ export class TaskGraphService {
       if (!current?.dispatchReservation) {
         throw new Error('Task dispatch reservation was superseded');
       }
+      if (!permits(current))
+        throw new TaskDispatchStartRefusedError(
+          'Open Factory approval changed before dispatch.',
+        );
       const currentReservation = current.dispatchReservation;
       if (
         currentReservation.phase !== 'provider_starting' ||
@@ -5614,6 +5682,17 @@ export class TaskGraphService {
       ) {
         throw new Error('Task dispatch reservation was superseded');
       }
+      return () => {
+        const latest = this.readTaskView(current.id);
+        if (
+          !latest ||
+          latest.createdAt !== current.createdAt ||
+          !permits(latest)
+        )
+          throw new TaskDispatchStartRefusedError(
+            'Open Factory approval withdrawn.',
+          );
+      };
     } finally {
       await release();
     }

@@ -323,6 +323,7 @@ function Harness({
     canModelSelect: false,
     modelSelectionReason: undefined,
     modelsStale: false,
+    modelNotice: undefined,
     modelQuery: null,
     commandQuery: null,
     slashCommands: [],
@@ -679,7 +680,9 @@ test('a suggested follow-up waits for a writable empty composer, inserts for edi
                     ? 'Ready.'
                     : turnId === 'second'
                       ? 'Would you like me to run the tests?'
-                      : 'Fixed.\n\nNext step: Run the tests.',
+                      : turnId === 'assistant-voice'
+                        ? 'Fixed.\n\nNext step: I can add a test for slow searches.'
+                        : 'Fixed.\n\nNext step: Run the tests.',
                 sessionId: 'tab-host',
                 turnId,
                 answerEligible: true,
@@ -719,16 +722,25 @@ test('a suggested follow-up waits for a writable empty composer, inserts for edi
   await user.keyboard('{Escape}');
   expect(suggestion()).toBeNull();
   expect(sent).toEqual([]);
-  view.rerender(tree('native', true));
-  const key = [
+  const key = (turnId: string) => [
     'prompt-suggestion',
     connection.targetApiBase,
     connection.requestScope.authorityKey,
     'tab-host',
-    'native',
+    turnId,
   ];
+  // Sending the assistant's own words would put them in the person's mouth.
+  view.rerender(tree('assistant-voice'));
+  expect(suggestion()).toBeNull();
   act(() => {
-    client.setQueryData(key, 'Review the patch.');
+    client.setQueryData(key('assistant-voice'), 'Add that test.');
+  });
+  await screen.findByRole('button', {
+    name: 'Insert suggestion: Add that test.',
+  });
+  view.rerender(tree('native', true));
+  act(() => {
+    client.setQueryData(key('native'), 'Review the patch.');
   });
   expect(suggestion()).toBeNull();
   view.rerender(tree('native'));
@@ -1287,13 +1299,14 @@ describe('a conversation this person settled', () => {
       defaultOptions: { queries: { retry: false } },
     });
     clients.push(client);
-    return render(
+    const tree = (tab?: string) => (
       <QueryClientProvider client={client}>
         <PreviewProvider>
           <ConversationCompanionContext.Provider value={companion}>
             <Harness
               route={route}
               sessionFacts={{
+                ...(tab ? { id: tab } : {}),
                 conversationId: 'conversation-1',
                 messages: [
                   { id: 'ask', role: 'user', content: 'Ship it', timestamp: 0 },
@@ -1308,8 +1321,11 @@ describe('a conversation this person settled', () => {
             />
           </ConversationCompanionContext.Provider>
         </PreviewProvider>
-      </QueryClientProvider>,
+      </QueryClientProvider>
     );
+    const view = render(tree());
+    // The same body, showing another of this device's chats.
+    return { ...view, openTab: (tab: string) => view.rerender(tree(tab)) };
   }
 
   test('the dock shares only the host transcript and draft with its dashboard, even for matching conversation IDs', async () => {
@@ -1417,6 +1433,37 @@ describe('a conversation this person settled', () => {
     await speakOver('');
     await waitFor(() => expect(posted()).toBe(true));
     expect(voice.spoken).not.toHaveBeenCalled();
+  });
+
+  test('a recording ends with its chat and never lands in the next one', async () => {
+    voice.on = true;
+    onTestFinished(() => {
+      voice.on = false;
+      voice.input.cancelListening();
+    });
+    const view = renderSettled('host', false);
+    const field = await screen.findByRole<HTMLTextAreaElement>('textbox');
+    const dictate = async (words: string) => {
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Dictate message' }),
+      );
+      expect(voice.input.state).toBe('listening');
+      return () =>
+        act(() => {
+          voice.input.transcript = words;
+          voice.input.stopListening();
+        });
+    };
+    (await dictate('Kept words'))();
+    await waitFor(() => expect(field.value).toBe('Kept words'));
+
+    const finishLate = await dictate('Meant for the other chat');
+    view.openTab('tab-other');
+    expect(voice.input.state).toBe('idle');
+    finishLate();
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe(
+      'Kept words',
+    );
   });
 
   test('ends the transcript with when it was settled and a Reopen', async () => {

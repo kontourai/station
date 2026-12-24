@@ -569,6 +569,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/native-relay-link` | Closed v1 public route intent or unchanged native v2 invitation envelope, untrusted origin hints, fixed native channels and secret-free host delivery metadata/opaque handles; no trust, person, Device, Project or compute authority |
 | `@kontourai/station-contracts/deployment-authentication` | Public operator-installed authentication provider configuration, factory, descriptor, operations and verified account-session results; see [deployment authentication](../guides/deployment-authentication.md) |
 | `@kontourai/station-contracts/catalog` | Registry items, install results, skills, guidance assets. `RegistryItem.mcpServer` (`RegistryMcpServerListing`) describes an MCP subregistry entry: name, version, schema, usable remote, `authMode`, derived `qualification` (`qualified`, `setup-required`, `blocked`, `unqualified`), launch stage, `contentTrust`, `trustReadOnlyHints` and the `unavailable` reasons that refuse Add; `RegistryMcpSourceStatus` is one source's freshness and refusals ([design](../design/mcp-subregistry-curation.md)). `RegistryItem.showcase` carries optional [publisher artwork and walkthrough steps](../guides/plugins.md#kontour-ai) for Discover. `RegistryItem.app` (`RegistryAppFacts`) says what a plugin catalog entry is: `none`, or an app's screens, panes, where it opens, what it works with, what it brings and needs, and whether a view is a sandboxed MCP tool UI. `deriveRegistryAppFacts` derives it from a parsed manifest and its layout documents, and `parseRegistryAppFacts` reads a stored value; both refuse a list over its bound rather than truncating it. An installed plugin's `GET /api/plugins` row carries the same value as `app` (#5462). `promptActions` counts a package action's prompt and a pane action's text; a plugin layout's tab action runs only as the package action it names, so it adds none |
+| `@kontourai/station-contracts/chat-station-tools` | What Station tools one chat Session has (#6067): the resolver's start receipt (`ChatStationToolsReceipt`, `parseChatStationToolsReceipt`), the Session summary fact (`ChatStationTools`, folded with the start's tool-server receipt by `chatStationTools`), the reasons (`ChatStationToolsReason`) and their one-line wording shared with the Agent's Station tools row (`stationToolsReasonMessage`), and the route sentence (`chatStationToolsDelivery`). Tool names, route and reason only |
 | `@kontourai/station-contracts/child-work` | Provider-neutral child work (engine subagents and Station delegates): items, deltas, the session read model, and the one pure reducer over them. An item's optional `workKind` says what it is (`agent`, `command` for a background shell command, `monitor` for one a Monitor launched); `childWorkKindOf` reads it, treating older Claude history whose `kindLabel` is the raw `local_bash` task type as a command and anything else as an agent, and only an agent has a model, instructions or transcript. An item's optional `model` is the child's own model with its `source` (never the parent's), and `transcript` names the engine records its read-only transcript is served from: a Claude subagent by session and agent id (`claude-subagent`), a Codex child by its thread id under the session's `CODEX_HOME` (`codex-thread`, its rollout file), never by a path. An `unresolved` child may carry `endedBy: 'engine-exit'`: the engine process it ran in died under it (a crash, a signal, memory exhaustion). A stop someone requested is not one: its children read "No result". Unlike a bare `unresolved` that is an observed end, so no later settle corrects it, and `childWorkDisplayStatus` reads it as `interrupted`. It is a field rather than a status so a client built before it, which drops unknown members, keeps showing "No result" instead of an unknown status; the wire statuses stay the six released clients know. Its optional bounded `latestTool` is the latest reported child tool name, independent of `progress`; it carries no tool arguments or inferred execution state. Missing reports retain the last observed name through reducer updates and settlement, and a new resumed child has a separate identity. `usageProvisional` marks a terminal child whose usage still holds figures from while it ran; settles that report usage replace its running fields, and a field a settle reported stays sticky, even while `usageRunningFields` names other fields still running. `childWorkSettleFromItem` restates a stored settled item as a settle that keeps both, for seeding a registry from history or a session view |
 | `@kontourai/station-contracts/thread-usage-tree` | A conversation's usage tree: own figures, each child's usage relation to its parent (`added`, `included-in-parent`, `not-reported`) for tokens and cost, and a roll-up total that names what it leaves out. For an authorized paired delegate, `ThreadUsageNode.stationName` carries the optional display name recorded at dispatch. Its usage remains on the paired Station. |
 | `@kontourai/station-contracts/cloud-move` | Cloud preparation target/inventory, enrolled target observations, unavailable-transfer projection, and workspace package capture/inspection/verification receipts |
@@ -607,11 +608,11 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/display-text` | The one display form of untrusted text (#3417): `displayText` removes bidi controls, every other format character except ZWJ and ZWNJ, invisible fillers and joiners at a word's edge, turns controls into spaces so words never merge, keeps ZWJ and ZWNJ between the characters they join, and collapses whitespace onto one line; the line split, joined and bounded forms approval surfaces share; and code-point truncation. Pure. `sanitizeUntrustedDisplayText` in `./orchestration` bounds `displayText`, and `@kontourai/station-shared/display-text` re-exports this module unchanged. |
 | `@kontourai/station-contracts/orchestration` | Connected-agent/orchestration request and response shapes. A session event window may carry `latestTool: { turnId, name }` independently of its transcript caps, bounded to a 256-byte UTF-8 name and 4096-byte turn ID at the snapshot watermark. `null` means no usable current-turn tool; only an absent field permits older-server event fallback. A new turn clears the fact; steering the same turn preserves it. No arguments or inferred tool-running state are included. `turnStartDetached: true` marks a capped newest page whose oldest event is its oldest turn's `turn.started`, re-added across events the page left out; its `nextCursor` reads that gap first. Absent means the page is contiguous, or the host predates the field. Conversation windows may include `memoryContinuation: { eligible, turnId? }`, the server's current person-continuation decision; an absent field does not authorize a stored-event Continue action. Submission still checks the sender's permission and current state. `CONVERSATION_HANDOFF_REFUSAL_CODES` names the codes of a handoff refused against the conversation's state (idempotency conflict, a handoff awaiting its target, a changed staged Session, a pending context change). `CONVERSATION_FORK_REFUSAL_CODES` names the closed codes a refused conversation fork answers with (invalid request, source not found, target unavailable, caller unresolved, history unavailable, history too large, turn incomplete, source Agent mismatch, idempotency conflict); each is mapped in `PROVIDER_FAILURE_KINDS`. |
 | `@kontourai/station-contracts/required-slots` | Required Home and shared Inbox/Chat default identities, non-empty assignment parser, default mutation refusal and pure override/default/safe-mode resolution; declarations grant no execution or role authority. See [required slots](../guides/plugins.md#required-home-and-inboxchat-slots) |
-| `@kontourai/station-contracts/plugin` | Plugin manifests, previews, overrides, conflicts, install outcomes and current permission status. `readPluginLifecycleResponse(status, body)` reads an install, registry install, update, removal or recovery response as `applied`, `saved` or `refused`. `pluginLifecycleUnapplied(body)` names the designed `202` (`success: false` with `configurationActivation.status: 'pending'`, or `lifecycle.status: 'pending'`) as `activation` or `projection`: saved, not applied. An `activation` carries the receipt's `recovery`: `required` (a plugin activation that nothing resumes; the plugin is not active until a person recovers it), `none` (the runtime finishes on its own, as for a removal or a legacy git update) or `unknown` (a server before the field; defer to the plugin's `installationReadiness`), plus `deadlineMs` when the pass was stopped at its deadline. Readers branch on `recovery`, never the reason text. `PluginInstallationReadiness` is `ready`, `pending` (not active) or `unavailable`; an installed-plugin row carries `activationInFlight: true` while this server still holds the plugin's activation, so no recovery is offered |
+| `@kontourai/station-contracts/plugin` | Plugin manifests, previews, overrides, conflicts, install outcomes and current permission status. `readPluginLifecycleResponse(status, body)` reads an install, registry install, update, removal or recovery response as `applied`, `saved` or `refused`. `pluginLifecycleUnapplied(body)` names the designed `202` (`success: false` with `configurationActivation.status: 'pending'`, or `lifecycle.status: 'pending'`) as `activation` or `projection`: saved, not applied. An `activation` carries the receipt's `recovery`: `required` (a plugin activation that nothing resumes; the plugin is not active until a person recovers it), `none` (the runtime finishes on its own, as for a removal or a legacy git update) or `unknown` (a server before the field; defer to the plugin's `installationReadiness`), plus `deadlineMs` when the pass was stopped at its deadline. Readers branch on `recovery`, never the reason text. `PluginInstallationReadiness` is `ready`, `pending` (not active) or `unavailable`; an installed-plugin row carries `activationInFlight: true` while this server still holds the plugin's activation, so no recovery is offered. `PluginInstallAttribution` (`scope`, `installedBy`, `installedAt`) says who installed a plugin and for which scope; `STATION_PLUGIN_INSTALL_SCOPE` is the only scope produced until user and project plugins exist |
 | `@kontourai/station-contracts/plugin-foreground-work` | Bounded foreground-work declarations, start intents, effect depth, run states, and safe public outcomes. Published ahead of a server implementation: Station does not admit or list plugin foreground runs yet |
 | `@kontourai/station-contracts/project` | Project config and metadata; `findProjectSlugConflict` and `describeProjectSlugConflict`, the taken-name refusal both halves share (the sentence names the project, never its slug, and the free slug rides in the 409's `data`); and `projectIconProblem`: the one rule for a stored project icon (a short glyph, or a PNG/JPEG/WebP/ICO data URL of at most 128 KiB whose bytes match its type) that the create and update routes, the icon pickers and the renderer share |
 | `@kontourai/station-contracts/project-checkout-freshness` | How far a Project's checkout is behind its upstream, from local git refs: the `GET /api/projects/:slug/checkout-freshness` view (`stale`, `not-stale` or `unknown` with a reason), the default thresholds, `resolveProjectCheckoutStaleThresholds` and `projectCheckoutStaleReasons` |
-| `@kontourai/station-contracts/open-factory-run` | The `/api/open-factory-runs` rehearsal shapes: preview, grant, launch, response, resume and cancel requests with their boundary parsers, the preview, grant, run and summary views, stage output records (`runsModel: false`, `promptFollowed: false`), typed refusal codes, the `open-factory-runs` preview ID and the read-only stage host id `station.read-only-review` |
+| `@kontourai/station-contracts/open-factory-run` | The `/api/open-factory-runs` preview, grant, launch, response, resume, cancel and Project policy requests and parsers, local Agent and model selection, run and stage receipts, typed refusals and host identifiers for rehearsal and local Ollama execution |
 | `@kontourai/station-contracts/project-open-factory` | What a Project's Open Factory declaration asks for: the `GET /api/projects/:slug/open-factory` view (`absent` with a reason, or `inspected` with status, source commit, digest, diagnostics and a bounded inventory), the `open-factory-inspection` preview ID and the text, stage and diagnostic bounds |
 | `@kontourai/station-contracts/project-lifecycle` | Pause, Archive and Delete for a Project: the `ProjectConfig.lifecycle` state, the `POST /api/projects/:slug/lifecycle` request and result (turns interrupted, still running after `PROJECT_LIFECYCLE_STOP_WAIT_MS`), `projectLifecycleHoldsWork`, the held-turn refusal, and the `GET /api/projects/:slug/deletion-preview` counts |
 | `@kontourai/station-contracts/project-session-context` | What a new Session in a Project starts from (#5062, #5065): the brief and memory note shapes and limits, their parsers, `composeProjectSessionContext` (the one composer of the brief and memory index, labelled as background) and the per-turn `ProjectSessionContextComposed` receipt. |
@@ -640,6 +641,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/work-claims` | A Session's work claim as Station's routes answer it (#3413): information, not a lock. The view shape, its parser and the subject labels the Session-row chip uses |
 | `@kontourai/station-contracts/milestone-feed` | The milestone feed (#5868): the `Milestone` row (`kind`, `sessionId`, `at`; no conversation, turn id, request id or text), its four kinds, the page shape (`milestones`, `cursor`, `more`), the page and follower limits, the id rule (`milestoneId`) and the parsers that drop any field the contract does not name |
 | `@kontourai/station-contracts/tool` | Tool definitions, permissions, connection configs, remote OAuth client selection (`oauthClient`) and an optional personal JSON resource (`appResourceUri`) for [connected app data](sdk.md#connected-app-data). `ToolDef.contentTrust`, `untrustedContentPermissions` (`ask`/`allow`/`deny`, absent means ask; a person's entry wins over a server's read-only hint), `trustReadOnlyHints` and config-writer-owned `untrustedContentChanges` carry the untrusted-content permission ([design](../design/mcp-subregistry-curation.md#untrusted-content-and-outbound-tools)). `ToolMetadata.trustReview` (`IntegrationTrustReview`) lists legacy settings waiting for a person, and `engineCoverage` (`IntegrationEngineCoverage`) says per external engine whether Station gates its calls. `NativeWebReadCoverage` says per engine whether its own web reads mark the conversation |
+| `@kontourai/station-contracts/agent-stewardship` | Agent maintainers, offers, suspension and saved teams: the record, the caller's view, commands and the sentence a refused turn shows; [SDK client](sdk.md#project-tool-library) |
 | `@kontourai/station-contracts/tool-library` | Safe source metadata, Project policy, requests, access summaries and Project agent drafts; [SDK client](sdk.md#project-tool-library) |
 | `@kontourai/station-contracts/conversation-pull-request-links` | Linked pull request observations, identity and title matching shared by Chats and Station search, and status descriptions for each observed link |
 | `@kontourai/station-contracts/unified-search` | Owner-qualified typed search results, provider pages, source states, open intents, and fresh owner-resolved open targets |
@@ -1027,6 +1029,11 @@ labels, including a recorded agent starter's name. They are presentation facts,
 not authority. Unavailable summaries may carry a separately validated `artifact`
 reference so consumers can place the refusal on the right item.
 
+`TaskReviewView.lead` (`TaskReviewLead`) and a Sent thread's `leadTurn`
+(`TaskReviewLeadTurn`) are optional facts about the lead Agent. An older Station
+omits them, as does a Task with no live lead or a reader who may not open the
+lead's chat. A consumer must not read their absence as "can't reply".
+
 The review list's `TaskReviewView.threads` now contains
 `TaskReviewThreadSummary`: available entries omit `events` and include
 `eventCount`, `openingEvent`, optional `lastDeliveryEvent` and `lastEvent`.
@@ -1175,6 +1182,12 @@ The field describes only the current turn and clears on a matching terminal
 or a new turn. The historical event remains. `RunStatus` includes the
 nonterminal `outcome_unknown` for this case. No retry is implied.
 
+For a blocked Session with this receipt, `sessionAttentionDisposition`
+returns `awaiting` via `blocked` even when the engine connection has closed.
+The Session needs inspection whether or not the caller can answer. The
+receipt grants no permission to respond or resend. Ordinary closed Sessions
+still outrank stale review flags.
+
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.
@@ -1287,6 +1300,16 @@ last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
 `SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
 unknown to the reader.
+
+`SchedulerJob.projectHold` is a read-only reason a built-in Project schedule
+cannot run. It is independent of the stored `enabled` choice and is absent
+when there is no hold or the server does not report one.
+
+`ExternalMonitorState.needsResolution` (from
+`@kontourai/station-contracts/external-monitor`) is a read-only flag, set while
+the Task named by `triggerId` has an unconfirmed outcome. Resolve that trigger
+before restarting. It is separate from `usageKnown`, and absent when nothing
+waits or the server does not report it.
 
 `@kontourai/station-contracts/coordinator` owns a person's coordinator Session
 (#3628): `CoordinatorDesignation`, the route bodies
@@ -1480,7 +1503,9 @@ non-retryable.
 | `adoption_continuation_in_progress` | `busy` | `true` |
 | `approval-escalation-requires-restart` | `warning` | `false` |
 | `approval-full-access-not-granted` | `permission_denied` | `false` |
+| `attachment_disk_low` | `conflict` | `false` |
 | `attachment_input_unsupported` | `input_unsupported` | `false` |
+| `attachment_limit_reached` | `conflict` | `false` |
 | `authentication_rate_limited` | `rate_limited` | `true` |
 | `client_protocol_invalid` | `input_unsupported` | `false` |
 | `client_protocol_unsupported` | `input_unsupported` | `false` |
@@ -2248,9 +2273,10 @@ On a serve session:
 - **Mid-turn steering** (#1952). `steerTurn` sends `turn/steer` with the
   running turn as `expectedTurnId` and publishes a steer `turn.started`. Muse's
   `commandRejected` reads as no active turn. The matrix declares native
-  steering, so the composer's Send mode defaults to Steer. A session on the
-  exec fallback answers `canSteerTurn` false, so its Session summary reports
-  `steerPlacement` `none` (the composer defaults to Queue), and orchestration
+  steering. The composer starts in Queue unless the person selects Steer for
+  this Session or saves it as their default. A session on the exec fallback
+  answers `canSteerTurn` false, so its Session summary reports
+  `steerPlacement` `none` (the composer uses Queue), and orchestration
   refuses its steer as `unsupported-engine` before the adapter is called. A
   steer Muse accepts after it already ended the turn, or whose reply does not
   name the steered turn, publishes no steer `turn.started` and is
@@ -2619,6 +2645,15 @@ carries no tracker read authority.
 and a monotonic `relationshipRevision`; children are found by reverse lookup.
 These relationships do not roll up status or start execution.
 
+`TaskWorkChatPresentation.hasDispatchedRoomRequest` is an optional,
+reader-specific fact on the Task list. For an `in_progress` Task without a
+lead Session, `TaskGraph.task` can also carry this flag. Conversation IDs
+stay on the list. The `roomRequest` rung of `deriveTaskLane` uses this fact to show
+**In progress** with **Open Task**. The board groups the Task by stored
+status. The request alone leaves activity idle and does not put the Task
+in **Needs you**. An unanswered Task question still takes precedence.
+A linked chat alone leaves the **Not started** activity fallback.
+
 `isTaskSessionIdShape` says whether a Session id has the shape of a Task's
 dispatched Session (`task-<taskId>-<n>`). A client uses it to skip a read
 that only a Task's chat can answer. It grants nothing; the server decides
@@ -2712,10 +2747,22 @@ module's `automationRunPromptName` reads Station's Automation run preamble
 (`[Station] This is a run of the automation "<name>"`, or the older
 `[Station] The automation "<name>" …`) and returns the automation's name. A
 title derived from such a prompt, on the server or the client, is that name,
-and the client reads a legacy chat's stored preamble title the same way. See the
+and the client reads a legacy chat's stored preamble title the same way.
+`taskReviewPromptOpening` writes the first line of review comments sent to a
+Task's lead, and `stationPromptName` names a chat from either kind of Station
+line: the automation's name, or `<Task> · review comments`. See the
 [helper](../../packages/contracts/src/conversation-title.ts). A runtime
-`ConversationListItem` now carries `titleSource` (`prompt`, `provider` or
-`generated`); rows recorded before #4266 carry none.
+`ConversationListItem` now carries `titleSource` (`prompt`, `provider`,
+`generated`, or `user` for a name a person gave); rows recorded before #4266
+carry none. `OrchestrationSessionSummary.titleSource` is `user` when its
+`displayTitle` is such a name, and absent otherwise.
+
+`canRename` on both says whether the caller can rename that chat, by the rule
+[the rename route](api.md#update-conversation) applies. It is separate from
+`mutable`, which also covers deletion. An older Station omits it: do not offer
+Rename then. After a rename the
+server sends `orchestration:session-projection-updated`, so clients read their
+Session list again.
 
 A runtime `ConversationListItem` that an Automation's dedicated target runs in
 carries `automation: { name, label }`: the job's slug and display name. A
@@ -2927,6 +2974,19 @@ adds it optionally; its observation timestamp is independent of the cached CPU
 sample. The optional `storage` field reports total and available bytes on
 the Station home volume for the personal operator in Station Fleet. Absence
 means unknown. These readings are display-only and carry no execution authority.
+
+`HostResourceSnapshot.load` is a `MachineLoad`: a `fine`, `elevated` or
+`severe` level with the numbers behind it for `cpu`, `memory` and `storage`.
+Any resource can be absent. `worstMachineLoadLevel` gives the overall level.
+Use `parseMachineLoad` on a reading from another Station. It drops a resource
+it cannot read. `PeerMachineLoad` is the sending Station's answer about a
+paired one: `shared`, `not-shared`, `unsupported` or `unavailable`. Judge
+freshness by when you received a reading, because `sampledAt` is the other
+machine's clock.
+
+`StationMachineFacts` (also `system-status`) is the `GET /api/system/machine`
+answer: platform, architecture, total memory and logical CPU count. Read another
+host's answer through `parseStationMachineFacts`, which keeps only known values.
 
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory
@@ -3331,6 +3391,9 @@ edit or delete by anyone but the message's person author.
 `PROJECT_ROOM_FILES_UNAVAILABLE_CODE` (`project_room_files_unavailable`, an
 `unavailable` failure a later retry can clear) is the 503 refusal of a new
 attachment while the room's file store cannot read every file record.
+`PROJECT_ROOM_DISK_LOW_CODE` (`project_room_disk_low`, a `conflict` failure) is
+the 409 refusal of a new attachment while the computer Station runs on is almost
+full.
 `PROJECT_ROOM_LIMITS` bounds reactions
 (`reactionEmojiPerMessage` 20, `reactionsPerMessage` 100, `reactionEmojiBytes`
 32) and revisions (`revisionsPerMessage` 50). `projectRoomReactionEmojiProblem`
@@ -3661,8 +3724,9 @@ with unknown retained-only coverage. Independent source populations stay separat
 (`ProjectLibraryPage`, version `project-library/v1`): uploads (`kind: upload`,
 named by `relativePath`) and kept Task outputs (`kind: task-output`, named by
 `outputId`, with `task.state` `present` or `orphaned`). `projectLibraryUploadPath`
-is the one path rule: it refuses absolute paths, `..`, control characters and
-Windows-reserved names, and skips hidden segments and `node_modules`.
+is the one path rule: it refuses absolute paths, `..`, control characters,
+Windows-reserved names and names ending in ` (deleted)` (Linux's mark for an
+unlinked open file), and skips hidden segments and `node_modules`.
 `filterProjectLibraryItems`, `projectLibraryTasks` and `sortProjectLibraryItems`
 are the page's pure filters. The `projectLibrary` handshake flag says the host
 serves the routes; hosted deployments withdraw it.

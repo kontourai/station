@@ -23,8 +23,14 @@ approval or merge. **Checks** has its own tab. **Head review** has one when
 Pull request agent feedback is on. An older server may load all sections
 together.
 
-In Coding, open **Diff → Pull requests**. On GitHub, Station can show the
-last Open list while it asks for a fresh one. The list names the repository and
+If a comment, approval or merge is refused, choose **Refresh review** beside
+the reason. Refresh keeps your draft without repeating the action. Check the
+revision before trying again. If Station lost the acknowledgement, use
+**Refresh** and check the discussion or merge status before choosing
+**Review again** to avoid a duplicate.
+
+In a Project, open **Changes**, then choose **Pull requests**. On GitHub,
+Station can show the last Open list while it asks for a fresh one. The list names the repository and
 shows when the saved rows were read. Use **Load more** to read the next page.
 A background refresh keeps loaded pages for the same repository.
 

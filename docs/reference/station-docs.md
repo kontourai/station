@@ -111,8 +111,8 @@ limits. Preparing it does not execute work or replace an existing draft.
 
 Open the Project’s **Files** tab. Under **Folder and repositories**, check the
 project folder, manage repositories and connections, review learning, and
-inspect any enabled S3 prefixes. Use **Knowledge libraries** to register or
-attach a library and import documents. Use **Knowledge** for document
+inspect any enabled S3 prefixes. Use **Knowledge libraries** to create,
+register or attach a library and import documents. Use **Knowledge** for document
 categories and project rules.
 
 Repositories appear as provider and owner/repository links. Used for new chats names the selected repository; checkout details name the owning Station beside local paths. Source and Station access can show bounded operator-only GitHub CLI observations. CLI sign-in and scopes do not prove repository permissions. Source registration does not grant execution or expose connector credentials. Project Knowledge registrations bind to the durable Project ID; an older unbound registration needs explicit operator attachment. Experimental S3 sources remain disabled by default pending AWS acceptance. See the [Knowledge guide](../guides/knowledge.md) and [Project membership](../design/project-membership.md).
@@ -286,9 +286,11 @@ one-time timestamp (`at`); manual runs are also supported. The product calls
 these Automations. The form starts with instructions, then offers wall-clock
 presets and exact intervals with a schedule read-back. A job with a `target` runs each time as a turn in its
 conversation, on that conversation's engine and approval mode, and its result
-is in the chat; a job without one invokes a Station-engine Agent with
-unattended-deny approval policy and writes its output to a file. Either way
-the scheduler records its outcome. `add_job` can create a paused built-in
+is in the chat. A Project schedule starts a Task in that Project under the
+creator's current permissions. An external monitor observes its source and
+can start a bounded Task. Other jobs without a target invoke a Station-engine
+Agent with unattended-deny approval policy and write output to a file.
+The scheduler records each outcome. `add_job` can create a paused built-in
 automation with `enabled: false`. `propose_job` accepts a readable
 `displayName` on its own and Station derives the stored slug on approval.
 Approval creates the exact proposed job. Editing makes a separate automation
@@ -622,7 +624,7 @@ disabled. Do not run a plain npm install inside a managed Station workspace.
 Follow the [build instructions](../guides/plugins.md) for the exact package
 layout and commands rather than treating a dependency list as a complete build.
 
-VALIDATE BEFORE ASKING FOR AN INSTALL. If you have `station-control`, call `validate_plugin` with the absolute path of the plugin folder. It checks local folders only: it refuses git URLs and network paths (UNC or /net/…), so copy a plugin to a local folder first. It runs part of what the install preview checks and reports each problem as a diagnostic: manifest errors, an io.kontourai.station extension Station would disable (which silently drops every pane), unsafe prompt files, pane ids already taken by another plugin, and a missing entrypoint. It does not resolve plugin dependencies (it warns `dependencies-not-checked` when you declare any) and it does not build the bundle, so a TypeScript or import error only shows at install; typecheck locally first. `valid: true` means no error-level diagnostic, not a guaranteed install. Fix every error and validate again before handing the plugin over.
+VALIDATE BEFORE ASKING FOR AN INSTALL. If you have `station-control`, call `validate_plugin` with the full text of the plugin.json you wrote as `manifest`. Station reads nothing from disk for an agent: reading a folder on the Station's computer needs its operator or a device allowed to run commands. It runs part of what the install preview checks and reports each problem as a diagnostic: manifest errors and an io.kontourai.station extension Station would disable (which silently drops every pane). Prompt files, the entrypoint and conflicts with installed apps are checked when the operator previews the install (`folder-not-checked` and `conflicts-not-checked` say so). It does not resolve plugin dependencies (it warns `dependencies-not-checked` when you declare any) and it does not build the bundle, so a TypeScript or import error only shows at install; typecheck locally first. `valid: true` means no error-level diagnostic, not a guaranteed install. Fix every error and validate again before handing the plugin over.
 
 INSTALL IS A PERSON'S DECISION. Agents must not install plugins, and `install_plugin` refuses. What an agent can do is propose: call `propose_plugin_install` with the absolute folder path (or a git URL: https://host/path or git@host:path, with no credentials, port, query or fragment) and a rationale. Station records a proposal and changes nothing else. The person sees it in Needs attention, and opening it takes them to the ordinary preview, which names the agent that proposed it and warns when the folder changed after you proposed it; the person then decides. Updates and removals work the same way: `update_plugin` and `remove_plugin` record proposals the person completes from Apps › Library, and Station refuses the update and removal requests themselves from agent tools. Those refusals cover Station's agent tools only. They are not a sandbox: code with a shell that runs as the same operating-system user as Station is not stopped by them, and must not use that to act for the person. A person installs from Apps › Library → Install plugin, entering the folder path or git URL, or runs `station plugin install <path-or-url>` in a terminal. Station shows what the plugin contributes and the permissions it asks for, and installs only after the person consents. `station plugin install --yes` is that consent typed by the person, so never run it on their behalf. After installing, the person adds the pane to a Project with Add pane. When you finish a plugin, validate it, propose it, and tell the person the folder path and what you proposed.
 

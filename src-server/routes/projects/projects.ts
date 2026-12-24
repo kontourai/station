@@ -127,7 +127,12 @@ import {
   withDiscoveredProjectIcon,
 } from '../../services/projects/project-icon-discovery.js';
 import { ProjectIdentityService } from '../../services/projects/project-identity-service.js';
-import type { ProjectLibraryUploads } from '../../services/projects/project-library-uploads.js';
+import {
+  ProjectLibraryPathError,
+  ProjectLibraryPermissionError,
+  ProjectLibraryUnavailableError,
+  type ProjectLibraryUploads,
+} from '../../services/projects/project-library-uploads.js';
 import type { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
 import {
   describeProjectResolution,
@@ -473,6 +478,10 @@ function projectMutationStatus(
   if (error instanceof FileStorageConflictError) return 409;
   if (error instanceof FileStorageNotFoundError) return 404;
   if (error instanceof FileStorageUnavailableError) return 503;
+  // Delete refused before anything was removed.
+  if (error instanceof ProjectLibraryPermissionError) return 503;
+  if (error instanceof ProjectLibraryPathError) return 409;
+  if (error instanceof ProjectLibraryUnavailableError) return 503;
   return fallback;
 }
 
@@ -495,6 +504,12 @@ function projectMutationMessage(error: unknown): string {
   if (error instanceof FileStorageUnavailableError) {
     return 'Project storage is unavailable';
   }
+  if (error instanceof ProjectLibraryPermissionError)
+    return "Station doesn't have permission to move this Project's Library folder, so nothing was deleted. Check the folder's permissions and try again.";
+  if (error instanceof ProjectLibraryPathError)
+    return "The Project's Library folder changed, so nothing was deleted. Try again.";
+  if (error instanceof ProjectLibraryUnavailableError)
+    return 'The Library is unavailable on this host, so nothing was deleted.';
   return errorMessage(error);
 }
 
@@ -1766,7 +1781,8 @@ export function createProjectRoutes(
           409,
         );
       const schedules = await deps.projectSchedules?.list(projectId);
-      // The Library folder moves aside and returns if the bound delete fails.
+      // The Library folder moves aside and returns if the bound delete fails;
+      // once the record is gone, its removal cannot fail the delete.
       if (deps.libraryUploads)
         await deps.libraryUploads.removeProject(projectId, () =>
           projectService.deleteProject(revision),

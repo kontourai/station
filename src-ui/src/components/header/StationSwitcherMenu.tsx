@@ -130,7 +130,7 @@ type StationMenuProps = {
  * Until the Station has answered, or when it cannot be asked, no invitation is
  * offered. A phone the Station refused also says its access under the name.
  */
-export function StationSwitcherMenu(props: StationMenuProps) {
+export default function StationSwitcherMenu(props: StationMenuProps) {
   const isMobile = useIsMobile();
   // The level is read from the Station's own answer about this credential.
   const { level, canInvite } = useThisDeviceAccess(true);

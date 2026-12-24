@@ -106,6 +106,7 @@ import {
 } from '../../mcp/station-control-mcp-token.js';
 import type { IAgent } from '../../types.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 /** The `privateMemory` setting (it replaced the private-memory preview). */
 let privateMemorySetting = false;
@@ -739,7 +740,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
           };
         },
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: {
         listProjects: () => support.projectDirs,
         getProject: (slug: string) => ({ slug }),

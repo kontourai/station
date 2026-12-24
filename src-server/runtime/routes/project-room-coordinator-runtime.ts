@@ -198,11 +198,10 @@ export function composeProjectRoomCoordinatorRuntime(
         sessionId,
         turnId,
       );
-      return terminal?.kind === 'failed'
-        ? { kind: 'failed', reason: terminal.reason }
-        : terminal
-          ? { kind: 'completed' }
-          : undefined;
+      if (terminal?.kind === 'failed')
+        return { kind: 'failed', reason: terminal.reason };
+      // An ending Station could not store is not a result to report.
+      return terminal?.kind === 'completed' ? { kind: 'completed' } : undefined;
     },
     assistantText,
     publishForStarter: coordinatorRoomPublisher(deps),

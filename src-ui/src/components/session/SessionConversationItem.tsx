@@ -33,6 +33,8 @@ interface Conversation {
   title?: string;
   updatedAt: string;
   mutable?: boolean;
+  /** Absent (an older Station) means it cannot be renamed. */
+  canRename?: boolean;
   metadata?: {
     titleSource?: string;
     stats?: {
@@ -224,6 +226,11 @@ export function SessionConversationItem({
     );
   }
 
+  const agentText =
+    conv.agentLabel ||
+    conv.agentName ||
+    getAgentDisplayName(agentId(conv.agentSlug));
+
   return (
     <div className={`session-item ${isActive ? 'is-active' : ''}`}>
       {/* biome-ignore lint/a11y/useSemanticElements: composite conversation row contains an independent provenance action, so it cannot be a native button. */}
@@ -278,11 +285,8 @@ export function SessionConversationItem({
               {projectLabel}
             </span>
           )}
-          <span>
-            {conv.agentLabel ||
-              conv.agentName ||
-              getAgentDisplayName(agentId(conv.agentSlug))}
-          </span>
+          {/* An ACP engine's own chat has one name for both. */}
+          {agentText !== conv.agentEngine?.name && <span>{agentText}</span>}
           {conv.metadata?.stats?.turns && (
             <>
               <span>•</span>
@@ -438,20 +442,22 @@ export function SessionConversationItem({
               ? `${currentDeviceNoun().sentenceStart} refused clipboard access. The thread ID was not copied.`
               : ''}
         </span>
+        {conv.canRename && (
+          <button
+            type="button"
+            className="session-item__action-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onStartRename();
+            }}
+            title="Rename"
+            aria-label="Rename conversation"
+          >
+            <EditGlyph />
+          </button>
+        )}
         {conv.mutable !== false && (
           <>
-            <button
-              type="button"
-              className="session-item__action-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onStartRename();
-              }}
-              title="Rename"
-              aria-label="Rename conversation"
-            >
-              <EditGlyph />
-            </button>
             {onRegenerateTitle && (
               <button
                 type="button"

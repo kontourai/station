@@ -165,6 +165,8 @@ export function createScheduledTurnAdapter(
       ): Promise<{ text?: string }>;
     }
   >,
+  /** Throws while the Agent is held (#6397). */
+  assertMayWork: (agentSlug: string) => void,
 ): ScheduledTurnAdapter {
   return {
     invoke: async ({ agentSlug, prompt, principal, signal, receipt }) => {
@@ -180,6 +182,15 @@ export function createScheduledTurnAdapter(
         return {
           kind: 'definitely-not-invoked' as const,
           error: `Agent '${resolvedSlug}' not found`,
+        };
+      }
+      // This turn never crosses the orchestration's turn admission.
+      try {
+        assertMayWork(agentSlug);
+      } catch (error) {
+        return {
+          kind: 'definitely-not-invoked' as const,
+          error: errorMessage(error),
         };
       }
       // #2377 slice D: a run acts for the job's recorded owner, through its
@@ -998,7 +1009,9 @@ export function configureRuntimeSupportServices(
     builtin: {
       notificationService,
       jobRefusal: options.jobRefusal,
-      turnAdapter: createScheduledTurnAdapter(context.activeAgents),
+      turnAdapter: createScheduledTurnAdapter(context.activeAgents, (slug) =>
+        context.agentService.assertMayWork(slug),
+      ),
       // #2377 slice D: only a personal Station's older ownerless jobs are
       // the operator's; a shared or hosted Station never guesses an owner.
       ...(isPersonalStation(context)

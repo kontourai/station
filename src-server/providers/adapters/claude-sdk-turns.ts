@@ -414,9 +414,18 @@ export function claudeReplyWasStopped(
 ): boolean {
   const ledger = record.sdkTurns;
   if (!ledger) return false;
+  const turnId = claudeAnsweredTurnId(ledger, message);
+  if (!turnId) return ledger.running?.stopRequested === true;
+  return ledger.stoppedTurnIds?.has(turnId) === true;
+}
+
+/** The turn a message answers: its last user message's, steers included. */
+function claudeAnsweredTurnId(
+  ledger: ClaudeSdkTurnLedger,
+  message: unknown,
+): string | undefined {
   const uuid = claudeMessageUserUuids(message).at(-1);
-  if (!uuid) return ledger.running?.stopRequested === true;
-  return ledger.stoppedTurnIds?.has(ledger.steers.get(uuid) ?? uuid) === true;
+  return uuid && (ledger.steers.get(uuid) ?? uuid);
 }
 
 function turnMetadata(turn: ClaudeSdkTurn): Record<string, unknown> {
@@ -663,11 +672,12 @@ export function resolveClaudeResultTarget(
     const turn = named[named.length - 1];
     return { kind: 'turn', turn, folded: named.slice(0, -1) };
   }
-  const uuid = uuids.at(-1);
+  // A stopped turn that was steered names the steer last, not itself.
+  const answered = claudeAnsweredTurnId(ledger, message);
   if (
-    uuid &&
-    uuid !== ledger.running?.turnId &&
-    ledger.stoppedTurnIds?.has(uuid)
+    answered &&
+    answered !== ledger.running?.turnId &&
+    ledger.stoppedTurnIds?.has(answered)
   )
     return { kind: 'stale-stop' };
   if (ledger.running) return { kind: 'turn', turn: ledger.running, folded: [] };

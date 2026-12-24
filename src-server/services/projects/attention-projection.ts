@@ -385,6 +385,7 @@ export class AttentionProjectionService {
         approve: boolean;
         deny: boolean;
         numberEntry?: 'here' | 'passkey-page';
+        mayShareLoad?: true;
       };
       /**
        * #2323 S5 review M6: whether the caller is the Station operator.
@@ -1474,6 +1475,7 @@ export class AttentionProjectionService {
       approve: boolean;
       deny: boolean;
       numberEntry?: 'here' | 'passkey-page';
+      mayShareLoad?: true;
     },
   ): DevicePairingAttentionItem[] {
     if (isHostedSessionReadAuthority(authority)) return [];
@@ -1544,7 +1546,12 @@ export class AttentionProjectionService {
             ...(decidable && !request.requireAccountBinding
               ? {
                   ...(request.kind === 'delegation'
-                    ? { delegationScope: request.scope }
+                    ? {
+                        delegationScope: request.scope,
+                        ...('mayShareLoad' in decision && decision.mayShareLoad
+                          ? { offersLoadSharing: true as const }
+                          : {}),
+                      }
                     : { requestedScope: request.scope }),
                   requestKind: request.kind ?? 'device',
                 }

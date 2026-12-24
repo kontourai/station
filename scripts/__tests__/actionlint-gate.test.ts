@@ -1,6 +1,7 @@
 import { load } from 'js-yaml';
 import { describe, expect, test } from 'vitest';
 import {
+  actionlintArguments,
   classifyActionlintEvaluation,
   compareToBaseline,
   DOCS_GATE_REUSABLE_WORKFLOW,
@@ -133,6 +134,17 @@ function securityAnalysisWorkflowDocument() {
     >;
   };
 }
+
+describe('actionlintArguments', () => {
+  const files = ['.github/workflows/ci.yml'];
+
+  test('keeps the CI image shell checks and drops the machine-dependent ones elsewhere', () => {
+    expect(actionlintArguments(files, { GITHUB_ACTIONS: 'true' })).toEqual(
+      files,
+    );
+    expect(actionlintArguments(files, {})).toEqual(['-shellcheck=', ...files]);
+  });
+});
 
 describe('parseFindings', () => {
   test('parses a real finding whose message itself contains colons', () => {
@@ -363,7 +375,7 @@ describe('persistent runner policy', () => {
     [
       'an added upload input',
       (step: Record<string, unknown>) => {
-        step.with = { ...(step.with as object), overwrite: true };
+        step.with = { ...(step.with as object), 'compression-level': 0 };
       },
     ],
     [
@@ -804,7 +816,7 @@ describe('persistent runner policy', () => {
       (job: Record<string, unknown>) => {
         job.if = `\${{ github.event_name == 'pull_request_target' }}`;
       },
-      'repo-scans must use the exact same-repository pull_request_target guard',
+      'repo-scans must use the exact same-repository or merge-group guard',
     ],
     [
       'a write permission',
@@ -819,7 +831,7 @@ describe('persistent runner policy', () => {
         const checkout = repoScansCheckout(job);
         checkout.with['persist-credentials'] = true;
       },
-      'repo-scans must check out exactly the pull request head with the pinned checkout action and no credentials',
+      'repo-scans must check out exactly the candidate with the pinned checkout action and no credentials',
     ],
     [
       'a checkout of another repository',
@@ -827,7 +839,7 @@ describe('persistent runner policy', () => {
         const checkout = repoScansCheckout(job);
         checkout.with.repository = 'someone/else';
       },
-      'repo-scans must check out exactly the pull request head with the pinned checkout action and no credentials',
+      'repo-scans must check out exactly the candidate with the pinned checkout action and no credentials',
     ],
     [
       'a checkout of the base ref',
@@ -835,7 +847,7 @@ describe('persistent runner policy', () => {
         const checkout = repoScansCheckout(job);
         checkout.with.ref = `\${{ github.event.pull_request.base.sha }}`;
       },
-      'repo-scans must check out exactly the pull request head with the pinned checkout action and no credentials',
+      'repo-scans must check out exactly the candidate with the pinned checkout action and no credentials',
     ],
     [
       'a checkout that drops the ref',
@@ -843,7 +855,7 @@ describe('persistent runner policy', () => {
         const checkout = repoScansCheckout(job);
         delete checkout.with.ref;
       },
-      'repo-scans must check out exactly the pull request head with the pinned checkout action and no credentials',
+      'repo-scans must check out exactly the candidate with the pinned checkout action and no credentials',
     ],
     [
       'a checkout that drops the repository',
@@ -851,7 +863,7 @@ describe('persistent runner policy', () => {
         const checkout = repoScansCheckout(job);
         delete checkout.with.repository;
       },
-      'repo-scans must check out exactly the pull request head with the pinned checkout action and no credentials',
+      'repo-scans must check out exactly the candidate with the pinned checkout action and no credentials',
     ],
     [
       'a checkout with a token',
@@ -859,7 +871,7 @@ describe('persistent runner policy', () => {
         const checkout = repoScansCheckout(job);
         checkout.with.token = `\${{ secrets.GITHUB_TOKEN }}`;
       },
-      'repo-scans must check out exactly the pull request head with the pinned checkout action and no credentials',
+      'repo-scans must check out exactly the candidate with the pinned checkout action and no credentials',
     ],
     [
       'an unpinned checkout action',
@@ -867,7 +879,7 @@ describe('persistent runner policy', () => {
         const checkout = repoScansCheckout(job);
         checkout.uses = 'actions/checkout@main';
       },
-      'repo-scans must check out exactly the pull request head with the pinned checkout action and no credentials',
+      'repo-scans must check out exactly the candidate with the pinned checkout action and no credentials',
     ],
     [
       'a second checkout',
@@ -877,7 +889,7 @@ describe('persistent runner policy', () => {
           structuredClone(checkout),
         );
       },
-      'repo-scans must check out exactly the pull request head with the pinned checkout action and no credentials',
+      'repo-scans must check out exactly the candidate with the pinned checkout action and no credentials',
     ],
     [
       'a condition on the scan step',

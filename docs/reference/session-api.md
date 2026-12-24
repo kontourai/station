@@ -92,10 +92,14 @@ A handoff that is not a native return, or a plain continuation with no
 deliberate context boundary, is not stranded by a failed or stopped seed-bearing
 turn: the next ordinary follow-up starts a successor Session with a freshly
 pinned bounded seed of the whole conversation, never the failed Session's native
-cursor. That holds again if the redelivery's own turn is stopped. A seed turn
-that is still open or uncertain is refused, as is a failed native return,
-context-boundary seed or fork seed. These refusals carry the code
-`conversation-context-unavailable`.
+cursor. That holds again if the redelivery's own turn is stopped. Neither is
+stranded when the engine refuses to start the new Session (a model it does not
+offer, a missing sign-in): no turn carried the seed, so the next follow-up starts
+another successor with it. A seed turn that is still open or
+uncertain is refused, as is a failed native return, context-boundary seed or
+fork seed. These refusals carry the code `conversation-context-unavailable`.
+When the engine refused the start after a context boundary that carries history
+or a summary, the message asks the person to choose again how to continue.
 
 New native-return reservations pin the exact catch-up text and its SHA-256 digest
 alongside ordered source Session cutoffs and omission facts in the existing event
@@ -744,7 +748,9 @@ own text). `reasonCode` is one of `not_permitted`, `device_not_permitted`,
 `continuation_workspace_different_project`,
 `continuation_workspace_worktree_moved`, `attachment_unavailable` (a held
 file was no longer stored when it was due to be sent; nothing was sent),
-`attachment_input_unsupported` (the engine takes no files), or `start_refused`
+`attachment_input_unsupported` (the engine takes no files), `attachment_disk_low`
+(the computer Station runs on is almost full), `attachment_limit_reached` (the
+Station's own limit for files is reached), or `start_refused`
 for any other refusal. Every client of the conversation sees the same list, except that
 someone else's message that may still be sent (`queued`, `sending`,
 `unconfirmed`) is shown without its `clientTurnId`. A
@@ -859,7 +865,7 @@ protocol.
 
 The browser hands eligible busy sends and IndexedDB replay to the server inbox
 with `whenBusy: 'queue'`; a definitive unqueued refusal of a composer send
-restores the draft. A replay neither clears nor restores the composer.
+puts the text back in front of what was typed since. A replay neither clears nor restores the composer.
 Legacy sessionStorage records lack a Station/authority identity and remain
 review-only, without automatic drain or reassignment to the current account.
 New hosts expose `steerHead` in the inbox snapshot. Pass it as the steer’s
@@ -1039,7 +1045,9 @@ attachments it cannot take (its handshake did not advertise image input, or a
 non-image file) is refused before any engine effect with
 `code: "attachment_input_unsupported"`. The same request is refused again, so it
 is not a retry candidate. Staged uploads the refused send had bound are released
-from that turn, so the same references can be sent on another turn. Codex and Muse refuse a non-image file with a plain
+from that turn, so the same references can be sent on another turn. The same holds
+for a send refused with `attachment_disk_low` or `attachment_limit_reached` (see
+[chat attachments](config.md#chat-attachments)). Codex and Muse refuse a non-image file with a plain
 error that carries no code.
 
 A start or send to an engine that takes only a person's own chat (the
@@ -1787,7 +1795,7 @@ server. The
 local operator owns every attached transcript whatever its attribution, so the
 operator's paired devices with `orchestration:read` can read it through
 `personalConversationAccess`. Imported turns enter the owner-scoped message
-search projection. `AppConfig.attachedSessionsOutsideProjects: false` stops
+search projection. `AppConfig.attachedSessionsOutsideProjects` other than `true` stops
 following unattributed transcripts from the next poll, already listed ones
 included; it deletes no imported event, search entry or read grant. A hosted runtime
 (`STATION_HOSTED_TENANT_REGISTRY_FILE` set) never follows unattributed
@@ -2377,6 +2385,13 @@ handle's `providerTurnId` when proving one turn, so an earlier answer cannot
 satisfy a later check. The shared projection assembles streamed text and handles
 aggregate `turn.completed.outputText` where appropriate.
 
+An engine can report an earlier turn's end while the next turn streams. The
+open turn stays one answer with its own `turnId` and eligibility. A late abort
+still withdraws the earlier answer's eligibility and provenance. A late error
+leaves both answers unchanged and appears at once as a `system` row after the
+open turn, naming its message.
+A terminal that names no turn ends the open one.
+
 ### Engine MCP servers (`/sessions/:threadId/mcp-servers`)
 
 Some engines run MCP servers of their own and report them as
@@ -2688,10 +2703,12 @@ the boot advertisement is separate from the capabilities section. A capable
 host acknowledges the stream request with the response header
 `X-Station-General-Stream: 1`. Without that acknowledgement, the browser uses
 the legacy `/events` connection as well; general events remain ephemeral and can
-be missed while either connection is reconnecting. When the connection that
-carries them re-opens after a failure, the UI invalidates the queries those
-events keep current (not its whole cache); missed toasts, navigation and
-plugin registry reloads are not replayed. These frames use `event: station:general` and contain a
+be missed while either connection is reconnecting. Whenever the connection
+that carries them opens again in the same document (after a failure, a restart
+after a long sleep or an authority change, or a stream built again), the UI
+invalidates the queries those events keep current (not its whole cache) and
+re-checks plugin admission; missed toasts, navigation and unconditional plugin
+registry reloads are not replayed. These frames use `event: station:general` and contain a
 JSON envelope with the original `event` and `data` strings. They have no SSE
 `id`, so they do not advance the orchestration replay cursor. General and
 orchestration events retain their respective request-authority checks. The bare

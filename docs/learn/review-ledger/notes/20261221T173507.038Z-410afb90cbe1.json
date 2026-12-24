@@ -1,0 +1,19 @@
+{
+  "revision": "055fa3a13637b017a6c49a6497757434491cd17a",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked the Project settings unavailable state, section names and preview lookup. Only the disabled notice names the Factory runs preview in full. The rail, loading skeletons, navigation, access rules and settings ownership remain the same.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked the Project settings unavailable state, section names and preview lookup. Only the disabled notice names the Factory runs preview in full. The rail, loading skeletons, navigation, access rules and settings ownership remain the same.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Project settings unavailable state, section names and preview lookup. Only the disabled notice names the Factory runs preview in full. The rail, loading skeletons, navigation, access rules and settings ownership remain the same.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Matched the Factory runs deep link to the complete preview-off notice and retained the absence assertions. No selection, motion, usage screens, shared helpers or screenshot mechanics changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Matched the Factory runs deep link to the complete preview-off notice and retained the absence assertions. No selection, motion, usage screens, shared helpers or screenshot mechanics changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Matched the Factory runs deep link to the complete preview-off notice and retained the absence assertions. No selection, motion, usage screens, shared helpers or screenshot mechanics changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Matched the Factory runs deep link to the complete preview-off notice and retained the absence assertions. No selection, motion, usage screens, shared helpers or screenshot mechanics changed.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

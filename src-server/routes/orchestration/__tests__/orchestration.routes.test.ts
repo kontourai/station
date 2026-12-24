@@ -40,6 +40,7 @@ import type {
 } from '../../../providers/adapter-shape.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { createHostedTenantMiddleware } from '../../../runtime/bootstrap/runtime-tenant-context.js';
+import { setGrantedPairingScope } from '../../../security/pairing-route-scopes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { AnswerAssessmentUnavailableError } from '../../../services/evidence/answer-assessment-module.js';
 import {
@@ -2569,6 +2570,54 @@ describe('Orchestration Routes', () => {
     },
   );
 
+  test.each([
+    ['says nothing about where', undefined, 200],
+    ['says here', { kind: 'current' }, 200],
+    ['names a third Station', { kind: 'saved', id: 'third' }, 403],
+  ])(
+    'a connected Station continuing its chat %s',
+    async (_name, environment, status) => {
+      const continued = vi.fn().mockResolvedValue({
+        conversationId: 'conversation:one',
+        sessionId: 'session-one',
+        providerTurnId: 'turn-2',
+        target: { kind: 'agent', id: 'codex' },
+      });
+      const app = createOrchestrationRoutes(
+        {
+          readCurrentConversationSession: async () => ({
+            events: [
+              {
+                method: 'session.started',
+                metadata: { environmentId: 'this-station' },
+              },
+            ],
+          }),
+        } as any,
+        {
+          getUserId: () => ROUTE_TEST_USER_ID,
+          eventBus: new EventBus(),
+          logger: { debug: vi.fn() },
+          continueForegroundMessage: continued,
+          resolveInboundDeviceKind: () => 'delegation',
+          receiverEnvironmentId: () => 'this-station',
+          isRequestPrincipalCurrent: () => true,
+        },
+      );
+      const answer = await app.request('/chat/conversation%3Aone/continue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientTurnId: 'second-turn',
+          message: 'And one more thing',
+          ...(environment ? { environment } : {}),
+        }),
+      });
+      expect(answer.status, await answer.clone().text()).toBe(status);
+      expect(continued).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+    },
+  );
+
   test('POST /chat/:conversationId/continue preserves typed indeterminacy', async () => {
     const app = createOrchestrationRoutes({} as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
@@ -4360,10 +4409,66 @@ describe('Orchestration Routes', () => {
     );
   });
 
+  test.each([
+    [
+      'an operate device, a chat it may rename',
+      'orchestration:operate',
+      true,
+      true,
+    ],
+    [
+      'an operate device, a chat it may not',
+      'orchestration:operate',
+      false,
+      false,
+    ],
+    [
+      'a read-only device, a chat its person may rename',
+      'orchestration:read',
+      true,
+      false,
+    ],
+  ])(
+    'GET /sessions/read-model says canRename by the rename route own rule: %s',
+    async (_name, scope, allowed, canRename) => {
+      const canUserRenameSession = vi.fn().mockReturnValue(allowed);
+      const app = new Hono();
+      app.use('*', async (c, next) => {
+        setGrantedPairingScope(c, scope);
+        await next();
+      });
+      app.route(
+        '/',
+        createOrchestrationRoutes(
+          {
+            listSessionReadModel: vi
+              .fn()
+              .mockResolvedValue([
+                { provider: 'claude', threadId: 'thread-1' },
+              ]),
+            canUserRenameSession,
+          } as any,
+          {
+            eventBus: new EventBus(),
+            logger: { debug: vi.fn() },
+            getUserId: () => ROUTE_TEST_USER_ID,
+          },
+        ),
+      );
+      const { data } = await readJson(
+        await app.request('/sessions/read-model'),
+      );
+      expect(data).toEqual([
+        { provider: 'claude', threadId: 'thread-1', canRename },
+      ]);
+    },
+  );
+
   test('GET /sessions/read-model and /sessions/loaded expose stable read-model surfaces', async () => {
     const service = {
       listProviders: vi.fn(),
       listSessions: vi.fn().mockResolvedValue([]),
+      canUserRenameSession: vi.fn().mockReturnValue(true),
       listSessionReadModel: vi.fn().mockResolvedValue([
         {
           provider: 'claude',
@@ -4502,6 +4607,7 @@ describe('Orchestration Routes', () => {
   test('GET /sessions/read-model starts peer delegation reconciliation under the caller principal (#847)', async () => {
     const refreshDelegatedTaskActivity = vi.fn().mockResolvedValue(undefined);
     const service = {
+      canUserRenameSession: vi.fn().mockReturnValue(true),
       listSessionReadModel: vi.fn().mockResolvedValue([
         {
           provider: 'station-agent',
@@ -4567,6 +4673,7 @@ describe('Orchestration Routes', () => {
       state = 'completed';
     });
     const service = {
+      canUserRenameSession: vi.fn().mockReturnValue(true),
       listSessionReadModel: vi.fn(async () => [
         { threadId: 'thread-1', lifecycleState: state, isLoaded: false },
       ]),
@@ -4876,6 +4983,10 @@ describe('Orchestration Routes', () => {
     const service = {
       listProviders: vi.fn().mockResolvedValue([]),
       listSessions: vi.fn().mockImplementation(sessionFor),
+      canUserRenameSession: vi.fn(
+        (_threadId: string, authority: { mode: string }) =>
+          authority.mode !== 'hosted',
+      ),
       listSessionReadModel: vi.fn().mockImplementation(sessionFor),
       listLoadedSessionReadModel: vi.fn().mockImplementation(sessionFor),
       listAgentRuns: vi.fn().mockResolvedValue([]),
@@ -4913,11 +5024,11 @@ describe('Orchestration Routes', () => {
     const bravo = await requestFor('tenant-bravo');
     expect(await readJson(alpha)).toEqual({
       success: true,
-      data: [{ threadId: 'thread-a', provider: 'claude' }],
+      data: [{ threadId: 'thread-a', provider: 'claude', canRename: false }],
     });
     expect(await readJson(bravo)).toEqual({
       success: true,
-      data: [{ threadId: 'thread-b', provider: 'codex' }],
+      data: [{ threadId: 'thread-b', provider: 'codex', canRename: false }],
     });
     expect(service.listSessionReadModel).toHaveBeenNthCalledWith(
       1,

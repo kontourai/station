@@ -227,9 +227,10 @@ function renderViews() {
 }
 
 function change(label: string, value: string) {
-  fireEvent.change(screen.getByRole('combobox', { name: label }), {
-    target: { value },
-  });
+  fireEvent.click(
+    screen.getByRole('button', { name: new RegExp(`^${label}, `) }),
+  );
+  fireEvent.click(screen.getByRole('menuitemradio', { name: value }));
 }
 
 beforeEach(() => {
@@ -314,15 +315,11 @@ test('delegated runs count dispatches by destination and latest outcome, scoped 
     expect(within(chart).getByRole('button', { name })).toBeTruthy();
   }
   expect(screen.queryByText(/reported tokens/)).toBeNull();
-  change(
-    'Runs on',
-    (screen.getByRole('option', { name: 'This Station' }) as HTMLOptionElement)
-      .value,
-  );
+  change('Runs on', 'This Station');
   change('Group by', 'Outcome');
   expect(screen.getByText(/original outcome/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Failed 1 run' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '7 days' }));
+  fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
   expect(
     screen.getByText('Nothing in this period matches “This Station”'),
   ).toBeTruthy();
@@ -396,12 +393,12 @@ test('each preset loads its grouping and displays its recorded identity', () => 
 test('saves a configured view and reopens it as a tab after remount', async () => {
   const first = renderViews();
   fireEvent.click(screen.getByRole('button', { name: 'New view' }));
-  fireEvent.click(screen.getByRole('button', { name: '30 days' }));
-  change('Show', 'outputTokens');
-  change('Over', 'model');
-  change('Split by', 'provider');
-  change('Filter', 'station');
-  change('Chart', 'table');
+  fireEvent.click(screen.getByRole('radio', { name: '30 days' }));
+  change('Show', 'Output tokens');
+  change('Over', 'Model');
+  change('Split by', 'Engine');
+  change('Filter', 'Station');
+  change('Chart', 'Table');
   fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
     target: { value: 'Station output' },
   });
@@ -450,7 +447,7 @@ test('bar tooltip leads with the measured value on pointer and keyboard and the 
   expect(screen.getByRole('tooltip').textContent).toMatch(/^20 tokens/);
   fireEvent.keyDown(bar, { key: 'Escape' });
   expect(screen.queryByRole('tooltip')).toBeNull();
-  change('Chart', 'table');
+  change('Chart', 'Table');
   const table = screen.getByRole('table', { name: 'Tokens by day' });
   expect(within(table).getByRole('cell', { name: '20 tokens' })).toBeTruthy();
 });
@@ -472,7 +469,7 @@ test('Usage preference updates already mounted chat Details and Usage, keeping r
       </SharedChatUsage>
     </QueryClientProvider>,
   );
-  change('Chart', 'table');
+  change('Chart', 'Table');
   const table = within(screen.getByRole('table', { name: 'Tokens by day' }));
   const toggle = screen.getByRole('switch', {
     name: 'Show estimated costs',
@@ -525,11 +522,13 @@ test('Usage shows the local summary and cost provenance for each engine', async 
       .getByRole('link', { name: 'Privacy & sharing › Usage sharing' })
       .getAttribute('href'),
   ).toBe('/settings?view=telemetry&highlight=usage-telemetry');
-  expect(screen.getByRole('option', { name: 'Engine' })).toBeTruthy();
-  change('Split by', 'provider');
-  expect(screen.getByRole('option', { name: 'Stacked bars' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Split by, None' })).toBeTruthy();
+  change('Split by', 'Engine');
+  expect(
+    screen.getByRole('button', { name: 'Chart, Stacked bars' }),
+  ).toBeTruthy();
   expect(await screen.findByRole('list', { name: 'Engines' })).toBeTruthy();
-  change('Chart', 'table');
+  change('Chart', 'Table');
   const table = within(
     await screen.findByRole('table', { name: 'Tokens by day' }),
   );
@@ -641,7 +640,7 @@ test('reserves the unavailable message until the engine rollup settles', () => {
 test('Claude and Muse bars use the identities shown in the legend', async () => {
   fixture.useMuse = true;
   renderViews();
-  change('Split by', 'provider');
+  change('Split by', 'Engine');
   const legend = await screen.findByRole('list', { name: 'Engines' });
   const plot = screen.getByRole('list', { name: 'Tokens by day' });
   expect(

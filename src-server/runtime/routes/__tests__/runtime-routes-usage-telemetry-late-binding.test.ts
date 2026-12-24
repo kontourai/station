@@ -45,6 +45,7 @@ import { createLogger, type Logger } from '../../../utils/logger.js';
 import { StationRuntime } from '../../bootstrap/station-runtime.js';
 import type { AgentConfigurationMutationRunner } from '../../types.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const runtimeSupport = vi.hoisted(() => {
   const service = new Proxy({}, { get: () => () => undefined });
@@ -141,7 +142,7 @@ function runtimeContext(
           },
         },
       ),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       ...overrides,
     },
     {
@@ -1403,7 +1404,11 @@ test('runtime telemetry construction carries daily accounting through to the emi
   try {
     await loader.loadAppConfig();
     await loader.updateAppConfig(config);
+    // Answered the day before: only the days after an answer are reported.
+    vi.setSystemTime('2026-10-11T12:00:00Z');
     await runtime.initializeUsageTelemetry();
+    await runtime.usageTelemetry.refreshLiteConfirmations();
+    vi.setSystemTime('2026-10-12T12:00:00Z');
     await runtime.usageTelemetry.recordLiteNotice(
       'operator',
       LITE_TELEMETRY_INVENTORY_REVISION,

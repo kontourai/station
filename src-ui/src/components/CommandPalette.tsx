@@ -45,6 +45,7 @@ import {
   openChatsStore,
 } from '../contexts/open-chats-store';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
+import { regionSurfaceToOpen } from '../contexts/useOpenInRegion';
 import { useShowSurface, useShowSurfacePage } from '../contexts/useShowSurface';
 import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
@@ -55,6 +56,7 @@ import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useLocale } from '../i18n/LocaleContext';
 import { copyToClipboard } from '../lib/clipboard';
 import { openConnectionsModal } from '../lib/connectionModalEvents';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
 import { openNewChatDraft } from '../lib/newChatIntent';
 import {
@@ -945,9 +947,24 @@ export default function CommandPalette({
               selectedProjectLayout,
             )
           : null;
-      const available = presentation.state === 'available' && route !== null;
+      // Without a Coding layout, a coding pane still opens beside the page
+      // while the dock shows this Project.
+      const dockProject = deviceSettingsStore.get('chatDockProjectSlug');
+      const surfaceId =
+        route === null &&
+        besideRegion &&
+        entry.instance &&
+        selectedProject &&
+        (!dockProject || dockProject === selectedProject)
+          ? regionSurfaceToOpen(entry.instance)
+          : null;
+      const available =
+        presentation.state === 'available' &&
+        (route !== null || surfaceId !== null);
       const needsSelectedLayout =
-        workspacePaneRequiresLayoutIdentity(entry.descriptor) && route === null;
+        workspacePaneRequiresLayoutIdentity(entry.descriptor) &&
+        route === null &&
+        surfaceId === null;
       list.push({
         id: `workspace-pane:${entry.instance?.instanceId ?? entry.descriptor.id}`,
         label: entry.descriptor.name,
@@ -969,6 +986,10 @@ export default function CommandPalette({
         run: () => {
           if (available && route) {
             navigate(route);
+            return;
+          }
+          if (available && surfaceId && besideRegion) {
+            openInRegion(surfaceId, besideRegion);
             return;
           }
           setPaneNotice(

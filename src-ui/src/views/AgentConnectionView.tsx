@@ -23,7 +23,6 @@ import {
   useAppHomeProfileQuery,
   useApplyCredentialProfileMutation,
   useClearAppHomeProfileMutation,
-  useCredentialRecoveryQuery,
   useDeleteACPConnectionMutation,
   useDeleteAgentConnectionMutation,
   useDeleteCredentialProfileMutation,
@@ -84,6 +83,11 @@ import {
   useUnregisteredACPConnections,
 } from '../hooks/useACPConnections';
 import { useDevicePresentation } from '../hooks/useDevicePresentation';
+import {
+  accountSwitchWarning,
+  useEngineAccountRead,
+  useEngineRecovery,
+} from '../hooks/useEngineRecovery';
 import { useManagedEngineStateFor } from '../hooks/useManagedEngines';
 import { chatEngineConnectionId } from '../hooks/useNewChatDefaultEngineId';
 import { useSetEngineEnabled } from '../hooks/useSetEngineEnabled';
@@ -93,7 +97,10 @@ import { engineSettingsForSave } from '../utils/engineSettingsForSave';
 import { connectionEngineId } from '../utils/execution';
 import { formatBytes } from '../utils/formatBytes';
 import { describeStationFailure } from '../utils/stationFailure';
-import { CredentialProfileEnrolment } from './CredentialProfileEnrolment';
+import {
+  authStateLabels,
+  CredentialProfileEnrolment,
+} from './CredentialProfileEnrolment';
 import { CredentialProfileAccess } from './CredentialProfileLoginProfiles';
 import { useCustomizeDetailHeader } from './CustomizeSectionFrame';
 import {
@@ -171,12 +178,31 @@ function EngineHeader({
   return null;
 }
 
-export function AgentConnectionView({
+export function AgentConnectionView(props: AgentConnectionViewProps) {
+  const hostScope = useHostRequestAuthorityScope();
+  // A command draft, repair or confirmation belongs to one Station account.
+  return (
+    <EngineConnectionPage
+      key={JSON.stringify([
+        hostScope?.apiBase,
+        hostScope?.authorityKey,
+        props.selectedRuntimeId,
+      ])}
+      {...props}
+      hostScope={hostScope}
+    />
+  );
+}
+
+function EngineConnectionPage({
+  hostScope,
   selectedRuntimeId,
   addChoiceId,
   agents = [],
   onNavigate,
-}: AgentConnectionViewProps) {
+}: AgentConnectionViewProps & {
+  hostScope: ReturnType<typeof useHostRequestAuthorityScope>;
+}) {
   const [error, setError] = useState<string | null>(null);
   /**
    * The section frame owns this section's single add action (design P3), and
@@ -296,14 +322,17 @@ export function AgentConnectionView({
   } | null>(null);
 
   function finishRemove(id: string) {
+    if (!hostScope?.isCurrent()) return;
     setRemoving(null);
     if (id === selectedRuntimeId) onNavigate({ type: 'connections-engines' });
   }
 
   const removeAgent = useDeleteAgentConnectionMutation({
+    requestScope: hostScope,
     onSuccess: (_result, id) => finishRemove(id),
   });
   const removeAcp = useDeleteACPConnectionMutation({
+    requestScope: hostScope,
     onSuccess: (_result, id) => finishRemove(id),
   });
   const removePending = removeAcp.isPending || removeAgent.isPending;
@@ -312,19 +341,24 @@ export function AgentConnectionView({
     (agent) => form !== null && agent.execution?.agentConnectionId === form.id,
   );
 
-  const testMutation = useSmokeAgentConnectionMutation();
+  const testMutation = useSmokeAgentConnectionMutation({
+    requestScope: hostScope,
+  });
 
   // Retry the saved ACP connection, including one without a live probe.
   // Native engines retain their own connection check.
   const { data: acpBridgeConnections } = useACPConnections();
   const reconnectMutation = useReconnectACPConnectionMutation({
+    requestScope: hostScope,
     onSuccess: () => {
+      if (!hostScope?.isCurrent()) return;
       setError(null);
       // The engine's readiness travels through the engine-connections
       // projection, not the ACP status query the mutation invalidates.
       void refetchRuntimes();
     },
     onError: (mutationError: Error) => {
+      if (!hostScope?.isCurrent()) return;
       setError(describeStationFailure(mutationError).body);
       // A failed check changed the engine's readiness too; re-read it so the
       // status beside this message does not keep saying Ready.
@@ -335,8 +369,7 @@ export function AgentConnectionView({
     ? (acpBridgeConnections?.find((entry) => entry.id === form.id) ?? null)
     : null;
   const selectedAcpConnectionId = selectedAcpConnection?.id ?? null;
-  const updateAcp = useUpdateACPConnectionMutation();
-  const hostScope = useHostRequestAuthorityScope();
+  const updateAcp = useUpdateACPConnectionMutation({ requestScope: hostScope });
   // The sign-in options are read by the sign-in check, not by the reconnect:
   // Retry check asks for both, so the line under it that says the options
   // could not be listed is answered by the control it names.
@@ -345,11 +378,12 @@ export function AgentConnectionView({
     hostScope as NonNullable<typeof hostScope>,
   );
   const retryEngineCheck = (id: string) => {
+    if (!hostScope?.isCurrent()) return;
     reconnectMutation.mutate(id);
-    if (hostScope) signInCheck.mutate();
+    signInCheck.mutate();
   };
   const queryClient = useQueryClient();
-  const save = useSaveAgentConnectionMutation();
+  const save = useSaveAgentConnectionMutation({ requestScope: hostScope });
   const saving = save.isPending || updateAcp.isPending;
   const [commit, setCommit] = useState<{
     id: string;
@@ -365,7 +399,11 @@ export function AgentConnectionView({
   }, [activeCommit]);
 
   const controlsDisabled =
-    saving || switchingId !== null || removePending || runtimeReadFailed;
+    !hostScope ||
+    saving ||
+    switchingId !== null ||
+    removePending ||
+    runtimeReadFailed;
   const pageCommitPending = useRef(false);
 
   async function saveField(
@@ -380,12 +418,21 @@ export function AgentConnectionView({
     setCommit(null);
     setRouteRefusedId(null);
     try {
+      if (!hostScope?.isCurrent()) {
+        setCommit({
+          id,
+          section,
+          error: new Error('Your access changed. Reopen the engine list.'),
+        });
+        return false;
+      }
       if (form.type === 'acp' && selectedAcpConnection?.source !== 'plugin') {
         const updates =
           patch.name !== undefined
             ? { name: patch.name }
             : { config: { defaultModel: patch.config?.defaultModel ?? '' } };
         const updated = await updateAcp.mutateAsync({ id, updates });
+        if (!hostScope.isCurrent()) return false;
         queryClient.setQueryData<AgentConnectionViewData | null>(
           ['connections', id],
           (record) =>
@@ -408,11 +455,13 @@ export function AgentConnectionView({
           },
           isNew: false,
         });
+        if (!hostScope.isCurrent()) return false;
         queryClient.setQueryData(['connections', id], saved);
       }
       setCommit({ id, section });
       return true;
     } catch (error) {
+      if (hostScope && !hostScope.isCurrent()) return false;
       if ((error as { code?: string }).code === 'use_engine_route') {
         setRouteRefusedId(id);
       } else {
@@ -1098,6 +1147,7 @@ export function AgentConnectionView({
             onCancel={() => setCheckOpen(false)}
             onConfirm={() => {
               setCheckOpen(false);
+              if (!hostScope?.isCurrent() || testMutation.isPending) return;
               testMutation.mutate({
                 id: engineConnectionId(form.id),
                 confirmed: true,
@@ -1179,6 +1229,7 @@ export function AgentConnectionView({
         variant="danger"
         onConfirm={() => {
           if (!removing || removePending) return;
+          if (!hostScope?.isCurrent()) return setRemoving(null);
           if (removing.acp) removeAcp.mutate(removing.id);
           else removeAgent.mutate(removing.id);
         }}
@@ -1276,9 +1327,10 @@ function AppHomeProfileField({
   // fetched regardless of the toggle so a profile left over from a prior
   // opt-in still shows its usage report and clear action after the toggle
   // is turned back off.
-  const { data: status } = useAppHomeProfileQuery(connectionId);
-  const importMutation = useImportAppHomeSnapshotMutation();
-  const clearMutation = useClearAppHomeProfileMutation();
+  const { scope: requestScope, config: accountRead } = useEngineAccountRead();
+  const { data: status } = useAppHomeProfileQuery(connectionId, accountRead);
+  const importMutation = useImportAppHomeSnapshotMutation({ requestScope });
+  const clearMutation = useClearAppHomeProfileMutation({ requestScope });
 
   return (
     <div className="editor-field">
@@ -1311,7 +1363,7 @@ function AppHomeProfileField({
             {status && (
               <p className="editor-help">
                 {status.exists
-                  ? `Contents: ${status.seededFrom === 'global-import' ? 'imported snapshot' : 'empty'} · Sign-in: ${status.authState}${status.keychainAuthPossible ? ' · macOS Keychain sign-in also works' : ''}`
+                  ? `Contents: ${status.seededFrom === 'global-import' ? 'imported snapshot' : 'empty'} · ${authStateLabels[status.authState]}${status.keychainAuthPossible ? ' · macOS Keychain sign-in also works' : ''}`
                   : 'Created on the first session with this on.'}
               </p>
             )}
@@ -1326,7 +1378,7 @@ function AppHomeProfileField({
               <button
                 type="button"
                 className="editor-btn"
-                disabled={importMutation.isPending}
+                disabled={!requestScope || importMutation.isPending}
                 onClick={() =>
                   importMutation.mutate({
                     id: connectionId,
@@ -1379,7 +1431,9 @@ function AppHomeProfileField({
               <button
                 type="button"
                 className="editor-btn"
-                disabled={useAppHome || clearMutation.isPending}
+                disabled={
+                  !requestScope || useAppHome || clearMutation.isPending
+                }
                 title={
                   useAppHome
                     ? 'Turn the app home off and save before clearing it.'
@@ -1433,11 +1487,24 @@ function CredentialRecoveryField({
   connectionId: string;
   engineLabel: string;
 }) {
+  const state = useCredentialRecoveryState(connectionId);
+  if (!state.hasAccess) return null;
+  if (state.isLoading)
+    return <SkeletonBlock count={2} label="Loading accounts" />;
+  if (state.isError) {
+    return (
+      <ErrorState
+        title="Couldn't load accounts"
+        description={describeReadFailure(state.error)}
+        action={<Button onClick={() => void state.refetch()}>Retry</Button>}
+      />
+    );
+  }
   return (
     <CredentialRecoveryLayout
       connectionId={connectionId}
       engineLabel={engineLabel}
-      state={useCredentialRecoveryState(connectionId)}
+      state={state}
     />
   );
 }
@@ -1445,26 +1512,41 @@ function CredentialRecoveryField({
 function useCredentialRecoveryState(connectionId: string) {
   const [profileToApply, setProfileToApply] = useState<string | null>(null);
   const {
-    data: recovery,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = useCredentialRecoveryQuery(connectionId);
-  const upsertMutation = useUpsertCredentialProfileMutation();
-  const deleteMutation = useDeleteCredentialProfileMutation();
-  const enrollmentMutation = useSetCredentialProfileEnrollmentMutation();
-  const policyMutation = useSetCredentialRecoveryAutomaticPolicyMutation();
-  const importMutation = useImportCredentialProfileSnapshotMutation();
-  const applyMutation = useApplyCredentialProfileMutation();
+    scope: requestScope,
+    recovery: { data: recovery, isLoading, isError, error, refetch },
+  } = useEngineRecovery(connectionId);
+  const upsertMutation = useUpsertCredentialProfileMutation({ requestScope });
+  const deleteMutation = useDeleteCredentialProfileMutation({ requestScope });
+  const enrollmentMutation = useSetCredentialProfileEnrollmentMutation({
+    requestScope,
+  });
+  const policyMutation = useSetCredentialRecoveryAutomaticPolicyMutation({
+    requestScope,
+  });
+  const importMutation = useImportCredentialProfileSnapshotMutation({
+    requestScope,
+  });
+  const applyMutation = useApplyCredentialProfileMutation({ requestScope });
   const hasCompleteRecoveryState =
+    !!requestScope &&
+    !isError &&
     recovery != null &&
     !Array.isArray(recovery) &&
     recovery.group != null &&
     recovery.policy != null &&
     recovery.application != null;
 
+  const unsupported =
+    !hasCompleteRecoveryState ||
+    recovery.application.capability !== 'restart_resume';
+  const confirmable =
+    !unsupported &&
+    !applyMutation.isPending &&
+    !recovery?.application?.pendingProfileRef &&
+    recovery?.profiles?.some((profile) => profile.ref === profileToApply);
+  if (profileToApply && !confirmable) setProfileToApply(null);
   return {
+    hasAccess: !!requestScope,
     recovery,
     isLoading,
     isError,
@@ -1473,11 +1555,11 @@ function useCredentialRecoveryState(connectionId: string) {
     profiles: recovery?.profiles ?? [],
     enrolledProfileRefs: recovery?.group?.enrolledProfileRefs ?? [],
     automatic: recovery?.policy?.automatic === true,
-    unsupported:
-      !hasCompleteRecoveryState ||
-      recovery?.application?.capability !== 'restart_resume',
+    unsupported,
     pendingRef: recovery?.application?.pendingProfileRef,
-    applyingRef: applyMutation.isPending ? profileToApply : null,
+    applyingRef: applyMutation.isPending
+      ? (applyMutation.variables?.ref ?? null)
+      : null,
     outcome: applyMutation.data?.outcome ?? recovery?.application?.outcome,
     errors: [
       upsertMutation.error,
@@ -1508,7 +1590,7 @@ function useCredentialRecoveryState(connectionId: string) {
     requestApply: setProfileToApply,
     cancelApply: () => setProfileToApply(null),
     confirmApply: () => {
-      if (profileToApply) {
+      if (profileToApply && confirmable && requestScope?.isCurrent()) {
         applyMutation.mutate({
           id: connectionId,
           ref: profileToApply,
@@ -1570,25 +1652,6 @@ function CredentialRecoveryManagement({
   engineLabel: string;
   state: ReturnType<typeof useCredentialRecoveryState>;
 }) {
-  if (state.isLoading) {
-    return <SkeletonBlock count={2} label="Loading accounts" />;
-  }
-  // archive#771: this used to fall straight through to the (empty) management
-  // UI on a settled error, reading as "no accounts" instead of "the
-  // read failed". A retry that never had cached data has nothing to preserve.
-  if (state.isError && !state.recovery) {
-    return (
-      <ErrorState
-        title="Couldn't load accounts"
-        description={describeReadFailure(state.error)}
-        action={
-          <button type="button" onClick={() => state.refetch()}>
-            Retry
-          </button>
-        }
-      />
-    );
-  }
   return (
     <>
       <CredentialProfileEditor connectionId={connectionId} state={state} />
@@ -1659,7 +1722,7 @@ function CredentialProfileApplyConfirmation({
     <ConfirmModal
       isOpen={state.profileToApply !== null}
       title="Switch to this account"
-      message="One engine turn checks this account first and may be billed. If the check fails, the current account stays active."
+      message={accountSwitchWarning}
       confirmLabel="Check and switch"
       cancelLabel="Cancel"
       variant="warning"
@@ -1822,7 +1885,7 @@ function CredentialProfileLabelEditor({
         aria-label={`Label for ${profileRef}`}
         value={label}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="Management label"
+        placeholder="Label"
       />
       <button
         type="button"
@@ -1907,7 +1970,7 @@ function CredentialProfileCreateForm({
         aria-label="Account label"
         value={profileLabel}
         onChange={(event) => setProfileLabel(event.target.value)}
-        placeholder="Management label (optional)"
+        placeholder="Label (optional)"
       />
       <button
         type="button"
@@ -1942,7 +2005,7 @@ function CredentialProfileProvisioning({
 }) {
   const [includeCredentials, setIncludeCredentials] = useState(false);
   return (
-    <fieldset>
+    <fieldset className="editor-fieldset">
       <legend className="editor-label">Import settings</legend>
       <p className="editor-help">
         Copies your global {engineLabel} settings into an account. Sign-in
@@ -2015,7 +2078,7 @@ function CredentialRecoveryPolicy({
   onChange: (enabled: boolean) => void;
 }) {
   return (
-    <fieldset>
+    <fieldset className="editor-fieldset">
       <legend className="editor-label">Automatic switching</legend>
       <Checkbox
         id={`${connectionId}-credential-recovery-automatic`}

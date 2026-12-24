@@ -331,6 +331,9 @@ opting into `S2SCorrelatedTurnsV1` supplies exact correlated start/end/tool fact
 The server [VoiceSessionService](../../../src-server/voice/voice-session.ts), composed
 in [runtime service bootstrap](../../../src-server/runtime/bootstrap/runtime-service-bootstrap.ts),
 receives the ledger. The browser voice registry and plugin clients do not.
+Voice crosses no orchestration turn admission, so a session for a suspended
+Agent is refused before its provider opens, and suspending one ends its open
+sessions.
 
 The durable identity is the voice session, provider session, prompt and completion
 tuple. Duplicate starts do not create another `voice:*` run. In correlated mode,
@@ -451,6 +454,13 @@ but creation/update does not accept caller-declared execution authority.
 each run creates a Task in that Project (keyed by run id), dispatches it
 through the Task dispatcher, queues the prompt on the Task's chat through
 ScheduledConversationRuns, and writes a run summary as the Task summary.
+The schedule and its permission checks use the stable Project ID. At Task
+creation the runner resolves that ID to the current workspace slug and
+checks that the slug still belongs to the same Project before writing.
+The dispatcher gets no full-access grant. An Agent bound to an engine
+connection gets an explicit `ask` approval mode. Station's own engine has
+no per-run approval setting, so the runner pins `station-agent` and sends
+no override. Dispatch refuses a different engine if the binding changes.
 That Task and turn act as the job's `createdBy` exactly as recorded (#5126):
 the dispatch's `ownerUserId` and owner attribution and the queued turn's actor
 are the creator's, so the Session's station-control caller, Project role and
@@ -462,8 +472,9 @@ Project job starts nothing and its view carries `ownerNeeded`.
 supplies the Project existence and creator `execute` checks for creation,
 edits, enablement and manual runs. Disabling and deleting use the existing
 owner or person-operator admission even after the creator loses `execute`.
-The built-in ledger verifies the admitted job ID on update, removal and manual
-claim, so a replacement with the same name does not inherit admission.
+The built-in ledger verifies the admitted job ID on update, removal, manual
+claim and monitor restart, so a replacement with the same name does not inherit
+admission.
 Schedule composition uses Project `view` or person-operator authority for job and run reads,
 with the run's recorded destination or legacy owner rule still applied.
 [ProjectLifecycleService](../../../src-server/services/projects/project-lifecycle-service.ts),
@@ -473,6 +484,11 @@ no turn), interrupts a Project's running turns through
 `OrchestrationService.interruptTurn`, and tells the scheduler which Projects
 hold their jobs: `SchedulerLedger.claimDue`'s `held` predicate leaves those
 occurrences unclaimed. A failed Project read preserves a known hold.
+[AgentStewardshipService](../../../src-server/services/agents/agent-stewardship-service.ts)
+is a second turn admission, for one held Agent rather than a Project. It
+shares the [stop sweep](../../../src-server/services/orchestration/stop-turns.ts).
+The scheduler still claims a held Agent's jobs. Its direct turn adapter
+refuses before calling the model, because that turn skips the admission.
 The stop sweep has a 10-second deadline even if an engine never acknowledges
 its interrupt. [Project deletion](../../../src-server/routes/projects/projects.ts)
 stops if a turn is still running or the held revision changed. Station lists
@@ -487,8 +503,12 @@ scheduled-turn adapter. [ScheduledConversationRuns](../../../src-server/services
 queues each run on the target conversation's thread inbox as a framed Station
 turn under `scheduler:<runId>`, through the same hand-off check-backs use
 ([`submitStationFramedTurn`](../../../src-server/services/orchestration/station-turn-handoff.ts)),
-and settles from that turn's terminal event (a completion, an abort, or a
-non-retried `runtime.error`) within a 30-minute deadline. It holds a permit
+and settles from that turn's first completion, abort, settled Stop or
+non-retried `runtime.error` within a 30-minute deadline. Station's
+`session.stop-settled` closes the attempt as failed even when the engine
+acknowledges Stop without emitting a separate abort. When Station could not store
+the turn's ending (`turnObservationLost`) and no terminal follows it, the attempt
+settles `indeterminate` at once instead of waiting out the deadline. It holds a permit
 from its own pool (`maxConcurrentConversationHandoffs`) only until the turn is
 queued, never while it waits. A dedicated target's first run starts its
 conversation through the foreground execution seam; the ledger records the id
@@ -522,8 +542,16 @@ External monitor jobs follow a separate path in the same owner: the
 observes its configured source, and runtime support can create an idempotent
 Task and dispatch it with explicit Project/Agent identity and monitor limits.
 Missing authority or exhausted budget does not fall through to the ordinary
-model-turn adapter. This path is not proof that an arbitrary external source
-or provider is available.
+model-turn adapter. When a Task settles without usage, an explicit resolve
+reads the stored events of its recorded Session and first turn through the
+[Task turn supervisor](../../../src-server/services/scheduling/monitor-task-supervisor.ts),
+even after the live observer is gone. The read starts no timer and stops no
+turn. It leaves out turns started after settlement, and the monitor stays paused
+until every remaining turn has ended and reported tokens. A limit stop can settle
+a Task as indeterminate with known usage. The job list then reports
+`needsResolution` for that trigger, ahead of any newer one, and restart stays
+refused until it is resolved; the recorded usage is kept. This path is not proof
+that an arbitrary external source or provider is available.
 
 Automation `github-poll` sources (epic #3439) ride the same tick without a
 timer of their own: [BuiltinScheduler](../../../src-server/services/scheduling/builtin-scheduler.ts)

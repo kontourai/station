@@ -6,18 +6,23 @@
 // (scripts/lib/portable-publication.mjs) to the nightly ring:
 //
 //   version        --marketing-version X.Y.Z --version-code N
+//   reservation    --cohort-plan P --source-sha S --run-id R  (GITHUB_OUTPUT lines)
 //   locations      --repository owner/name --version V   (GITHUB_OUTPUT lines)
 //   dry-run-keys   --out-dir D                  (ephemeral key + key table)
 //   check-payload  --payload P --version V --source-sha S  (this run's Nightly)
 //   check-archives --payload P --archives D     (local bytes are the signed ones)
 //   verify         --manifest <file|https URL> --expected-payload P [--keys T]
 //   verify-assets  --payload P                  (published bytes are the signed ones)
+//   published      --repository owner/name --version V --source-sha S  (GITHUB_OUTPUT line)
 //   not-regressing --candidate-version V --current <file|https URL> [--keys T]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CHANNEL_VERSION } from '../packages/shared/src/release-manifest.mjs';
+import {
+  CHANNEL_VERSION,
+  verifyReleaseManifest,
+} from '../packages/shared/src/release-manifest.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import {
   MAX_ANDROID_VERSION_CODE,
@@ -38,6 +43,7 @@ import {
   verifyPublishedAssets,
 } from './lib/portable-publication.mjs';
 import { PUBLIC_MANIFEST_POINTERS } from './lib/public-release-locations.mjs';
+import { canonicalJson, createCohortPlan } from './release-cohort.mjs';
 
 export {
   checkArchives,
@@ -99,6 +105,36 @@ export function portableNightlyVersion(marketingVersion, versionCode) {
   return version;
 }
 
+/**
+ * The version this run's native plan reserved, read from the plan artifact
+ * rather than from the staging workflow's outputs. The plan must be in its
+ * canonical content-bound form and name this Nightly's own source and run, so
+ * a changed plan, or one from another run, is refused.
+ */
+export function reservedNightlyVersion(plan, { sourceSha, runId }) {
+  if (canonicalJson(plan) !== canonicalJson(createCohortPlan(plan)))
+    throw new Error('cohort plan is not its canonical content-bound form');
+  if (plan.channel !== RING)
+    throw new Error(`cohort plan is for ${plan.channel}, not ${RING}`);
+  if (plan.sourceSha !== sourceSha)
+    throw new Error(
+      `cohort plan names source ${plan.sourceSha}, not ${String(sourceSha)}`,
+    );
+  if (plan.workflowRunId !== runId)
+    throw new Error(
+      `cohort plan belongs to run ${plan.workflowRunId}, not ${String(runId)}`,
+    );
+  const { android, desktop } = plan.versionIdentities;
+  const versionCode = String(android.versionCode);
+  if (desktop.bundleVersion !== versionCode)
+    throw new Error(
+      `cohort plan reserves ${versionCode} for Android but ${desktop.bundleVersion} for desktop`,
+    );
+  const marketingVersion = desktop.version.split('-')[0];
+  portableNightlyVersion(marketingVersion, versionCode);
+  return { marketingVersion, versionCode };
+}
+
 /** Negative, zero or positive as `left` orders before, with or after `right`. */
 export function compareNightlyVersions(left, right) {
   return compareRingVersions(RING, left, right);
@@ -151,6 +187,30 @@ export function assertPayloadIdentity(payload, { version, sourceSha }) {
   );
 }
 
+/**
+ * Whether this Nightly's server is already published. A rerun of the same run
+ * asks before it builds the server again. False only when the versioned
+ * release has no public manifest. Anything published under this version that
+ * is not exactly this Nightly throws: a bad signature, another source, or
+ * archives that are not the bytes the manifest signs.
+ */
+export async function alreadyPublished(
+  { manifest, version, sourceSha, keys },
+  options = {},
+) {
+  const envelope = await readManifest(manifest, {
+    ...options,
+    allowMissing: true,
+  });
+  if (envelope === null) return false;
+  const payload = verifyReleaseManifest(envelope, keys, {
+    expectedChannel: RING,
+  });
+  assertPayloadIdentity(payload, { version, sourceSha });
+  await verifyPublishedAssets(payload, options);
+  return true;
+}
+
 function readJson(path) {
   return JSON.parse(readFileSync(resolve(path), 'utf8'));
 }
@@ -172,6 +232,8 @@ async function main(argv) {
       keys: { type: 'string' },
       'candidate-version': { type: 'string' },
       'source-sha': { type: 'string' },
+      'cohort-plan': { type: 'string' },
+      'run-id': { type: 'string' },
       current: { type: 'string' },
     },
     strict: true,
@@ -183,6 +245,16 @@ async function main(argv) {
         `${portableNightlyVersion(values['marketing-version'], values['version-code'])}\n`,
       );
       return;
+    case 'reservation': {
+      const reserved = reservedNightlyVersion(readJson(values['cohort-plan']), {
+        sourceSha: values['source-sha'],
+        runId: values['run-id'],
+      });
+      process.stdout.write(
+        `marketing_version=${reserved.marketingVersion}\nversion_code=${reserved.versionCode}\n`,
+      );
+      return;
+    }
     case 'locations': {
       const l = publicationLocations(values.repository, values.version);
       process.stdout.write(
@@ -244,6 +316,20 @@ async function main(argv) {
       await verifyPublishedAssets(readJson(values.payload));
       process.stdout.write('every published archive matches the manifest\n');
       return;
+    case 'published': {
+      const { baseUrl, manifestAsset } = publicationLocations(
+        values.repository,
+        values.version,
+      );
+      const published = await alreadyPublished({
+        manifest: `${baseUrl}${manifestAsset}`,
+        version: values.version,
+        sourceSha: values['source-sha'],
+        keys: keys(),
+      });
+      process.stdout.write(`published=${published}\n`);
+      return;
+    }
     case 'not-regressing': {
       const current = await readManifest(values.current, {
         allowMissing: true,
@@ -260,7 +346,7 @@ async function main(argv) {
     }
     default:
       throw new Error(
-        'Usage: portable-nightly-publication.mjs <version|locations|dry-run-keys|check-payload|check-archives|verify|verify-assets|not-regressing> ...',
+        'Usage: portable-nightly-publication.mjs <version|reservation|locations|dry-run-keys|check-payload|check-archives|verify|verify-assets|published|not-regressing> ...',
       );
   }
 }

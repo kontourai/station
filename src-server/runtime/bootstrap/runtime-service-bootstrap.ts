@@ -2,6 +2,7 @@ import type { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { EngineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import { agentHoldMessage } from '@kontourai/station-contracts/agent-stewardship';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
@@ -33,6 +34,7 @@ import {
   registerEngineCredentials,
 } from '../../services/acp/engine-credentials.js';
 import { AgentService } from '../../services/agents/agent-service.js';
+import { AgentStewardshipStore } from '../../services/agents/agent-stewardship-store.js';
 import { SkillService } from '../../services/agents/skill-service.js';
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
 import { ConnectionService } from '../../services/connections/connection-service.js';
@@ -70,6 +72,10 @@ import type { EnvironmentSecurityService } from '../../services/ssh/environment-
 import { SshEnvironmentService } from '../../services/ssh/ssh-environment-service.js';
 import { NovaSonicProvider } from '../../voice/providers/nova-sonic.js';
 import { VoiceSessionService } from '../../voice/voice-session.js';
+import {
+  type ToolServerConnectionStatus,
+  toolServerConnectionsFor,
+} from '../mcp/tool-server-connections.js';
 import type { IAgentHooks } from '../types.js';
 import { createPersonalRuntimeRequestGuard } from './runtime-tenant-context.js';
 
@@ -111,7 +117,7 @@ interface RuntimeServiceBootstrapContext {
   agentHooks: Map<string, IAgentHooks>;
   mcpConfigs: Map<string, any>;
   mcpCustody: MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -253,7 +259,13 @@ export function createRuntimeServiceBundle(
 
   const secretBindingAdministration = new FileSecretBindingAdministration(
     context.projectHomeDir,
-    { logger: context.logger },
+    {
+      logger: context.logger,
+      onIntegrationValuesChanged: (integrationIds) => {
+        const connections = toolServerConnectionsFor(context.mcpCustody);
+        for (const id of integrationIds) connections.renew(id);
+      },
+    },
   );
   const secretBindingIntegrationAdministration =
     new SecretBindingIntegrationService(
@@ -356,6 +368,13 @@ export function createRuntimeServiceBundle(
   const fileTreeService =
     factories.createFileTreeService?.() ?? new FileTreeService();
   const ptyAdapter = factories.createPtyAdapter?.() ?? new NodePtyAdapter();
+  // #6397: voice runs an Agent without crossing the turn admission.
+  const agentHoldReason = (slug: string) =>
+    agentHoldMessage(
+      new AgentStewardshipStore(
+        context.configLoader.getProjectHomeDir(),
+      ).record(slug),
+    );
   const voiceService =
     factories.createVoiceService?.({
       providerFactory: () => new NovaSonicProvider({ region: 'us-east-1' }),
@@ -365,6 +384,7 @@ export function createRuntimeServiceBundle(
       voiceAgentSlug: 'station-voice',
       onFirstSession: () => context.bootstrapVoiceAgent(),
       voiceTurnRuns: context.orchestrationEventStore.voiceTurnRunAuthority(),
+      agentHoldReason,
     }) ??
     new VoiceSessionService({
       providerFactory: () => new NovaSonicProvider({ region: 'us-east-1' }),
@@ -374,6 +394,7 @@ export function createRuntimeServiceBundle(
       voiceAgentSlug: 'station-voice',
       onFirstSession: () => context.bootstrapVoiceAgent(),
       voiceTurnRuns: context.orchestrationEventStore.voiceTurnRunAuthority(),
+      agentHoldReason,
     });
 
   const monitoringEmitter =

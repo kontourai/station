@@ -116,6 +116,8 @@
 
     "src-ui/src/hooks/useTurnNotificationReads.ts",
 
+    "src-ui/src/platform/native/NativeShellPreviews.tsx",
+
     "src-desktop/src/native_previews.rs",
 
     "src-ui/src/components/notifications/toast-plan.ts",
@@ -136,7 +138,13 @@
 
     "src-ui/src/components/notifications/NotificationOpenFailure.tsx",
 
-    "src-ui/src/platform/native/NativeShellStatus.tsx"
+    "src-ui/src/components/notifications/LazyNotificationContainer.tsx",
+
+    "src-ui/src/components/notifications/LazyNotificationContainer.css",
+
+    "src-ui/src/components/attention/NeedsInputReply.tsx",
+
+    "src-ui/src/hooks/useAttentionInbox.ts"
   ],
 
   "checks": [

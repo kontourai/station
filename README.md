@@ -22,8 +22,8 @@ Station is open source and has a public SDK for plugins.
 
 <table>
   <tr>
-    <td align="center" valign="top"><img src="tests/screenshots.baseline/home.png" height="300" alt="Station Home, where you describe what you want done, choose an agent and a model, and start the work."><br>Start work from Home</td>
-    <td align="center" valign="top"><img src="tests/screenshots.baseline/mobile-home.png" height="300" alt="Station Home on a phone, with the same request box and agent choice."><br>Continue on your phone</td>
+    <td align="center" valign="top"><img src="tests/screenshots.baseline/home.png" height="300" alt="Station Home on first start. It offers two coding agents and Station’s own engine, above the box where you describe what you want done."><br>Choose what does the work</td>
+    <td align="center" valign="top"><img src="tests/screenshots.baseline/mobile-home.png" height="300" alt="Station Home on a phone, with the same choice of what does the work."><br>The same Home on a phone</td>
     <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="tests/screenshots.baseline/task-capabilities-dark-mobile.png"><source media="(prefers-color-scheme: light)" srcset="tests/screenshots.baseline/task-capabilities-light-mobile.png"><img src="tests/screenshots.baseline/task-capabilities-light-mobile.png" height="300" alt="A Station Task room on a phone, listing its plan, work chats, and artifacts and receipts."></picture><br>Check a Task from anywhere</td>
   </tr>
 </table>

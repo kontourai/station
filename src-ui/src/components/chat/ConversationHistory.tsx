@@ -297,12 +297,12 @@ export function ConversationHistory({
           <SkeletonList
             count={2}
             withIcon={false}
-            label="Loading older messages"
+            label="Loading older conversations"
           />
         ) : loadMoreError ? (
           <>
             <p className="conversation-history__pagination-status" role="alert">
-              Could not load older messages. Try again.
+              Couldn't load older conversations. Try again.
             </p>
             <Button
               className="conversation-history__load-more tap-target"
@@ -320,7 +320,7 @@ export function ConversationHistory({
           </Button>
         ) : visibleConversations.length > 0 ? (
           <p className="conversation-history__pagination-status">
-            No more messages
+            No more conversations
           </p>
         ) : null}
       </div>

@@ -1,0 +1,15 @@
+{
+  "revision": "e1a3b22406cb151d4e9aa88d44c32e119685f95e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Project default against the current Station selection, missing and ambiguous destinations, and a refused peer list. The missing default warning now follows the selected destination and clears after an explicit override. The regression failed before the change. Dispatch stays blocked until an explicit usable choice, and the default remains saved. This is the existing choice order in the chat composer guide. No SDK, consent, server or persistence changes.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the Project default against the current Station selection, missing and ambiguous destinations, and a refused peer list. The missing default warning now follows the selected destination and clears after an explicit override. The regression failed before the change. Dispatch stays blocked until an explicit usable choice, and the default remains saved. This is the existing choice order in the chat composer guide. No SDK, consent, server or persistence changes.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Project default against the current Station selection, missing and ambiguous destinations, and a refused peer list. The missing default warning now follows the selected destination and clears after an explicit override. The regression failed before the change. Dispatch stays blocked until an explicit usable choice, and the default remains saved. This is the existing choice order in the chat composer guide. No SDK, consent, server or persistence changes.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the Project default against the current Station selection, missing and ambiguous destinations, and a refused peer list. The missing default warning now follows the selected destination and clears after an explicit override. The regression failed before the change. Dispatch stays blocked until an explicit usable choice, and the default remains saved. This is the existing choice order in the chat composer guide. No SDK, consent, server or persistence changes.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the Project default against the current Station selection, missing and ambiguous destinations, and a refused peer list. The missing default warning now follows the selected destination and clears after an explicit override. The regression failed before the change. Dispatch stays blocked until an explicit usable choice, and the default remains saved. This is the existing choice order in the chat composer guide. No SDK, consent, server or persistence changes.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]}
+  ]
+}

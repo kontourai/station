@@ -110,7 +110,7 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigationOptional: () => null,
 }));
 
-import { NotificationHistory } from '../components/notifications/NotificationHistory';
+import NotificationHistory from '../components/notifications/NotificationHistory';
 import { NotificationsPage } from '../pages/NotificationsPage';
 
 const now = '2026-10-04T12:00:00.000Z';

@@ -64,6 +64,7 @@ import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { STATION_CONTROL_MCP_PATH } from '../../../routes/mcp/station-control-mcp-route.js';
 import { UI_NAVIGATE_AUDIENCE_FIELD } from '../../../routes/projects/ui-commands.js';
+import { refusedOnWebSocket } from '../../../security/pairing-route-scopes.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
@@ -113,6 +114,25 @@ import { configureRuntimeRoutes } from '../runtime-routes.js';
 
 /** The `privateMemory` setting (it replaced the private-memory preview). */
 let privateMemorySetting = false;
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
 
 vi.mock(
   '@kontourai/station-contracts/terminal-transport',
@@ -929,6 +949,48 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         expect([401, 403]).toContain(minted.status);
         expect(minted.ticket).toBeUndefined();
       }
+    },
+  );
+
+  test.each([
+    ['member-bound', { principalBinding: { provider: 'local', id: 'member' } }],
+    ['delegated', { kind: 'delegation' }],
+  ] as const)(
+    'production terminal ticket mint refuses a current %s device with terminal scope',
+    async (name, difference) => {
+      stationGate.open = true;
+      const { base, security } = await setup(true);
+      vi.spyOn(security, 'verifyOperatorCredential').mockReturnValue(false);
+      vi.spyOn(security, 'resolveGrantedScope').mockReturnValue(
+        'orchestration:read orchestration:operate terminal:operate',
+      );
+      const own = { id: 'remote-device', kind: 'device', revokedAt: null };
+      const identify = vi.spyOn(security, 'identifyDevice');
+      const paired = vi.spyOn(security.devicePairing, 'identifyDevice');
+      const present = (device: object) => {
+        identify.mockReturnValue(device as never);
+        paired.mockReturnValue(device as never);
+      };
+      // Control: the same request from the operator's own device is admitted.
+      present(own);
+      expect((await mintTicket(base, OPERATOR_CREDENTIAL)).status).toBe(200);
+      const device = { ...own, ...difference };
+      // A Station opens no socket at all; the route refuses it a ticket too.
+      expect(refusedOnWebSocket(device as never)).toBe(name === 'delegated');
+      present(device);
+      const response = await fetch(`${base}/api/terminal/tickets`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+          origin: base,
+        },
+      });
+      // The route's own refusal, not an earlier HTTP admission failure.
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        success: false,
+        error: 'Terminal access refused',
+      });
     },
   );
 

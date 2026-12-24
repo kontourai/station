@@ -114,7 +114,7 @@ import {
 import { SessionSummaryCard } from './SessionSummaryCard';
 import { SmoothStreamingMessage } from './SmoothStreamingMessage';
 import { StreamingMessage } from './StreamingMessage';
-import { ModelChangeMarker } from './TranscriptChangeMarker';
+import { AnsweredByMarker, ModelChangeMarker } from './TranscriptChangeMarker';
 import { transcriptMarkerLabel } from './TranscriptMarker';
 import { renderTranscriptToolCall } from './TranscriptToolCall';
 import {
@@ -367,6 +367,13 @@ const OLDER_AUTO_LOAD_BAND_PX = 96;
 // many consecutive frames.
 const OLDER_RESTORE_STABLE_FRAMES = 4;
 const VIRTUALIZE_AFTER_MESSAGE_COUNT = 40;
+
+/** A linked message is centred when it fits, else shown from its first line. */
+function linkedMessageBlock(row: Element, viewport: Element) {
+  return row.getBoundingClientRect().height > viewport.clientHeight
+    ? ('start' as const)
+    : ('center' as const);
+}
 // A pinned transcript counts a scroll this close to its end as still pinned
 // (a dock/keyboard transition can land it a little short).
 const PINNED_TOLERANCE_PX = 32;
@@ -1265,11 +1272,18 @@ function ChatMessageListComponent({
           stableFrames >= TURN_REVEAL_STABLE_FRAMES ||
           frames >= TURN_REVEAL_MAX_FRAMES
         ) {
-          const anchor = captureChatScrollAnchor(element);
-          if (messageReveal) {
-            const target = element.querySelector(
+          const target =
+            messageReveal &&
+            element.querySelector(
               `[data-chat-message-key="${CSS.escape(messageReveal.rowId)}"]`,
             );
+          // The virtualizer centred it by an estimate. Its height is known now.
+          if (target && linkedMessageBlock(target, element) === 'start') {
+            target.scrollIntoView({ block: 'start' });
+            noteProgrammaticScroll(element);
+          }
+          const anchor = captureChatScrollAnchor(element);
+          if (messageReveal) {
             const bounds = element.getBoundingClientRect();
             const rowBounds = target?.getBoundingClientRect();
             if (
@@ -1290,7 +1304,12 @@ function ChatMessageListComponent({
       };
       revealFrameRef.current = requestAnimationFrame(settle);
     },
-    [cancelRevealCapture, messagesContainerRef, turnForAnchor],
+    [
+      cancelRevealCapture,
+      messagesContainerRef,
+      noteProgrammaticScroll,
+      turnForAnchor,
+    ],
   );
   // History replay keeps its own timeline; the live transcript gets the rail.
   const turnNavigation = !activeSession.replay && turnLandmarks.length > 0;
@@ -1675,7 +1694,9 @@ function ChatMessageListComponent({
       ) ?? [],
     ).find((node) => node.dataset.chatMessageKey === requestedMessageRowId);
     if (!target) return;
-    target.scrollIntoView({ block: 'center' });
+    target.scrollIntoView({
+      block: linkedMessageBlock(target, messagesContainerRef.current),
+    });
     // The reveal is the reader's position now: a later content resize keeps
     // this row, not the one they were on before the link opened.
     const element = messagesContainerRef.current;
@@ -1975,6 +1996,9 @@ function ChatMessageListComponent({
           !messageRevealPending.current &&
           !reopenPendingRef.current
         ) {
+          // Restore a mounted row before this frame paints, while React
+          // reopens the virtualized page at the same bookmark.
+          if (restoreChatScrollAnchor(el, bookmark)) noteProgrammaticScroll(el);
           writeTranscriptReaderPosition(readerPositionKey, bookmark);
           preserveBookmarkOnExit.current = true;
           reopenPendingRef.current = true;
@@ -2118,7 +2142,7 @@ function ChatMessageListComponent({
   useLayoutEffect(() => {
     const el = messagesContainerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
+    const onGrowth = () => {
       measureGrowth(el);
       // Hidden: no anchor to take (see the size observer above).
       if (el.clientHeight === 0) return;
@@ -2194,6 +2218,27 @@ function ChatMessageListComponent({
         markTranscriptPhase('content-reanchor', { key: traceKey(anchor.key) });
       }
       visibleAnchorRef.current = captureChatScrollAnchor(el);
+    };
+    let growthFrame = 0;
+    const observer = new ResizeObserver(() => {
+      // Protect the reader's position before paint. A transcript that still
+      // fits has no offset to preserve while its first reply settles.
+      if (
+        lastKnownScrollTopRef.current ||
+        isUserScrolledUpRef.current ||
+        readerHoldRef.current ||
+        readerActing() ||
+        externalScrollContainerRef
+      ) {
+        if (growthFrame) cancelAnimationFrame(growthFrame);
+        growthFrame = 0;
+        onGrowth();
+        return;
+      }
+      growthFrame ||= requestAnimationFrame(() => {
+        growthFrame = 0;
+        onGrowth();
+      });
     });
     for (const child of el.children) observer.observe(child);
     const children = new MutationObserver((mutations) => {
@@ -2228,6 +2273,7 @@ function ChatMessageListComponent({
         : {}),
     });
     return () => {
+      if (growthFrame) cancelAnimationFrame(growthFrame);
       observer.disconnect();
       children.disconnect();
     };
@@ -3175,7 +3221,7 @@ function ChatMessageListComponent({
         </div>
       );
     const messageId = (row.message as ChatMessage & { id?: string }).id;
-    const modelChange = changeFacts.get(row.index)?.modelChange;
+    const { modelChange, answeredBy } = changeFacts.get(row.index) ?? {};
     const article = (
       <article
         className="chat-message-anchor"
@@ -3216,11 +3262,15 @@ function ChatMessageListComponent({
         </TranscriptRowContent>
       </article>
     );
-    // The model change is its own item before the answer it explains, read
-    // once and never as part of that answer.
-    return modelChange ? (
+    // What happened to the model is its own item before the answer it
+    // explains, read once and never as part of that answer.
+    return answeredBy || modelChange ? (
       <>
-        <ModelChangeMarker change={modelChange} />
+        {answeredBy ? (
+          <AnsweredByMarker change={answeredBy} />
+        ) : modelChange ? (
+          <ModelChangeMarker change={modelChange} />
+        ) : null}
         {article}
       </>
     ) : (
@@ -3566,6 +3616,7 @@ function ChatMessageListComponent({
                           rowIndex={rowIndex}
                           scrollElement={messagesContainerRef}
                           onProgrammaticScroll={noteVirtualizedScroll}
+                          onRangeChange={turnViewport.onRangeChange}
                           renderRow={renderTranscriptRow}
                           followTail={
                             !isUserScrolledUp &&

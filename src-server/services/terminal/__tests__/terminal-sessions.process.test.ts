@@ -406,7 +406,8 @@ describe('durable terminal sessions with real node-pty', () => {
     await exited(opened.terminalId);
     const text = snapshot.journal.records.map((record) => record.data).join('');
     expect(snapshot.journal.reset).toBe(true);
-    expect(text.split('\n').length).toBeLessThanOrEqual(13);
+    // The line limit is what stays; one more record can be waiting to go.
+    expect(text.split('\n').length).toBeLessThanOrEqual(12 + 4 + 1);
     expect(text).not.toContain('\ufffd');
     const directory = join(home, 'terminal-journals', opened.terminalId);
     const files = (await readdir(directory)).filter((name) =>
@@ -450,7 +451,7 @@ describe('durable terminal sessions with real node-pty', () => {
       .join('');
     await exited(memory.terminalId);
     expect(Buffer.byteLength(memoryText)).toBeLessThanOrEqual(1024);
-    expect(memoryText.split('\n').length).toBeLessThanOrEqual(5);
+    expect(memoryText.split('\n').length).toBeLessThanOrEqual(4 + 4 + 1);
     expect(memoryText).not.toContain('\ufffd');
     expect(await readdir(join(home, 'terminal-journals'))).not.toContain(
       memory.terminalId,
@@ -1445,14 +1446,14 @@ exec /bin/ps "$@"
         if (windows) {
           // ConPTY renders the newline-free 8 MiB as ~105k screen rows,
           // each ending in a line break, so the 5000-line retention keeps
-          // only the newest rows.
+          // only the newest rows: that many, and less than two segments over.
           expect(snapshot.journal.reset).toBe(true);
-          expect(
-            snapshot.journal.records
-              .map((record) => record.data)
-              .join('')
-              .split('\n').length,
-          ).toBeLessThanOrEqual(5001);
+          const rows = snapshot.journal.records
+            .map((record) => record.data)
+            .join('')
+            .split('\n').length;
+          expect(rows).toBeGreaterThanOrEqual(5_000);
+          expect(rows).toBeLessThanOrEqual(5_700);
           expect(bytes).toBeGreaterThan(256 * 1024);
         } else expect(bytes).toBeGreaterThanOrEqual(8 * 1024 * 1024);
         const directory = join(home, 'terminal-journals', opened.terminalId);

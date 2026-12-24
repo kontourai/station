@@ -558,7 +558,8 @@ reference cannot be known fails the release closed. Every upload re-derives
 the store's health under the lock with the same scan (no cached state), and
 any unknown record or unreadable or linked `bindings/` level refuses it with
 `project_room_files_unavailable`, as does a failed write (typed as
-`RoomStorageFailure`); the marker is a diagnostic only. Repair is offline
+`RoomStorageFailure`); the marker is a diagnostic only. An almost full disk
+answers `409 project_room_disk_low` before anything is written. Repair is offline
 only: with every Station process stopped, fix or remove the damaged record
 under `bindings/`. A non-empty, linked or unreadable `repair/` (an earlier
 build's inbox) blocks uploads and releases and is never applied or deleted. The store never
@@ -767,8 +768,17 @@ Overview shows status, completion criteria, subtasks, decisions, blockers and
 kept deliverables. The Linked chats section on Overview checks access to
 each Agent conversation separately. Chat shows the Task room. Plan owns the
 autosaved document.
-Details mounts the UI-only, default-off `task-capabilities` preview's
-[TaskCapabilityPath](../../../src-ui/src/views/task-workspace/TaskCapabilityPath.tsx). Its links use the existing Task view selector. Opening tool
+
+[TaskRelationshipsProvider](../../../src-ui/src/views/task-workspace/TaskRelationships.tsx)
+keeps one subtask title, creation request and unsaved-changes guard across
+views. Overview and Details read the child list while visible. An unsent
+title lives in memory for the current Station authority, Project and Task
+incarnation. Only a submitted request can be restored from session storage
+for retry with its original operation ID.
+
+The UI-only, default-off `task-capabilities` preview mounts
+[TaskCapabilityPath](../../../src-ui/src/views/task-workspace/TaskCapabilityPath.tsx)
+only in Details. Its links use the existing Task view selector. Opening tool
 inspection reads the SDK tool library's access projection, then the exact
 Project catalog only for a person who can manage its Agents. Reads are bound to
 the current Station authority and Task incarnation; mismatched Project or
@@ -1350,6 +1360,9 @@ holds must finish within one input batch; incomplete gestures and unsupported
 kinds are refused before delivery. Input batches are serialized; observations
 may overlap. Failed dispatch cancels held input by releasing its fence.
 Input reports the post-completion lease.
+Between calls an in-memory record keeps each device with the chat that last used
+it; `chatState` says whether that chat's Agent is replying, silent or deleted.
+Another chat's Agent is refused `device-in-use`, a person never is.
 Live device tools require the operator Agent access opt-in;
 closing for everyone additionally requires operator standing and creator identity.
 Open observes without claiming input. Its optional reveal intent is scoped to

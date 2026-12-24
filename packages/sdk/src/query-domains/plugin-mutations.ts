@@ -5,6 +5,8 @@ import {
 } from '@kontourai/station-contracts/plugin';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase, addProjectLayoutFromPlugin } from '../api';
+import { apiErrorMessage } from '../api-core';
+import { authenticatedFetch } from '../client/http';
 import type { MutationOptions } from '../query-core';
 
 function invalidatePluginQueries(
@@ -590,43 +592,6 @@ export function useAddProjectLayoutFromPluginMutation(
     },
     onError: (error, variables) => {
       options?.onError?.(error, variables);
-    },
-  });
-}
-
-import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
-import {
-  revokeWorkspaceHomeRoleGrant,
-  WORKSPACE_HOME_ROLE_QUERY_KEY,
-} from './plugin-queries';
-/**
- * Revokes the Workspace Home role (station#3122 stage 3). Removing the
- * record is the whole effect: the built-in Home needs no record to exist,
- * which is what makes it un-removable rather than merely un-removed.
- *
- * The transition to the floor is OPTIMISTIC: the moment the user revokes,
- * the cached status becomes `none` — the narrowing direction, always safe —
- * so a granted render cannot outlive the click on a slow or failing wire.
- * `onSettled` then refetches the server's derivation either way: a failed
- * revoke honestly restores `granted`; a successful one confirms the floor.
- */
-export function useRevokeWorkspaceHomeRoleMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: revokeWorkspaceHomeRoleGrant,
-    onMutate: async () => {
-      await queryClient.cancelQueries({
-        queryKey: [...WORKSPACE_HOME_ROLE_QUERY_KEY],
-      });
-      queryClient.setQueryData([...WORKSPACE_HOME_ROLE_QUERY_KEY], {
-        state: 'none',
-      });
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({
-        queryKey: [...WORKSPACE_HOME_ROLE_QUERY_KEY],
-      });
     },
   });
 }

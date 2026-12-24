@@ -309,17 +309,13 @@
 
 /* A phone: the shared sheet geometry, docked to the bottom edge. */
 .session-context-sheet-overlay[data-sheet] {
-  align-items: flex-end;
   justify-content: center;
-  padding: 0;
   background: rgba(0, 0, 0, 0.45);
 }
 
 .session-context-sheet-overlay[data-sheet] .session-context-sheet-panel {
-  width: 100%;
   max-height: min(80dvh, 640px);
-  border-radius: 14px 14px 0 0;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: var(--safe-bottom, 0px);
 }
 
 /* The clipboard commands share one wrapping line under Chat inventory: three
@@ -368,4 +364,36 @@
     :has(li, .session-scheduled, .session-context-card__footer)
   ) {
   display: none;
+}
+
+/* #6067: the chat's Station tools, folded to a count. */
+.session-context-card__station-tools-toggle {
+  min-block-size: var(--touch-target-min, var(--k-space-6));
+  font-weight: 600;
+}
+
+.session-context-card__station-tools {
+  display: grid;
+  gap: var(--k-space-1);
+}
+
+.session-context-card__station-tools ul {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-context-card__station-tools code {
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* The link lines up with the row's words, keeping its touch height. */
+.session-context-card__link.session-context-card__station-tools-link {
+  justify-self: start;
+  width: auto;
+  padding-inline: 0;
 }

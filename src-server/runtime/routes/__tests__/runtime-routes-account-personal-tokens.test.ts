@@ -40,6 +40,7 @@ import {
   INTERNAL_INGRESS_IDENTITY_HEADER,
 } from '../../../utils/internal-api-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
@@ -220,7 +221,7 @@ describe('account-tied personal access tokens over the production composition', 
         ) => usageExportOwnerIds(authority, scope, () => undefined),
       }),
       eventBus,
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
     });
     const result = configureRuntimeRoutesProduction(
       context as unknown as Parameters<

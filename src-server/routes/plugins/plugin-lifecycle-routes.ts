@@ -117,7 +117,11 @@ import {
 } from './plugin-install-routes.js';
 import { pluginInstallTrustErrorResponse } from './plugin-install-trust-errors.js';
 import { loadPluginProviders } from './plugin-loader.js';
-import { personOnly } from './plugin-person-approval.js';
+import {
+  attributeStationPluginInstall,
+  forgetStationPluginInstall,
+  stationPluginOperatorOnly,
+} from './plugin-operator-authority.js';
 import {
   readLifecycleProposalId,
   recordProposalCompletion,
@@ -524,12 +528,13 @@ export function registerPluginLifecycleRoutes(
     };
   };
 
-  // Updating pulls and runs new code: the person check on the route, and the
-  // authority to choose a command ahead of it.
-  // (The person check also stays on the route; it runs first here so its
-  // refusal is the one a delegated or unconfirmed device reads.)
-  app.use('/:name/update', personOnly('update a plugin'), commandChoiceOnly);
-  app.post('/:name/update', personOnly('update a plugin'), async (c) => {
+  // Updating pulls and runs new Station-wide code: the operator's alone
+  // (authority model E-1), refused before the installation is read, with the
+  // older command-authority gate kept as a floor behind it. The check also
+  // stays on the route itself.
+  const operatorUpdates = stationPluginOperatorOnly('update a plugin');
+  app.use('/:name/update', operatorUpdates, commandChoiceOnly);
+  app.post('/:name/update', operatorUpdates, async (c) => {
     const name = param(c, 'name');
     try {
       assertPluginNameSegment(name);
@@ -794,6 +799,12 @@ export function registerPluginLifecycleRoutes(
           { kind: 'update', pluginName: name },
           logger,
         );
+        await attributeStationPluginInstall(
+          c.req.raw,
+          projectHomeDir,
+          mutation.value,
+          logger,
+        );
         // LP-C: the install transaction released its locks.
         const settled = await settlePluginCommandEffectsForResponse(
           projectHomeDir,
@@ -948,14 +959,19 @@ export function registerPluginLifecycleRoutes(
                       throw new PluginUpdateRejectedError(result.message);
                     }
                   } else if (ownRepository) {
-                    await execGit([...ownRepository, 'pull', '--ff-only'], {
-                      cwd: pluginDir,
-                      timeout: 30000,
-                      // Station-owned plugin directory; its origin is the
-                      // source the operator installed from, which may be a
-                      // local git path (#2363).
-                      hardening: { allowFileProtocol: true },
-                    });
+                    try {
+                      await execGit([...ownRepository, 'pull', '--ff-only'], {
+                        cwd: pluginDir,
+                        timeout: 30000,
+                        // A plugin installed by the operator may track a local path (#2363).
+                        hardening: { allowFileProtocol: true },
+                      });
+                    } catch (cause) {
+                      throw new Error(
+                        'Git pull failed. Check access to the upstream branch and whether it can fast-forward.',
+                        { cause },
+                      );
+                    }
                   } else {
                     throw new PluginUpdateRejectedError(
                       'Plugin is not git-backed',
@@ -1239,7 +1255,11 @@ export function registerPluginLifecycleRoutes(
     }
   });
 
-  app.delete('/:name', personOnly('remove a plugin'), async (c) => {
+  // Authority model E-3, S3 SQ-8: uninstall removes the plugin for everyone,
+  // so it is the operator's, refused before any lookup so the answer says
+  // nothing about which plugins exist.
+  const operatorRemoves = stationPluginOperatorOnly('remove a plugin');
+  app.delete('/:name', operatorRemoves, async (c) => {
     const reason = c.req.query('telemetryFeedbackReason');
     if (
       reason !== undefined &&
@@ -1351,6 +1371,11 @@ export function registerPluginLifecycleRoutes(
             error: errorMessage(error),
           });
         }
+        await forgetStationPluginInstall(
+          projectHomeDir,
+          installedPluginName,
+          logger,
+        );
       }
       const proposalOutcome = await recordProposalCompletion(
         deps.proposals,
@@ -1387,6 +1412,8 @@ export function registerPluginLifecycleRoutes(
 
   app.post(
     '/reload',
+    // RD-10: the operator in person or their device, never the internal token.
+    stationPluginOperatorOnly('reload plugins'),
     // #2067: operator-only. Reconciles the whole install directory and
     // reports the loaded count and the pending plugin ids — the inventory.
     // Reloading is a maintenance action a collaborator cannot take.

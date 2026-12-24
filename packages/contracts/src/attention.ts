@@ -480,6 +480,12 @@ export interface DevicePairingAttentionItem extends AttentionItemBase {
    */
   requestKind?: 'device' | 'delegation';
   /**
+   * A delegation whose owner is looking, on a Station that takes a
+   * `shareMachineLoad` choice with the approval. An older Station refuses
+   * that field, so send it only when this is present.
+   */
+  offersLoadSharing?: true;
+  /**
    * Whether THE CALLER OF THIS READ could approve THIS request, derived at the
    * HTTP seam with the approve route's own caller and kind rules (a delegation,
    * or access that includes running commands, is not every decider's to

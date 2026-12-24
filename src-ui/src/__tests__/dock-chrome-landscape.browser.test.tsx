@@ -1075,10 +1075,11 @@ test.each(
   THEMES.flatMap((theme) => [
     [390, 844, theme] as const,
     [360, 740, theme] as const,
+    [1024, 768, theme] as const,
     [1440, 900, theme] as const,
   ]),
 )(
-  'at %ix%i %s a phone page’s content stands on a veil over a scene, and its rows stay readable wherever they scroll',
+  'at %ix%i %s a page’s content stands on a veil over a scene, and its rows stay readable wherever they scroll',
   async (width, height, theme) => {
     const { browser, page, errors } = await open(width, height, theme);
     try {
@@ -1088,16 +1089,69 @@ test.each(
         expect((await pageContent(page)).veil, scene).toBe('none');
       }
       if (width > 768) {
-        // A wide window shows the scene as drawn, and the page as it was:
-        // the veil there is clear, so the page is the picture's own pixels.
-        await setDock(page, { scene: 'valley', strength: 1 });
-        const wide = await pageContent(page);
-        expect(wide.share, 'wide').toBe(0);
-        const picture = await pixels(page, PICTURE_ONLY);
-        const drawn = await pixels(page, NO_PAGE_INK);
-        expect(drawn(wide.gutter, wide.bottom - 4), 'wide').toEqual(
-          picture(wide.gutter, wide.bottom - 4),
-        );
+        // A wide window stands its content column on the page colour itself,
+        // whole at any strength, and shows the scene as drawn beside it.
+        const ground = (await token(page, '--k-bg')) as Rgb;
+        for (const scene of SCENES) {
+          for (const strength of [0.65, 1]) {
+            await setDock(page, { scene, strength, state: 'collapsed' });
+            const found = await pageContent(page);
+            expect(found.share, `${scene} at ${strength}`).toBe(1);
+            expect(found.scroller, `${scene}: scroller`).toBe('none');
+            expect(found.route, `${scene}: route frame`).toBe('none');
+          }
+          const picture = await pixels(page, PICTURE_ONLY);
+          const names = new Set<string>();
+          for (const step of [0, 1, 2, 3]) {
+            await page.evaluate((part) => {
+              const scroller = document.querySelector(
+                '[data-testid="scroller"]',
+              )!;
+              scroller.scrollTop =
+                ((scroller.scrollHeight - scroller.clientHeight) * part) / 3;
+            }, step);
+            const found = await pageContent(page);
+            const behind = await pixels(page, NO_PAGE_INK);
+            // Beside the column the picture is its own; in the column's
+            // gutter it is the page colour.
+            const beside = found.gutter - 8;
+            expect(beside, 'the column leaves room beside it').toBeGreaterThan(
+              0,
+            );
+            for (const y of [found.top + 40, found.bottom - 4]) {
+              expect(behind(beside, y), `${scene}: beside at ${y}`).toEqual(
+                picture(beside, y),
+              );
+              for (const channel of [0, 1, 2])
+                expect(
+                  Math.abs(behind(found.gutter, y)[channel] - ground[channel]),
+                  `${scene}: (${found.gutter}, ${y}) is rgb(${behind(found.gutter, y)})`,
+                ).toBeLessThanOrEqual(3);
+            }
+            for (const ink of found.inks) {
+              names.add(ink.name);
+              let least = Number.POSITIVE_INFINITY;
+              for (let y = ink.top; y < ink.bottom; y += 1)
+                for (let x = ink.left; x < ink.right; x += 1)
+                  least = Math.min(
+                    least,
+                    contrast(ink.colour as Rgb, behind(x, y)),
+                  );
+              expect(
+                least,
+                `${scene}: ${ink.name} as drawn at (${ink.left}, ${ink.top})`,
+              ).toBeGreaterThanOrEqual(4.5);
+            }
+          }
+          expect([...names].sort(), scene).toEqual([
+            'project',
+            'status',
+            'time',
+            'title',
+          ]);
+          await setDock(page, { strength: 0.65 });
+          await shot(page, `page-veil-${scene}-${width}x${height}-${theme}`);
+        }
         expect(errors).toEqual([]);
         return;
       }
@@ -1397,7 +1451,7 @@ function edge(page: Page) {
       backTop: back.top - dock.top,
       backHeight: back.height,
       backTakesItsTopEdge: hit?.getAttribute('data-testid') === 'back',
-      // The strip takes a press on the band and just above the dock.
+      // Check the strip and the page immediately above it separately.
       stripTakesBand:
         document.elementFromPoint(centre, dock.top + band.height / 2) ===
         handle,
@@ -1451,9 +1505,10 @@ test.each(THEMES)(
         expect(measured.backHeight, `${name}: control height`).toBe(44);
         expect(measured.backTakesItsTopEdge, `${name}: control hit`).toBe(true);
         expect(measured.stripTakesBand, `${name}: strip hit`).toBe(true);
-        // Under the toolbar a full-screen dock has no page above it to reach.
-        if (name !== 'full')
-          expect(measured.stripTakesAbove, `${name}: reach above`).toBe(true);
+        // A resting bar must leave visible page controls tappable right to its edge.
+        expect(measured.stripTakesAbove, `${name}: reach above`).toBe(
+          name !== 'full' && name !== 'collapsed',
+        );
         // The band is a surface of its own, and the grip reads on it.
         expect(measured.bandFill, `${name}: band fill`).not.toBe(
           measured.rowFill,
@@ -1638,6 +1693,191 @@ test('at 390x844 the page scrolls its last row clear of the collapsed bar, home 
     expect(found.scrollerBottom).toBeLessThanOrEqual(found.dockTop);
     expect(found.lastRowBottom).toBeLessThanOrEqual(found.dockTop);
     await shot(page, 'collapsed-last-row-390-dark');
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
+test.each(THEMES)(
+  'at 390x844 %s a row scrolled up to the collapsed bar keeps 4.5:1 under its top edge',
+  async (theme) => {
+    const { browser, page, errors } = await open(390, 844, theme);
+    try {
+      for (const scene of ['none', 'coast']) {
+        await setDock(page, { scene, strength: 0.65, state: 'collapsed' });
+        const names = new Set<string>();
+        for (const name of ['title', 'project', 'status', 'time']) {
+          // That line of the last row, its foot 4px above the bar's edge:
+          // inside the band where a sheet's shadow would fall.
+          const found = await page.evaluate((ink) => {
+            const element = document.querySelector<HTMLElement>(
+              `[data-testid="row-14"] [data-page-ink="${ink}"]`,
+            )!;
+            const scroller = document.querySelector(
+              '[data-testid="scroller"]',
+            )!;
+            const edge = document
+              .querySelector('#chat-dock')!
+              .getBoundingClientRect().top;
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            scroller.scrollTop +=
+              range.getBoundingClientRect().bottom - (edge - 4);
+            const rect = range.getBoundingClientRect();
+            // `rgb(r, g, b)` or `color(srgb r g b)`.
+            const value = getComputedStyle(element).color;
+            const scale = value.startsWith('color(') ? 255 : 1;
+            return {
+              edge,
+              colour: value
+                .match(/[\d.]+/g)!
+                .slice(0, 3)
+                .map((part) => Math.round(Number(part) * scale)),
+              left: Math.ceil(rect.left),
+              right: Math.floor(rect.right),
+              top: Math.max(Math.ceil(rect.top), Math.ceil(edge - 40)),
+              bottom: Math.floor(Math.min(rect.bottom, edge)),
+            };
+          }, name);
+          expect(found.bottom, name).toBeGreaterThan(found.top);
+          const behind = await pixels(page, NO_PAGE_INK);
+          let least = Number.POSITIVE_INFINITY;
+          for (let y = found.top; y < found.bottom; y += 1)
+            for (let x = found.left; x < found.right; x += 1)
+              least = Math.min(
+                least,
+                contrast(found.colour as Rgb, behind(x, y)),
+              );
+          names.add(name);
+          expect(
+            least,
+            `${scene}: ${name} under the bar's edge at y ${found.top}-${found.bottom}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(names.size).toBe(4);
+        await shot(page, `collapsed-edge-${scene}-390-${theme}`);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
+);
+
+/** Where the sky's stars show: pixels that change when they are taken away. */
+async function starPixels(page: Page) {
+  const drawn = PNG.sync.read(await page.screenshot());
+  const style = await page.addStyleTag({
+    content: '.station-sky__stars { display: none !important }',
+  });
+  const starless = PNG.sync.read(await page.screenshot());
+  await style.evaluate((element) => (element as Element).remove());
+  const shown: [number, number][] = [];
+  for (let index = 0; index < drawn.data.length; index += 4)
+    if (
+      [0, 1, 2].some(
+        (channel) =>
+          Math.abs(
+            drawn.data[index + channel] - starless.data[index + channel],
+          ) > 2,
+      )
+    )
+      shown.push([
+        (index / 4) % drawn.width,
+        Math.floor(index / 4 / drawn.width),
+      ]);
+  return shown;
+}
+
+test.each([
+  [1440, 900],
+  [1024, 768],
+  [390, 844],
+] as const)(
+  'at %ix%i the sky’s stars stay in open sky, off the sidebar, the toolbar, the content column and the dock',
+  async (width, height) => {
+    const { browser, page, errors } = await open(width, height, 'dark');
+    try {
+      // A window's sidebar beside the page, as App.tsx places it: chrome a
+      // scene shows through (visual-css.ts), with the sky's stars behind it.
+      const sidebar = width > 768;
+      if (sidebar)
+        await page.evaluate(() => {
+          const aside = document.createElement('aside');
+          aside.dataset.surface = 'sidebar';
+          aside.dataset.testid = 'sidebar';
+          aside.style.cssText = 'flex: none; width: 216px; height: 100%';
+          document.querySelector('.app')!.prepend(aside);
+        });
+      for (const scene of SCENES) {
+        await setDock(page, { scene, strength: 1, state: 'collapsed' });
+        const boxes = await page.evaluate(
+          (names) =>
+            Object.fromEntries(
+              names.map((testId) => {
+                const rect = document
+                  .querySelector(`[data-testid="${testId}"]`)!
+                  .getBoundingClientRect();
+                return [testId, rect.toJSON() as DOMRect];
+              }),
+            ),
+          sidebar
+            ? ['sidebar', 'toolbar', 'content', 'dock']
+            : ['toolbar', 'content', 'dock'],
+        );
+        const shown = await starPixels(page);
+        const over = Object.entries(boxes).flatMap(([name, box]) =>
+          shown
+            .filter(
+              ([x, y]) =>
+                x >= box.left &&
+                x < box.right &&
+                y >= box.top &&
+                y < box.bottom,
+            )
+            .map(([x, y]) => `${name} (${x}, ${y})`),
+        );
+        expect(over.slice(0, 8), scene).toEqual([]);
+        // A wide window still has open sky beside the column, and the stars
+        // are drawn there (at 1024 the column's margins hold none); a
+        // phone's page spans the window.
+        if (width >= 1440) expect(shown.length, scene).toBeGreaterThan(0);
+        if (width <= 768) expect(shown.length, scene).toBe(0);
+      }
+      await shot(page, `stars-${width}x${height}-dark`);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
+);
+
+test('centering a desktop row uses the visible space above the inline chat', async () => {
+  const { browser, page, errors } = await open(1440, 844, 'light');
+  try {
+    await setDock(page, { state: 'half', height: 380 });
+    const row = page.getByTestId('row-7');
+    await row.evaluate((node) =>
+      node.scrollIntoView({ block: 'center', behavior: 'instant' }),
+    );
+    const bounds = await row.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const top = document
+        .querySelector('.app-toolbar')!
+        .getBoundingClientRect().bottom;
+      const bottom = document
+        .querySelector('#chat-dock')!
+        .getBoundingClientRect().top;
+      return {
+        above: rect.top - top,
+        below: bottom - rect.bottom,
+      };
+    });
+    expect(bounds.above).toBeGreaterThan(0);
+    expect(Math.abs(bounds.above - bounds.below)).toBeLessThanOrEqual(2);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

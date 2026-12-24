@@ -2,7 +2,6 @@ import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { isAutomaticCredentialRecoveryEnabled } from '@kontourai/station-contracts/connection-recovery';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import {
-  useCredentialRecoveryQuery,
   useEngineConnectionsQuery,
   useFeaturePreviewsQuery,
   useGlobalKnowledgeStatusQuery,
@@ -34,6 +33,8 @@ import { Tag } from '../../components/Tag';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { useEngineRecovery } from '../../hooks/useEngineRecovery';
+import { allowancePercent } from '../../lib/accountAllowance';
 import { joinNames } from '../../utils/joinNames';
 import {
   deriveConnectionHealth,
@@ -122,7 +123,7 @@ function AccountAllowance({
         <>
           <AllowanceMeter left={allowance.left} label={allowance.windowLabel} />
           <span className="provider-account__left">
-            {allowance.left}% left{reset ? ` · ${reset}` : ''}
+            {allowancePercent(allowance.left)} left{reset ? ` · ${reset}` : ''}
           </span>
         </>
       ) : (
@@ -143,7 +144,7 @@ function SubscriptionRow({
   scope: ApiScope;
 }) {
   const accounts = useEngineAccountsQuery(provider.id, scope, true);
-  const recovery = useCredentialRecoveryQuery(provider.id);
+  const { recovery } = useEngineRecovery(provider.id);
   // Absence of the record, a refused or failed read (even one that kept its
   // earlier answer) and `automatic: false` all mean off.
   const switching =
@@ -285,6 +286,14 @@ export function ProvidersPage({
 }) {
   const scope = useHostRequestAuthorityScope();
   const previews = useFeaturePreviewsQuery();
+  const previewOn = (id: string) =>
+    previews.data?.some((p) => p.id === id && p.enabled) === true;
+  // Speech tools belong to Local speech; direct servers to Station Voice.
+  const speechPreviews = {
+    local: previewOn('local-speech'),
+    // Station Voice graduated on 2026-12-21: every Station manages them.
+    endpoints: true,
+  };
   const models = useModelConnectionsQuery();
   const engines = useEngineConnectionsQuery();
   const knowledge = useGlobalKnowledgeStatusQuery();
@@ -455,12 +464,7 @@ export function ProvidersPage({
         key={scope?.authorityKey}
         load={loadSpeechServices}
         pending={<Skeleton variant="line" />}
-        componentProps={{
-          scope,
-          local:
-            previews.data?.some((p) => p.id === 'local-speech' && p.enabled) ===
-            true,
-        }}
+        componentProps={{ scope, ...speechPreviews }}
       />
       <p className="providers-page__note">
         Pick a provider and account per engine on its page. Station only

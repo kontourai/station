@@ -109,13 +109,17 @@ import {
   TaskOutputsSection,
 } from './task-workspace/TaskOutputsSection';
 import { TaskPullRequestWatchPanel } from './task-workspace/TaskPullRequestWatchPanel';
-import { TaskRelationships } from './task-workspace/TaskRelationships';
+import {
+  TaskRelationships,
+  TaskRelationshipsProvider,
+} from './task-workspace/TaskRelationships';
 import { TaskRemoteDelegationSection } from './task-workspace/TaskRemoteDelegationSection';
 import { TaskResumeSection } from './task-workspace/TaskResumeSection';
 import {
   TaskRoomHeader,
   TaskRoomRail,
   TaskRoomResults,
+  unconfirmedPlanChat,
 } from './task-workspace/TaskRoomPage';
 import { TaskRoomVerification } from './task-workspace/TaskRoomVerification';
 import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
@@ -357,25 +361,27 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
         ])}
         taskId={taskId}
       >
-        <TaskWorkspaceContent
-          taskId={taskId}
-          graph={graph}
-          projectSlug={taskProject.slug}
-          projectId={taskProject.id}
-          question={tab === 'Plan' ? question : null}
-          reviewEnabled={reviewEnabled}
-          tab={tab}
-          linkedChatAddress={requestedView === 'work-chats'}
-          setTab={setTab}
-          threadAddress={{
-            id: tab === 'Chat' ? (threadId ?? undefined) : undefined,
-            open: (id) =>
-              navigate(window.location.pathname, {
-                taskView: 'chat',
-                thread: id ?? null,
-              }),
-          }}
-        />
+        <TaskRelationshipsProvider task={graph.task}>
+          <TaskWorkspaceContent
+            taskId={taskId}
+            graph={graph}
+            projectSlug={taskProject.slug}
+            projectId={taskProject.id}
+            question={tab === 'Plan' ? question : null}
+            reviewEnabled={reviewEnabled}
+            tab={tab}
+            linkedChatAddress={requestedView === 'work-chats'}
+            setTab={setTab}
+            threadAddress={{
+              id: tab === 'Chat' ? (threadId ?? undefined) : undefined,
+              open: (id) =>
+                navigate(window.location.pathname, {
+                  taskView: 'chat',
+                  thread: id ?? null,
+                }),
+            }}
+          />
+        </TaskRelationshipsProvider>
       </ProjectTaskRoomProvider>
     </>
   );
@@ -967,7 +973,11 @@ function TaskWorkspaceContent({
               </section>
             </WhenAutomationSteps>
           ) : null}
-          <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
+          <TaskRoomRail
+            task={graph.task}
+            onBrief={() => setTab('Plan')}
+            planChatId={unconfirmedPlanChat(graph)}
+          />
           {/* Keep cancellation available on rehearsal Tasks even with the preview off. */}
           {graph.task.createdBy === 'open-factory' && (
             <LazyBoundary
@@ -994,14 +1004,13 @@ function TaskWorkspaceContent({
           {tab === 'Overview' && <TaskRemoteDelegationSection task={task} />}
           <div ref={linkedChats}>
             <TaskRelationships
-              task={task}
               kind="work-chats"
               sessions={model.sessionsById}
               agents={agents}
             />
           </div>
           {tab === 'Overview' && (
-            <TaskRelationships task={task} kind="children" existingOnly />
+            <TaskRelationships kind="children" existingOnly />
           )}
           {derivation?.evidence.pullRequests.length ? (
             <TaskPullRequestWatchPanel task={task} />
@@ -1078,7 +1087,7 @@ function TaskWorkspaceContent({
             projectId={projectId}
           />
         )}
-        {tab === 'Details' && <TaskRelationships task={task} kind="children" />}
+        {tab === 'Details' && <TaskRelationships kind="children" />}
         {(canSendGitHubUpdate ||
           (flags.has('tracker-issues') && task.workItemNativeId)) &&
           tab === 'Details' && (

@@ -8,6 +8,7 @@ import {
 } from './helpers/lane-q-capture';
 import { modelPicker } from './helpers/model-picker';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { installVisualViewportFixture } from './helpers/visual-viewport';
@@ -721,9 +722,13 @@ for (const preview of [false, true]) {
       }),
     );
     await page.goto('/projects/my-project?dock=open');
+    // The page load has its own allowance.
+    await expect(startComposer(page)).toBeVisible({ timeout: 30_000 });
     const dock = page.locator('#chat-dock');
-    const more = dock.getByRole('button', { name: 'More', exact: true });
-    if (preview) await expect(more).toBeVisible();
+    if (preview)
+      await expect(
+        dock.getByRole('complementary', { name: 'Chats' }),
+      ).toBeVisible();
     const dockToggle = page.getByRole('button', {
       name: 'Bottom region',
       exact: true,
@@ -738,10 +743,8 @@ for (const preview of [false, true]) {
     await startComposer(page)
       .getByRole('textbox', { name: 'What would you like done?' })
       .press('Escape');
+    await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
     await expect(startComposer(page)).toHaveCount(0);
-    if ((await dockToggle.getAttribute('aria-pressed')) === 'true') {
-      await dockToggle.click();
-    }
     await expect(page).not.toHaveURL(/dock=open/);
     await page
       .getByRole('button', { name: 'Other Project', exact: true })
@@ -758,25 +761,70 @@ for (const preview of [false, true]) {
     await expect(page).toHaveURL(/\/projects\/my-project/);
     await expect.poll(readDockProject).toBe('my-project');
     await expect(startComposer(page)).toHaveCount(0);
-    if (preview) {
-      // New chat is on the bar, not a row of its menu.
-      await dock
-        .getByRole('button', { name: 'New chat', exact: true })
-        .first()
-        .click();
-    } else {
-      // Opening the empty dock first would create a resting draft.
-      await page.keyboard.press('ControlOrMeta+t');
-    }
+    await openNewChatForViewport(page);
     await expect(projectChip).toHaveAccessibleName('Project: My Project');
     await chooseProject(page, /^No project/);
     await expect(projectChip).toHaveAccessibleName('Project: No project');
     await startComposer(page)
       .getByRole('textbox', { name: 'What would you like done?' })
       .press('Escape');
+    // New chat opened the folded dock, so Escape folds it again. The folded
+    // dock is the settled state: a missing draft alone is also true for a
+    // moment while an open dock swaps this draft for its own.
+    await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
     await expect(startComposer(page)).toHaveCount(0);
   });
 }
+
+test('Escape or Back folds a dock that New chat opened and leaves an open one open', async ({
+  page,
+}) => {
+  await seedRoutes(page);
+  await enableChatWorkspacePreview(page);
+  await page.goto('/?dock=open');
+  const dockToggle = page.getByRole('button', {
+    name: 'Bottom region',
+    exact: true,
+  });
+  const text = startComposer(page).getByRole('textbox', {
+    name: 'What would you like done?',
+  });
+  // Escape folds the dock from its own draft. With Chat workspace on, New chat
+  // is then a request of its own; off, it only opens the dock on that draft.
+  await text.press('Escape');
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+
+  await openNewChatForViewport(page);
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'true');
+  await text.fill('Compare the two layouts');
+  await text.press('Escape');
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(startComposer(page)).toHaveCount(0);
+
+  // Back leaves the draft the same way.
+  await openNewChatForViewport(page);
+  await expect(text).toHaveValue('Compare the two layouts');
+  await page.goBack();
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(startComposer(page)).toHaveCount(0);
+
+  await openNewChatForViewport(page);
+  await expect(text).toHaveValue('Compare the two layouts');
+
+  // Folded and reopened by hand, the dock is no longer New chat's to fold.
+  await dockToggle.click();
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+  await dockToggle.click();
+  await expect(text).toBeVisible();
+  const asked = await text.elementHandle();
+  await text.press('Escape');
+  // The dock's own draft takes over, so wait for the one asked for to go.
+  await expect
+    .poll(() => asked?.evaluate((box) => box.isConnected))
+    .toBe(false);
+  await expect(text).toHaveValue('Compare the two layouts');
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'true');
+});
 
 test('new chat selected and hovered rows meet contrast in light and dark themes', async ({
   page,
@@ -1163,6 +1211,15 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
     );
     await expect(chip).toHaveAccessibleName('Agent: OpenCode · GPT-5.5');
 
+    await mockRuntimeConversation(page, {
+      id: 'opencode-conversation',
+      agentSlug: 'opencode',
+      title: 'Plan the change',
+      provider: 'opencode',
+      model: 'opencode/gpt-5.5',
+      canContinue: true,
+      turns: () => [],
+    });
     // Start carries the chosen model to the engine.
     const sent: Record<string, unknown>[] = [];
     await page.route('**/api/orchestration/chat{,/background}', (route) => {
@@ -1196,14 +1253,16 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
 
   // In the started chat the model is named and honestly not changeable:
   // the engine cannot switch it inside a conversation.
-  const activeModel = await runSetupControl(page, (panel) =>
-    panel.locator('.chat-input__model-btn'),
-  );
-  await expect(activeModel).toContainText('GPT-5.5');
-  await expect(activeModel).toHaveAttribute('aria-disabled', 'true');
-  await expect(activeModel).toHaveAttribute(
-    'aria-label',
-    /Choose a model.*when starting a new chat with this engine/,
+  const trigger = page.getByRole('button', {
+    name: 'Agent & model: OpenCode, GPT-5.5',
+  });
+  await trigger.click();
+  const activeModel = modelPicker(page).getByRole('button', {
+    name: /^GPT-5.5/,
+  });
+  await expect(activeModel).toBeDisabled();
+  await expect(activeModel).toContainText(
+    'when starting a new chat with this engine',
   );
   await expect(activeModel).not.toContainText('runtime');
   expect(

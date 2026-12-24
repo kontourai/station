@@ -12,6 +12,7 @@ import { PhoneGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { Tag } from '../../components/Tag';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useFleetVisible } from '../../hooks/useSecondStation';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -93,6 +94,7 @@ export function StationOverview({
 }) {
   const name = useThisStationName() ?? 'This Station';
   const counts = useStationCounts();
+  const { observation } = useAuthorityPersistence();
   const flags = useSurfaceVisibilityFlags();
   const fleetVisible = useFleetVisible();
   const { devices } = useDevicesWithAccess();
@@ -137,7 +139,10 @@ export function StationOverview({
             description="Check connections, task access and activity."
             to={STATION_FLEET_PATH}
           />
-          <AttachTaskProject stationName={name} />
+          {/* A bearer alone cannot pass the Station owner check. */}
+          {observation?.grant.kind !== 'operator' && (
+            <AttachTaskProject stationName={name} />
+          )}
         </PageGroupList>
       ) : null}
       {phone ? (

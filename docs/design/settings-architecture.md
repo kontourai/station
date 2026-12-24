@@ -71,7 +71,7 @@ retain their normal ownership and upgrade behavior. See
 ## Settings presentation
 
 The current [topic navigation](../../src-ui/src/views/settings/settings-pages.ts)
-keeps General, Appearance, Chat and voice, Notifications, Keyboard shortcuts,
+keeps General, Appearance, Chat, Voice, Notifications, Keyboard shortcuts,
 Devices, Privacy & sharing, Your knowledge, and Advanced in one Settings surface.
 Storage scope remains separate from those topics.
 
@@ -438,7 +438,7 @@ mid-conversation and links to the section for the rest; every one of these
 surfaces writes the same device-settings key through the same store, so none of
 them holds a copy of another's state.
 
-The Settings rail now contains nine topics: General, Appearance, Chat and voice,
+The Settings rail now contains ten topics: General, Appearance, Chat, Voice,
 Notifications, Keyboard shortcuts, Devices, Privacy & sharing,
 Your knowledge, and Advanced, after Overview, which is the default. The topic inventory in
 [`settings-pages.ts`](../../src-ui/src/views/settings/settings-pages.ts) groups

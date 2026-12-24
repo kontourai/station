@@ -1,9 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import {
+  HIT_TARGET_AUDIT,
+  type HitTargetAudit,
+} from '../../../tests/helpers/hit-target-audit';
 import { fixtures } from './project-settings-fixtures';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
@@ -52,50 +56,315 @@ async function selectSection(page: Page, name: string) {
     .waitFor();
 }
 
-test('phone Memory scrolls the last note above the dock for pointer and keyboard actions', async () => {
-  const memoryFixture = `
-    import React from 'react';
-    import {createRoot} from 'react-dom/client';
-    import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
-    import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
-    import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
-    import {DialogHistoryHostBoundary} from './src-ui/src/components/DialogHistoryHost';
-    import {ProjectSettingsView} from './src-ui/src/views/ProjectSettingsView';
-    setClientCredentialResolver(() => ({
-      origin: 'http://station.test',
-      requestAuthority: {
-        apiBase: 'http://station.test',
-        authorityKey: 'fixture',
-        isCurrent: () => true,
-      },
-    }));
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    createRoot(document.getElementById('root')).render(
-      <QueryClientProvider client={client}>
-        <NavigationProvider>
-          <DialogHistoryHostBoundary>
-            <main className="main-content" style={{ height: '100dvh', '--dock-slot-size': '53px' }}>
-              <div className="content-view">
-                <div className="route-transition"><ProjectSettingsView slug="demo" /></div>
-              </div>
-              <div data-testid="fixture-dock" style={{
-                position: 'fixed', inset: 'auto 0 0', height: 'var(--dock-bottom-clearance)', zIndex: 9200,
-              }}>Inbox</div>
-            </main>
-          </DialogHistoryHostBoundary>
-        </NavigationProvider>
-      </QueryClientProvider>
-    );
-  `;
-  const { browser, page, errors } = await scrollBrowserFixture(
-    memoryFixture,
-    [fixtures],
-    {
-      viewport: { width: 390, height: 680 },
-      isMobile: true,
-      hasTouch: true,
-      reducedMotion: 'reduce',
+const phoneFixture = (settings: object) => `
+  import React from 'react';
+  import {createRoot} from 'react-dom/client';
+  import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+  import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
+  import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+  import {navigationStore} from './src-ui/src/contexts/navigation-store';
+  import {DialogHistoryHostBoundary} from './src-ui/src/components/DialogHistoryHost';
+  import {ProjectSettingsView} from './src-ui/src/views/ProjectSettingsView';
+  import './src-ui/src/views/project-page/ProjectFrame.css';
+  window.settingsFixture = ${JSON.stringify(settings)};
+  setClientCredentialResolver(() => ({
+    origin: 'http://station.test',
+    requestAuthority: {
+      apiBase: 'http://station.test',
+      authorityKey: 'fixture',
+      isCurrent: () => true,
     },
+  }));
+  document.documentElement.style.setProperty('--dock-slot-size', '53px');
+  navigationStore.navigate('/projects/demo/settings');
+  createRoot(document.getElementById('root')).render(
+    <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
+      <NavigationProvider>
+        <DialogHistoryHostBoundary>
+          <div className="app"><div className="app__main">
+            <main className="main-content"><div className="content-view">
+              <div className="route-transition"><div className="project-frame">
+                <div className="project-frame__bar">
+                  <button type="button" style={{minHeight:44}} onClick={()=>navigationStore.navigate('/projects/demo')}>Overview</button>
+                </div>
+                <div className="project-frame__body"><ProjectSettingsView slug="demo"/></div>
+              </div></div>
+            </div></main>
+            <div className="chat-dock chat-dock--bottom is-collapsed" data-testid="fixture-dock" style={{height:'var(--dock-bottom-clearance)'}}>
+              <hr className="chat-dock__resize-handle"/>
+              Inbox
+            </div>
+          </div></div>
+        </DialogHistoryHostBoundary>
+      </NavigationProvider>
+    </QueryClientProvider>
+  );
+`;
+
+/** Mounts Project settings in the phone shell, above a collapsed dock. */
+async function openPhone(
+  settings: object,
+  viewport: { width: number; height: number },
+  beforeNavigate?: (page: Page) => Promise<void>,
+) {
+  const phone = await scrollBrowserFixture(
+    phoneFixture(settings),
+    [fixtures],
+    { viewport, isMobile: true, hasTouch: true, reducedMotion: 'reduce' },
+    beforeNavigate,
+  );
+  phone.page.setDefaultTimeout(5000);
+  const baseStyles = await phone.page.addStyleTag({
+    content: [
+      '../components/editor-controls.css',
+      '../index.css',
+      '../app-shell/route-transition.css',
+    ]
+      .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+      .join(''),
+  });
+  await baseStyles.evaluate((element) => document.head.prepend(element));
+  return phone;
+}
+
+/** Runs one phone journey at 320px and 390px in both themes. */
+async function onPhones(
+  settings: object,
+  journey: (page: Page, run: string) => Promise<void>,
+  beforeNavigate?: (page: Page) => Promise<void>,
+) {
+  const { browser, page, errors } = await openPhone(
+    settings,
+    { width: 320, height: 640 },
+    beforeNavigate,
+  );
+  try {
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate(
+        (value) => document.documentElement.setAttribute('data-theme', value),
+        theme,
+      );
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 640 });
+        await journey(page, `${width}px ${theme}`);
+      }
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}
+
+const fieldScroll = (page: Page) => page.locator('.project-settings__scroll');
+const saveBar = (page: Page) => page.locator('.draft-save-bar');
+const barButton = (page: Page, name: string) =>
+  saveBar(page).getByRole('button', { name, exact: true });
+const isFocused = (control: Locator) =>
+  control.evaluate((element) => element === document.activeElement);
+
+/** The largest text in the Compact density. */
+const setLargeCompact = (page: Page, on: boolean) =>
+  page.evaluate((large) => {
+    const root = document.documentElement;
+    if (large) {
+      root.setAttribute('data-density', 'compact');
+      root.style.setProperty('--st-font-scale', '1.25');
+    } else {
+      root.removeAttribute('data-density');
+      root.style.removeProperty('--st-font-scale');
+    }
+  }, on);
+
+type Edge = 'top' | 'bottom';
+
+/** The focus outline's width and offset. */
+const FOCUS_RING = 4;
+
+/**
+ * Each named edge of the control is inside its scroll area and above the band
+ * the dock's grip takes, and a press just inside the edge lands on the control,
+ * not on the save bar. Both edges by default: the whole control. `ring` is the
+ * room its focus outline needs too. A failure prints the measurements.
+ */
+async function expectPressable(
+  control: Locator,
+  run: string,
+  edges: Edge[] = ['top', 'bottom'],
+  ring = 0,
+) {
+  await expect
+    .poll(
+      () =>
+        control.evaluate(
+          (element, [wanted, outline]) => {
+            const field = element.getBoundingClientRect();
+            const area = element.closest(
+              '.project-settings__scroll, .section-navigation',
+            );
+            const port = area?.getBoundingClientRect();
+            const topOf = (selector: string) =>
+              document.querySelector(selector)?.getBoundingClientRect().top;
+            const dockTop = topOf('[data-testid="fixture-dock"]')!;
+            // NaN, which fails every check below, if the grip is not drawn.
+            const gripTop =
+              dockTop +
+              Number.parseFloat(
+                getComputedStyle(
+                  document.querySelector('.chat-dock__resize-handle')!,
+                  '::before',
+                ).top,
+              );
+            const start = (port?.top ?? 0) + outline;
+            const end = Math.min(
+              (port?.bottom ?? dockTop) - outline,
+              dockTop - outline,
+              gripTop,
+            );
+            const measured = wanted.map((edge) => {
+              const hit = document.elementFromPoint(
+                field.left + field.width / 2,
+                edge === 'top' ? field.top + 4 : field.bottom - 4,
+              );
+              return {
+                edge,
+                // Scroll offsets snap to whole pixels, field edges do not.
+                outside:
+                  edge === 'top' ? start - field.top : field.bottom - end,
+                pressed: !!hit && element.contains(hit),
+                hit: hit && `${hit.tagName}.${hit.getAttribute('class')}`,
+              };
+            });
+            if (
+              measured.every(({ outside, pressed }) => outside < 1 && pressed)
+            )
+              return null;
+            return {
+              measured,
+              field: [field.top, field.bottom],
+              scrollport: port && [port.top, port.bottom],
+              scroll: area && [
+                area.scrollTop,
+                area.scrollHeight - area.clientHeight,
+              ],
+              barTop: topOf('.draft-save-bar'),
+              dockTop,
+              gripTop,
+              viewport: [innerWidth, innerHeight],
+            };
+          },
+          [edges, ring] as const,
+        ),
+      { message: run },
+    )
+    .toBeNull();
+}
+
+/** Wheels the fields until the control's edge meets the same edge of the port. */
+async function wheelToEdge(
+  page: Page,
+  control: Locator,
+  edge: Edge,
+  run: string,
+) {
+  const { x, y, delta, target } = await control.evaluate((element, wanted) => {
+    const area = element.closest('.project-settings__scroll')!;
+    const port = area.getBoundingClientRect();
+    const field = element.getBoundingClientRect();
+    const distance =
+      wanted === 'top'
+        ? Math.floor(field.top - port.top)
+        : Math.ceil(field.bottom - port.bottom);
+    const max = area.scrollHeight - area.clientHeight;
+    return {
+      // The gutter: a wheel over a textarea could scroll its own text.
+      x: port.left + 4,
+      y: port.top + port.height / 2,
+      delta: distance,
+      target: Math.min(max, Math.max(0, area.scrollTop + distance)),
+    };
+  }, edge);
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, delta);
+  await expect
+    .poll(
+      () =>
+        fieldScroll(page).evaluate(
+          (area, wanted) => Math.abs(area.scrollTop - wanted),
+          target,
+        ),
+      { message: `${run}, scrolled ${delta}px to its ${edge}` },
+    )
+    .toBeLessThanOrEqual(1);
+}
+
+/** A field that fits is whole at either end; a taller one shows each end. */
+async function expectBothEndsReachable(
+  page: Page,
+  control: Locator,
+  run: string,
+) {
+  const fits = await control.evaluate(
+    (element) =>
+      element.getBoundingClientRect().height <=
+      element.closest('.project-settings__scroll')!.clientHeight,
+  );
+  for (const edge of ['top', 'bottom'] as const) {
+    await wheelToEdge(page, control, edge, run);
+    await expectPressable(
+      control,
+      `${run}, at its ${edge}`,
+      fits ? undefined : [edge],
+    );
+  }
+}
+
+/** The save bar ends the scroll area, sits on the dock and shares no target. */
+async function expectSeparateSaveBar(page: Page, run: string) {
+  const scroller = fieldScroll(page);
+  const bar = (await saveBar(page).boundingBox())!;
+  const dock = (await page.getByTestId('fixture-dock').boundingBox())!;
+  const fields = (await scroller.boundingBox())!;
+  expect(dock.height, run).toBeGreaterThanOrEqual(53);
+  expect(fields.y + fields.height, run).toBeLessThanOrEqual(bar.y + 0.5);
+  expect(bar.y + bar.height, run).toBeLessThanOrEqual(dock.y + 0.5);
+
+  const discard = (await barButton(page, 'Discard').boundingBox())!;
+  const save = (await barButton(page, 'Save').boundingBox())!;
+  expect(Math.abs(discard.y - save.y), run).toBeLessThan(1);
+  expect(discard.x + discard.width, run).toBeLessThanOrEqual(save.x);
+  expect(
+    Math.abs(bar.x + bar.width - 16 - (save.x + save.width)),
+    run,
+  ).toBeLessThanOrEqual(1);
+
+  const audited = (text: string) => /Discard|Save|Retry|radio/.test(text);
+  for (const position of [0, 0.5, 1]) {
+    await scroller.evaluate((element, at) => {
+      element.scrollTop = (element.scrollHeight - element.clientHeight) * at;
+    }, position);
+    const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+    const at = `${run}, scrolled ${position}`;
+    expect(
+      audit.unreachableTargets.filter((target) => audited(target.anchor)),
+      at,
+    ).toEqual([]);
+    expect(
+      audit.smallTargets.filter((target) => audited(target.anchor)),
+      at,
+    ).toEqual([]);
+    expect(
+      audit.overlapPairs.filter(
+        (pair) => audited(pair.firstAnchor) || audited(pair.secondAnchor),
+      ),
+      at,
+    ).toEqual([]);
+  }
+}
+
+test('phone Memory scrolls the last note above the dock for pointer and keyboard actions', async () => {
+  const { browser, page, errors } = await openPhone(
+    {},
+    { width: 390, height: 560 },
     async (browserPage) => {
       await browserPage.route(
         'http://station.test/api/projects/demo/memory',
@@ -119,60 +388,392 @@ test('phone Memory scrolls the last note above the dock for pointer and keyboard
     },
   );
   try {
-    const baseStyles = await page.addStyleTag({
-      content:
-        resolveCssImports(resolve(import.meta.dirname, '../index.css')) +
-        resolveCssImports(
-          resolve(import.meta.dirname, '../app-shell/route-transition.css'),
-        ),
-    });
-    await baseStyles.evaluate((element) => document.head.prepend(element));
+    // Opening the list itself takes no focus.
+    await page
+      .getByRole('navigation', { name: 'Project settings sections' })
+      .waitFor();
+    expect(
+      await page.evaluate(() => document.activeElement === document.body),
+    ).toBe(true);
     await selectSection(page, 'Memory');
     const edit = page.getByRole('button', { name: 'Edit note: Third note' });
     const remove = page.getByRole('button', {
       name: 'Delete note: Third note',
     });
     await edit.waitFor();
-    const pane = page.locator('.content-view');
-    const dock = page.getByTestId('fixture-dock');
-    const dockTop = (await dock.boundingBox())!.y;
-    const hittableAboveDock = (control: typeof edit) =>
-      control.evaluate((element, boundary) => {
-        const { left, top, width, height, bottom } =
-          element.getBoundingClientRect();
-        return (
-          bottom <= boundary &&
-          element.contains(
-            document.elementFromPoint(left + width / 2, top + height / 2),
-          )
-        );
-      }, dockTop);
+    const pane = fieldScroll(page);
+    const scrollTop = () => pane.evaluate((element) => element.scrollTop);
     await pane.hover();
     await page.mouse.wheel(0, 1000);
-    await expect.poll(() => hittableAboveDock(edit)).toBe(true);
-    expect(await hittableAboveDock(remove)).toBe(true);
+    await expect.poll(scrollTop).toBeGreaterThan(0);
+    await expectPressable(edit, 'scrolled to the end');
+    await expectPressable(remove, 'scrolled to the end');
     await page.mouse.wheel(0, -1000);
-    await expect
-      .poll(() => pane.evaluate((element) => element.scrollTop))
-      .toBe(0);
+    await expect.poll(scrollTop).toBe(0);
     await page
       .getByRole('button', { name: 'Delete note: Second note' })
       .focus();
-    await page.keyboard.press('Tab');
-    expect(
-      await edit.evaluate((element) => element === document.activeElement),
-    ).toBe(true);
-    expect(await hittableAboveDock(edit)).toBe(true);
-    await page.keyboard.press('Tab');
-    expect(
-      await remove.evaluate((element) => element === document.activeElement),
-    ).toBe(true);
-    expect(await hittableAboveDock(remove)).toBe(true);
+    for (const action of [edit, remove]) {
+      await page.keyboard.press('Tab');
+      expect(await isFocused(action)).toBe(true);
+      await expectPressable(action, 'reached by Tab');
+    }
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
   }
 });
+
+test('phone workspace choices are full targets by touch and keyboard, clear of the save bar', async () => {
+  const setGit = (page: Page, git?: object) =>
+    page.evaluate((value) => {
+      Object.assign(window, { settingsFixture: { git: value } });
+    }, git);
+  await onPhones({}, async (page, run) => {
+    await setGit(page);
+    await selectSection(page, 'Workspace');
+    const choices = page.getByRole('radiogroup', {
+      name: 'How chats use the folder',
+    });
+    const inherit = choices.getByRole('radio', { name: /^Station default/ });
+    const shared = choices.getByRole('radio', {
+      name: 'Work in the folder',
+      exact: true,
+    });
+    const worktree = choices.getByRole('radio', {
+      name: 'A Git worktree per chat',
+      exact: true,
+    });
+    for (const choice of [inherit, shared, worktree]) {
+      const box = (await choice.boundingBox())!;
+      expect(box.width, run).toBeGreaterThanOrEqual(44);
+      expect(box.height, run).toBeGreaterThanOrEqual(44);
+    }
+    expect(
+      await worktree.evaluate(
+        (element) =>
+          document.getElementById(element.getAttribute('aria-describedby')!)
+            ?.textContent,
+      ),
+    ).toBe('Each chat works on its own branch in its own copy.');
+
+    // A press at the far end of the last tile chooses it. The save bar that
+    // then appears leaves the choice in view.
+    await worktree.scrollIntoViewIfNeeded();
+    const last = (await worktree.boundingBox())!;
+    await page.touchscreen.tap(
+      last.x + last.width - 8,
+      last.y + last.height / 2,
+    );
+    expect(await worktree.isChecked(), run).toBe(true);
+    await saveBar(page).waitFor();
+    await expectPressable(worktree, run);
+
+    await page.keyboard.press('ArrowUp');
+    expect(await shared.isChecked(), run).toBe(true);
+    expect(await isFocused(shared), run).toBe(true);
+    await page.keyboard.press('ArrowDown');
+    expect(await worktree.isChecked(), run).toBe(true);
+    await expectPressable(worktree, run);
+    expect(
+      await worktree.evaluate((element) => {
+        const style = getComputedStyle(element.closest('label')!);
+        return (
+          style.outlineStyle === 'solid' &&
+          Number.parseFloat(style.outlineWidth) >= 2
+        );
+      }),
+      run,
+    ).toBe(true);
+    await expectSeparateSaveBar(page, run);
+
+    // Leaving a section returns to its link, so Tab goes on to the next
+    // section, not to Discard.
+    const sections = page.getByRole('navigation', {
+      name: 'Project settings sections',
+    });
+    const link = (name: string) =>
+      sections.getByRole('link', { name: new RegExp(`^${name}( |$)`) });
+    const back = page.getByRole('link', { name: /^‹?\s*Settings$/ });
+    await back.tap();
+    await expect.poll(() => isFocused(link('Workspace'))).toBe(true);
+    await page.keyboard.press('Tab');
+    expect(await isFocused(link('Chat defaults')), run).toBe(true);
+
+    // A link below the fold comes back into view, by the link and by history.
+    const { width } = page.viewportSize()!;
+    await page.setViewportSize({ width, height: 360 });
+    for (const leave of [() => back.press('Enter'), () => page.goBack()]) {
+      await link('Memory').press('Enter');
+      const heading = page.locator('#section-memory-heading');
+      await expect.poll(() => isFocused(heading)).toBe(true);
+      await leave();
+      await expect.poll(() => isFocused(link('Memory'))).toBe(true);
+      expect(
+        await sections.evaluate(
+          (element) => element.closest('.section-navigation')!.scrollTop,
+        ),
+        run,
+      ).toBeGreaterThan(0);
+      await expectPressable(link('Memory'), run);
+    }
+    await page.setViewportSize({ width, height: 640 });
+
+    await selectSection(page, 'Workspace');
+    expect(await worktree.isChecked(), run).toBe(true);
+    await barButton(page, 'Discard').tap();
+    await saveBar(page).waitFor({ state: 'detached' });
+    expect(await inherit.isChecked(), run).toBe(true);
+
+    // Without a repository the worktree choice is off and arrows skip it.
+    await setGit(page, { isRepo: false });
+    await selectSection(page, 'Workspace');
+    expect(await worktree.isDisabled(), run).toBe(true);
+    await worktree.scrollIntoViewIfNeeded();
+    const off = (await worktree.boundingBox())!;
+    await page.touchscreen.tap(off.x + off.width / 2, off.y + off.height / 2);
+    expect(await worktree.isChecked(), run).toBe(false);
+    await inherit.focus();
+    await page.keyboard.press('ArrowUp');
+    expect(await shared.isChecked(), run).toBe(true);
+    await barButton(page, 'Discard').tap();
+    await saveBar(page).waitFor({ state: 'detached' });
+  });
+}, 120_000);
+
+test('phone drafts and refused saves keep every field clear of the save bar', async () => {
+  const setRefusal = (page: Page, refusal?: string) =>
+    page.evaluate((value) => {
+      Object.assign(window, { settingsFixture: { refusal: value } });
+    }, refusal);
+  const refusal =
+    'Choose a unique project name. Another project on this Station already uses it, so rename that project or this one, then save again.';
+  await onPhones({}, async (page, run) => {
+    await selectSection(page, 'General');
+    const goal = page.getByRole('textbox', { name: 'Goal', exact: true });
+    const instructions = page.getByRole('textbox', {
+      name: 'Instructions',
+      exact: true,
+    });
+    const remove = page.getByRole('button', { name: 'Delete…', exact: true });
+    const draft = `Ship at ${run}`;
+    const { width } = page.viewportSize()!;
+
+    await goal.fill(draft);
+    await saveBar(page).waitFor();
+    await expectPressable(goal, run);
+    await goal.press('Tab');
+    expect(await isFocused(instructions), run).toBe(true);
+    await page.keyboard.type(`Check ${run}. `);
+    expect(await instructions.inputValue(), run).toContain(`Check ${run}. `);
+    await expectBothEndsReachable(page, instructions, run);
+    await expectSeparateSaveBar(page, run);
+
+    // The last field scrolls clear, and Tab goes on to Discard and Save.
+    await remove.focus();
+    await expectPressable(remove, run);
+    await page.keyboard.press('Tab');
+    expect(await isFocused(barButton(page, 'Discard')), run).toBe(true);
+    await page.keyboard.press('Tab');
+    expect(await isFocused(barButton(page, 'Save')), run).toBe(true);
+
+    // A 360px screen less its 52px toolbar. An ordinary draft fits beside three
+    // rows of fields, so Discard and Save need no scroll before a press.
+    await setLargeCompact(page, true);
+    await page.setViewportSize({ width, height: 308 });
+    const large = `${run}, Compact 125%`;
+    expect(
+      await page
+        .locator('.project-frame__body')
+        .evaluate((body) => body.scrollHeight - body.clientHeight),
+      large,
+    ).toBe(0);
+    expect(
+      await fieldScroll(page).evaluate((element) => element.clientHeight),
+      large,
+    ).toBeGreaterThanOrEqual(132);
+    await remove.focus();
+    await expectPressable(remove, large, undefined, FOCUS_RING);
+    for (const name of ['Discard', 'Save']) {
+      const action = barButton(page, name);
+      await expectPressable(action, `${large}, before focus`);
+      await page.keyboard.press('Tab');
+      expect(await isFocused(action), large).toBe(true);
+      await expectPressable(action, large, undefined, FOCUS_RING);
+    }
+
+    // The character that makes Goal too long adds a hint to the bar. Goal stays
+    // whole, with its ring, and the next character moves nothing.
+    await page.setViewportSize({ width, height: 640 });
+    await goal.fill('x'.repeat(200));
+    await wheelToEdge(page, goal, 'bottom', large);
+    const draftHeight = (await saveBar(page).boundingBox())!.height;
+    await page.keyboard.type('x');
+    await saveBar(page)
+      .getByText('Shorten the goal to 200 characters.', { exact: true })
+      .waitFor();
+    expect((await saveBar(page).boundingBox())!.height, large).toBeGreaterThan(
+      draftHeight + 1,
+    );
+    await expectPressable(goal, large, undefined, FOCUS_RING);
+    const fieldsTop = () =>
+      fieldScroll(page).evaluate((element) => element.scrollTop);
+    const settled = await fieldsTop();
+    await page.keyboard.type('x');
+    expect(await goal.inputValue(), large).toHaveLength(202);
+    expect(await fieldsTop(), large).toBe(settled);
+    await goal.fill(draft);
+    await setLargeCompact(page, false);
+
+    // The section list keeps the draft and scrolls clear of the bar too.
+    await page.getByRole('link', { name: /^‹?\s*Settings$/ }).click();
+    const lastSection = page
+      .getByRole('navigation', { name: 'Project settings sections' })
+      .getByRole('link')
+      .last();
+    await lastSection.scrollIntoViewIfNeeded();
+    await expectPressable(lastSection, run);
+    await page.getByRole('button', { name: 'Overview', exact: true }).tap();
+    await page
+      .getByRole('dialog', { name: 'Unsaved Changes' })
+      .getByRole('button', { name: 'Cancel' })
+      .click();
+    expect(new URL(page.url()).pathname).toBe('/projects/demo/settings');
+
+    await selectSection(page, 'General');
+    await setRefusal(page, refusal);
+    await barButton(page, 'Save').tap();
+    await saveBar(page).getByText('Not saved', { exact: true }).waitFor();
+    expect(await goal.inputValue(), run).toBe(draft);
+    await expectSeparateSaveBar(page, run);
+    await remove.scrollIntoViewIfNeeded();
+    await expectPressable(remove, run);
+
+    // About what a keyboard leaves, with the bar at its tallest: a field keeps
+    // room to work in, and Save still comes whole into view.
+    await page.setViewportSize({ width, height: 360 });
+    const short = `${run}, 360px high`;
+    await goal.focus();
+    await expectPressable(goal, short);
+    expect(
+      await fieldScroll(page).evaluate((element) => element.clientHeight),
+      short,
+    ).toBeGreaterThanOrEqual(132);
+    await expectBothEndsReachable(page, instructions, short);
+    await barButton(page, 'Save').focus();
+    await expectPressable(barButton(page, 'Save'), short);
+    const reason = saveBar(page).getByText(refusal, { exact: true });
+    const refused = (await saveBar(page).boundingBox())!;
+    await page.mouse.move(refused.x + 4, refused.y + 4);
+    await page.mouse.wheel(0, 400);
+    await expectPressable(reason, short);
+
+    // With larger text and the toolbar's height gone the refused bar cannot fit.
+    // The keyboard still brings each of its actions clear of the dock's grip.
+    await setLargeCompact(page, true);
+    await page.setViewportSize({ width, height: 308 });
+    await remove.focus();
+    for (const name of ['Retry', 'Discard', 'Save']) {
+      await page.keyboard.press('Tab');
+      expect(await isFocused(barButton(page, name)), large).toBe(true);
+      await expectPressable(
+        barButton(page, name),
+        `${large}, refused`,
+        undefined,
+        FOCUS_RING,
+      );
+    }
+    await setLargeCompact(page, false);
+    await page.setViewportSize({ width, height: 640 });
+
+    await setRefusal(page);
+    await barButton(page, 'Retry').tap();
+    await saveBar(page).getByText('Saved', { exact: true }).waitFor();
+    expect(await goal.inputValue(), run).toBe(draft);
+
+    // A new edit while the bar still says Saved: Discard and Save make it
+    // taller, over the spot where Goal ends.
+    await wheelToEdge(page, goal, 'bottom', run);
+    const barHeight = async () => (await saveBar(page).boundingBox())!.height;
+    const savedHeight = await barHeight();
+    expect(await saveBar(page).textContent(), run).toBe('Saved');
+    await goal.fill(`${draft} again`);
+    await barButton(page, 'Save').waitFor();
+    expect(await barHeight(), run).toBeGreaterThan(savedHeight + 1);
+    await expectPressable(goal, `${run}, edited after Saved`);
+
+    // Leaves Saved showing, so the next size and theme start their draft there.
+    await barButton(page, 'Save').tap();
+    await saveBar(page).getByText('Saved', { exact: true }).waitFor();
+  });
+}, 120_000);
+
+test('a partly saved phone draft keeps the review comments switch clear of Retry', async () => {
+  const stored = { fixFailingChecks: false, addressReviewComments: false };
+  let refuse = true;
+  await onPhones(
+    { pullRequestFeedback: true },
+    async (page, run) => {
+      refuse = true;
+      await selectSection(page, 'Pull requests');
+      const comments = page.getByRole('switch', {
+        name: 'Address review comments automatically',
+      });
+      await comments.waitFor();
+      const chosen = String(!stored.addressReviewComments);
+      await page
+        .getByRole('switch', { name: 'Watch Task pull requests' })
+        .tap();
+      await comments.tap();
+      await barButton(page, 'Save').tap();
+      const notice = page.getByText(
+        'Some settings were saved. Unsaved changes are kept here until you retry.',
+      );
+      await notice.waitFor();
+      await barButton(page, 'Retry').waitFor();
+      expect(await comments.getAttribute('aria-checked'), run).toBe(chosen);
+      await expectSeparateSaveBar(page, run);
+      await comments.scrollIntoViewIfNeeded();
+      await expectPressable(comments, run);
+
+      refuse = false;
+      await barButton(page, 'Retry').tap();
+      await saveBar(page).getByText('Saved', { exact: true }).waitFor();
+      await notice.waitFor({ state: 'detached' });
+      expect(String(stored.addressReviewComments), run).toBe(chosen);
+    },
+    async (page) => {
+      await page.route(
+        'http://station.test/api/pull-request-feedback/projects/demo/defaults',
+        (route) => {
+          if (route.request().method() === 'PUT') {
+            if (refuse)
+              return route.fulfill({
+                status: 400,
+                json: {
+                  success: false,
+                  persisted: false,
+                  error: 'Agent feedback is busy.',
+                },
+              });
+            Object.assign(stored, route.request().postDataJSON().settings);
+          }
+          return route.fulfill({
+            json: {
+              success: true,
+              data: {
+                projectSlug: 'demo',
+                settings: stored,
+                canChange: true,
+                stillOn: 0,
+              },
+            },
+          });
+        },
+      );
+    },
+  );
+}, 120_000);
 
 test('project settings remain usable above the dock at phone and desktop widths in both themes', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture, [

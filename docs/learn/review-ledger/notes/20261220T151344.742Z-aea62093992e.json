@@ -1,0 +1,13 @@
+{
+  "revision": "e0fd7dd8c9fc1cb6eae51d03208d81c1ab576a2a",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the Automation topic and the generated scheduler architecture section. Chat targets, Project Tasks, bounded monitor dispatch and file output use distinct delivery paths. The shipped reference now names each. Checked generation against the canonical inputs and offline search, bundle and MCP server tests.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the Automation definition and run receipts against the scheduler, current creator checks and Project Task dispatch. A job without a chat target can be a Project schedule or monitor. The context now distinguishes those paths from file output.","inputs":["docs/contexts/operations/CONTEXT.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Reviewed the Operations definition against the context references. Project schedules use the existing Operations to Agent Runtime handoff. The delivery clarification does not change responsibilities, vocabulary or navigation.","inputs":["docs/contexts/operations/CONTEXT.md"]},
+
+    {"path":"CONTEXT.md","note":"Reviewed the Operations definition against the context references. Project schedules use the existing Operations to Agent Runtime handoff. The delivery clarification does not change responsibilities, vocabulary or navigation.","inputs":["docs/contexts/operations/CONTEXT.md"]}
+  ]
+}

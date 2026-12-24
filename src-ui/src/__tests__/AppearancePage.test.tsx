@@ -224,6 +224,25 @@ describe('Appearance page', () => {
     ).toBeTruthy();
   });
 
+  test('density and answer width show distinct previews while keeping every radio named', () => {
+    renderPage();
+    for (const [group, choices] of [
+      ['Density', ['Comfortable', 'Compact']],
+      ['Answer width', ['Narrow', 'Wide', 'Full']],
+    ] as const) {
+      const controls = within(screen.getByRole('radiogroup', { name: group }));
+      const sketches = choices.map((name) => {
+        const radio = controls.getByRole('radio', { name });
+        const preview = radio
+          .closest('label')
+          ?.querySelector('svg[aria-hidden="true"]');
+        expect(preview).toBeTruthy();
+        return preview?.innerHTML;
+      });
+      expect(new Set(sketches).size).toBe(choices.length);
+    }
+  });
+
   test('Density defaults to Comfortable, and Compact applies at the root and survives a reload (#4692)', () => {
     const view = renderPage();
     const density = screen.getByRole('radiogroup', { name: 'Density' });

@@ -1,6 +1,8 @@
 import type { Plugin } from 'esbuild';
 
 // Query fixtures exercise production controls and layout, without claiming API persistence.
+// A test sets `window.settingsFixture` for a refused save (`refusal`), a Git
+// status (`git`) or a remote with agent feedback (`pullRequestFeedback`).
 export const fixtures: Plugin = {
   name: 'project-settings-data',
   setup(builder) {
@@ -19,13 +21,18 @@ export const fixtures: Plugin = {
       '@kontourai/station-sdk': `
         export * from './packages/sdk/src/index';
         export const telemetry={track:()=>{}}; export const layoutCatalogErrorReason=()=>undefined;
+        import {StationHttpError} from './packages/sdk/src/index';
         import {readProject,updateProject} from 'fixture-project';
         const agents=[{slug:'builder',name:'Builder'},{slug:'reviewer',name:'Reviewer'}];
         const query=data=>({data,isLoading:false,isError:false,refetch:()=>{}});
         const mutation=()=>({isPending:false,isError:false,mutate:()=>{},mutateAsync:async()=>readProject()});
         export const useUpdateProjectMutation=()=>({
           ...mutation(),
-          mutateAsync:async({slug,requestScope,...fields})=>updateProject(fields),
+          mutateAsync:async({slug,requestScope,...fields})=>{
+            const refusal=window.settingsFixture?.refusal;
+            if(refusal) throw new StationHttpError(400,refusal,{persisted:false});
+            return updateProject(fields);
+          },
         });
         export const useDeleteProjectMutation=()=>({
           ...mutation(),
@@ -42,21 +49,23 @@ export const fixtures: Plugin = {
           },
         });
         export const useNotificationPreferencesQuery=()=>query({perProject:{}});
-        export const useGitStatusQuery=()=>query({isRepo:true,branch:'main'});
+        export const useGitStatusQuery=()=>query(window.settingsFixture?.git??{isRepo:true,branch:'main'});
         export const useProjectLayoutQuery=()=>query(undefined),usePluginsQuery=()=>query([]);
         export const useACPConnectionsQuery=()=>query([]),useModelPickerCatalogQuery=()=>query({agentConnections:[],modelConnections:[]});
         export const useNewChatDefaultCapability=()=>false,useRecordNewChatDefaultMutation=mutation;
         export const useKnowledgeDocContentQuery=()=>query(undefined);
         export const useBoardAvailabilityQuery=()=>query(undefined);
         export const useProjectDeletionPreviewQuery=()=>query(undefined);
-        export const usePullRequestContextQuery=()=>query({available:false,reason:'The project has no repository connection.'});
+        export const usePullRequestContextQuery=()=>query(window.settingsFixture?.pullRequestFeedback
+          ? {available:true,provider:'github',host:'github.com',repository:{owner:'example',name:'station'},automation:{feedback:true,taskBranchDiscovery:true}}
+          : {available:false,reason:'The project has no repository connection.'});
         export const useProjectIconCandidatesQuery=()=>query([]),useModelConnectionsQuery=()=>query([]),
           useEngineConnectionsQuery=()=>query([]),useAgentsQuery=()=>query(agents),
           useProjectLayoutsQuery=()=>query([{id:'code',slug:'code',name:'Coding',type:'coding'}]),
           useAvailableProjectLayoutsQuery=()=>query([]),useKnowledgeDocsQuery=()=>query([{id:'readme',filename:'README.md',chunkCount:4}]),
           useKnowledgeStatusQuery=()=>query({totalChunks:4,documentCount:1}),
           useIntegrationsQuery=()=>query([]),useKnowledgeRootsQuery=()=>query([]),
-          useFeaturePreviewsQuery=()=>query([{id:'project-overview',enabled:true},{id:'project-coordination',enabled:true}]);
+          useFeaturePreviewsQuery=()=>query([{id:'stale-project-checkout',enabled:true},{id:'project-overview',enabled:true},{id:'project-coordination',enabled:true},{id:'pull-request-agent-feedback',enabled:!!window.settingsFixture?.pullRequestFeedback}]);
         // #4518: the managed policy read every approval picker imports
         // (ManagedPolicyContext); this host has none.
         export const useManagedPolicyStatusQuery=()=>query({state:'none'});

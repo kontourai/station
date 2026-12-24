@@ -326,7 +326,7 @@ describe('JobFormModal schedule compatibility', () => {
         objective: 'review-ready' as const,
         target: 'https://github.com/example/example/pull/1',
         projectId: 'fixture-project',
-        agentId: 'station',
+        agentId: 'review-agent',
         budget: { maxTurns: 2, maxTokens: 200, maxRuntimeMs: 300 },
       },
     };
@@ -344,6 +344,9 @@ describe('JobFormModal schedule compatibility', () => {
     ).toContain(
       'Retries 3 times, 60 s apart · Watches a pull request · Runs on fixture-provider',
     );
+    expect(screen.getByText('review-agent')).toBeTruthy();
+    expect(screen.getByText('A review Task')).toBeTruthy();
+    expect(screen.queryByText('An output file')).toBeNull();
     fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Check again' },
     });
@@ -733,16 +736,16 @@ describe('JobFormModal schedule compatibility', () => {
     expect(document.activeElement).toBe(create);
     fireEvent.click(create);
 
-    // The button goes off while the write is pending. Focus must not rest on
-    // it (a disabled control takes no keys, so Escape would do nothing): it is
-    // still inside the dialog, on something that can take a key.
-    await waitFor(() => expect(create.disabled).toBe(true));
-    const dialog = screen.getByRole('dialog');
-    await waitFor(() => {
-      const active = document.activeElement as HTMLElement;
-      expect(dialog.contains(active)).toBe(true);
-      expect(active.matches(':disabled')).toBe(false);
-    });
+    // The button is unavailable while the write is pending, and keeps the
+    // focus: natively disabled, it would take no keys and Escape would do
+    // nothing.
+    await waitFor(() =>
+      expect(create.getAttribute('aria-disabled')).toBe('true'),
+    );
+    expect(document.activeElement).toBe(create);
+    expect(create.disabled).toBe(false);
+    fireEvent.click(create);
+    expect(addMutate).toHaveBeenCalledTimes(1);
 
     act(() => refuse?.());
     const field = (await screen.findByLabelText('Name')) as HTMLInputElement;
@@ -1140,6 +1143,52 @@ describe('JobFormModal schedule compatibility', () => {
     });
     expect(submit).toHaveProperty('disabled', false);
     expect(reason()).toBeUndefined();
+  });
+
+  test('a blank or pasted cron hour cannot move the weekday into the month or save a different rule', () => {
+    editMutate.mockClear();
+    const schedule = {
+      kind: 'cron' as const,
+      expr: '0 8 * * 1-5',
+      timezone: 'America/Denver',
+    };
+    render(
+      <JobFormModal
+        job={{
+          name: 'weekdays',
+          provider: 'built-in',
+          schedule,
+          prompt: 'Summarize',
+          agent: 'station',
+          enabled: true,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    const hour = () => screen.getByLabelText('hour');
+    for (const value of ['', '9 10']) {
+      fireEvent.change(hour(), { target: { value } });
+      expect(hour()).toHaveProperty('value', value);
+      expect(hour().getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByLabelText('month')).toHaveProperty('value', '*');
+      expect(screen.getByLabelText('weekday')).toHaveProperty('value', '1-5');
+      expect(save).toHaveProperty('disabled', true);
+      fireEvent.click(save);
+      expect(editMutate).not.toHaveBeenCalled();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Exact interval' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cron' }));
+    expect(hour()).toHaveProperty('value', '9 10');
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(hour(), { target: { value: '9' } });
+    fireEvent.click(save);
+    expect(editMutate).toHaveBeenCalledTimes(1);
+    expect(editMutate.mock.calls[0][0].schedule).toEqual({
+      ...schedule,
+      expr: '0 9 * * 1-5',
+    });
   });
 
   test('switching an existing custom cron to Weekdays uses the weekday default in its zone', () => {

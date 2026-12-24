@@ -79,6 +79,7 @@ import { ChatWorkspacePane } from '../chat-dock/ChatDock';
 import { inboxToggleLabel } from '../chat-dock/inbox-toggle-label';
 import { MobileDockHeaderLeadingContext } from '../chat-dock/MobileDockHeaderLeading';
 import { Dialog } from '../Dialog';
+import { IconButton } from '../IconButton';
 import {
   ArrowDownGlyph,
   ArrowLeftGlyph,
@@ -156,6 +157,8 @@ const readHistoryIndex = () => navigationStore.getHistoryIndex();
 const readActiveChat = () => navigationStore.getSnapshot().activeChat;
 const NO_BADGES: Readonly<Record<string, number>> = {};
 const PERSISTENCE_NOTICE_DELAY_MS = 1500;
+/** The conversation's page among the panes: the picker and Back name it. */
+const CHAT_PANE_NAME = 'Chat';
 /** A pane's place on the rail: its declared drill-in order, then the rest. */
 function railRank(order: readonly string[], descriptorId: string): number {
   const rank = order.indexOf(descriptorId);
@@ -413,7 +416,11 @@ export function CodingWorkbench({
       return;
     }
     const measure = () => {
-      const top = root.getBoundingClientRect().top;
+      // From the document's own top: with the keyboard open iOS counts
+      // `offsetTop` from there, and client positions from the visible area.
+      const top =
+        root.getBoundingClientRect().top -
+        document.documentElement.getBoundingClientRect().top;
       const available = Math.max(
         0,
         visualViewport.offsetTop + visualViewport.height - top,
@@ -446,7 +453,7 @@ export function CodingWorkbench({
   const userMoveRef = useRef(0);
   const drillInPageRef = useRef<HTMLElement>(null);
   const lowerPanelRef = useRef<HTMLElement>(null);
-  const currentCrumbRef = useRef<HTMLSpanElement>(null);
+  const currentCrumbRef = useRef<HTMLElement>(null);
   const sideHeadingRef = useRef<HTMLHeadingElement>(null);
   const lowerHeadingRef = useRef<HTMLHeadingElement>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -1140,19 +1147,22 @@ export function CodingWorkbench({
     !chatWorkspace && wide && centerChat && !inboxOpen && !coarsePointer;
   const inboxEdgeName = inboxToggleLabel(false, inboxNeedsYou);
   const chatBar = centerChat && page === 'chat';
+  // With the Chat workspace's own header naming the conversation, the bar
+  // above it would say "Chat" a second time: its breadcrumb stays for
+  // assistive technology and the row is given back unless something in it
+  // has a control to show.
+  const quietBar = chatBar && !isMobile && (chatWorkspace || bookPanels);
   const mobileChatPage = isMobile && centerChat && page === 'chat';
-  // The phone's tool picker. On the Chat page it rides at the start of the
-  // chat's own header (glyph and caret only, named for a screen reader);
-  // drilled into a tool it stays in this bar beside the way back to Chat.
+  // The phone's tool picker: one control in one place on every pane. It
+  // leads the header row — the chat's own on the Chat page, this bar on a
+  // tool — as the same box: the pane's glyph and a caret, named for a screen
+  // reader. The pane's name is the title beside it.
   const toolTrigger = (
     <button
       type="button"
-      className={`choice-trigger coding-workbench__tool-trigger${mobileChatPage ? ' coding-workbench__tool-trigger--compact' : ''}`}
-      ref={(node) => {
-        currentCrumbRef.current = node;
-      }}
-      aria-label={`Switch tool, current: ${page === 'drill-in' ? drillInLabel : 'Chat'}`}
-      title={mobileChatPage ? 'Switch tool' : undefined}
+      className="choice-trigger coding-workbench__tool-trigger"
+      aria-label={`Switch tool, current: ${page === 'drill-in' ? drillInLabel : CHAT_PANE_NAME}`}
+      title="Switch tool"
       aria-haspopup="dialog"
       aria-expanded={toolPickerOpen}
       data-no-dock-drag=""
@@ -1162,9 +1172,6 @@ export function CodingWorkbench({
         railGlyph(drilledIn.descriptorId, drillInLabel)
       ) : (
         <MessageGlyph />
-      )}
-      {mobileChatPage ? null : (
-        <span>{page === 'drill-in' ? drillInLabel : 'Chat'}</span>
       )}
       <ArrowDownGlyph className="choice-caret" />
     </button>
@@ -1181,7 +1188,9 @@ export function CodingWorkbench({
     }),
     [barStart, barLeading, barTrailing],
   );
-  // The panel heads: the pane's own controls join the head row.
+  // The pane heads: the pane's own controls join the head row — the side
+  // panel's head beside Chat, this bar when the pane is the page. One of the
+  // two is mounted at a time, so they share the slot elements.
   const [sideHeadLeading, setSideHeadLeading] = useState<HTMLElement | null>(
     null,
   );
@@ -1208,10 +1217,11 @@ export function CodingWorkbench({
     () => ({
       leading: sideHeadLeading,
       trailing: sideHeadTrailing,
+      compact: isMobile,
       hostActions: sideHost.actions,
       takeHostActions: setSideActionsTaken,
     }),
-    [sideHeadLeading, sideHeadTrailing, sideHost.actions],
+    [isMobile, sideHeadLeading, sideHeadTrailing, sideHost.actions],
   );
   const [lowerHeadLeading, setLowerHeadLeading] = useState<HTMLElement | null>(
     null,
@@ -1223,10 +1233,10 @@ export function CodingWorkbench({
     [lowerHeadLeading, lowerHeadTrailing],
   );
   const drillInDetail = drilledIn ? (paneDetail?.(drilledIn) ?? null) : null;
-  // A File Preview beside Chat was most likely opened from Files, which it
-  // replaced; its head offers the way back (design audit U5).
+  // A File Preview was most likely opened from Files, which it replaced;
+  // its head's way back goes there (design audit U5), beside Chat and as the
+  // page alike.
   const previewBackTo =
-    wide &&
     drilledIn?.descriptorId === WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR_ID
       ? (instances.find(
           (instance) =>
@@ -1287,6 +1297,7 @@ export function CodingWorkbench({
         instance={drilledIn}
         label={drillInLabel}
         popOut={popOut}
+        sheet={isMobile}
         onClose={
           hostOpen?.close && closable?.(drilledIn)
             ? () => void hostOpen.close?.(drilledIn.instanceId)
@@ -1295,6 +1306,30 @@ export function CodingWorkbench({
       />
     ) : null;
   const terminalLabel = terminal ? paneLabel(terminal.instance) : 'Terminal';
+  // A pane that is the page (the stack) has its head in this bar: the same
+  // row the side panel's head is beside Chat.
+  const stackHead = !wide && page === 'drill-in';
+  // What follows the title in a pane's head, on every pane: the pane's own
+  // controls in its two slots, then one ⋯ — the pane's own when it has an
+  // overflow (it merges the host's rows), else the host's.
+  const paneHeadSlots = (
+    <>
+      <div
+        className="coding-workbench__head-slot coding-workbench__head-slot--leading"
+        ref={setSideHeadLeading}
+      />
+      <div className="coding-workbench__head-slot" ref={setSideHeadTrailing} />
+    </>
+  );
+  const paneHeadMenu = sideActionsTaken ? (
+    sideHost.notice ? (
+      <span className="coding-workbench__more-notice" role="status">
+        {sideHost.notice}
+      </span>
+    ) : null
+  ) : (
+    paneMenu
+  );
 
   return (
     <div
@@ -1302,6 +1337,9 @@ export function CodingWorkbench({
       className="coding-workbench"
       data-fold-aware={(bookPanels && wide) || undefined}
       data-mobile={isMobile || undefined}
+      // A touch screen past the phone widths (a tablet beside Chat): the
+      // heads' actions are finger-sized there too.
+      data-touch={coarsePointer || undefined}
       data-mode={wide ? 'panels' : 'stack'}
       style={
         fittedHeight === null
@@ -1315,7 +1353,9 @@ export function CodingWorkbench({
     >
       <div className="coding-workbench__main">
         <div
-          className="coding-workbench__bar"
+          className="coding-workbench__bar coding-workbench__head"
+          data-pane-head={stackHead || undefined}
+          data-quiet={quietBar || undefined}
           // Phone, Chat page: the chat's own header carries the tool picker
           // and its Inbox button, so this bar would be a row of nothing.
           hidden={mobileChatPage || undefined}
@@ -1341,25 +1381,38 @@ export function CodingWorkbench({
             <div className="coding-workbench__bar-trailing" ref={setBarStart} />
           ) : null}
           {isMobile ? (
+            // The picker first, at the same place it has in the chat's own
+            // header, then the one way back, then where the reader is.
             <nav
               className="coding-workbench__mobile-nav"
               aria-label={`${stackName} navigation`}
             >
-              <Button
-                variant="ghost"
+              {toolTrigger}
+              <IconButton
                 className="coding-workbench__mobile-back"
-                onClick={returnToChatPage}
+                aria-label={`Back to ${previewBackTo ? paneLabel(previewBackTo) : CHAT_PANE_NAME}`}
+                onClick={(event) =>
+                  previewBackTo
+                    ? openView(previewBackTo, activatedByKeyboard(event))
+                    : returnToChatPage()
+                }
               >
                 <ArrowLeftGlyph />
-                Chat
-              </Button>
-              {toolTrigger}
+              </IconButton>
+              <h2
+                className="coding-workbench__panel-title"
+                ref={(node) => {
+                  currentCrumbRef.current = node;
+                }}
+                title={drillInDetail ?? undefined}
+                tabIndex={-1}
+              >
+                {drillInLabel}
+              </h2>
             </nav>
           ) : (
             <nav
-              className={
-                bookPanels && chatBar ? 'sr-only' : 'coding-workbench__nav'
-              }
+              className={quietBar ? 'sr-only' : 'coding-workbench__nav'}
               aria-label={`${stackName} navigation`}
             >
               <ol className="coding-workbench__crumbs" aria-label="Breadcrumb">
@@ -1399,7 +1452,10 @@ export function CodingWorkbench({
                     <span
                       className="coding-workbench__crumb-current"
                       aria-current="page"
-                      ref={currentCrumbRef}
+                      ref={(node) => {
+                        currentCrumbRef.current = node;
+                      }}
+                      title={drillInDetail ?? undefined}
                       tabIndex={-1}
                     >
                       {drillInLabel}
@@ -1415,7 +1471,11 @@ export function CodingWorkbench({
               ref={setBarLeading}
             />
           ) : null}
-          <span className="coding-workbench__bar-spacer" />
+          {stackHead ? (
+            paneHeadSlots
+          ) : (
+            <span className="coding-workbench__bar-spacer" />
+          )}
           {chatBar ? (
             <div
               className="coding-workbench__bar-trailing"
@@ -1435,7 +1495,7 @@ export function CodingWorkbench({
               Open Browser
             </Button>
           ) : null}
-          {page === 'drill-in' ? paneMenu : null}
+          {stackHead ? paneHeadMenu : null}
         </div>
         <p className="coding-workbench__announcement" aria-live="polite">
           {announcement}
@@ -1565,23 +1625,17 @@ export function CodingWorkbench({
               {...pageState('drill-in', page === 'drill-in' || sideOpen)}
             >
               {wide ? (
-                <header className="coding-workbench__panel-head">
+                <header className="coding-workbench__panel-head coding-workbench__head">
                   {previewBackTo ? (
-                    <Tooltip
-                      label={`Back to ${paneLabel(previewBackTo)}`}
-                      placement="bottom"
+                    <IconButton
+                      className="coding-workbench__panel-back"
+                      aria-label={`Back to ${paneLabel(previewBackTo)}`}
+                      onClick={(event) =>
+                        openSide(previewBackTo, activatedByKeyboard(event))
+                      }
                     >
-                      <button
-                        type="button"
-                        className="coding-workbench__rail-item coding-workbench__panel-back"
-                        aria-label={`Back to ${paneLabel(previewBackTo)}`}
-                        onClick={(event) =>
-                          openSide(previewBackTo, activatedByKeyboard(event))
-                        }
-                      >
-                        <ArrowLeftGlyph />
-                      </button>
-                    </Tooltip>
+                      <ArrowLeftGlyph />
+                    </IconButton>
                   ) : null}
                   <h2
                     ref={sideHeadingRef}
@@ -1591,46 +1645,21 @@ export function CodingWorkbench({
                   >
                     {drillInLabel}
                   </h2>
-                  <div
-                    className="coding-workbench__head-slot coding-workbench__head-slot--leading"
-                    ref={setSideHeadLeading}
-                  />
-                  <div
-                    className="coding-workbench__head-slot"
-                    ref={setSideHeadTrailing}
-                  />
-                  {sideActionsTaken ? (
-                    sideHost.notice ? (
-                      <span
-                        className="coding-workbench__more-notice"
-                        role="status"
-                      >
-                        {sideHost.notice}
-                      </span>
-                    ) : null
-                  ) : (
-                    paneMenu
-                  )}
-                  <Tooltip label={`Close ${drillInLabel}`} placement="bottom">
-                    <button
-                      type="button"
-                      className="coding-workbench__rail-item coding-workbench__panel-close"
-                      aria-label={`Close ${drillInLabel}`}
-                      onClick={(event) => closeSide(activatedByKeyboard(event))}
-                    >
-                      <CloseGlyph />
-                    </button>
-                  </Tooltip>
+                  {paneHeadSlots}
+                  {paneHeadMenu}
+                  <IconButton
+                    className="coding-workbench__panel-close"
+                    aria-label={`Close ${drillInLabel}`}
+                    onClick={(event) => closeSide(activatedByKeyboard(event))}
+                  >
+                    <CloseGlyph />
+                  </IconButton>
                 </header>
               ) : null}
               <div className="coding-workbench__panel-body">
-                {wide ? (
-                  <PaneHeadSlotsContext.Provider value={sideHeadSlots}>
-                    {children}
-                  </PaneHeadSlotsContext.Provider>
-                ) : (
-                  children
-                )}
+                <PaneHeadSlotsContext.Provider value={sideHeadSlots}>
+                  {children}
+                </PaneHeadSlotsContext.Provider>
               </div>
             </section>
           </div>
@@ -1667,7 +1696,7 @@ export function CodingWorkbench({
                 inert={!lowerOpen || undefined}
                 aria-hidden={!lowerOpen || undefined}
               >
-                <header className="coding-workbench__panel-head">
+                <header className="coding-workbench__panel-head coding-workbench__head">
                   <h2
                     ref={lowerHeadingRef}
                     className="coding-workbench__panel-title"
@@ -1683,18 +1712,13 @@ export function CodingWorkbench({
                     className="coding-workbench__head-slot"
                     ref={setLowerHeadTrailing}
                   />
-                  <Tooltip label={`Close ${terminalLabel}`} placement="bottom">
-                    <button
-                      type="button"
-                      className="coding-workbench__rail-item coding-workbench__panel-close"
-                      aria-label={`Close ${terminalLabel}`}
-                      onClick={(event) =>
-                        toggleLower(activatedByKeyboard(event))
-                      }
-                    >
-                      <CloseGlyph />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    className="coding-workbench__panel-close"
+                    aria-label={`Close ${terminalLabel}`}
+                    onClick={(event) => toggleLower(activatedByKeyboard(event))}
+                  >
+                    <CloseGlyph />
+                  </IconButton>
                 </header>
                 <div className="coding-workbench__panel-body">
                   <PaneHeadSlotsContext.Provider value={lowerHeadSlots}>
@@ -1710,73 +1734,88 @@ export function CodingWorkbench({
         <Dialog
           open={toolPickerOpen}
           title="Tools"
-          overlayClassName="coding-workbench__tool-overlay"
-          panelClassName="coding-workbench__tool-sheet"
           closeLabel="Close tools"
           onClose={() => setToolPickerOpen(false)}
           size="sm"
         >
+          {/* The shared sheet rows: one column, the pane on screen marked,
+              a count at the row's end. */}
           <nav className="coding-workbench__tool-list" aria-label="Views">
-            <Button
-              variant="ghost"
+            <button
+              type="button"
+              className="menu-row"
               aria-current={page === 'chat' ? 'page' : undefined}
               onClick={() => {
                 setToolPickerOpen(false);
                 goToChatPage();
               }}
             >
-              <MessageGlyph />
-              <span>Chat</span>
-            </Button>
-            {railInstances.map((instance) => (
-              <Button
-                key={instance.instanceId}
-                variant="ghost"
-                aria-label={
-                  shownCount(badges[instance.descriptorId]) === undefined
-                    ? paneLabel(instance)
-                    : `${paneLabel(instance)}, ${badges[instance.descriptorId]} changed ${badges[instance.descriptorId] === 1 ? 'file' : 'files'}`
-                }
-                aria-current={
-                  instance.instanceId === paneId ? 'page' : undefined
-                }
-                title={paneDetail?.(instance) ?? undefined}
-                onClick={(event) => {
+              <span className="menu-row__glyph" aria-hidden="true">
+                <MessageGlyph />
+              </span>
+              <span className="coding-workbench__tool-label">Chat</span>
+            </button>
+            {railInstances.map((instance) => {
+              const count = shownCount(badges[instance.descriptorId]);
+              return (
+                <button
+                  key={instance.instanceId}
+                  type="button"
+                  className="menu-row"
+                  aria-label={
+                    count === undefined
+                      ? paneLabel(instance)
+                      : `${paneLabel(instance)}, ${count} changed ${count === 1 ? 'file' : 'files'}`
+                  }
+                  aria-current={
+                    instance.instanceId === paneId ? 'page' : undefined
+                  }
+                  title={paneDetail?.(instance) ?? undefined}
+                  onClick={(event) => {
+                    setToolPickerOpen(false);
+                    openView(instance, activatedByKeyboard(event));
+                  }}
+                >
+                  <span className="menu-row__glyph" aria-hidden="true">
+                    {railGlyph(instance.descriptorId, paneLabel(instance))}
+                  </span>
+                  <span className="coding-workbench__tool-label">
+                    {paneLabel(instance)}
+                  </span>
+                  {count === undefined ? null : (
+                    <span className="coding-workbench__tool-count">
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            {hostOpen ? (
+              <button
+                type="button"
+                className="menu-row"
+                onClick={() => {
                   setToolPickerOpen(false);
-                  openView(instance, activatedByKeyboard(event));
+                  requestCatalog();
                 }}
               >
-                {railGlyph(instance.descriptorId, paneLabel(instance))}
-                <span>{paneLabel(instance)}</span>
-                {shownCount(badges[instance.descriptorId]) ===
-                undefined ? null : (
-                  <span className="coding-workbench__tool-count">
-                    {badges[instance.descriptorId]}
-                  </span>
-                )}
-              </Button>
-            ))}
-            {browserPreviewAvailability ? (
+                <span className="menu-row__glyph" aria-hidden="true">
+                  <PlusGlyph />
+                </span>
+                <span className="coding-workbench__tool-label">Add tool</span>
+              </button>
+            ) : null}
+          </nav>
+          {browserPreviewAvailability ? (
+            <div className="coding-workbench__tool-browser">
               <BrowserPreviewPaneLauncher
                 projectId={projectId}
                 projectSlug={projectSlug}
                 host={hostOpen}
                 availability={browserPreviewAvailability}
               />
-            ) : null}
-            {hostOpen ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setToolPickerOpen(false);
-                  requestCatalog();
-                }}
-              >
-                <PlusGlyph />
-                Add tool
-              </Button>
-            ) : null}
-          </nav>
+            </div>
+          ) : null}
         </Dialog>
       ) : (
         <CodingViewRail
@@ -2363,11 +2402,14 @@ function PaneMoreMenu({
   instance,
   label,
   popOut,
+  sheet = false,
   onClose,
 }: {
   instance: WorkspacePaneInstance;
   label: string;
   popOut?: WorkspacePaneHostPopOut;
+  /** A phone lists the rows in the shared sheet. */
+  sheet?: boolean;
   onClose?: () => void;
 }) {
   const { actions, notice } = useHostPaneActions({
@@ -2386,7 +2428,9 @@ function PaneMoreMenu({
       ) : null}
       <ActionOverflowMenu
         label={`More actions for ${label}`}
-        triggerClassName="coding-workbench__rail-item coding-workbench__more-trigger"
+        triggerClassName="icon-button coding-workbench__more-trigger"
+        presentation={sheet ? 'sheet' : 'menu'}
+        sheetTitle={label}
         actions={actions}
       />
     </div>

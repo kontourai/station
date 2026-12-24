@@ -3,6 +3,7 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { environmentId } from '@kontourai/station-contracts/execution-target';
 import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
@@ -33,6 +34,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { EnvironmentPicker } from '../components/EnvironmentPicker';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { stationQueryDefaults } from '../lib/queryDefaults';
 import { projectWorktreesQueryKey } from '../utils/projectWorktreesQueryKey';
@@ -389,6 +391,29 @@ beforeEach(() => {
   sdkMocks.checkoutFreshnessError = null;
   sdkMocks.checkoutFreshnessQuery.mockClear();
   sdkMocks.checkoutFreshnessRefetch.mockClear();
+});
+
+test('Runs on preserves an ambiguous SSH default without offering either folder', () => {
+  sdkMocks.environments = ['one', 'two'].map((id) => ({
+    profile: { id, name: id, environmentId: 'env-media' },
+  }));
+  const onChange = vi.fn();
+  render(
+    <EnvironmentPicker
+      id="project-default-environment"
+      label="Runs on"
+      value={{ kind: 'saved', id: environmentId('env-media') }}
+      onChange={onChange}
+    />,
+  );
+  const select = screen.getByLabelText('Runs on') as HTMLSelectElement;
+  expect(select.value).toBe('env-media');
+  expect(select.options).toHaveLength(2);
+  expect(screen.getByRole('status').textContent).toContain('Multiple SSH');
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.change(select, { target: { value: 'current' } });
+  expect(onChange).toHaveBeenCalledWith({ kind: 'current' });
+  sdkMocks.environments = [];
 });
 
 describe('stale checkout warning', () => {

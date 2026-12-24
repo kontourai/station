@@ -118,6 +118,51 @@ describe('a device asking for access, at the top of the page', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
+  it.each([
+    ['kept', true],
+    ['unticked', false],
+  ])(
+    'a connecting Station is offered this machine’s load, on to start with: %s',
+    (_choice, keep) => {
+      state.requests = [
+        request({
+          deviceName: 'Studio',
+          requestKind: 'delegation',
+          requestedScope: undefined,
+          delegationScope: 'orchestration:read orchestration:operate',
+          offersLoadSharing: true,
+        }),
+      ];
+      render(<PendingAccessRequests />);
+      fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+      const dialog = within(screen.getByRole('dialog'));
+      const share = dialog.getByRole('checkbox', {
+        name: /Share machine load.*CPU, memory and disk space/,
+      }) as HTMLInputElement;
+      expect(share.checked).toBe(true);
+      if (!keep) fireEvent.click(share);
+      fireEvent.change(dialog.getByRole('textbox'), {
+        target: { value: '482913' },
+      });
+      fireEvent.click(dialog.getByRole('button', { name: 'Approve' }));
+      expect(state.confirm.mock.calls[0]?.[0]).toEqual({
+        requestId: 'req-1',
+        scope: undefined,
+        matchNumber: '482913',
+        ...(keep ? { shareMachineLoad: true } : {}),
+      });
+    },
+  );
+
+  it('an older Station is never sent the load choice it would refuse', () => {
+    state.requests = [
+      request({ requestKind: 'delegation', requestedScope: undefined }),
+    ];
+    render(<PendingAccessRequests />);
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
   it('has no Approve in the row; Review opens the shared dialog', () => {
     render(<PendingAccessRequests />);
     expect(screen.getByText('Phone · Safari asks for access')).toBeTruthy();
@@ -440,7 +485,7 @@ describe('a device asking for access, at the top of the page', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Review' }));
       const dialog = screen.getByRole('dialog', { name: 'Confirm it’s you' });
       expect(
-        within(dialog).getByText(/type the number Phone · Safari shows/),
+        within(dialog).getByText(/Type the number shown on Phone · Safari/),
       ).toBeTruthy();
       fireEvent.click(
         within(dialog).getByRole('button', { name: 'Confirm with passkey' }),

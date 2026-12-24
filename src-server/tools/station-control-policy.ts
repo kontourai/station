@@ -860,7 +860,11 @@ export const STATION_CONTROL_TOOL_POLICY = {
   // operator-wide configuration, read at the same bound-operator tier.
   list_delegation_environments: {
     ...OPERATOR_READ,
-    routes: [get('/api/environments/ssh'), get('/api/environments/peers')],
+    routes: [
+      get('/api/environments/ssh'),
+      get('/api/environments/peers'),
+      get('/api/system/machine'),
+    ],
   },
   list_delegation_targets: {
     // Local discovery shares dispatch's Project scope. A saved Environment

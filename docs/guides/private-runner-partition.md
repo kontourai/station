@@ -1,7 +1,7 @@
-# Private runner partition
+# CI runners and the private runner partition
 
-Station's ordinary Linux CI, container smoke, Android, publish, and secret-scan
-jobs run on GitHub-hosted images. A private native Windows host
+Station's ordinary CI runs on GitHub's runners, with
+[one setting to use a paid provider](#choosing-who-runs-ci). A private native Windows host
 remains available for interactive-workspace performance,
 the Windows Vitest diagnostic, and recovering a
 leaked physical-host capacity lease.
@@ -14,6 +14,76 @@ GitHub Actions treats `runs-on` labels as required set membership, not a
 priority queue: a runner can accept a job whenever it has every requested
 label. A shared broad label therefore lets a heavyweight job claim a feedback
 listener before that job reaches its own resource lease.
+
+## Choosing who runs CI
+
+The repository variable `STATION_CI_RUNNERS` picks who runs most jobs. No
+commit is needed.
+
+| Value | Merge queue | Everything else |
+| --- | --- | --- |
+| unset or `github` | GitHub | GitHub |
+| `depot-queue` or `blacksmith-queue` | that provider | GitHub |
+| `depot` or `blacksmith` | that provider | that provider |
+
+```bash
+gh variable set STATION_CI_RUNNERS --repo kontourai/station --body depot-queue
+```
+
+Two jobs are exceptions, because a provider bills their minutes at several times
+the Linux rate. The Windows check runs on the provider only in the merge queue.
+The iOS build of a commit that already landed on `main` runs on GitHub.
+
+PR checks normally share three static-check slots and five test-shard slots,
+sized for GitHub's pool. With `depot` or `blacksmith` each PR run gets its own,
+so PRs do not wait for each other and use more paid minutes at once.
+
+To go back to GitHub's runners, which are free for this public repository:
+
+```bash
+gh variable set STATION_CI_RUNNERS --repo kontourai/station --body github
+```
+
+Check which runner a job got by the runner name at the top of its log. The
+switch affects new workflow runs. On 2026-12-23 a merge run that started before
+a switch kept GitHub's runners even for the jobs it created afterwards. GitHub
+documents that a rerun keeps the original event's commit, so start a new run
+instead: push, turn auto-merge off and on, or let the merge queue build a new
+group. A provider that runs out of paid or free minutes may fail jobs instead of
+passing them to GitHub, so switch back before that happens.
+
+A provider's image is not GitHub's. A job must install what it uses, such as a
+default Rust toolchain. Depot's machines also carry an AWS identity, so the
+browser suites start Station with `AWS_EC2_METADATA_DISABLED=true`; otherwise
+Bedrock finds that identity and is refused.
+
+These jobs name a GitHub-hosted image directly and ignore the switch:
+
+- Jobs that publish to npm. npm trusted publishing does not accept runners
+  GitHub does not host.
+- Jobs that attest an artifact. GitHub certifies a provider's runner as
+  self-hosted, and Station's verifiers pass `--deny-self-hosted-runners`.
+- The Linux portable archives and `node-pty` prebuilds, which build on Ubuntu
+  22.04 to keep their glibc floor low, and the Intel macOS archive, because
+  the providers' Macs are Apple silicon.
+- TestFlight builds, which need the reviewed Xcode 27 image. The TestFlight
+  upload runs on GitHub's Linux image, because it attests the uploaded app.
+- The Seatbelt kernel checks, because Blacksmith's Mac image prints an extra
+  line that those tests read as output.
+- The full test run behind `Main: Qualification` and releases.
+  Some process and network tests depend on the machine: on Depot `lsof` prints a
+  warning they read as an unclean result.
+- The secret scan, whose shared workflow treats every self-hosted runner as a
+  physical host that needs a capacity lease.
+
+[`scripts/lib/ci-runners.mjs`](../../scripts/lib/ci-runners.mjs) lists the
+reviewed images. `npm run gate:workflows` refuses any other provider image, a
+Blacksmith action that is not pinned to its reviewed commit, and a job that
+publishes or attests from a provider. It also keeps Blacksmith's checkout,
+which reads a git mirror that pull-request jobs can write, out of jobs that hold
+write access, release software or run fork code. Keep **Branch Protection for
+sticky disks** on in Blacksmith's dashboard as well: it limits who can change
+that mirror to jobs on the default branch.
 
 ## Label contract
 

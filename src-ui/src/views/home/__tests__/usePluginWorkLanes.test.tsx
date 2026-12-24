@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 
 import { engineId } from '@kontourai/station-contracts/agent-identity';
+import {
+  AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+  type AuthorityObservation,
+} from '@kontourai/station-contracts/authority-observation';
 import type {
   MemberProjectView,
   ProjectMetadata,
@@ -125,7 +129,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(sessions: OrchestrationSessionSummary[], projectSlug?: string) {
+function mount(
+  sessions: OrchestrationSessionSummary[],
+  projectSlug?: string,
+  authority: { observation: AuthorityObservation | null } = {
+    observation: null,
+  },
+) {
   const bodies = {
     [routes.sessions]: sessions,
     [routes.inventory]: { items: [], hasMore: false },
@@ -151,10 +161,12 @@ function mount(sessions: OrchestrationSessionSummary[], projectSlug?: string) {
   };
   const responses = new Map(Object.entries(bodies));
   const failures = new Map<string, number>();
+  const requests: string[] = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.origin !== scope.apiBase || !responses.has(url.pathname))
       throw new Error(`Unexpected inventory request ${url}`);
+    requests.push(url.pathname);
     const status = failures.get(url.pathname);
     return status
       ? Response.json(
@@ -171,7 +183,11 @@ function mount(sessions: OrchestrationSessionSummary[], projectSlug?: string) {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
         <AuthorityPersistenceContext.Provider
-          value={{ status: 'verified', namespace, observation: null }}
+          value={{
+            status: 'verified',
+            namespace,
+            observation: authority.observation,
+          }}
         >
           <OrchestrationSessionsContext.Provider
             value={{ scope, streamLive: false }}
@@ -184,8 +200,56 @@ function mount(sessions: OrchestrationSessionSummary[], projectSlug?: string) {
       </QueryClientProvider>
     ),
   });
-  return { ...view, client, failures };
+  return { ...view, client, failures, requests };
 }
+
+test('keeps local lanes usable without probing refused SSH work and resumes for an eligible device', async () => {
+  const observation: AuthorityObservation = {
+    schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+    environmentId: 'local',
+    principal: { kind: 'human', id: 'owner' },
+    grant: { kind: 'operator' },
+  };
+  const authority = { observation };
+  const { result, requests, rerender } = mount(
+    [session('idle')],
+    undefined,
+    authority,
+  );
+  await waitFor(() =>
+    expect(result.current).toMatchObject({
+      state: 'last-known',
+      lanes: { idle: [{ id: 'idle' }, { id: 'task' }], running: [] },
+    }),
+  );
+  expect(requests).not.toContain(routes.remote);
+  const device = {
+    kind: 'device' as const,
+    deviceId: 'phone',
+    grantedScopes: ['orchestration:read'],
+  };
+  authority.observation = { ...observation, grant: device };
+  rerender({ slug: undefined });
+  expect(requests).not.toContain(routes.remote);
+  authority.observation = {
+    ...observation,
+    grant: { ...device, grantedScopes: ['orchestration:operate'] },
+  };
+  rerender({ slug: undefined });
+  await waitFor(() =>
+    expect(result.current).toMatchObject({
+      state: 'current',
+      lanes: { running: [{ id: 'remote:build:thread-remote' }] },
+    }),
+  );
+  expect(requests.filter((url) => url === routes.remote)).toHaveLength(1);
+  authority.observation = observation;
+  rerender({ slug: undefined });
+  expect(result.current).toMatchObject({
+    state: 'last-known',
+    lanes: { running: [] },
+  });
+});
 
 test('projects five lanes from sessions, durable Tasks and SSH environments', async () => {
   const now = Date.now();

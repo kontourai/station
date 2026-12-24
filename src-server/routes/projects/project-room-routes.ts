@@ -14,8 +14,15 @@ import { PROJECT_ROOM_COORDINATOR_LIMITS } from '@kontourai/station-contracts/pr
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { ProjectNotFoundError } from '../../domain/project-file-transactions.js';
+import {
+  isProjectAccessUnanswered,
+  recheckProjectAccess,
+} from '../../services/projects/project-access-recheck.js';
 import { ProjectMembershipRefusal } from '../../services/projects/project-membership-store.js';
-import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
+import {
+  guardProjectResponse,
+  ProjectAuthorizationEndedError,
+} from '../../services/projects/project-response-guard.js';
 import type {
   ProjectRoomAgentAuthority,
   ProjectRoomAgentHandle,
@@ -132,7 +139,11 @@ export function createProjectRoomRoutes(
                     // clients stop the whole room on it.
                     409,
         );
-      if (error instanceof ProjectMembershipRefusal)
+      // A 403 here is final for a client, so only a clear no answers it.
+      if (
+        error instanceof ProjectMembershipRefusal &&
+        !isProjectAccessUnanswered(error)
+      )
         return c.json({ error: { code: 'project_room_access_changed' } }, 403);
       if (error instanceof CoordinatorRefusal && error.code === 'conflict')
         return c.json({ error: { code: 'project_room_conflict' } }, 409);
@@ -715,6 +726,13 @@ export function createProjectRoomRoutes(
             { error: { code: 'project_room_access_changed' } },
             403,
           );
+        const current = (ended: AbortSignal) =>
+          recheckProjectAccess(
+            () => service.current(c.req.raw, initial.admission),
+            ended,
+          );
+        // Ends with the stream, and with the Station's rooms when it stops.
+        const ended = new AbortController();
         const response = streamSSE(c, async (stream) => {
           let stopped = false;
           let dirty = true;
@@ -730,6 +748,7 @@ export function createProjectRoomRoutes(
           const stop = () => {
             unwatch();
             stopped = true;
+            ended.abort();
             if (timer) clearTimeout(timer);
             wake?.();
             if (writeTimer) clearTimeout(writeTimer);
@@ -746,6 +765,7 @@ export function createProjectRoomRoutes(
           stream.onAbort(() => {
             unwatch();
             stopped = true;
+            ended.abort();
             if (timer) clearTimeout(timer);
             wake?.();
             if (writeTimer) clearTimeout(writeTimer);
@@ -774,7 +794,7 @@ export function createProjectRoomRoutes(
           };
           try {
             while (!stopped) {
-              if (!(await service.current(c.req.raw, initial.admission))) {
+              if (!(await current(ended.signal))) {
                 service.removePresence(initial.admission);
                 await write('revoked', { reason: 'access_changed' });
                 break;
@@ -784,22 +804,19 @@ export function createProjectRoomRoutes(
               const checkpoint = service.checkpoint(roomId);
               const content = JSON.stringify(checkpoint);
               if (content !== lastContent) {
-                if (!(await service.current(c.req.raw, initial.admission)))
-                  continue;
+                if (!(await current(ended.signal))) continue;
                 await write('changed', { roomId, lastSeq: checkpoint.lastSeq });
                 lastContent = content;
               }
               const participants = service.presence(roomId);
               const presence = JSON.stringify(participants);
               if (presence !== lastPresence) {
-                if (!(await service.current(c.req.raw, initial.admission)))
-                  continue;
+                if (!(await current(ended.signal))) continue;
                 await write('presence', { participants });
                 lastPresence = presence;
               }
               if (Date.now() >= heartbeatAt) {
-                if (!(await service.current(c.req.raw, initial.admission)))
-                  continue;
+                if (!(await current(ended.signal))) continue;
                 await write('heartbeat', {});
                 heartbeatAt = Date.now() + 20000;
               }
@@ -813,14 +830,8 @@ export function createProjectRoomRoutes(
               });
             }
           } catch {
-            service.removePresence(initial.admission);
-            if (!stopped) {
-              try {
-                await write('revoked', { reason: 'access_changed' });
-              } catch {
-                /* Transport already closed. */
-              }
-            }
+            /* The transport closed or an access check gave no answer: the
+               client reconnects. A clear no was answered above. */
           } finally {
             off();
             unwatch();
@@ -829,9 +840,11 @@ export function createProjectRoomRoutes(
           }
         });
         const guarded = await guardProjectResponse(response, async () => {
-          const current = await service.current(c.req.raw, initial.admission);
-          if (!current) service.removePresence(initial.admission);
-          return current;
+          const allowed = await current(
+            AbortSignal.any([c.req.raw.signal, ended.signal]),
+          );
+          if (!allowed) service.removePresence(initial.admission);
+          return allowed;
         });
         if (guarded.status !== 200 || !guarded.body) return guarded;
         const reader = guarded.body.getReader();
@@ -845,12 +858,14 @@ export function createProjectRoomRoutes(
                   const next = await reader.read();
                   if (next.done) controller.close();
                   else controller.enqueue(next.value);
-                } catch {
-                  controller.enqueue(
-                    new TextEncoder().encode(
-                      'event: revoked\ndata: {"reason":"access_changed"}\n\n',
-                    ),
-                  );
+                } catch (error) {
+                  // Only a clear no says access is gone.
+                  if (error instanceof ProjectAuthorizationEndedError)
+                    controller.enqueue(
+                      new TextEncoder().encode(
+                        'event: revoked\ndata: {"reason":"access_changed"}\n\n',
+                      ),
+                    );
                   controller.close();
                   void reader.cancel().catch(() => {});
                 }

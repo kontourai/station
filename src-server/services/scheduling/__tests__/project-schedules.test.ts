@@ -10,10 +10,11 @@
  * #5126: who a run acts as is tested through the real scheduler, the
  * production composition (`composeScheduledProjectRuns`) and the real
  * Project membership rule over a real `ProjectMembershipService`; only the
- * Task graph, the dispatcher and the conversation run are recording fakes.
+ * dispatcher, conversation run and summary store are recording fakes.
  */
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import {
   AUTOMATION_RUN_POLICY,
@@ -22,8 +23,14 @@ import {
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
-import { composeScheduledProjectRuns } from '../../../runtime/routes/project-lifecycle-composition.js';
-import type { Logger } from '../../../utils/logger.js';
+import {
+  composeProjectLifecycle,
+  composeScheduledProjectRuns,
+} from '../../../runtime/routes/project-lifecycle-composition.js';
+import { createLogger, type Logger } from '../../../utils/logger.js';
+import type { AgentMetadata } from '../../agents/agent-service.js';
+import { modelOptionsRefusal } from '../../execution-target/execution-target-resolver.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { ProjectManifestStore } from '../../projects/project-manifest-store.js';
 import {
@@ -37,6 +44,7 @@ import {
 } from '../../projects/project-principal-permission.js';
 import { ProjectService } from '../../projects/project-service.js';
 import type { DispatchIntent } from '../../projects/task-dispatcher.js';
+import { TaskGraphService } from '../../projects/task-graph-service.js';
 import {
   BuiltinScheduler,
   type ScheduledProjectRunner,
@@ -80,8 +88,11 @@ function harness(
       },
     },
     projectHold: {
-      heldProjectIds: () => held,
-      heldProjectSlugs: () => new Set(),
+      snapshot: () => ({
+        ids: new Set(projectExists(PROJECT) ? [PROJECT] : []),
+        heldIds: held,
+        heldSlugs: new Set(),
+      }),
       projectExists,
       projectRunsEnabled: () => preview.on,
     },
@@ -117,7 +128,12 @@ describe('a Project job', () => {
     expect(ledger.logs('digest')).toEqual({ kind: 'available', value: [] });
     expect(invocations).toEqual([]);
     expect(await scheduler.listJobs()).toMatchObject([
-      { name: 'digest', unattendedPrincipal: { jobId } },
+      {
+        name: 'digest',
+        unattendedPrincipal: { jobId },
+        projectHold: 'unavailable',
+        nextRun: undefined,
+      },
     ]);
     await scheduler.removeJob('digest', jobId);
     expect(await scheduler.listJobs()).toEqual([]);
@@ -166,6 +182,12 @@ describe('a Project job', () => {
     });
 
     // The scheduler's own claim: the held job is left unclaimed and unrun.
+    const [waiting] = await scheduler.listJobs();
+    expect(waiting).toMatchObject({
+      enabled: true,
+      projectHold: 'paused-or-archived',
+    });
+    expect(waiting?.nextRun).toBeUndefined();
     scheduler.start();
     const claimedWhileHeld = ledger.claimDue(Date.now(), (job) =>
       Boolean(job.projectId && held.has(job.projectId)),
@@ -180,8 +202,72 @@ describe('a Project job', () => {
     expect(invocations).toHaveLength(0);
 
     held.delete(PROJECT);
+    expect((await scheduler.listJobs())[0]?.projectHold).toBeUndefined();
     await scheduler.runJob('due-now');
     expect(invocations).toHaveLength(1);
+  });
+
+  test('one catalog read covers all Project jobs and a failed read holds only Project work', async () => {
+    const home = makeTempDir('station-scheduler-project-catalog-');
+    const storage = new FileStorageAdapter(home);
+    const projects = new ProjectService(
+      storage,
+      new ProjectManifestStore(home, storage),
+    );
+    const atlas = await projects.createProject({
+      name: 'Atlas',
+      slug: 'atlas',
+    });
+    const featurePreviews = new FeaturePreviewRegistry(
+      home,
+      createLogger({ name: 'project-schedules', level: 'error' }),
+    );
+    // The default-off `projectSchedules` setting, read at each claim.
+    const settings = { projectSchedules: false };
+    const { projectHold } = composeProjectLifecycle({
+      projectService: projects,
+      featurePreviews,
+      configLoader: { readAppConfigSync: () => ({ ...settings }) },
+      orchestrationService: {
+        registerTurnAdmission: () => () => {},
+        listActiveTurnThreadIds: () => [],
+        resolveSessionProjectSlug: () => undefined,
+        interruptTurn: async () => {},
+      },
+    });
+    const scheduler = new BuiltinScheduler({
+      ledger: createSchedulerLedger({ directory: join(home, 'scheduler') }),
+      turnAdapter: { invoke: vi.fn() },
+      projectRuns: { invoke: vi.fn() },
+      projectHold,
+    });
+    schedulers.push(scheduler);
+    const job = { cron: '0 9 * * 1', prompt: 'Brief' };
+    await scheduler.addJob({ ...job, name: 'other' });
+    const catalog = vi.spyOn(projects, 'listProjects');
+    await scheduler.listJobs();
+    expect(catalog).not.toHaveBeenCalled();
+    for (const name of ['one', 'two'])
+      await scheduler.addJob({ ...job, name, projectId: atlas.id });
+    catalog.mockClear();
+    const held = await scheduler.listJobs();
+    expect(catalog).toHaveBeenCalledTimes(1);
+    expect(held.filter((j) => j.projectHold === 'preview-off')).toHaveLength(2);
+    catalog.mockImplementationOnce(() => {
+      throw new Error('catalog offline');
+    });
+    const degraded = await scheduler.listJobs();
+    expect(catalog).toHaveBeenCalledTimes(2);
+    expect(
+      degraded.filter((j) => j.projectHold === 'unavailable' && !j.nextRun),
+    ).toHaveLength(2);
+    expect(degraded.find((j) => j.name === 'other')?.nextRun).toBeTruthy();
+    settings.projectSchedules = true;
+    const recovered = await scheduler.listJobs();
+    expect(recovered).toHaveLength(3);
+    expect(recovered.every((job) => job.nextRun && !job.projectHold)).toBe(
+      true,
+    );
   });
 
   test('with the Project schedules setting off, no Project job is claimed or run', async () => {
@@ -197,6 +283,7 @@ describe('a Project job', () => {
       projectId: PROJECT,
     });
     preview.on = false;
+    expect((await scheduler.listJobs())[0]?.projectHold).toBe('preview-off');
     scheduler.start();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(ledger.logs('due-now')).toEqual({ kind: 'available', value: [] });
@@ -399,9 +486,7 @@ describe('ScheduledProjectRuns', () => {
         projectId: PROJECT,
         taskId: 'task-1',
         sessionId: 'session-1',
-        text: expect.stringContaining(
-          'Scheduled run of "monday-digest" finished',
-        ),
+        text: 'Scheduled run of "monday-digest" finished at 2026-11-16T09:05:00.000Z. To read the answer, open the run’s chat under the Project in the sidebar.',
       }),
     ]);
     expect(outcome).toMatchObject({ kind: 'completed' });
@@ -489,6 +574,8 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     actor = owner;
     return {
       projectId: project.id,
+      projects,
+      graph: new TaskGraphService(home, { projectService: projects }),
       membership,
       makeContributor: () =>
         membership.changeMember(
@@ -502,28 +589,37 @@ describe("a Project job's run acts as its creator (#5126)", () => {
   }
 
   /** The real scheduler running Project jobs through the production runner. */
-  function runWorld(
-    projectId: string,
-    membership: ProjectMembershipService | undefined,
-  ) {
-    const tasks: unknown[] = [];
+  function runWorld({
+    projectId,
+    projects,
+    graph,
+    membership,
+  }: Awaited<ReturnType<typeof membershipWorld>>) {
     const dispatches: (DispatchIntent & { taskId: string })[] = [];
     const turns: ScheduledConversationRunInput[] = [];
     const may = createProjectPrincipalPermission(membership);
-    const runs = composeScheduledProjectRuns({
-      taskGraphService: {
-        createTaskIdempotent: async (input) => {
-          tasks.push(input);
-          return {
-            id: 'task-1',
-            createdAt: '2026-11-17T09:00:00.000Z',
-            projectId: input.projectId,
-          } as never;
-        },
+    const agents: AgentMetadata[] = [
+      {
+        slug: 'writer',
+        name: 'Writer',
+        execution: { agentConnectionId: engineConnectionId('claude') },
       },
+    ];
+    const runs = composeScheduledProjectRuns({
+      agentService: { listAgents: async () => agents },
+      projectService: projects,
+      taskGraphService: graph,
       taskDispatcher: {
         dispatch: async (taskId, intent) => {
           dispatches.push({ taskId, ...intent });
+          const provider =
+            agents[0]?.execution?.agentConnectionId ?? 'station-agent';
+          const refusal = modelOptionsRefusal(
+            provider,
+            intent.runtimeConfig?.modelOptions,
+            'writer',
+          );
+          if (refusal) return { kind: 'failed', reason: refusal };
           return {
             kind: 'dispatched',
             result: { session: { threadId: 'session-1' } },
@@ -562,8 +658,11 @@ describe("a Project job's run acts as its creator (#5126)", () => {
       turnAdapter: { invoke: vi.fn() },
       projectRuns: runs,
       projectHold: {
-        heldProjectIds: () => new Set(),
-        heldProjectSlugs: () => new Set(),
+        snapshot: () => ({
+          ids: new Set([projectId]),
+          heldIds: new Set(),
+          heldSlugs: new Set(),
+        }),
         projectExists: (id) => id === projectId,
       },
     });
@@ -582,12 +681,49 @@ describe("a Project job's run acts as its creator (#5126)", () => {
         projectId,
         ...(createdBy ? { createdBy } : {}),
       });
-    return { scheduler, ledger, addJob, tasks, dispatches, turns };
+    return {
+      scheduler,
+      ledger,
+      addJob,
+      graph,
+      dispatches,
+      turns,
+      projectId,
+      agents,
+    };
   }
 
+  test('a Station-engine Task pins its provider without an unsupported approval override', async () => {
+    const world = runWorld(await membershipWorld());
+    await world.addJob('digest', { userId: LOCAL_OPERATOR_PRINCIPAL_ID });
+    world.agents[0] = { slug: 'writer', name: 'Writer' };
+    expect(await world.scheduler.runJob('digest')).toMatchObject({
+      outcome: 'completed',
+    });
+    expect(world.dispatches).toEqual([
+      expect.objectContaining({
+        agentId: 'writer',
+        provider: 'station-agent',
+        fullAccessGrant: null,
+      }),
+    ]);
+    expect(world.turns).toHaveLength(1);
+  });
+
+  test('a missing scheduled Agent cannot be treated as an unbound Agent', async () => {
+    const world = runWorld(await membershipWorld());
+    await world.addJob('digest', { userId: LOCAL_OPERATOR_PRINCIPAL_ID });
+    world.agents.length = 0;
+    expect(await world.scheduler.runJob('digest')).toMatchObject({
+      outcome: 'failed',
+      message: expect.stringContaining('scheduled Agent is unavailable'),
+    });
+    expect(world.dispatches).toEqual([]);
+    expect(world.turns).toEqual([]);
+  });
+
   test("a member without the Project's execute permission: the run is refused, while the operator's job in the same Project runs", async () => {
-    const { projectId, membership } = await membershipWorld();
-    const world = runWorld(projectId, membership);
+    const world = runWorld(await membershipWorld());
     await world.addJob('members-job', { userId: member.id });
     await world.addJob('operators-job', {
       userId: LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -601,7 +737,7 @@ describe("a Project job's run acts as its creator (#5126)", () => {
       ),
     });
     // Nothing was created, started or sent for the member.
-    expect(world.tasks).toEqual([]);
+    expect(world.graph.listTasks()).toEqual([]);
     expect(world.dispatches).toEqual([]);
     expect(world.turns).toEqual([]);
 
@@ -614,9 +750,27 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     ]);
   });
 
+  test('a reused Project slug cannot receive the scheduled Task', async () => {
+    const project = await membershipWorld();
+    const world = runWorld(project);
+    await world.addJob('digest', { userId: LOCAL_OPERATOR_PRINCIPAL_ID });
+    const atlas = project.projects.getProject('atlas');
+    // The catalog still names the admitted Project, but the current
+    // workspace has changed hands before the Task can be committed.
+    vi.spyOn(project.projects, 'getProject').mockReturnValue({
+      ...atlas,
+      id: 'different-project',
+    });
+    expect(await world.scheduler.runJob('digest')).toMatchObject({
+      outcome: 'failed',
+      message: expect.stringContaining('Task creation is no longer authorized'),
+    });
+    expect(world.graph.listTasks()).toEqual([]);
+    expect(world.dispatches).toEqual([]);
+  });
+
   test("a run's Task is titled with the job's display name; the agent's message names the slug", async () => {
-    const { projectId, membership } = await membershipWorld();
-    const world = runWorld(projectId, membership);
+    const world = runWorld(await membershipWorld());
     await world.addJob(
       'monday-digest',
       { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
@@ -626,8 +780,11 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     const ran = await world.scheduler.runJob('monday-digest');
 
     expect(ran).toMatchObject({ outcome: 'completed' });
-    expect(world.tasks).toEqual([
-      expect.objectContaining({ title: 'Scheduled: Monday digest' }),
+    expect(world.graph.listTasks()).toEqual([
+      expect.objectContaining({
+        title: 'Scheduled: Monday digest',
+        projectId: 'atlas',
+      }),
     ]);
     // Station Control tools address a job by its slug, so the framing the
     // agent reads keeps it.
@@ -637,9 +794,9 @@ describe("a Project job's run acts as its creator (#5126)", () => {
   });
 
   test('a member who may execute there: the Task belongs to them and the turn is sent as them', async () => {
-    const { projectId, membership, makeContributor } = await membershipWorld();
-    await makeContributor();
-    const world = runWorld(projectId, membership);
+    const project = await membershipWorld();
+    await project.makeContributor();
+    const world = runWorld(project);
     await world.addJob('members-job', { userId: member.id });
 
     const ran = await world.scheduler.runJob('members-job');
@@ -648,7 +805,7 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     expect(world.dispatches).toHaveLength(1);
     const [intent] = world.dispatches;
     expect(intent).toMatchObject({
-      taskId: 'task-1',
+      taskId: world.graph.listTasks('atlas')[0]?.id,
       agentId: 'writer',
       ownerUserId: member.id,
       fullAccessGrant: null,
@@ -664,7 +821,7 @@ describe("a Project job's run acts as its creator (#5126)", () => {
   });
 
   test("an operator-created job's run is the operator's Task, acting for the operator", async () => {
-    const world = runWorld(PROJECT, undefined);
+    const world = runWorld(await membershipWorld());
     await world.addJob('digest', { userId: LOCAL_OPERATOR_PRINCIPAL_ID });
 
     const ran = await world.scheduler.runJob('digest');
@@ -689,7 +846,7 @@ describe("a Project job's run acts as its creator (#5126)", () => {
   ] as const)(
     "a job %s created replays that agent's attribution",
     async (_label, ownerAttribution) => {
-      const world = runWorld(PROJECT, undefined);
+      const world = runWorld(await membershipWorld());
       const createdBy = {
         userId: LOCAL_OPERATOR_PRINCIPAL_ID,
         ownerAttribution,
@@ -709,11 +866,11 @@ describe("a Project job's run acts as its creator (#5126)", () => {
   );
 
   test('an ownerless Project job starts no Task and carries ownerNeeded', async () => {
-    const world = runWorld(PROJECT, undefined);
+    const world = runWorld(await membershipWorld());
     await world.addJob('ownerless');
     const listed = await world.scheduler.listJobs();
     expect(listed[0]).toMatchObject({
-      projectId: PROJECT,
+      projectId: world.projectId,
       ownerNeeded: PROJECT_JOB_OWNER_NEEDED_REASON,
     });
 
@@ -723,7 +880,7 @@ describe("a Project job's run acts as its creator (#5126)", () => {
       outcome: 'failed',
       message: expect.stringContaining(PROJECT_JOB_OWNER_NEEDED_REASON),
     });
-    expect(world.tasks).toEqual([]);
+    expect(world.graph.listTasks()).toEqual([]);
     expect(world.dispatches).toEqual([]);
     expect(world.turns).toEqual([]);
   });

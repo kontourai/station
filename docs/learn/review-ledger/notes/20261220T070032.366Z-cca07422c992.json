@@ -1,0 +1,21 @@
+{
+  "revision": "60cb544a405179d746511d299d50e6ae575504ae",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the saved Shared Task model list and locked controls against AgentRunsOnFields. Codex can choose its own model when it has no advertised catalog. An editable selector is always a failure. No shared inference or approval grant is exercised.","inputs":["tests/agents-editor-roundtrip.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Station resolution receipt, picker identity and synthetic 500 on the follow-up. The test requires the same conversation and visible Retry. No live external model or credentials participate.","inputs":["tests/default-agent-workflow.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The updated default Agent rationale describes mocked provider refusal, local commands and history. Its suite, ownership, appliance and device requirements are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The updated default Agent rationale describes mocked provider refusal, local commands and history. Its suite, ownership, appliance and device requirements are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The updated default Agent rationale describes mocked provider refusal, local commands and history. Its suite, ownership, appliance and device requirements are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The updated default Agent rationale describes mocked provider refusal, local commands and history. Its suite, ownership, appliance and device requirements are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"The updated default Agent rationale describes mocked provider refusal, local commands and history. Its suite, ownership, appliance and device requirements are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed default-agent-workflow and the editor approval round trip. The default Agent provider refusal is synthetic, distinct from the real Station with a loopback model in agents-new-model-turn.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

@@ -62,7 +62,7 @@ function MonitoringUsage() {
       <StationUsagePanel />
       <details onToggle={(event) => setSourcesOpen(event.currentTarget.open)}>
         <summary>Usage across Stations and source coverage</summary>
-        {sourcesOpen && <UsageRollupPanel />}
+        {sourcesOpen && <UsageRollupPanel embedded />}
       </details>
     </>
   );

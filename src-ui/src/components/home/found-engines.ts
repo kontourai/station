@@ -88,7 +88,10 @@ export function engineSignInVerified(
   );
 }
 
-const SIGN_IN_COMMANDS = { claude: 'claude auth login', codex: 'codex login' };
+export const SIGN_IN_COMMANDS = {
+  claude: 'claude auth login',
+  codex: 'codex login',
+};
 const SUBSCRIPTIONS = { claude: 'Claude', codex: 'ChatGPT' } as const;
 
 /** The fixed order new chats use: Claude Code, Codex, then the rest by name. */
@@ -264,17 +267,4 @@ export function foundEnginesLede(
     }signed in. You can start right away.`;
   if (runnable) return `${found}. You can start right away.`;
   return `${found}. ${only ? "It can't" : 'None of them can'} run chats yet.`;
-}
-
-/**
- * The share of the weekly allowance left, from the weekly window of a
- * provider-reported allowance. `undefined` when the provider reported no
- * weekly window, so no number is claimed.
- */
-export function weeklyAllowanceLeft(
-  windows: readonly { usedPercent: number; durationSeconds?: number }[],
-): number | undefined {
-  const weekly = windows.find((window) => window.durationSeconds === 604_800);
-  if (!weekly) return undefined;
-  return Math.min(100, Math.max(0, Math.round(100 - weekly.usedPercent)));
 }

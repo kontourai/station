@@ -197,12 +197,15 @@
   font-size: var(--k-text-sm);
 }
 
-/* The width of the touch area reaches past the words by half the gap to the
-   next action, so two neighbours' areas meet inside the gap and never overlap.
-   Change sits on a line of text, so it takes its height the same way. */
+/* A fix can sit beside Turn off. Keep each target inside its own flex box. */
+.customize-card__problem a,
+.customize-card__fix {
+  min-inline-size: var(--touch-target-min, 0px);
+}
+
+/* The links separated by a dot and the standalone callout have room on
+   either side of the words. */
 .customize-card__next a::after,
-.customize-card__problem a::after,
-.customize-card__fix::after,
 .customize-callout__link::after {
   content: "";
   position: absolute;

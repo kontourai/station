@@ -43,7 +43,10 @@ import {
   StationAgentAdapter,
 } from '../../providers/adapters/station-agent-adapter.js';
 import { BedrockLLMProvider } from '../../providers/llm/bedrock-llm-provider.js';
-import { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
+import {
+  BedrockModelCatalog,
+  PROVIDER_SILENT_AFTER_MS,
+} from '../../providers/llm/bedrock-models.js';
 import {
   isBedrockRegionId,
   resolveBedrockRegion,
@@ -159,6 +162,7 @@ import {
   mintStationControlMcpHeaderAuth,
   revokeStationControlMcpToken,
 } from '../mcp/station-control-mcp-token.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 import { loadRuntimePluginAssets } from '../plugins/runtime-plugin-assets.js';
 import {
   createRuntimeFrameworkModel,
@@ -331,7 +335,9 @@ export interface InitializeRuntimeDeps {
   agentSpecs: Map<string, AgentSpec>;
   mcpConfigs: Map<string, unknown>;
   mcpCustody: import('@kontourai/station-shared/mcp').MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  /** Start connecting every Agent's tool servers, before any is built. */
+  beginToolServers?: (appConfig: AppConfig) => Promise<unknown>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -382,6 +388,8 @@ export interface InitializeRuntimeDeps {
     selectedPackageFingerprint?: string;
   }) => void;
   guardDefaultAgentTools?: (tools: any[]) => any[];
+  /** An Agent (`default` is the Assistant) could not be built. */
+  agentLeftOut?: (slug: string, error: unknown) => void;
   replaceTemplateVariables: (text: string, agentName?: string) => string;
   checkBedrockCredentials: () => Promise<boolean>;
   createDefaultSkillRegistryProvider: () => Promise<unknown>;
@@ -1243,6 +1251,11 @@ export async function initializeRuntime(
   // #4521: before the first agent exists, which would otherwise build
   // VoltAgent's remote-exporting default for itself.
   const managedVoltAgentObservability = installManagedVoltAgentObservability();
+  await deps.beginToolServers?.(appConfig);
+  // The start waits only briefly for a provider that does not answer. The
+  // request goes on, and Agents left out are built when it is answered.
+  const usualWait = modelCatalog.answerWithinMs;
+  modelCatalog.answerWithinMs = PROVIDER_SILENT_AFTER_MS;
   const agents = await initializeRuntimeAgents({
     configLoader: deps.configLoader as any,
     logger,
@@ -1318,11 +1331,19 @@ export async function initializeRuntime(
             orchestrationEventStore,
           ),
         }),
+      }).catch((error: unknown) => {
+        // Chats and every other Agent work without it, so Station starts.
+        if (!deps.agentLeftOut) throw error;
+        logger.error('Failed to load agent', { agent: 'station', error });
+        deps.agentLeftOut('default', error);
+        return {};
       })) as Record<string, Agent>,
     createVoltAgentInstance,
+    agentLeftOut: deps.agentLeftOut,
     activeAgents: activeAgents as any,
     agentMetadataMap: agentMetadataMap as any,
   });
+  modelCatalog.answerWithinMs = usualWait;
   const configurationAfter = deps.captureAgentConfigurationRevisions?.();
   if (
     configurationBefore &&
@@ -1484,7 +1505,6 @@ export async function initializeRuntime(
   );
   // Keep external history scans off the initial readiness path (archive#1997).
   attachedSessionFollowService.start(5_000);
-  logger.info('Voice WebSocket listening', { port: port + 2 });
   logger.debug('Station Runtime initialized', { port });
 
   return {

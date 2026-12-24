@@ -35,6 +35,7 @@ import {
   subscribeSystemThemeMode,
 } from '../../lib/theme-mode';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
+import { SPEECH_OFF } from '../../providers/voice/speechChoice';
 import { chatRegion } from '../../regions/region-model';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
 import { settingsStationAccess } from './SettingsStationAccess';
@@ -123,7 +124,7 @@ export function SettingsOverview({
         : resolvedTheme === 'dark'
           ? 'Dark'
           : 'Light',
-    'Chat and voice': plural(
+    Chat: plural(
       (
         account.data?.values.modelPickerPreferences ??
         device.modelPickerPreferences
@@ -147,7 +148,11 @@ export function SettingsOverview({
     )
       ? 'On'
       : 'Off',
-    'Voice input': device.sttProvider ? 'Push to talk' : 'Off',
+    Voice: !device.sttProvider
+      ? 'Dictation not set up'
+      : device.sttProvider === SPEECH_OFF
+        ? 'Dictation off'
+        : 'Dictation chosen',
   };
   const { activeConnection } = useConnections();
   const name = useActiveStationName() ?? 'This Station';

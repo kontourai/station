@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -17,6 +23,9 @@ vi.mock('../../../telemetry/metrics.js', () => ({
 
 const { FlowReadinessBridge, READINESS_CLAIM_TYPE } = await import(
   '../flow-readiness-bridge.js'
+);
+const { evaluateFlowCompletionGate } = await import(
+  '../orchestration-flow-gate.js'
 );
 const { FlowRunService, FlowRunInvalidError } = await import(
   '../flow-run-service.js'
@@ -193,7 +202,7 @@ function createBridge(cli: { stdout: string; exitCode?: number }) {
   return { bridge, flowRunService, runCli };
 }
 
-function writeStaticEvidence(cwd: string): string {
+function writeStaticEvidence(cwd: string, runId: string): string {
   // Mirror production: static-check evidence is a synthetic trust.bundle
   // carrying the quality.static-checks claim at `assumed` (the implement
   // gate's accepted status), not a bare legacy claim file.
@@ -202,7 +211,7 @@ function writeStaticEvidence(cwd: string): string {
     JSON.stringify(
       buildSyntheticTrustBundle({
         claimType: 'quality.static-checks',
-        subjectId: 'r1',
+        subjectId: runId,
         value: 'pass',
       }),
     ),
@@ -213,13 +222,14 @@ function writeStaticEvidence(cwd: string): string {
 async function advanceToReadinessGate(
   flowRunService: InstanceType<typeof FlowRunService>,
   cwd: string,
+  runId = 'r1',
 ) {
-  await flowRunService.attachEvidence(cwd, 'r1', {
+  await flowRunService.attachEvidence(cwd, runId, {
     gate: 'implement-gate',
-    file: writeStaticEvidence(cwd),
+    file: writeStaticEvidence(cwd, runId),
     kind: 'trust.bundle',
   });
-  const outcome = await flowRunService.evaluate(cwd, 'r1');
+  const outcome = await flowRunService.evaluate(cwd, runId);
   expect(outcome.outcomes[0]).toMatchObject({
     gate_id: 'implement-gate',
     status: 'pass',
@@ -339,22 +349,154 @@ describe('FlowReadinessBridge.attachReadinessEvidence', () => {
     });
   });
 
-  test('onlyWhenReady skips attaching when readiness is not-ready', async () => {
-    const cwd = createWorkspace();
-    const { bridge, flowRunService } = createBridge({
-      stdout: cliStdout(),
-      exitCode: 1,
-    });
-    await flowRunService.startRun(cwd, { definition: 'delivery', runId: 'r1' });
+  test.each([
+    ['subset', 'full'],
+    ['full', 'subset'],
+  ] as const)(
+    'a passing subset cannot supply failed full readiness (%s then %s)',
+    async (first, second) => {
+      const cwd = createWorkspace();
+      const flowRunService = new FlowRunService();
+      const completed: string[] = [];
+      const readinessService = new VeritasReadinessService({
+        runCli: async (_cwd, _bin, args) => {
+          const subset = args.includes('--check');
+          completed.push(subset ? 'subset' : 'full');
+          return { stdout: cliStdout(), stderr: '', exitCode: subset ? 0 : 1 };
+        },
+      });
+      const bridge = new FlowReadinessBridge({
+        flowRunService,
+        readinessService,
+      });
+      await flowRunService.startRun(cwd, {
+        definition: 'delivery',
+        runId: 'r1',
+      });
+      await advanceToReadinessGate(flowRunService, cwd);
 
-    const result = await bridge.attachReadinessEvidence(cwd, 'r1', {
-      onlyWhenReady: true,
-    });
-    expect(result).toMatchObject({ attached: false, reason: 'not-ready' });
+      const requests = {
+        subset: () =>
+          expect(
+            readinessService.getReadiness(cwd, { check: 'evidence' }),
+          ).resolves.toMatchObject({ overall: 'ready' }),
+        full: () =>
+          expect(
+            bridge.attachReadinessEvidence(cwd, 'r1', { onlyWhenReady: true }),
+          ).resolves.toMatchObject({
+            attached: false,
+            reason: 'not-ready',
+          }),
+      };
+      await Promise.all([requests[first](), requests[second]()]);
+      expect(completed).toEqual([first, second]);
 
-    const run = await flowRunService.getRun(cwd, 'r1');
-    expect(run.manifest.evidence).toEqual([]);
-  });
+      await flowRunService.evaluate(cwd, 'r1');
+      const run = await new FlowRunService().getRun(cwd, 'r1');
+      expect(run.state.gate_outcomes.at(-1)).toMatchObject({
+        gate_id: 'readiness-gate',
+        status: 'route-back',
+        route_reason: 'missing_evidence',
+        missing: ['merge-readiness'],
+      });
+      expect(run.state.exceptions).toEqual([]);
+      expect(run.manifest.evidence.map((entry) => entry.gate_id)).toEqual([
+        'implement-gate',
+      ]);
+    },
+  );
+
+  test.each([
+    ['missing path', { reportArtifactPath: undefined }],
+    [
+      'absent record',
+      { reportArtifactPath: '.kontourai/veritas/evidence/absent.json' },
+    ],
+    ['different run', { reportRunId: 'veritas-other' }],
+    [
+      'absent legacy source with a retained mirror',
+      {
+        reportArtifactPath: '.veritas/evidence/prior.json',
+        reportRunId: 'prior',
+      },
+    ],
+  ] as const)(
+    'a prior pass cannot replace fresh evidence on %s and a valid retry recovers',
+    async (_reason, overrides) => {
+      const cwd = createWorkspace();
+      const prior = '.veritas/evidence/prior.json';
+      mkdirSync(join(cwd, '.veritas', 'evidence'));
+      const record = JSON.stringify({ ...evidenceRecord(), run_id: 'prior' });
+      writeFileSync(join(cwd, prior), record);
+      const { bridge, flowRunService, runCli } = createBridge({
+        stdout: cliStdout(),
+      });
+      runCli.mockResolvedValueOnce({
+        stdout: cliStdout({ reportArtifactPath: prior, reportRunId: 'prior' }),
+        stderr: '',
+        exitCode: 0,
+      });
+      const complete = (runId: string) =>
+        evaluateFlowCompletionGate({
+          flowRunService,
+          readinessBridge: bridge,
+          binding: { cwd, runId, definitionId: 'delivery' },
+          provider: 'codex',
+          threadId: runId,
+        });
+      await flowRunService.startRun(cwd, {
+        definition: 'delivery',
+        runId: 'previous',
+      });
+      await advanceToReadinessGate(flowRunService, cwd, 'previous');
+      await expect(complete('previous')).resolves.toMatchObject({
+        verdict: 'pass',
+        autoReadiness: { outcome: 'attached' },
+      });
+      const history = await flowRunService.getRun(cwd, 'previous');
+      rmSync(join(cwd, prior));
+      runCli.mockResolvedValueOnce({
+        stdout: cliStdout(overrides),
+        stderr: '',
+        exitCode: 0,
+      });
+
+      await flowRunService.startRun(cwd, {
+        definition: 'delivery',
+        runId: 'r1',
+      });
+      await advanceToReadinessGate(flowRunService, cwd);
+      await expect(complete('r1')).resolves.toMatchObject({
+        verdict: 'route-back',
+        missing: ['merge-readiness'],
+        autoReadiness: { outcome: 'error' },
+      });
+      const current = await new FlowRunService().getRun(cwd, 'r1');
+      expect(current.manifest.evidence.map((entry) => entry.gate_id)).toEqual([
+        'implement-gate',
+      ]);
+
+      await expect(complete('r1')).resolves.toMatchObject({
+        verdict: 'pass',
+        autoReadiness: { outcome: 'attached' },
+      });
+      expect(runCli).toHaveBeenCalledTimes(3);
+      const restored = new FlowRunService();
+      const recovered = await restored.getRun(cwd, 'r1');
+      expect(
+        recovered.manifest.evidence.at(-1)?.bundle?.claims?.[0].fieldOrBehavior,
+      ).toBe('.kontourai/veritas/evidence/veritas-123.json');
+      expect((await restored.getRun(cwd, 'previous')).manifest).toEqual(
+        history.manifest,
+      );
+      expect(
+        readFileSync(
+          join(cwd, '.kontourai/veritas/evidence/prior.json'),
+          'utf8',
+        ),
+      ).toBe(record);
+    },
+  );
 
   test('throws invalid when no gate expects the readiness claim type', async () => {
     const cwd = createWorkspace({ definition: NO_READINESS_DEFINITION });

@@ -34,13 +34,22 @@ function extractBetween(
   return content.slice(start, end);
 }
 
-function extractAddLabel(file: string): string {
-  const content = readFileSync(file, 'utf8');
-  const match = content.match(/addLabel="([^"]+)"/);
-  if (!match) {
-    throw new Error(`no addLabel="..." found in ${file}`);
+/** Every label a prop can show: `prop="One"`, or each text in `prop={…}`. */
+function propLabels(content: string, prop: string): string[] {
+  const match = content.match(
+    new RegExp(`\\b${prop}=(?:"([^"]+)"|\\{([^}]*)\\})`),
+  );
+  if (!match) return [];
+  if (match[1]) return [match[1]];
+  return [...match[2].matchAll(/'([^']+)'/g)].map(([, label]) => label);
+}
+
+function extractAddLabels(file: string): string[] {
+  const labels = propLabels(readFileSync(file, 'utf8'), 'addLabel');
+  if (labels.length === 0) {
+    throw new Error(`no addLabel text found in ${file}`);
   }
-  return match[1];
+  return labels;
 }
 
 /**
@@ -57,6 +66,22 @@ function extractProvidersAddLabel(file: string): string {
     );
   }
   return match[1];
+}
+
+/** Reads the page-header action's labels, whichever control renders it. */
+function extractPageActionLabels(file: string): string[] {
+  const actions = extractBetween(
+    readFileSync(file, 'utf8'),
+    '<PageFrameActions>',
+    '</PageFrameActions>',
+  );
+  const labels = propLabels(actions, 'triggerText');
+  if (labels.length > 0) return labels;
+  const match = actions.match(/\{mobile \? '[^']+' : '([^']+)'\}/);
+  if (!match) {
+    throw new Error(`no page-header action label found in ${file}`);
+  }
+  return [match[1]];
 }
 
 /** Reads the label text off ScheduleView's page-header primary `<Button>`. */
@@ -83,15 +108,17 @@ function extractScheduleAddLabel(file: string): string {
 
 describe('primary page-action label grammar (station#4463 slice 5)', () => {
   test('Agents: "New agent"', () => {
-    expect(extractAddLabel('src-ui/src/views/AgentsView.tsx')).toBe(
-      'New agent',
-    );
+    expect(
+      extractPageActionLabels(
+        'src-ui/src/views/agent-editor/AgentsListPage.tsx',
+      ),
+    ).toEqual(['New agent']);
   });
 
-  test('Plugins: "Install plugin"', () => {
-    expect(extractAddLabel('src-ui/src/views/PluginManagementView.tsx')).toBe(
-      'Install plugin',
-    );
+  test('Plugins: "Install plugin" or "Ask to add"', () => {
+    expect(
+      extractAddLabels('src-ui/src/views/PluginManagementView.tsx'),
+    ).toEqual(['Install plugin', 'Ask to add']);
   });
 
   test('Automations: "New automation"', () => {
@@ -101,9 +128,9 @@ describe('primary page-action label grammar (station#4463 slice 5)', () => {
   });
 
   test('Skills: "New skill"', () => {
-    expect(extractAddLabel('src-ui/src/views/SkillsView.tsx')).toBe(
+    expect(extractPageActionLabels('src-ui/src/views/SkillsView.tsx')).toEqual([
       'New skill',
-    );
+    ]);
   });
 
   test('Providers: "Add provider"', () => {
@@ -112,12 +139,14 @@ describe('primary page-action label grammar (station#4463 slice 5)', () => {
     ).toBe('Add provider');
   });
 
-  test('all five read as "Verb noun" (capitalized first word, lowercase rest)', () => {
+  test('all of them read as "Verb noun" (capitalized first word, lowercase rest)', () => {
     const labels = [
-      extractAddLabel('src-ui/src/views/AgentsView.tsx'),
-      extractAddLabel('src-ui/src/views/PluginManagementView.tsx'),
+      ...extractPageActionLabels(
+        'src-ui/src/views/agent-editor/AgentsListPage.tsx',
+      ),
+      ...extractAddLabels('src-ui/src/views/PluginManagementView.tsx'),
       extractScheduleAddLabel('src-ui/src/views/ScheduleView.tsx'),
-      extractAddLabel('src-ui/src/views/SkillsView.tsx'),
+      ...extractPageActionLabels('src-ui/src/views/SkillsView.tsx'),
       extractProvidersAddLabel('src-ui/src/views/CustomizeSectionFrame.tsx'),
     ];
     for (const label of labels) {

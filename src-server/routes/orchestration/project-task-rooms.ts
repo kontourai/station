@@ -27,9 +27,9 @@ import {
   INTERACTIVE_WORKSPACE_TIMING_REQUEST_HEADER,
   INTERACTIVE_WORKSPACE_TIMING_RESPONSE_HEADER,
 } from '../../../src-shared/interactive-workspace-performance-timing.js';
+import { AttachmentRefusedError } from '../../services/orchestration/attachment-blob-store.js';
 import type { ProjectTaskRoomRuntime } from '../../services/orchestration/project-task-room-runtime.js';
-import { TaskRoomAttachmentCapacityError } from '../../services/projects/task-room-attachments.js';
-import { getBody, param, validate } from '../schemas/schemas.js';
+import { errorMessage, getBody, param, validate } from '../schemas/schemas.js';
 import { SSE_KEEPALIVE_FRAME, streamSSE } from '../sse-response.js';
 import {
   taskRecordResponse,
@@ -623,13 +623,9 @@ export function createProjectTaskRoomRoutes(
               404,
             );
       } catch (error) {
-        if (error instanceof TaskRoomAttachmentCapacityError)
+        if (error instanceof AttachmentRefusedError)
           return c.json(
-            {
-              success: false,
-              error:
-                'The Station Task-room attachment store has reached its size limit.',
-            },
+            { success: false, error: errorMessage(error), code: error.code },
             409,
           );
         throw error;

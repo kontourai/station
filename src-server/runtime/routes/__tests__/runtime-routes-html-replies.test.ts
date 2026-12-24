@@ -17,6 +17,7 @@ import {
 import { createLogger } from '../../../utils/logger.js';
 import { mintStationControlMcpToken } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
@@ -196,6 +197,7 @@ test('runtime visual reply actions follow the current Session and Task authority
       },
     }),
     taskGraphService: {
+      ...routeTaskGraphStub(),
       listTasks: () => [task],
       readTask: (id: string) => (id === task.id ? task : null),
       readTaskView: (id: string) => (id === task.id ? task : null),

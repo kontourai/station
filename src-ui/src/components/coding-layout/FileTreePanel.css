@@ -22,31 +22,6 @@
   flex: 1 1 auto;
 }
 
-.file-tree-panel__actions {
-  display: flex;
-  gap: 2px;
-}
-
-.file-tree-panel__action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 4px;
-  font-size: var(--st-meta);
-  color: var(--text-muted);
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.file-tree-panel__action:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
 .file-tree-panel__search {
   padding: 2px 8px 6px;
 }
@@ -76,9 +51,18 @@
 }
 
 .file-tree-panel__hint,
-.file-tree-panel__error {
-  padding: 8px;
-  font-size: var(--st-meta);
+/* Takes no room: what an action could not do lies over the list. */
+.file-tree-panel__answer {
+  position: relative;
+  z-index: var(--layer-sticky);
+  flex: none;
+  height: 0;
+}
+
+.file-tree-row--note {
+  color: var(--k-text-muted);
+  cursor: default;
+  white-space: normal;
 }
 
 .file-tree-panel__hint {
@@ -115,11 +99,12 @@
   color: var(--text-primary);
 }
 
-.file-tree-row--file {
-  padding-left: calc(20px + var(--depth, 0) * 12px);
+/* A note about a folder starts where the names inside it would. */
+.file-tree-row.file-tree-row--note {
+  padding-left: calc(8px + var(--k-text-sm) + 4px + var(--depth, 0) * 12px);
 }
 
-.file-tree-row:hover {
+.file-tree-row:not(.file-tree-row--note):hover {
   background: var(--bg-hover);
 }
 
@@ -128,9 +113,12 @@
   color: var(--text-primary);
 }
 
+/* One column for both, so names on one level share their left edge. */
 .file-tree-row__chevron,
 .file-tree-row__bullet {
   flex: 0 0 auto;
+  width: 1em;
+  text-align: center;
   font-size: var(--k-text-sm);
   color: var(--text-muted);
 }
@@ -151,17 +139,13 @@
   color: var(--accent-primary, var(--color-brand, #34d399));
 }
 
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .file-tree-panel__action,
-  .coding-workbench__panel-head button.file-tree-panel__action {
-    min-width: 44px;
-    height: 44px;
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse),
+  (hover: none) {
+  .file-tree-panel__header {
+    --icon-button-size: 44px;
   }
 
-  .file-tree-panel__search-input {
-    min-height: 44px;
-  }
-
+  .file-tree-panel__search-input,
   .file-tree-row {
     min-height: 44px;
   }

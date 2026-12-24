@@ -129,6 +129,7 @@ import {
   MatchNumberField,
   RequestedScopeChecklist,
   requestedScopeTokens,
+  ShareMachineLoadChoice,
 } from './RequestedAccess';
 import { SegmentedCodeField } from './SegmentedCodeField';
 
@@ -1829,8 +1830,7 @@ export function JoinDevicePairingPanel({
           }}
         >
           {insecureContextBlocksCamera && (
-            // Say why scanning is missing; the other device may still suggest
-            // scanning. A missing camera found at capture time stays silent.
+            // A missing camera at capture time has its own status below.
             <p
               style={{
                 margin: 0,
@@ -2289,6 +2289,10 @@ export function HostDevicePairingPanel({
   const [keptScopes, setKeptScopes] = useState<
     ReadonlyMap<string, ReadonlySet<PairingScope>>
   >(new Map());
+  /** Connecting Stations the approver chose not to share this machine's load with. */
+  const [keepsLoadPrivate, setKeepsLoadPrivate] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const keptScopeOf = (request: DevicePairingRequest) =>
     keptScopes.get(request.requestId) ?? defaultKeptScope(request.scope);
   const [requestActionIds, setRequestActionIds] = useState<ReadonlySet<string>>(
@@ -2299,7 +2303,9 @@ export function HostDevicePairingPanel({
   );
   const [now, setNow] = useState(Date.now());
   const refreshGeneration = useRef(0);
-  const pollingPaused = useRef(false);
+  // A parent render can replace getCredential without changing the Station.
+  // Keep a refusal paused across those renders until an explicit recovery.
+  const pausedApiBase = useRef<string | null>(null);
   const requestActionIdsRef = useRef(new Set<string>());
   const deviceActionIdsRef = useRef(new Set<string>());
   const payload = useMemo(
@@ -2375,7 +2381,7 @@ export function HostDevicePairingPanel({
 
   const refresh = useCallback(
     async (background = false) => {
-      if (pollingPaused.current) return;
+      if (pausedApiBase.current === apiBase) return;
       const generation = ++refreshGeneration.current;
       try {
         const [requestResponse, deviceResponse] = await Promise.all([
@@ -2396,7 +2402,7 @@ export function HostDevicePairingPanel({
             (status) => status === 401 || status === 403,
           )
         ) {
-          pollingPaused.current = true;
+          pausedApiBase.current = apiBase;
           setRequests([]);
           setDevices([]);
           if (errorOwner.current !== 'action') {
@@ -2448,21 +2454,28 @@ export function HostDevicePairingPanel({
         // slow or failed response to overwrite newer inbox state.
       }
     },
-    [authenticatedFetch, consentLink, setError],
+    [apiBase, authenticatedFetch, consentLink, setError],
   );
 
   useEffect(() => {
-    pollingPaused.current = false;
-    void refresh();
+    return () => {
+      if (pausedApiBase.current === apiBase) pausedApiBase.current = null;
+    };
+  }, [apiBase]);
+
+  useEffect(() => {
+    // Resume from the committed render after reconnect. The callback that
+    // started it can still hold the previous credential reader and transport.
+    if (!reconnecting) void refresh();
     const timer = setInterval(() => {
       setNow(Date.now());
-      void refresh(true);
+      if (!reconnecting) void refresh(true);
     }, 1_000);
     return () => {
       clearInterval(timer);
       refreshGeneration.current += 1;
     };
-  }, [refresh]);
+  }, [refresh, reconnecting]);
 
   useEffect(() => {
     if (!operatorLink?.review || !operatorLink.requestId) return;
@@ -2563,6 +2576,11 @@ export function HostDevicePairingPanel({
             : {}),
         ...(scope !== undefined ? { scope } : {}),
         ...(typed !== undefined ? { matchNumber: typed } : {}),
+        ...(typed !== undefined &&
+        request.offersLoadSharing &&
+        !keepsLoadPrivate.has(request.requestId)
+          ? { shareMachineLoad: true }
+          : {}),
       };
       const response = await authenticatedFetch(
         `/api/pairing/requests/${request.requestId}${
@@ -2937,8 +2955,8 @@ export function HostDevicePairingPanel({
     target: string = endpoint,
     options: { check?: boolean } = {},
   ): Promise<boolean> => {
-    if (creatingOffer.current) return false;
-    pollingPaused.current = false;
+    if (creatingOffer.current || reconnecting) return false;
+    pausedApiBase.current = null;
     setError(null);
     setEndpointCheck(null);
     setAuthBlocked(false);
@@ -3247,7 +3265,7 @@ export function HostDevicePairingPanel({
           <button
             type="button"
             className="pairing-link-btn"
-            disabled={creating}
+            disabled={creating || reconnecting}
             onClick={() => void createOffer(endpointCheck.endpoint)}
           >
             Create anyway
@@ -3257,7 +3275,7 @@ export function HostDevicePairingPanel({
       <button
         type="button"
         onClick={() => void createOffer(endpoint, { check: true })}
-        disabled={creating}
+        disabled={creating || reconnecting}
         style={primaryBtnStyle}
       >
         {checkingEndpoint ? 'Checking the address…' : 'Create pairing code'}
@@ -3266,18 +3284,21 @@ export function HostDevicePairingPanel({
   );
   const reconnect = async () => {
     if (!onReconnect || reconnecting) return;
-    pollingPaused.current = false;
-    setError(null);
-    setAuthBlocked(false);
+    pausedApiBase.current = apiBase;
+    refreshGeneration.current += 1;
     setReconnecting(true);
     try {
-      const reconnected = await onReconnect();
+      const reconnected = await onReconnect().catch(() => false);
+      if (pausedApiBase.current !== apiBase) return;
       if (!reconnected) {
         setError(
-          'Station could not re-authorize this connection. Quit and reopen Station, then try again.',
+          'Station couldn’t reconnect. Try again or quit and reopen Station.',
         );
+        return;
       }
-      await refresh();
+      pausedApiBase.current = null;
+      setError(null);
+      setAuthBlocked(false);
     } finally {
       setReconnecting(false);
     }
@@ -3363,10 +3384,27 @@ export function HostDevicePairingPanel({
                   />
                 ))}
               {request.kind === 'delegation' ? (
-                <span style={{ color: 'var(--text-secondary, #999)' }}>
-                  Lets this Station send work here. Project resource consent is
-                  separate.
-                </span>
+                <>
+                  <span style={{ color: 'var(--text-secondary, #999)' }}>
+                    Lets this Station send work here. Project resource consent
+                    is separate.
+                  </span>
+                  {request.offersLoadSharing && (
+                    <ShareMachineLoadChoice
+                      deviceName={request.deviceName}
+                      checked={!keepsLoadPrivate.has(request.requestId)}
+                      disabled={requestActionIds.has(request.requestId)}
+                      onChange={(share) =>
+                        setKeepsLoadPrivate((current) => {
+                          const next = new Set(current);
+                          if (share) next.delete(request.requestId);
+                          else next.add(request.requestId);
+                          return next;
+                        })
+                      }
+                    />
+                  )}
+                </>
               ) : (
                 <RequestedScopeChecklist
                   deviceName={request.deviceName}
@@ -3792,7 +3830,7 @@ export function HostDevicePairingPanel({
               <PairingRouteChooser
                 routes={routes}
                 selected={offer?.endpoint ?? (creating ? endpoint : undefined)}
-                disabled={creating}
+                disabled={creating || reconnecting}
                 onSelect={(route) => void selectRoute(route)}
               />
             </div>
@@ -3864,7 +3902,7 @@ export function HostDevicePairingPanel({
                 <button
                   type="button"
                   style={primaryBtnStyle}
-                  disabled={creating}
+                  disabled={creating || reconnecting}
                   onClick={() => {
                     const target = offer.endpoint;
                     setOffer(null);
@@ -3963,7 +4001,7 @@ export function HostDevicePairingPanel({
                     style={inputStyle}
                   />
                 </label>
-                {browserPairingLink && (
+                {offer.expiresAt > now && browserPairingLink && (
                   <CopyCommandButton
                     command={browserPairingLink}
                     label="Copy browser link"
@@ -4282,7 +4320,7 @@ export function HostDevicePairingPanel({
               type="button"
               style={secondaryBtnStyle}
               onClick={() => {
-                pollingPaused.current = false;
+                pausedApiBase.current = null;
                 void refresh();
               }}
             >

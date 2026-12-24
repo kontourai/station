@@ -12,6 +12,8 @@ mod channel_ports_generated;
 #[cfg(target_os = "macos")]
 mod chat_close_shortcut;
 #[cfg(not(mobile))]
+mod checkout_open;
+#[cfg(not(mobile))]
 mod custom_frontend;
 #[cfg(not(mobile))]
 mod desktop_companion;
@@ -2216,6 +2218,52 @@ fn station_profile_store_genesis_lock_target(
 fn station_profile_store_genesis_admissible(root: &std::path::Path) -> Result<bool, String> {
     station_profile_store_genesis_admissible_with_schema(root, false)
 }
+/// Whether the homes below `instances/` hold identities and nothing else: no
+/// Station ever ran there. (`holdsOnlyIdentities` in the CLI's
+/// packages/cli/src/commands/profile-store.ts says how that comes about.)
+fn holds_only_identities(directory: &std::path::Path) -> Result<bool, String> {
+    let inspect = |error| format!("inspect Station instances: {error}");
+    let in_security = directory.file_name().is_some_and(|name| name == "security");
+    // An empty home is what a removed Station leaves, so it still counts.
+    let mut only_identities = false;
+    for entry in std::fs::read_dir(directory).map_err(inspect)? {
+        let entry = entry.map_err(inspect)?;
+        let kind = std::fs::symlink_metadata(entry.path())
+            .map_err(inspect)?
+            .file_type();
+        only_identities = if kind.is_dir() {
+            holds_only_identities(&entry.path())?
+        } else {
+            kind.is_file()
+                && in_security
+                && entry.file_name().to_str().is_some_and(is_identity_file)
+        };
+        if !only_identities {
+            break;
+        }
+    }
+    Ok(only_identities)
+}
+
+/// What setting up a Station's identity writes into `<home>/security/`.
+fn is_identity_file(name: &str) -> bool {
+    let evidence_id = name
+        .strip_prefix("revision-evidence-")
+        .and_then(|rest| rest.strip_suffix(".key"));
+    match evidence_id {
+        Some(id) => {
+            id.len() == 36
+                && id
+                    .bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f' | b'-'))
+        }
+        None => matches!(
+            name,
+            "environment.json" | "station-groups.json" | "station-groups-activated.json"
+        ),
+    }
+}
+
 fn station_profile_store_genesis_admissible_with_schema(
     root: &std::path::Path,
     fresh_schema: bool,
@@ -2227,6 +2275,12 @@ fn station_profile_store_genesis_admissible_with_schema(
                 let name = entry.file_name();
                 let metadata = std::fs::symlink_metadata(entry.path())
                     .map_err(|error| format!("inspect Station install root: {error}"))?;
+                if name == "instances"
+                    && metadata.file_type().is_dir()
+                    && holds_only_identities(&entry.path())?
+                {
+                    continue;
+                }
                 if metadata.file_type().is_file()
                     && [".DS_Store", "Thumbs.db", "desktop.ini"]
                         .iter()
@@ -10808,6 +10862,33 @@ fn appimage_runtime_resource_dir(executable: &Path) -> std::io::Result<PathBuf> 
     Ok(bin.with_file_name("share").join("Station"))
 }
 
+// linuxdeploy prepends the AppImage's GTK libraries. Host tools such as
+// /usr/bin/env can require a newer libsystemd than the one bundled for WebKit.
+#[cfg(any(
+    all(test, unix),
+    all(target_os = "linux", feature = "appimage-runtime")
+))]
+fn set_appimage_host_libraries(
+    command: &mut Command,
+    resource_dir: &Path,
+    inherited: &std::ffi::OsStr,
+) -> std::io::Result<()> {
+    let app_dir = resource_dir
+        .ancestors()
+        .nth(3)
+        .filter(|_| resource_dir.is_absolute() && resource_dir.ends_with("usr/share/Station"))
+        .ok_or_else(|| std::io::Error::other("Invalid Station AppImage resource directory"))?;
+    let paths = std::env::split_paths(inherited)
+        .filter(|path| !path.as_os_str().is_empty() && !path.starts_with(app_dir));
+    let host = std::env::join_paths(paths).map_err(std::io::Error::other)?;
+    if host.is_empty() {
+        command.env_remove("LD_LIBRARY_PATH");
+    } else {
+        command.env("LD_LIBRARY_PATH", host);
+    }
+    Ok(())
+}
+
 /// Present packaged entrypoint for the desktop-owned Command Station sidecar.
 #[cfg(not(mobile))]
 fn command_station_script_path(resource_dir: &Path) -> PathBuf {
@@ -10894,6 +10975,14 @@ fn desktop_node_command(resource_dir: &Path, shell_path: &str) -> std::io::Resul
             .env_remove("LD_LIBRARY_PATH")
             .env_remove("DYLD_INSERT_LIBRARIES")
             .env_remove("DYLD_LIBRARY_PATH");
+    }
+    #[cfg(all(
+        target_os = "linux",
+        feature = "appimage-runtime",
+        not(feature = "managed-host")
+    ))]
+    if let Some(inherited) = std::env::var_os("LD_LIBRARY_PATH") {
+        set_appimage_host_libraries(&mut command, resource_dir, &inherited)?;
     }
     command.env("PATH", shell_path);
     Ok(command)
@@ -16314,6 +16403,7 @@ If a stable instance is running, this launch will focus its window and exit.",
         notification_feed::notification_feed_native_consumer,
         notification_feed::notification_feed_adopt_cursor,
         notification_feed::take_notification_open_link,
+        checkout_open::station_checkout_open,
         open_local_browser_preview,
         open_external_link,
         discover_local_browser_preview_target,
@@ -21584,6 +21674,27 @@ mod tests {
         assert!(appimage_runtime_resource_dir(Path::new("/tmp/other/bin/station")).is_err());
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn appimage_host_libraries_exclude_bundle_paths_from_node_and_its_children() {
+        let resources = Path::new("/tmp/Station/usr/share/Station");
+        for (inherited, expected) in [
+            ("/tmp/Station/usr/lib/:/tmp/Station/lib64:", None),
+            (
+                "/opt/one:/tmp/Station/usr/lib:/tmp/Station-tools/lib:/opt/two",
+                Some("/opt/one:/tmp/Station-tools/lib:/opt/two"),
+            ),
+        ] {
+            let mut command = Command::new("station-node");
+            set_appimage_host_libraries(&mut command, resources, inherited.as_ref()).unwrap();
+            let (_, path) = command
+                .get_envs()
+                .find(|(name, _)| *name == "LD_LIBRARY_PATH")
+                .unwrap();
+            assert_eq!(path.and_then(|value| value.to_str()), expected);
+        }
+    }
+
     #[test]
     fn mobile_profiles_stay_inside_the_app_private_config_directory() {
         let temp = tempfile::tempdir().expect("tempdir");
@@ -25101,6 +25212,36 @@ mod tests {
             !station_profile_store_genesis_admissible(&root).unwrap(),
             "a prior channel runtime must never be mistaken for a virgin root"
         );
+        std::fs::remove_dir_all(&root).unwrap();
+
+        let security = root.join("instances/dev/one/security");
+        std::fs::create_dir_all(&security).unwrap();
+        for name in [
+            "environment.json",
+            "revision-evidence-1ee373a0-2f83-44c7-9db9-cf303f836287.key",
+            "station-groups.json",
+            "station-groups-activated.json",
+        ] {
+            std::fs::write(security.join(name), "{}").unwrap();
+        }
+        assert!(
+            station_profile_store_genesis_admissible(&root).unwrap(),
+            "an identity that `station environment show` wrote is not history"
+        );
+        for other in [
+            "security/devices.json",
+            "environment.json",
+            "monitoring/a.db",
+        ] {
+            let path = root.join("instances/dev/one").join(other);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, "{}").unwrap();
+            assert!(
+                !station_profile_store_genesis_admissible(&root).unwrap(),
+                "a home with {other} was used"
+            );
+            std::fs::remove_file(&path).unwrap();
+        }
         std::fs::remove_dir_all(&root).unwrap();
 
         std::fs::create_dir_all(root.join("backups/cutover-proof")).unwrap();

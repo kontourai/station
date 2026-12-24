@@ -19,8 +19,8 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 When Station can't load its settings, for example when you open the app
 offline, the settings saved on this device stay usable: Appearance, Chat,
 Keyboard shortcuts and Developer tools keep working. Where a page holds
-settings saved on the Station, it says they couldn't load and offers
-**Retry**.
+settings saved on the Station, it says they couldn't load, says why when the
+Station can't be reached, and offers **Retry**.
 
 Search for **quiet hours** to set a delivery window, or **text size** to
 adjust it in place. In Chat and Appearance, search shows only matching
@@ -45,7 +45,7 @@ Use Settings search or the command palette to jump to **Accounts and sign-in**,
 **What usage sharing includes**, **Skill shortcuts**, or **Model picker preferences**.
 The usage disclosure lists what the Station reports for each sharing choice.
 
-Use **Settings → Chat and voice → Show estimated costs** to control estimated amounts
+Use **Settings → Chat → Show estimated costs** to control estimated amounts
 on this device. The **Estimated costs** link under **This device** on the
 Settings overview opens the same switch. Monitoring → Usage, engine account
 activity, Profile insights, and Project Usage share that setting. Estimated
@@ -58,7 +58,7 @@ Inbox with the preview on or off.
 
 Settled replies show the model, cost and duration when the engine supplies them.
 With the Chat workspace preview enabled, choose **Customize** from a reply’s
-**More answer actions** menu or from **Settings → Chat and voice → Reply signature**.
+**More answer actions** menu or from **Settings → Chat → Reply signature**.
 Turn model, cost, duration, tokens and settle time on or off for this device.
 
 **Skill shortcuts** shows the saved bindings for command skills. Open a context
@@ -298,11 +298,20 @@ turn. Replays and read-only records keep their existing controls.
 
 The profile checks which Agents you can see each time you open it. For a
 Project Agent, **Setup help** names active Owners and Admins when you can
-manage Project members. Otherwise it shows the roles to contact. Station has
-no individual maintainer on record. **Requested by** or **Started by** names
+manage Project members. Otherwise it shows the roles to contact. **Maintainer**
+names the person who [accepted the Agent](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#name-a-maintainer),
+or says nobody has yet. **Requested by** or **Started by** names
 the person behind this work when the room supplies a name. For a matched
 Task answer, **View work** opens that run through the chat dock. Availability
-describes setup. It does not tell you whether an Agent is busy or who pays.
+describes setup. The Station operator also sees whether the Agent is working.
+
+| Action | Where | Who sees it |
+| --- | --- | --- |
+| **Message privately** | Any profile, for the Station operator | Only you. Opens an unsent chat |
+| **Invite to this Task** | A Task you can write in | Everyone who can read the Task, once you post |
+| **Assign work** | A Task you can write in | Everyone who can read the Task, once you send the request |
+
+Each one checks the Agent again first. None is offered for a suspended Agent.
 
 In a writable Task conversation, [invite a team](https://github.com/kontourai/station/blob/main/docs/guides/starter-work.md#invite-a-team)
 to propose work to the room. Opening a profile shares nothing. Posting an
@@ -395,10 +404,28 @@ on choice for the former preview turned the setting on. See
 
 ### Open Factory
 
+Station reads the workflow from each Project’s checkout. Opening a Project
+grants nothing. These previews support a subset of [Open Factory Spec
+0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md)
+on personal Stations. Warp runtime files using `v1alpha1` have a different schema.
+
+| Operation | What Station supports | Where it stops |
+| --- | --- | --- |
+| Inspect | Read the checkout and show workers, stages, handoffs, gates and requested access. | Shared components stay unresolved. Inspection grants no access. |
+| Author or export | Edit a reviewed benchmark case from a done Task and download its suite and task files. | Author the Blueprint in the repository. Station has no Blueprint editor. |
+| Rehearse | Walk one inline foreman’s unconditional stages and record Git change facts and human answers. | Prompts stay inert. A rehearsal cannot satisfy a Task requirement. |
+| Run | Map the foreman to a saved Project Agent on local Ollama. Version 1 sends bounded text and records stage results. | No tools, repository execution, external providers or automatic checks. The host refuses requirements it cannot enforce. |
+| Require review | An operator can require a matching local review and human answers before Task dispatch and resume. | Existing Sessions, direct Git operations and forge rules remain outside that policy. |
+| Compare models | Replay a pinned benchmark in separate worktrees and compare reported data and human verdicts. | Worktrees share Git history. A benchmark result cannot approve a workflow. |
+
+The upstream proposals for [command checks](https://github.com/warpdotdev/open-factory-spec/issues/2)
+and [linking benchmarks to active configurations](https://github.com/warpdotdev/open-factory-spec/issues/4)
+are separate from this support. Flow owns evidence verdicts. A model response
+cannot replace a human decision or a required check.
+
 With the **Open Factory inspection** preview on (`open-factory-inspection`),
 Project settings gain a **Factory** section for a Project whose checkout
-declares an [Open Factory Spec 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md)
-`factory.yaml`. Only the Project's operator can inspect it; anyone else is
+declares a `factory.yaml`. Only the Project's operator can inspect it; anyone else is
 refused as if the Project did not exist. Nothing is read until you choose **Inspect factory.yaml**, and each
 **Inspect again** reads the checkout again.
 
@@ -437,7 +464,10 @@ characters. A complete inspection does not approve running the Factory.
 
 With the **Open Factory runs** preview on (`open-factory-runs`), Project
 settings gain a **Factory runs** section, and a run's Task shows the run on its
-**Overview**. A run is a **rehearsal**: Station walks the Blueprint's stages on
+**Overview**. Choose between a rehearsal and a [local model run](#run-a-blueprint-with-a-local-agent).
+Both stop for an operator at the repository's human gates.
+
+In a **rehearsal**, Station walks the Blueprint's stages on
 its read-only host, records git facts at the commits you chose and stops at
 each human gate for your answer. **No model runs and no stage prompt is carried
 out.** A finished rehearsal is not a code review, an evidence check or a
@@ -454,7 +484,7 @@ What the read-only host (version 1) supports:
 | Unconditional stage order (`to:` one next stage) | Supported |
 | Human gates | Supported with a fixed answer list you choose; you choose which answers need a note |
 | `networkPolicy: {}` and `model: auto` | Supported: the host makes no network calls and runs no model |
-| Station Agents or provider models on stages | Refused: Station can't yet enforce network, tool and write limits on them |
+| Station Agents or provider models on stages | Available separately on the local Ollama host below |
 | Child runs, several workers, decision branches | Refused before access is granted |
 | Evidence bindings, secrets, skills, hooks, runners, extra repositories, explicit models, unknown `x-` extensions | Refused by name |
 | Automations declared in the Factory | Listed only; never created |
@@ -463,8 +493,8 @@ What the read-only host (version 1) supports:
 To rehearse a Blueprint:
 
 1. Open Project settings → **Factory runs**. The rehearsal limits and
-   **What a rehearsal supports** are shown before anything starts.
-2. Choose **New rehearsal**. Enter the commit to read (`HEAD`, a branch name
+   **What this Station supports** are shown before anything starts.
+2. Choose **New run**. Enter the commit to read (`HEAD`, a branch name
    or a full commit id). To record a change, tick **Record a change between
    two commits** and enter its base and head.
 3. Choose **Check blueprint**. Station reads the Factory files from git
@@ -504,6 +534,65 @@ Turning the preview off stops new checks, grants, launches, answers and
 resumes. Existing runs stay readable: a run's Task offers **Show run** (nothing
 is read until you choose it), and you can still cancel the run or revoke its
 access. The Project settings section is hidden while the preview is off.
+
+##### Run a Blueprint with a local Agent
+
+On a personal Station, save a Project Agent with its instructions and an
+active local Ollama model connection. Use the default server on this computer
+and an installed model tag. Save the connection and Agent again if they
+predate Station's configuration tracking. The local host trusts that server
+and its model inventory. A remote endpoint or a cloud tag is refused.
+
+1. Commit the definition, including prompt files, and leave the Factory files
+   clean. In **Factory runs → New run**, check `HEAD`.
+2. Choose **Project agent on local Ollama** for the foreman. Enter the local
+   Agent ID and exact installed model tag. Match any configured model. Choose
+   gate answers as for a rehearsal. For the example below use `approve, revise`.
+3. To review an existing Task, supply its ID and the answer required at every
+   gate. For example, enter `approve` for the sample's `decision` gate. This
+   sends the Task brief, including title and description, to your local server.
+4. **Review** checks the installed artifact and shows the grant scope. Read
+   the worker and stage prompts in the repo before granting access. Choose
+   **Grant access** and then **Run on local model**. Local turns and gate
+   answers need an unrevoked grant within its 30-minute window.
+5. Check each stage's response, Session and turn details. Answer each gate
+   yourself. A response that says “approve” has no effect on a human gate.
+   An interrupted turn with uncertain delivery cannot be sent again. Cancel
+   that run and review a new one. A pending human gate survives restart.
+
+Version 1 of the local host runs up to 24 inline stages for one foreman with
+`model: auto`. The same unsupported features as rehearsal apply. It accepts
+no worker checkout requirements, tools, skills or extra environments. The
+model receives the Agent instructions, repository worker and stage text,
+optional Task brief, Git change facts, earlier stage results and gate answers.
+It cannot read files or execute commands. Change facts include paths and
+line counts. A diff, test output or evidence verdict is never inferred from
+those counts. The local server receives plain text only. A refused, oversized,
+timed-out or incomplete answer stops progress. No external provider fallback
+or automatic retry is available.
+
+##### Require an approved review for Task dispatch and resume
+
+After a local run for a Task finishes with your required answer at every gate,
+choose **Require this review across the Project…** and confirm. This is an
+explicit Station policy. Opening a checkout, running a rehearsal or granting
+model access alone cannot enable it.
+
+Each Task now needs a completed local review of its own current brief under
+the same checkout, commit, comparison revisions (if any), Agent, model,
+Blueprint and answer rules. A newer run for
+that Task supersedes the earlier decision even if it fails or is cancelled.
+A changed definition, missing model, revoked approval or disabled preview blocks
+new Task dispatch and resume. Review the new setup and explicitly replace
+the requirement if it changes. To remove it, open **Factory runs → All runs**
+and choose **Remove requirement…**. Re-enable the preview to access these
+settings if necessary.
+
+The policy applies to TaskGraph dispatch and resume, including automation
+that uses those operations. It does not interrupt running Sessions, govern
+individual chat messages, enforce the eventual dispatch's model or prompt,
+restrict independent Task room requests, or control direct Git operations
+or pull request merges. GitHub checks and Flow evidence remain separate.
 
 ##### Try a one-stage Blueprint in your own repository
 
@@ -934,12 +1023,18 @@ brings the warnings back. To bring one back sooner, use
 
 ## Task review
 
-On a personal Station, open a Task and choose **Review**,
-after Conversation.
+On a personal Station, open a Task and choose the **Review** tab.
 Choose its plan, Brief, output or answer, select text and comment. Expand a
 thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
 quoted text can no longer be relocated; a changed revision alone is separate.
+
+Most Agents get your comments but can't reply inside them. Review says so before
+you send, and the Agent answers in its chat, naming the comment by number. The
+comment shows who it was sent to and when. When the Agent's turn ends, the comment says it finished without replying there. Choose
+**Open chat** to go to that answer, then **Resolve** the comment yourself. An
+Agent that can reply in the comment also gets **Retry** if it finishes without
+doing so.
 
 With a [shared Task agent](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models)
 set up, open a shared Task in a participating browser and choose **Ask agent**. Select a published answer
@@ -1058,8 +1153,10 @@ worktree before starting the next arm. The chat receives the task prompt only,
 never the success criteria, Project brief or memory, and runs without an Agent.
 Engines can still read their own settings on this computer. Station runs no
 suite commands and no grader, and shows cost, tokens and the model only when the
-engine reported them. The comparison lists each arm's status, time, reported
-cost and tokens, its worktree changes and a link to its chat. Record your own
+engine reported them. **Cost** marks estimates **est.** and follows **Show
+estimated costs**. Token counts show input, output and any total the engine
+supplied. **Not reported** means the engine omitted that value. Each arm also
+shows its status, time, worktree changes and a link to its chat. Record your own
 **Meets** or **Doesn’t meet** verdict on each; Station never treats it as a
 model score. Runs are marked when the Task reopened or its starting commit
 changed since, and a run cut off by a Station restart reads interrupted. Each
@@ -1069,9 +1166,10 @@ chat for ongoing work before starting another run. See the
 
 ## Continue after restart
 
-**Continue after restart**: when Station
-restarts while an agent is working, the chat marks the cut-off turn ("Station
-restarted mid-turn" or the restart notice). That marker
+**Continue after restart** applies to turns that were still open when Station
+restarted. If the chat says the response ended early, Station already
+recorded the turn as stopped. Check the work before sending another message.
+When Station recovers an open turn, the restart notice
 offers **Continue** while it is still the chat's latest message, the chat has
 caught up, and no turn is running. Continue sends the agent a fixed note, as your message, asking it to
 first check its working directory (`git status`, `git log`), the Task's pull request and
@@ -1154,15 +1252,24 @@ former preview turned its setting on.
 
 ## Voice and speech
 
-**Settings → Chat and voice → Voice** shows the providers available for this Station and this
-device. If a saved choice disappears after a Station switch or a failed
-capability check, choose another service to resume. Station keeps your selection and does not redirect speech to another provider.
+**Settings → Voice** has three parts. **Dictation** chooses who hears you.
+**Read aloud** chooses who speaks replies. Each has its own **Off**. **Talk**
+says what a voice conversation needs. A saved service that is missing stays
+named as unavailable. Station does not redirect speech to another provider.
 
-On a personal Station, choose **Station (local)** in **Settings → Chat and voice →
-Speech-to-text** to transcribe on the Station. Click the composer microphone to
-record and click again to stop; final text appears after transcription. On a phone, the microphone opens a menu first: choose **Dictate**. The operator can check and
-download missing tools in **Customize → Providers → Speech services**.
-The command `station media-tools download --yes` also works. See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
+Under **Dictation**, **Test microphone** checks that sound reaches this device
+and plays it back without sending it. **Test transcription** sends a short new
+recording to the service shown and displays the words it returns. Neither adds
+anything to a chat.
+
+To use **Local speech** on a personal Station, press the composer microphone
+and choose the named Station in **Set up dictation**. The operator can download
+missing tools there, in **Settings → Voice**, or in **Customize → Providers →
+Speech services**. Press **Record**, then the microphone again to stop. The
+words appear in your draft and are not sent. On a phone, the
+microphone opens a menu first: choose **Dictate**. The command
+`station media-tools download --yes` also works.
+See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
 for requirements, limits and error recovery.
 
 ## Work sent to other Stations
@@ -1187,10 +1294,10 @@ removed, or kept for a stated reason
 
 | ID | Name | What turning it on does | Notable cost/risk |
 | --- | --- | --- | --- |
-| `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks starts hidden. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
+| `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks appears when the chat has linked changes, unless you’ve hidden it. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
 | `work-follow-up` | Work map | Trace Tasks, chats, PRs and tracker references from Notifications, Project overview or Task overview. Keep private follow-ups. Graph shows direct links. Chat History adds Outline and Timing. | Personal Station owner only. Off by default. Optional alerts and one daily summary use the Station scheduler. Dates and summary times use UTC. Turning the preview off stops notices and retains saved reminders. PR observations require the Pull request agent feedback setting. |
 | `open-factory-inspection` | Open Factory inspection | Adds a **Factory** section to Project settings that shows what the Project's `factory.yaml` declares: workers, workflow, triggers, evaluation and requested access. See [Open Factory](#open-factory). | Reads the checkout only when the Project's operator asks; never runs, fetches or writes anything. Personal Stations only. |
-| `open-factory-runs` | Open Factory runs | Adds **Factory runs** to Project settings and a run panel to its Task: check, review, grant and launch a rehearsal of a supported Blueprint on Station's read-only host, and answer its human gates in person. See [Factory runs](#factory-runs-rehearsal). | No model runs and no stage prompt is carried out; the host reads git objects only and makes no network calls. Creates one Task per launch. Operator in person, personal Stations only. Turning it off keeps reading, cancel and revoke. |
+| `open-factory-runs` | Open Factory runs | [Rehearse a Blueprint](#factory-runs-rehearsal) or [run it with a local Agent](#run-a-blueprint-with-a-local-agent). Optionally require per-Task approval for dispatch and resume. | Personal Stations only. Local model runs require review, grant and launch. Only the operator can answer gates. Disabling the preview blocks work under an active requirement. |
 | `open-factory-benchmarks` | Open Factory benchmarks | Adds **Benchmark case** to a done Task's Plan for the Station operator in person: edit a suggested Open Factory 0.2.0 suite and task, read the exact files, then download them. **Check benchmark files** reads existing suite and task files. | Off by default. Personal Stations only. Nothing is saved, run or sent to a provider; downloaded files leave Station's access checks. Cases without a recorded starting commit are not reproducible. |
 | `open-factory-benchmark-runs` | Open Factory benchmark runs | With **Open Factory benchmarks** on, adds **Run on models** to a done Task's **Benchmark case** for the Station operator in person: map each configuration of a case pinned to the Task's own starting commit to a local engine and model, review the plan, then compare the runs side by side and record your own verdict on each. | Off by default. Personal Stations only. Each arm is a new chat in a new worktree at the starting commit, with the task prompt only; it may use provider credits and Station has no estimate before it runs. Arms share the repository's Git history, and engines may read their own settings on this computer. Station runs no suite commands or graders. |
 | `context-compaction` | Context compaction | Offers a bounded summary cold start and opt-in threshold compaction where supported. | Summary generation can spend model tokens. Old messages stay retained; native tool and approval state is omitted, not transferred. Unknown capacity prevents automatic compaction. |
@@ -1227,12 +1334,15 @@ projects or requests. Controls follow the permissions confirmed by that Station.
 If a Station needs access, reconnect from the header. Usage views are saved
 separately for each Station.
 
-On a phone, open the sidebar and select
-**Dock** to bring back a hidden panel.
+On a phone, open **Account and settings** in the header, expand **Panels**
+and choose the panel you want to bring back.
 
-In **Usage & insights**, choose a UTC period, then open **Customize and save views**
-to reorder or hide widgets, compare the previous period, or save a named view.
-Choose a different name for each view. If another tab has saved that name or
+In **Usage & insights**, choose a UTC period and a daily metric above the chart.
+Open **Customize and save views**. Under **Sections**, switch on **Comparison**
+to compare the previous period, or hide a section you don't need.
+Drag a grip or tap it and choose a position. With a keyboard, focus the grip
+and use the arrow keys. The previews reflect **Compact rows** and **Show bars**.
+Under **Saved views**, enter a unique name and choose **Save view**. If another tab has saved that name or
 replaced a view you tried to delete, Station shows the current list and keeps
 your draft. Check the list before saving or deleting again.
 **Export JSON** downloads the selected daily metric for recorded dates only.
@@ -1334,6 +1444,9 @@ sources, rules, open episodes and recent deliveries. Each count is the number
 of rows listed under it. A delivery held by a limit shows `suppressed` with the
 reason. An exhausted episode offers **Retry episode**, which allows exactly one
 more attempt under the rule as it is now.
+
+Each rule names its action, **Start a Task** or **Isolated repair**, beside its
+mode. An `observe` rule only records what matched; it does not run that action.
 
 With **Automation steps** on, expand **Steps** to inspect a rule. For
 [team rules](automations.md#assign-recurring-triage-to-a-team), expand **Team and steps**
@@ -1499,6 +1612,12 @@ server address and install facts for a support request, and **Update
 settings** takes you directly to the app or server update controls in **System**.
 To find them yourself, go to **Settings → Advanced → System**.
 The circle around the sidebar update icon fills as a download progresses.
+
+**Station in the desktop app.** The desktop app updates its built-in Station
+with itself, so there is nothing else to run. `station upgrade` updates a
+Station you installed separately with the installer or from source. It never
+updates the app.
+
 The source update check belongs to the selected Station. When you switch
 Stations or reconnect with different credentials, the earlier check cannot
 supply the new connection's result.

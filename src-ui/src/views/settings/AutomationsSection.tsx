@@ -34,6 +34,7 @@ import {
   streamStates,
 } from './AutomationStreams';
 import {
+  AUTOMATION_ACTION_LABELS,
   AUTOMATION_TRIGGER_LABELS,
   automationApprovalWords,
   deliveryReasonWords,
@@ -325,7 +326,7 @@ export function AutomationsSection() {
                     {newItems
                       ? `${AUTOMATION_TRIGGER_LABELS[rule.match.type]} · `
                       : ''}
-                    {rule.action.kind}
+                    {AUTOMATION_ACTION_LABELS[rule.action.kind]}
                     {automationApprovalWords(rule.action)
                       ? ` · ${automationApprovalWords(rule.action)}`
                       : ''}

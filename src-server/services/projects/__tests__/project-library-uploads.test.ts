@@ -1,9 +1,12 @@
 import {
+  link,
+  lstat,
   mkdir,
   readdir,
   readFile,
   rename,
   symlink,
+  unlink,
   writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -12,6 +15,8 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import * as pinned from '../project-library-directory.js';
 import {
   ProjectLibraryPathError,
+  ProjectLibraryPermissionError,
+  ProjectLibraryUnavailableError,
   ProjectLibraryUploads,
 } from '../project-library-uploads.js';
 
@@ -20,11 +25,68 @@ const failure = new Error('injected upload I/O failure');
 let failAt: 'writeFile' | 'sync' | 'close' | undefined;
 let beforeExclusiveOpen: (() => Promise<void>) | undefined;
 let afterExclusiveOpen: (() => Promise<void>) | undefined;
+// Publish as a link, as on Linux and Windows, and run this before staging clears.
+let duringLinkPublish: (() => Promise<void>) | undefined;
+// Run after a read opens the file, and after its first chunk of bytes.
+let afterReadOpen: (() => Promise<void>) | undefined;
+let afterFirstRead: (() => Promise<void>) | undefined;
+// Replace a read's lookup of a name with what the test says the kernel saw.
+// Report the volume as one whose timestamps are too coarse to bind names.
+let coarseVolume = false;
+let duringLookup:
+  | ((
+      name: string,
+      real: () => Promise<pinned.LibraryStat>,
+    ) => Promise<pinned.LibraryStat>)
+  | undefined;
+
+/** A read directory, and every child it opens, that runs the hooks above. */
+function observedReads(
+  directory: pinned.LibraryReadDirectory,
+): pinned.LibraryReadDirectory {
+  return {
+    ...directory,
+    nameBinding: () =>
+      coarseVolume
+        ? Promise.reject(
+            new pinned.ProjectLibraryUnavailableError('coarse timestamps'),
+          )
+        : directory.nameBinding(),
+    stat: (name) =>
+      duringLookup
+        ? duringLookup(name, () => directory.stat(name))
+        : directory.stat(name),
+    withDirectory: (name, use) =>
+      directory.withDirectory(name, (child, identity) =>
+        use(observedReads(child), identity),
+      ),
+    async openFile(name) {
+      const file = await directory.openFile(name);
+      await afterReadOpen?.();
+      let reads = 0;
+      return {
+        ...file,
+        async read(buffer, offset, length, position) {
+          const bytes = await file.read(buffer, offset, length, position);
+          reads += 1;
+          if (reads === 1) await afterFirstRead?.();
+          return bytes;
+        },
+      };
+    },
+  };
+}
 
 vi.mock('../project-library-directory.js', async (importOriginal) => {
   const real = await importOriginal<typeof pinned>();
   return {
     ...real,
+    withLibraryReadDirectory: (
+      ...[root, path, use]: Parameters<typeof pinned.withLibraryReadDirectory>
+    ) =>
+      real.withLibraryReadDirectory(root, path, (directory, identity) =>
+        use(observedReads(directory), identity),
+      ),
     withLibraryDirectory: (
       ...[root, path, use]: Parameters<typeof pinned.withLibraryDirectory>
     ) =>
@@ -32,6 +94,15 @@ vi.mock('../project-library-directory.js', async (importOriginal) => {
         use(
           {
             ...directory,
+            ...(duringLinkPublish
+              ? {
+                  publishLeavesSource: true,
+                  async publish(from: string, to: string) {
+                    await directory.link(from, to);
+                    await duringLinkPublish?.();
+                  },
+                }
+              : {}),
             async createUpload() {
               await beforeExclusiveOpen?.();
               const handle = await directory.createUpload();
@@ -57,6 +128,11 @@ afterEach(() => {
   failAt = undefined;
   beforeExclusiveOpen = undefined;
   afterExclusiveOpen = undefined;
+  duringLinkPublish = undefined;
+  afterReadOpen = undefined;
+  afterFirstRead = undefined;
+  duringLookup = undefined;
+  coarseVolume = false;
 });
 
 test.each(['writeFile', 'sync', 'close'] as const)(
@@ -230,4 +306,208 @@ test('a new Library service clears abandoned artifacts in the active Project and
   expect(await readFile(join(other, upload), 'utf8')).toBe(
     'Other project upload',
   );
+});
+
+test.skipIf(process.platform === 'win32')(
+  'where publishing is a link, only the file this process is publishing may briefly have a second name',
+  async () => {
+    const homeDir = makeTempDir('library-link-publish-');
+    const library = new ProjectLibraryUploads({ homeDir });
+    const folder = library.folderFor('project');
+    await library.write('project', 'notes/report.txt', Buffer.from('Saved'));
+    await writeFile(join(homeDir, 'outside.txt'), 'Outside');
+    await link(
+      join(homeDir, 'outside.txt'),
+      join(folder, 'notes', 'linked.txt'),
+    );
+    let during: string | undefined;
+    let linkedDuring: unknown;
+    let listedDuring: string[] = [];
+    duringLinkPublish = async () => {
+      during = (
+        await library.read('project', 'notes/report.txt')
+      ).bytes.toString('utf8');
+      linkedDuring = await library
+        .read('project', 'notes/linked.txt')
+        .catch((error: unknown) => error);
+      listedDuring = (await library.list('project')).uploads.map(
+        (upload) => upload.relativePath,
+      );
+    };
+
+    await library.write(
+      'project',
+      'notes/report.txt',
+      Buffer.from('Replacement'),
+    );
+    duringLinkPublish = undefined;
+
+    expect(during).toBe('Replacement');
+    expect(linkedDuring).toBeInstanceOf(ProjectLibraryPathError);
+    expect(listedDuring).toEqual(['notes/report.txt']);
+    expect((await readdir(join(folder, 'notes'))).sort()).toEqual([
+      'linked.txt',
+      'report.txt',
+    ]);
+    expect(
+      (await library.read('project', 'notes/report.txt')).bytes.toString(
+        'utf8',
+      ),
+    ).toBe('Replacement');
+  },
+);
+
+test.each(['EACCES', 'EPERM'] as const)(
+  'an upload the host refuses with %s is a permission refusal, not a changed path',
+  async (code) => {
+    const library = new ProjectLibraryUploads({
+      homeDir: makeTempDir('library-permission-'),
+    });
+    beforeExclusiveOpen = async () => {
+      throw Object.assign(new Error('injected filesystem error'), { code });
+    };
+    await expect(
+      library.write('project', 'report.txt', Buffer.from('Draft')),
+    ).rejects.toBeInstanceOf(ProjectLibraryPermissionError);
+    expect(await readdir(library.folderFor('project'))).toEqual([]);
+  },
+);
+
+test('a read refuses an outside file whose Library name is unlinked after it is opened', async () => {
+  const homeDir = makeTempDir('library-unlinked-name-');
+  const library = new ProjectLibraryUploads({ homeDir });
+  const folder = library.folderFor('project');
+  await library.write('project', 'notes/keep.txt', Buffer.from('Keep'));
+  const outside = join(homeDir, 'outside.txt');
+  await writeFile(outside, 'Outside bytes');
+  const name = join(folder, 'notes', 'linked.txt');
+  await link(outside, name);
+  // Unlinking the Library name leaves the outside name as the only one, so
+  // the open file now counts a single link.
+  afterReadOpen = () => unlink(name);
+  await expect(
+    library.read('project', 'notes/linked.txt'),
+  ).rejects.toBeInstanceOf(ProjectLibraryPathError);
+  expect(await readFile(outside, 'utf8')).toBe('Outside bytes');
+});
+
+test('a read refuses bytes whose Library name now names another file', async () => {
+  const homeDir = makeTempDir('library-replaced-name-');
+  const library = new ProjectLibraryUploads({ homeDir });
+  const folder = library.folderFor('project');
+  await library.write('project', 'notes/report.txt', Buffer.from('Original'));
+  afterFirstRead = async () => {
+    await writeFile(join(folder, 'notes', 'other.txt'), 'Replacement');
+    await rename(
+      join(folder, 'notes', 'other.txt'),
+      join(folder, 'notes', 'report.txt'),
+    );
+  };
+  await expect(
+    library.read('project', 'notes/report.txt'),
+  ).rejects.toBeInstanceOf(ProjectLibraryPathError);
+  afterFirstRead = undefined;
+  expect(
+    (await library.read('project', 'notes/report.txt')).bytes.toString('utf8'),
+  ).toBe('Replacement');
+});
+
+test('a read refuses an outside file even when a lookup reports one link because an unlink landed mid-lookup', async () => {
+  const homeDir = makeTempDir('library-torn-lookup-');
+  const library = new ProjectLibraryUploads({ homeDir });
+  const folder = library.folderFor('project');
+  await library.write('project', 'notes/keep.txt', Buffer.from('Keep'));
+  const outside = join(homeDir, 'outside.txt');
+  await writeFile(outside, 'Outside bytes');
+  const name = join(folder, 'notes', 'linked.txt');
+  await link(outside, name);
+  // The handle's link count drops to one once the Library name is unlinked.
+  afterReadOpen = () => unlink(name);
+  let lookups = 0;
+  duringLookup = async (entry, real) => {
+    lookups += 1;
+    // The first lookup is the one before opening; later ones are the checks.
+    if (entry !== 'linked.txt' || lookups === 1) return real();
+    // The kernel finds the relinked entry, then an unlink lands before it
+    // reads the inode: the name looks present with a single link.
+    await link(outside, name);
+    const found = await real();
+    await unlink(name);
+    const inode = await lstat(outside, { bigint: true });
+    return {
+      dev: found.dev,
+      ino: found.ino,
+      nlink: inode.nlink,
+      size: found.size,
+      mtimeNs: inode.mtimeNs,
+      ctimeNs: inode.ctimeNs,
+      isFile: () => true,
+      isDirectory: () => false,
+    };
+  };
+  await expect(
+    library.read('project', 'notes/linked.txt'),
+  ).rejects.toBeInstanceOf(ProjectLibraryPathError);
+  // Linux binds through the descriptor instead of looking the name up again.
+  if (process.platform !== 'linux') expect(lookups).toBeGreaterThan(1);
+  expect(await readFile(outside, 'utf8')).toBe('Outside bytes');
+});
+
+test('a listing leaves out an outside file whose lookups report one link because unlinks land mid-lookup', async () => {
+  const homeDir = makeTempDir('library-torn-listing-');
+  const library = new ProjectLibraryUploads({ homeDir });
+  const folder = library.folderFor('project');
+  await library.write('project', 'notes/keep.txt', Buffer.from('Keep'));
+  const outside = join(homeDir, 'outside.txt');
+  await writeFile(outside, 'Outside bytes');
+  const name = join(folder, 'notes', 'linked.txt');
+  await link(outside, name);
+  let torn = 0;
+  // Every lookup of the name: the entry is (re)linked and found, then an
+  // unlink lands before the kernel reads the inode.
+  duringLookup = async (entry, real) => {
+    if (entry !== 'linked.txt') return real();
+    torn += 1;
+    await link(outside, name).catch(() => undefined);
+    const found = await real();
+    await unlink(name);
+    const inode = await lstat(outside, { bigint: true });
+    return {
+      dev: found.dev,
+      ino: found.ino,
+      nlink: inode.nlink,
+      size: found.size,
+      mtimeNs: inode.mtimeNs,
+      ctimeNs: inode.ctimeNs,
+      isFile: () => true,
+      isDirectory: () => false,
+    };
+  };
+  const listed = (await library.list('project')).uploads.map(
+    (upload) => upload.relativePath,
+  );
+  duringLookup = undefined;
+  expect(torn).toBeGreaterThan(0);
+  expect(listed).toEqual(['notes/keep.txt']);
+});
+
+test('on a volume whose timestamps are too coarse to bind names, reads and listings refuse instead of weakening', async () => {
+  const homeDir = makeTempDir('library-coarse-volume-');
+  const library = new ProjectLibraryUploads({ homeDir });
+  await library.write('project', 'notes/report.txt', Buffer.from('Report'));
+  coarseVolume = true;
+  await expect(
+    library.read('project', 'notes/report.txt'),
+  ).rejects.toBeInstanceOf(ProjectLibraryUnavailableError);
+  await expect(library.list('project')).rejects.toBeInstanceOf(
+    ProjectLibraryUnavailableError,
+  );
+  // Uploads check the quota through a listing, so they refuse too.
+  await expect(
+    library.write('project', 'notes/other.txt', Buffer.from('Other')),
+  ).rejects.toBeInstanceOf(ProjectLibraryUnavailableError);
+  coarseVolume = false;
+  expect(
+    (await library.read('project', 'notes/report.txt')).bytes.toString('utf8'),
+  ).toBe('Report');
 });

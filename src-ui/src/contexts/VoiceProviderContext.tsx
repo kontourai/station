@@ -1,32 +1,33 @@
 /**
  * VoiceProviderContext — app-level context for active STT/TTS provider selection.
  *
- * Subscribes to voiceRegistry via useSyncExternalStore so the component tree
- * re-renders when new providers are registered (e.g. after plugin load).
- *
- * Active provider IDs are persisted via the device-settings store
- * (`sttProvider`/`ttsProvider`, archive#settings-revamp — previously
- * their own raw localStorage keys).
+ * Every screen reads this context, but choosing and registering speech
+ * services is not needed to paint Home. `VoiceRuntime` does that in its own
+ * chunk, beside the tree, and publishes here, so its arrival remounts nothing.
  */
 
 import type { STTProvider, TTSProvider } from '@kontourai/station-sdk';
-import { voiceRegistry } from '@kontourai/station-sdk';
-import React, {
+import {
   createContext,
-  useCallback,
+  type ReactNode,
   useContext,
+  useEffect,
+  useEffectEvent,
   useMemo,
-  useSyncExternalStore,
+  useState,
 } from 'react';
-import { useServerCapabilities } from '../hooks/useServerCapabilities';
-import { cancelDictation } from '../providers/voice/dictation';
-import { useLocalSpeechProvider } from '../providers/voice/useLocalSpeechProvider';
+import { afterFirstView } from '../app-shell/after-home-paint';
+import { LazyBoundary } from '../components/LazyBoundary';
+import type { SpeechStatus } from '../providers/voice/speechChoice';
+import type { useHostRequestAuthorityScope } from './ApiBaseContext';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from './DeviceSettingsContext';
 
-interface VoiceProviderContextValue {
+export interface VoiceProviderContextValue {
+  /** Station Voice graduated on 2026-12-21: always true. */
+  stationVoice: boolean;
   connectionId?: string;
   connectSpeech: (dispose: () => void) => void;
   disconnectSpeech: () => void;
@@ -34,127 +35,104 @@ interface VoiceProviderContextValue {
   availableTTS: TTSProvider[];
   activeSTT: STTProvider | null;
   activeTTS: TTSProvider | null;
+  /** Whether the saved dictation choice may record now, or why not. */
+  dictationStatus: SpeechStatus;
+  /** Why dictation is not ready, in words. */
+  dictationReason?: string;
+  /** The saved choices as stored; see `speechChoice.ts`. */
+  dictationChoice: string;
+  playbackChoice: string;
+  localSpeech: 'on' | 'off' | 'checking';
+  /** What people call the Station that would receive recordings. */
+  stationName: string;
+  /** The verified Station a new Station transcription choice binds to. */
+  identity?: string;
+  scope?: ReturnType<typeof useHostRequestAuthorityScope>;
   setSTTProvider: (id: string) => void;
   setTTSProvider: (id: string) => void;
 }
 
 const VoiceProviderCtx = createContext<VoiceProviderContextValue | null>(null);
 
-// Stable snapshot functions for useSyncExternalStore
-function getSTTSnapshot() {
-  return voiceRegistry.getAvailableSTT();
-}
-function getTTSSnapshot() {
-  return voiceRegistry.getAvailableTTS();
-}
+/** After the first view, or at the first click if someone is quicker. */
+const loadVoiceRuntime = () =>
+  new Promise<unknown>((resolve) => {
+    afterFirstView(() => resolve(undefined));
+    window.addEventListener('click', resolve, { once: true, capture: true });
+  }).then(() => import('../providers/voice/VoiceRuntime'));
 
-export function VoiceProviderContext({
-  children,
+type Publish = (value: Partial<VoiceProviderContextValue>) => void;
+
+/** The chunk did not load: say so, and try again at the next click. */
+function VoiceUnavailable({
+  publish,
+  onRetry,
 }: {
-  children: React.ReactNode;
+  publish: Publish;
+  onRetry: () => void;
 }) {
-  // Fetch server capabilities and register server-backed providers
-  useServerCapabilities();
-  const session = React.useRef<(() => void) | undefined>(undefined);
-  const disconnectSpeech = useCallback(() => {
-    session.current?.();
-    session.current = undefined;
-  }, []);
-  const connectSpeech = useCallback(
-    (dispose: () => void) => {
-      disconnectSpeech();
-      session.current = dispose;
-    },
-    [disconnectSpeech],
-  );
-  const { connectionId } = useLocalSpeechProvider(disconnectSpeech);
-
-  // Subscribe to registry changes — re-renders when providers are added/removed
-  const availableSTT = useSyncExternalStore(
-    voiceRegistry.subscribe,
-    getSTTSnapshot,
-    getSTTSnapshot,
-  );
-  const availableTTS = useSyncExternalStore(
-    voiceRegistry.subscribe,
-    getTTSSnapshot,
-    getTTSSnapshot,
-  );
-
-  const { sttProvider: activeSTTId, ttsProvider: activeTTSId } =
-    useDeviceSettings();
-  const { setDeviceSetting } = useDeviceSettingsActions();
-
-  const setSTTProvider = useCallback(
-    (id: string) => setDeviceSetting('sttProvider', id),
-    [setDeviceSetting],
-  );
-
-  const setTTSProvider = useCallback(
-    (id: string) => setDeviceSetting('ttsProvider', id),
-    [setDeviceSetting],
-  );
-
-  const activeSTT = useMemo(
-    () =>
-      availableSTT.find((p: STTProvider) => p.id === activeSTTId) ??
-      (activeSTTId ? null : availableSTT[0]) ??
-      null,
-    [availableSTT, activeSTTId],
-  );
-  const activeTTS = useMemo(
-    () =>
-      availableTTS.find((p: TTSProvider) => p.id === activeTTSId) ??
-      (activeTTSId ? null : availableTTS[0]) ??
-      null,
-    [availableTTS, activeTTSId],
-  );
-
-  // Plugins can start the selected microphone without mounting a composer.
-  React.useEffect(() => {
-    if (activeSTT) return () => cancelDictation(activeSTT);
-  }, [activeSTT]);
-
-  React.useEffect(() => {
-    if (!activeTTS) return;
+  const retry = useEffectEvent(onRetry);
+  useEffect(() => {
+    const again = () => retry();
+    publish({ dictationStatus: 'unavailable' });
+    window.addEventListener('click', again, { once: true });
     return () => {
-      try {
-        activeTTS.cancel();
-      } catch {
-        console.warn('The previous speech provider could not stop playback.');
-      }
+      window.removeEventListener('click', again);
+      publish({});
     };
-  }, [activeTTS]);
+  }, [publish]);
+  return null;
+}
 
+export function VoiceProviderContext({ children }: { children: ReactNode }) {
+  // Empty until the runtime publishes: no service, so nothing can record.
+  const [runtime, publish] = useState<Partial<VoiceProviderContextValue>>({});
+  const { sttProvider, ttsProvider } = useDeviceSettings();
+  const { setDeviceSetting } = useDeviceSettingsActions();
   const value = useMemo(
-    () => ({
-      connectionId,
-      connectSpeech,
-      disconnectSpeech,
-      availableSTT,
-      availableTTS,
-      activeSTT,
-      activeTTS,
-      setSTTProvider,
-      setTTSProvider,
+    (): VoiceProviderContextValue => ({
+      stationVoice: true,
+      connectSpeech: (dispose) => dispose(),
+      disconnectSpeech() {},
+      availableSTT: [],
+      availableTTS: [],
+      activeSTT: null,
+      activeTTS: null,
+      dictationStatus: 'checking',
+      dictationChoice: sttProvider,
+      playbackChoice: ttsProvider,
+      localSpeech: 'checking',
+      stationName: 'this Station',
+      setSTTProvider: (id) => setDeviceSetting('sttProvider', id),
+      setTTSProvider: (id) => setDeviceSetting('ttsProvider', id),
+      ...runtime,
     }),
-    [
-      connectionId,
-      connectSpeech,
-      disconnectSpeech,
-      availableSTT,
-      availableTTS,
-      activeSTT,
-      activeTTS,
-      setSTTProvider,
-      setTTSProvider,
-    ],
+    [runtime, sttProvider, ttsProvider, setDeviceSetting],
   );
 
+  // Kept across a publish: re-rendering the runtime with what it just published
+  // would let one unstable value publish forever.
+  // It comes first so that, on the way out, it ends a recording before the
+  // composer that owns it would, and the provider is cancelled once.
+  const tree = useMemo(
+    () => (
+      <>
+        <LazyBoundary
+          load={loadVoiceRuntime}
+          shareAcrossMounts
+          componentProps={{ publish }}
+          pending={null}
+          unavailable={(retry) => (
+            <VoiceUnavailable publish={publish} onRetry={retry} />
+          )}
+        />
+        {children}
+      </>
+    ),
+    [children],
+  );
   return (
-    <VoiceProviderCtx.Provider value={value}>
-      {children}
-    </VoiceProviderCtx.Provider>
+    <VoiceProviderCtx.Provider value={value}>{tree}</VoiceProviderCtx.Provider>
   );
 }
 

@@ -157,7 +157,7 @@ through the reviewed base-controlled `pull_request_target` topology, through
 `merge_group`, through `main` pushes, and through `workflow_dispatch`.
 Every pull request and queued merge candidate emits the stable
 `build-ios-verification` check so the main ruleset can require it. A reviewed
-hosted-Linux classifier runs the `macos-26` job before landing only when the
+hosted-Linux classifier runs the macOS 26 job before landing only when the
 pull-request or merge-group diff changes native inputs: `src-desktop/`, Rust
 and Cargo files, dependency manifests, the runtime smoke, the workflow,
 `vite.config.ts` and every executed file named for iOS or the native client,
@@ -189,10 +189,20 @@ When GitHub drops a candidate because it could not acquire a macOS runner,
 unchanged, human-enqueued PR head up to twice. The new merge group still needs
 a passing `build-ios-verification` check. A build or test failure leaves the
 PR dequeued with its diagnostic report. App-armed (`station-autoland`) PRs
-receive no automatic iOS retries. Convert the PR to draft to opt out. Another
-candidate's classifier can delay the retry by 90 seconds. If its iOS build
-is active or classification stays unresolved, read the report and requeue
-manually when ready.
+receive no automatic iOS retries. Make the PR a draft to stop a retry, also
+while one is waiting. Another candidate's classifier can delay the retry by 90
+seconds. If its iOS build is active, or classification stays unresolved, the
+report on the PR says the retry is waiting. Each later departure from the queue
+checks everything again, once and without a delay of its own, and requeues, keeps
+waiting, or gives up. It gives up
+two hours after the removal with one line on the PR, which appears at the next
+departure. It also stops if anyone changes auto-merge or the PR's place in the
+queue.
+
+To pause every automatic iOS requeue, set the repository variable
+`STATION_RETRY_PAUSED` to any value, and delete it to resume. A paused retry
+keeps waiting within its two hours and uses no attempt. A job that has already
+started keeps the value it started with.
 
 The macOS job builds an unsigned iOS 26.5 simulator app, installs it on an
 iPhone 17 Pro simulator, and uses native XCUITest against the packaged
@@ -256,8 +266,11 @@ with Xcode 27.1 selected explicitly. The job requires iOS SDK 27 or later
 before building and checks the exported app's `DTSDKName` before staging
 the IPA. Apple announced this minimum for App Store Connect uploads
 starting in April 2027.
-The separate TestFlight upload job uses the same hosted runner pool and
-consumes the audited IPA retained by the build job.
+The separate TestFlight upload job, for Stable and Nightly, runs on hosted
+Linux: it sends the audited IPA retained by the build job through Apple's web
+API and gets no signing material. When it fails, the run's summary says whether
+the build reached TestFlight. Its steps also run on macOS, so its `runs-on` line
+is all that has to change to go back to `xcode-27`.
 The Rust setup includes `llvm-tools`: the pinned `swift-rs` uses its
 `llvm-objcopy` to export Swift `@_cdecl` bridges on Xcode 27. Without it,
 Tauri and plugin entry points can remain undefined at link time.

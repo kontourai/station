@@ -83,6 +83,18 @@
 .start-composer__location > .start-composer__model {
   flex: 0 1 auto;
 }
+/* The name and the folder's "i" after it take a line together, so the "i"
+   never stands on one alone; the name ends in an ellipsis before the pair
+   outgrows a line. */
+.start-composer__location > .start-composer__model-help {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+.start-composer__model-help > .start-composer__model {
+  padding-inline: calc(var(--k-space-2) + var(--k-border-thin));
+}
 /* The workspace choice is the picker's words and caret under a select that
    fills it. The select is the control (its name, its keys, a phone's own
    list) and keeps the phone field size, so focusing it does not zoom the
@@ -556,7 +568,7 @@
 }
 /* A Start that cannot start reads as disabled in both themes: the shared
    primary's faded fill stayed close to its enabled colour on a dark page. */
-.start-composer__start:disabled:not([aria-busy="true"]) {
+.start-composer__start:is(:disabled, .is-unavailable):not([aria-busy="true"]) {
   border-color: var(--k-line);
   background: var(--k-panel-raised);
   color: var(--k-text-muted);
@@ -605,6 +617,23 @@
 .start-menu__overlay[data-sheet]
   .start-menu__list:not(:has(+ .responsive-surface-actions)) {
   padding-bottom: max(var(--k-space-2), var(--safe-bottom, 0px));
+}
+
+/* The menu's own action under its list: Create project, Manage fleet. */
+.start-menu__panel > .start-menu__actions {
+  display: flex;
+  padding: var(--k-space-2) var(--start-menu-inset)
+    max(var(--k-space-2), var(--safe-bottom, 0px));
+  border-top: var(--k-border-thin) solid var(--k-line);
+}
+
+.start-menu__actions > button {
+  width: 100%;
+  min-height: 44px;
+}
+/* The filter's text shares the rows' edge. */
+.start-menu__list .new-chat-modal__dropdown-search {
+  padding-inline: var(--start-menu-inset);
 }
 
 .start-composer__box--file-drag {

@@ -572,6 +572,32 @@ describe('collapsed Apps navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Daily brief' }));
     expect(navigate).toHaveBeenCalledWith('/boards/daily');
   });
+
+  test('a failed Apps read in the rail is one mark that retries, never words', async () => {
+    deviceSettingsStore.set('projectSidebarCollapsed', true);
+    readState.status = 'error';
+    await renderSidebar(<ProjectSidebar />);
+    expect(screen.queryByText("Couldn't load apps")).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: "Couldn't load apps. Retry" }),
+    );
+    expect(readState.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('a refused Apps read in the rail shows the mark with no Retry', async () => {
+    deviceSettingsStore.set('projectSidebarCollapsed', true);
+    readState.status = 'error';
+    readState.failure = Object.assign(new Error('Forbidden'), {
+      status: 403,
+      stationEnvelope: true,
+    });
+    await renderSidebar(<ProjectSidebar />);
+    expect(
+      screen.getByRole('img', { name: "Couldn't load apps" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Couldn't load apps")).toBeNull();
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+  });
 });
 
 describe('Apps read recovery', () => {

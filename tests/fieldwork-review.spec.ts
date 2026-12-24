@@ -120,7 +120,7 @@ async function launchFieldworkRun(page: Page) {
     page.getByTestId('fieldwork-launch').click(),
   ]);
   expect(created.status()).toBe(201);
-  await expect(page.getByText('1 proposal')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('1 item')).toBeVisible({ timeout: 20_000 });
 }
 
 test.describe('Fieldwork Review plugin', () => {
@@ -218,6 +218,21 @@ test.describe('Fieldwork Review plugin', () => {
     ).toBeVisible({
       timeout: 20_000,
     });
+    const theme = await page.locator('html').getAttribute('data-theme');
+    await expect(fieldwork.getByRole('main')).toHaveAttribute(
+      'data-theme',
+      String(theme),
+    );
+    // On a phone the open review takes the screen, not a box inside the page.
+    await expect(page.getByRole('button', { name: 'Open review' })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Start a review' }),
+    ).toBeHidden();
+    const phoneFrame = await frame.boundingBox();
+    expect(phoneFrame?.height).toBeGreaterThan(844 * 0.55);
+    expect(phoneFrame!.y + phoneFrame!.height).toBeLessThanOrEqual(844);
     const candidate = fieldwork.getByRole('button', {
       name: /record\.status .*fieldwork-/u,
     });
@@ -258,10 +273,26 @@ test.describe('Fieldwork Review plugin', () => {
     const desktopFrameBox = await frame.boundingBox();
     expect(desktopFrameBox?.width).toBeGreaterThan(500);
 
+    // An open review follows Station's theme and keeps its decision.
+    const other = theme === 'light' ? 'dark' : 'light';
+    await page.evaluate((next) => {
+      document.documentElement.dataset.theme = next;
+    }, other);
+    await expect(fieldwork.getByRole('main')).toHaveAttribute(
+      'data-theme',
+      other,
+    );
+    await expect(reviewField.getByTestId('decided-chip')).toHaveText(
+      'Accepted',
+    );
+
     await page.getByRole('button', { name: 'Close review' }).click();
     await expect(page.getByTestId('fieldwork-review-placeholder')).toBeVisible({
       timeout: 15_000,
     });
+    await expect(
+      page.getByRole('heading', { name: 'Start a review' }),
+    ).toBeVisible();
     expect(outputRequests).toHaveLength(1);
   });
 

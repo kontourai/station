@@ -847,7 +847,11 @@ describe('Plugin Routes', () => {
 
   test('#2323 S5: a legacy update whose pull fails does not complete its proposal', async () => {
     const complete = vi.fn();
-    execGit.mockRejectedValueOnce(new Error('pull failed: not fast-forward'));
+    execGit.mockRejectedValueOnce(
+      new Error(
+        'Command failed: git --git-dir /private/checkout/.git pull --ff-only',
+      ),
+    );
     const app = legacyUpdateApp({ complete }, 'applied');
 
     const response = await app.request('/test-plugin/update', {
@@ -859,6 +863,8 @@ describe('Plugin Routes', () => {
 
     expect(response.status).toBe(500);
     expect(body.error).toContain('pull failed');
+    expect(body.error).toContain('upstream branch');
+    expect(body.error).not.toContain('/private/checkout');
     expect(complete).not.toHaveBeenCalled();
     // A thrown update answers with its error alone: it names no proposal
     // outcome, so nothing reads as completed.
@@ -1950,6 +1956,13 @@ describe('Plugin Routes', () => {
           registryTrust: { state: 'none' },
           hasBundle: true,
           hasSettings: true,
+          // No install was recorded in this fixture's home: the Station scope,
+          // with no installer named.
+          installAttribution: {
+            scope: { kind: 'station', id: 'station' },
+            installedBy: null,
+            installedAt: null,
+          },
           layout: { slug: 'test-layout', source: 'layout.js' },
           // A ready row publishes its validated command declarations (none
           // in this manifest) and the generation a command request echoes:

@@ -21,6 +21,7 @@ import {
   serializeClientReportedOrigin,
 } from '@kontourai/station-contracts/client-origin';
 import { summarizeManagedPolicy } from '@kontourai/station-contracts/managed-policy';
+import { APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE } from '@kontourai/station-contracts/orchestration';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import type {
   ProjectWorktreesRead,
@@ -103,6 +104,7 @@ describe('Project worktrees through the chat route', () => {
     project: ReturnType<typeof projectFixture>,
     turnOrdinalOffset = 0,
     defaultWorkspaceIsolation: WorkspaceIsolationMode = 'worktree',
+    caller: 'operator' | 'station' = 'operator',
   ) {
     const runtime = new StationRuntime({
       projectHomeDir: project.home,
@@ -192,12 +194,24 @@ describe('Project worktrees through the chat route', () => {
     const initializeChatMemory = vi.fn();
     const app = new Hono();
     app.use('*', async (context, next) => {
-      setRuntimeAuthenticatedRequestPrincipal(context.req.raw, {
-        kind: 'credential',
-        credential: 'operator',
-        authority: 'operator-credential',
-        source: 'bearer',
-      });
+      setRuntimeAuthenticatedRequestPrincipal(
+        context.req.raw,
+        caller === 'station'
+          ? {
+              kind: 'credential',
+              credential: 'office',
+              authority: 'device-credential',
+              deviceId: 'office',
+              deviceKind: 'delegation',
+              source: 'bearer',
+            }
+          : {
+              kind: 'credential',
+              credential: 'operator',
+              authority: 'operator-credential',
+              source: 'bearer',
+            },
+      );
       await next();
     });
     app.route(
@@ -207,6 +221,8 @@ describe('Project worktrees through the chat route', () => {
         logger,
         getUserId: () => owner,
         isRequestPrincipalCurrent: () => true,
+        resolveInboundDeviceKind: () =>
+          caller === 'station' ? 'delegation' : undefined,
         initializeChatMemory,
         executeForegroundMessage: (input) =>
           runAsStationServer(() =>
@@ -283,6 +299,7 @@ describe('Project worktrees through the chat route', () => {
       clientTurnId: string,
       startWorkspaceMode?: WorkspaceIsolationMode,
       initialChatMemoryMode?: 'temporary' | 'read-only',
+      more: { cwd?: string; [field: string]: unknown } = {},
     ) =>
       app.request(
         initialChatMemoryMode
@@ -299,6 +316,7 @@ describe('Project worktrees through the chat route', () => {
             })!,
           },
           body: JSON.stringify({
+            ...(({ cwd: _cwd, ...fields }) => fields)(more),
             message: 'Read the project.',
             conversationId,
             clientTurnId,
@@ -307,7 +325,11 @@ describe('Project worktrees through the chat route', () => {
             target: {
               environment: { kind: 'current' },
               agent,
-              workspace: { kind: 'project', projectSlug: 'example' },
+              workspace: {
+                kind: 'project',
+                projectSlug: 'example',
+                cwd: more.cwd,
+              },
             },
           }),
         },
@@ -374,6 +396,51 @@ describe('Project worktrees through the chat route', () => {
       summary: summarizeManagedPolicy(document),
     });
   }
+
+  test('another Station starts a chat in a Project, and chooses neither its checkout, its folder nor full access', async () => {
+    const project = projectFixture();
+    const station = chatStation(
+      project,
+      0,
+      { enabled: true },
+      'shared',
+      'station',
+    );
+    const refused = async (
+      mode: WorkspaceIsolationMode | undefined,
+      more: { cwd?: string; [field: string]: unknown },
+    ) => {
+      const answer = await station.send('c', 'refused', mode, undefined, more);
+      expect(station.adapter.starts).toHaveLength(0);
+      return [answer.status, await answer.json()];
+    };
+    expect(await refused('worktree', {})).toEqual([
+      400,
+      expect.objectContaining({
+        error: expect.stringContaining('Workspace choices require a personal'),
+      }),
+    ]);
+    expect(
+      await refused(undefined, {
+        setApprovalMode: 'never',
+        setApprovalModeBasedOn: null,
+      }),
+    ).toEqual([
+      403,
+      expect.objectContaining({ code: APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE }),
+    ]);
+    const outside = join(project.repo, '..', 'outside');
+    mkdirSync(outside);
+    expect(await refused(undefined, { cwd: outside })).toEqual([
+      expect.any(Number),
+      expect.objectContaining({ code: 'execution_workspace_outside_project' }),
+    ]);
+
+    // Without them the same chat starts.
+    const started = await station.send('c', 'started');
+    expect(started.status, await started.clone().text()).toBe(200);
+    expect(station.adapter.starts).toHaveLength(1);
+  });
 
   test('refuses a forced new worktree under a managed current-checkout lock', async () => {
     const station = chatStation(projectFixture(), 0, 'shared');

@@ -328,19 +328,20 @@ export function NotificationInbox({
       );
     if (row.kind === 'attention') {
       const item = row.item;
+      const receipt = inbox.receiptFor(item);
       return (
         <AttentionCard
           item={item}
           context={row.context}
           pendingPairingCount={pendingPairingCount}
           focused={row.key === linked}
-          confirmedDecision={inbox.receiptFor(item)}
+          confirmedDecision={receipt}
           onMarkDone={(request) =>
             change(() => completion.offer([update(request)]))
           }
           markDoneAvailable={eligible(item)}
           menuItems={
-            snooze.enabled
+            snooze.enabled && !receipt
               ? snoozeMenuItems(
                   (until) => change(() => snooze.attention(item, until)),
                   snooze.pending,
@@ -473,8 +474,8 @@ export function NotificationInbox({
         className="notification-inbox__panel"
       >
         <SplitPaneLayout
-          label="Notifications"
-          title="Notifications"
+          label="Inbox"
+          title="Inbox"
           subtitle=""
           compact
           items={items}
@@ -484,7 +485,7 @@ export function NotificationInbox({
               change(() => setView({ tab, selection: key }));
           }}
           onDeselect={() => change(() => setView({ tab, selection: null }))}
-          searchPlaceholder="Search notifications…"
+          searchPlaceholder="Search the inbox…"
           searchValue={filters.query}
           onSearch={(query) => changeFilters({ ...filters, query }, true)}
           listEmptyTitle={

@@ -335,15 +335,13 @@ test('Factory inspection and rehearsal are unavailable until their previews are 
   inspection.unmount();
   const runs = settings('open-factory-runs');
   expect(rail().queryByRole('link', { name: 'Factory runs' })).toBeNull();
-  expect(screen.queryByText('Rehearsal only. No model runs.')).toBeNull();
+  expect(screen.queryByText('Choose how stages run')).toBeNull();
   runs.unmount();
 
   fixture.previews.add('open-factory-runs');
   settings('open-factory-runs');
   expect(rail().getByRole('link', { name: 'Factory runs' })).toBeTruthy();
-  expect(
-    await screen.findByText('Rehearsal only. No model runs.'),
-  ).toBeTruthy();
+  expect(await screen.findByText('Choose how stages run')).toBeTruthy();
   await expectSectionFocus('open-factory-runs', 'Factory runs');
 });
 
@@ -396,6 +394,25 @@ test('the old Brief link opens General, and Memory opens with no preview to turn
   expect(
     screen.queryByRole('button', { name: 'Enable it in Feature previews' }),
   ).toBeNull();
+});
+
+test('the project icon button names its visible initials, like the New Project form', async () => {
+  settings('general');
+  await screen.findByRole('heading', { name: 'Name and icon' });
+  const icon = screen.getByRole('button', { name: /^Choose project icon/ });
+  // label-content-name-mismatch: the visible initials are part of the name.
+  const visible = (icon.textContent ?? '').replace('Choose project icon', '');
+  expect(visible.trim()).not.toBe('');
+  expect(icon.getAttribute('aria-label')).toBeNull();
+  expect(icon).toHaveProperty(
+    'textContent',
+    expect.stringContaining(visible.trim()),
+  );
+  const ids = (icon.getAttribute('aria-labelledby') ?? '').split(' ');
+  expect(ids).toHaveLength(2);
+  expect(
+    ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' '),
+  ).toContain(visible.trim());
 });
 
 test('General describes the display text, enforces the brief limits, and shows the Delete preview inline', async () => {

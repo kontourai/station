@@ -2149,54 +2149,130 @@ describe('Conversation Routes', () => {
     });
   });
 
-  test('rejects rename and delete for runtime-owned conversation history', async () => {
-    const adapter = createMockAdapter();
-    const reader = {
-      readSessionMessages: vi.fn().mockReturnValue([]),
-      listConversationHistoryPage: vi.fn().mockResolvedValue({
-        items: [],
-        hasMore: false,
-      }),
-      readSessionConversation: vi.fn().mockResolvedValue({
-        id: 'thread-runtime',
-        agentSlug: 'default',
-        title: 'Runtime title',
-        createdAt: '2026-07-23T00:00:00Z',
-        updatedAt: '2026-07-23T00:01:00Z',
-        messageCount: 2,
-        mutable: false as const,
-      }),
+  describe('PATCH a conversation an engine runs', () => {
+    const conversation = {
+      id: 'thread-runtime',
+      agentSlug: 'default',
+      title: 'Automatic title',
+      createdAt: '2026-07-23T00:00:00Z',
+      updatedAt: '2026-07-23T00:01:00Z',
+      messageCount: 2,
+      mutable: false as const,
     };
-    const app = createConversationRoutes(
-      new Map([['default', adapter]]) as any,
-      mockLogger,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      reader,
-      () => 'bound-user',
-    );
+    function runtimeApp(
+      renameConversation?: (
+        id: string,
+        name: string | undefined,
+      ) => { title: string } | undefined,
+    ) {
+      const adapter = createMockAdapter();
+      const app = createConversationRoutes(
+        new Map([['default', adapter]]) as any,
+        mockLogger,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {
+          readSessionMessages: vi.fn().mockReturnValue([]),
+          listConversationHistoryPage: vi
+            .fn()
+            .mockResolvedValue({ items: [], hasMore: false }),
+          readSessionConversation: vi.fn().mockResolvedValue(conversation),
+          ...(renameConversation ? { renameConversation } : {}),
+        },
+        () => 'bound-user',
+      );
+      const patch = async (body: unknown) => {
+        const response = await app.request(
+          '/station/conversations/thread-runtime',
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          },
+        );
+        return {
+          status: response.status,
+          body: (await response.json()) as any,
+        };
+      };
+      return { adapter, app, patch };
+    }
 
-    const rename = await app.request('/station/conversations/thread-runtime', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Cannot rename' }),
-    });
-    const remove = await app.request('/station/conversations/thread-runtime', {
-      method: 'DELETE',
+    test('names it, trimmed, without touching the file store', async () => {
+      const rename = vi.fn((_id: string, name: string | undefined) => ({
+        title: name ?? 'Automatic title',
+      }));
+      const { adapter, patch } = runtimeApp(rename);
+      const response = await patch({ title: '  Friday notes ' });
+      expect(response).toMatchObject({
+        status: 200,
+        body: {
+          success: true,
+          data: {
+            id: 'thread-runtime',
+            title: 'Friday notes',
+            titleSource: 'user',
+          },
+        },
+      });
+      expect(rename).toHaveBeenCalledWith(
+        'thread-runtime',
+        'Friday notes',
+        expect.objectContaining({ userId: 'bound-user', mode: 'personal' }),
+      );
+      expect(adapter.updateConversation).not.toHaveBeenCalled();
     });
 
-    expect(rename.status).toBe(409);
-    expect(remove.status).toBe(409);
-    expect(adapter.updateConversation).not.toHaveBeenCalled();
-    expect(adapter.deleteConversation).not.toHaveBeenCalled();
-    expect(reader.readSessionConversation).toHaveBeenCalledWith(
-      'thread-runtime',
-      expect.objectContaining({ userId: 'bound-user', mode: 'personal' }),
-    );
+    test('an empty name clears it and answers with the automatic title', async () => {
+      const rename = vi.fn(() => ({ title: 'Automatic title' }));
+      const { patch } = runtimeApp(rename);
+      const response = await patch({ title: '   ' });
+      expect(response.body.data.title).toBe('Automatic title');
+      expect(response.body.data.titleSource).toBeUndefined();
+      expect(rename).toHaveBeenCalledWith(
+        'thread-runtime',
+        undefined,
+        expect.anything(),
+      );
+    });
+
+    test.each([
+      ['more than one line', 'Friday\nnotes'],
+      ['a name over 80 characters', 'n'.repeat(81)],
+    ])('refuses %s before anything is written', async (_name, title) => {
+      const rename = vi.fn();
+      const { patch } = runtimeApp(rename);
+      const response = await patch({ title });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(/^A chat name /);
+      expect(rename).not.toHaveBeenCalled();
+    });
+
+    test('says so plainly when this person may not rename it', async () => {
+      const { adapter, patch } = runtimeApp(() => undefined);
+      expect(await patch({ title: 'Mine' })).toEqual({
+        status: 403,
+        body: { success: false, error: "This chat can't be renamed here." },
+      });
+      expect(adapter.updateConversation).not.toHaveBeenCalled();
+    });
+
+    test('changes nothing but the name, and is still not deleted here', async () => {
+      const rename = vi.fn();
+      const { adapter, app, patch } = runtimeApp(rename);
+      expect((await patch({ metadata: { a: 1 } })).status).toBe(409);
+      const remove = await app.request(
+        '/station/conversations/thread-runtime',
+        { method: 'DELETE' },
+      );
+      expect(remove.status).toBe(409);
+      expect(rename).not.toHaveBeenCalled();
+      expect(adapter.deleteConversation).not.toHaveBeenCalled();
+    });
   });
 
   test('PATCH /:slug/conversations/:id preserves existing ACP session metadata when public metadata omits it', async () => {

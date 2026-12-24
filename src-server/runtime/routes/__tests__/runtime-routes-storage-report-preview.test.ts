@@ -33,6 +33,7 @@ import {
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const sampler = vi.hoisted(() => ({
   ticks: [] as Array<() => void>,
@@ -199,7 +200,7 @@ describe('Database storage report: daily sampler and Station Control tool', () =
       timers,
       orchestrationEventStore: store,
       orchestrationService: orchestration,
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [], getProject: () => undefined },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>

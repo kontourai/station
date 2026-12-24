@@ -94,7 +94,8 @@ delivery match that ID. Legacy unbound roots require an explicit operator
 attachment, guarded by exact registry comparison, before joining that Project.
 New managed paths use Project IDs so a replacement slug cannot reuse its
 predecessor's default storage. The Knowledge section owns legacy upload and migration.
-Knowledge libraries owns registration, attachment and document import.
+Knowledge libraries owns creation, registration, attachment, registry recovery and
+document import.
 The Rules & Steering editor reads the body of `project-rules.md` in the rules
 namespace by ID and updates that document in place. It creates the file only
 when absent and leaves other rules documents intact.

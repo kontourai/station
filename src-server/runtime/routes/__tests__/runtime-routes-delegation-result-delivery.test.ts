@@ -48,6 +48,7 @@ import {
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const PARENT = 'op-caller-global';
 const CHILD = 'task:child-runtime-1';
@@ -228,6 +229,8 @@ async function composeOver(
         methods: readonly string[],
         limit: number,
         invocationId?: string,
+        afterSequence?: number,
+        window?: 'earliest' | 'latest',
       ) =>
         store.listTurnEventsByMethods(
           threadId,
@@ -235,6 +238,8 @@ async function composeOver(
           methods,
           limit,
           invocationId,
+          afterSequence,
+          window,
         ),
       // Delivery resolves content stored out of line on the real store
       // before reading the terminal (event-content-spill).
@@ -325,7 +330,7 @@ async function composeOver(
     }),
     projectMembership: deepStub({ admissionsForResolvedPrincipal: () => [] }),
     taskGraphService: {
-      listTasks: () => [],
+      ...routeTaskGraphStub(),
       readTaskView: (id: string) =>
         id === TASK && support.taskLead
           ? { id, sessionId: support.taskLead }
@@ -568,6 +573,27 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     ]);
     support.taskLead = 'unreadable-conversation';
     expect((await fetch(url, { headers })).status).toBe(404);
+  });
+
+  test('the production port reads the end of a long streamed turn (#6856)', async () => {
+    const { base, emit, store } = await setup();
+    recordChild(store);
+    await delegate(base, 'sdk-in-process');
+    const turnId = 'child-turn-1';
+    emit(CHILD, 'turn.started', { turnId, prompt: CHILD_TITLE });
+    for (let index = 0; index <= 2_010; index += 1)
+      store.appendEvent(
+        event(CHILD, 'content.text-delta', {
+          turnId,
+          itemId: 'text',
+          delta: index === 0 ? 'START' : index === 2_010 ? 'CONCLUSION' : 'x',
+        }),
+      );
+    emit(CHILD, 'turn.completed', { turnId });
+    await vi.waitFor(() => expect(support.continued).toHaveLength(1));
+    const message = String(support.continued[0]!.message);
+    expect(message).toContain('xCONCLUSION');
+    expect(message).not.toContain('START');
   });
 
   test("a bound caller's child result starts a parent turn through the production port, as the dispatch was attributed", async () => {

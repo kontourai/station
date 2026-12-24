@@ -1,0 +1,7 @@
+{
+  "revision": "654d741f455ee389b729dc7f5a355d62ee3def53",
+
+  "notes": [
+    {"path":"examples/survey-review-workbench/README.md","note":"The mount element now carries Survey's scope class and Station's resolved theme. The README's mount, persistence, route and trust bundle statements still match the plugin.","inputs":["examples/survey-review-workbench/README.md","examples/survey-review-workbench/src/index.tsx"]}
+  ]
+}

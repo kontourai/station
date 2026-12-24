@@ -1350,8 +1350,17 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'speech-to-text',
-    title: 'Speech-to-text (microphone input)',
+    title: 'Dictation',
     section: 'voice',
+    keywords: [
+      'speech-to-text',
+      'stt',
+      'microphone',
+      'mic',
+      'transcribe',
+      'transcription',
+      'voice input',
+    ],
     configKeys: ['sttProvider'],
   },
   {
@@ -1360,20 +1369,34 @@ const SETTINGS_CATALOG_SOURCE = [
     // said "text to speech" and both parenthesised the other's job. This one
     // picks WHICH service speaks; that one decides WHETHER anything is read
     // without being asked.
-    title: 'Text-to-speech service',
+    title: 'Read aloud',
     section: 'voice',
+    keywords: ['text-to-speech', 'tts', 'playback', 'speaking voice', 'speed'],
     configKeys: ['ttsProvider'],
+  },
+  {
+    id: 'voice-tests',
+    title: 'Test microphone and transcription',
+    section: 'voice',
+    keywords: ['mic test', 'input level', 'muted', 'dictation problem'],
+  },
+  {
+    id: 'talk',
+    title: 'Talk',
+    section: 'voice',
+    keywords: ['call', 'conversation', 'station voice', 'hands-free'],
   },
   {
     id: 'message-context',
     title: 'Message context',
-    section: 'voice',
+    section: 'chat',
     keywords: ['context providers'],
   },
   {
     id: 'voice-pill',
-    title: 'Voice pill (speech-to-speech)',
+    title: 'Voice pill',
     section: 'voice',
+    keywords: ['speech-to-speech', 's2s', 'realtime', 'nova'],
     configKeys: ['featureSettings'],
   },
   {
@@ -1543,6 +1566,9 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   'personal-knowledge-store': 'personal',
   'deployed-build': 'informational',
   'message-context': 'temporary',
+  'voice-tests': 'informational',
+  // Says what a call needs; each call asks for its own choices.
+  talk: 'informational',
   // Stored in `AppConfig.userProfile`, which is Station-wide, although the row
   // sits on the account preferences page until Settings › Account exists.
   'about-you': 'station',

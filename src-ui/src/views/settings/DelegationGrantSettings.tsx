@@ -1,9 +1,10 @@
 import './DelegationGrantSettings.css';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
-import { Empty, Field, Input, Select, Textarea } from '@kontourai/ui/react';
+import { Empty, Field, Input, Textarea } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { InfoTip } from '../../components/InfoTip';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
@@ -85,6 +86,7 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
   const [adding, setAdding] = useState(false);
   const addForm = useRef<HTMLDetailsElement>(null);
   const [invalidPaths, setInvalidPaths] = useState(false);
+  const [access, setAccess] = useState('confined');
   const [scope, setScope] = useState('project');
   const [expiry, setExpiry] = useState('parent-session');
   const [network, setNetwork] = useState('default');
@@ -272,6 +274,7 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
                 {
                   onSuccess: () => {
                     form.reset();
+                    setAccess('confined');
                     setScope('project');
                     setNetwork('default');
                     setExpiry('parent-session');
@@ -294,24 +297,22 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
               className="content-stack"
               disabled={save.isPending}
             >
-              <Field htmlFor={`${id}-access`} label="Access">
-                <Select id={`${id}-access`} name="access">
-                  <option value="confined">Confined coding</option>
-                  <option value="full-access">Full access</option>
-                </Select>
-              </Field>
-              <Field htmlFor={`${id}-scope`} label="Scope">
-                <Select
-                  id={`${id}-scope`}
-                  name="scope"
-                  value={scope}
-                  onChange={(e) => setScope(e.target.value)}
-                >
-                  <option value="project">Project</option>
-                  <option value="station">Station</option>
-                  <option value="conversation">Parent conversation</option>
-                </Select>
-              </Field>
+              <GrantChoice
+                fieldId={`${id}-access`}
+                name="access"
+                label="Access"
+                value={access}
+                options={ACCESS_CHOICES}
+                onChange={setAccess}
+              />
+              <GrantChoice
+                fieldId={`${id}-scope`}
+                name="scope"
+                label="Scope"
+                value={scope}
+                options={SCOPE_CHOICES}
+                onChange={setScope}
+              />
               {scope === 'conversation' && (
                 <Field
                   htmlFor={`${id}-parent`}
@@ -347,18 +348,14 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
                   />
                 </Field>
               ))}
-              <Field htmlFor={`${id}-network`} label="Network">
-                <Select
-                  id={`${id}-network`}
-                  name="network"
-                  value={network}
-                  onChange={(e) => setNetwork(e.target.value)}
-                >
-                  <option value="default">Engine default</option>
-                  <option value="open">Open</option>
-                  <option value="allowlist">Allowlist</option>
-                </Select>
-              </Field>
+              <GrantChoice
+                fieldId={`${id}-network`}
+                name="network"
+                label="Network"
+                value={network}
+                options={NETWORK_CHOICES}
+                onChange={setNetwork}
+              />
               {network === 'allowlist' && (
                 <Field
                   htmlFor={`${id}-hosts`}
@@ -409,18 +406,14 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
                   run code as me on my next Git command.
                 </span>
               </label>
-              <Field htmlFor={`${id}-expiry`} label="Expiry">
-                <Select
-                  id={`${id}-expiry`}
-                  name="expiry"
-                  value={expiry}
-                  onChange={(e) => setExpiry(e.target.value)}
-                >
-                  <option value="parent-session">Parent session ends</option>
-                  <option value="duration">After a duration</option>
-                  <option value="revoked">Until revoked</option>
-                </Select>
-              </Field>
+              <GrantChoice
+                fieldId={`${id}-expiry`}
+                name="expiry"
+                label="Expiry"
+                value={expiry}
+                options={EXPIRY_CHOICES}
+                onChange={setExpiry}
+              />
               {expiry === 'duration' && (
                 <Field
                   htmlFor={`${id}-duration`}
@@ -451,6 +444,46 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
         />
       )}
     </PageSection>
+  );
+}
+
+const ACCESS_CHOICES = [
+  { id: 'confined', label: 'Confined coding' },
+  { id: 'full-access', label: 'Full access' },
+];
+const SCOPE_CHOICES = [
+  { id: 'project', label: 'Project' },
+  { id: 'station', label: 'Station' },
+  { id: 'conversation', label: 'Parent conversation' },
+];
+const NETWORK_CHOICES = [
+  { id: 'default', label: 'Engine default' },
+  { id: 'open', label: 'Open' },
+  { id: 'allowlist', label: 'Allowlist' },
+];
+const EXPIRY_CHOICES = [
+  { id: 'parent-session', label: 'Parent session ends' },
+  { id: 'duration', label: 'After a duration' },
+  { id: 'revoked', label: 'Until revoked' },
+];
+
+/** The form reads its values by name, so the choice carries one. */
+function GrantChoice({
+  name,
+  ...choice
+}: {
+  fieldId: string;
+  name: string;
+  label: string;
+  value: string;
+  options: readonly { id: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field htmlFor={choice.fieldId} label={choice.label}>
+      <ChoiceMenu {...choice} />
+      <input type="hidden" name={name} value={choice.value} />
+    </Field>
   );
 }
 

@@ -67,7 +67,7 @@ test('a toast raised before the lazily loaded stack arrives is drawn when it doe
 test('an early chat alert waits for the delivery preferences before starting its timer', async () => {
   notifications[0] = { ...notifications[0], sessionId: 'session-1' };
   preferences.isLoading = true;
-  const { ConnectedNotificationContainer } = await import(
+  const { default: ConnectedNotificationContainer } = await import(
     '../components/notifications/NotificationContainer'
   );
   const view = render(<ConnectedNotificationContainer openRequest={0} />);

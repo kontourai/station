@@ -32,6 +32,7 @@ import {
   getAllPrerequisites,
   getProviderAdapters,
 } from '../../providers/registries/registry.js';
+import { webSocketListenerState } from '../../runtime/bootstrap/websocket-listener.js';
 import { resolveRuntimeAdapterReadiness } from '../../runtime/frameworks/runtime-adapter-readiness.js';
 import type { ManagedChatBinding } from '../../runtime/plugins/runtime-provider-resolution.js';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
@@ -965,7 +966,7 @@ export function createStatusDiscoveryCache(
         credentialsFound,
         [kiro, codex, claude],
         ollamaReachable,
-        externalEngineReadiness,
+        { externalEngineReadiness, observedAt },
         prerequisites,
         developerServices,
       ] = await Promise.all([
@@ -993,7 +994,12 @@ export function createStatusDiscoveryCache(
                 )
               : connectionIdForAdapter(adapter),
           unconnectedACPRegistryEntries,
-        ),
+        ).then((externalEngineReadiness) => ({
+          externalEngineReadiness,
+          observedAt: controller.signal.aborted
+            ? undefined
+            : new Date().toISOString(),
+        })),
         getAllPrerequisites({
           signal: controller.signal,
           // The same rule as the engine readiness above: an engine adapter
@@ -1034,25 +1040,27 @@ export function createStatusDiscoveryCache(
         prerequisites,
         developerServices,
       };
-      if (
-        Object.values(snapshot.cliPresence).every(
-          (row) => row.freshness === 'observed',
-        )
-      ) {
+      const presenceObserved = Object.values(snapshot.cliPresence).every(
+        (row) => row.freshness === 'observed',
+      );
+      if (presenceObserved) {
         freshUntil = Date.now() + STATUS_PREREQUISITES_CACHE_TTL_MS;
       } else {
         retryAt = Date.now() + STATUS_PREREQUISITES_REFRESH_BUDGET_MS;
       }
-      return {
-        seq,
-        aborted: controller.signal.aborted,
-        // A row that could not be verified in this scan is no observation of
-        // the engine; the cache above may keep an earlier one, this does not.
-        engines: externalEngineReadiness.engines.filter(
-          (engine) => engine.reason !== 'cannot_verify',
-        ),
-        observedAt: new Date().toISOString(),
-      };
+      // A cloud credential or local model probe can exhaust the shared
+      // budget after engine discovery finished. Keep only this scan's own
+      // completed results, never the reconciled snapshot or retained PATH.
+      const engines = externalEngineReadiness.engines.filter(
+        (engine) => engine.reason !== 'cannot_verify',
+      );
+      if (
+        controller.signal.aborted &&
+        (!observedAt || !presenceObserved || !engines.length)
+      ) {
+        return { seq, aborted: true };
+      }
+      return { seq, aborted: false, engines, observedAt };
     })()
       .catch((): ScanOutcome => ({ seq, aborted: controller.signal.aborted }))
       .finally(() => {
@@ -1074,7 +1082,6 @@ export function createStatusDiscoveryCache(
           reason: outcome.aborted ? 'timed_out' : 'failed',
         };
       }
-      if (outcome.aborted) return { status: 'unobserved', reason: 'timed_out' };
       // A scan already running when the caller asked began before its change.
       if (scan.seq <= began) {
         return { status: 'unobserved', reason: 'earlier_scan' };
@@ -1558,6 +1565,15 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
     // refused upgrade a browser will not describe.
     if (isAddedAddressRequest(c.req.raw))
       return c.json({ success: true, voice: false });
+    // Another program has the port, or it could not be opened. `voice: false`
+    // also keeps an app from before this answer away from that program.
+    const listener = webSocketListenerState('voice');
+    if (listener?.status === 'unavailable')
+      return c.json({
+        success: true,
+        voice: false,
+        unavailable: { port: listener.port, portInUse: listener.portInUse },
+      });
     const port = deps.port ?? 0;
     return c.json({ success: true, port: port + 2 });
   });

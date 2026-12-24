@@ -59,6 +59,7 @@ import {
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const ACCOUNT = 'human:deployment:issuer:member';
 
@@ -449,7 +450,7 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
               ]
             : [],
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       // No Project names a default Environment: a Project dispatch stays on
       // this Station unless the body names one.
       projectService: {

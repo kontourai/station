@@ -198,9 +198,14 @@ vi.mock('../contexts/VoiceProviderContext', () => ({
   useVoiceProviderContext: () => ({
     activeSTT: fixture.voice,
     activeTTS: null,
+    dictationStatus: 'ready',
   }),
   useOptionalVoiceProviderContext: () =>
-    fixture.voice && { activeSTT: fixture.voice, activeTTS: null },
+    fixture.voice && {
+      activeSTT: fixture.voice,
+      activeTTS: null,
+      dictationStatus: 'ready',
+    },
 }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('../contexts/useShowSurface', () => ({

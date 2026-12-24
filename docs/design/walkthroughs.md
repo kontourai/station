@@ -225,7 +225,8 @@ an empty transcript. It has two consumers:
 
 - the **video importer**, below;
 - **voice**: a new speech-to-text provider, "Station (local)", registered in
-  the SDK's `voiceRegistry` beside the Web Speech provider. It records
+  the SDK's `voiceRegistry` beside the Web Speech provider, and offered to
+  people by the Station's name. It records
   push-to-talk audio in the client and sends the clip to the server for
   transcription, so voice works where the browser has no speech recognition
   on the selected Station host (a remote client uploads its audio). Streaming dictation with a streaming model is

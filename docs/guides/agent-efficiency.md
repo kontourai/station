@@ -301,10 +301,22 @@ remain pending with bounded deferral; they are not acknowledged as delivered.
 
 ## Compare usage and outcomes honestly
 
-Usage views separate engine-reported cost, immutable estimates and optional
-published-rate retail value from account charges, subscription allocation and
-quota. Missing billing or quota remains unknown, including when an engine reports
-zero cost. A current Task status is an owner fact, not an independent quality
+Open **Usage across Stations** and select a provider bar to see its reported
+input and output tokens. Expand **Tokens & costs** to compare all groups,
+including those without token counts. **Partially priced** means that the
+estimate covers only some of the usage. Choose **View receipts** to inspect
+individual records and their rate sources.
+
+**Reported cost** comes from a saved engine receipt. For example, when Claude
+Code supplies a cumulative USD total, Station keeps the latest amount in that
+segment. A dash means the engine did not supply a value. A reported zero is
+still a measurement. **Show estimates** displays estimates where the recorded
+usage and rates permit them. It does not fetch missing rates or billing data.
+
+Check the provider account for charges, subscription fees and quota use.
+Station does not allocate a monthly subscription across chats. Neither a
+reported cost nor a published-rate retail value establishes what you paid.
+A current Task status is an owner fact, not an independent quality
 score or proof that a learning saved money.
 
 Retail capture uses reviewed Bearing catalog bytes and route/model-revision
@@ -332,7 +344,9 @@ read refused in the same captured component, with synthetic owner data. They do
 not establish a live account, installed app or causal savings result. The
 learning comparisons show the current dialogs, with the formatted source time,
 the shared dialog layout and the **Review proposal** step.
-Use them to compare access states. Follow the current review steps above.
+Use them to compare access states. The compaction and usage examples show
+an earlier layout. Automatic compaction now uses a switch, and token and cost
+rows appear under **Tokens & costs**.
 
 ## Run an isolated GitHub repair
 

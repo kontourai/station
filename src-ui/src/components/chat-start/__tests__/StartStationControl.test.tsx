@@ -145,9 +145,9 @@ const PAIRED = {
   label: 'brian-media',
   scope: 'orchestration:read orchestration:operate',
 };
-const sshEnvironment = (verifiedProjectPath: string | null) => ({
+const sshEnvironment = (verifiedProjectPath: string | null, id = 'ssh-1') => ({
   profile: {
-    id: 'ssh-1',
+    id,
     name: 'build-box',
     environmentId: 'env-build-box',
     verifiedProjectPath,
@@ -243,6 +243,19 @@ describe('StartStationControl', () => {
     expect(
       screen.getByRole('button', { name: /^Runs on kontour\./ }),
     ).toBeTruthy();
+  });
+
+  test('two folders sharing an SSH Station id are not offered as distinct destinations', () => {
+    reads.ssh = {
+      isSuccess: true,
+      isError: false,
+      data: [
+        sshEnvironment('/srv/project'),
+        sshEnvironment('/srv/other', 'ssh-2'),
+      ],
+    };
+    render(<StartStationControl canChoose onOpen={vi.fn()} />);
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   test('offers nothing before the Station reads answer, or without an Agent to apply it to', () => {
@@ -490,6 +503,15 @@ describe('the start menus wire the Station choice to the start', () => {
     return { agent, start, setMenu, trigger };
   }
 
+  test('a failed SSH read withholds paired choices until their route can be verified', () => {
+    reads.ssh = { isSuccess: false, isError: true, data: [] };
+    renderMenus();
+    expect(screen.queryByRole('button', { name: /brian-media/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retries.ssh).toHaveBeenCalledOnce();
+    expect(retries.peers).toHaveBeenCalledOnce();
+  });
+
   test('failed Station discovery states the access/version remedy and retries the owning reads', () => {
     renderMenus(undefined, true);
     expect(screen.getByText('Couldn’t list other Stations')).toBeTruthy();
@@ -634,28 +656,34 @@ describe('the start menus wire the Station choice to the start', () => {
     expect(setMenu).toHaveBeenCalledWith(null);
   });
 
-  test('an SSH Station whose last connection failed stays choosable, saying it reconnects', () => {
-    reads.ssh = {
-      isSuccess: true,
-      isError: false,
-      data: [
-        {
-          ...sshEnvironment('/srv/project'),
-          state: { phase: 'error', reason: 'timeout', action: 'Retry' },
-        },
-      ],
-    };
-    const { start } = renderMenus(undefined, false, []);
-    const row = screen.getByRole('button', { name: /build-box/ });
-    // Its error phase lasts until something reconnects it, and launching
-    // work there does: greying it out would leave no way to choose it.
-    expect((row as HTMLButtonElement).disabled).toBe(false);
-    expect(within(row).getByText('SSH')).toBeTruthy();
-    expect(
-      screen.getByText('Disconnected · reconnects when used'),
-    ).toBeTruthy();
-    expect(row.getAttribute('aria-describedby')).toBeTruthy();
-    fireEvent.click(row);
-    expect(start.setExecutionEnvironment).toHaveBeenCalled();
-  });
+  test.each([
+    { phase: 'error', reason: 'timeout', action: 'Retry' },
+    { phase: 'disconnected', reason: 'stopped' },
+    { phase: 'disconnected', reason: 'transport-error' },
+    { phase: 'disconnected', reason: 'remote-closed' },
+    { phase: 'idle' },
+  ])(
+    'a verified SSH Station explains automatic reconnect after $phase ($reason)',
+    (state) => {
+      reads.ssh = {
+        isSuccess: true,
+        isError: false,
+        data: [{ ...sshEnvironment('/srv/project'), state }],
+      };
+      const { start, agent } = renderMenus(undefined, false, []);
+      const row = screen.getByRole('button', { name: /build-box/ });
+      expect(row.hasAttribute('disabled')).toBe(false);
+      expect(within(row).getByText('SSH')).toBeTruthy();
+      const notice = within(row).getByText(
+        'Disconnected · reconnects when used',
+      );
+      expect(notice.id).toBeTruthy();
+      expect(row.getAttribute('aria-describedby')).toBe(notice.id);
+      fireEvent.click(row);
+      expect(start.setExecutionEnvironment).toHaveBeenCalledExactlyOnceWith(
+        agent,
+        'env-build-box',
+      );
+    },
+  );
 });

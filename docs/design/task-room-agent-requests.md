@@ -198,8 +198,11 @@ must not assume durable request support without this versioned response.
 This path is mounted in the personal runtime. GET retains the existing
 orchestration read grant and POST the existing operate/admission gates. The
 composer refreshes the journal before a fresh request and after its
-acknowledgement. Room SSE refreshes history and Task status; there is no
-five-second polling card. Reconciliation is coalesced. Completed-answer
+acknowledgement. Room SSE refreshes history and Task status. When the
+request settles, the SDK also refreshes the open Task graph. For an
+In progress Task without a lead Session, a readable confirmed dispatch
+clears **Not started** from the header. The status control shows progress
+once. Reconciliation is coalesced. Completed-answer
 reconciliation is scheduled after request responses and runs from canonical turn
 events. Human message/status recording
 retains its confirmed write boundary, with failures isolated from dispatch
@@ -234,8 +237,9 @@ attachment ID grants no access. An image's bytes must start with its declared im
 type's signature (a prefix check, not a full decode). Room history and durable
 agent requests store only `TaskRoomAttachment` descriptors. Each binding protects
 its content-addressed bytes from age and size reclamation. Upload can reclaim
-bytes only when a complete binding scan proves they are unbound. If the batch's
-new unique bytes would exceed the store's size budget, upload returns 409.
+bytes only when a complete binding scan proves they are unbound. If the operator
+set a size limit and the batch's new unique bytes would exceed it, or the disk is
+almost full, upload returns 409.
 Earlier eviction can still leave a history descriptor with unavailable bytes.
 See [attachment storage settings](../reference/config.md#chat-attachments).
 
@@ -396,7 +400,8 @@ fingerprint, Send pauses before uploading files or delegating. **Use updated
 brief** accepts that version without sending. Closing keeps the previous choice.
 **Leave out brief** removes the attachment and resets the choice. The next Send
 still checks the saved version. Without a preview, Send uses the latest saved brief
-by default. This check applies to the initial request composer. Thread replies
+by default. **Include brief** shows once the message asks an agent, picked or
+named by hand; other messages carry no brief. This check applies to the initial request composer. Thread replies
 use their separate attachment choice.
 
 Connection or recipient changes retire an in-flight read. Unknown acknowledgements
@@ -494,7 +499,7 @@ Send refreshes readiness and negotiates the versioned journal route before
 creating work. The composer binds draft ownership to connection authority and
 Task incarnation. A changed connection cannot receive the old draft. A failed
 preflight retains an editable draft; a lost create acknowledgement freezes the
-intent and reuses its operation for an explicit retry. A later retry preflight
+intent and reuses its operation for every later try. A later retry preflight
 failure preserves the original uncertainty and operation. Ordinary message
 writes use captured request authority and send the expected Task creation time;
 the history grant rereads that incarnation and scope after principal resolution,
@@ -631,11 +636,29 @@ the active tab.
 The room and thread share Enter-to-send behavior with Shift+Enter for newlines
 and IME composition preserved.
 
-After a confirmed or duplicate human-message send, the composer restores typing
-focus only if the original textarea, connection authority and Task incarnation
-remain current and the input has unlocked. Focus deliberately moved to another
-connected control takes precedence. Refused or uncertain sends retain their
-existing draft and retry behavior.
+The room and thread boxes stay open while a message is sent. Text written
+meanwhile waits: Enter puts it in line, and each message goes once the one
+before was taken in, so none overtakes another. Pressing Send keeps the focus in
+the box, so a phone's keyboard stays open. If Station answers that it did not
+take a room message in (a 4xx other than 408), the text returns in front of what
+was written since, with the reason.
+
+Without an answer the composer settles the send itself
+([untilAnswered](../../src-ui/src/workspace-panes/until-answered.ts)): it sends
+the same proposal or operation again after 1, 3, 8, 20 and then every 30 seconds,
+and at once when the connection returns. The server recognises the repeat, so
+nothing is posted or started twice. After six seconds one line above the box says
+that Station isn't answering yet, with **Discard**. Later messages wait behind it.
+After ten minutes, or a refusal of a later try, nothing goes out by itself any
+more: the box holds that exact message until it is sent again or discarded, and
+later text returns after that. The clock is read before every try, so a device
+that wakes up hours later sends nothing old. Offline, no try is made. A reload
+still only offers the saved message.
+
+After an uncertain message settles, the composer restores typing focus only if
+the original textarea, connection authority and Task incarnation remain current
+and the input has unlocked. Focus deliberately moved to another connected
+control takes precedence.
 
 Only the message scroller follows new messages;
 readers above the newest message can jump back. Hidden presence facts do not

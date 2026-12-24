@@ -1,5 +1,6 @@
-import type { FormEvent } from 'react';
-import { errorText, type RunSummary } from './api';
+import { type FormEvent, useCallback, useEffect, useRef } from 'react';
+import { errorText, type RunSummary, refusalText } from './api';
+import { useHostTheme } from './theme';
 
 export function LaunchCard({
   pending,
@@ -18,10 +19,10 @@ export function LaunchCard({
 }) {
   return (
     <section
-      className="fieldwork-review__card"
+      className="fieldwork-review__card fieldwork-review__launch"
       aria-labelledby="fieldwork-launch-title"
     >
-      <h3 id="fieldwork-launch-title">Launch a run</h3>
+      <h3 id="fieldwork-launch-title">Start a review</h3>
       <form className="fieldwork-review__form" onSubmit={submit}>
         <label htmlFor="fieldwork-task-path">
           Task file
@@ -45,7 +46,7 @@ export function LaunchCard({
           />
         </label>
         <button type="submit" data-testid="fieldwork-launch" disabled={pending}>
-          {pending ? 'Launching…' : 'Launch Fieldwork'}
+          {pending ? 'Starting…' : 'Start review'}
         </button>
       </form>
     </section>
@@ -75,10 +76,11 @@ function RunList({
             onClick={() => selectRun(run.id)}
             aria-pressed={run.id === selectedRunId}
           >
-            <span>
-              {run.proposalCount} proposal{run.proposalCount === 1 ? '' : 's'}
-            </span>
-            <small>{new Date(run.createdAt).toLocaleString()}</small>
+            <span>{run.name ?? 'Review'}</span>
+            <small>
+              {run.proposalCount} item{run.proposalCount === 1 ? '' : 's'} ·{' '}
+              {new Date(run.createdAt).toLocaleString()}
+            </small>
           </button>
         </li>
       ))}
@@ -105,7 +107,7 @@ export function RunsCard({
       aria-labelledby="fieldwork-runs-title"
     >
       <div className="fieldwork-review__section-heading">
-        <h3 id="fieldwork-runs-title">Recent runs</h3>
+        <h3 id="fieldwork-runs-title">Recent reviews</h3>
         <button
           type="button"
           className="fieldwork-review__text-button"
@@ -114,11 +116,10 @@ export function RunsCard({
           Refresh
         </button>
       </div>
-      {loading ? <p>Loading runs…</p> : null}
+      {loading ? <p>Loading reviews…</p> : null}
       {!loading && runs?.length === 0 ? (
         <p className="fieldwork-review__muted">
-          No runs yet. Task and source paths are resolved inside this project
-          only.
+          No reviews yet. Task and source files must be inside this Project.
         </p>
       ) : null}
       <RunList
@@ -131,8 +132,25 @@ export function RunsCard({
 }
 
 function ReviewFrame({ reviewUrl }: { reviewUrl: string | null }) {
+  const loaded = useRef<HTMLIFrameElement | null>(null);
+  const theme = useHostTheme();
+  // The review opens in the current theme. This keeps an open one in step,
+  // without reloading it over a decision in progress.
+  const sendTheme = useCallback(() => {
+    if (reviewUrl)
+      loaded.current?.contentWindow?.postMessage(
+        { kind: 'FieldworkHostTheme', theme },
+        new URL(reviewUrl).origin,
+      );
+  }, [reviewUrl, theme]);
+  useEffect(sendTheme, [sendTheme]);
   return reviewUrl ? (
     <iframe
+      key={reviewUrl}
+      onLoad={(event) => {
+        loaded.current = event.currentTarget;
+        sendTheme();
+      }}
       className="fieldwork-review__frame"
       data-testid="fieldwork-review-frame"
       src={reviewUrl}
@@ -145,8 +163,7 @@ function ReviewFrame({ reviewUrl }: { reviewUrl: string | null }) {
       className="fieldwork-review__frame-placeholder"
       data-testid="fieldwork-review-placeholder"
     >
-      Open a run to load its capability-protected Fieldwork review application
-      here.
+      Open a review to see it here.
     </div>
   );
 }
@@ -165,7 +182,7 @@ export function ReviewCard({
 }: {
   checkOutput: () => void;
   checkingOutput: boolean;
-  outputError: boolean;
+  outputError: unknown;
   outputAvailable: boolean;
   close: () => void;
   closePending: boolean;
@@ -175,14 +192,27 @@ export function ReviewCard({
   selectedRun: RunSummary | null;
 }) {
   const status = !selectedRun
-    ? 'Select a run to open its review surface.'
+    ? 'Select a review to open it.'
     : checkingOutput
       ? 'Checking reviewed output…'
       : outputError
-        ? 'Could not read reviewed output.'
+        ? (refusalText(outputError) ?? 'Could not read reviewed output.')
         : outputAvailable
           ? 'Reviewed output is available.'
           : 'Reviewed output has not been checked.';
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reviewing = reviewUrl !== null;
+  const wasReviewing = useRef(reviewing);
+  // Opening and closing each remove the button just pressed, which would leave
+  // keyboard focus nowhere. On a phone the opened review also comes to the top.
+  useEffect(() => {
+    if (wasReviewing.current === reviewing) return;
+    wasReviewing.current = reviewing;
+    if (document.activeElement === document.body)
+      heading.current?.focus({ preventScroll: true });
+    if (reviewing && window.matchMedia?.('(max-width: 760px)').matches)
+      heading.current?.scrollIntoView({ block: 'start' });
+  }, [reviewing]);
   return (
     <section
       className="fieldwork-review__card fieldwork-review__review"
@@ -190,24 +220,30 @@ export function ReviewCard({
     >
       <div className="fieldwork-review__section-heading">
         <div>
-          <h3 id="fieldwork-review-title">Review surface</h3>
+          <h3 id="fieldwork-review-title" ref={heading} tabIndex={-1}>
+            {selectedRun?.name ?? 'Review'}
+          </h3>
           <p className="fieldwork-review__muted" role="status">
             {status}
           </p>
         </div>
         {selectedRun ? (
           <div className="fieldwork-review__actions">
-            <button type="button" onClick={open} disabled={openPending}>
-              {openPending ? 'Opening…' : 'Open review'}
-            </button>
-            <button
-              type="button"
-              className="fieldwork-review__secondary"
-              onClick={close}
-              disabled={closePending || !selectedRun.open}
-            >
-              Close review
-            </button>
+            {reviewing ? null : (
+              <button type="button" onClick={open} disabled={openPending}>
+                {openPending ? 'Opening…' : 'Open review'}
+              </button>
+            )}
+            {reviewing || selectedRun.open ? (
+              <button
+                type="button"
+                className="fieldwork-review__secondary"
+                onClick={close}
+                disabled={closePending}
+              >
+                Close review
+              </button>
+            ) : null}
             <button
               type="button"
               className="fieldwork-review__secondary"
@@ -233,23 +269,17 @@ export function Feedback({
   notice: string | null;
   runsError: unknown;
 }) {
-  return (
-    <>
-      {notice ? (
-        <p className="fieldwork-review__notice" role="status">
-          {notice}
-        </p>
-      ) : null}
-      {mutationError ? (
-        <p className="fieldwork-review__error" role="alert">
-          {errorText(mutationError)}
-        </p>
-      ) : null}
-      {runsError ? (
-        <p className="fieldwork-review__error" role="alert">
-          {errorText(runsError)}
-        </p>
-      ) : null}
-    </>
-  );
+  // One outcome at a time: a failure replaces the message before it.
+  const error = mutationError || runsError;
+  if (error)
+    return (
+      <p className="fieldwork-review__error" role="alert">
+        {errorText(error)}
+      </p>
+    );
+  return notice ? (
+    <p className="fieldwork-review__notice" role="status">
+      {notice}
+    </p>
+  ) : null;
 }

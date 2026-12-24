@@ -101,15 +101,15 @@ vi.mock('../platform/useBundledServerStatus', () => ({
 }));
 
 vi.mock('../components/notifications/NotificationHistory', () => ({
-  NotificationHistory: () => null,
+  default: () => null,
 }));
 
-vi.mock('../components/header/HelpMenu', () => ({
-  HelpMenu: () => null,
+vi.mock('../components/header/HelpMenuController', () => ({
+  default: () => null,
 }));
 
 vi.mock('../components/header/OverflowMenu', () => ({
-  OverflowMenu: () => null,
+  default: () => null,
 }));
 
 import { HeaderActions } from '../components/header/HeaderActions';
@@ -660,11 +660,12 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     ).toBeNull();
   });
 
-  test('re-probes on tap for a recoverable failure, and never for a blocked credential', () => {
+  test('re-probes on tap for a recoverable failure, and never for a blocked credential', async () => {
     connectionStatus = 'error';
     connectionReason = 'unreachable';
     renderHeader();
     fireEvent.click(screen.getByRole('button', { name: /Station menu$/ }));
+    await screen.findByRole('menu', { name: 'Choose Station' });
     expect(recheck).toHaveBeenCalledTimes(1);
 
     recheck.mockClear();
@@ -672,6 +673,7 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     connectionReason = 'authentication-failed';
     renderHeader();
     fireEvent.click(screen.getByRole('button', { name: /, Needs access, / }));
+    await screen.findByRole('menu', { name: 'Choose Station' });
     expect(recheck).not.toHaveBeenCalled();
   });
 });
@@ -719,13 +721,14 @@ describe('HeaderActions — a pending access request reads as waiting, not broke
     expect(button.textContent).not.toContain('Station changed');
   });
 
-  test('re-probes on tap: a pending request can genuinely resolve on a check', () => {
+  test('re-probes on tap: a pending request can genuinely resolve on a check', async () => {
     renderHeader();
     fireEvent.click(
       screen.getByRole('button', {
         name: /Awaiting approval, Station menu$/,
       }),
     );
+    await screen.findByRole('menu', { name: 'Choose Station' });
     expect(recheck).toHaveBeenCalledTimes(1);
   });
 
@@ -771,13 +774,14 @@ describe('HeaderActions — an identity mismatch is distinguished from a dead ho
     );
   });
 
-  test('never recheck-taps a mismatch — retrying the same address proves nothing new', () => {
+  test('never recheck-taps a mismatch — retrying the same address proves nothing new', async () => {
     renderHeader();
     fireEvent.click(
       screen.getByRole('button', {
         name: /Station changed, Station menu$/,
       }),
     );
+    await screen.findByRole('menu', { name: 'Choose Station' });
     expect(recheck).not.toHaveBeenCalled();
   });
 });

@@ -55,6 +55,24 @@ describe('SSH environments SDK domain', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps refusal status and code without accepting an empty success as inventory', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json(
+        { success: false, error: 'Access denied', code: 'forbidden' },
+        { status: 403 },
+      ),
+    );
+    await expect(fetchSshEnvironments()).rejects.toMatchObject({
+      name: 'StationHttpError',
+      status: 403,
+      code: 'forbidden',
+    });
+    mockJsonResponse({ success: true });
+    await expect(fetchSshEnvironments()).rejects.toThrow(
+      'SSH environment request failed',
+    );
+  });
+
   it('surfaces safe API errors instead of returning malformed envelopes', async () => {
     mockJsonResponse({ success: false, error: 'SSH is unavailable' }, false);
 

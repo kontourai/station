@@ -515,6 +515,11 @@ async function harness(
           store: events.taskReviewStore(),
           readTask: taskGraph.readTaskView,
           readLead: async () => undefined,
+          startedTurn: () => undefined,
+          leadCanReply: () => false,
+          readTurn: () => {
+            throw new Error('nothing was sent');
+          },
           conversationOf: (sessionId) => sessionId,
           inbox: undefined,
           logger,

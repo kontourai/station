@@ -12,6 +12,7 @@ import { StatusChipFrame } from '../../components/StatusChipFrame';
 import { SkeletonBlock } from '../../components/state';
 import { captureShareToken } from './share-token';
 import './SharedAnswerView.css';
+import { countPhrase } from '../../utils/phrases';
 
 /**
  * The shared-answer permalink page (archive#1423).
@@ -392,8 +393,10 @@ function SharedAnswerContent({
         )}
         {result.answer.omittedBlocks > 0 && (
           <p className="shared-answer__omitted">
-            {result.answer.omittedBlocks} further block(s) of this answer are
-            not shown here.
+            {countPhrase(result.answer.omittedBlocks, {
+              one: '{count} more part of this answer is not shown here.',
+              other: '{count} more parts of this answer are not shown here.',
+            })}
           </p>
         )}
       </article>

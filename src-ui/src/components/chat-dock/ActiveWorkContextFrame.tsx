@@ -1,10 +1,22 @@
 import type { GitStatusResult } from '@kontourai/station-sdk';
+import { useContext, useRef } from 'react';
+import { usePaneRelations } from '../../contexts/PaneRelationsContext';
+import { useRegionModelOptional } from '../../contexts/RegionModelContext';
+import { UnsavedGuardOwnerContext } from '../../contexts/UnsavedGuardOwnerContext';
 import type { ChatSession, FileAttachment } from '../../types';
+import type { MarkdownLinkContextValue } from '../chat/MarkdownLinkContext';
+import {
+  dockHoldsConversation,
+  linkOpener,
+  openConversationPath,
+} from '../chat/openConversationPath';
+import { sessionRunsInProjectDirectory } from '../chat/sessionDirectory';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { Empty } from '../state';
+import './ActiveWorkContextFrame.css';
 
 export type ActiveWorkPanel = 'files' | 'context';
 
@@ -13,10 +25,12 @@ interface ActiveWorkContextFrameProps {
   isMobile: boolean;
   session: ChatSession;
   gitStatus: GitStatusResult | null | undefined;
-  canOpenFiles: boolean;
+  /** The conversation whose files these are, as its transcript links open. */
+  link: MarkdownLinkContextValue;
+  /** `gitStatus` was read in the session's directory, not the checkout. */
+  readsSessionDirectory: boolean;
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
-  onOpenFile: (path: string) => void;
   onOpenProjectContext: () => void;
 }
 
@@ -32,8 +46,17 @@ interface ChangedFileEntry {
  * subset that cannot contain quoting, rename delimiters, traversal, or control
  * characters. Ambiguous paths stay visible with navigation disabled.
  */
+/** Git's two status letters in one word; the index and folder can differ. */
+function changedFileStatus(code: string): string {
+  if (/U|AA|DD/.test(code)) return 'Conflict';
+  if (code.includes('D')) return 'Deleted';
+  if (/[?A]/.test(code)) return 'New';
+  if (/[RC]/.test(code)) return 'Moved';
+  return 'Changed';
+}
+
 function changedFileEntry(change: string): ChangedFileEntry {
-  const status = change.slice(0, 2).trim() || 'M';
+  const status = changedFileStatus(change.slice(0, 2));
   const displayPath = (change.length > 3 ? change.slice(3) : change).trim();
   const pathSegments = displayPath.split('/');
   const isTrusted =
@@ -59,17 +82,56 @@ function collectAttachedContext(session: ChatSession): FileAttachment[] {
   );
 }
 
+/**
+ * Opens a changed file where the conversation's own file links open, reading
+ * the directory the list came from. Null when nothing here can show it.
+ */
+function useChangedFileOpener(
+  link: MarkdownLinkContextValue,
+  readsSessionDirectory: boolean,
+): ((path: string) => void) | null {
+  const model = useRegionModelOptional();
+  const relations = usePaneRelations();
+  const owner = useContext(UnsavedGuardOwnerContext);
+  const modelRef = useRef(model);
+  modelRef.current = model;
+  const outsideCheckout =
+    readsSessionDirectory &&
+    !sessionRunsInProjectDirectory(
+      link.sessionDirectory,
+      link.projectRoots?.[0],
+    );
+  const thread = outsideCheckout ? (link.threadId ?? undefined) : undefined;
+  if (outsideCheckout && !thread) return null;
+  if (
+    !dockHoldsConversation(model, link) &&
+    (outsideCheckout || !link.openPathInMain)
+  )
+    return null;
+  return (path) =>
+    openConversationPath({
+      link,
+      model,
+      latestModel: () => modelRef.current,
+      relations,
+      opener: linkOpener(link, owner),
+      path,
+      thread,
+    });
+}
+
 export function ActiveWorkContextFrame({
   panel,
   isMobile,
   session,
   gitStatus,
-  canOpenFiles,
+  link,
+  readsSessionDirectory,
   returnFocusTarget,
   onClose,
-  onOpenFile,
   onOpenProjectContext,
 }: ActiveWorkContextFrameProps) {
+  const openFile = useChangedFileOpener(link, readsSessionDirectory);
   const attachments = collectAttachedContext(session);
   const panelContent = (
     <aside
@@ -87,11 +149,13 @@ export function ActiveWorkContextFrame({
       {panel === 'files' ? (
         <FilesPanel
           gitStatus={gitStatus}
-          canOpenFiles={canOpenFiles}
-          onOpenFile={(path) => {
-            if (isMobile) onClose();
-            onOpenFile(path);
-          }}
+          onOpenFile={
+            openFile &&
+            ((path) => {
+              if (isMobile) onClose();
+              openFile(path);
+            })
+          }
         />
       ) : (
         <TaskContextPanel
@@ -130,12 +194,10 @@ export function ActiveWorkContextFrame({
 
 function FilesPanel({
   gitStatus,
-  canOpenFiles,
   onOpenFile,
 }: {
   gitStatus: GitStatusResult | null | undefined;
-  canOpenFiles: boolean;
-  onOpenFile: (path: string) => void;
+  onOpenFile: ((path: string) => void) | null;
 }) {
   // A folder with no Git repository is a fact about the project, not a failure
   // to read: one line, and nothing to retry.
@@ -168,7 +230,7 @@ function FilesPanel({
     <ul className="active-work-frame__files">
       {gitStatus.changes.map((change) => {
         const entry = changedFileEntry(change);
-        const canNavigate = canOpenFiles && entry.editorPath !== null;
+        const canNavigate = onOpenFile !== null && entry.editorPath !== null;
         return (
           <li key={change}>
             <button
@@ -177,18 +239,18 @@ function FilesPanel({
               disabled={!canNavigate}
               aria-label={
                 canNavigate
-                  ? `Open ${entry.displayPath} in editor`
+                  ? `Open ${entry.displayPath}`
                   : `Changed file ${entry.displayPath}`
               }
               onClick={() => {
-                if (entry.editorPath) onOpenFile(entry.editorPath);
+                if (entry.editorPath) onOpenFile?.(entry.editorPath);
               }}
               title={
-                !canOpenFiles
-                  ? 'A coding layout is unavailable for this project'
+                !onOpenFile
+                  ? 'This chat’s files cannot open here'
                   : entry.editorPath === null
-                    ? 'Editor navigation is unavailable for this path'
-                    : `Open ${entry.displayPath} in editor`
+                    ? 'This path cannot be opened from the list'
+                    : `Open ${entry.displayPath}`
               }
             >
               <span className="active-work-frame__file-status">

@@ -53,6 +53,26 @@ import { createWorktreeFilesystemBudget } from '../../../utils/worktree-fs-budge
 import { installAccountBoundDeviceGate } from '../../bootstrap/account-bound-device-gate.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
+
 vi.mock('node:fs/promises', async (importOriginal) => ({
   ...(await importOriginal<typeof fsPromises>()),
 }));
@@ -380,6 +400,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       [READ_ONLY]: 'orchestration:read',
       [DELEGATION]: 'orchestration:read orchestration:operate',
     };
+    stationGate.open = true;
     const identifyDevice = (credential: string) =>
       credential === DELEGATION
         ? {

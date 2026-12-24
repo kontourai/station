@@ -23,6 +23,7 @@ import {
   discoverProjectTaskRoom,
   fetchProjectTaskRoomDocument,
   fetchProjectTaskRoomHistory,
+  type ProjectTaskRoomDiscovery,
   type ProjectTaskRoomLiveCommand,
   ProjectTaskRoomProtocolError,
   parseAuthoritativeProjectTaskRoomDocumentEvent,
@@ -31,7 +32,6 @@ import {
   submitProjectTaskRoomBatch,
   subscribeProjectTaskRoomEvents,
 } from '../client/project-task-rooms';
-import { projectTaskRoomQueries } from '../queryFactories';
 import type { TaskRoomWorkRequestScope } from './taskRoomWork';
 
 export { TaskRoomWorkNotSentError } from '../client/task-room-work';
@@ -67,7 +67,23 @@ export {
   submitProjectTaskRoomBatch,
   subscribeProjectTaskRoomEvents,
 } from '../client/project-task-rooms';
-export { projectTaskRoomQueries } from '../queryFactories';
+
+// Declared here, not in `queryFactories`: Home loads that module, and only
+// Task room surfaces, which load on demand, read these keys.
+export const projectTaskRoomQueries = {
+  discovery: (taskId: string) => ({
+    queryKey: ['project-task-room', taskId, 'discovery'],
+    staleTime: 10_000,
+  }),
+  history: (taskId: string) => ({
+    queryKey: ['project-task-room', taskId, 'history'],
+    staleTime: 0,
+  }),
+  document: (taskId: string) => ({
+    queryKey: ['project-task-room', taskId, 'document'],
+    staleTime: 0,
+  }),
+};
 
 type ProjectTaskRoomDocumentSnapshot = Extract<
   import('../client/project-task-rooms').ProjectTaskRoomDocument,
@@ -148,6 +164,22 @@ export function adoptCommittedProjectTaskRoomDocument(
   return adoption;
 }
 
+/**
+ * Station answered that it can't read this just now (503), or handed it over as
+ * unavailable. Both pass by themselves, so read again until one succeeds. Any
+ * other failure, such as lost access, waits for the person.
+ */
+function rereadWhileUnavailable({
+  state: { data, error },
+}: {
+  state: { data?: { kind: string }; error: unknown };
+}): number | false {
+  const refused = error as { status?: number } | null | undefined;
+  return refused?.status === 503 || data?.kind === 'unavailable'
+    ? 10_000
+    : false;
+}
+
 export function useProjectTaskRoomDiscoveryQuery(
   taskId: string,
   config?: {
@@ -166,7 +198,7 @@ export function useProjectTaskRoomDiscoveryQuery(
       : projectTaskRoomQueries.discovery(taskId).queryKey,
     enabled:
       taskId.length > 0 && (!config || !!config.requestScope?.isCurrent()),
-    queryFn: async () => {
+    queryFn: async ({ client, queryKey }) => {
       if (config && !config.requestScope?.isCurrent())
         throw new ProjectTaskRoomProtocolError('Task room connection changed.');
       const value = await discoverProjectTaskRoom(
@@ -175,20 +207,41 @@ export function useProjectTaskRoomDiscoveryQuery(
         config?.requestScope
           ? { requestScope: config.requestScope }
           : undefined,
-      );
+      ).catch((error: unknown) => {
+        // A failed refetch keeps the last result. A refusal withdraws its
+        // grants, so a later transport failure cannot bring them back.
+        if (
+          error instanceof ProjectTaskRoomProtocolError &&
+          [401, 403, 404].includes(error.status ?? 0)
+        )
+          client.setQueryData<ProjectTaskRoomDiscovery>(
+            queryKey,
+            (last) => last && { kind: 'denied' },
+          );
+        throw error;
+      });
       if (config && !config.requestScope?.isCurrent())
         throw new ProjectTaskRoomProtocolError('Task room connection changed.');
       return value;
     },
     staleTime: 10_000,
+    refetchInterval: rereadWhileUnavailable,
   });
 }
-export function useProjectTaskRoomHistoryQuery(taskId: string) {
+/**
+ * Discovery opens a new Task's room, so a history read before it is a 404.
+ * Pass `enabled` from discovery's `historyRead` grant. `refetch` and
+ * `fetchNextPage` ignore it, as in React Query; hold them to the same grant.
+ */
+export function useProjectTaskRoomHistoryQuery(
+  taskId: string,
+  config?: { enabled?: boolean },
+) {
   return useInfiniteQuery({
     // Keep an admitted page visible and let the owner retry the failed page.
     retry: false,
     queryKey: projectTaskRoomQueries.history(taskId).queryKey,
-    enabled: taskId.length > 0,
+    enabled: taskId.length > 0 && config?.enabled !== false,
     initialPageParam: { cursor: undefined as string | undefined },
     queryFn: async ({ pageParam }) =>
       fetchProjectTaskRoomHistory(await _getApiBase(), taskId, pageParam),
@@ -212,6 +265,7 @@ export function useProjectTaskRoomDocumentQuery(taskId: string) {
         signal,
       }),
     staleTime: 0,
+    refetchInterval: rereadWhileUnavailable,
   });
 }
 export function useAppendProjectTaskRoomHumanMessageMutation(

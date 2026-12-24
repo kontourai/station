@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import {
   type Browser,
   chromium,
+  expect as expectVisible,
   type Page,
   type Route,
 } from '@playwright/test';
@@ -21,6 +22,11 @@ import {
   createDocumentTracker,
   observeGalleryRequests,
 } from '../../tests/helpers/gallery-document-tracker';
+import {
+  createScreenCleanup,
+  leaveForEmptyPage,
+  runCleanups,
+} from '../../tests/helpers/gallery-leave-page';
 import {
   captureScreens,
   failedScreenFields,
@@ -155,6 +161,7 @@ interface FixtureScreen {
     | 'route-push'
     | 'render-error'
     | 'cross-origin'
+    | 'open-dialog'
     | 'leaves-with-history-change';
   failChunk?: number[];
   abortAfterMs?: number;
@@ -229,6 +236,16 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
       setTimeout(() => history.pushState(null, '', '?routed'), 100);
     chunk.then(done, fail);
   }
+  // An open dialog, as the app shows one: it adds a history entry, and closes
+  // and goes back when what it is about is taken away.
+  if (mode === 'open-dialog') {
+    localStorage.setItem('screen-setting', 'dark');
+    history.pushState(null, '', '?dialog');
+    window.addEventListener('gallery-leave', () => {
+      localStorage.setItem('dialog-went-back', '1');
+      history.back();
+    });
+  }
   // The outgoing document changes its history, then issues a script request,
   // while the next screen's navigation is pending.
   if (mode === 'leaves-with-history-change')
@@ -245,11 +262,17 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
   async function capture(
     screens: FixtureScreen[],
     audit: (page: Page, screen: string) => Promise<unknown> = async () => null,
+    options: {
+      /** Keeps the screen's page through its cleanup, to observe that page. */
+      stayOnPage?: boolean;
+      cleanedUp?: (page: Page, screen: string) => Promise<void>;
+    } = {},
   ) {
     const context = await browser.newContext({
       viewport: { width: 800, height: 600 },
     });
     const page = await context.newPage();
+    const cleanUp = await createScreenCleanup(page, origin);
     const documents = createDocumentTracker();
     const failedRequests = createFailedRequestLog(origin, documents);
     const stopObserving = observeGalleryRequests(page, {
@@ -288,12 +311,18 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
             readControls: async () => [],
             audit: () => audit(page, screen.name),
             fallbackScreenshot: async () => {},
+            leavePage: async () => {
+              if (!options.stayOnPage) await leaveForEmptyPage(page, origin);
+            },
             cleanup: async () => {
               await page.unroute(chunk);
               // Source text: this lane has no DOM lib.
               await page.evaluate(
                 "window.dispatchEvent(new Event('gallery-leave'))",
               );
+              await cleanUp(screen.name, async () => {
+                await options.cleanedUp?.(page, screen.name);
+              });
             },
             now: () => performance.now(),
             wait: (ms) => page.waitForTimeout(ms),
@@ -436,13 +465,133 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
     ]);
   });
 
-  it("does not count the outgoing page's history change as the next document", async () => {
-    const { results } = await capture([
-      { name: 'outgoing', mode: 'leaves-with-history-change' },
-      // A render error: no failed chunk of its own, held so the outgoing
-      // page acts while this navigation is pending.
-      { name: 'next', mode: 'render-error', navigationDelayMs: 400 },
+  it('leaves a screen with an open dialog before its cleanup, which can still read its storage', async () => {
+    const seen: unknown[] = [];
+    const { results } = await capture(
+      [
+        { name: 'dialog', mode: 'open-dialog' },
+        { name: 'next', mode: 'lazy' },
+      ],
+      undefined,
+      {
+        cleanedUp: async (page) => {
+          seen.push(
+            await page.evaluate(
+              "[location.pathname, localStorage.getItem('screen-setting'), localStorage.getItem('dialog-went-back')]",
+            ),
+          );
+        },
+      },
+    );
+    // The dialog's page never saw the cleanup, so it never went back.
+    expect(seen).toEqual([
+      ['/gallery-between-screens', 'dark', null],
+      ['/gallery-between-screens', 'dark', null],
     ]);
+    expect(results.get('dialog')?.final.ok).toBe(true);
+    expect(results.get('next')?.final.ok).toBe(true);
+  });
+
+  it('refuses a cleanup step that needs the app at once, names the screen, and goes on to the next', async () => {
+    const steps: [string, (page: Page) => Promise<unknown>, string][] = [
+      [
+        'click',
+        (page) => page.getByRole('button', { name: 'Expand' }).click(),
+        'locator.click()',
+      ],
+      [
+        'wait',
+        (page) => expectVisible(page.locator('nav')).toBeVisible(),
+        'locator.expect()',
+      ],
+      ['key', (page) => page.keyboard.press('Escape'), 'keyboard.press()'],
+      ['page', (page) => page.waitForSelector('nav'), 'page.waitForSelector()'],
+      // Catching the refusal does not hide it.
+      [
+        'caught',
+        (page) => page.goto('about:blank').catch(() => undefined),
+        'page.goto()',
+      ],
+    ];
+    const started = performance.now();
+    const { results } = await capture(
+      [
+        ...steps.map(([name]) => ({ name, mode: 'lazy' as const })),
+        { name: 'next', mode: 'lazy' as const },
+      ],
+      undefined,
+      {
+        cleanedUp: async (page, screen) => {
+          // Stored values, routes and requests still work.
+          await page.evaluate("localStorage.setItem('restored', '1')");
+          await page.unroute('**/nothing');
+          await steps.find(([name]) => name === screen)?.[1](page);
+        },
+      },
+    );
+    for (const [name, , used] of steps)
+      expect(results.get(name)?.errorLines, name).toEqual([
+        `cleanup failed: The cleanup of Gallery screen "${name}" used ${used} after its page was left. The app is gone by then: put back stored values, routes or server data instead.`,
+      ]);
+    // The refusal ends with the cleanup: the next screen opens and is waited for.
+    expect(results.get('next')?.final.ok).toBe(true);
+    // Not one step waited out its timeout.
+    expect(performance.now() - started).toBeLessThan(15_000);
+  });
+
+  it('runs every cleanup step and puts stored values back when one fails', async () => {
+    const seen: unknown[] = [];
+    const ran: string[] = [];
+    const { results } = await capture(
+      [
+        { name: 'broken first', mode: 'lazy' },
+        { name: 'before', mode: 'lazy' },
+        { name: 'broken', mode: 'lazy' },
+        { name: 'after', mode: 'lazy' },
+      ],
+      async (page, screen) => {
+        seen.push([screen, await page.evaluate("localStorage.getItem('map')")]);
+        if (screen.startsWith('broken'))
+          await page.evaluate("localStorage.setItem('map', 'collapsed')");
+      },
+      {
+        cleanedUp: async (page, screen) => {
+          if (screen === 'before')
+            await page.evaluate("localStorage.setItem('map', 'open')");
+          if (!screen.startsWith('broken')) return;
+          await runCleanups([
+            () => page.getByRole('button', { name: 'Expand' }).click(),
+            async () => {
+              ran.push(screen);
+            },
+          ]);
+        },
+      },
+    );
+    expect(results.get('broken')?.errorLines[0]).toContain(
+      'The cleanup of Gallery screen "broken" used locator.click()',
+    );
+    expect(ran).toEqual(['broken first', 'broken']);
+    expect(seen).toEqual([
+      ['broken first', null],
+      ['before', null],
+      ['broken', 'open'],
+      ['after', 'open'],
+    ]);
+    expect(results.get('after')?.final.ok).toBe(true);
+  });
+
+  it("does not count the outgoing page's history change as the next document", async () => {
+    const { results } = await capture(
+      [
+        { name: 'outgoing', mode: 'leaves-with-history-change' },
+        // A render error: no failed chunk of its own, held so the outgoing
+        // page acts while this navigation is pending.
+        { name: 'next', mode: 'render-error', navigationDelayMs: 400 },
+      ],
+      undefined,
+      { stayOnPage: true },
+    );
     const next = results.get('next');
     expect(next?.final.ok).toBe(false);
     if (next?.final.ok !== false) return;

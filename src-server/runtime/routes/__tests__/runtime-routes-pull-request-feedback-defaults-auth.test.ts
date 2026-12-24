@@ -16,7 +16,10 @@
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
-import { pairingScopePresetString } from '@kontourai/station-contracts/environment-security';
+import {
+  pairingScopePresetString,
+  STATION_CONNECTION_REFUSED_CODE,
+} from '@kontourai/station-contracts/environment-security';
 import { resolveStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -39,6 +42,27 @@ import {
 } from '../../../utils/internal-api-token.js';
 import { createLogger } from '../../../utils/logger.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
+
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
 
 // The runtime support composition is out of scope here; the credential
 // pipeline under test is NOT mocked.
@@ -274,7 +298,7 @@ describe('Project feedback defaults over the REAL auth path', () => {
         },
       ),
       environmentSecurityService: environmentSecurityServiceFor(pairing),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
     });
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
     const result = configureRuntimeRoutesProduction(
@@ -367,6 +391,28 @@ describe('Project feedback defaults over the REAL auth path', () => {
   test('only the operator in person sets them; an agent, a peer Station and a guest cannot', async () => {
     const h = await setup();
     const slug = h.project.slug;
+    const administrator = pairDelegationDevice(
+      h.pairing,
+      'delegation',
+      `${pairingScopePresetString('delegation')} access:manage`,
+    );
+    // An ordinary connection lacks the pairing scope, which is checked first;
+    // one that holds access:manage is stopped at the gate.
+    for (const [station, refusal] of [
+      [h.delegation, { error: { code: 'insufficient_scope' } }],
+      [administrator, { code: STATION_CONNECTION_REFUSED_CODE }],
+    ] as const) {
+      const stopped = await put(
+        h.app,
+        slug,
+        bearer(station.credential),
+        REMOTE_TAILNET_ENV,
+      );
+      expect(stopped.status).toBe(403);
+      expect(await stopped.json()).toMatchObject(refusal);
+    }
+    expect((await readDefaults(h)).settings.fixFailingChecks).toBe(false);
+    stationGate.open = true;
     const refused: Array<[string, Response]> = [
       [
         'internal token',
@@ -389,20 +435,14 @@ describe('Project feedback defaults over the REAL auth path', () => {
           REMOTE_TAILNET_ENV,
         ),
       ],
-      // Past pairing scope (it holds access:manage): the route's own rule
-      // refuses another Station acting for an agent.
+      // Behind the gate and past pairing scope (it holds access:manage): the
+      // route's own rule refuses another Station acting for an agent.
       [
         'delegation with access:manage',
         await put(
           h.app,
           slug,
-          bearer(
-            pairDelegationDevice(
-              h.pairing,
-              'delegation',
-              `${pairingScopePresetString('delegation')} access:manage`,
-            ).credential,
-          ),
+          bearer(administrator.credential),
           REMOTE_TAILNET_ENV,
         ),
       ],
@@ -455,11 +495,19 @@ describe('Project feedback defaults over the REAL auth path', () => {
 
   test("a delegation peer that may read them is told it can't change them", async () => {
     const h = await setup();
-    const read = await h.app.request(
-      defaultsPath(h.project.slug),
-      { headers: bearer(h.delegation.credential) },
-      REMOTE_TAILNET_ENV,
-    );
+    const readAsStation = () =>
+      h.app.request(
+        defaultsPath(h.project.slug),
+        { headers: bearer(h.delegation.credential) },
+        REMOTE_TAILNET_ENV,
+      );
+    const stoppedAtGate = await readAsStation();
+    expect(stoppedAtGate.status).toBe(403);
+    expect(await stoppedAtGate.json()).toMatchObject({
+      code: STATION_CONNECTION_REFUSED_CODE,
+    });
+    stationGate.open = true;
+    const read = await readAsStation();
     // Either refused outright or read-only: never offered the switches.
     if (read.status === 200)
       expect(((await read.json()) as any).data.canChange).toBe(false);

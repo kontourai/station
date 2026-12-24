@@ -12,10 +12,6 @@ import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview'
 import { getLegacyPathRedirect } from '../../app-shell/routing';
 import { navigationStore } from '../../contexts/navigation-store';
 import {
-  describeRelatedOpenRefusal,
-  openRelatedFilePreview,
-} from '../../contexts/openRelatedFilePreview';
-import {
   type PaneRelationsValue,
   usePaneRelations,
 } from '../../contexts/PaneRelationsContext';
@@ -26,15 +22,11 @@ import {
 } from '../../contexts/surface-deep-link';
 import { toastStore } from '../../contexts/ToastContext';
 import { UnsavedGuardOwnerContext } from '../../contexts/UnsavedGuardOwnerContext';
-import {
-  openFilePreviewInRegion,
-  openPullRequestInRegion,
-} from '../../contexts/useOpenInRegion';
+import { openPullRequestInRegion } from '../../contexts/useOpenInRegion';
 import {
   hostOwnsExternalLinks,
   openNativeExternalLink,
 } from '../../platform/openExternalLink';
-import { conversationOpener } from '../../regions/pane-opener';
 import type { PaneOpener } from '../../regions/pane-relations';
 import {
   chipFor,
@@ -51,6 +43,11 @@ import {
   classifyMarkdownLink,
   type MarkdownLinkTarget,
 } from './markdownLinkTarget';
+import {
+  dockHoldsConversation,
+  linkOpener,
+  openConversationPath,
+} from './openConversationPath';
 import { PATH_MENTION_ATTRIBUTE } from './remarkPathMentions';
 import { sessionRunsInProjectDirectory } from './sessionDirectory';
 import { useWorkspaceFileExists } from './useWorkspaceFileExists';
@@ -114,33 +111,6 @@ function fileScope(link: MarkdownLinkContextValue | null): {
   return { roots: [], resolvable: false };
 }
 
-/**
- * The conversation as a pane opener: the occurrence that hosts it (the
- * region pane's surface, else the Coding centre's Chat) at the conversation
- * and session it shows. Null without a conversation to name.
- */
-function linkOpener(
-  link: MarkdownLinkContextValue | null,
-  owner: string | null,
-): PaneOpener | null {
-  if (!link) return null;
-  return conversationOpener(owner, link.openerLabel ?? 'Chat', {
-    conversationId: link.conversationId,
-    threadId: link.threadId,
-    projectSlug: link.projectSlug,
-  });
-}
-
-/** A refusal from the region model itself, which the layout route can answer. */
-function isRegionRefusal(reason: string): boolean {
-  return (
-    reason === 'no-surface' ||
-    reason === 'unsupported-placement' ||
-    reason === 'region-unavailable' ||
-    reason === 'refused'
-  );
-}
-
 function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
     !event.defaultPrevented &&
@@ -199,22 +169,11 @@ function activate(
     void openNativeExternalLink(target.url);
     return;
   }
-  // A dock pane binds the DOCK's project, so a conversation about another
-  // project cannot have its links placed there — the region would refuse
-  // the occurrence, and rebinding it to the dock's project would name a
-  // file or a repository in a checkout the conversation never mentioned.
-  // A bottom-only fold (a phone) is NOT a reason: the model opens the pane
-  // over Chat there (the phone layer), and Back returns to the conversation.
-  const dockCanHold =
-    model !== null &&
-    link.projectId !== null &&
-    link.projectSlug !== null &&
-    link.projectSlug === link.dockProjectSlug;
   if (target.kind === 'pull-request') {
     // A refused open falls through to the browser below rather than being a
     // click that does nothing.
     if (
-      dockCanHold &&
+      dockHoldsConversation(model, link) &&
       openPullRequestInRegion(model, target.key, link.projectId).ok
     ) {
       event.preventDefault();
@@ -255,72 +214,25 @@ function activate(
     link.openPathInMain(target.path, target.lineRange);
     return;
   }
-  if (dockCanHold) {
-    event.preventDefault();
-    const thread = scope.thread;
-    const request = {
-      projectId: link.projectId,
-      projectSlug: link.projectSlug,
-      path: target.path,
-      ...(target.lineRange ? { lineRange: target.lineRange } : {}),
-      ...(thread ? { thread } : {}),
-    };
-    // The model refused (a device fold, a region rule). The preview still
-    // has the route it had before #2049, if this session has a layout — but
-    // that route reads the CHECKOUT, so a worktree's file never takes it.
-    const fallBack = () => {
-      if (!thread) link.openPathInMain?.(target.path, target.lineRange);
-    };
-    if (opener) {
-      // Related to the conversation: one reusable preview per session, which
-      // hides while another session is on screen, fenced to this Station
-      // (docs/design/pane-relationships.md). With no verified Station it is
-      // refused and says so; it never falls back to an unfenced preview.
-      void openRelatedFilePreview(
-        () => latestModel() ?? model,
-        relations,
-        opener,
-        request,
-      ).then((outcome) => {
-        if (outcome.ok || outcome.reason === 'guard-cancelled') return;
-        if (isRegionRefusal(outcome.reason)) {
-          fallBack();
-          return;
-        }
-        toastStore.show(
-          describeRelatedOpenRefusal(outcome.reason),
-          undefined,
-          5000,
-          undefined,
-          undefined,
-          'warning',
-        );
-      });
-      return;
-    }
-    if (openFilePreviewInRegion(model, request).ok) return;
-    fallBack();
-    return;
-  }
-  // No dock that may hold it: a dock bound to a different project than the
-  // conversation, or no region model at all. The layout route below is
-  // still taken when this session has one — that is the pre-#2049
-  // behaviour, preserved. What changes is the case where it does not:
-  // the click is now refused on BOTH hosts rather than followed, because
-  // following it is not "the anchor's default behaviour" in any useful
-  // sense — a
-  // repo-relative href names a file in a checkout, and resolved against
-  // Station's own origin it is a route Station does not have. On Tauri that
-  // replaces the running application and loses every open conversation
-  // (`openExternalLink.ts`, the failure the external branch above exists to
-  // prevent); on the web it is a same-origin navigation to a Station
-  // route-miss, dropping the conversation's query pointer, recoverable only
-  // by Back. A click that does nothing is worse than a click that works and
-  // better than either of those, and it is the same on both hosts, which is
-  // one behaviour to reason about instead of two wrong ones.
+  // Beside the conversation where the dock may hold it, else the layout route
+  // when this session has one. With neither, the click is refused on BOTH
+  // hosts rather than followed. A repo-relative href names a file in a
+  // checkout; resolved against Station's own origin it is a route Station does
+  // not have. On Tauri that replaces the running application and loses every
+  // open conversation (`openExternalLink.ts`, the failure the external branch
+  // above exists to prevent); on the web it drops the conversation's query
+  // pointer, recoverable only by Back.
   event.preventDefault();
-  // The layout route reads the checkout: a worktree file does not take it.
-  if (!scope.thread) link.openPathInMain?.(target.path, target.lineRange);
+  openConversationPath({
+    link,
+    model,
+    latestModel,
+    relations,
+    opener,
+    path: target.path,
+    lineRange: target.lineRange,
+    thread: scope.thread,
+  });
 }
 
 type AnchorProps = AnchorHTMLAttributes<HTMLAnchorElement> & {

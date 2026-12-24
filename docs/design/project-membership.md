@@ -299,6 +299,11 @@ An action is allowed only when all applicable conditions hold:
 5. An extension action has the current installation/contribution grant.
 6. Execution uses a receiver-approved contribution, workspace and budget.
 
+A member is never the operator for Station plugins: installing, updating,
+removing, configuring, granting and turning off a plugin are the operator's, and
+a member asks instead ("Ask to add", a plugin proposal by git URL). Project
+plugins, managed by `manage-extensions`, are later work.
+
 An agent records its own identity and the person/standing grant authorizing
 its action. It never acquires the owner's broader permissions by executing on
 the owner's computer. A member may start work without receiving terminal
@@ -314,12 +319,13 @@ commit or external effect; record the actual membership/grant revision used.
 The service's `withProjectAction` leases the exact Project incarnation,
 checks the expected actor and requested action, and supplies a synchronous
 currentness check to the domain mutation. `currentActionAdmission` repeats
-that admission for delayed responses and stream delivery. These helpers do
-not grant device, source, or compute access. Their caller must compose those
+that admission for delayed responses and stream delivery. It answers yes or
+no, and throws when access could not be checked, which allows nothing and is
+not a refusal either. These helpers do not grant device, source, or compute access. Their caller must compose those
 independent checks; the Room access adapter does so through its runtime ports.
 The focused access test exercises contributor writes, viewer reads with writes
-refused, stale-actor refusal, and revoked transport. It does not establish a
-production two-person browser journey.
+refused, stale-actor refusal, revoked transport, and storage that cannot
+answer. It does not establish a production two-person browser journey.
 
 ## Project agent authoring and tool acquisition
 
@@ -331,6 +337,14 @@ Operator installation approval does not widen a selected Project policy.
 Personal OAuth remains owned by the requesting principal and Project. **Give to
 agents** checks current Project authority and tool-source policy. The attachment
 references the installed instance and starts with Ask for that source.
+
+A Project Agent can also have a named
+[maintainer](../guides/agent-configuration.md#name-a-maintainer) (#6397). The
+[stewardship service](../../src-server/services/agents/agent-stewardship-service.ts)
+requires current Project `execute` to hold or accept that role, and the role
+adds no membership action. It can only stop work: a suspension, or a
+maintainer who loses `execute`, refuses the Agent's turns until someone with
+current authority resumes or accepts it. A restored membership does not.
 
 **My access** projects Station authority and current Project roles without
 promoting an account merely because its browser also presents an operator
@@ -414,12 +428,13 @@ handlers:
   row by the
   [notification routes](../../src-server/routes/operations/notifications.ts),
   after the row passes their read rule: a member gets the same 403 for
-  actioning or dismissing a live approval (still open, or its state cannot
-  be read). The [approval inbox](../../src-server/services/approvals/approval-inbox.ts)
+  answering, dismissing or rescheduling a live approval (still open, or its
+  state cannot be read). Rescheduling a stored notification would postpone
+  delivery for the operator too. The [approval inbox](../../src-server/services/approvals/approval-inbox.ts)
   `isLiveApproval` predicate decides this. A member's bulk
   `DELETE /notifications` clears its readable rows and keeps live approvals,
-  because a dismissal declines the approval. Ordinary and settled rows
-  behave as before. The Inbox's revision-bound completion routes accept only
+  because a dismissal declines the approval. A member can still reschedule
+  an ordinary live update. The Inbox's revision-bound completion routes accept only
   eligible updates and never dispatch an approval decision.
   The exact request inspection and local input reply context routes use the
   same member refusal while member turns are unavailable.

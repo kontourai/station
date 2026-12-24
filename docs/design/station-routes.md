@@ -191,7 +191,10 @@ run, `in-use`, `failed` (with its reason), `blocked` (the page cannot use it,
 with its reason) or `not-checked` (a route ranked after the one that answered;
 probing it would cost a request per poll for nothing). The Station-level
 status line shows whether the Station is connected and what to do when a
-check fails. An authenticated 401 can prompt pairing again. When the Station
+check fails. An authenticated 401 can prompt pairing again. A browser Device
+session rejected between probes pauses polling and keeps the last check time
+and per-route results. Returning to the tab leaves that pause in place.
+When the Station
 temporarily limits sign-in checks, the client keeps checking on its normal
 retry schedule. A scope refusal asks the person to check their access with
 the operator. If local relay authority cannot be verified, Connections

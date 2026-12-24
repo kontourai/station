@@ -1,0 +1,7 @@
+{
+  "revision": "077826e932d30fcda9af124e936a0b951f570067",
+
+  "notes": [
+    {"path":"docs/reference/play-data-safety.md","note":"Checked the lock diff. Only the first-party ui, survey and fieldwork packages moved. No SDK, service or data collection was added, so the disclosures are unchanged.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

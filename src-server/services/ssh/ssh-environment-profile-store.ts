@@ -397,12 +397,33 @@ export class SshEnvironmentProfileStore {
   async recordVerified(
     id: string,
     identity: VerifiedSshEnvironmentIdentity,
+    signal?: AbortSignal,
   ): Promise<SshEnvironmentProfile> {
     return this.#mutate((document) => {
+      // Stop or a second verifier can win while we wait for the file lock.
+      signal?.throwIfAborted();
       let updated: SshEnvironmentProfile | null = null;
       const now = new Date().toISOString();
       const profiles = document.profiles.map((profile) => {
         if (profile.id !== id) return profile;
+        if (
+          profile.environmentId &&
+          profile.environmentId !== identity.environmentId
+        ) {
+          throw new Error('identity-mismatch');
+        }
+        if (
+          profile.hostIdentity &&
+          profile.hostIdentity !== identity.hostIdentity
+        ) {
+          throw new Error('host-mismatch');
+        }
+        if (
+          profile.verifiedProjectPath &&
+          profile.verifiedProjectPath !== identity.verifiedProjectPath
+        ) {
+          throw new Error('project-mismatch');
+        }
         updated = validateProfile({
           ...profile,
           ...identity,

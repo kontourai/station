@@ -66,6 +66,7 @@ import {
   type MCPAppsUiMetadata,
 } from '../../runtime/mcp/mcp-apps-metadata.js';
 import { sameMCPConnectionDefinition } from '../../runtime/mcp/mcp-definition-currentness.js';
+import { toolServerConnectionsFor } from '../../runtime/mcp/tool-server-connections.js';
 import {
   OAUTH_CLIENT_CHANGED_REASON,
   OAUTH_CLIENT_ID_REQUIRED_REASON,
@@ -1518,6 +1519,8 @@ export class MCPService {
           });
         toolServerProbes.add(1, { outcome: 'success' });
         if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
+        // Reconnect means a new connection, not the one that still answers.
+        toolServerConnectionsFor(this.mcpCustody).renew(id);
         return updated;
       } catch (error) {
         captureToolServerOperationFailure(error, 'probe', id, this.logger);

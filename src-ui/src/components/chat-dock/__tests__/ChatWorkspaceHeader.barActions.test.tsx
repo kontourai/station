@@ -17,6 +17,7 @@ vi.mock('../../../hooks/useKeyboardShortcut', () => ({
 }));
 
 import { ChatWorkspaceHeader } from '../ChatWorkspaceHeader';
+import { MobileDockHeaderLeadingContext } from '../MobileDockHeaderLeading';
 
 interface Scene {
   phone?: boolean;
@@ -40,6 +41,8 @@ interface Scene {
   working?: number;
   workingHere?: boolean;
   unread?: number;
+  /** A phone host puts a control of its own at the bar's start. */
+  hostLeading?: boolean;
 }
 
 const onNewChat = vi.fn();
@@ -60,49 +63,57 @@ function renderBar(scene: Scene) {
     onHeaderDragClickCapture: vi.fn(),
   } as unknown as DockShellChrome;
   render(
-    <ChatWorkspaceHeader
-      chrome={chrome}
-      title="A chat"
-      isMobile={scene.phone ?? false}
-      fullscreen={scene.fullscreen ?? false}
-      paletteAnchor={createRef()}
-      inbox={{
-        column: scene.inboxColumn ?? false,
-        open: scene.inboxOpen ?? false,
-        needsYou: 0,
-        working: scene.working ?? 0,
-        workingHere: scene.workingHere,
-        unread: scene.unread ?? 0,
-        trigger: createRef(),
-        onToggle: vi.fn(),
-      }}
-      details={
-        rows === 'chat'
-          ? { open: false, trigger: createRef(), onOpen: vi.fn() }
-          : undefined
+    <MobileDockHeaderLeadingContext.Provider
+      value={
+        scene.hostLeading ? (
+          <button type="button" aria-label="Switch tool, current: Chat" />
+        ) : null
       }
-      changes={
-        scene.changes ? { count: 2, open: false, onOpen: vi.fn() } : undefined
-      }
-      codingLayout={{ label: 'Open in Coding', onSelect: vi.fn() }}
-      showing={scene.showing}
-      inboxBeside={scene.inboxBeside}
-      onNewChat={onNewChat}
-      actions={
-        rows === 'chat'
-          ? [{ key: 'rename', label: 'Rename', onSelect: vi.fn() }]
-          : rows === 'pane'
-            ? [
-                {
-                  key: 'switch-pane-terminal',
-                  group: 'dock' as const,
-                  label: 'Switch to Terminal',
-                  onSelect: onSwitchPane,
-                },
-              ]
-            : []
-      }
-    />,
+    >
+      <ChatWorkspaceHeader
+        chrome={chrome}
+        title="A chat"
+        isMobile={scene.phone ?? false}
+        fullscreen={scene.fullscreen ?? false}
+        paletteAnchor={createRef()}
+        inbox={{
+          column: scene.inboxColumn ?? false,
+          open: scene.inboxOpen ?? false,
+          needsYou: 0,
+          working: scene.working ?? 0,
+          workingHere: scene.workingHere,
+          unread: scene.unread ?? 0,
+          trigger: createRef(),
+          onToggle: vi.fn(),
+        }}
+        details={
+          rows === 'chat'
+            ? { open: false, trigger: createRef(), onOpen: vi.fn() }
+            : undefined
+        }
+        changes={
+          scene.changes ? { count: 2, open: false, onOpen: vi.fn() } : undefined
+        }
+        codingLayout={{ label: 'Open in Coding', onSelect: vi.fn() }}
+        showing={scene.showing}
+        inboxBeside={scene.inboxBeside}
+        onNewChat={onNewChat}
+        actions={
+          rows === 'chat'
+            ? [{ key: 'rename', label: 'Rename', onSelect: vi.fn() }]
+            : rows === 'pane'
+              ? [
+                  {
+                    key: 'switch-pane-terminal',
+                    group: 'dock' as const,
+                    label: 'Switch to Terminal',
+                    onSelect: onSwitchPane,
+                  },
+                ]
+              : []
+        }
+      />
+    </MobileDockHeaderLeadingContext.Provider>,
   );
 }
 
@@ -239,6 +250,39 @@ describe('the Chat workspace bar’s actions in each state of the dock', () => {
   ])('a computer, %s', (_name, scene, expected) => {
     renderBar(scene);
     expect(bar()).toEqual(expected);
+  });
+
+  // A layout's centre and the Chats page are not a dock: there is nothing to
+  // size, so a phone there offers no size control (in the Coding centre it
+  // changed only the address).
+  test('a phone’s full-screen placement has no size control', () => {
+    renderBar({ phone: true, fullscreen: true });
+    expect(bar()).toEqual(['More', 'New chat']);
+    expect(
+      screen.queryByRole('button', {
+        name: /Full screen chat|Restore chat size/,
+      }),
+    ).toBeNull();
+  });
+
+  // A phone host's own leading control (the Coding view's tool picker) leads
+  // this bar as it leads the dock's own, so no chat screen is without it.
+  test('a phone host’s leading control leads the bar, before Back', () => {
+    renderBar({ phone: true, fullscreen: true, hostLeading: true });
+    const controls = Array.from(
+      document.querySelectorAll('.chat-workspace-header button'),
+    ).map((button) => button.getAttribute('aria-label'));
+    expect(controls.slice(0, 2)).toEqual([
+      'Switch tool, current: Chat',
+      'Back to chats',
+    ]);
+  });
+
+  test('a computer’s bar does not draw a phone host’s control', () => {
+    renderBar({ fullscreen: true, hostLeading: true });
+    expect(
+      screen.queryByRole('button', { name: 'Switch tool, current: Chat' }),
+    ).toBeNull();
   });
 
   test('New chat and the size control do what they say', () => {

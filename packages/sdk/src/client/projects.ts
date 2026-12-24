@@ -36,12 +36,6 @@ import type {
 } from '@kontourai/station-contracts/project-lifecycle';
 import { PROJECT_MEMBER_ACTIONS } from '@kontourai/station-contracts/project-membership';
 import type {
-  WorkspaceFileChanges,
-  WorkspaceFileChangesRequest,
-  WorkspaceFilePreview,
-  WorkspaceFilePreviewRequest,
-} from '@kontourai/station-contracts/workspace-file-preview';
-import type {
   WorkspacePaneDescriptor,
   WorkspacePaneInstance,
 } from '@kontourai/station-contracts/workspace-pane';
@@ -56,7 +50,6 @@ import {
   getJson,
   mutateJson,
   readJsonBody,
-  StationHttpError,
 } from './http';
 import {
   type ProjectEnvelope,
@@ -95,13 +88,6 @@ export interface ProjectWorkspacePaneAvailabilityProjection {
   /** Server-authoritative bounded facts for host-side availability composition. */
   input: WorkspacePaneAvailabilityInput;
   availability: WorkspacePaneAvailability;
-}
-
-/** Exact terminal identity confirmed terminated by a project-bound request. */
-export interface ProjectTerminalCloseResult {
-  sessionId: string;
-  projectSlug: string;
-  terminalId: string;
 }
 
 const MEMBER_PROJECT_VIEW_KEYS = new Set([
@@ -326,183 +312,6 @@ export async function listProjectWorkspacePanes(
     opts,
   );
   return unwrapOrThrow<ProjectWorkspacePaneCatalog>(response);
-}
-
-/** `DELETE /api/projects/:slug/terminals/:terminalId` — terminate one Project terminal. */
-export async function closeProjectTerminal(
-  apiBase: string,
-  projectSlug: string,
-  terminalId: string,
-  opts?: ClientRequestOptions,
-): Promise<ProjectTerminalCloseResult> {
-  const response = await mutateJson(
-    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/terminals/${encodeURIComponent(terminalId)}`,
-    'DELETE',
-    opts,
-  );
-  return unwrapOrThrow<ProjectTerminalCloseResult>(
-    response,
-    'Failed to close terminal',
-  );
-}
-
-/**
- * `POST /api/projects/:slug/terminal-sessions` with `adopt` — the Project
- * binding's running shell, or a new one when it has none. The server
- * serializes opens, so two views opening an empty binding at once get the
- * same shell. Null when this Station predates `adopt` (404 or the strict
- * schema's 400); the caller then opens through the terminal socket.
- */
-export async function openOrAdoptProjectShell(
-  apiBase: string,
-  projectSlug: string,
-  size: { cols: number; rows: number },
-  opts?: ClientRequestOptions,
-): Promise<{ terminalId: string; ordinal?: number; adopted: boolean } | null> {
-  const response = await mutateJson(
-    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/terminal-sessions`,
-    'POST',
-    opts,
-    { ...size, bindingKey: 'project', adopt: true },
-  );
-  if (response.status === 404 || response.status === 400) return null;
-  const record = await unwrapOrThrow<{
-    terminalId: string;
-    ordinal?: number;
-    adopted?: boolean;
-  }>(response, 'Failed to open terminal');
-  return {
-    terminalId: record.terminalId,
-    ...(record.ordinal !== undefined && { ordinal: record.ordinal }),
-    adopted: record.adopted === true,
-  };
-}
-
-/**
- * `DELETE /api/projects/:slug/terminal-sessions/:id?bindingKey=` — ends a
- * terminal session in any binding the caller may operate (a thread's agent
- * command, say); its output stays readable.
- */
-export async function closeProjectTerminalSession(
-  apiBase: string,
-  projectSlug: string,
-  terminalId: string,
-  bindingKey: string,
-  opts?: ClientRequestOptions,
-): Promise<void> {
-  const response = await mutateJson(
-    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/terminal-sessions/${encodeURIComponent(terminalId)}?bindingKey=${encodeURIComponent(bindingKey)}`,
-    'DELETE',
-    opts,
-  );
-  await unwrapOrThrow(response, 'Failed to stop the command');
-}
-
-/** A package script the script runner can start, by name. */
-export interface ProjectTerminalScript {
-  name: string;
-  /** The script's command line, for display. */
-  command: string;
-}
-
-/**
- * `GET /api/projects/:slug/terminal-scripts` — the Project binding's package
- * scripts and the package manager that runs them. Null when this Station
- * predates the script runner (404).
- */
-export async function listProjectTerminalScripts(
-  apiBase: string,
-  projectSlug: string,
-  opts?: ClientRequestOptions,
-): Promise<{
-  packageManager: 'npm' | 'pnpm' | 'yarn' | 'bun';
-  scripts: ProjectTerminalScript[];
-} | null> {
-  const response = await getJson(
-    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/terminal-scripts?bindingKey=project`,
-    opts,
-  );
-  if (response.status === 404) return null;
-  return unwrapOrThrow(response, 'Failed to list scripts');
-}
-
-/**
- * `POST /api/projects/:slug/terminal-scripts` — runs one package script by
- * name as a command terminal session in the Project binding.
- */
-export async function runProjectTerminalScript(
-  apiBase: string,
-  projectSlug: string,
-  script: string,
-  opts?: ClientRequestOptions,
-): Promise<{ terminalId: string }> {
-  const response = await mutateJson(
-    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/terminal-scripts`,
-    'POST',
-    opts,
-    { bindingKey: 'project', script },
-  );
-  const record = await unwrapOrThrow<{ terminalId: string }>(
-    response,
-    'Failed to run script',
-  );
-  return { terminalId: record.terminalId };
-}
-
-/** `POST /api/projects/:slug/file-preview` — bounded, project-bound file preview. */
-export async function previewProjectWorkspaceFile(
-  apiBase: string,
-  projectSlug: string,
-  request: WorkspaceFilePreviewRequest,
-  opts?: ClientRequestOptions,
-): Promise<WorkspaceFilePreview> {
-  const response = await mutateJson(
-    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/file-preview`,
-    'POST',
-    opts,
-    request,
-  );
-  return unwrapOrThrow<WorkspaceFilePreview>(
-    response,
-    'Failed to preview file',
-  );
-}
-
-/**
- * `POST /api/projects/:slug/file-preview/changes`: one previewed file's
- * changes against HEAD, read with the preview's path and session rules. The
- * path travels in the body for the same reason the preview's does.
- */
-export async function readProjectWorkspaceFileChanges(
-  apiBase: string,
-  projectSlug: string,
-  request: WorkspaceFileChangesRequest,
-  opts?: ClientRequestOptions,
-): Promise<WorkspaceFileChanges> {
-  const response = await mutateJson(
-    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/file-preview/changes`,
-    'POST',
-    opts,
-    request.thread
-      ? { path: request.path, thread: request.thread }
-      : { path: request.path },
-  );
-  return unwrapOrThrow<WorkspaceFileChanges>(
-    response,
-    'Failed to read file changes',
-  );
-}
-
-/**
- * The changes read's `503 repository-busy`: the repository was being
- * written each time Station read it, and a read is only answered from one
- * that held still. Not a refusal and not a result; the same read a moment
- * later usually succeeds, and `retryAfterMs` says when the server suggests.
- */
-export function isRepositoryBusyError(
-  error: unknown,
-): error is StationHttpError {
-  return error instanceof StationHttpError && error.code === 'repository-busy';
 }
 
 /**

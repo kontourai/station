@@ -34,6 +34,37 @@ test.each([
   ['PUT', '/api/projects/demo/file-preview/visual', 200, ['projects']],
   ['POST', '/api/projects/demo/plugin-draft/lease', 200, []],
   ['POST', '/api/projects/demo/plugin-draft/lease/', 200, []],
+  ['GET', '/api/registry/layouts/installed', 200, []],
+  [
+    'POST',
+    '/api/registry/layouts/plugin%3Aexample%3Areview/disable',
+    200,
+    ['projects', 'registry'],
+  ],
+  [
+    'POST',
+    '/api/registry/layouts/builtin%3Acoding/enable',
+    200,
+    ['projects', 'registry'],
+  ],
+  [
+    'POST',
+    '/api/registry/layouts/builtin%3Areview/install',
+    200,
+    ['projects', 'registry'],
+  ],
+  [
+    'DELETE',
+    '/api/registry/layouts/plugin%3Aexample%3Areview',
+    200,
+    ['projects', 'registry', 'skills', 'integrations', 'agents'],
+  ],
+  [
+    'POST',
+    '/api/registry/skills/install',
+    201,
+    ['skills', 'integrations', 'agents'],
+  ],
   ['POST', '/api/projects/demo/room/messages', 200, []],
   ['POST', '/api/projects/demo/channels/c/messages/', 200, []],
   ['POST', '/api/projects/demo/room/messages/m/edit', 200, []],
@@ -77,6 +108,9 @@ test.each([
   ['POST', '/agents', 201, ['agents']],
   ['PATCH', '/agents/demo', 200, ['agents']],
   ['DELETE', '/agents/demo', 200, ['agents']],
+  ['DELETE', '/agents/demo', 401, []],
+  ['DELETE', '/agents/demo', 403, []],
+  ['DELETE', '/agents/demo', 500, ['agents']],
   ['POST', '/agents/demo/chat/extra', 200, ['agents']],
   ['PUT', '/agents/demo/chat', 200, ['agents']],
   ['PUT', '/api/projects/demo/file-preview', 200, ['projects']],
@@ -665,6 +699,45 @@ describe('resolveRuntimeCorsOrigin', () => {
       error: 'Authentication failed',
     });
   });
+
+  test.each(['ENOSPC', 'EDQUOT'])(
+    'says the storage is full when that is why a request failed (%s)',
+    async (code) => {
+      const logger = {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+        debug: vi.fn(),
+        trace: vi.fn(),
+        fatal: vi.fn(),
+        child: vi.fn().mockReturnThis(),
+        setLevel: vi.fn(),
+        getLevel: vi.fn(() => 'info' as const),
+      } as Logger;
+      const app = new Hono();
+      configureRuntimeHttp({
+        app: app as never,
+        logger,
+        eventBus: { emit: vi.fn() } as unknown as EventBus,
+      } as Parameters<typeof configureRuntimeHttp>[0]);
+      app.get('/save', () => {
+        throw new Error('Project storage is unavailable', {
+          cause: Object.assign(new Error('write /private/path'), { code }),
+        });
+      });
+
+      const response = await app.request('http://station.test/save');
+
+      expect(response.status).toBe(507);
+      expect(await response.json()).toEqual({
+        success: false,
+        error: { code: 'storage_full', correlationId: expect.any(String) },
+      });
+      const context = vi.mocked(logger.error).mock.calls[0]?.[1];
+      expect(context).toMatchObject({ error: { code } });
+      expect(JSON.stringify(context)).not.toContain('private');
+    },
+  );
 
   test('contains a foreign thrown value before Hono can coerce it', async () => {
     const logger: Logger = {

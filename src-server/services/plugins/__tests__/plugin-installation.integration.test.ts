@@ -36,7 +36,9 @@ import { AgentPluginLoader } from '../agent-plugin-loader.js';
 import { MCPService } from '../mcp-service.js';
 import {
   closePluginActivationSession,
+  completePluginActivationComposition,
   createPluginActivationSession,
+  preparePluginActivationComposition,
 } from '../plugin-activation-composition.js';
 import {
   createPluginCommandEffectService,
@@ -622,6 +624,73 @@ test.each(['ready', 'pending'] as const)(
   },
 );
 
+test.each(['before', 'after'])(
+  'uninstall can be retried after failure %s clearing the plugin pointer',
+  async (phase) => {
+    const f = fixture();
+    await installPluginFromSource(f.source, [], f.deps);
+    const capture = () =>
+      captureLocalPluginInstallation(f.plugins, f.journal, 'fixture')!;
+    const original = capture();
+    expect(original.isCurrent()).toBe(true);
+    const data = join(original.root.dataRoot!, 'value');
+    writeFileSync(data, 'keep this');
+
+    const pointers = localPluginMaterializations(f.plugins);
+    const service = new PluginInstallationService(
+      localPluginInstallationState(f.journal),
+      {
+        ...pointers,
+        async select(id, next, expected) {
+          if (next) return pointers.select(id, next, expected);
+          if (phase === 'after') await pointers.select(id, next, expected);
+          throw new Error('pointer removal failed');
+        },
+      },
+      localPluginDataScopes(f.plugins),
+    );
+    await expect(
+      uninstallInstalledPlugin('fixture', {
+        ...f.deps,
+        installationHost: {
+          service: async () => service,
+          reconcile: () =>
+            reconcileLocalPluginInstallations(f.plugins, f.journal),
+        },
+      }),
+    ).rejects.toThrow('pointer removal failed');
+
+    const restored = capture();
+    expect(restored.isCurrent()).toBe(true);
+    expect(original.isCurrent()).toBe(false);
+    expect(restored.root.dataRoot).toBe(original.root.dataRoot);
+    const loader = new AgentPluginLoader({
+      projectHomeDir: f.home,
+      journal: () => f.journal,
+    });
+    const plugin = loader.listInstalled()[0]!;
+    expect(plugin.root).toBe(realpathSync(join(f.plugins, 'fixture')));
+    expect(plugin.skills.map((skill) => skill.name)).toEqual(['fixture-skill']);
+    expect(readFileSync(plugin.skills[0]!.manifestPath, 'utf8')).toContain(
+      'Source generation one.',
+    );
+    await uninstallInstalledPlugin('fixture', f.deps);
+    expect(restored.isCurrent()).toBe(false);
+    expect(loader.listInstalled()).toEqual([]);
+
+    stores.splice(stores.indexOf(f.store), 1);
+    f.store.close();
+    const restarted = await peer(f.home, f.source);
+    expect(await restarted('reconcile-all', null)).toEqual({
+      status: 'applied',
+      pending: [],
+    });
+    expect(await restarted('inspect', 'fixture')).toBeNull();
+    expect(resolveInstalledPluginRoot(f.plugins, 'fixture')).toBeNull();
+    expect(readFileSync(data, 'utf8')).toBe('keep this');
+  },
+);
+
 test('a captured definition cannot start a child after another runtime withdraws it', async () => {
   const f = fixture();
   writeFileSync(
@@ -677,6 +746,37 @@ test('an explicit data reset remains bound to the installation revision the oper
     }),
   ).rejects.toThrow('Preview');
 });
+
+// The runtime may reload more than once for one activation. The last step
+// checks the real package again, so an earlier approval cannot carry over.
+test.each(['changed', 'removed'] as const)(
+  'a prepared activation refuses a package %s before it is published',
+  async (event) => {
+    const f = fixture();
+    const session = createPluginActivationSession();
+    try {
+      await installPluginFromSource(f.source, [], f.deps, {
+        activationSession: session,
+      });
+      const composition = await preparePluginActivationComposition(session);
+      const captured = captureLocalPluginInstallation(
+        f.plugins,
+        f.journal,
+        'fixture',
+      )!;
+      if (event === 'changed')
+        writeFileSync(join(captured.root.packageRoot, 'added.js'), 'changed');
+      else await uninstallInstalledPlugin('fixture', f.deps);
+
+      await expect(
+        completePluginActivationComposition(composition),
+      ).rejects.toThrow();
+      expect(f.journal.admissionOpen(captured.installation!)).toBe(false);
+    } finally {
+      closePluginActivationSession(session);
+    }
+  },
+);
 
 test('legacy dependency creation refuses a portable copy, then adopts an independently owned portable installation without rebuilding it', async () => {
   const f = fixture();
@@ -1080,7 +1180,10 @@ test('the managed installer activates declared Station Agents and withdrawal rem
   const original = resolveInstalledPluginRoot(f.plugins, 'fixture')!;
   writeFileSync(join(original.dataRoot!, 'state'), 'retained');
   await uninstallInstalledPlugin('fixture', f.deps);
-  expect(existsSync(join(f.home, 'agents', 'fixture-echo'))).toBe(false);
+  // The Agent is gone; only whose it was stays, for a chat still being written.
+  expect(readdirSync(join(f.home, 'agents', 'fixture-echo'))).toEqual([
+    '.station-kept-chats.json',
+  ]);
   expect(existsSync(original.packageRoot)).toBe(true);
   expect(readFileSync(join(original.dataRoot!, 'state'), 'utf8')).toBe(
     'retained',

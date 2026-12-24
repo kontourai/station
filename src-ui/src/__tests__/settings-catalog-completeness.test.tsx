@@ -173,7 +173,16 @@ vi.mock('../views/settings/ApprovalGuardianEditor', async (importOriginal) => {
     },
   };
 });
-vi.mock('@kontourai/station-connect', () => ({
+const stationHealth = vi.hoisted(() => ({
+  current: { status: 'connected' } as { status: string; reason?: string },
+}));
+vi.mock('@kontourai/station-connect', async () => ({
+  // The real wording table, so a test reads the sentence a person reads.
+  connectionFailureCopy: (
+    await vi.importActual<typeof import('@kontourai/station-connect')>(
+      '@kontourai/station-connect',
+    )
+  ).connectionFailureCopy,
   QRDisplay: () => <div />,
   useConnections: () => ({
     activeConnection: {
@@ -195,7 +204,7 @@ vi.mock('@kontourai/station-connect', () => ({
   // The settings view tree now reaches ConnectedServerUpdates → its context
   // hook's health composition; the catalog under test is the enumeration, so
   // a stable connected status is the neutral answer here.
-  useConnectionStatus: () => ({ status: 'connected' }),
+  useConnectionStatus: () => stationHealth.current,
   // #3557: the People section summarizes each tied device's access.
   describeDeviceGrant: () => 'full device access',
   requestedScopeTokens: (scope: string) => scope.split(' ').filter(Boolean),
@@ -953,16 +962,25 @@ vi.mock('../hooks/useFeatureSettings', () => ({
 vi.mock('../contexts/PushNotificationsContext', () => ({
   usePushNotificationsState: () => ({ supported: false }),
 }));
-vi.mock('../contexts/VoiceProviderContext', () => ({
-  useVoiceProviderContext: () => ({
+vi.mock('../contexts/VoiceProviderContext', () => {
+  const voice = {
     availableSTT: [],
     availableTTS: [],
     activeSTT: null,
     activeTTS: null,
+    dictationStatus: 'unset',
+    dictationChoice: '',
+    playbackChoice: '',
+    localSpeech: 'off',
+    stationName: 'Studio',
     setSTTProvider: vi.fn(),
     setTTSProvider: vi.fn(),
-  }),
-}));
+  };
+  return {
+    useVoiceProviderContext: () => voice,
+    useOptionalVoiceProviderContext: () => voice,
+  };
+});
 vi.mock('../contexts/MessageContextContext', () => ({
   useMessageContextContext: () => ({ providers: [], toggleProvider: vi.fn() }),
 }));
@@ -1232,11 +1250,11 @@ describe('settings catalog completeness', () => {
       [account, 'Theme', 'theme'],
       [device, 'Notifications', 'push-notifications'],
       [device, 'Keyboard shortcuts', 'keyboard-shortcuts'],
-      [account, 'Chat and voice', 'model-picker-preferences'],
+      [account, 'Chat', 'model-picker-preferences'],
       [device, 'Show estimates', 'show-estimated-costs'],
       [device, 'Chat layout', 'chat-dock-position'],
       [device, 'Sounds', null],
-      [device, 'Voice input', 'speech-to-text'],
+      [device, 'Voice', 'speech-to-text'],
       [station, 'Permissions and safety', 'default-approval-mode'],
       [station, 'Workspaces and terminals', 'default-workspace-isolation'],
       [station, 'Privacy & sharing', 'usage-telemetry'],
@@ -1638,6 +1656,50 @@ describe('settings catalog completeness', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a failed config read while the header says "Can\'t connect"', () => {
+    afterEach(() => {
+      stationHealth.current = { status: 'connected' };
+    });
+
+    test.each([
+      ['an error that names no cause', new Error('config read failed')],
+      ['a dropped connection', new TypeError('Load failed')],
+    ])('%s names the Station that cannot be reached', async (_case, error) => {
+      stationHealth.current = { status: 'error', reason: 'unreachable' };
+      configSnapshot = {
+        config: null,
+        dataUpdatedAt: 0,
+        error,
+        retry: vi.fn(),
+      };
+      await renderSettings();
+      expect(screen.getByText('Unable to load settings')).toBeTruthy();
+      expect(
+        screen.getByText(
+          /^Can't reach .+ It may be off, asleep, or on another network\.$/,
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText('Try again in a moment.')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    });
+
+    test('a refusal Station explained keeps its own words', async () => {
+      stationHealth.current = { status: 'error', reason: 'unreachable' };
+      configSnapshot = {
+        config: null,
+        dataUpdatedAt: 0,
+        error: Object.assign(new Error('Forbidden'), {
+          status: 403,
+          stationEnvelope: true,
+        }),
+        retry: vi.fn(),
+      };
+      await renderSettings();
+      expect(screen.getByText(/refused this device access\./)).toBeTruthy();
+      expect(screen.queryByText(/Can't reach/)).toBeNull();
+    });
   });
 
   // #207: a cold start with the Station unreachable failed the config read
@@ -3449,7 +3511,7 @@ describe('settings catalog completeness', () => {
       '/settings?view=system&highlight=log-level',
     );
     const { container, applyServerSnapshot } = await renderSettings();
-    fireEvent.click(screen.getByRole('link', { name: 'Chat and voice' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Chat' }));
     await waitFor(() => expect(window.location.search).toBe('?view=chat'));
     configSnapshot = { config: { ...INITIAL_CONFIG }, dataUpdatedAt: 1 };
     applyServerSnapshot();

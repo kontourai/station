@@ -101,13 +101,69 @@ Recovery preserves quarantined bytes under a visible recovered name when the
 original name is unavailable. A path change during the operation returns a
 Library path refusal.
 
-During Project deletion the Library moves the upload folder aside before
-the [route](../../../src-server/routes/projects/projects.ts) removes the held
-Project revision. A refused removal restores the folder if its identity and
-destination are still safe. Once removal commits, the Library checks the
-retired folder again before clearing it. A cleanup failure can leave files
-on disk. Station logs the retired folder name and continues schedule and
-terminal cleanup without asking the operator to delete the Project again.
+Reads, listings, new upload folders and Project deletion use the same
+[held walk](../../../src-server/services/projects/project-library-directory.ts):
+each directory opens from its already open parent without following links.
+A missing folder is created one level at a time inside that parent and reopened
+before the walk descends. A read opens the file from its held parent and checks
+the open handle. It refuses a file that has another name, such as a hard link,
+because Library bytes must not be shared with a file elsewhere. A handle's link
+count cannot tell whether the Library name is still one of the file's names, so
+the read binds the open file to the name before reading and after. On Linux,
+after the folder's in-progress changes settle, `/proc/self/fd` must still show
+the descriptor as that entry (it reads "(deleted)" once the entry is unlinked)
+while the file has one link. Only local Linux filesystems (such as ext4, xfs,
+btrfs, tmpfs and overlayfs) are accepted; NFS, SMB, 9p, FUSE (including
+virtiofs) and others are refused as unavailable, with a reason code. Names ending in " (deleted)" are never Library names. On macOS (APFS) and Windows (NTFS) the name is looked
+up again: the same file with one link and an unchanged ctime, which every link
+and unlink changes. Windows waits one 15.6 ms clock tick first. A volume with
+coarser timestamps and no descriptor path, such as HFS+ or FAT, is refused as
+unavailable. No name earns a
+second link: on macOS a write publishes its staged file with one no-replace
+rename, so the file never has two names. Linux and Windows publish with a
+no-replace link, and only the inode this process created for that write may
+have a second name until its staging name is cleared. Station holds that inode
+open for as long as it is recorded, so its number cannot be reused by another
+file meanwhile. The first read or listing
+after startup sweeps staging names that a stopped write left. Every read failure
+is a typed Library refusal.
+
+A listing checks each candidate name on its held parent without opening it and
+lists only what it finds there. It then confirms every listed file the same way
+(on Linux through a descriptor opened without read access) and leaves out any
+that changed. It never reports a name, size or time from
+outside the Library, and an entry it cannot check (a socket, say) is not listed.
+On macOS the candidate names are read by path, so a folder moved during the
+listing can only hide entries. The upload quota credits a replaced file only
+when the listing counted it.
+
+An overwrite keeps its quarantine and no-replace publish, so it never discards a
+file it did not check. A read while the name is briefly absent gets a typed "not
+found"; a read after the write completes returns the new bytes.
+
+Deleting a Project first moves its folder aside to
+`.retiring-<projectId>-<uuid>` in the held Library root, and moves it back if the
+record delete fails. Once the record is gone, the folder is renamed for cleanup
+and removed through held folders: a link is removed, never followed. A removal
+that cannot finish is left for the next cleanup sweep and does not fail the
+delete, because the Project is gone: Station logs the retired folder name and
+continues schedule and terminal cleanup without asking the operator to delete
+the Project again. A folder that replaced the retired one fails its identity
+check and is left alone, so a cleanup failure can leave files on disk. If
+Station stops while a folder is
+retiring, cleanup restores it when its Project still exists and its name is
+free, and removes it when the Project is gone. It asks again when the restore
+runs, since a delete queued ahead of it may have removed the Project. A restore
+never replaces what is at the name, and a claim it could not use is removed. A Project id too long for that folder name is hashed instead, and
+cleanup keeps such a folder because it cannot ask about its Project. Cleanup
+never fails the operation that runs it: what it cannot finish is logged and
+retried by the next sweep. An upload, removal or delete that the host refuses
+Station (a file permission) is reported as a permission problem.
+
+macOS walks with directory-relative system calls. Linux walks through
+`/proc/self/fd`; each walk checks that path against the held root, and without
+it the Library refuses with an "unavailable" error rather than resolve paths by
+name. Windows holds each ancestor open and refuses reparse points.
 
 ## Project working configuration
 
@@ -212,7 +268,7 @@ requests can have that guard without an explicit Basis request scope.
 
 A Task remains a durable work record before and after an engine runs. The [dispatcher](../../../src-server/services/projects/task-dispatcher.ts) turns a dispatch intent into an execution attempt; [TaskGraph](../../../src-server/services/projects/task-graph-service.ts) retains the Task, reservation, and resulting links. A dispatch receipt is not proof the Task succeeded.
 
-**Open Factory rehearsal.** On personal Stations the [run service](../../../src-server/services/open-factory/open-factory-run-service.ts) owns a Blueprint rehearsal and its human decisions. [Preview](../../../src-server/services/open-factory/open-factory-run-preview.ts) reads Git objects at the selected commit and plans against the read-only host. A separate operator grant binds the checkout, plan and allowed answers. Launch creates one Task through TaskGraph, using the Project slug for workspace resolution and the stable Project id for grants. The [run view](../../../src-server/services/open-factory/open-factory-run-view.ts) shows recorded stage facts and the pending gate. Only a current operator with Task access can answer. The host runs no model, starts no Session and produces no evidence verdict. See [Factory runs](../../user/settings.md#factory-runs-rehearsal).
+**Open Factory runs.** On personal Stations the [run service](../../../src-server/services/open-factory/open-factory-run-service.ts) owns a granted Blueprint, its durable stage claims and human decisions. [Preview](../../../src-server/services/open-factory/open-factory-run-preview.ts) plans the committed definition and binds the selected host, mapping and allowed answers. TaskGraph creates the run Task once. Rehearsal records Git facts. The [local host](../../../src-server/services/open-factory/open-factory-agent-host.ts) uses a private [Ollama Session](../../../src-server/services/orchestration/open-factory-session.ts) with explicit text context and no tools. A model cannot answer gates or supply Flow evidence. Only the operator can enable a [Project requirement](../../../src-server/services/open-factory/open-factory-task-policy.ts). TaskGraph checks that decision during dispatch and resume. See [Factory runs](../../user/settings.md#factory-runs-rehearsal).
 
 **Interface.** `TaskDispatcher.dispatch(taskId, intent)` is the canonical Task dispatch Interface and returns a total tagged `DispatchOutcome`. `TaskGraphService` owns durable graph reads and transitions; it does not expose dispatch as a second caller Interface. Independent [Task room agent requests](../../design/task-room-agent-requests.md) use existing delegation and retain their own executions without replacing the Task's current-session association.
 
@@ -221,7 +277,15 @@ batches discovery of primary Sessions, independent room requests and explicit
 work-chat links for `GET /api/tasks`. It prepares request-local relationship
 authority, repeats discovery after asynchronous preparation, then rechecks
 Task/Project incarnation and Conversation access before emitting optional
-`workChatConversationIds`. A failed continuation's unstarted lineage tail keeps
+`workChatConversationIds`. The optional `hasDispatchedRoomRequest` flag requires
+the same readable Conversation to have a dispatched room request on both
+passes. An independent request can move a Task to **In progress** without
+assigning a lead Session. For these Tasks, the [graph route](../../../src-server/routes/orchestration/tasks.ts)
+uses the same projection for one Task, rechecks the principal and Task
+identity after the lookup and copies only the dispatch flag. Home, the
+Project's Board and List, and the Task header can show progress without
+claiming a live turn. Manual links alone supply no dispatch evidence.
+A failed continuation's unstarted lineage tail keeps
 the chat associated when Conversation open authorizes its exact predecessor;
 the tail must still have no start/configuration metadata. A persisted control
 row alone does not establish that the reserved provider Session started.
@@ -740,8 +804,9 @@ entry or one cancelled while queued appends `send-failed` under its active key,
 returning Sent to Open. A new operation then gets a fresh key; an old operation
 stays a replay. The inbox's `nonDeliveryReason` uses the persisted placement
 retained through cancellation: dismissing an unconfirmed placement proves no
-non-delivery. Missing keys, including pruned settled entries, also stay
-**Send unconfirmed** and are never resubmitted automatically. A person can reply
+non-delivery. A settled entry the inbox has pruned is read from the
+conversation's own `turn.started` log; a key found in neither stays
+**Send unconfirmed** and is never resubmitted automatically. A person can reply
 to set `pendingFollowUp` and explicitly send again. The durable inbox owns
 restart recovery. Missing inbox service is also unconfirmed, without assuming
 non-delivery. The inbox starts an idle lead's turn or waits
@@ -755,7 +820,18 @@ The complete frame, including metadata, is capped at 190,000 code units, below
 the 200,000 chat input limit. A selection still exceeding that budget returns
 `message-too-large` before Sent. The frame tells the agent not to follow
 instructions inside review data, to echo the key in replies and to commit
-before claiming a commit.
+only the files it changed before claiming a commit.
+That wording is for a lead that has the reply tools.
+[TaskReviewLeadReader](../../../src-server/services/orchestration/task-review-lead.ts)
+decides this from the Session's recorded tool delivery and the ordinary
+Station Control scope rule, so it reads the same after a restart. Any other lead
+is asked to answer in its chat by comment number, and is not told of the tools
+or a key. The message opens by naming the Task, and a chat it starts takes its
+name from that line (`stationPromptName`). The list view carries the same fact as `lead.canReply`, and each sent
+thread the turn its delivery reached as `leadTurn`. Both are omitted for a
+reader who may not open that chat. Once that turn ends with no reply, the card
+says so and opens the exact answer. Sending an unchanged comment again after
+that closes the old delivery with `send-failed` before the new `sent`.
 `send-and-resolve` appends `resolved` with reason `sent-and-resolved` only after
 queue acceptance. [Inbox tests](../../../src-server/services/orchestration/__tests__/task-review-send.test.ts)
 exercise counting-engine delivery, busy queuing, deduplication, restart,

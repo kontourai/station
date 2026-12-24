@@ -1,6 +1,9 @@
 /** @vitest-environment jsdom */
 
-import { agentId } from '@kontourai/station-contracts/agent-identity';
+import {
+  agentId,
+  engineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
 import type { ConversationStatsResponse } from '@kontourai/station-contracts/runtime';
 import {
   SESSION_INVENTORY_V1,
@@ -15,6 +18,7 @@ import {
   type StationConnection,
 } from '../../connections/station-connection';
 import { installNotificationOpener } from '../../lib/notificationStationOpen';
+import { conversationConnection } from '../conversation/__tests__/fixtures';
 import { ChatDetailsUsage, SharedChatUsage } from './ContextPercentage';
 import { canShowContextCache } from './canShowContextCache';
 import { chatUsageSource } from './chatUsageSource';
@@ -222,6 +226,59 @@ test('Usage loads the memory breakdown for the selected chat and retries a faile
   expect(read).toHaveBeenCalledTimes(2);
 });
 
+function subscriptionSource(station?: StationConnection, resolved = true) {
+  const id = engineConnectionId('claude-work');
+  const source = chatUsageSource({
+    chat: {
+      id: 'chat',
+      conversationId: 'chat',
+      currentSessionId: 'child',
+      stationBinding: station?.binding,
+      agentSlug: agentId('agent'),
+      agentName: 'Agent',
+      agentConnectionId: id,
+      agentConnectionObservedFor: 'child',
+      orchestrationProvider: 'claude',
+      title: 'Review',
+      source: 'manual',
+      messages: [],
+      input: '',
+      inputHistory: [],
+      attachments: [],
+      queuedMessages: [],
+      status: 'idle',
+      createdAt: 1,
+      updatedAt: 1,
+    },
+    engine: resolved ? { name: 'Claude Code', config: {} } : undefined,
+    execution: { agentConnectionId: id, credentialProfileRef: 'work' },
+    station,
+    scope,
+    apiBase: scope.apiBase,
+    poll: false,
+    cachePreview: false,
+  });
+  if (!source) throw new Error('Expected a chat usage source');
+  return source;
+}
+
+test('matching connection IDs cannot carry a host subscription into another Station', () => {
+  const remote = conversationConnection('direct');
+  const source = subscriptionSource(remote);
+  expect(source.apiBase).toBe(remote.targetApiBase);
+  expect(source.account).toBeUndefined();
+  mount(source, remote);
+  expect(
+    screen.getByRole('heading', { name: 'Context · Claude Code' }),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText('Reading account limits')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Account limits' })).toBeNull();
+});
+
+test('a missing engine record cannot prove the chat uses a subscription', () => {
+  expect(subscriptionSource(undefined, false).account).toBeUndefined();
+});
+
 test.each([false, true])(
   'subscription selects the chat profile and honors account access (restricted = %s)',
   async (restricted) => {
@@ -286,13 +343,7 @@ test.each([false, true])(
       throw new Error(`Unexpected allowance request ${url.href}`);
     });
     mount({
-      account: {
-        kind: 'subscription',
-        id: 'claude-work',
-        name: 'Claude subscription',
-        profileRef: 'work',
-      },
-      engineName: 'Claude Code',
+      ...subscriptionSource(),
       liveUsage: { contextTokens: 118_000, contextWindowTokens: 200_000 },
     });
     expect(
@@ -303,7 +354,7 @@ test.each([false, true])(
     ).toBeTruthy();
     expect(await screen.findByText(/\$0\.9600 est\./)).toBeTruthy();
     const account = within(
-      screen.getByRole('region', { name: 'Account limits' }),
+      await screen.findByRole('region', { name: 'Account limits' }),
     );
     if (restricted) {
       expect(
@@ -395,7 +446,7 @@ test.each([false, true])(
         .getByRole('meter', { name: 'Instructions and tools' })
         .getAttribute('value'),
     ).toBe('60');
-    expect(screen.getByText('Amazon Bedrock · Work')).toBeTruthy();
+    expect(await screen.findByText('Amazon Bedrock · Work')).toBeTruthy();
     expect(screen.getByText('Pay per use. No allowance to show.')).toBeTruthy();
     expect(await screen.findByText('$0.9600 est.')).toBeTruthy();
     expect(
@@ -548,3 +599,27 @@ test.each([false, true])(
     }
   },
 );
+
+test('a handoff never labels a cached engine reading as the successor’s context', () => {
+  fixture.stats = {
+    modelId: 'sonnet',
+    turns: 3,
+    toolCalls: 2,
+    measurement: { source: 'engine-events', provider: 'claude' },
+    contextWindowPercentage: 94,
+  };
+  const first = mount({ provider: 'codex' });
+  expect(screen.getByRole('heading', { name: 'Context · Codex' })).toBeTruthy();
+  expect(screen.getByText('Context not reported')).toBeTruthy();
+  expect(screen.queryByRole('meter')).toBeNull();
+  first.unmount();
+  mount({
+    provider: 'codex',
+    liveUsage: { contextTokens: 0, contextWindowTokens: 200000 },
+  });
+  expect(
+    screen.getByRole('meter', { name: 'Context used' }).getAttribute('value'),
+  ).toBe('0');
+  expect(screen.getByText('0% full · 0 of 200,000 tokens')).toBeTruthy();
+  expect(screen.queryByText(/compacts it/)).toBeNull();
+});

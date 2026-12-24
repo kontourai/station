@@ -1,7 +1,13 @@
-import type { HostResourceSnapshot } from '@kontourai/station-contracts/system-status';
+import type {
+  HostResourceSnapshot,
+  MachineLoad,
+} from '@kontourai/station-contracts/system-status';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
-import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import {
+  bindRuntimeLocalOperator,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
 import { createStationStorageProbe } from '../../../services/infra/station-storage.js';
 import { createResourcePostureRoutes } from '../resource-posture-routes.js';
 
@@ -161,4 +167,86 @@ test('the production sampler reads the actual volume containing the requested ho
   const resources = await readResources(app);
   expect(resources.storage?.totalBytes).toBeGreaterThan(0);
   expect(resources.storage?.availableBytes).toBeGreaterThanOrEqual(0);
+});
+
+const load: MachineLoad = {
+  sampledAt: 5,
+  cpu: { level: 'fine', busyPercent: 12, cpuCount: 8 },
+  storage: { level: 'elevated', totalBytes: 1_000, availableBytes: 100 },
+};
+
+test('a connected Station reads the load only while its owner shares it, and no diagnostics', async () => {
+  const connection = { sharesMachineLoad: false };
+  let connected = true;
+  const observe = vi.fn(async () => load);
+  const app = createResourcePostureRoutes({
+    machineLoad: { observe },
+    connectedStation: () => (connected ? connection : undefined),
+    resourcePosture: {
+      observe: async () => {
+        throw new Error('A connected Station must not reach the diagnostics');
+      },
+    },
+  });
+  const refused = await app.request('/machine-load');
+  expect(refused.status).toBe(403);
+  expect(refused.headers.get('cache-control')).toBe('no-store');
+  expect(await refused.json()).toMatchObject({
+    code: 'machine_load_not_shared',
+  });
+  expect(observe).not.toHaveBeenCalled();
+
+  connection.sharesMachineLoad = true;
+  expect(await (await app.request('/machine-load')).json()).toEqual({
+    success: true,
+    data: load,
+  });
+
+  // Turned off while the machine was being read.
+  observe.mockImplementationOnce(async () => {
+    connection.sharesMachineLoad = false;
+    return load;
+  });
+  expect((await app.request('/machine-load')).status).toBe(403);
+  connection.sharesMachineLoad = true;
+  expect((await app.request('/resource-posture')).status).toBe(403);
+
+  // The route is for connected Stations. People read the diagnostics.
+  connected = false;
+  expect((await app.request('/machine-load')).status).toBe(403);
+});
+
+test.each([
+  ['the owner', true],
+  ['another person', false],
+])('%s sees disk space in the load: %s', async (_who, owner) => {
+  const app = createResourcePostureRoutes({
+    machineLoad: { observe: async () => load },
+    resourcePosture: {
+      observe: async () => ({
+        kind: 'unavailable',
+        cpuCount: 0,
+        sampledAt: null,
+        sampleMs: null,
+        thresholdPercent: 85,
+        criticalThresholdPercent: 95,
+        source: 'test',
+      }),
+    },
+  });
+  const request = new Request('http://station.test/resource-posture');
+  setRuntimeAuthenticatedRequestPrincipal(request, {
+    credential: 'phone',
+    authority: 'device-credential',
+    source: 'bearer',
+    ...(owner ? { standing: 'owner-device' as const } : {}),
+  });
+  bindRuntimeLocalOperator(request);
+  const { data } = await readJson<{
+    data: { resources: HostResourceSnapshot };
+  }>(await app.fetch(request));
+  expect(data.resources.load?.cpu).toEqual(load.cpu);
+  expect(data.resources.load?.storage).toEqual(
+    owner ? load.storage : undefined,
+  );
 });

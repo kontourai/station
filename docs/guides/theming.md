@@ -567,6 +567,11 @@ checks explicitly NOT_VERIFIED.
 The shell stylesheet gives native selects a shared token-based background,
 foreground, border, spacing and disabled treatment. The root `color-scheme`
 follows the selected app theme so platform option menus use the same light or
-dark mode. Editors keep the native arrow; compact custom pickers continue to
-use `.choice-trigger`, `.choice-caret` and `ArrowDownGlyph`. Keep native select
-labels and keyboard behavior when applying page-specific sizing.
+dark mode. Keep native select labels and keyboard behavior when applying
+page-specific sizing.
+
+New shell controls use a shared choice menu instead (see
+[frontend patterns](../patterns/frontend.md)). Compact pickers use
+`.choice-trigger`, `.choice-caret` and `ArrowDownGlyph`. In a form, give
+`ChoiceMenu` a `fieldId`: its label points at the control, the value keeps the
+phone field size, and the list opens at least as wide as the control.

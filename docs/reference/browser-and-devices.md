@@ -113,7 +113,9 @@ in the Browser pane, the Device pane and the chat floater.
   Escape only leaves it (it does not also go up a level in the app). Zoomed in
   full screen, the zoom level sits in the bottom corner, clear of the controls.
 - **The chat floater** moves when you drag the picture with one finger or the
-  mouse. While you drive, the picture takes the press and the Move handle
+  mouse. With Chat workspace enabled and Details beside a wide chat, a
+  portrait device with no saved placement starts below the Details card
+  when there’s room. While you drive, the picture takes the press and the Move handle
   moves the floater. A tap, the corner dot, or a mouse hover shows the
   controls; they hide after 4 s. **Minimize**, or dragging the floater's
   centre past a side, tucks it into a tab on that side and closes its live
@@ -252,7 +254,8 @@ passthrough tokens have not been promoted to bound credentials.
 `browser_hover` accepts the same ref, locator or viewport CSS-pixel point as
 click. `browser_drag` takes `source` and `target` objects in that shape and sends
 a left-button pointer drag with twelve intermediate moves. Both ends must be
-visible together; it does not synthesize HTML drag data or transfer files.
+visible together. The page sees a real mouse drag, so sliders, text selection
+and elements it makes draggable respond; no files are transferred.
 `browser_select` takes a ref or locator for a native `<select>` and exactly one
 `value` or `label`. It selects one enabled, exact matching option, clears the
 other selections and emits `input` and `change`; duplicate matches, disabled
@@ -519,6 +522,11 @@ tab closes that server session; **Reopen tab** creates a new session from its
 last recorded, redacted URL. It does not restore POST data, secrets removed from
 the recorded URL, page history or the closed session's authority. The last tab
 can be ended through **End for everyone**.
+
+Chromium itself shows one tab per window and pauses the others, so the host
+keeps a page awake while a viewer streams it or an agent's tool runs in it, and
+for one minute after that. A page that pauses is told so
+(`document.visibilityState`), as in any browser.
 
 A `target=_blank` link or `window.open` is admitted as its actual Chromium
 target, with a separate session in the opener's Project/profile and an opener
@@ -953,6 +961,19 @@ until the last call finishes; it releases in `finally`. Opening or observing a
 device does not leave an idle agent blocking the human Tools drawer. Input
 responses carry the lease after completion/release; it may still name the agent
 if another concurrent call remains active.
+
+Between calls a device stays with the chat whose Agent last used it: while that
+Agent's reply runs, for at most 30 minutes after the last use, and otherwise for
+five minutes after it. Closing the session or deleting the chat frees it at
+once. Until then every tool of another chat is refused `device-in-use`, with
+`freeWithinMinutes`, up to five `freeDevices` and a sentence that says what to
+do; it never says which chat has the device. `device_list` marks such a device
+`inUseByAnotherChat`. Agents of one chat share its devices, and a refused call
+does not count as use. This holds back other chats' Agents only: a person can
+take over at any time, and the Agent is told that a person did. Station keeps it
+in memory, so a restart frees every device. It keeps two chats from disturbing
+each other; it does not separate them, because a shared device shows whoever
+uses it next what was left open.
 
 Complete pointer/key gestures within one batch: send down/move/up or key down/up
 together. Unmatched presses/releases return `incomplete-gesture` before any event

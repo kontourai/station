@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@kontourai/ui": "^1.21.0"
+    "@kontourai/ui": "^1.21.1"
   },
   "peerDependencies": {
     "@kontourai/station-contracts": "*",

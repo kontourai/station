@@ -54,7 +54,9 @@ test('a closed Browser session reads as closed: dimmed chrome, centred message, 
         const stubs: Record<string, string> = {
           ApiBaseContext: `export const useApiBase = () => ({apiBase: 'http://station.test'});
             export const useHostRequestAuthorityScope = () => ({apiBase: 'http://station.test', authorityKey: 'fixture', isCurrent: () => true});`,
-          useSurfaceVisibilityFlags: `export const useSurfaceVisibilityFlags = () => new Set();`,
+          useSurfaceVisibilityFlags: `const flags = new Set();
+            export const useSurfaceVisibilityFlags = () => flags;
+            export const useSurfaceVisibility = () => ({flags, previewsLoading: false});`,
           useBrowserArtifactIntake: `export const useBrowserArtifactIntake = () => () => async () => {};`,
         };
         builder.onResolve(

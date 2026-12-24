@@ -8,6 +8,7 @@ import {
   skillCommandSlug,
 } from '@kontourai/station-contracts/skill-command';
 import { mergeSkillVariables } from '@kontourai/station-contracts/skill-variables';
+import { rebaseDraft } from '../../lib/rebase-draft';
 import type { SkillFilter } from '../../types';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 
@@ -58,6 +59,7 @@ interface SkillDetailRecord {
   category?: string;
   command?: Skill['command'];
   variables?: SkillVariable[];
+  revision?: string;
 }
 
 /** A detail read (`GET /api/skills/:name`) as the editor's form. */
@@ -73,6 +75,57 @@ export function skillDetailToForm(detail: SkillDetailRecord): SkillForm {
     commandGlobal: !!detail.command?.global,
     variables: detail.variables ?? [],
   };
+}
+
+export type SkillFormField = keyof SkillForm;
+
+/** What the form's fields are called where two versions are compared. */
+export const SKILL_FIELD_LABEL: Record<SkillFormField, string> = {
+  name: 'Name',
+  description: 'Description',
+  body: 'Body',
+  tags: 'Tags',
+  category: 'Category',
+  commandEnabled: 'Runnable as a slash command',
+  commandName: 'Command',
+  commandGlobal: 'Offered to every agent',
+  variables: 'Inputs',
+};
+
+/** One field as text, where two versions are compared. */
+export function skillFieldText(value: SkillForm[SkillFormField]): string {
+  if (typeof value === 'boolean') return value ? 'On' : 'Off';
+  if (!Array.isArray(value)) return value;
+  return value
+    .map(({ name, description, default: preset }) =>
+      [name, description, preset && `starts as “${preset}”`]
+        .filter(Boolean)
+        .join(' · '),
+    )
+    .join('\n');
+}
+
+/** {@link rebaseDraft} for the whole form, knowing how a save tidies it. */
+export function rebaseSkillForm({
+  base,
+  draft,
+  saved,
+  submitted,
+}: {
+  base: SkillForm;
+  draft: SkillForm;
+  saved: SkillForm;
+  submitted?: SkillForm;
+}): { form: SkillForm; dirty: boolean; conflicts: SkillFormField[] } {
+  const { values, touched, conflicts } = rebaseDraft({
+    base,
+    draft,
+    saved,
+    fields: Object.keys(EMPTY_SKILL_FORM) as SkillFormField[],
+    sent: submitted,
+    stored: submitted && skillDetailToForm(buildSkillPayload(submitted)),
+  });
+  return { form: values, dirty: touched.length > 0, conflicts };
 }
 
 /**

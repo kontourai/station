@@ -75,6 +75,12 @@
 
 .list-refresh__pull-content {
   transition: transform var(--motion-slow) var(--ease-out);
+  /* Its own compositing layer. Without one, Android's WebView left the old
+     pixels of a Home card that moved while data loaded (a white strip over
+     "Recent work") over the page's transparent background. Opacity, not
+     transform: it must not become the containing block of the fixed
+     panels inside (the inbox panels, the dock list). */
+  will-change: opacity;
 }
 
 [data-list-refresh-pull] > .list-refresh__pull {

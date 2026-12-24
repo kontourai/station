@@ -44,6 +44,26 @@ import { STATION_CONTROL_OPERATOR_PRINCIPAL_ID } from '../../../tools/station-co
 import type { StationControlCaller } from '../../../tools/station-control-shared.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
+
 vi.mock('../../bootstrap/runtime-http.js', async (importOriginal) => ({
   configureRuntimeHttp: () => undefined,
   configureRuntimeRouteClassificationGate: () => undefined,
@@ -869,6 +889,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   );
 
   test('a request a paired Station forwarded is not admitted as a person to a held chat', async () => {
+    stationGate.open = true;
     const { request } = await compose(true);
     await expectHeld(
       await request(`/api/conversations/${RULE}/read`, undefined, 'peer'),
@@ -1216,6 +1237,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   });
 
   test("a paired Station that cannot read a held chat gets the route's own answer, not the hold", async () => {
+    stationGate.open = true;
     const { request } = await compose(true);
     // It can read it: refused for the hold.
     await expectHeld(

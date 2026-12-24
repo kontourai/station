@@ -136,9 +136,7 @@ export function ConnectionManagerModalContent({
   connectionLabel,
 }: ConnectionManagerModalContentProps) {
   const isPage = presentation === 'page';
-  // A scan attempt that found no camera on a device with the camera API. The
-  // title and the list's helper line follow it, so neither offers a scan that
-  // cannot happen. Lifted here because the title is this dialog's.
+  // Keep the title and available methods in sync when capture finds no camera.
   const [noCameraFound, setNoCameraFound] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);

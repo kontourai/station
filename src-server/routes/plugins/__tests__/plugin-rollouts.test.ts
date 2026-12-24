@@ -7,8 +7,14 @@ import { expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { PluginBrowserRecovery } from '../../../services/plugins/plugin-browser-recovery.js';
+import {
+  PLUGIN_ROLLOUT_SERVICE_PRINCIPAL_ID,
+  readPluginInstallAttributions,
+  recordPluginInstallAttribution,
+} from '../../../services/plugins/plugin-install-attribution.js';
 import { installPluginFromSource } from '../../../services/plugins/plugin-install-transaction.js';
 import {
   readPluginGrantRevision,
@@ -382,3 +388,31 @@ test.each([
     }
   },
 );
+
+/**
+ * Authority model v2 §4.3: a background update keeps the installation's
+ * original installer, or names the rollout service when none was recorded.
+ * It never leaves the installer blank.
+ */
+test('a background update records the original installer, or the rollout service, never a blank', async () => {
+  for (const original of [null, LOCAL_OPERATOR_PRINCIPAL_ID]) {
+    const f = await fixture();
+    try {
+      if (original)
+        await recordPluginInstallAttribution(f.home, ['drops'], original);
+      expect(readPluginInstallAttributions(f.home)('drops').installedBy).toBe(
+        original,
+      );
+      await f.save();
+      await f.manager.tick();
+      expect(f.capture().manifest.version).toBe('1.1.0');
+      expect(readPluginInstallAttributions(f.home)('drops')).toMatchObject({
+        scope: { kind: 'station', id: 'station' },
+        installedBy: original ?? PLUGIN_ROLLOUT_SERVICE_PRINCIPAL_ID,
+        installedAt: expect.stringMatching(/^\d{4}-/),
+      });
+    } finally {
+      f.close();
+    }
+  }
+});

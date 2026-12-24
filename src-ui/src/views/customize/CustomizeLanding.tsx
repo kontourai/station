@@ -25,6 +25,7 @@ import { destinationIcon } from '../../components/project-sidebar/destination-ic
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState } from '../../components/state';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   useNavigation,
   useNavigationActions,
@@ -50,6 +51,7 @@ import {
   useSignedInEngineNames,
 } from './useCustomizeSummaries';
 import './customize.css';
+import { listNames } from '../../utils/phrases';
 
 const APPS_PATH = APP_DESTINATION_REGISTRY.get('plugins')!.route;
 
@@ -105,7 +107,8 @@ function CheckButton({
 
 function EngineCheck({ id, label, words, route }: ProblemFixProps) {
   const connections = useACPConnectionsQuery();
-  const reconnect = useReconnectACPConnectionMutation();
+  const requestScope = useHostRequestAuthorityScope();
+  const reconnect = useReconnectACPConnectionMutation({ requestScope });
   // An unreadable list is not "this engine is not ACP": say so, with the
   // read's own Retry, rather than sending the person somewhere else.
   if (connections.isError)
@@ -132,7 +135,10 @@ function EngineCheck({ id, label, words, route }: ProblemFixProps) {
     );
   // Only an engine added as an ACP connection can be re-probed from here; any
   // other engine's check is on its own page.
-  if (!connections.data.some((connection) => connection.id === id))
+  if (
+    !requestScope ||
+    !connections.data.some((connection) => connection.id === id)
+  )
     return (
       <InlineLink to={route} label={`${label}, ${words}`}>
         {label}
@@ -144,7 +150,9 @@ function EngineCheck({ id, label, words, route }: ProblemFixProps) {
       words={words}
       pending={reconnect.isPending}
       failed={reconnect.isError}
-      run={() => reconnect.mutate(id)}
+      run={() => {
+        if (requestScope.isCurrent()) reconnect.mutate(id);
+      }}
     />
   );
 }
@@ -371,8 +379,8 @@ function NeedsYouBanner({ problems }: { problems: ConnectionProblem[] }) {
 function foundWords(names: string[]): string {
   if (names.length === 1) return `Station found ${names[0]}, signed in. `;
   if (names.length === 2)
-    return `Station found ${names[0]} and ${names[1]}, both signed in. `;
-  return `Station found ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}, all signed in. `;
+    return `Station found ${listNames(names)}, both signed in. `;
+  return `Station found ${listNames(names)}, all signed in. `;
 }
 
 /** "Ready to go. Nothing needs you." with a way to start a chat. */

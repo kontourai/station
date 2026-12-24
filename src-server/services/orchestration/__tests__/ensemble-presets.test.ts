@@ -21,6 +21,7 @@ import {
 } from '@kontourai/station-contracts/execution-target';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { describe, expect, test, vi } from 'vitest';
+import { waitForNextFileTime } from '../../../__test-utils__/file-clock.js';
 import { GateTestAdapter } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
@@ -225,9 +226,13 @@ describe('Ensemble file preparation', () => {
         const read = file.read.bind(file);
         vi.spyOn(file, 'read').mockImplementationOnce(async (...readArgs) => {
           injected = true;
-          // A rewrite of a different length. Linux stamps file times from a
-          // coarse clock, so a same-length rewrite within one tick leaves
-          // size, mtime and ctime unchanged and no stat check can see it.
+          // A rewrite of a different length, after the next file time: Linux
+          // stamps file times from a coarse clock, so a same-length rewrite
+          // within one tick would leave size, mtime and ctime unchanged.
+          waitForNextFileTime(
+            fixture.path,
+            join(fixture.directory, 'clock-probe'),
+          );
           await writeFile(
             fixture.path,
             fixture.json.replace('"name": "Team"', '"name": "Peer team"'),

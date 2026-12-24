@@ -30,6 +30,7 @@ import {
 } from '../../hooks/useScheduler';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { automationDestination } from '../../views/schedule/automationRow';
 import { ScheduleReadBack } from '../../views/schedule/ScheduleReadBack';
 import { agentFixRoute } from '../AgentReadinessCell';
 import { Button } from '../Button';
@@ -345,7 +346,9 @@ export function JobFormModal({
     ? suggestAutomationName(form.prompt)
     : form.name;
   const displayName = nameValue.trim();
-  const currentAgent = agents.find((agent) => agent.slug === form.agent);
+  const currentAgent = agents.find(
+    (agent) => agent.slug === (job?.monitor?.agentId ?? form.agent),
+  );
   const runsOn = currentAgent ? agentRunsOn(currentAgent).text : '';
   const alsoSet = [
     job?.retryCount &&
@@ -697,6 +700,11 @@ export function JobFormModal({
               </button>
             </span>
           )}
+          {job?.monitor && (
+            <span className="schedule__readonly-value">
+              {currentAgent?.name ?? job.monitor.agentId}
+            </span>
+          )}
           {!job?.monitor && !isChat && (
             <div className="schedule__field">
               <AgentPicker
@@ -772,7 +780,11 @@ export function JobFormModal({
           <h3 id="schedule-results" className="schedule__field-label">
             Where results go
           </h3>
-          {runIn === 'project' ? (
+          {job?.monitor ? (
+            <span className="schedule__readonly-value">
+              {automationDestination(job)}
+            </span>
+          ) : runIn === 'project' ? (
             <span className="schedule__readonly-value">
               A new task in {project?.name ?? 'its project'}
             </span>
