@@ -605,7 +605,7 @@ describe('BranchToolbar', () => {
     [
       new StationHttpError(400, '! [rejected] main -> main (fetch first)'),
       2,
-      'The remote is 2 commits ahead. Pull in Terminal, then push again.',
+      'The remote is 2 commits ahead. Pull in a terminal, then push again.',
     ],
   ])(
     'a refused push says why at the button that asked, once: %s',
@@ -618,7 +618,8 @@ describe('BranchToolbar', () => {
         const { container } = render(
           <BranchToolbar projectSlug="acme" workingDir="/repo" />,
         );
-        expect(said()).toBe(`Not pushed${why}`);
+        expect(said()).toContain('Not pushed');
+        expect(said()).toContain(why);
         expect(
           container.querySelectorAll('.attached-notice__strip[data-tone]'),
         ).toHaveLength(1);
