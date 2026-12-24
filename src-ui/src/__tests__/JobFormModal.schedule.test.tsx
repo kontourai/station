@@ -60,6 +60,8 @@ const mutationState = vi.hoisted(() => ({
 /** The host's `scheduledConversationTarget` answer; `undefined` is unanswered. */
 const hostCapability = vi.hoisted(() => ({
   conversationTarget: false as boolean | null | undefined,
+  /** The answer is still on its way. */
+  conversationTargetPending: false,
   /** `schedulerJobDisplayName`; `undefined` is unanswered. */
   displayName: true as boolean | null | undefined,
 }));
@@ -68,6 +70,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useScheduledConversationTargetCapability: () => ({
     data: hostCapability.conversationTarget,
+    isPending: hostCapability.conversationTargetPending,
   }),
   useSchedulerJobDisplayNameCapability: () => ({
     data: hostCapability.displayName,
@@ -141,6 +144,7 @@ describe('JobFormModal schedule compatibility', () => {
     agentCatalog.retry = () => {};
     agentCatalog.useRealPicker = false;
     hostCapability.conversationTarget = false;
+    hostCapability.conversationTargetPending = false;
     hostCapability.displayName = true;
   });
 
@@ -1954,6 +1958,29 @@ describe('Run in: external engines only where the host runs chat automations', (
       expect((submit as HTMLButtonElement).disabled).toBe(true);
     },
   );
+
+  test('names no destination or Agent fault until the host has answered', () => {
+    hostCapability.conversationTarget = undefined;
+    hostCapability.conversationTargetPending = true;
+    const { rerender } = render(<JobFormModal onClose={vi.fn()} />);
+    fill();
+    const guesses = /An output file|Its own chat|^Automations need an agent/;
+    expect(screen.queryByText(guesses)).toBeNull();
+    expect(
+      screen.getByRole('status', { name: 'Loading where results go' }),
+    ).toBeTruthy();
+    const submit = () =>
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Create automation',
+      });
+    expect(submit().disabled).toBe(true);
+
+    hostCapability.conversationTarget = true;
+    hostCapability.conversationTargetPending = false;
+    rerender(<JobFormModal onClose={vi.fn()} />);
+    expect(screen.getByText('Its own chat')).toBeTruthy();
+    expect(submit().disabled).toBe(false);
+  });
 
   test('a capable host defaults to its own chat and runs the external Agent there', () => {
     hostCapability.conversationTarget = true;

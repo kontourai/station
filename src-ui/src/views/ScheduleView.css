@@ -77,6 +77,11 @@
   color: var(--st-danger-ink);
   margin-top: 0.25rem;
 }
+/* A link under a field starts where the field's text around it does. */
+.schedule__field > .button--link {
+  align-self: flex-start;
+  padding-inline: 0;
+}
 /* The Agent-catalog read's own retry, inline in the field's error line. */
 .schedule__field-retry {
   border: none;
