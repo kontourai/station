@@ -507,6 +507,7 @@ function commandLineOf(pid: number): Promise<string> {
         timeout: 5_000,
         maxBuffer: 4 * 1024 * 1024,
         env: scrubBootInternalSecrets({ ...process.env, LC_ALL: 'C' }),
+        windowsHide: true,
       },
       (error, stdout) => {
         // It answers 1, and says nothing, when there is no such process.

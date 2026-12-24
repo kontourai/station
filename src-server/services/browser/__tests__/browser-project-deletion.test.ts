@@ -136,7 +136,7 @@ describe.skipIf(process.platform === 'win32')('a lock on the profile', () => {
         '--',
         `--user-data-dir=${f.profile('pier')}`,
       ],
-      { stdio: 'ignore' },
+      { stdio: 'ignore', windowsHide: true },
     );
     const ended = once(browser, 'exit');
     try {
