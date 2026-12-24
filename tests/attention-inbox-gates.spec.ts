@@ -192,6 +192,8 @@ test.describe('Attention inbox — gate items (station#612)', () => {
   test('a stopped run is accepted on its own page, and its entry leaves without a reload', async ({
     page,
   }) => {
+    // Two pages, each loaded for the first time.
+    test.setTimeout(90_000);
     // The Flow preview stays off: the entry leads to the run all the same.
     await seedOrchestrationRoutes(page);
     await routeEmptyOrdinaryNotifications(page);
