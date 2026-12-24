@@ -2462,8 +2462,8 @@ pane, a region or a side panel of the Coding workbench, and it adds no
 server read beyond the pull request links Chat details already reads.
 
 - **Rows are facts the dock already holds.** Workspace (the session's
-  project and directory; opens Open in Coding under the composer menu's own gate,
-  otherwise the project page), Branch (`gitStatus`: branch, changed-file
+  project and directory; opens Open in Chats, or a plugin layout's own entry,
+  under the composer menu's own gate, otherwise the project page), Branch (`gitStatus`: branch, changed-file
   count, ahead/behind; opens the Active work Changed files panel), Activity
   (the inbox row's status-ladder line for this chat from
   `useOptionalObservedWorkStatus`, the Background tasks count and the
