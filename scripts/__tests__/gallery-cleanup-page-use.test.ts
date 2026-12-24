@@ -123,12 +123,13 @@ function pageUseInCleanups(texts: Record<string, string>): string[] {
       const { parent } = node;
       if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
         if (!ts.isCallExpression(parent.parent)) return;
-        // `Array.from(…).fill(0)` is not a form field.
+        // `Array(9).fill(0)` and `localStorage.clear()` are not form fields.
         if (
-          ts.isCallExpression(parent.expression) ||
-          ts.isNewExpression(parent.expression)
+          /^(new )?Array\b|^(local|session)Storage$/.test(
+            parent.expression.getText(),
+          )
         )
-          if (/^(new )?Array\b/.test(parent.expression.getText())) return;
+          return;
         if (PAGE_USE.has(node.text)) {
           const file = node.getSourceFile();
           const { line } = file.getLineAndCharacterOfPosition(node.getStart());
