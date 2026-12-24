@@ -243,6 +243,12 @@
 
 .flow-accept-exception {
   display: grid;
+  gap: var(--k-space-4);
+}
+
+/* What counts as passed and what is missing read as one statement. */
+.flow-accept-exception__effect {
+  display: grid;
   gap: var(--k-space-2);
 }
 
@@ -251,15 +257,8 @@
   margin: 0;
 }
 
-.flow-accept-exception textarea {
-  width: 100%;
-  min-height: 72px;
-  box-sizing: border-box;
-}
-
-.flow-accept-exception__person {
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+.flow-accept-exception ul {
+  padding-inline-start: var(--k-space-4);
 }
 
 .flow-accept-exception__error {

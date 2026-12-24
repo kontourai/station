@@ -5,6 +5,7 @@ import {
   type GateExceptionAttentionItem,
   useQueryClient,
 } from '@kontourai/station-sdk';
+import { Field, Textarea } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -129,32 +130,37 @@ function AcceptExceptionDialog({
           if (canSubmit && !mutation.isPending) mutation.mutate();
         }}
       >
-        {missing.length > 0 ? (
-          <>
-            <p>“{step}” will count as passed, although this is missing:</p>
-            <ul>
-              {missing.map(({ id, text }) => (
-                <li key={id}>{text}</li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p>“{step}” will count as passed, although its check failed.</p>
-        )}
-        <p>
-          The run does not go on by itself. This takes effect the next time the
-          run is checked.
-        </p>
-        <label htmlFor={reasonId}>Reason</label>
-        <textarea
-          id={reasonId}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          required
-        />
-        <p className="flow-accept-exception__person">
-          Recorded as: {ACCEPTED_BY}.
-        </p>
+        <div className="flow-accept-exception__effect">
+          {missing.length > 0 ? (
+            <>
+              <p>“{step}” will count as passed, although this is missing:</p>
+              <ul>
+                {missing.map(({ id, text }) => (
+                  <li key={id}>{text}</li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p>“{step}” will count as passed, although its check failed.</p>
+          )}
+          <p>
+            The run does not go on by itself. This takes effect the next time
+            the run is checked.
+          </p>
+        </div>
+        <Field
+          label="Reason"
+          htmlFor={reasonId}
+          hint={`Recorded as: ${ACCEPTED_BY}.`}
+        >
+          <Textarea
+            id={reasonId}
+            value={reason}
+            rows={3}
+            onChange={(event) => setReason(event.target.value)}
+            required
+          />
+        </Field>
         <div className="notice-actions">
           <NoticeAction type="button" onClick={onClose}>
             Cancel
