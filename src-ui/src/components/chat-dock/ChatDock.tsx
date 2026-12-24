@@ -6613,7 +6613,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   // Use the project shown by this dock, including explicit No project.
   // A fork keeps its own source project.
-  const newChatDefaultProjectSlug = resolveNewChatModalDefaultProjectSlug({
+  const shownProjectSlug = resolveNewChatModalDefaultProjectSlug({
     forkProjectSlug: forkSource?.projectSlug,
     hasImmutableProjectScope,
     immutableProjectSlug: projectSlug,
@@ -6621,6 +6621,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     dockChromeProjectSlug,
     routeActiveProjectSlug,
   });
+  // The dock's own draft outlives a change of page. With something in it, it
+  // stays with the Project it was written for, or it would start in another
+  // one; an empty draft follows the page.
+  const draftProject = useRef({ slug: shownProjectSlug, held: false });
+  const holdsProject =
+    showNewChatModal &&
+    newChatDraftHasContent() &&
+    (restingDraft.current || draftProject.current.held);
+  draftProject.current = {
+    slug: holdsProject ? draftProject.current.slug : shownProjectSlug,
+    held: holdsProject,
+  };
+  const newChatDefaultProjectSlug = draftProject.current.slug;
   // The scope a New chat draft opens for, which its kept text belongs to.
   const newChatScope =
     (newChatProjectOverride

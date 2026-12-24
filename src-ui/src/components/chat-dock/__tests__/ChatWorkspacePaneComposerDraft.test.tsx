@@ -3150,6 +3150,58 @@ test('a page change that opens a chat leaves the dock’s own draft for it, with
   expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
 });
 
+test('the dock’s own draft stays with the Project it was written for, and an empty one follows the page', async () => {
+  navigationStore.navigate('/projects/pulse', { dock: 'open' });
+  renderDockedPane();
+  await act(async () => {});
+  await screen.findByRole('region', { name: 'New chat picker' });
+  const project = () => pickerProps.at(-1)!.activeProjectSlug;
+  expect(project()).toBe('pulse');
+
+  // Nothing written: another Project's page makes it that Project's.
+  act(() => navigationStore.navigate('/projects/other'));
+  expect(project()).toBe('other');
+  act(() => navigationStore.navigate('/projects/pulse'));
+  expect(project()).toBe('pulse');
+
+  act(() => pickerProps.at(-1)!.onDraftChange('Round the tide times'));
+  act(() => navigationStore.navigate('/projects/other'));
+  expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('other');
+  expect(project()).toBe('pulse');
+  // New chat returns to the open draft, and does not move it either.
+  act(() => {
+    dispatchNewChatIntent({});
+  });
+  expect(project()).toBe('pulse');
+
+  // Dismissed on the other page, its text is still the first Project's.
+  act(() => pickerProps.at(-1)!.onClose());
+  await act(async () => {});
+  act(() => {
+    dispatchNewChatIntent({});
+  });
+  await waitFor(() => expect(project()).toBe('other'));
+  expect(pickerProps.at(-1)!.initialPrompt).toBeUndefined();
+  act(() => pickerProps.at(-1)!.onClose());
+  await act(async () => {});
+  act(() => navigationStore.navigate('/projects/pulse'));
+  act(() => {
+    dispatchNewChatIntent({});
+  });
+  await waitFor(() => expect(project()).toBe('pulse'));
+  expect(pickerProps.at(-1)!.initialPrompt).toBe('Round the tide times');
+});
+
+test('a file alone keeps the dock’s own draft with its Project', async () => {
+  navigationStore.navigate('/projects/pulse', { dock: 'open' });
+  renderDockedPane();
+  await act(async () => {});
+  await screen.findByRole('region', { name: 'New chat picker' });
+  act(() => pickerProps.at(-1)!.onDraftChange('', true));
+  act(() => navigationStore.navigate('/projects/other'));
+  expect(pickerProps.at(-1)!.activeProjectSlug).toBe('pulse');
+});
+
 test('a phone keeps its Chats list and a hidden layout does not open a draft', async () => {
   dockProbe.mobile = true;
   navigationStore.navigate('/', { dock: 'open' });
