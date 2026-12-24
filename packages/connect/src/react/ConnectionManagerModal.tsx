@@ -107,11 +107,6 @@ export interface ConnectionManagerModalProps {
    * copy without a Reconnect control.
    */
   onReconnectLocalService?: () => Promise<boolean>;
-  /**
-   * Developer tools is on in the host app: Connect a device offers Make
-   * reachable on my tailnet.
-   */
-  developerTools?: boolean;
   /** Persistent trigger to restore after a parent chooser is replaced. */
   returnFocusTarget?: HTMLElement | null;
   /**

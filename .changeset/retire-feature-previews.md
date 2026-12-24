@@ -28,14 +28,6 @@ host serves it. `PULL_REQUEST_FEEDBACK_PREVIEW_ID` and
 `PULL_REQUEST_HEAD_REVIEW_PREVIEW_ID` name `graduated` entries that read as
 the agent feedback setting.
 
-Reachable from Connect a device graduated with **Make reachable on my
-tailnet** behind Developer tools. `StationTailnetPublishRequest` adds
-`developerTools`; without it, or a home whose preview was saved on
-(`hostReachabilityKept`, carried once at startup, `StationReachability.publishKept`),
-the publish answers `developer_tools_off`. Removal never needs it. Connect's
-`ConnectionManagerModal` and `HostDevicePairingPanel` take `developerTools`,
-and Stop sharing shows whenever the Station shares an origin.
-
 Add `ENGINE_NOT_OFFERED_CODE` (`engine_not_offered`), which a hosted Station
 returns when asked to start the GitHub Copilot SDK engine.
 `AgentStationToolsView.unavailable.action.kind` adds `station-tools-setting`,

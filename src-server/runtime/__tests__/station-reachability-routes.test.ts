@@ -124,8 +124,6 @@ function fakeTailscale(options: { offFails?: boolean; status?: string } = {}) {
 function createHarness(
   options: {
     localClientsOnly?: boolean;
-    /** The home kept Make reachable without Developer tools. */
-    publishKept?: boolean;
     offFails?: boolean;
     probe?: (
       origin: string,
@@ -217,7 +215,6 @@ function createHarness(
     },
     reachability: {
       localClientsOnly: () => options.localClientsOnly === true,
-      publishKept: () => options.publishKept === true,
       apiPort: API_PORT,
       routes: async () => [],
       loopbackOnly: () => true,
@@ -242,15 +239,7 @@ function createHarness(
     app.request(path, init, {
       incoming: { socket: { remoteAddress: peer } },
     } as TestBindings);
-  // A publish comes from a client with Developer tools on unless a test says
-  // otherwise; every other request sends its own body.
-  const post = (
-    path: string,
-    credential: string | undefined,
-    body: object = path === STATION_TAILNET_PUBLISH_PATH
-      ? { developerTools: true }
-      : {},
-  ) =>
+  const post = (path: string, credential: string | undefined, body = {}) =>
     request(path, {
       method: 'POST',
       headers: {
@@ -525,65 +514,6 @@ describe('reachability routes', () => {
       STATION_TAILNET_UNPUBLISH_PATH,
       MASTER_CREDENTIAL,
       { origin },
-    );
-    expect(removed.status).toBe(200);
-    expect(await removed.json()).toEqual({ status: 'removed', origin });
-    expect(JSON.parse(h.tailscale.serveJson())).toEqual(JSON.parse(SERVE_JSON));
-  });
-
-  // Make reachable is a Developer tools action (2026-12-24); the diagnosis is
-  // everyone's, and Stop sharing never needs Developer tools.
-  test('without Developer tools, Make reachable is refused and runs nothing, while the diagnosis still answers', async () => {
-    const h = createHarness();
-    const read = await h.request(STATION_REACHABILITY_PATH, {
-      headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` },
-    });
-    expect(read.status).toBe(200);
-    const diagnosis = await read.json();
-    expect(diagnosis).toMatchObject({ canPublish: true });
-    expect(diagnosis).not.toHaveProperty('publishKept');
-    h.tailscale.calls.length = 0;
-    const refused = await h.post(
-      STATION_TAILNET_PUBLISH_PATH,
-      MASTER_CREDENTIAL,
-      {},
-    );
-    expect(refused.status).toBe(403);
-    expect(await refused.json()).toEqual({ error: 'developer_tools_off' });
-    expect(h.tailscale.calls).toEqual([]);
-    expect(JSON.parse(h.tailscale.serveJson())).toEqual(JSON.parse(SERVE_JSON));
-  });
-
-  test('a home that kept Make reachable publishes without Developer tools, and the read says so', async () => {
-    const h = createHarness({ publishKept: true });
-    const read = await h.request(STATION_REACHABILITY_PATH, {
-      headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` },
-    });
-    expect(await read.json()).toMatchObject({
-      canPublish: true,
-      publishKept: true,
-    });
-    const reply = await h.post(
-      STATION_TAILNET_PUBLISH_PATH,
-      MASTER_CREDENTIAL,
-      {},
-    );
-    expect(reply.status).toBe(201);
-  });
-
-  test('Stop sharing works without Developer tools, after Developer tools made the address', async () => {
-    const h = createHarness();
-    expect(
-      (await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL)).status,
-    ).toBe(201);
-    const origin = `https://${HOST}:8444`;
-    // The removal request carries no Developer tools claim at all.
-    const removed = await h.post(
-      STATION_TAILNET_UNPUBLISH_PATH,
-      MASTER_CREDENTIAL,
-      {
-        origin,
-      },
     );
     expect(removed.status).toBe(200);
     expect(await removed.json()).toEqual({ status: 'removed', origin });

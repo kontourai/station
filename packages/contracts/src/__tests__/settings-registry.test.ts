@@ -357,8 +357,8 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // and the poller's `enabled` (`=== true`) — absent is off.
         'pullRequestAgentFeedback',
         'taskTrackerFollowUps',
-        // Confirmed against the reachability routes' `publishKept`
-        // (`=== true`) in runtime-routes.ts — absent is off.
+        // Written only by the startup lift (`=== true` there); absent is off,
+        // and the client reads it the same way.
         'hostReachabilityKept',
         // Confirmed against `memoryEnabled` in runtime-routes.ts, read
         // through `booleanSettingSwitch` (`=== true`) — absent is off.

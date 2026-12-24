@@ -109,7 +109,7 @@ preview" outcomes are superseded.
 | `github-task-updates` | GitHub Task updates | December additions | Graduated. |
 | `global-find` | Global find | Chat | Graduated. |
 | `hidden-warnings` | Hide warnings until they change | Chat | Graduated. |
-| `host-reachability` | Reachable from Connect a device | Engines | Graduated. Everyone sees the diagnosis; Make reachable needs Developer tools, kept for a home whose preview was saved on (`hostReachabilityKept`, no Settings row); Stop sharing shows whenever the Station shares. |
+| `host-reachability` | Reachable from Connect a device | Engines | Graduated. Stop sharing shows whenever the Station shares. No server check; Developer tools for setup comes with the main merge, kept for a home whose preview was saved on (`hostReachabilityKept`). |
 | `html-reply-choices` | Visual reply actions | Chat | Graduated. |
 | `inline-browser-activity` | Inline browser activity | Chat | Graduated. |
 | `installation-analytics` | Installation analytics | Engines | Graduated. A saved "off" stops that enrollment's sharing once. |

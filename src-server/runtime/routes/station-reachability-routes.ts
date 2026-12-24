@@ -5,15 +5,10 @@
  * Tailscale work lives in `services/connections/tailscale-serve-exposure.ts`.
  *
  * Graduated from the `host-reachability` Feature Preview on 2026-12-21; a
- * hosted runtime never mounts the options and answers 404. Everyone may read
- * the diagnosis. Make reachable is a Developer tools action (2026-12-24): a
- * publish is refused with `developer_tools_off` unless its request says
- * Developer tools is on, or this home kept the action because its preview was
- * saved on (`hostReachabilityKept`). That is what the panel offers, not an
- * authority. Removal only ever turns a mapping off and never needs it, so
- * anyone who tried sharing can undo it. Publishing and removal are refused
- * under a managed policy that keeps Station on this computer, and to anyone
- * but the operator on this computer.
+ * hosted runtime never mounts the options and answers 404. Removal only
+ * ever turns a mapping off. Publishing and removal are refused under a
+ * managed policy that keeps Station on this computer, and to anyone but the
+ * operator on this computer.
  */
 import {
   isTrustedConsentOrigin,
@@ -23,7 +18,6 @@ import {
   type StationReachability,
   type StationRoute,
   type StationTailnetPublishError,
-  type StationTailnetPublishRequest,
 } from '@kontourai/station-contracts/station-routes';
 import type { Context } from 'hono';
 import {
@@ -39,11 +33,6 @@ import type { StationHttpApp } from '../bootstrap/station-http-app.js';
 export interface StationReachabilityRouteOptions {
   /** True under a managed policy that allows no remote clients. */
   readonly localClientsOnly: () => boolean;
-  /**
-   * True when this home keeps Make reachable without Developer tools (its
-   * `host-reachability` preview was saved on), read at each request.
-   */
-  readonly publishKept: () => boolean;
   /** This Station's API port: what a Serve mapping proxies to. */
   readonly apiPort: number;
   /** This Station's routes answer (`GET /api/system/routes`). */
@@ -62,7 +51,6 @@ export interface StationReachabilityRouteOptions {
 const ERROR_STATUS: Record<StationTailnetPublishError, 403 | 409 | 502 | 504> =
   {
     managed_policy: 403,
-    developer_tools_off: 403,
     tailscale_unavailable: 409,
     magicdns_off: 409,
     no_free_port: 409,
@@ -151,7 +139,6 @@ export function configureStationReachabilityRoutes(
     return c.json({
       ...diagnosis,
       canPublish: input.mayChangeReachability(c),
-      ...(reachability.publishKept() ? { publishKept: true } : {}),
     } satisfies StationReachability);
   });
 
@@ -159,17 +146,6 @@ export function configureStationReachabilityRoutes(
     const refusal = unavailable(c) ?? refuseChange(c);
     if (refusal) return refusal;
     const reachability = options!;
-    let request: StationTailnetPublishRequest | null = null;
-    try {
-      request = (await c.req.json()) as StationTailnetPublishRequest | null;
-    } catch {
-      request = null;
-    }
-    if (request?.developerTools !== true && !reachability.publishKept())
-      return c.json(
-        { error: 'developer_tools_off' },
-        ERROR_STATUS.developer_tools_off,
-      );
     const environmentId = await reachability.environmentId();
     const outcome = await queue(() =>
       publishStationOnTailnet({

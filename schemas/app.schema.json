@@ -516,7 +516,7 @@
     },
     "hostReachabilityKept": {
       "type": "boolean",
-      "description": "Keep Make reachable on my tailnet in Connect a device without Developer tools. Written once at startup for a home whose host-reachability Feature Preview was saved on; not a Settings row. Default off."
+      "description": "Keep tailnet setup in Connect a device without Developer tools, once it asks for them. Written once at startup for a home whose host-reachability Feature Preview was saved on; not a Settings row. Default off."
     },
     "pullRequestAgentFeedback": {
       "type": "boolean",

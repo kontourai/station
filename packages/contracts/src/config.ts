@@ -439,12 +439,12 @@ export interface AppConfig {
    */
   isolatedGitHubRepairs?: boolean;
   /**
-   * Keep **Make reachable on my tailnet** in Connect a device without
-   * Developer tools. Not a Settings row: startup writes it once for a home
-   * whose retired `host-reachability` Feature Preview was saved on, so the
-   * update takes nothing away (2026-12-24). Everyone else gets Make reachable
-   * with Developer tools on. Only the Station operator in person can change
-   * it.
+   * A home whose retired `host-reachability` Feature Preview was saved on
+   * keeps tailnet setup in Connect a device without Developer tools, once
+   * that setup asks for them (2026-12-24). Not a Settings row: startup writes
+   * it once for such a home, so the update takes nothing away. The client
+   * reads it from `GET /config/app`; the server never refuses on it. Only the
+   * Station operator in person can change it.
    */
   hostReachabilityKept?: boolean;
   /**

@@ -158,30 +158,13 @@ export function parseStationRoutesResponse(
  * when it cannot (#6048). Read by the host's Connect a device panel when
  * `GET /api/system/routes` yields no HTTPS address a pairing code can carry.
  * Served by personal Stations; a host that answers 404 (hosted, or an older
- * one with the `host-reachability` preview off) has no diagnosis to give, and
- * the panel keeps its manual address form.
+ * one with the `host-reachability` preview off) has no diagnosis to give, and the panel keeps its manual
+ * address form.
  */
 export const STATION_REACHABILITY_PATH = '/api/pairing/reachability' as const;
-/**
- * Make this Station reachable on the operator's tailnet (Tailscale Serve).
- * The body is a {@link StationTailnetPublishRequest}.
- */
+/** Make this Station reachable on the operator's tailnet (Tailscale Serve). */
 export const STATION_TAILNET_PUBLISH_PATH =
   '/api/pairing/reachability/tailnet' as const;
-
-/**
- * The publish request. Make reachable is a Developer tools action (owner
- * decision of 2026-12-24): a client sends `developerTools: true` only while
- * Developer tools is on in it. A host refuses the publish with
- * `developer_tools_off` unless it says so or the host kept the action for a
- * home whose `host-reachability` preview was saved on
- * ({@link StationReachability.publishKept}). This is what the panel offers,
- * not an authority: publishing stays the operator's on this computer.
- * Removal never needs it.
- */
-export interface StationTailnetPublishRequest {
-  developerTools?: boolean;
-}
 /**
  * Undo {@link STATION_TAILNET_PUBLISH_PATH} for one origin. A POST with a body,
  * like the allowed-address removal, because a DELETE body does not survive
@@ -235,11 +218,6 @@ export interface StationReachability {
   published: string[];
   /** Whether this caller may publish or remove (the operator on this computer). */
   canPublish: boolean;
-  /**
-   * Set when this host keeps Make reachable without Developer tools: the
-   * home had the retired `host-reachability` preview saved on.
-   */
-  publishKept?: boolean;
   /** Set when a managed policy keeps this Station on this computer. */
   managedPolicy?: boolean;
 }
@@ -299,7 +277,6 @@ export function parseStationReachability(
     published: origins,
     canPublish,
     ...(record.managedPolicy === true ? { managedPolicy: true } : {}),
-    ...(record.publishKept === true ? { publishKept: true } : {}),
   };
 }
 
@@ -313,8 +290,6 @@ export interface StationTailnetPublication {
 /**
  * Why a publish or removal was refused. Each has a fix the panel names:
  * - `managed_policy`: an organization policy keeps Station on this computer.
- * - `developer_tools_off`: a publish from a client without Developer tools
- *   on, where the host did not keep the action ({@link StationTailnetPublishRequest}).
  * - `tailscale_unavailable`, `magicdns_off`: see the reachability read.
  * - `no_free_port`: every HTTPS port Station would try is in use.
  * - `serve_failed`: `tailscale serve` refused the change.
@@ -335,7 +310,6 @@ export interface StationTailnetPublication {
  */
 export type StationTailnetPublishError =
   | 'managed_policy'
-  | 'developer_tools_off'
   | 'tailscale_unavailable'
   | 'magicdns_off'
   | 'no_free_port'
@@ -359,7 +333,6 @@ export interface StationTailnetPublishFailure {
 const TAILNET_PUBLISH_ERRORS: ReadonlySet<string> =
   new Set<StationTailnetPublishError>([
     'managed_policy',
-    'developer_tools_off',
     'tailscale_unavailable',
     'magicdns_off',
     'no_free_port',

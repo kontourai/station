@@ -83,8 +83,8 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
     absorbs: ['pull-request-head-review', 'settle-when-done'],
   },
   { previewId: 'task-tracker-follow-ups', settingKey: 'taskTrackerFollowUps' },
-  // Graduated, with Make reachable behind Developer tools; a saved "on"
-  // keeps it without them (2026-12-24). No Settings row.
+  // Graduated; a saved "on" keeps tailnet setup without Developer tools
+  // once Connect a device asks for them (2026-12-24). No Settings row.
   { previewId: 'host-reachability', settingKey: 'hostReachabilityKept' },
   // Became a setting, off by default, on 2026-12-24: collected memories
   // cannot be deleted yet (Release 06). Gates collection and the brief.

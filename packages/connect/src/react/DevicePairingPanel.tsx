@@ -2152,15 +2152,8 @@ export function HostDevicePairingPanel({
   onReconnect,
   quickPair = false,
   focusRequestId,
-  developerTools = false,
 }: {
   focusRequestId?: string;
-  /**
-   * Developer tools is on in this app. Connect a device then offers Make
-   * reachable on my tailnet (a host may also keep it, `publishKept`). Stop
-   * sharing never needs it.
-   */
-  developerTools?: boolean;
   /**
    * "Pair phone": open straight to a pairing code on the best route this
    * Station reports, with every other reachable route one tap away. The
@@ -3079,10 +3072,7 @@ export function HostDevicePairingPanel({
     setPublishing(true);
     setPublishError(null);
     try {
-      const outcome = await publishOnTailnet(
-        authenticatedFetch,
-        developerTools,
-      );
+      const outcome = await publishOnTailnet(authenticatedFetch);
       if ('error' in outcome) {
         setPublishError(outcome.error);
         setStranded(outcome.stranded ?? null);
@@ -3974,8 +3964,8 @@ export function HostDevicePairingPanel({
                     fieldLabel="Browser pairing link to copy"
                   />
                 )}
-                {/* Whenever this Station is sharing, with or without
-                    Developer tools, so it can always be undone. */}
+                {/* Whenever this Station is sharing, so it can always be
+                    undone. */}
                 {reachability?.canPublish &&
                   reachability.published.length > 0 && (
                     <div className="pairing-quick__actions">
@@ -4031,7 +4021,6 @@ export function HostDevicePairingPanel({
           <>
             <StationReachabilityFix
               reachability={reachability}
-              developerTools={developerTools}
               publishing={publishing}
               error={publishError}
               stranded={stranded}

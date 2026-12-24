@@ -742,12 +742,10 @@ browser link and access sit under **More options**. If no HTTPS route exists or
 the code cannot be created, the panel says why and opens the address and access
 form. On a host that serves `GET /api/pairing/reachability`, a missing HTTPS
 route instead shows the host's diagnosis (`GET /api/pairing/reachability`) and one
-fix; the address form moves under **Use another address**. **Make reachable on
-my tailnet**, which publishes the Station with Tailscale Serve and opens the
-code on the new origin, shows only when the host app passes `developerTools`
-(Developer tools on) or the host answers `publishKept`. **More options → Stop
-sharing on my tailnet** shows whenever the Station shares an origin, either
-way. A change that may have left the address
+fix, such as **Make reachable on my tailnet**, which publishes the Station with
+Tailscale Serve and opens the code on the new origin; the address form moves
+under **Use another address**, and **More options → Stop sharing on my
+tailnet**, shown whenever the Station shares an origin, undoes it. A change that may have left the address
 shared keeps it on screen with **Stop sharing** and the command that removes it
 by hand
 ([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device)). The existing client and the phone both connect

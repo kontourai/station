@@ -1243,14 +1243,6 @@ Station totals unchanged.
 the command palette, and its **Monitoring** page in the command palette. It is
 off by default; a direct `/developer` link still opens when it is off.
 
-It also offers **Make reachable on my tailnet** in **Connect a device**, which
-shares this Station on your tailnet with Tailscale Serve. Without it the panel
-still says why a phone can't reach the Station. A Station that had the
-**Reachable from Connect a device** preview on keeps Make reachable without
-Developer tools. **Stop sharing on my tailnet** shows whenever this Station is
-sharing, with Developer tools on or off
-([Connections](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#make-this-station-reachable-from-connect-a-device)).
-
 Enabling it also reveals independent previews: **Account and usage preview**, **Flow delivery preview**,
 **Veritas readiness preview**, **Trust preview**, **Swipe actions preview**,
 **Station routes preview**, **Station updates preview**, **Inbox row

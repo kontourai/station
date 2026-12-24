@@ -1496,10 +1496,6 @@ function hostReachabilityRouteOptions(
   });
   return {
     localClientsOnly: () => localClientsOnly,
-    // Carried once from a saved "on" for the retired preview
-    // (`retired-preview-choices.ts`); read at each request.
-    publishKept: () =>
-      context.configLoader.readAppConfigSync().hostReachabilityKept === true,
     apiPort: context.port,
     routes: async () => (await resolveRoutes()).routes,
     loopbackOnly: () => {
