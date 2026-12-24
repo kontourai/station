@@ -38,7 +38,6 @@ const copy = vi.fn();
 vi.mock('../hooks/useCopyToClipboardToast', () => ({
   useCopyToClipboardToast: () => copy,
 }));
-let scopedRecall = false;
 const createRootMutate = vi.fn();
 type ValidateRoot = ReturnType<
   typeof useValidateKnowledgeRootMutation
@@ -81,9 +80,6 @@ vi.mock('../views/settings/MemoryReview', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'scoped-recall', enabled: scopedRecall }],
-  }),
   useDeleteKnowledgeRootMutation: () => ({ isPending: false }),
   useKnowledgeSourceCapabilitiesQuery: () => ({
     data: { canManageSources: true, canCheckHostPaths: true },
@@ -204,7 +200,6 @@ describe('KnowledgeStoreSection', () => {
   });
 
   beforeEach(() => {
-    scopedRecall = false;
     createRootMutate.mockReset();
     validateRootMutateAsync.mockReset();
     createRootIsPending = false;
@@ -219,7 +214,6 @@ describe('KnowledgeStoreSection', () => {
   });
 
   test('copying a provider command leaves connection and credential entry to the owner', () => {
-    scopedRecall = true;
     render(<KnowledgeStoreSection />);
     fireEvent.click(screen.getByRole('button', { name: 'Connect folder' }));
     fireEvent.click(screen.getByText(/Copy from GitHub/));
@@ -240,7 +234,6 @@ describe('KnowledgeStoreSection', () => {
   });
 
   test('a successful folder check without a directory identity still blocks connection', async () => {
-    scopedRecall = true;
     validateRootMutateAsync.mockResolvedValue({ ok: true });
     render(<KnowledgeStoreSection />);
     fireEvent.click(screen.getByRole('button', { name: 'Connect folder' }));

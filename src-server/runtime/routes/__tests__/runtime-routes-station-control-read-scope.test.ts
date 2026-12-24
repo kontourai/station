@@ -2409,13 +2409,11 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       expect((await direct('list_knowledge_roots', {})).data).toContainEqual(
         expect.objectContaining({ displayName: 'OPERATOR-PERSONAL-NOTE' }),
       );
-      for (const enabled of [false, true]) {
-        await featurePreviews.setEnabled('scoped-recall', enabled);
-        expect(await room('list_knowledge_roots', {})).toMatchObject({
-          success: true,
-          data: [{ displayName: 'A-PROJECT-NOTE' }],
-        });
-      }
+      // Scoped recall graduated on 2026-12-21: the room sees only its Project.
+      expect(await room('list_knowledge_roots', {})).toMatchObject({
+        success: true,
+        data: [{ displayName: 'A-PROJECT-NOTE' }],
+      });
       const headers = {
         authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
         'content-type': 'application/json',

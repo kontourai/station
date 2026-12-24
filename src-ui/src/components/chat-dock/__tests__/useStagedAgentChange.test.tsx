@@ -4,7 +4,6 @@ import {
   agentId,
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
-import { STAGED_CONVERSATION_HANDOFF_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { AgentData } from '../../../contexts/AgentsContext';
@@ -18,12 +17,6 @@ const harness = vi.hoisted(() => ({
   updateChat: vi.fn(),
   readChats: vi.fn(),
   retained: new Map<string, unknown>(),
-}));
-
-vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: STAGED_CONVERSATION_HANDOFF_PREVIEW.id, enabled: true }],
-  }),
 }));
 
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({

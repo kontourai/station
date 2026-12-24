@@ -13,13 +13,6 @@
 export const PROJECT_CHECKOUT_FRESHNESS_VERSION =
   'station.project-checkout-freshness/v1';
 
-/**
- * The graduated Stale checkout warning preview. Hosts list it as on, so
- * clients from before it graduated still show the warning; Stations older
- * than that may still refuse the read while it is off.
- */
-export const PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID = 'stale-project-checkout';
-
 /** `AppConfig.checkoutStaleAfterCommits` when unset. */
 export const DEFAULT_CHECKOUT_STALE_AFTER_COMMITS = 50;
 /** `AppConfig.checkoutStaleAfterDays` when unset. */

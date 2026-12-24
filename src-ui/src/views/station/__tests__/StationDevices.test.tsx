@@ -22,7 +22,6 @@ const state = vi.hoisted(() => ({
   isMobile: false,
   hostLocal: true,
   /** An older Station's `conversation-mcp` choice; a current one lists none. */
-  preview: false as boolean | undefined,
   managedLimit: undefined as unknown,
 }));
 
@@ -30,12 +29,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   StationHttpError: (
     await importOriginal<typeof import('@kontourai/station-sdk')>()
   ).StationHttpError,
-  useFeaturePreviewsQuery: () => ({
-    data:
-      state.preview === undefined
-        ? []
-        : [{ id: 'conversation-mcp', enabled: state.preview }],
-  }),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useAttentionQuery: () => ({ data: { items: [], pendingCount: 0 } }),
   usePairedDevicesQuery: () => ({
     data: state.devices,
@@ -197,7 +191,6 @@ beforeEach(() => {
   state.isMobile = false;
   state.authorityKey = 'a';
   state.hostLocal = true;
-  state.preview = false;
   state.managedLimit = undefined;
   state.peopleReadable = true;
   state.thisDeviceId = undefined;
@@ -326,15 +319,9 @@ describe('Devices with access', () => {
     });
   });
 
-  it('opens MCP setup from Devices unless an older Station has it off, and only with device access', async () => {
+  it('opens MCP setup from Devices, and only with device access', async () => {
     const { refresh } = renderDevices();
     const setup = { name: /Use Station in another app/ };
-    expect(screen.queryByRole('button', setup)).toBeNull();
-    state.preview = true;
-    refresh();
-    expect(await screen.findByRole('button', setup)).toBeTruthy();
-    state.preview = undefined;
-    refresh();
     fireEvent.click(await screen.findByRole('button', setup));
     expect(await screen.findByLabelText('Connection name')).toBeTruthy();
     state.managedLimit = true;

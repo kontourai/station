@@ -3,32 +3,23 @@
  * it checks for that chat merge, if every pull request linked to the chat is
  * then recorded merged.
  *
- * The real poller over the real feedback store, the real settle module, the
- * real work-state store and the real feature-preview registry over the test
- * home, with a forge whose pull request states each test sets. Nothing here
- * reads a forge for settling: every forge read counted below is one the
- * poller makes for feedback. Reads of the preview file are counted on the
- * registry's own file store.
+ * The real poller over the real feedback store, the real settle module and
+ * the real work-state store over the test home, with a forge whose pull
+ * request states each test sets. Nothing here reads a forge for settling:
+ * every forge read counted below is one the poller makes for feedback. Reads
+ * of the `pullRequestAgentFeedback` setting are counted where the runtime
+ * reads it (Open and Settled inbox graduated on 2026-12-21).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PullRequestLinkIdentity } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { createLogger } from '../../../utils/logger.js';
-import {
-  FeaturePreviewRegistry,
-  featurePreviewStatePath,
-} from '../../feature-previews/feature-preview-registry.js';
 import { JsonFileStore } from '../../infra/json-store.js';
-import {
-  createSettleWhenMerged,
-  openSettledInboxOn,
-} from '../../orchestration/conversation-settle-when-merged.js';
+import { createSettleWhenMerged } from '../../orchestration/conversation-settle-when-merged.js';
 import { ConversationWorkStateStore } from '../../orchestration/conversation-work-state-store.js';
-import { GrantsFileStore } from '../../plugins/grants-file-store.js';
 import { normalizeGitHubFeedbackObservation } from '../github-feedback-observation.js';
 import { PullRequestFeedbackDelivery } from '../pull-request-feedback-delivery.js';
 import { PullRequestFeedbackPoller } from '../pull-request-feedback-poller.js';
@@ -56,26 +47,6 @@ const key = (ref: string) => pullRequestFeedbackKey(pr(ref));
 
 const temp = trackTempDirs();
 const closers: Array<() => void> = [];
-/**
- * Every real read of a preview file, by its path: counted on the registry's
- * own file store (`GrantsFileStore.read`, which opens the file), not on a
- * stand-in a test owns. `ordered` lets a harness see where its reads fall
- * among its forge reads and deliveries.
- */
-const previewFileReads: string[] = [];
-const ordered = new Map<string, string[]>();
-beforeEach(() => {
-  previewFileReads.length = 0;
-  ordered.clear();
-  const read = GrantsFileStore.prototype.read;
-  vi.spyOn(GrantsFileStore.prototype, 'read').mockImplementation(function (
-    this: GrantsFileStore<Record<string, unknown>>,
-  ) {
-    previewFileReads.push(this.filePath);
-    ordered.get(this.filePath)?.push('preview file read');
-    return read.call(this);
-  });
-});
 afterEach(() => {
   for (const close of closers.splice(0)) close();
   vi.restoreAllMocks();
@@ -85,20 +56,11 @@ type ForgeState = 'OPEN' | 'MERGED' | 'CLOSED';
 
 async function setup(options: { hook?: 'wired' | 'absent' } = {}) {
   const directory = temp('merged-settles-chat-');
-  // The registry the runtime uses, with Open and Settled inbox bound as
-  // there. Settle when merged rides on the agent feedback setting.
-  const registry = new FeaturePreviewRegistry(
-    directory,
-    createLogger({ name: 'merged-settles-chat', level: 'error' }),
-  );
-  registry.bind({
-    id: 'conversation-resolution',
-    label: 'Open and Settled inbox',
-    description: 'Keep conversations open until you settle them.',
-  });
-  await registry.setEnabled('conversation-resolution', true);
-  /** The `pullRequestAgentFeedback` setting. */
-  const setting = { agentFeedback: true };
+  // Settle when merged rides on the agent feedback setting.
+  /** The `pullRequestAgentFeedback` setting; `unreadable` as a broken config. */
+  const setting = { agentFeedback: true, unreadable: false };
+  /** Reads of the setting since `forgetSettingReads`. */
+  let settingReads = 0;
   const feedback = new PullRequestFeedbackStore(
     join(directory, 'pull-request-feedback.sqlite'),
   );
@@ -114,7 +76,7 @@ async function setup(options: { hook?: 'wired' | 'absent' } = {}) {
   };
   /**
    * What happened, in order: each forge read, each delivery, each time the
-   * previews were read and each evaluation.
+   * setting was read and each evaluation.
    */
   const order: string[] = [];
   /** Every pull request the forge was asked for, in order. */
@@ -147,11 +109,14 @@ async function setup(options: { hook?: 'wired' | 'absent' } = {}) {
   } as unknown as IPullRequestProvider;
   const keysOf = (chat: string) => (world.links.get(chat) ?? []).map(key);
   const warn = vi.fn();
-  const previewFile = featurePreviewStatePath(directory);
-  ordered.set(previewFile, order);
   const settle = createSettleWhenMerged({
     // As the runtime wires it on a self-hosted Station.
-    enabled: () => openSettledInboxOn(registry) && setting.agentFeedback,
+    enabled: () => {
+      settingReads += 1;
+      order.push('setting read');
+      if (setting.unreadable) throw new Error('app config is corrupt JSON');
+      return setting.agentFeedback;
+    },
     person: OPERATOR,
     store: work,
     conversationOf: (id) => id,
@@ -246,10 +211,6 @@ async function setup(options: { hook?: 'wired' | 'absent' } = {}) {
       return undefined;
     }
   };
-  // Reads made while the two previews were switched on are not the feature's.
-  for (let index = previewFileReads.length - 1; index >= 0; index--)
-    if (previewFileReads[index] === previewFile)
-      previewFileReads.splice(index, 1);
   return {
     world,
     work,
@@ -279,15 +240,15 @@ async function setup(options: { hook?: 'wired' | 'absent' } = {}) {
     agentFeedbackSetting: async (enabled: boolean) => {
       setting.agentFeedback = enabled;
     },
-    /** Real reads of this home's preview file since `forgetPreviewReads`. */
-    previewFileReads: () =>
-      previewFileReads.filter((path) => path === previewFile).length,
-    forgetPreviewReads: () => {
-      for (let index = previewFileReads.length - 1; index >= 0; index--)
-        if (previewFileReads[index] === previewFile)
-          previewFileReads.splice(index, 1);
+    /** Reads of the setting since `forgetSettingReads`. */
+    settingReads: () => settingReads,
+    forgetSettingReads: () => {
+      settingReads = 0;
     },
-    previewFile,
+    /** The setting cannot be read, as with a broken app config. */
+    breakSetting: () => {
+      setting.unreadable = true;
+    },
     directory,
     warn,
     pollerWarn,
@@ -360,9 +321,9 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
     await h.tick();
     await h.tick();
     expect(h.settled()).toEqual({});
-    // No merge was seen, so nothing was evaluated and no preview was read.
+    // No merge was seen, so nothing was evaluated and the setting was not read.
     expect(h.evaluate).not.toHaveBeenCalled();
-    expect(h.previewFileReads()).toBe(0);
+    expect(h.settingReads()).toBe(0);
   });
 
   test('a merged pull request whose record was dropped and made again does not settle the chat a person reopened', async () => {
@@ -396,32 +357,32 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
     expect(h.evaluate).toHaveBeenCalledTimes(1);
   });
 
-  // Review 5, finding 7, as decided: the preview's value at the evaluation
+  // Review 5, finding 7, as decided: the setting's value at the evaluation
   // decides. A merge is acted on only in the poll that first stores it.
   test('a merge stored in a poll that ends with agent feedback off is never acted on later: not when agent feedback is turned on, not on a re-read, not when another chat settles, not after its record was dropped and made again', async () => {
     const h = await setup();
     await h.linkAndRead('chat', 'a');
     await h.linkAndRead('other', 'b');
     await h.agentFeedbackSetting(false);
-    h.forgetPreviewReads();
+    h.forgetSettingReads();
     h.world.forge.set('a', 'MERGED');
     await h.tick();
-    // Poll N: the merge was passed on, the preview file read once, and the
+    // Poll N: the merge was passed on, the setting read once, and the
     // list dropped.
     expect(h.evaluate).toHaveBeenCalledTimes(1);
-    expect(h.previewFileReads()).toBe(1);
+    expect(h.settingReads()).toBe(1);
     expect(h.file()).toBeUndefined();
 
     await h.agentFeedbackSetting(true);
-    h.forgetPreviewReads();
+    h.forgetSettingReads();
     // Poll N+1 and a later re-read of the same pull request: no transition
-    // is appended, so nothing is passed on and no preview file is read.
+    // is appended, so nothing is passed on and the setting is not read.
     const before = h.reads.length;
     await h.tick();
     await h.tick();
     expect(h.reads.slice(before).filter((ref) => ref === 'a')).toHaveLength(2);
     expect(h.evaluate).toHaveBeenCalledTimes(1);
-    expect(h.previewFileReads()).toBe(0);
+    expect(h.settingReads()).toBe(0);
     expect(h.settled()).toEqual({});
 
     // Another chat's pull request merges: only that chat is passed on and
@@ -449,22 +410,22 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
     expect(h.evaluate).toHaveBeenCalledTimes(2);
   });
 
-  test('a merge stored with agent feedback off, agent feedback turned on before that poll’s evaluation: the chat is settled, with exactly one read of the preview file', async () => {
+  test('a merge stored with agent feedback off, agent feedback turned on before that poll’s evaluation: the chat is settled, with exactly one read of the setting', async () => {
     const h = await setup();
     await h.linkAndRead('chat', 'a');
     await h.agentFeedbackSetting(false);
     h.world.forge.set('a', 'MERGED');
-    // Delivery is held; meanwhile the preview is switched on in Settings.
+    // Delivery is held; meanwhile the setting is switched on in Settings.
     h.duringNextDelivery(async () => {
       expect(h.feedback.observation(key('a'))?.observation.state).toBe(
         'MERGED',
       );
       await h.agentFeedbackSetting(true);
-      h.forgetPreviewReads();
+      h.forgetSettingReads();
     });
     await h.tick();
     // There is one read, after the deliveries, and it decides.
-    expect(h.previewFileReads()).toBe(1);
+    expect(h.settingReads()).toBe(1);
     expect(h.evaluate).toHaveBeenCalledTimes(1);
     expect(h.settled()).toEqual({ chat: new Date(h.world.now).toISOString() });
     expect(h.automatic()).toEqual(h.settled());
@@ -685,7 +646,7 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
   });
 });
 
-describe('with a preview off the poller is the one without this feature', () => {
+describe('with the setting off the poller is the one without this feature', () => {
   test('the same reads and the same deliveries as with no hook installed, and no file', async () => {
     const script = async (h: Awaited<ReturnType<typeof setup>>) => {
       await h.linkAndRead('chat', 'a', 'b');
@@ -731,11 +692,11 @@ describe('with a preview off the poller is the one without this feature', () => 
     h.world.forge.set('a', 'MERGED');
     h.duringNextDelivery(async () => {
       await h.agentFeedbackSetting(false);
-      h.forgetPreviewReads();
+      h.forgetSettingReads();
     });
     await h.tick();
     expect(h.evaluate).toHaveBeenCalledTimes(1);
-    expect(h.previewFileReads()).toBe(1);
+    expect(h.settingReads()).toBe(1);
     expect(h.file()).toBeUndefined();
     // Turned on again, that merge is not seen a second time: a re-read
     // appends no transition, and nothing was kept from the dropped list.
@@ -749,39 +710,39 @@ describe('with a preview off the poller is the one without this feature', () => 
 
 // Review 4, finding 9: nothing of this feature is in the poller's read path.
 describe('nothing the feature does reaches feedback', () => {
-  test('in a poll that sees no merge nothing is passed on and the preview file is not read', async () => {
+  test('in a poll that sees no merge nothing is passed on and the setting is not read', async () => {
     const h = await setup();
     await h.linkAndRead('chat', 'a', 'b');
-    h.forgetPreviewReads();
+    h.forgetSettingReads();
     h.order.length = 0;
     await h.tick();
     h.world.forge.set('a', 'CLOSED');
     await h.tick();
     expect(h.reads.length).toBeGreaterThan(4);
     expect(h.evaluate).not.toHaveBeenCalled();
-    expect(h.previewFileReads()).toBe(0);
+    expect(h.settingReads()).toBe(0);
     expect(h.order.filter((step) => !/^(read|deliver) /.test(step))).toEqual(
       [],
     );
   });
 
-  test('an empty list reads no preview file and decides nothing', async () => {
+  test('an empty list reads no setting and decides nothing', async () => {
     const h = await setup();
-    h.forgetPreviewReads();
+    h.forgetSettingReads();
     h.evaluate([]);
-    expect(h.previewFileReads()).toBe(0);
+    expect(h.settingReads()).toBe(0);
     expect(h.file()).toBeUndefined();
   });
 
-  // Review 5, finding 7: the count is of real reads of the preview file.
-  test('in a poll that sees merges the preview file is read exactly once, after every read and every delivery of that poll', async () => {
+  // Review 5, finding 7: the count is of reads of the setting.
+  test('in a poll that sees merges the setting is read exactly once, after every read and every delivery of that poll', async () => {
     const h = await setup();
     await h.linkAndRead('one', 'a');
     await h.linkAndRead('two', 'b');
     h.world.forge.set('a', 'MERGED');
     h.world.forge.set('b', 'MERGED');
     h.order.length = 0;
-    h.forgetPreviewReads();
+    h.forgetSettingReads();
     await h.tick();
     const passedOn = h.order.indexOf('evaluate');
     expect(h.order.slice(0, passedOn).sort()).toEqual([
@@ -790,8 +751,8 @@ describe('nothing the feature does reaches feedback', () => {
       'read a',
       'read b',
     ]);
-    expect(h.order.slice(passedOn)).toEqual(['evaluate', 'preview file read']);
-    expect(h.previewFileReads()).toBe(1);
+    expect(h.order.slice(passedOn)).toEqual(['evaluate', 'setting read']);
+    expect(h.settingReads()).toBe(1);
     expect(Object.keys(h.settled()).sort()).toEqual(['one', 'two']);
   });
 
@@ -814,16 +775,15 @@ describe('nothing the feature does reaches feedback', () => {
       },
     ],
     [
-      'the preview file cannot be read',
+      'the setting cannot be read',
       (h: Awaited<ReturnType<typeof setup>>) => {
-        // Not JSON: the registry's store refuses it.
-        writeFileSync(h.previewFile, '{ not json');
-        h.forgetPreviewReads();
+        h.breakSetting();
+        h.forgetSettingReads();
         return {
           reached: () => {
-            expect(h.previewFileReads()).toBe(1);
+            expect(h.settingReads()).toBe(1);
             expect(h.warn).toHaveBeenCalledWith(
-              'The settle-when-merged previews were not read',
+              'The settle-when-merged setting was not read',
               { error: expect.stringContaining('corrupt JSON') },
             );
           },
@@ -878,13 +838,13 @@ describe('nothing the feature does reaches feedback', () => {
     h.world.forge.set('a', 'MERGED');
     h.world.now += 7 * HOUR;
     h.order.length = 0;
-    h.forgetPreviewReads();
+    h.forgetSettingReads();
     await h.poller.refresh('chat');
     expect(h.order).toEqual([
       'read a',
       'deliver chat',
       'evaluate',
-      'preview file read',
+      'setting read',
     ]);
     expect(Object.keys(h.settled())).toEqual(['chat']);
   });

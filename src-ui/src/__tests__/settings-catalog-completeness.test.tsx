@@ -539,18 +539,6 @@ vi.mock('@kontourai/station-sdk', async () => {
               },
             ]
           : []),
-        // A current host no longer lists the retired sharing preview; an
-        // older one lists it off and refuses the sharing route.
-        ...(projectSharingPreviewEnabled
-          ? []
-          : [
-              {
-                id: 'project-sharing-setting',
-                label: 'Project sharing setting',
-                description: 'Show project sharing setup.',
-                enabled: false,
-              },
-            ]),
         // Graduated entries a personal Station lists: Settings shows the
         // settings that replaced these previews only beside them.
         {
@@ -2931,21 +2919,6 @@ describe('settings catalog completeness', () => {
     await waitFor(() => expect(window.location.search).toBe('?view=system'));
     expect(container.querySelector('#desktop-app-updates')).toBeNull();
     expect(screen.getByText('Available in the desktop app.')).toBeTruthy();
-  });
-
-  test('a sharing highlight on an older host whose preview is off strips itself as unavailable', async () => {
-    Element.prototype.scrollIntoView = vi.fn();
-    window.history.replaceState(
-      {},
-      '',
-      '/settings?view=system&highlight=project-sharing',
-    );
-    const { container } = await renderSettings();
-    await waitFor(() => expect(window.location.search).toBe('?view=system'));
-    expect(container.querySelector('#project-sharing')).toBeNull();
-    expect(
-      screen.getByText('That Settings target is no longer available.'),
-    ).toBeTruthy();
   });
 
   test('repeats the same mounted leaf request and focuses its editable control', async () => {

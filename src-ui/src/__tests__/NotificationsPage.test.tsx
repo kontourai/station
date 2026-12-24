@@ -63,8 +63,6 @@ let notifications: Notification[];
 let personFeed: Notification[] = [];
 const markPersonRead = vi.fn(async () => 'read');
 let previews: { id: string; enabled: boolean }[];
-/** A Station from before Attention snooze graduated, with it turned off. */
-const OLDER_SNOOZE_OFF = { id: 'attention-snooze', enabled: false };
 let noticeError: Error | undefined;
 let noticesReadable: boolean;
 let noticesLoading: boolean;
@@ -381,23 +379,6 @@ test('snoozed requests are listed apart, with Wake now, and never in the list', 
   ).toBeTruthy();
 });
 
-test('snoozed requests are not listed apart on an older Station with Attention snooze off', () => {
-  previews = [OLDER_SNOOZE_OFF];
-  attention.items = [
-    approval('alpha'),
-    failed('snoozed', { snoozedUntil: later, title: 'Snoozed build' }),
-  ];
-  window.history.replaceState({}, '', '/inbox?tab=snoozed');
-  mount();
-  expect(screen.queryByRole('region', { name: /Snoozed/ })).toBeNull();
-  expect(screen.queryByText('Snoozed build')).toBeNull();
-  expect(
-    screen
-      .getByRole('tab', { name: /Needs attention/ })
-      .getAttribute('aria-selected'),
-  ).toBe('true');
-});
-
 const searchBox = () => screen.getByPlaceholderText('Search notifications…');
 const listRow = (name: string) => screen.queryByRole('button', { name });
 
@@ -690,20 +671,6 @@ test('a snoozed approval link focuses the Snoozed row and keeps Wake now', () =>
     'approval:paused',
     expect.anything(),
   );
-});
-
-test('a snoozed approval link keeps its stored copy out of All on an older Station with the preview off', () => {
-  previews = [OLDER_SNOOZE_OFF];
-  attention.items = [snoozedApproval];
-  notifications = [snoozedApprovalCopy, stored()];
-  window.history.replaceState({}, '', '/inbox?approval=paused');
-
-  mount();
-  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
-  expect(
-    screen.getByRole('button', { name: 'Finished the report' }),
-  ).toBeTruthy();
-  expect(screen.queryByText('Stored paused approval')).toBeNull();
 });
 
 test.each(['attention', 'notifications'] as const)(
@@ -2687,7 +2654,7 @@ describe('Notification inbox', () => {
     ['wide', false],
     ['phone', true],
   ])(
-    'the %s inbox detail snoozes the selected attention item unless an older Station has Attention snooze off',
+    'the %s inbox detail snoozes the selected attention item',
     async (_, phone) => {
       vi.stubGlobal('matchMedia', (query: string) => ({
         matches: phone,
@@ -2696,8 +2663,7 @@ describe('Notification inbox', () => {
         removeEventListener: () => {},
       }));
       const writes = matrixServer();
-      previews = [...previews, OLDER_SNOOZE_OFF];
-      const view = mount();
+      mount();
       const detail = () =>
         within(screen.getByRole('region', { name: 'Notification details' }));
       const menu = () => detail().getByRole('button', { name: 'More actions' });
@@ -2705,14 +2671,7 @@ describe('Notification inbox', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Tests failed' }));
       expect(detail().getByText('Tests failed')).toBeTruthy();
-      fireEvent.click(menu());
-      expect(screen.queryByRole('menuitem', snoozeOption)).toBeNull();
       expect(writes).toEqual([]);
-      fireEvent.click(menu());
-
-      // The Station upgrades: its catalog no longer lists the preview.
-      previews = previews.filter((preview) => preview !== OLDER_SNOOZE_OFF);
-      view.refresh();
       fireEvent.click(menu());
       fireEvent.click(screen.getByRole('menuitem', snoozeOption));
 
@@ -2767,8 +2726,6 @@ describe('Notification inbox', () => {
   });
 
   test('a failed activity read keeps attention actionable and a missing link never selects another decision', () => {
-    // Without snooze the row's only menu action needs the activity read.
-    previews = [...previews, OLDER_SNOOZE_OFF];
     noticeError = new TypeError('Failed to fetch');
     window.history.replaceState({}, '', '/inbox?pairing=gone');
     const view = mount();
@@ -2784,7 +2741,6 @@ describe('Notification inbox', () => {
     expect(document.activeElement).toBe(search);
     fireEvent.change(search, { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Build failed' }));
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
     noticeError = undefined;
     view.refresh();
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));

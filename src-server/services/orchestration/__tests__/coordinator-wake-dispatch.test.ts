@@ -119,11 +119,11 @@ async function boot(adapters: ProviderAdapterShape[]): Promise<World> {
     error: vi.fn(),
   } as never);
   const preview = previews.bind({
-    id: 'coordinator-session',
+    id: 'fixture-coordinator-knob',
     label: 'Coordinator chat',
     description: 'test',
   });
-  await previews.setEnabled('coordinator-session', true);
+  await previews.setEnabled('fixture-coordinator-knob', true);
   let placement: ReturnType<typeof wireCoordinatorWakes> | undefined;
   const store = new EventStore(join(tmp, 'orchestration.sqlite'));
   const bus = new EventBus();
@@ -288,7 +288,7 @@ async function boot(adapters: ProviderAdapterShape[]): Promise<World> {
     notifications,
     routes,
     setPreview: (enabled) =>
-      previews.setEnabled('coordinator-session', enabled),
+      previews.setEnabled('fixture-coordinator-knob', enabled),
     passFinishWindow: async (what) => {
       const due = await waitFor(
         liveWindows,

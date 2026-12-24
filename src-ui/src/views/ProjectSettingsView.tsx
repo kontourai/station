@@ -5,7 +5,6 @@ import { PROJECT_ROOM_COORDINATOR_PREVIEW_ID } from '@kontourai/station-contract
 import { PROJECT_GOAL_MAX_CHARS } from '@kontourai/station-contracts/project-session-context';
 import { PULL_REQUEST_FEEDBACK_PREVIEW_ID } from '@kontourai/station-contracts/pull-request-feedback';
 import {
-  useFeaturePreviewsQuery,
   useGitStatusQuery,
   useProjectLayoutsQuery,
   useUpdateProjectMutation,
@@ -49,7 +48,6 @@ import { visibleProjectViews } from '../lib/project-views';
 import { workspaceModeCopy } from '../lib/workspace-mode-copy';
 import { CustomizeDetailTitle } from './customize/CustomizeDetailTitle';
 import { ProjectSettingsPhoneNav } from './project-settings/ProjectSettingsPhoneNav';
-import { PROJECT_COORDINATION_PREVIEW_ID } from './project-settings/projectCoordinationPreview';
 import {
   type AgentFeedbackSwitches,
   useAgentFeedbackDefaults,
@@ -60,13 +58,9 @@ import {
   buildProjectForm,
   buildProjectSavePayload,
 } from './project-settings/utils';
-import {
-  STATION_FLEET_PREVIEW,
-  stationSectionPath,
-} from './station/station-sections';
+import { stationSectionPath } from './station/station-sections';
 import './editor-layout.css';
 import './ProjectSettingsView.css';
-import { graduatedOn } from '../hooks/useGraduatedFeature';
 
 const SECTIONS = [
   ['general', 'General'],
@@ -106,14 +100,11 @@ const ALIASES = {
   'agent-feedback': 'pull-requests',
 };
 const PREVIEWS = {
-  memory: [PROJECT_COORDINATION_PREVIEW_ID, 'Project memory, models and usage'],
-  usage: [PROJECT_COORDINATION_PREVIEW_ID, 'Project memory, models and usage'],
   coordinator: [
     PROJECT_ROOM_COORDINATOR_PREVIEW_ID,
     'Project Room coordinator',
   ],
   schedules: ['project-schedules', 'Project schedules'],
-  'task-connections': [STATION_FLEET_PREVIEW, 'Station Fleet'],
   'open-factory': [PROJECT_OPEN_FACTORY_PREVIEW_ID, 'Factory inspection'],
   'open-factory-runs': [OPEN_FACTORY_RUNS_PREVIEW_ID, 'Factory runs'],
 } as const;
@@ -123,8 +114,6 @@ const PREVIEWS = {
  * They are ordinary sections, not grouped under Previews.
  */
 const RETIRED_PREVIEW_SECTIONS: ReadonlySet<string> = new Set([
-  'memory',
-  'usage',
   'coordinator',
   'schedules',
 ]);
@@ -249,16 +238,7 @@ function ProjectSettingsEditor({
   const { navigate } = useNavigation();
   const mobile = useIsMobile();
   const { flags, previewsLoading } = useSurfaceVisibility();
-  const secondStation = useSecondStation({
-    ask: flags.has(STATION_FLEET_PREVIEW),
-  });
-  // Older hosts refuse Pause while their former `project-pause-archive`
-  // preview is off. Drop this check when those hosts age out.
-  const pauseEnabled = graduatedOn(
-    useFeaturePreviewsQuery().data,
-    'project-pause-archive',
-  );
-  const coordinationOn = flags.has(PROJECT_COORDINATION_PREVIEW_ID);
+  const secondStation = useSecondStation({ ask: true });
   const coordinator = useProjectRoomCoordinatorCapability(
     flags.has(PROJECT_ROOM_COORDINATOR_PREVIEW_ID),
   );
@@ -470,7 +450,7 @@ function ProjectSettingsEditor({
     )
       return;
     const options = {
-      projectCoordination: coordinationOn,
+      projectCoordination: true,
       agentInstructions: graduated,
       views: capability.data?.views === true,
     };
@@ -505,9 +485,7 @@ function ProjectSettingsEditor({
   // Task connections need another Station to connect to; with one, the
   // section is not listed (its route stays and says why).
   const needsSecondStation =
-    activeSection === 'task-connections' &&
-    flags.has(STATION_FLEET_PREVIEW) &&
-    !secondStation;
+    activeSection === 'task-connections' && !secondStation;
   const values: Record<string, string | undefined> = {
     general: form.name,
     workspace: [
@@ -532,7 +510,7 @@ function ProjectSettingsEditor({
       : id === 'people'
         ? people
         : id === 'task-connections'
-          ? previewAllowed(id) && secondStation
+          ? secondStation
           : id in PREVIEWS
             ? previewAllowed(id as keyof typeof PREVIEWS)
             : true,
@@ -687,7 +665,7 @@ function ProjectSettingsEditor({
           <>
             <LazyBoundary
               load={loadChat}
-              componentProps={{ ...fields, coordinationOn }}
+              componentProps={{ ...fields, coordinationOn: true }}
               pending={pending}
             />
             {/* Listed only where the host offers shared Task agents. */}
@@ -837,14 +815,9 @@ function ProjectSettingsEditor({
               savedForm,
               setForm,
               setField,
-              instructionsAvailable:
-                graduated || coordinationOn
-                  ? true
-                  : capability.isPending || previewsLoading
-                    ? undefined
-                    : false,
+              instructionsAvailable: true,
               graduated,
-              pauseEnabled,
+              pauseEnabled: true,
             }}
             pending={pending}
           />

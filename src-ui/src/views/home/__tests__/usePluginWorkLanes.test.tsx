@@ -27,7 +27,6 @@ const host = vi.hoisted(() => ({
     authorityKey: 'operator',
     isCurrent: () => true,
   },
-  settlementEnabled: false,
 }));
 
 vi.mock('../../../contexts/ApiBaseContext', async (original) => ({
@@ -38,14 +37,8 @@ vi.mock('../../../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useActiveStationName: () => undefined,
 }));
-vi.mock('../../../hooks/useGraduatedFeature', () => ({
-  // An older Station lists the preview; `false` is its saved off choice.
-  useGraduatedFeature: (id: string) =>
-    id !== 'conversation-resolution' || host.settlementEnabled,
-}));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(host.settlementEnabled ? ['conversation-resolution'] : []),
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 
 const scope = { ...host.scope };
@@ -113,7 +106,6 @@ const task: TaskListRecord = {
 
 beforeEach(() => {
   host.scope = scope;
-  host.settlementEnabled = false;
   _setApiBase(scope.apiBase);
   setClientCredentialResolver((selector) => {
     const requested = selector?.requestScope?.authorityKey;
@@ -266,7 +258,6 @@ test('projects five lanes from sessions, durable Tasks and SSH environments', as
 });
 
 test('applies personal settlement only when the authority matches', async () => {
-  host.settlementEnabled = true;
   const { result, client, rerender } = mount([
     session('idle'),
     session('done', { lifecycleState: 'completed' }),

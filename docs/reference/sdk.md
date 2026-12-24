@@ -3905,7 +3905,7 @@ command hook supplies only the command catalog. See
 
 ## Portable Project identity
 
-The Station Fleet preview adds [Project setup hooks](../../packages/sdk/src/query-domains/projectTaskConnections.ts)
+Station Fleet adds [Project setup hooks](../../packages/sdk/src/query-domains/projectTaskConnections.ts)
 on `@kontourai/station-sdk/project-task-connections`. Check
 `useTaskConnectionOwner(scope)` before mounting owner controls. Use
 `useProjectIdentityQuery` with the current request scope and local Project ID,

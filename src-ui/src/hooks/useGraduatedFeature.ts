@@ -1,5 +1,3 @@
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
-
 /**
  * Whether a Station serves a feature that graduated from a Feature Preview,
  * from that Station's preview catalog. It does once the catalog answers,
@@ -14,9 +12,4 @@ export function graduatedOn(
     previews !== undefined &&
     !previews.some((preview) => preview.id === previewId && !preview.enabled)
   );
-}
-
-/** {@link graduatedOn} for the current Station. */
-export function useGraduatedFeature(previewId: string): boolean {
-  return graduatedOn(useFeaturePreviewsQuery().data, previewId);
 }

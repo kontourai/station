@@ -671,7 +671,6 @@ test.each(['projectsLoading', 'projectsError'] as const)(
 );
 
 test('the Station menu takes an unsent Home draft to Fleet without submitting it', () => {
-  state.featurePreviews = [{ id: 'station-fleet-dashboard', enabled: true }];
   const ui = renderBoth();
   expect(openFleet()).toBe(true);
   fireEvent.change(
@@ -1419,10 +1418,6 @@ describe('Home and the dock start the same way', () => {
   test.each(['home', 'dock'] as const)(
     'on %s, tapping Runs on opens the Station choice with another Station to run on',
     async (surface) => {
-      state.featurePreviews.push({
-        id: 'station-fleet-dashboard',
-        enabled: true,
-      });
       state.peers = [
         {
           environmentId: 'env-brian-media',

@@ -1,12 +1,7 @@
 import type { TurnChangedFiles } from '@kontourai/station-contracts/turn-changed-files';
-import {
-  getJson,
-  readEnvelopeOrThrow,
-  useFeaturePreviewsQuery,
-} from '@kontourai/station-sdk';
+import { getJson, readEnvelopeOrThrow } from '@kontourai/station-sdk';
 import { useQueries } from '@tanstack/react-query';
 import { type ReactNode, useContext, useState } from 'react';
-import { graduatedOn } from '../../hooks/useGraduatedFeature';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import {
@@ -276,21 +271,8 @@ export function TurnFiles({
   });
   const canInspect =
     allowed && station?.capabilities.checkpointRestore.state === 'allowed';
-  const previews = useFeaturePreviewsQuery(
-    apiBase ?? '',
-    { enabled: canInspect },
-    scope,
-  );
-  // Older hosts refuse these reads while their former `parallel-worktree`
-  // preview is off. Drop this check when those hosts age out.
   const patchTarget =
-    canInspect &&
-    scope &&
-    !previews.isError &&
-    !previews.isFetching &&
-    graduatedOn(previews.data, 'parallel-worktree')
-      ? { station, scope, apiBase }
-      : undefined;
+    canInspect && scope ? { station, scope, apiBase } : undefined;
   const [selected, select] = useState<string>();
   if (!allowed)
     return <ErrorState title="Checkpoints unavailable" variant="compact" />;

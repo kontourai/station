@@ -1,0 +1,355 @@
+{
+  "$comment": "Feature previews retired on 2026-12-21: every id with a lifecycle record in config/feature-previews/ at the merge base that has none now. scripts/feature-preview-docs-check.mjs fails when source still reads one. A later retirement adds its id here in the same change. 'selector' is the FeaturePreviewRegistry property a retired preview had.",
+  "retiredOn": "2026-12-21",
+  "previews": [
+    {
+      "id": "adaptive-skill-questions"
+    },
+    {
+      "id": "appearance-studio"
+    },
+    {
+      "id": "attention-snooze"
+    },
+    {
+      "id": "automation-steps"
+    },
+    {
+      "id": "autopilot-mode"
+    },
+    {
+      "id": "browser-artifacts"
+    },
+    {
+      "id": "browser-experience"
+    },
+    {
+      "id": "citations"
+    },
+    {
+      "id": "cli-session-groups"
+    },
+    {
+      "id": "codex-bound-browser-device-tools"
+    },
+    {
+      "id": "codex-tool-families"
+    },
+    {
+      "id": "connected-app-data"
+    },
+    {
+      "id": "context-cache-inspector"
+    },
+    {
+      "id": "context-tool-folding"
+    },
+    {
+      "id": "continue-in-project"
+    },
+    {
+      "id": "continue-unattended-after-restart"
+    },
+    {
+      "id": "conversation-mcp"
+    },
+    {
+      "id": "conversation-resolution"
+    },
+    {
+      "id": "conversation-retention"
+    },
+    {
+      "id": "coordinator-session"
+    },
+    {
+      "id": "copilot-sdk-engine"
+    },
+    {
+      "id": "delegation-grants"
+    },
+    {
+      "id": "desktop-nearby"
+    },
+    {
+      "id": "device-access-chat-approval"
+    },
+    {
+      "id": "device-developer-loop"
+    },
+    {
+      "id": "device-lab"
+    },
+    {
+      "id": "draft-references"
+    },
+    {
+      "id": "durable-station-agent"
+    },
+    {
+      "id": "dynamic-route-publications"
+    },
+    {
+      "id": "engine-launch-settings"
+    },
+    {
+      "id": "fleet-consumer-probes"
+    },
+    {
+      "id": "github-automation-actions"
+    },
+    {
+      "id": "github-automation-new-items"
+    },
+    {
+      "id": "github-automation-observations"
+    },
+    {
+      "id": "github-issue-import"
+    },
+    {
+      "id": "github-task-updates"
+    },
+    {
+      "id": "global-find"
+    },
+    {
+      "id": "hidden-warnings"
+    },
+    {
+      "id": "host-reachability"
+    },
+    {
+      "id": "html-reply-choices"
+    },
+    {
+      "id": "inline-browser-activity"
+    },
+    {
+      "id": "installation-analytics"
+    },
+    {
+      "id": "integration-content-trust"
+    },
+    {
+      "id": "isolated-github-repairs"
+    },
+    {
+      "id": "kept-worktree-sizes"
+    },
+    {
+      "id": "lan-listener"
+    },
+    {
+      "id": "linked-conversation-history"
+    },
+    {
+      "id": "linux-tray-actions"
+    },
+    {
+      "id": "local-speech"
+    },
+    {
+      "id": "local-v1-gateway"
+    },
+    {
+      "id": "lsp-code-intelligence"
+    },
+    {
+      "id": "member-passkeys"
+    },
+    {
+      "id": "milestone-feed"
+    },
+    {
+      "id": "native-attention-badge"
+    },
+    {
+      "id": "native-project-browser"
+    },
+    {
+      "id": "navigation-history"
+    },
+    {
+      "id": "notification-inbox"
+    },
+    {
+      "id": "opencode-native-engine"
+    },
+    {
+      "id": "ops-cockpit"
+    },
+    {
+      "id": "owner-task-connections"
+    },
+    {
+      "id": "paired-station-chats"
+    },
+    {
+      "id": "parallel-worktree"
+    },
+    {
+      "id": "peer-delegation-recovery"
+    },
+    {
+      "id": "permissions-preview"
+    },
+    {
+      "id": "pinned-local-host"
+    },
+    {
+      "id": "plugin-agent-engine-choice"
+    },
+    {
+      "id": "plugin-operational-contributions"
+    },
+    {
+      "id": "plugin-recovery-inventory"
+    },
+    {
+      "id": "plugin-tool-gateway"
+    },
+    {
+      "id": "plugin-updates"
+    },
+    {
+      "id": "private-memory"
+    },
+    {
+      "id": "project-coordination"
+    },
+    {
+      "id": "project-pause-archive"
+    },
+    {
+      "id": "project-room-coordinator"
+    },
+    {
+      "id": "project-schedules"
+    },
+    {
+      "id": "project-sharing-setting"
+    },
+    {
+      "id": "project-supervision"
+    },
+    {
+      "id": "prompt-links"
+    },
+    {
+      "id": "provider-failover"
+    },
+    {
+      "id": "pull-request-agent-feedback"
+    },
+    {
+      "id": "pull-request-head-review"
+    },
+    {
+      "id": "pull-request-references"
+    },
+    {
+      "id": "pull-request-workspace",
+      "selector": "pullRequestWorkspace"
+    },
+    {
+      "id": "remote-task-engines"
+    },
+    {
+      "id": "repository-auth-details"
+    },
+    {
+      "id": "reviewed-usage-tariffs"
+    },
+    {
+      "id": "scoped-recall"
+    },
+    {
+      "id": "security-posture"
+    },
+    {
+      "id": "send-and-start-another"
+    },
+    {
+      "id": "session-cli-reads"
+    },
+    {
+      "id": "session-goals"
+    },
+    {
+      "id": "settings-overview"
+    },
+    {
+      "id": "settle-when-done"
+    },
+    {
+      "id": "setup-bundles"
+    },
+    {
+      "id": "several-model-start"
+    },
+    {
+      "id": "shared-task-agents"
+    },
+    {
+      "id": "shared-task-presence"
+    },
+    {
+      "id": "side-chats"
+    },
+    {
+      "id": "staged-agent-changes"
+    },
+    {
+      "id": "stale-project-checkout"
+    },
+    {
+      "id": "start-workspace-choice"
+    },
+    {
+      "id": "station-default-tools"
+    },
+    {
+      "id": "station-fleet-dashboard",
+      "selector": "stationFleet"
+    },
+    {
+      "id": "station-voice"
+    },
+    {
+      "id": "storage-report"
+    },
+    {
+      "id": "task-answer-handoff"
+    },
+    {
+      "id": "task-collaboration",
+      "selector": "taskCollaboration"
+    },
+    {
+      "id": "task-inbox-actions",
+      "selector": "taskInboxActions"
+    },
+    {
+      "id": "task-resume"
+    },
+    {
+      "id": "task-review"
+    },
+    {
+      "id": "task-tracker-follow-ups"
+    },
+    {
+      "id": "tracker-issues"
+    },
+    {
+      "id": "usage-by-agent"
+    },
+    {
+      "id": "usage-status-capsule"
+    },
+    {
+      "id": "usage-views"
+    }
+  ]
+}

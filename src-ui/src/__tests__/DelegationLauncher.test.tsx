@@ -7,7 +7,6 @@ import { StartComposer } from '../components/chat-start/StartComposer';
 
 const compare = vi.hoisted(() => vi.fn());
 let canEnroll = true;
-let fleet = false;
 vi.mock('@kontourai/station-sdk/project-task-connections', () => ({
   useTaskConnectionOwner: () => ({ isSuccess: true, data: true }),
 }));
@@ -129,7 +128,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     StationHttpError: real.StationHttpError,
     checkFleetPlacement: compare,
     useFeaturePreviewsQuery: () => ({
-      data: [{ id: 'station-fleet-dashboard', enabled: fleet }],
+      data: [],
     }),
     isApiRequestScope: real.isApiRequestScope,
     projectIdentityReadFailure: real.projectIdentityReadFailure,
@@ -284,7 +283,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
 describe('DelegationLauncher', () => {
   afterEach(() => vi.unstubAllGlobals());
   beforeEach(() => {
-    fleet = false;
     canEnroll = true;
     compare.mockReset();
     mutateAsync.mockReset();
@@ -853,7 +851,6 @@ describe('DelegationLauncher', () => {
 
   test('compares only checked Stations without the prompt and rechecks the pinned worker before sending', async () => {
     canEnroll = false;
-    fleet = true;
     peerCredentials = ['alpha', 'bravo'].map((id) => ({
       environmentId: id,
       apiBase: `https://${id}.test`,
@@ -1395,8 +1392,7 @@ describe('DelegationLauncher', () => {
     );
   });
 
-  test('offers Project setup without abandoning the task draft when the Fleet preview is on', () => {
-    fleet = true;
+  test('offers Project setup without abandoning the task draft', () => {
     identityFailure = true;
     projectIdentity = undefined;
     identityError = Object.assign(new Error('Missing'), {
@@ -1469,9 +1465,14 @@ describe('DelegationLauncher', () => {
     fireEvent.change(screen.getByLabelText('Station'), {
       target: { value: 'env-peer-b' },
     });
-    // Only the verified 404 missing state gets prepare guidance.
+    // Only the verified 404 missing state gets setup guidance: a link to
+    // the Project's task connections (Station Fleet graduated).
     expect(screen.getByText(/has no portable identity/)).toBeTruthy();
-    expect(screen.getByText(/prepare-identity/)).toBeTruthy();
+    expect(
+      screen.getByRole('link', {
+        name: 'Set up this Project for remote tasks',
+      }),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delegate' })).toHaveProperty(
       'disabled',
       true,

@@ -64,7 +64,6 @@ describe('settings catalog search', () => {
           experimentalTrustEnabled: true,
           experimentalStationRoutesEnabled: true,
           chatWorkspaceEnabled: true,
-          projectSharingSettingEnabled: true,
         }).map(({ id }) => id),
         entry.id,
       ).toContain(entry.id);
@@ -168,15 +167,14 @@ describe('settings catalog search', () => {
       }).map(({ id }) => id),
     ).toEqual(['reply-signature']);
     expect(
-      matchingSettingsRows('Project sharing with local accounts', {
-        projectSharingSettingEnabled: true,
-      }).map(({ id }) => id),
+      matchingSettingsRows('Project sharing with local accounts', {}).map(
+        ({ id }) => id,
+      ),
     ).toEqual(['project-sharing']);
     expect(
       settingsPaletteCommands({
         isMobile: false,
         isDesktop: false,
-        projectSharingSettingEnabled: true,
       }).find((command) => command.id === 'settings:project-sharing'),
     ).toEqual(
       expect.objectContaining({ view: 'system', highlight: 'project-sharing' }),
@@ -230,7 +228,6 @@ describe('settings catalog search', () => {
         experimentalTrustEnabled: true,
         experimentalStationRoutesEnabled: true,
         chatWorkspaceEnabled: true,
-        projectSharingSettingEnabled: true,
       },
       'en-XA',
       () => undefined,

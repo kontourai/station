@@ -1,9 +1,4 @@
-import {
-  EXTERNAL_SESSION_HISTORY_PREVIEW,
-  SIDE_CHATS_PREVIEW,
-  STAGED_CONVERSATION_HANDOFF_PREVIEW,
-} from '@kontourai/station-contracts/orchestration';
-import { PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID } from '@kontourai/station-contracts/project-checkout-freshness';
+import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import { Hono } from 'hono';
 import {
   FeaturePreviewNotOfferedError,
@@ -73,17 +68,16 @@ const TRANSITIONAL_PREVIEWS = [
 ] as const;
 
 /**
- * Previews retired on 2026-12-21 (owner decision: retire every preview but
- * Chat workspace) that a client still reads. Clients released before then
- * show each feature only while its preview reads as on, and clients released
- * since December 4 drop `transitional` entries before a feature sees them,
- * so each entry is `graduated`: the SDK keeps it, Settings offers no switch
- * and counts none, and the registry refuses to change it, since none has a
- * bind. `personalHost` entries are listed only where a personal Station
- * serves the feature. Entries whose routes only some compositions serve, or
- * whose value follows a setting, are kept by runtime composition with the
- * registry's `keepGraduated` instead. Remove each entry once no supported
- * client still reads it.
+ * Previews retired on 2026-12-21 that today's client still reads as "this
+ * Station serves it", listed only where a personal Station serves the
+ * feature (`personalHost`). Each is `graduated`: the SDK keeps it, Settings
+ * offers no switch and counts none, and the registry refuses to change it,
+ * since none has a bind. A retired preview that was on everywhere has no
+ * entry (owner rule 15): its reads were collapsed to plain code, and
+ * `scripts/feature-preview-docs-check.mjs` fails on one listed here. Entries
+ * whose routes only some compositions serve, or whose value follows a
+ * setting, are kept by runtime composition with the registry's
+ * `keepGraduated` instead.
  */
 const GRADUATED_PREVIEWS: readonly {
   id: string;
@@ -91,102 +85,6 @@ const GRADUATED_PREVIEWS: readonly {
   description: string;
   personalHost?: true;
 }[] = [
-  {
-    id: 'continue-in-project',
-    label: 'Save to Project',
-    description:
-      'Now part of a chat’s More menu. This switch can no longer be changed.',
-  },
-  {
-    id: 'kept-worktree-sizes',
-    label: 'Kept worktree sizes',
-    description:
-      'Now part of Project settings → Workspace. This switch can no longer be changed.',
-  },
-  {
-    id: 'parallel-worktree',
-    label: 'Parallel worktree changes',
-    description:
-      'Now part of checkpoint details. This switch can no longer be changed.',
-  },
-  {
-    id: 'project-pause-archive',
-    label: 'Pause Projects',
-    description:
-      'Now part of Project settings → General. This switch can no longer be changed.',
-  },
-  {
-    id: 'project-sharing-setting',
-    label: 'Project sharing setting',
-    description:
-      'Now part of Settings → System. This switch can no longer be changed.',
-  },
-  // Current clients also read this entry: they offer Project memory and
-  // usage, and save coordinator and Task models, only while it reads as on.
-  {
-    id: 'project-coordination',
-    label: 'Project memory, models and usage',
-    description:
-      'Now part of Project settings. This switch can no longer be changed.',
-  },
-  // Older builds of the Ops Cockpit reference pane open only while this
-  // entry reads as on.
-  {
-    id: 'ops-cockpit',
-    label: 'Ops Cockpit',
-    description:
-      'Now part of the installed Ops Cockpit layout. This switch can no longer be changed.',
-  },
-
-  {
-    id: 'draft-references',
-    label: 'Draft references',
-    description:
-      'Now part of Station, so it stays on. Add Task context, visual replies and Browser notes to drafts.',
-  },
-  {
-    id: 'adaptive-skill-questions',
-    label: 'Adaptive skill questions',
-    description:
-      'Now part of Station, so it stays on. Answer visual skill questions one at a time.',
-  },
-  {
-    id: 'global-find',
-    label: 'Global find',
-    description:
-      'Now part of Station, so it stays on. Search Tasks, messages and commands together.',
-  },
-  {
-    id: 'conversation-mcp',
-    label: 'Station in other apps',
-    description:
-      'Now part of Station, so it stays on. Connect local MCP apps to chats from Station → Devices.',
-  },
-  {
-    id: 'hidden-warnings',
-    label: 'Hide warnings until they change',
-    description:
-      'Now part of Station, so it stays on. Hide a warning until it changes, and show it again from Notifications settings.',
-  },
-  {
-    id: 'attention-snooze',
-    label: 'Attention snooze',
-    description:
-      'Now part of Station, so it stays on. Snooze an inbox item until a chosen time.',
-  },
-  {
-    id: 'conversation-resolution',
-    label: 'Open and Settled inbox',
-    description:
-      'Now part of Station, so it stays on. Conversations stay Open until you settle them.',
-  },
-  {
-    id: 'appearance-studio',
-    label: 'Appearance studio',
-    description:
-      'Now part of Station, so it stays on. Style controls, saved themes and theme files in Appearance.',
-  },
-
   {
     personalHost: true,
     id: 'browser-experience',
@@ -221,183 +119,6 @@ const GRADUATED_PREVIEWS: readonly {
     label: 'Context and cache inspector',
     description:
       'Now part of Station, so it stays on. See Station Agent context and cache measurements in Usage.',
-  },
-
-  {
-    id: 'permissions-preview',
-    label: 'Preview approval modes',
-    description:
-      'Now part of Settings → Permissions and safety. This switch can no longer be changed.',
-  },
-  {
-    id: 'usage-views',
-    label: 'Usage views',
-    description:
-      'Now part of Monitoring → Usage. This switch can no longer be changed.',
-  },
-  {
-    id: 'usage-by-agent',
-    label: 'Usage by agent',
-    description:
-      'Now part of Monitoring → Usage. This switch can no longer be changed.',
-  },
-  {
-    id: 'usage-status-capsule',
-    label: 'Usage status in the header',
-    description:
-      'Now part of the header. This switch can no longer be changed.',
-  },
-  {
-    id: 'session-goals',
-    label: 'Session goals',
-    description:
-      'Now part of Chat settings. This switch can no longer be changed.',
-  },
-  // Clients read these as "this host serves it": Knowledge sources and
-  // `station knowledge snapshot` for scoped recall, the Station menu, Fleet
-  // page and Project task placement for Station Fleet.
-  {
-    id: 'scoped-recall',
-    label: 'Scoped recall',
-    description: 'Now part of Knowledge. This switch can no longer be changed.',
-  },
-  {
-    id: 'station-fleet-dashboard',
-    label: 'Station Fleet',
-    description:
-      'Now part of the Station menu. This switch can no longer be changed.',
-  },
-
-  {
-    id: 'pull-request-workspace',
-    label: 'Pull request workspace',
-    description:
-      'Now part of Station, so it stays on. Pull requests open beside their list. This switch can no longer be changed.',
-  },
-  {
-    id: 'repository-auth-details',
-    label: 'Repository sign-in details',
-    description:
-      'Now part of Project Sources. This switch can no longer be changed.',
-  },
-  {
-    id: PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
-    label: 'Stale checkout warning',
-    description:
-      'Now part of Workspace settings. This switch can no longer be changed.',
-  },
-  {
-    id: 'several-model-start',
-    label: 'Start on several models',
-    description:
-      'Now part of Station, so it stays on. Choose Add model in Run settings. This switch can no longer be changed.',
-  },
-  {
-    id: 'start-workspace-choice',
-    label: 'Chat workspace choice',
-    description:
-      'Now part of Station, so it stays on. Choose the workspace when you start a Project chat. This switch can no longer be changed.',
-  },
-  {
-    id: STAGED_CONVERSATION_HANDOFF_PREVIEW.id,
-    label: STAGED_CONVERSATION_HANDOFF_PREVIEW.label,
-    description:
-      'Now part of Station, so it stays on. Switch agent stages the change for your next message. This switch can no longer be changed.',
-  },
-  {
-    id: 'task-collaboration',
-    label: 'Task collaboration',
-    description:
-      'Now part of Task rooms. Sharing a Task reviews its audience first. This switch can no longer be changed.',
-  },
-  {
-    id: 'task-inbox-actions',
-    label: 'Task Inbox actions',
-    description: 'Now part of Chats. This switch can no longer be changed.',
-  },
-  {
-    id: 'citations',
-    label: 'Citations',
-    description:
-      'Now part of Station, so it stays on. Cite any message, tool output or visual reply and comment on a quote.',
-  },
-  {
-    id: 'integration-content-trust',
-    label: 'Content trust settings',
-    description:
-      'Now part of Station, so it stays on. Each server in Customize → Tools shows its trust settings.',
-  },
-  {
-    id: 'pull-request-references',
-    label: 'Pull request references',
-    description:
-      'Now part of Station, so it stays on. Type # in a chat reply to reference a pull request.',
-  },
-
-  {
-    id: 'navigation-history',
-    label: 'Back and Forward',
-    description:
-      'Now part of Station on desktop. This switch can no longer be changed.',
-  },
-  {
-    id: 'send-and-start-another',
-    label: 'Send and start another',
-    description:
-      'Now part of the chat dock. This switch can no longer be changed.',
-  },
-  {
-    id: 'prompt-links',
-    label: 'Prompt links',
-    description: 'Now part of Station. This switch can no longer be changed.',
-  },
-  {
-    id: 'native-attention-badge',
-    label: 'iPhone attention badge',
-    description:
-      'Now part of the iPhone app. This switch can no longer be changed.',
-  },
-  {
-    id: 'linux-tray-actions',
-    label: 'Linux tray actions',
-    description:
-      'Now part of the Linux desktop app. This switch can no longer be changed.',
-  },
-  {
-    id: 'native-project-browser',
-    label: 'Native Project browser',
-    description:
-      'Now part of the Browser pane. This switch can no longer be changed.',
-  },
-  {
-    id: 'inline-browser-activity',
-    label: 'Inline browser activity',
-    description:
-      'Now part of conversations. This switch can no longer be changed.',
-  },
-  {
-    id: 'station-voice',
-    label: 'Station Voice',
-    description:
-      'Now part of chats and Settings › Chat and voice. This switch can no longer be changed.',
-  },
-  {
-    id: 'settings-overview',
-    label: 'Settings overview',
-    description:
-      'Now part of Station, so it stays on. Settings opens to an overview of your account, this device and your Stations.',
-  },
-  {
-    id: 'notification-inbox',
-    label: 'Notification inbox',
-    description:
-      'Now part of Station, so it stays on. Review requests beside the list and group notifications by Project.',
-  },
-  {
-    id: SIDE_CHATS_PREVIEW,
-    label: 'Side chats',
-    description:
-      'Now part of Station, so it stays on. Open a side chat from a chat’s More menu.',
   },
 ];
 

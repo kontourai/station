@@ -1,7 +1,5 @@
 import { usePeerCredentialsQuery } from '@kontourai/station-sdk';
 import { useStationConnectionsOptional } from '../connections/StationConnectionsContext';
-import { STATION_FLEET_PREVIEW } from '../views/station/station-sections';
-import { useSurfaceVisibilityFlags } from './useSurfaceVisibilityFlags';
 
 /**
  * Whether a second Station exists: this app has saved another one, or this
@@ -22,16 +20,13 @@ export function useSecondStation(
 
 /**
  * Manage fleet, the Fleet page and Project → Task connections: shown once a
- * second Station exists, and never while the host lists the Station Fleet
- * preview as off (an older host). The routes stay.
+ * second Station exists. The routes stay.
  */
 export function useFleetVisible(savedStations?: number): boolean {
-  const served = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
-  const second = useSecondStation({
-    ask: served,
+  return useSecondStation({
+    ask: true,
     ...(savedStations !== undefined ? { savedStations } : {}),
   });
-  return served && second;
 }
 
 /**
@@ -39,6 +34,5 @@ export function useFleetVisible(savedStations?: number): boolean {
  * (this one and the paired ones), so nothing more is read.
  */
 export function useFleetVisibleAmong(stationCount: number): boolean {
-  const served = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
-  return served && stationCount > 1;
+  return stationCount > 1;
 }

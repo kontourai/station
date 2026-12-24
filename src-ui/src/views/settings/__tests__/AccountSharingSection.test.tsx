@@ -411,23 +411,6 @@ test('a caller that is not the operator is told so, and a refused apply shows it
   expect(await screen.findByText(/Try again in a moment/)).toBeTruthy();
 });
 
-test('the section is absent while previews load or on an older host whose preview is off, and asks for nothing', async () => {
-  const fetch = vi.fn(async () => reply(off));
-  vi.stubGlobal('fetch', fetch);
-  for (const data of [
-    undefined,
-    [{ id: 'project-sharing-setting', enabled: false }],
-  ]) {
-    previews.data = data;
-    const rendered = mount();
-    expect(
-      screen.queryByText('Project sharing with local accounts'),
-    ).toBeNull();
-    rendered.unmount();
-  }
-  expect(fetch).not.toHaveBeenCalled();
-});
-
 test('a server that refuses the preview says where to turn it on', async () => {
   vi.stubGlobal(
     'fetch',

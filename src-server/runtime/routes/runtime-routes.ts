@@ -1042,10 +1042,7 @@ import {
   wireConversationResolutionReopen,
 } from '../../services/orchestration/conversation-resolution-reopen.js';
 import { startConversationRetention } from '../../services/orchestration/conversation-retention-job.js';
-import {
-  createSettleWhenMerged,
-  openSettledInboxOn,
-} from '../../services/orchestration/conversation-settle-when-merged.js';
+import { createSettleWhenMerged } from '../../services/orchestration/conversation-settle-when-merged.js';
 import { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 import {
   type CoordinatorWakeDelivery,
@@ -13651,15 +13648,11 @@ export function configureRuntimeRoutes(
   // `pullRequestAgentFeedback` setting, whose poll it reads; it makes no
   // read of its own and owns no timer. Nothing settles on a hosted Station.
   /**
-   * Agent feedback and Open and Settled inbox on, on a self-hosted Station,
-   * read at every use. Open and Settled inbox graduated on 2026-12-21 and
-   * nothing binds it, so `openSettledInboxOn` reads it as on. Throws when
-   * either cannot be read.
+   * Agent feedback on, on a self-hosted Station, read at every use. Throws
+   * when the setting cannot be read.
    */
   const settleWhenMergedEnabled = () =>
-    hostedTenantRegistry === undefined &&
-    openSettledInboxOn(context.featurePreviews) &&
-    pullRequestAgentFeedbackOn();
+    hostedTenantRegistry === undefined && pullRequestAgentFeedbackOn();
   // Graduated 2026-12-21: clients from before then show automatic settles
   // only while this entry reads as on.
   if (hostedTenantRegistry === undefined)

@@ -23,7 +23,6 @@ import {
 const handoffConversationToStation = vi.fn();
 const readCapability = vi.fn(async () => true);
 const gitStatus = vi.fn();
-let patches = false;
 
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
@@ -34,10 +33,7 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useFeaturePreviewsQuery: () => ({
-    data: [
-      { id: 'paired-station-chats', enabled: true },
-      { id: 'parallel-worktree', enabled: patches },
-    ],
+    data: [{ id: 'paired-station-chats', enabled: true }],
   }),
   useGitStatusQuery: () => ({ data: gitStatus() }),
 }));
@@ -188,7 +184,6 @@ async function chooseReceiver() {
 
 describe('continuing a chat on a paired Station', () => {
   beforeEach(() => {
-    patches = false;
     vi.clearAllMocks();
     // Queued one-shot answers must not leak into the next test.
     handoffConversationToStation.mockReset();
@@ -301,7 +296,6 @@ describe('continuing a chat on a paired Station', () => {
   });
 
   test('sends only the approved digest, retaining the same request after a reload without storing patch text', async () => {
-    patches = true;
     const digest = 'c'.repeat(64);
     const patch = 'diff --git a/one.ts b/one.ts\n+reviewed-change';
     const fetch = vi.fn(

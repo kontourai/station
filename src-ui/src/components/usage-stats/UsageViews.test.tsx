@@ -33,7 +33,6 @@ import { defaultUsageView } from './usage-view-model';
 
 const fixture = vi.hoisted(() => ({
   observation: null as AuthorityObservation | null,
-  fleet: false,
   authorityKey: 'anderson',
   partial: false,
   useMuse: false,
@@ -177,9 +176,6 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'station-fleet-dashboard', enabled: fixture.fleet }],
-  }),
   useConversationUsageTreeQuery: () => ({}),
 }));
 vi.mock('../../contexts/ApiBaseContext', () => ({
@@ -245,7 +241,6 @@ beforeEach(() => {
     grant: { kind: 'operator' },
   };
   setShowEstimatedCosts(true);
-  fixture.fleet = false;
   fixture.authorityKey = 'anderson';
   fixture.partial = false;
   fixture.useMuse = false;
@@ -259,7 +254,6 @@ beforeEach(() => {
 });
 
 test('delegated runs count dispatches by destination and latest outcome, scoped to the reader and period', () => {
-  fixture.fleet = true;
   const page = renderViews();
   const sessionKey = (authorityKey: string) =>
     orchestrationQueries.sessions({
@@ -343,12 +337,6 @@ test('delegated runs count dispatches by destination and latest outcome, scoped 
   fireEvent.click(screen.getByRole('tab', { name: 'Delegated runs' }));
   expect(screen.getByText('Tasks you delegate will appear here.')).toBeTruthy();
   expect(screen.queryByText(/studio/)).toBeNull();
-  fixture.fleet = false;
-  page.rerender(<UsageViews />);
-  expect(screen.queryByRole('tab', { name: 'Delegated runs' })).toBeNull();
-  expect(
-    screen.getByRole('tab', { name: 'By day', selected: true }),
-  ).toBeTruthy();
 });
 
 test('a saved view survives re-pairing by the same person and stays private to their Station', () => {

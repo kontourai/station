@@ -10,7 +10,6 @@ import {
 } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
-import { useGraduatedFeature } from '../../hooks/useGraduatedFeature';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { SnoozeMap } from '../../utils/activity-snooze-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
@@ -81,14 +80,12 @@ export function ConversationWorkStateProvider({
   children: ReactNode;
 }) {
   const flags = useSurfaceVisibilityFlags();
-  const resolution = useGraduatedFeature('conversation-resolution');
   const scope = useHostRequestAuthorityScope();
   const { namespace } = useAuthorityPersistence();
   const [snapshot, publish] = useState<WorkState & { activation: string }>();
-  const activation =
-    resolution && scope?.isCurrent()
-      ? JSON.stringify([scope.apiBase, scope.authorityKey, namespace])
-      : null;
+  const activation = scope?.isCurrent()
+    ? JSON.stringify([scope.apiBase, scope.authorityKey, namespace])
+    : null;
   // Loading or switching the preview never suspends or remounts the app.
   const value = snapshot?.activation === activation ? snapshot : inactive;
   const taskInboxScope =

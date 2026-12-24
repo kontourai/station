@@ -517,6 +517,541 @@ function inventory(root, id) {
   return out.join('\n');
 }
 
+const retiredListPath = 'config/retired-feature-previews.json';
+const graduatedCatalogPath = 'src-server/routes/system/feature-previews.ts';
+const retiredLiftPath =
+  'src-server/services/feature-previews/retired-preview-choices.ts';
+const retiredScanRoots = [
+  'src-server',
+  'src-ui',
+  'packages',
+  'src-shared',
+  'tests',
+];
+const constantRoots = ['packages', 'src-ui/src', 'src-shared', 'src-server'];
+const retiredSkipDirectories = new Set([
+  'node_modules',
+  'dist',
+  'build',
+  'coverage',
+  'target',
+  '.vite',
+]);
+
+/**
+ * Exact files that may read a retired preview, each with why. Keep it small
+ * (owner rule 15): collapse a read to plain code instead of adding a file.
+ */
+const retiredReadAllowlist = new Map([
+  [
+    graduatedCatalogPath,
+    'the graduated catalog itself, which lists the entries clients read',
+  ],
+  [
+    retiredLiftPath,
+    'the retired-choice lift table, which reads old saved choices',
+  ],
+  [
+    'src-server/services/feature-previews/__tests__/retired-preview-choices.test.ts',
+    'saves old preview choices the way an older build did, to test the lift',
+  ],
+  [
+    'src-server/runtime/bootstrap/__tests__/station-runtime-feature-previews.test.ts',
+    "saves old preview choices the way an older build did, to test the runtime's lift",
+  ],
+  [
+    'src-server/routes/plugins/__tests__/plugin-rollouts.test.ts',
+    'saves an older build’s Plugin updates choice, to test that graduation',
+  ],
+]);
+
+/** Calls whose argument names a preview whose state is read or changed. */
+const previewReadCalls = new Set([
+  'has',
+  'graduatedOn',
+  'isEnabled',
+  'previewOn',
+  'featurePreviewEnabled',
+  'useGraduatedFeature',
+  'FeaturePreviewDisabledError',
+]);
+const previewWriteCalls = new Set(['setEnabled', 'bind']);
+/** Calls that register a graduated catalog entry, with the argument holding it. */
+const catalogRegistrations = new Map([
+  ['keepGraduated', 0],
+  ['keepRetiredPreviewSetting', 1],
+]);
+
+function retiredPreviews(root) {
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(join(root, retiredListPath), 'utf8'));
+  } catch (error) {
+    if (error?.code === 'ENOENT') return undefined;
+    throw new Error(`${retiredListPath} is not valid JSON: ${error.message}`);
+  }
+  if (!Array.isArray(parsed?.previews))
+    throw new Error(
+      `${retiredListPath} must list previews: [{ id, selector? }]`,
+    );
+  const ids = new Set();
+  const selectors = new Map();
+  for (const entry of parsed.previews) {
+    if (typeof entry?.id !== 'string' || !previewId.test(entry.id))
+      throw new Error(
+        `${retiredListPath} has an entry without a kebab-case id`,
+      );
+    ids.add(entry.id);
+    if (entry.selector !== undefined) {
+      if (
+        typeof entry.selector !== 'string' ||
+        !/^[a-z][A-Za-z0-9]*$/.test(entry.selector)
+      )
+        throw new Error(
+          `${retiredListPath}: '${entry.id}' selector must be a camelCase name`,
+        );
+      selectors.set(entry.selector, entry.id);
+    }
+  }
+  return { ids, selectors };
+}
+
+function retiredScanFiles(directory, { tests = true } = {}) {
+  let entries;
+  try {
+    entries = readdirSync(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === 'ENOENT') return [];
+    throw error;
+  }
+  return entries.flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory())
+      return retiredSkipDirectories.has(entry.name) ||
+        (!tests &&
+          ['__tests__', '__test-utils__', 'fixtures'].includes(entry.name))
+        ? []
+        : retiredScanFiles(path, { tests });
+    return entry.isFile() &&
+      /\.(?:[cm]?[jt]s|[jt]sx)$/.test(entry.name) &&
+      !entry.name.endsWith('.d.ts') &&
+      (tests || !/\.(?:test|spec)\./.test(entry.name))
+      ? [path]
+      : [];
+  });
+}
+
+function parseSource(path, text = readFileSync(path, 'utf8')) {
+  const source = ts.createSourceFile(
+    path,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    /x$/.test(path) ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  if (source.parseDiagnostics.length)
+    throw new Error(
+      `${path}: ${ts.flattenDiagnosticMessageText(source.parseDiagnostics[0].messageText, '\n')}`,
+    );
+  return source;
+}
+
+/**
+ * Exported string constants (`export const X = 'id'`) and frozen or literal
+ * objects of them (`export const X = Object.freeze({ id: 'id' })`), by name.
+ * A name declared twice with different values is ambiguous and resolves to
+ * nothing, so a lookup of it fails closed.
+ */
+/** A file's top-level string constants and frozen or literal objects of them. */
+function topLevelConstants(source, { exportedOnly }) {
+  const found = [];
+  for (const statement of source.statements) {
+    if (
+      !ts.isVariableStatement(statement) ||
+      !(statement.declarationList.flags & ts.NodeFlags.Const) ||
+      (exportedOnly &&
+        !statement.modifiers?.some(
+          (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+        ))
+    )
+      continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || !declaration.initializer)
+        continue;
+      let value = unwrap(declaration.initializer);
+      if (
+        ts.isCallExpression(value) &&
+        value.expression.getText(source) === 'Object.freeze' &&
+        value.arguments[0]
+      )
+        value = unwrap(value.arguments[0]);
+      if (
+        ts.isStringLiteral(value) ||
+        ts.isNoSubstitutionTemplateLiteral(value)
+      )
+        found.push([declaration.name.text, value.text]);
+      else if (ts.isObjectLiteralExpression(value)) {
+        const fields = {};
+        for (const property of value.properties) {
+          const key = property.name && propertyName(property.name);
+          const initializer =
+            ts.isPropertyAssignment(property) && unwrap(property.initializer);
+          if (
+            key &&
+            initializer &&
+            (ts.isStringLiteral(initializer) ||
+              ts.isNoSubstitutionTemplateLiteral(initializer))
+          )
+            fields[key] = initializer.text;
+        }
+        found.push([declaration.name.text, fields]);
+      }
+    }
+  }
+  return found;
+}
+
+function exportedConstants(root) {
+  const constants = new Map();
+  const add = (name, value) => {
+    const known = constants.get(name);
+    constants.set(
+      name,
+      known === undefined || JSON.stringify(known) === JSON.stringify(value)
+        ? value
+        : null,
+    );
+  };
+  for (const scanRoot of constantRoots) {
+    for (const path of retiredScanFiles(join(root, scanRoot), {
+      tests: false,
+    })) {
+      const text = readFileSync(path, 'utf8');
+      if (!text.includes('export const')) continue;
+      for (const [name, value] of topLevelConstants(parseSource(path, text), {
+        exportedOnly: true,
+      }))
+        add(name, value);
+    }
+  }
+  return constants;
+}
+
+/** The string an id expression names: a literal, a constant or `CONSTANT.field`. */
+function resolveIdExpression(expression, constants) {
+  const node = unwrap(expression);
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+    return { id: node.text };
+  if (ts.isIdentifier(node)) {
+    const value = constants.get(node.text);
+    return typeof value === 'string' ? { id: value } : { name: node.text };
+  }
+  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+    const value = constants.get(node.expression.text);
+    const field =
+      value && typeof value === 'object' ? value[node.name.text] : undefined;
+    return typeof field === 'string'
+      ? { id: field }
+      : { name: `${node.expression.text}.${node.name.text}` };
+  }
+  return { name: node.getText() };
+}
+
+function calleeName(call) {
+  const callee = unwrap(call.expression);
+  if (ts.isPropertyAccessExpression(callee)) return callee.name.text;
+  return ts.isIdentifier(callee) ? callee.text : undefined;
+}
+
+function idProperty(object) {
+  return object.properties.find(
+    (item) => item.name && propertyName(item.name) === 'id',
+  );
+}
+
+/** A catalog entry's id expression; shorthand and others fail to resolve. */
+function idInitializer(property) {
+  if (ts.isPropertyAssignment(property)) return property.initializer;
+  return ts.isShorthandPropertyAssignment(property) ? property.name : property;
+}
+
+/**
+ * The retired ids the server still lists in its feature preview catalog:
+ * `GRADUATED_PREVIEWS` entries (`everywhere` unless `personalHost`), the
+ * catalog's other `graduated` entries, and every `keepGraduated` or
+ * `keepRetiredPreviewSetting` registration. Each id is resolved through
+ * literals and exported constants; one that cannot be resolved fails
+ * closed rather than passing unseen.
+ */
+function servedCatalog(root, constants) {
+  const served = new Map();
+  const problems = [];
+  const record = (file, source, node, expression, how) => {
+    const resolved = resolveIdExpression(expression, constants);
+    if (resolved.id === undefined) {
+      const { line } = source.getLineAndCharacterOfPosition(
+        node.getStart(source),
+      );
+      problems.push(
+        `${file}:${line + 1} lists a catalog entry whose id '${resolved.name}' cannot be resolved to a string; use a literal or an exported string constant`,
+      );
+      return;
+    }
+    // An entry served somewhere is not on everywhere.
+    if (served.get(resolved.id) !== 'served') served.set(resolved.id, how);
+  };
+  for (const path of retiredScanFiles(join(root, 'src-server'), {
+    tests: false,
+  })) {
+    const file = toPosixPath(relative(root, path));
+    // The lift module defines keepRetiredPreviewSetting; it registers nothing.
+    if (file === retiredLiftPath) continue;
+    const text = readFileSync(path, 'utf8');
+    const catalog = file === graduatedCatalogPath;
+    if (
+      !catalog &&
+      ![...catalogRegistrations.keys()].some((name) => text.includes(name))
+    )
+      continue;
+    const source = parseSource(path, text);
+    const visit = (node) => {
+      if (
+        catalog &&
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.name.text === 'GRADUATED_PREVIEWS' &&
+        node.initializer
+      ) {
+        const list = unwrap(node.initializer);
+        for (const element of ts.isArrayLiteralExpression(list)
+          ? list.elements
+          : []) {
+          const entry = unwrap(element);
+          const id = ts.isObjectLiteralExpression(entry) && idProperty(entry);
+          if (!id) continue;
+          const personal = entry.properties.some(
+            (item) => item.name && propertyName(item.name) === 'personalHost',
+          );
+          record(
+            file,
+            source,
+            id,
+            idInitializer(id),
+            personal ? 'served' : 'everywhere',
+          );
+        }
+        return;
+      }
+      if (catalog && ts.isObjectLiteralExpression(node)) {
+        const id = idProperty(node);
+        if (
+          id &&
+          node.properties.some(
+            (item) => item.name && propertyName(item.name) === 'graduated',
+          )
+        )
+          record(file, source, id, idInitializer(id), 'served');
+      }
+      if (
+        ts.isCallExpression(node) &&
+        catalogRegistrations.has(calleeName(node) ?? '')
+      ) {
+        const argument =
+          node.arguments[catalogRegistrations.get(calleeName(node))];
+        const entry = argument && unwrap(argument);
+        const id =
+          entry && ts.isObjectLiteralExpression(entry) && idProperty(entry);
+        if (id) record(file, source, id, idInitializer(id), 'served');
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return { served, problems };
+}
+
+/** Whether a call is the subject of a test's `expect(…)`. */
+function insideExpect(call) {
+  let node = call;
+  while (
+    ts.isAwaitExpression(node.parent) ||
+    ts.isParenthesizedExpression(node.parent)
+  )
+    node = node.parent;
+  const parent = node.parent;
+  return (
+    ts.isCallExpression(parent) &&
+    parent.arguments.includes(node) &&
+    ts.isIdentifier(parent.expression) &&
+    parent.expression.text === 'expect'
+  );
+}
+
+/** How an id expression reads or changes preview state, or undefined. */
+function previewUseKind(node) {
+  let current = node;
+  while (
+    ts.isParenthesizedExpression(current.parent) ||
+    ts.isAsExpression(current.parent) ||
+    ts.isSatisfiesExpression(current.parent) ||
+    ts.isNonNullExpression(current.parent)
+  )
+    current = current.parent;
+  const parent = current.parent;
+  for (let up = parent; up && !ts.isSourceFile(up); up = up.parent) {
+    if (
+      ts.isCallExpression(up) &&
+      catalogRegistrations.has(calleeName(up) ?? '')
+    )
+      return undefined;
+    if (ts.isFunctionLike(up)) break;
+  }
+  if (
+    (ts.isCallExpression(parent) || ts.isNewExpression(parent)) &&
+    parent.arguments?.includes(current)
+  ) {
+    const name = calleeName(parent) ?? '';
+    // `expect(registry.setEnabled(retired)).rejects…` proves the refusal.
+    if (previewWriteCalls.has(name) && insideExpect(parent)) return undefined;
+    if (previewWriteCalls.has(name)) return { write: true, kind: `${name}(…)` };
+    if (previewReadCalls.has(name)) return { kind: `${name}(…)` };
+  }
+  if (
+    ts.isBinaryExpression(parent) &&
+    [
+      ts.SyntaxKind.EqualsEqualsEqualsToken,
+      ts.SyntaxKind.ExclamationEqualsEqualsToken,
+    ].includes(parent.operatorToken.kind)
+  ) {
+    const other = unwrap(parent.left === current ? parent.right : parent.left);
+    if (
+      ts.isPropertyAccessExpression(other) &&
+      ['id', 'previewId', 'conditional'].includes(other.name.text)
+    )
+      return { kind: `.${other.name.text} comparison` };
+    // A destructured entry: `({ id }) => id === …`.
+    if (ts.isIdentifier(other) && ['id', 'previewId'].includes(other.text))
+      return { kind: `${other.text} comparison` };
+  }
+  if (
+    ts.isPropertyAssignment(parent) &&
+    parent.initializer === current &&
+    ts.isIdentifier(parent.name) &&
+    parent.name.text === 'id' &&
+    ts.isObjectLiteralExpression(parent.parent)
+  ) {
+    const keys = parent.parent.properties
+      .map((property) => property.name && propertyName(property.name))
+      .filter(Boolean);
+    // A catalog entry as a client reads it: a fixture or a mocked answer.
+    if (
+      keys.some((key) => ['enabled', 'graduated', 'personalHost'].includes(key))
+    )
+      return { kind: 'catalog entry { id: … }' };
+  }
+  // A Settings catalog row or a destination shown only while the preview
+  // reads as on.
+  if (
+    ts.isPropertyAssignment(parent) &&
+    parent.initializer === current &&
+    ts.isIdentifier(parent.name) &&
+    ['conditional', 'previewFlag'].includes(parent.name.text)
+  )
+    return { kind: `${parent.name.text} gate` };
+  if (
+    ts.isArrayLiteralExpression(parent) &&
+    ts.isNewExpression(parent.parent) &&
+    ts.isIdentifier(parent.parent.expression) &&
+    parent.parent.expression.text === 'Set'
+  )
+    return { kind: 'flag set' };
+  return undefined;
+}
+
+/**
+ * Source that still reads a retired preview (2026-12-24), the class of the
+ * breaks a text-clean merge of main hid. It fails on a
+ * `featurePreviews.<selector>` of a retired preview, on `setEnabled` or
+ * `bind` of a retired id, on a read of a retired id the catalog no longer
+ * lists (it silently reads as off), and on a catalog entry that lists a
+ * retired id as on everywhere (owner rule 15: collapse its reads to plain
+ * code and drop it). A retired id is matched where it reads preview state,
+ * not wherever the same words appear: several ids are also agent slugs,
+ * pane ids or settings catalog ids. Setting-backed and "does this host serve
+ * it" entries stay legitimate.
+ */
+function retiredPreviewReads(root) {
+  const retired = retiredPreviews(root);
+  if (!retired) return [];
+  const constants = exportedConstants(root);
+  const { served, problems } = servedCatalog(root, constants);
+  for (const [id, how] of served)
+    if (how === 'everywhere' && retired.ids.has(id))
+      problems.push(
+        `${graduatedCatalogPath} lists the retired preview '${id}' as on everywhere: collapse its reads to plain code and drop the entry (owner rule 15)`,
+      );
+  const names = [
+    ...retired.ids,
+    ...retired.selectors.keys(),
+    ...[...constants]
+      .filter(([, value]) =>
+        typeof value === 'string'
+          ? retired.ids.has(value)
+          : Object.values(value ?? {}).some((field) => retired.ids.has(field)),
+      )
+      .map(([name]) => name),
+  ];
+  for (const scanRoot of retiredScanRoots) {
+    for (const path of retiredScanFiles(join(root, scanRoot)).sort()) {
+      const file = toPosixPath(relative(root, path));
+      if (retiredReadAllowlist.has(file)) continue;
+      const text = readFileSync(path, 'utf8');
+      if (!names.some((name) => text.includes(name))) continue;
+      const source = parseSource(path, text);
+      // A file's own constants (`const surface = { id: … }`) shadow exports.
+      const scope = new Map([
+        ...constants,
+        ...topLevelConstants(source, { exportedOnly: false }),
+      ]);
+      const at = (node) =>
+        `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
+      const visit = (node) => {
+        const candidate =
+          ts.isStringLiteral(node) ||
+          ts.isNoSubstitutionTemplateLiteral(node) ||
+          (ts.isIdentifier(node) &&
+            !ts.isPropertyAccessExpression(node.parent)) ||
+          (ts.isPropertyAccessExpression(node) &&
+            ts.isIdentifier(node.expression));
+        if (candidate) {
+          const id = resolveIdExpression(node, scope).id;
+          const use =
+            id !== undefined && retired.ids.has(id) && previewUseKind(node);
+          if (use && (use.write || served.get(id) !== 'served'))
+            problems.push(
+              use.write
+                ? `${at(node)} changes the retired preview '${id}' (${use.kind}); the registry no longer binds it`
+                : `${at(node)} reads the retired preview '${id}' (${use.kind}), which the catalog no longer lists, so it reads as off; treat it as always on`,
+            );
+        }
+        if (
+          ts.isPropertyAccessExpression(node) &&
+          retired.selectors.has(node.name.text) &&
+          /(?:^|\.)featurePreviews\??$/.test(
+            node.expression.getText(source).replace(/\s/g, ''),
+          )
+        )
+          problems.push(
+            `${at(node)} reads featurePreviews.${node.name.text}, the selector of the retired preview '${retired.selectors.get(node.name.text)}'; the registry no longer has it`,
+          );
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+    }
+  }
+  return problems;
+}
+
 function parseArgs(argv) {
   const usage =
     'Usage: feature-preview-docs-check.mjs [--today=YYYY-MM-DD] [--base=<ref>] [--inventory=<preview-id>] [repository-root]';
@@ -577,6 +1112,7 @@ if (invokedDirectly(import.meta.url)) {
           ),
         ...lifecycleCheck(root, bound, today),
         ...budget.problems,
+        ...retiredPreviewReads(root),
       ];
       if (problems.length) throw new Error(problems.join('\n'));
       console.log(

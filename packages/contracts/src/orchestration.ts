@@ -192,13 +192,6 @@ export type ExternalSessionHistoryRefusalReason =
   | 'provider_not_consented';
 
 /**
- * The retired Feature Preview that offered side chats (`relation: 'side-chat'`
- * forks). Side chats graduated on 2026-12-21; the catalog keeps a graduated
- * entry under this id for clients released before then.
- */
-export const SIDE_CHATS_PREVIEW = 'side-chats';
-
-/**
  * What a fork is to its source beyond a copy. `side-chat`: a question asked
  * beside the source conversation, in its Project, and nested under it in a
  * History list. Absent (every fork recorded before this, and every ordinary
@@ -1914,18 +1907,6 @@ export interface OrchestrationConversationEventWindow
   /** Consumed-only context-boundary facts rendered into the durable transcript. */
   contextBoundaries: import('./conversation-context-boundary.js').ConversationContextBoundaryTranscriptMarker[];
 }
-
-/**
- * The graduated Stage chat Agent changes preview. Current hosts list it as
- * on; a client reads the chat's own Station entry, since an older Station
- * may still refuse a staged handoff while its preview is off.
- */
-export const STAGED_CONVERSATION_HANDOFF_PREVIEW = Object.freeze({
-  id: 'staged-agent-changes',
-  label: 'Stage chat Agent changes',
-  description:
-    'Choose the Agent and model for the next message. Sending starts a fresh Session with bounded conversation text.',
-});
 
 /** Send-time approval for a fresh Session seeded with bounded conversation text. */
 export interface StagedConversationHandoff {

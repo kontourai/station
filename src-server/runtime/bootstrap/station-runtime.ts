@@ -6980,17 +6980,20 @@ export class StationRuntime {
     this.coordinatorChatSetting = setting;
     // Clients show Coordinator chat and Task supervision only while these
     // entries read as on; both follow the one setting.
-    for (const [id, label] of [
-      ['coordinator-session', 'Coordinator chat'],
-      ['project-supervision', 'Project supervision'],
-    ] as const)
-      this.featurePreviews.keepGraduated({
-        id,
-        label,
-        description:
-          'Now a setting in Settings → Agent runs. This switch can no longer be changed.',
-        enabled: () => setting.enabled(),
-      });
+    const description =
+      'Now a setting in Settings → Agent runs. This switch can no longer be changed.';
+    this.featurePreviews.keepGraduated({
+      id: 'coordinator-session',
+      label: 'Coordinator chat',
+      description,
+      enabled: () => setting.enabled(),
+    });
+    this.featurePreviews.keepGraduated({
+      id: 'project-supervision',
+      label: 'Project supervision',
+      description,
+      enabled: () => setting.enabled(),
+    });
   }
 
   private coordinatorSessionEnabled(): boolean {

@@ -595,7 +595,7 @@ copying and cannot undo a completed move.
 
 1. Use two personal Stations on the same build with distinct homes,
    Station identities and local disks. Keep hosted tenancy, accounts and
-   Project sharing off. Enable **Station Fleet** in Feature Previews on both.
+   Project sharing off.
    Either side can use Windows, macOS or Linux. WSL is optional.
    This path uses no third controller or external authority database.
 2. Use the same portable Project on both Stations. Check the portable `id`

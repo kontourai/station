@@ -33,36 +33,20 @@
  * - No read, timer or record of its own. It reads what the poller stored
  *   and writes the settled record, once per chat.
  * - Only the Station operator's own chats, on a self-hosted Station, while
- *   the `pullRequestAgentFeedback` setting and Open and Settled inbox are
- *   on. Settle when merged was its own preview until 2026-12-21; it now
- *   rides on agent feedback, whose poll it reads.
+ *   the `pullRequestAgentFeedback` setting is on. Settle when merged and
+ *   Open and Settled inbox were previews until 2026-12-21; it now rides on
+ *   agent feedback, whose poll it reads.
  *
  * A Station that stops, or a poll that fails, between the poller's write and
  * this decision loses that settle: the chat stays open.
  */
 import { errorMessage } from '../../utils/error-message.js';
-import type { FeaturePreviewRegistry } from '../feature-previews/feature-preview-registry.js';
 import type { ConversationWorkStateStore } from './conversation-work-state-store.js';
-
-/**
- * Whether Open and Settled inbox is on. It is a preview: once it is no
- * longer offered (graduated), settling reads it as on. Throws when the
- * preview file cannot be read.
- */
-export function openSettledInboxOn(
-  registry: Pick<FeaturePreviewRegistry, 'list'>,
-): boolean {
-  const resolution = registry
-    .list()
-    .find((preview) => preview.id === 'conversation-resolution');
-  return resolution === undefined || resolution.enabled;
-}
 
 interface SettleWhenMergedPorts {
   /**
-   * Agent feedback and Open and Settled inbox on, on a self-hosted Station
-   * (`openSettledInboxOn`). Called once per `evaluate`, and never when there
-   * is nothing to evaluate.
+   * Agent feedback on, on a self-hosted Station. Called once per
+   * `evaluate`, and never when there is nothing to evaluate.
    */
   enabled(): boolean;
   /** The record key the operator's settled chats are kept under. */
@@ -126,11 +110,11 @@ export function createSettleWhenMerged(
     evaluate(reports) {
       if (reports.length === 0) return;
       try {
-        // One read of the preview file for both previews. Nothing below
-        // awaits, so this is still the answer at each write.
+        // One read of the setting. Nothing below awaits, so this is still
+        // the answer at each write.
         if (!ports.enabled()) return;
       } catch (error) {
-        ports.logger.warn('The settle-when-merged previews were not read', {
+        ports.logger.warn('The settle-when-merged setting was not read', {
           error: errorMessage(error),
         });
         return;

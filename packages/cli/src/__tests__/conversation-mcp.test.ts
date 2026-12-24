@@ -12,9 +12,9 @@ const fixture = vi.hoisted(() => ({
   name: 'mcp-test-48211',
   transport: vi.fn(),
   credential: vi.fn(),
+  /** The Station answers its catalog; off, it answers with no list. */
   enabled: true,
   /** A Station from before the 2026-12-21 graduation lists the preview. */
-  listed: true,
 }));
 vi.mock('@modelcontextprotocol/server/stdio', () => ({
   StdioServerTransport: function StdioServerTransport() {
@@ -59,7 +59,6 @@ const call = (name: string, args: Record<string, unknown> = {}) =>
 beforeEach(() => {
   fixture.remote = 'https://remote.example.test';
   fixture.enabled = true;
-  fixture.listed = true;
   fixture.credential.mockReset().mockReturnValue('paired-only');
   calls.length = 0;
   vi.stubEnv('STATION_API_CREDENTIAL', 'ambient');
@@ -75,11 +74,7 @@ beforeEach(() => {
       const body = init.body ? JSON.parse(String(init.body)) : undefined;
       const ok = (data: unknown) => Response.json({ success: true, data });
       if (path === '/api/feature-previews')
-        return ok(
-          fixture.listed
-            ? [{ id: 'conversation-mcp', enabled: fixture.enabled }]
-            : [],
-        );
+        return ok(fixture.enabled ? [] : null);
       calls.push({ path, body });
       if (target.pathname === '/agents/helper/conversations')
         return ok({
@@ -184,18 +179,17 @@ test('each read-only request gets its own identity and refuses an expanded grant
   ).toEqual(ids);
   expect(set).not.toHaveBeenCalled();
 });
-test('requires a paired profile, and an older Station with the feature on, before opening stdio', async () => {
+test('requires a paired profile, and a Station that answers, before opening stdio', async () => {
   await expect(run('--credential=override')).rejects.toThrow(
     /Pair a separate device/,
   );
   expect(fixture.credential).not.toHaveBeenCalled();
   fixture.enabled = false;
-  await expect(run()).rejects.toThrow(/feature_preview_disabled/);
+  await expect(run()).rejects.toThrow(/station_unavailable/);
   expect(fixture.transport).not.toHaveBeenCalled();
   expect(calls).toEqual([]);
 });
-test('a current Station, which no longer lists the preview, serves chats', async () => {
-  fixture.listed = false;
+test('a current Station serves chats', async () => {
   await connect();
   expect((await client.listTools()).tools).toHaveLength(8);
   const result = await call('read_conversation', {
@@ -235,7 +229,7 @@ test('read-only excludes direct writes, reads a page, and honors live withdrawal
     await call('read_conversation', { conversationId: 'one' }),
   ).toMatchObject({
     isError: true,
-    content: [{ text: expect.stringContaining('feature_preview_disabled') }],
+    content: [{ text: expect.stringContaining('station_unavailable') }],
   });
   expect(calls).toHaveLength(1);
 });
@@ -373,9 +367,7 @@ test('scopes searches, writes and withdrawal independently across local and HTTP
     if (remote && !online) throw new Error('sensitive network failure');
     const ok = (data: unknown) => Response.json({ success: true, data });
     if (pathname === '/api/feature-previews')
-      return ok([
-        { id: 'conversation-mcp', enabled: !remote || fixture.enabled },
-      ]);
+      return ok(!remote || fixture.enabled ? [] : null);
     if (pathname === '/api/search')
       return ok({
         version: UNIFIED_SEARCH_V1,

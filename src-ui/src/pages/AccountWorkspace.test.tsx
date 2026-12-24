@@ -59,9 +59,6 @@ vi.mock('../components/modals/UserDetailModal', () => ({
   UserDetailModal: () => null,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'station-fleet-dashboard', enabled: true }],
-  }),
   AuthStatusBadge: () => <p>Signed in</p>,
 }));
 vi.mock('../components/monitoring/InsightsDashboard', () => ({

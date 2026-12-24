@@ -51,7 +51,6 @@ import { browserStarterWorkOperationStore } from '../../lib/starter-work-operati
 import { requestTaskShaping } from '../../lib/task-shaping';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
-import { STATION_FLEET_PREVIEW } from '../station/station-sections';
 import { FlowFleetDispatch } from './FlowFleetDispatch';
 import { GitHubIssueImport } from './GitHubIssueImport';
 import { IssueTrackerButton } from './IssueTrackerButton';
@@ -676,16 +675,13 @@ export function ProjectTasksSection({
           }}
         />
       )}
-      {active &&
-        projectId &&
-        hasLocalWorkspace &&
-        flags.has(STATION_FLEET_PREVIEW) && (
-          <FlowFleetDispatch
-            slug={slug}
-            localProjectId={projectId}
-            items={providerItems}
-          />
-        )}
+      {active && projectId && hasLocalWorkspace && (
+        <FlowFleetDispatch
+          slug={slug}
+          localProjectId={projectId}
+          items={providerItems}
+        />
+      )}
       {showPullRequestRollup && (
         <ProjectPullRequestRollup entries={board.pullRequests.entries} />
       )}

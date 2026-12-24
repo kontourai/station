@@ -94,7 +94,6 @@ import {
 import { useRegionModelOptional } from '../contexts/RegionModelContext';
 import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
-import { graduatedOn } from '../hooks/useGraduatedFeature';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useLocale } from '../i18n/LocaleContext';
@@ -308,14 +307,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { apiBase: currentApiBase } = useApiBase();
   const { observation } = useAuthorityPersistence();
   const previews = useFeaturePreviewsQuery();
-  // Older hosts refuse the System sharing row while their former
-  // `project-sharing-setting` preview is off. Drop this check when those
-  // hosts age out.
-  const projectSharingSetting = graduatedOn(
-    previews.data,
-    'project-sharing-setting',
-  );
-  const previewsPending = previews.data === undefined && previews.isPending;
   // Older hosts always report workload status but refuse writes while the
   // former preview is off. Drop this check when those hosts age out.
   const budgetEditorAvailable =
@@ -567,7 +558,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         experimentalTrustEnabled: developerFeatures.trust,
         experimentalStationRoutesEnabled: stationRoutesEnabled,
         chatWorkspaceEnabled: chatWorkspace,
-        projectSharingSettingEnabled: projectSharingSetting,
       })
     : null;
   const matches =
@@ -615,15 +605,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     const entry = SETTINGS_CATALOG.find(
       (candidate) => candidate.id === highlight,
     );
-    // Wait for the previews answer before calling a preview row unavailable.
-    if (entry?.conditional === 'project-sharing-setting' && previewsPending)
-      return;
     if (
       !highlight ||
       !entry ||
-      (entry.conditional === 'chat-workspace' && !chatWorkspace) ||
-      (entry.conditional === 'project-sharing-setting' &&
-        !projectSharingSetting)
+      (entry.conditional === 'chat-workspace' && !chatWorkspace)
     ) {
       if (highlight) {
         const url = new URL(window.location.href);
@@ -783,8 +768,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     developerFeatures.trust,
     stationRoutesEnabled,
     chatWorkspace,
-    previewsPending,
-    projectSharingSetting,
   ]);
 
   // Reconciling the server snapshot with the form is a question about *time*,

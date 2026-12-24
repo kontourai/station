@@ -106,7 +106,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('parallel worktree controls stay hidden and make no feature requests on an older host whose preview is off', async () => {
+test('parallel worktree controls show on the Station and read its file collisions once', async () => {
   const station = conversationConnection('host');
   const apiBase = station.targetApiBase;
   const scope = { ...station.requestScope, isCurrent: station.isCurrent };
@@ -116,8 +116,6 @@ test('parallel worktree controls stay hidden and make no feature requests on an 
     credential: 'record-fixture',
     requestAuthority: scope,
   }));
-  // An older host lists its preview; a current one no longer does.
-  let enabled: boolean | undefined = false;
   const requests: URL[] = [];
   vi.stubGlobal(
     'fetch',
@@ -125,19 +123,7 @@ test('parallel worktree controls stay hidden and make no feature requests on an 
       const url = new URL(String(input));
       requests.push(url);
       if (url.pathname === '/api/feature-previews')
-        return Response.json({
-          success: true,
-          data:
-            enabled === undefined
-              ? []
-              : [
-                  {
-                    id: 'parallel-worktree',
-                    label: 'Parallel worktree changes',
-                    enabled,
-                  },
-                ],
-        });
+        return Response.json({ success: true, data: [] });
       if (url.searchParams.get('view') === 'workspace-collisions-v1')
         return Response.json({
           success: true,
@@ -191,31 +177,6 @@ test('parallel worktree controls stay hidden and make no feature requests on an 
     </QueryClientProvider>,
   );
   await screen.findByTestId('session-transcript');
-  await waitFor(() =>
-    expect(client.getQueriesData({ queryKey: ['feature-previews'] })).toEqual([
-      [
-        expect.any(Array),
-        [expect.objectContaining({ id: 'parallel-worktree', enabled: false })],
-      ],
-    ]),
-  );
-  expect(screen.queryByText('Diff', { exact: true })).toBeNull();
-  expect(
-    screen.queryByRole('button', { name: 'Undo turn changes…' }),
-  ).toBeNull();
-  expect(
-    screen.queryByRole('button', { name: 'Overlapping file changes' }),
-  ).toBeNull();
-  expect(
-    requests.filter(
-      (url) =>
-        url.pathname.includes('/checkpoints') ||
-        url.searchParams.get('view') === 'workspace-collisions-v1',
-    ),
-  ).toEqual([]);
-
-  enabled = undefined;
-  await client.invalidateQueries({ queryKey: ['feature-previews'] });
   expect(await screen.findByText('Diff', { exact: true })).toBeTruthy();
   expect(
     await screen.findByRole('button', { name: 'Undo turn changes…' }),

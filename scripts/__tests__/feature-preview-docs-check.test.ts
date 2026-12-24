@@ -560,3 +560,130 @@ describe('feature preview budget', () => {
     );
   });
 });
+
+/**
+ * A retired preview that source still reads (2026-12-24): the class of the
+ * breaks a text-clean merge of main hid. Each case starts from a passing
+ * fixture with `old-preview` retired.
+ */
+describe('retired preview reads', () => {
+  function withRetired(files: Record<string, string>) {
+    const directory = fixture(binding);
+    const write = (path: string, content: string) => {
+      mkdirSync(dirname(join(directory, path)), { recursive: true });
+      writeFileSync(join(directory, path), content);
+    };
+    write(
+      'config/retired-feature-previews.json',
+      `${JSON.stringify({
+        retiredOn: '2026-12-21',
+        previews: [{ id: 'old-preview', selector: 'oldPreview' }],
+      })}\n`,
+    );
+    for (const [path, content] of Object.entries(files)) write(path, content);
+    return run(directory);
+  }
+
+  it('passes when nothing reads a retired preview', () => {
+    const result = withRetired({
+      'src-ui/src/agent-slug.ts': "export const agent = 'old-preview';",
+    });
+    expect(result.status, result.output).toBe(0);
+  });
+
+  it('fails on a source read of a retired preview, which reads as off', () => {
+    const result = withRetired({
+      'src-ui/src/reader.ts':
+        "export const on = (flags: Set<string>) => flags.has('old-preview');",
+    });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      "src-ui/src/reader.ts:1 reads the retired preview 'old-preview' (has(…)), which the catalog no longer lists",
+    );
+  });
+
+  it('follows an exported constant to the retired id', () => {
+    const result = withRetired({
+      'src-ui/src/ids.ts': "export const OLD_PREVIEW = 'old-preview';",
+      'src-ui/src/reader.ts': `import { OLD_PREVIEW } from './ids';
+export const on = (previews: { id: string; enabled: boolean }[]) =>
+  previews.some((preview) => preview.id === OLD_PREVIEW && preview.enabled);`,
+    });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      "src-ui/src/reader.ts:3 reads the retired preview 'old-preview' (.id comparison)",
+    );
+  });
+
+  it('passes the same read in an allowlisted file', () => {
+    const result = withRetired({
+      'src-server/services/feature-previews/retired-preview-choices.ts':
+        "export const on = (flags: Set<string>) => flags.has('old-preview');",
+    });
+    expect(result.status, result.output).toBe(0);
+  });
+
+  it('passes a read of a retired preview the catalog still serves', () => {
+    const result = withRetired({
+      'src-server/runtime/serve.ts': `export function serve(previews: { keepGraduated(entry: object): void }) {
+  previews.keepGraduated({ id: 'old-preview', label: 'Old', description: 'Served here.' });
+}`,
+      'src-ui/src/reader.ts':
+        "export const on = (flags: Set<string>) => flags.has('old-preview');",
+    });
+    expect(result.status, result.output).toBe(0);
+  });
+
+  it('fails on a featurePreviews selector of a retired preview', () => {
+    const result = withRetired({
+      'src-server/runtime/wire.ts':
+        'export const wire = (context: { featurePreviews: Record<string, unknown> }) => context.featurePreviews.oldPreview;',
+    });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      "src-server/runtime/wire.ts:1 reads featurePreviews.oldPreview, the selector of the retired preview 'old-preview'",
+    );
+  });
+
+  it('fails on changing a retired preview, unless a test expects the refusal', () => {
+    const changed = withRetired({
+      'src-server/runtime/knob.test.ts':
+        "export const knob = (registry: { setEnabled(id: string, on: boolean): Promise<unknown> }) => registry.setEnabled('old-preview', true);",
+    });
+    expect(changed.status).toBe(1);
+    expect(changed.output).toContain(
+      "src-server/runtime/knob.test.ts:1 changes the retired preview 'old-preview' (setEnabled(…))",
+    );
+    const refused = withRetired({
+      'src-server/runtime/refusal.test.ts': `declare const expect: (value: unknown) => { rejects: { toThrow(): Promise<void> } };
+export const refusal = (registry: { setEnabled(id: string, on: boolean): Promise<unknown> }) =>
+  expect(registry.setEnabled('old-preview', true)).rejects.toThrow();`,
+    });
+    expect(refused.status, refused.output).toBe(0);
+  });
+
+  it('fails on a catalog entry that lists a retired preview as on everywhere', () => {
+    const result = withRetired({
+      'src-server/routes/system/feature-previews.ts': `const GRADUATED_PREVIEWS = [
+  { id: 'old-preview', label: 'Old', description: 'On for everyone.' },
+];
+export const catalog = GRADUATED_PREVIEWS;`,
+    });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      "lists the retired preview 'old-preview' as on everywhere",
+    );
+  });
+
+  it('fails closed on a catalog id it cannot resolve', () => {
+    const result = withRetired({
+      'src-server/runtime/serve.ts': `export function serve(previews: { keepGraduated(entry: object): void }, id: string) {
+  previews.keepGraduated({ id, label: 'Unknown', description: 'Unresolved.' });
+}`,
+    });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      "src-server/runtime/serve.ts:2 lists a catalog entry whose id 'id' cannot be resolved",
+    );
+  });
+});

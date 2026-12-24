@@ -103,8 +103,7 @@ test('Global History browses only the chosen sign-in and guards the switch befor
         const profile = req.headers().authorization?.slice(7);
         const ok = (data: unknown) =>
           route.fulfill({ headers, json: { success: true, data } });
-        if (url.pathname === '/api/feature-previews')
-          return ok([{ id: 'station-fleet-dashboard', enabled: true }]);
+        if (url.pathname === '/api/feature-previews') return ok([]);
         if (
           url.host === 'station.test' &&
           url.pathname === '/api/conversations'

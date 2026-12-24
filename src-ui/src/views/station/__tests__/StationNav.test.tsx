@@ -66,8 +66,7 @@ beforeEach(() => {
 describe('Fleet in the Station page’s list', () => {
   const fleetLink = () => screen.queryByRole('link', { name: /^Fleet/ });
 
-  it('with one Station there is no Fleet entry, even where the host serves it', () => {
-    fleet.flags = new Set(['station-fleet-dashboard']);
+  it('with one Station there is no Fleet entry', () => {
     render(<StationNav section="overview" />);
     expect(fleetLink()).toBeNull();
   });
@@ -86,17 +85,9 @@ describe('Fleet in the Station page’s list', () => {
       },
     ],
   ] as const)('%s brings the Fleet entry', (_label, arrange) => {
-    fleet.flags = new Set(['station-fleet-dashboard']);
     arrange();
     render(<StationNav section="overview" />);
     expect(fleetLink()).toBeTruthy();
-  });
-
-  it('a host that lists the preview as off still hides it', () => {
-    fleet.saved = 2;
-    fleet.peers = [{ environmentId: 'env-peer' }];
-    render(<StationNav section="overview" />);
-    expect(fleetLink()).toBeNull();
   });
 });
 

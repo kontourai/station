@@ -1,10 +1,8 @@
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useContext, useState } from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
-import { graduatedOn } from '../../hooks/useGraduatedFeature';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { LazyBoundary } from '../LazyBoundary';
@@ -38,14 +36,7 @@ export function TurnChanges({
     target?.record?.readOnly !== true &&
     (!target?.station ||
       target.station.capabilities.checkpointRestore.state === 'allowed');
-  const previews = useFeaturePreviewsQuery(
-    apiBase,
-    { enabled: allowed },
-    scope,
-  );
-  // Older hosts refuse these reads while their former `parallel-worktree`
-  // preview is off. Drop this check when those hosts age out.
-  const enabled = allowed && graduatedOn(previews.data, 'parallel-worktree');
+  const enabled = allowed;
   const [expanded, setExpanded] = useState(false);
   const patch =
     enabled && scope

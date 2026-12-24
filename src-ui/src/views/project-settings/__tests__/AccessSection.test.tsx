@@ -544,41 +544,25 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
   });
 });
 
-test.each([true, false])(
-  'shows only the next setup step and browser requests (current host=%s)',
-  async (enabled) => {
-    vi.mocked(fetch).mockImplementation(async (url) =>
-      String(url).endsWith('/api/feature-previews')
-        ? reply(
-            enabled ? [] : [{ id: 'project-sharing-setting', enabled: false }],
-          )
-        : reply(view()),
-    );
-    mount();
-    const action = await screen.findByRole('button', {
-      name: enabled ? 'Sharing setup' : 'Feature previews',
-    });
-    await waitFor(() =>
-      expect((action as HTMLButtonElement).disabled).toBe(false),
-    );
-    expect(
-      screen.queryByRole('button', {
-        name: enabled ? 'Feature previews' : 'Sharing setup',
-      }),
-    ).toBeNull();
-    fireEvent.click(action);
-    expect(navigation.navigate).toHaveBeenLastCalledWith(
-      '/settings',
-      enabled
-        ? { view: 'system' }
-        : { view: 'feature-previews', highlight: 'feature-previews' },
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Browser requests' }));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('/inbox');
-  },
-);
+test('shows only the next setup step and browser requests', async () => {
+  vi.mocked(fetch).mockImplementation(async () => reply(view()));
+  mount();
+  const action = await screen.findByRole('button', {
+    name: 'Sharing setup',
+  });
+  await waitFor(() =>
+    expect((action as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect(screen.queryByRole('button', { name: 'Feature previews' })).toBeNull();
+  fireEvent.click(action);
+  expect(navigation.navigate).toHaveBeenLastCalledWith('/settings', {
+    view: 'system',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Browser requests' }));
+  expect(navigation.navigate).toHaveBeenLastCalledWith('/inbox');
+});
 
-test('unconfigured sharing keeps System and refresh reachable if previews cannot load', async () => {
+test('unconfigured sharing keeps System and refresh reachable', async () => {
   vi.mocked(fetch).mockImplementation(async () =>
     Response.json(
       { error: { code: 'project_sharing_disabled' } },
@@ -624,38 +608,27 @@ function publication(
   };
 }
 
-test.each([true, false])(
-  'local invitation names the limitation and links to the right settings (current host=%s)',
-  async (enabled) => {
-    const paths: string[] = [];
-    vi.mocked(fetch).mockImplementation(async (url, init) => {
-      const path = new URL(String(url)).pathname;
-      paths.push(`${init?.method ?? 'GET'} ${path}`);
-      if (path.endsWith('/access'))
-        return reply({ ...view(), invitationOrigin: 'http://localhost:45678' });
-      if (path.endsWith('/shared-work')) return reply([publication()]);
-      if (path === '/api/feature-previews')
-        return reply(
-          enabled ? [] : [{ id: 'project-sharing-setting', enabled: false }],
-        );
-      throw new Error(`Unexpected request to ${path}`);
-    });
-    mount(share);
-    await screen.findByText('This computer only');
-    const action = await screen.findByRole('button', {
-      name: enabled ? 'Sign-in address' : 'Feature previews',
-    });
-    fireEvent.click(action);
-    expect(navigation.navigate).toHaveBeenCalledWith(
-      '/settings',
-      enabled
-        ? { view: 'system' }
-        : { view: 'feature-previews', highlight: 'feature-previews' },
-    );
-    expect(paths).toContain('GET /api/feature-previews');
-    expect(paths.every((path) => path.startsWith('GET '))).toBe(true);
-  },
-);
+test('local invitation names the limitation and links to the right settings', async () => {
+  const paths: string[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    paths.push(`${init?.method ?? 'GET'} ${path}`);
+    if (path.endsWith('/access'))
+      return reply({ ...view(), invitationOrigin: 'http://localhost:45678' });
+    if (path.endsWith('/shared-work')) return reply([publication()]);
+    throw new Error(`Unexpected request to ${path}`);
+  });
+  mount(share);
+  await screen.findByText('This computer only');
+  const action = await screen.findByRole('button', {
+    name: 'Sign-in address',
+  });
+  fireEvent.click(action);
+  expect(navigation.navigate).toHaveBeenCalledWith('/settings', {
+    view: 'system',
+  });
+  expect(paths.every((path) => path.startsWith('GET '))).toBe(true);
+});
 
 test('closing an invitation during the final publication check cancels submission', async () => {
   let finish!: (value: Response) => void;

@@ -311,13 +311,13 @@ describe('GitHubPollAutomationPoller', () => {
       info: () => undefined,
     } as never);
     const preview = registry.bind({
-      id: 'github-automation-observations',
+      id: 'fixture-observations-knob',
       label: 'GitHub observations',
       description: 'Observe only',
     });
     const get = vi.fn(() => ledger);
     const fetcher = vi.fn(async () => {
-      await registry.setEnabled('github-automation-observations', false);
+      await registry.setEnabled('fixture-observations-knob', false);
       return listing([
         workflowRun({ conclusion: 'failure', updatedAt: iso(T0 - 1000) }),
       ]);
@@ -332,7 +332,7 @@ describe('GitHubPollAutomationPoller', () => {
     expect(await subject.poll({ now: T0, signal })).toEqual([]);
     expect(get).not.toHaveBeenCalled();
     expect(fetcher).not.toHaveBeenCalled();
-    await registry.setEnabled('github-automation-observations', true);
+    await registry.setEnabled('fixture-observations-knob', true);
     await subject.poll({ now: T0, signal });
     expect(fetcher).toHaveBeenCalledOnce();
     expect(ledger.listDeliveries()).toEqual([]);
@@ -368,13 +368,13 @@ describe('GitHubPollAutomationPoller', () => {
       info: () => undefined,
     } as never);
     const preview = registry.bind({
-      id: 'github-automation-observations',
+      id: 'fixture-observations-knob',
       label: 'GitHub observations',
       description: 'Observe only',
     });
-    await registry.setEnabled('github-automation-observations', true);
+    await registry.setEnabled('fixture-observations-knob', true);
     const fetcher = vi.fn(async () => {
-      await registry.setEnabled('github-automation-observations', false);
+      await registry.setEnabled('fixture-observations-knob', false);
       return listing([]);
     });
     const subject = new GitHubPollAutomationPoller({

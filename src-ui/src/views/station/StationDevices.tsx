@@ -22,7 +22,6 @@ import {
 } from '@kontourai/station-contracts/station-groups';
 import {
   StationHttpError,
-  useFeaturePreviewsQuery,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -35,7 +34,6 @@ import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
-import { graduatedOn } from '../../hooks/useGraduatedFeature';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
@@ -901,20 +899,10 @@ function DeviceInventory({
 const loadConversationMcpAccess = () => import('./ConversationMcpAccess');
 const mcpSurface = { id: 'conversation-mcp', label: 'Station in other apps' };
 
-/**
- * Station in other apps graduated on 2026-12-21. A Station from before then
- * still lists its preview and refuses MCP apps while that preview is off.
- */
+/** Station in other apps graduated on 2026-12-21. */
 function ConversationMcpSetup({ local }: { local: boolean }) {
   const scope = useHostRequestAuthorityScope();
-  const enabled = !!scope?.isCurrent();
-  const previews = useFeaturePreviewsQuery(scope?.apiBase, { enabled }, scope);
-  if (
-    !enabled ||
-    previews.isError ||
-    !graduatedOn(previews.data, mcpSurface.id)
-  )
-    return null;
+  if (!scope?.isCurrent()) return null;
   return (
     <LazyBoundary
       load={loadConversationMcpAccess}

@@ -383,8 +383,21 @@ it hardened. Promotion makes the feature ordinary supported behavior: remove
 the bind, selector plumbing, disabled branches, preview-only registrations and
 `previewFlag`; retain ordinary access checks. Move the usage and cost guidance
 into its canonical user guide and remove the offered-preview row. Delete its
-lifecycle record. Revisit tests for the supported behavior and run the sync
-check and documentation review.
+lifecycle record and add its id to
+[`config/retired-feature-previews.json`](../../config/retired-feature-previews.json)
+(with its registry `selector`, if it had one) in the same change. Revisit tests
+for the supported behavior and run the sync check and documentation review.
+
+`npm run docs:feature-previews:check` then fails while source still reads a
+retired preview: a `featurePreviews.<selector>` access, a `setEnabled` or
+`bind` of its id (a test's `expect(…).rejects` of the refusal is fine), or a
+read of an id no catalog entry still lists, which silently reads as off. It
+follows literals and exported string constants, and ignores the same words
+used as an agent slug or pane id. A catalog entry that lists a retired
+preview as on everywhere fails too (owner rule 15): collapse its reads to
+plain code and drop the entry. Entries that follow a setting or that only
+some hosts serve stay. Only the catalog, the retired-choice lift and the
+tests that save an older build's choices may name retired ids freely.
 
 Check both upgrade directions. An older client may still require an enabled
 catalog entry to open the feature. If so, return a read-only entry with

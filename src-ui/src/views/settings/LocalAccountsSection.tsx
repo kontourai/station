@@ -2,7 +2,6 @@ import type {
   LocalAccountAction,
   LocalAccountView,
 } from '@kontourai/station-contracts/local-accounts';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   changeLocalAccount,
@@ -17,12 +16,8 @@ import { ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import {
-  ACCOUNT_SHARING_PREVIEW_ID,
-  AccountSharingSection,
-} from './AccountSharingSection';
+import { AccountSharingSection } from './AccountSharingSection';
 import { AccountSignInMethods } from './AccountSignInMethods';
-import { PreviewRow } from './FeaturePreviewsSection';
 
 export function LocalAccountsSection() {
   const authority = useHostRequestAuthorityScope();
@@ -33,38 +28,6 @@ export function LocalAccountsSection() {
     />
   ) : (
     <p role="status">Connect to this Station to review accounts and sign-in.</p>
-  );
-}
-
-function SignInSetup() {
-  const previews = useFeaturePreviewsQuery();
-  const preview = previews.data?.find(
-    ({ id }) => id === ACCOUNT_SHARING_PREVIEW_ID,
-  );
-  if (previews.isLoading) return <SkeletonList count={1} />;
-  if (previews.error)
-    return (
-      <ErrorState
-        variant="compact"
-        title="Couldn't load sign-in setup"
-        onRetry={() => void previews.refetch()}
-        retrying={previews.isFetching}
-      />
-    );
-  // Only an older host still lists the preview, and only off needs a step.
-  if (!preview || preview.enabled) return null;
-  return (
-    <PreviewRow
-      preview={{
-        ...preview,
-        description:
-          'Turn on the setup preview for username and password sign-in.',
-      }}
-      title="Invite people to Projects"
-      enableLabel="Show setup"
-      matches
-      readPreviews={() => previews.refetch()}
-    />
   );
 }
 
@@ -145,9 +108,7 @@ function AccountControls({
             retrying={query.isFetching}
           />
         )
-      ) : query.data.kind === 'none' ? (
-        <SignInSetup />
-      ) : query.data.kind === 'external' ? (
+      ) : query.data.kind === 'none' ? null : query.data.kind === 'external' ? (
         <p>
           Accounts are managed by {query.data.provider}. Manage their sign-in
           and recovery with that provider.

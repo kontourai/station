@@ -274,7 +274,7 @@ describe('feature preview routes', () => {
     ]);
   });
 
-  test('previews retired on 2026-12-21 read as on for older clients, cannot be changed, and Browser and Device entries appear only on a personal host', async () => {
+  test('a retired preview that was on everywhere has no catalog entry; Browser and Device entries appear only on a personal host and cannot be changed', async () => {
     const registry = registryWithConsumer();
     const read = async (personalHost: boolean) =>
       (
@@ -286,15 +286,16 @@ describe('feature preview routes', () => {
           data: { id: string; enabled: boolean; graduated?: boolean }[];
         }
       ).data;
+    // Owner rule 15 (2026-12-24): their reads became plain code.
     const everywhere = [
       'draft-references',
-      'adaptive-skill-questions',
       'global-find',
       'conversation-mcp',
-      'hidden-warnings',
       'attention-snooze',
       'conversation-resolution',
       'appearance-studio',
+      'station-fleet-dashboard',
+      'side-chats',
     ];
     const personal = [
       'browser-experience',
@@ -304,14 +305,13 @@ describe('feature preview routes', () => {
       'context-cache-inspector',
     ];
     const hosted = await read(false);
-    for (const id of everywhere)
-      expect(hosted).toContainEqual(
-        expect.objectContaining({ id, enabled: true, graduated: true }),
-      );
-    for (const id of personal)
-      expect(hosted.some((entry) => entry.id === id)).toBe(false);
     const own = await read(true);
-    for (const id of [...everywhere, ...personal]) {
+    for (const id of everywhere) {
+      expect(hosted.some((entry) => entry.id === id)).toBe(false);
+      expect(own.some((entry) => entry.id === id)).toBe(false);
+    }
+    for (const id of personal) {
+      expect(hosted.some((entry) => entry.id === id)).toBe(false);
       expect(own).toContainEqual(
         expect.objectContaining({ id, enabled: true, graduated: true }),
       );
@@ -322,78 +322,6 @@ describe('feature preview routes', () => {
     const offered = registry.list().map((preview) => preview.id);
     for (const id of [...everywhere, ...personal])
       expect(offered).not.toContain(id);
-  });
-
-  test('older clients still find previews retired on 2026-12-21 on, and cannot change them', async () => {
-    const registry = registryWithConsumer();
-    const app = createFeaturePreviewRoutes(registry, logger);
-    const retired = [
-      'navigation-history',
-      'send-and-start-another',
-      'prompt-links',
-      'native-attention-badge',
-      'linux-tray-actions',
-      'native-project-browser',
-      'inline-browser-activity',
-      'station-voice',
-    ];
-    const read = async () => {
-      const response = await app.request('/');
-      expect(response.status).toBe(200);
-      const { data } = (await response.json()) as {
-        data: {
-          id: string;
-          enabled: boolean;
-          graduated?: boolean;
-          transitional?: boolean;
-        }[];
-      };
-      return data.filter((entry) => retired.includes(entry.id));
-    };
-    const entries = await read();
-    expect(entries.map((entry) => entry.id).sort()).toEqual(
-      [...retired].sort(),
-    );
-    for (const entry of entries) {
-      // `transitional` entries are dropped by clients from before these
-      // previews retired, so these must read as graduated instead.
-      expect(entry).toMatchObject({ enabled: true, graduated: true });
-      expect(entry.transitional).toBeUndefined();
-    }
-    for (const id of retired) {
-      const toggled = await app.request(`/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: false }),
-      });
-      expect(toggled.status).toBe(404);
-      expect(await toggled.json()).toMatchObject({ persisted: false });
-    }
-    expect((await read()).every((entry) => entry.enabled)).toBe(true);
-  });
-
-  test('chat previews retired on 2026-12-21 read as on for older clients and cannot be changed', async () => {
-    const registry = registryWithConsumer();
-    const app = createFeaturePreviewRoutes(registry, logger);
-    const catalog = (
-      (await (await app.request('/')).json()) as {
-        data: { id: string; enabled: boolean; graduated?: boolean }[];
-      }
-    ).data;
-    const retired = ['settings-overview', 'notification-inbox', 'side-chats'];
-    for (const id of retired) {
-      expect(catalog).toContainEqual(
-        expect.objectContaining({ id, enabled: true, graduated: true }),
-      );
-      const toggled = await app.request(`/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: false }),
-      });
-      expect(toggled.status).toBe(404);
-    }
-    const offered = registry.list().map((preview) => preview.id);
-    for (const id of retired) expect(offered).not.toContain(id);
   });
 
   test('Paired Station chats reads as on, and cannot be changed, only where its routes are served', async () => {
@@ -449,60 +377,10 @@ describe('feature preview routes', () => {
     expect(catalog.data.filter((p) => !p.transitional && !p.graduated)).toEqual(
       expectedCatalog,
     );
-    // Previews retired on 2026-12-21 that clients from December still gate
-    // on; current clients keep graduated entries but offer no switch.
-    expect(
-      catalog.data
-        .filter((p) => p.graduated)
-        .map(({ id, enabled }) => [id, enabled]),
-    ).toEqual(
-      [
-        'continue-in-project',
-        'kept-worktree-sizes',
-        'parallel-worktree',
-        'project-pause-archive',
-        'project-sharing-setting',
-        'project-coordination',
-        'ops-cockpit',
-        'draft-references',
-        'adaptive-skill-questions',
-        'global-find',
-        'conversation-mcp',
-        'hidden-warnings',
-        'attention-snooze',
-        'conversation-resolution',
-        'appearance-studio',
-        'permissions-preview',
-        'usage-views',
-        'usage-by-agent',
-        'usage-status-capsule',
-        'session-goals',
-        'scoped-recall',
-        'station-fleet-dashboard',
-        'pull-request-workspace',
-        'repository-auth-details',
-        'stale-project-checkout',
-        'several-model-start',
-        'start-workspace-choice',
-        'staged-agent-changes',
-        'task-collaboration',
-        'task-inbox-actions',
-        'citations',
-        'integration-content-trust',
-        'pull-request-references',
-        'navigation-history',
-        'send-and-start-another',
-        'prompt-links',
-        'native-attention-badge',
-        'linux-tray-actions',
-        'native-project-browser',
-        'inline-browser-activity',
-        'station-voice',
-        'settings-overview',
-        'notification-inbox',
-        'side-chats',
-      ].map((id) => [id, true]),
-    );
+    // A non-personal Station lists no graduated entry: the retired previews
+    // that were on everywhere have none (owner rule 15), and the Browser and
+    // Device entries are only for a personal host.
+    expect(catalog.data.filter((p) => p.graduated)).toEqual([]);
     expect(
       catalog.data
         .filter((p: { transitional?: boolean }) => p.transitional)
@@ -518,11 +396,6 @@ describe('feature preview routes', () => {
       success: true,
       data: expect.arrayContaining([
         expect.objectContaining({ id: 'real-consumer', enabled: false }),
-        expect.objectContaining({
-          id: 'hidden-warnings',
-          enabled: true,
-          graduated: true,
-        }),
       ]),
     });
     expect(catalog).not.toMatchObject({

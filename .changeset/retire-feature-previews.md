@@ -28,6 +28,14 @@ tailnet** shown only with Developer tools on: Connect's
 and Stop sharing shows whenever the Station shares an origin. The server
 keeps only its operator-only checks.
 
+A retired preview that was on everywhere no longer has a `graduated` catalog
+entry (owner rule 15): clients treat it as always on. Only the Browser and
+Device entries a personal Station serves, and entries that follow a setting,
+stay. `station conversations mcp` now refuses with `station_unavailable` only
+when the Station does not answer, and `station knowledge snapshot` no longer
+checks a preview. `config/retired-feature-previews.json` lists every retired
+id, and the feature preview check fails while source still reads one.
+
 The other previews are now always available. Clients released before then
 still find each one listed as a read-only `graduated` catalog entry where its
 host serves it. `PULL_REQUEST_FEEDBACK_PREVIEW_ID` and

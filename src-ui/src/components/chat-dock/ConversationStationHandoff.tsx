@@ -28,7 +28,6 @@ import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import type { PreparedOutgoingText } from '../../hooks/useChatInput';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
 import { useExecutionStations } from '../../hooks/useExecutionStationCatalog';
-import { graduatedOn } from '../../hooks/useGraduatedFeature';
 import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
 import { modelChoiceKey } from '../../settings/modelPickerSelection';
 import {
@@ -269,19 +268,14 @@ export function ConversationStationHandoff({
     : target.context && target.context !== GLOBAL_CONTEXT
       ? target.context
       : undefined;
-  const previews = useFeaturePreviewsQuery();
-  // Older hosts refuse these reads while their former `parallel-worktree`
-  // preview is off. Drop this check when those hosts age out.
-  const patchPreview = graduatedOn(previews.data, 'parallel-worktree');
   const patchSupport = useQuery({
     queryKey: ['conversation-checkpoint-capability', apiBase],
-    enabled: patchPreview === true,
     staleTime: 60_000,
     retry: false,
     queryFn: () =>
       readConversationStationHandoffCapability(apiBase, 'checkpoint'),
   });
-  const reviewOffered = patchPreview && patchSupport.data;
+  const reviewOffered = patchSupport.data;
   const [reviewing, setReviewing] = useState(false);
   const [approved, setApproved] = useState<string>();
   const reviewKey = idempotencyKey.current;

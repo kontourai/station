@@ -7,7 +7,6 @@ import {
   isApiRequestScope,
   useDelegateOrchestrationTaskMutation,
   useDelegationOptionsQuery,
-  useFeaturePreviewsQuery,
   usePeerCredentialsQuery,
   useSshEnvironmentsQuery,
 } from '@kontourai/station-sdk';
@@ -32,7 +31,6 @@ import {
   selectablePeerStations,
 } from '../../utils/peerEnvironmentOptions';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import {
@@ -167,11 +165,6 @@ export function DelegationLauncher({
     enabled: isOpen && !!requestScope,
     requestScope,
   });
-  const fleet = useFeaturePreviewsQuery(
-    apiBase,
-    { enabled: isOpen && !!requestScope && !!projectSlug },
-    requestScope,
-  ).data?.some((item) => item.id === STATION_FLEET_PREVIEW && item.enabled);
   const peerStations = useMemo(
     () => selectablePeerStations(peerCredentialsQuery.data, environments),
     [environments, peerCredentialsQuery.data],
@@ -490,7 +483,6 @@ export function DelegationLauncher({
   );
 
   const comparisonIntent =
-    fleet &&
     projectSlug &&
     project?.id &&
     projectLoaded &&
@@ -881,7 +873,7 @@ export function DelegationLauncher({
             error={identityError}
             mismatch={identityIncarnationMismatch}
             missingResource={portableResourceMissing}
-            setupSlug={fleet ? projectSlug : undefined}
+            setupSlug={projectSlug}
             retry={() => void retryIdentity()}
           />
           {portableResourceChoiceRequired && (

@@ -19,7 +19,6 @@ import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../views/home/work-facts';
 
 const host = vi.hoisted(() => ({
-  enabled: true,
   scope: {
     apiBase: 'https://station.test',
     authorityKey: 'owner',
@@ -30,14 +29,8 @@ vi.mock('../contexts/ApiBaseContext', async (original) => ({
   ...(await original<typeof import('../contexts/ApiBaseContext')>()),
   useHostRequestAuthorityScope: () => host.scope,
 }));
-vi.mock('../hooks/useGraduatedFeature', () => ({
-  // An older Station lists the preview; `false` is its saved off choice.
-  useGraduatedFeature: (id: string) =>
-    id !== 'conversation-resolution' || host.enabled,
-}));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(host.enabled ? ['conversation-resolution'] : []),
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 
 const chat: HomeWorkItem = {
@@ -60,7 +53,7 @@ beforeEach(() => {
   localStorage.clear();
   records = {};
   online = true;
-  host.enabled = supportsSnoozes = true;
+  supportsSnoozes = true;
   writes = [];
   vi.spyOn(globalThis, 'setInterval');
   vi.spyOn(globalThis, 'clearInterval');
@@ -265,10 +258,9 @@ test('a network failure retries on reconnect while the same page stays mounted',
   );
 });
 
-test.each(['disabled', 'older', 'peer', 'task', 'third-party'])(
+test.each(['older', 'peer', 'task', 'third-party'])(
   '%s keeps snoozes local',
   async (kind) => {
-    host.enabled = kind !== 'disabled';
     supportsSnoozes = kind !== 'older';
     const row = { ...chat };
     if (kind === 'task') row.kind = 'task';
@@ -278,10 +270,7 @@ test.each(['disabled', 'older', 'peer', 'task', 'third-party'])(
       row,
       new Map([[row.id, { hostDetails: kind !== 'peer' }]]),
     );
-    if (host.enabled)
-      await waitFor(() =>
-        expect(view.result.current.work.supported).toBe(true),
-      );
+    await waitFor(() => expect(view.result.current.work.supported).toBe(true));
     act(() => view.result.current.home.snooze(chat.id, Date.now() + 60_000));
     expect(view.result.current.shelf).toBe('snoozed');
     expect(writes).toEqual([]);

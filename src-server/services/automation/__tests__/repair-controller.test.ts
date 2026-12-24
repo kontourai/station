@@ -50,7 +50,7 @@ const gitHash = (type: string, value: Buffer) =>
     .update(value)
     .digest('hex');
 
-const REPAIR_PREVIEW = 'isolated-github-repairs';
+const REPAIR_PREVIEW = 'fixture-repairs-knob';
 const REPAIR_PROJECT = {
   id: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f',
   slug: 'station',

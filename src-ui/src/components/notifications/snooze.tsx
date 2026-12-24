@@ -9,7 +9,6 @@ import {
 import { useRef } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { toastStore } from '../../contexts/ToastContext';
-import { useGraduatedFeature } from '../../hooks/useGraduatedFeature';
 import { errorText } from '../../utils/errorText';
 import { wakeTime } from '../../utils/relativeTime';
 import { snoozeChoices } from '../inbox-row/snooze-presets';
@@ -45,7 +44,7 @@ export function isDeferredNotification(
 export function useInboxSnooze() {
   const { apiBase } = useApiBase();
   // Graduated on 2026-12-21 from the `attention-snooze` preview.
-  const enabled = useGraduatedFeature('attention-snooze');
+  const enabled = true;
   const snoozeAttention = useSnoozeAttentionItemMutation(apiBase);
   const unsnoozeAttention = useUnsnoozeAttentionItemMutation(apiBase);
   const wakingInstanceKey = useRef<string>(undefined);

@@ -23,7 +23,6 @@ import type { HomeWorkItem } from '../views/home/home-view-model';
  * and hidden third-party Sessions, read back on every fetch.
  */
 const host = vi.hoisted(() => ({
-  preview: true,
   supportsHidden: true,
   settled: {} as Record<string, string>,
   hidden: {} as Record<string, string>,
@@ -37,14 +36,10 @@ const host = vi.hoisted(() => ({
 
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
-  getConversationWorkState: vi.fn(async () =>
-    host.preview
-      ? {
-          settled: { ...host.settled },
-          ...(host.supportsHidden ? { hidden: { ...host.hidden } } : {}),
-        }
-      : null,
-  ),
+  getConversationWorkState: vi.fn(async () => ({
+    settled: { ...host.settled },
+    ...(host.supportsHidden ? { hidden: { ...host.hidden } } : {}),
+  })),
   setConversationWorkState: vi.fn(
     async (_api: string, id: string, settled: boolean) => {
       if (settled) host.settled[id] = new Date().toISOString();
@@ -61,14 +56,8 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
     },
   ),
 }));
-vi.mock('../hooks/useGraduatedFeature', () => ({
-  // An older Station lists the preview; `false` is its saved off choice.
-  useGraduatedFeature: (id: string) =>
-    id !== 'conversation-resolution' || host.preview,
-}));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(host.preview ? ['conversation-resolution'] : []),
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://localhost' }),
@@ -173,7 +162,6 @@ const search = (value: string) =>
   });
 
 beforeEach(() => {
-  host.preview = true;
   host.supportsHidden = true;
   host.settled = {};
   host.hidden = {};
@@ -382,49 +370,5 @@ describe('Settled and Third-party shelves reach back seven days', () => {
     expect(
       screen.queryByRole('button', { name: /^Show \d+ older/ }),
     ).toBeNull();
-  });
-});
-
-describe('with the preview off, the inbox keeps today’s behaviour', () => {
-  it('dismisses owned and third-party rows locally, with no window and no host writes', async () => {
-    host.preview = false;
-    host.settled = {};
-    mount([
-      owned,
-      external,
-      {
-        ...external,
-        id: 'stale-ext',
-        title: 'Stale outside',
-        updatedAt: NOW - 30 * DAY,
-      },
-    ]);
-    expect(row('Stale outside')).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: /^Show \d+ older/ }),
-    ).toBeNull();
-    await choose('Owned chat', 'Mark done');
-    expect(row('Owned chat')).toBeNull();
-    expect(
-      JSON.parse(localStorage.getItem('station.inbox.dismissed.v1')!),
-    ).toHaveProperty('owned');
-    await choose('Outside session', 'Mark done');
-    expect(row('Outside session')).toBeNull();
-    expect(
-      JSON.parse(localStorage.getItem('station.inbox.dismissed.v1')!),
-    ).toHaveProperty('external-thread.thirdParty', true);
-    expect(host.hideCalls).toEqual([]);
-  });
-
-  it('marks a third-party row done in this browser when the host cannot hide Sessions', async () => {
-    host.supportsHidden = false;
-    mount([owned, external]);
-    await hostRead(/^Idle/);
-    await choose('Outside session', 'Mark done');
-    expect(row('Outside session')).toBeNull();
-    expect(
-      JSON.parse(localStorage.getItem('station.inbox.dismissed.v1')!),
-    ).toHaveProperty('external-thread');
-    expect(host.hideCalls).toEqual([]);
   });
 });

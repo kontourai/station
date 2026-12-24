@@ -24,7 +24,6 @@ import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { StatusSummary } from '../../components/StatusSummary';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { clockTime } from '../../utils/relativeTime';
 import './RoomStandbySetup.css';
@@ -67,8 +66,6 @@ export function roomStandbySetupKey(
 }
 
 export function RoomStandbySetup(props: Props) {
-  const flags = useSurfaceVisibilityFlags();
-  if (!flags.has('station-fleet-dashboard')) return null;
   const { requestScope, projectId, slug, empty } = props;
   const key = [...roomStandbySetupKey(requestScope, projectId, slug), empty];
   return <Setup key={JSON.stringify(key)} {...props} />;

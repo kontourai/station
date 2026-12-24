@@ -1,14 +1,12 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
-import { useEffect, useMemo, useState } from 'react';
-import { Button } from '../../components/Button';
+import { useMemo, useState } from 'react';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import {
   PageEyebrowTrail,
   PageHeaderScope,
   usePageHeader,
 } from '../../components/page-frame';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { SkeletonBlock } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -19,11 +17,7 @@ import { StationOtherStations } from './StationOtherStations';
 import { StationOverview } from './StationOverview';
 import { StationPeople } from './StationPeople';
 import { StationSaved } from './StationSaved';
-import {
-  STATION_FLEET_PREVIEW,
-  STATION_PATH,
-  stationSectionLabel,
-} from './station-sections';
+import { STATION_PATH, stationSectionLabel } from './station-sections';
 import './station.css';
 
 const loadStationFleet = () => import('./StationFleet');
@@ -59,18 +53,6 @@ export function StationPage({
   onOpenUpdates: (target: 'server') => void;
 }) {
   const { navigate } = useNavigation();
-  const fleetRequested = section === 'fleet';
-  const previews = useFeaturePreviewsQuery(undefined, {
-    enabled: fleetRequested,
-  });
-  const fleetEnabled = previews.data?.some(
-    (preview) => preview.id === STATION_FLEET_PREVIEW && preview.enabled,
-  );
-  useEffect(() => {
-    if (fleetRequested && fleetEnabled === false) {
-      navigate(STATION_PATH, undefined, { replace: true });
-    }
-  }, [fleetRequested, fleetEnabled, navigate]);
   const isMobile = useIsMobile();
   const name = useThisStationName() ?? 'This Station';
   const [renaming, setRenaming] = useState(false);
@@ -115,26 +97,14 @@ export function StationPage({
             renaming={renaming}
             onRenameDone={() => setRenaming(false)}
           />
-        ) : fleetRequested ? (
-          fleetEnabled ? (
-            <LazyBoundary
-              load={loadStationFleet}
-              componentProps={{}}
-              surface={FLEET_SURFACE}
-              pending={<SkeletonBlock label="Loading Station Fleet" />}
-              shareAcrossMounts
-            />
-          ) : fleetEnabled === undefined && previews.isError ? (
-            <ErrorState
-              variant="compact"
-              title="Couldn't load feature previews"
-              action={
-                <Button onClick={() => void previews.refetch()}>Retry</Button>
-              }
-            />
-          ) : (
-            <SkeletonBlock label="Loading Station Fleet" />
-          )
+        ) : section === 'fleet' ? (
+          <LazyBoundary
+            load={loadStationFleet}
+            componentProps={{}}
+            surface={FLEET_SURFACE}
+            pending={<SkeletonBlock label="Loading Station Fleet" />}
+            shareAcrossMounts
+          />
         ) : section === 'devices' ? (
           <StationDevices />
         ) : section === 'people' ? (

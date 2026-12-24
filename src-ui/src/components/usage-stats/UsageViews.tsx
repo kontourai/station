@@ -21,7 +21,7 @@ import { Button } from '../Button';
 import { InlineLink } from '../InlineLink';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
-import { DelegatedRuns, useDelegatedRunsEnabled } from './DelegatedRuns';
+import { DelegatedRuns } from './DelegatedRuns';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
 import { OutsideEngineUsage, usageCostSource } from './OutsideEngineUsage';
 import { UsageViewChart } from './UsageViewChart';
@@ -70,7 +70,6 @@ function StationUsageViews({
   personOnStation?: string;
 }) {
   const tabId = useId();
-  const fleet = useDelegatedRunsEnabled();
   const stationName = useActiveStationName();
   const { projects } = useProjects();
   const showEstimates = useShowEstimatedCosts();
@@ -82,7 +81,7 @@ function StationUsageViews({
   const [name, setName] = useState('');
   const [saveError, setSaveError] = useState(false);
   const [creating, setCreating] = useState(false);
-  const active = !fleet && selected === 'delegated' ? 'day' : selected;
+  const active = selected;
   const delegated = active === 'delegated';
   const activeSaved = saved.find((view) => view.id === active);
   const config =
@@ -106,7 +105,7 @@ function StationUsageViews({
       ? [{ key: 'new', label: 'New view' }]
       : []),
   ];
-  if (fleet) tabs.splice(1, 0, { key: 'delegated', label: 'Delegated runs' });
+  tabs.splice(1, 0, { key: 'delegated', label: 'Delegated runs' });
   const select = (key: string) => {
     const stored = saved.find((view) => view.id === key);
     setSelected(key);

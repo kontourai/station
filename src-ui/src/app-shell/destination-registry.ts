@@ -3,7 +3,6 @@ import type { NavigationView } from '../types';
 import {
   STATION_FLEET_LABEL,
   STATION_FLEET_PATH,
-  STATION_FLEET_PREVIEW,
 } from '../views/station/station-sections';
 
 type ManagementDestinationId =
@@ -535,7 +534,6 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     route: STATION_FLEET_PATH,
     label: () => STATION_FLEET_LABEL,
     keywords: ['fleet', 'station', 'execution hosts'],
-    previewFlag: STATION_FLEET_PREVIEW,
     hiddenFromNav: true,
     palette: { order: 57 },
     view: { type: 'station', section: 'fleet' },
