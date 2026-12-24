@@ -743,7 +743,7 @@ describe('a session no project claims is followed under No project (#3386)', () 
     expect(summarize().projectSlug).toBeUndefined();
   });
 
-  test('new homes opt out; legacy absence stays on; unreadable config never widens what is followed', async () => {
+  test('only a stored on follows them: a new home, a missing value and an unreadable config do not', async () => {
     const fresh = new ConfigLoader({ projectHomeDir: join(dir, 'fresh-home') });
     expect((await fresh.loadAppConfig()).attachedSessionsOutsideProjects).toBe(
       false,
@@ -751,11 +751,11 @@ describe('a session no project claims is followed under No project (#3386)', () 
     await expect(
       attachedSessionsOutsideProjectsEnabled(() => fresh.loadAppConfig()),
     ).resolves.toBe(false);
-    const legacyConfig = { ...(await fresh.loadAppConfig()) };
-    delete legacyConfig.attachedSessionsOutsideProjects;
+    const withoutValue = { ...(await fresh.loadAppConfig()) };
+    delete withoutValue.attachedSessionsOutsideProjects;
     await expect(
-      attachedSessionsOutsideProjectsEnabled(async () => legacyConfig),
-    ).resolves.toBe(true);
+      attachedSessionsOutsideProjectsEnabled(async () => withoutValue),
+    ).resolves.toBe(false);
     await expect(
       attachedSessionsOutsideProjectsEnabled(() =>
         Promise.reject(new Error('corrupt app.json')),

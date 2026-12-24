@@ -44,6 +44,8 @@ interface DispatchDependencies {
   chatState: ChatUIState;
   agents: ReturnType<typeof useAgents>;
   updateChat: ReturnType<typeof useActiveChatActions>['updateChat'];
+  /** Takes the command's line out of the composer, and nothing typed since. */
+  takeLine: () => void;
   addEphemeralMessage: ReturnType<
     typeof useActiveChatActions
   >['addEphemeralMessage'];
@@ -62,6 +64,7 @@ export async function dispatchSlashCommand(
     apiBase,
     chatState,
     agents,
+    takeLine,
     updateChat,
     addEphemeralMessage: addNotice,
     queryClient,
@@ -77,7 +80,7 @@ export async function dispatchSlashCommand(
   // A command that runs takes its line out of the composer. One that does
   // not run leaves the line where it is, so the person can correct it.
   const cleanup = () => {
-    updateChat(sessionId, { input: '' });
+    takeLine();
     context.autocomplete.closeAll();
   };
   const keepLine = () => context.autocomplete.closeAll();

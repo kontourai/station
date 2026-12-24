@@ -526,6 +526,38 @@ export interface PluginPreview {
   components: PluginComponent[];
   conflicts: ConflictInfo[];
 }
+/**
+ * Whose installation a plugin is (authority model v2 §4.3). Every plugin
+ * installed today is a Station plugin, managed by the operator. `user` and
+ * `project` scopes are reserved for later and are never produced yet, so a
+ * reader that meets one it does not know must treat it as unknown.
+ */
+export interface PluginInstallScope {
+  readonly kind: 'station';
+  readonly id: 'station';
+}
+
+/** The one scope installs have until user and project plugins exist. */
+export const STATION_PLUGIN_INSTALL_SCOPE: PluginInstallScope = Object.freeze({
+  kind: 'station',
+  id: 'station',
+});
+
+/**
+ * Who installed a plugin, and for which scope. Written by the server when an
+ * install, update or recovery succeeds; never taken from a request body.
+ */
+export interface PluginInstallAttribution {
+  readonly scope: PluginInstallScope;
+  /**
+   * The installing principal's id, or null when Station recorded no
+   * installer (an installation that predates this record).
+   */
+  readonly installedBy: string | null;
+  /** When it was recorded (ISO 8601), or null with `installedBy`. */
+  readonly installedAt: string | null;
+}
+
 /** Opaque installation authority observation, distinct from package bytes. */
 export interface PluginInstallationRevision {
   readonly scope: string;

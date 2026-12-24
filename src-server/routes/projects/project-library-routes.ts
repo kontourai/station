@@ -21,11 +21,14 @@ import { type Context, Hono } from 'hono';
 import { readBoundedRequestBodyBytes } from '../../security/bounded-request-body.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import { isDeploymentAccountPrincipalId } from '../../services/identity/deployment-authentication-service.js';
+import type { ProjectLibraryUnavailableReason } from '../../services/projects/project-library-directory.js';
 import {
   ProjectLibraryFullError,
   ProjectLibraryNotFoundError,
   ProjectLibraryPathError,
+  ProjectLibraryPermissionError,
   ProjectLibraryTooLargeError,
+  ProjectLibraryUnavailableError,
   type ProjectLibraryUploads,
 } from '../../services/projects/project-library-uploads.js';
 import {
@@ -169,6 +172,16 @@ function contentResponse(
   });
 }
 
+/** What an operator can do about each reason the Library cannot verify files. */
+const UNAVAILABLE_MESSAGES: Record<ProjectLibraryUnavailableReason, string> = {
+  'filesystem-unsupported':
+    "The Library can't verify files on this filesystem. Keep the Station home on a local disk (or, in a container, a mounted local volume).",
+  'proc-unavailable':
+    "The Library can't verify files without /proc. Run Station where /proc is mounted.",
+  'coarse-timestamps':
+    "The Library can't verify files on this volume because its timestamps are too coarse. Keep the Station home on an APFS or NTFS volume.",
+};
+
 function respondError(c: Context, error: unknown) {
   if (error instanceof ProjectLibraryFullError)
     return c.json(
@@ -179,6 +192,18 @@ function respondError(c: Context, error: unknown) {
         error: "This project's Library is full (2 GB or 2,000 files).",
       },
       413,
+      NO_STORE,
+    );
+  if (error instanceof ProjectLibraryPermissionError)
+    return c.json(
+      {
+        success: false,
+        code: 'library-permission-denied',
+        persisted: false,
+        error:
+          "Station doesn't have permission to change this Library folder. Check the folder's permissions and try again.",
+      },
+      503,
       NO_STORE,
     );
   if (error instanceof ProjectLibraryPathError)
@@ -213,6 +238,23 @@ function respondError(c: Context, error: unknown) {
       404,
       NO_STORE,
     );
+  if (error instanceof ProjectLibraryUnavailableError) {
+    logger.warn('Project Library cannot verify files on this host', {
+      reason: error.reason,
+      fsType: error.fsType ?? 'unknown',
+    });
+    return c.json(
+      {
+        success: false,
+        code: `library-${error.reason}`,
+        persisted: false,
+        ...(error.fsType ? { fsType: error.fsType } : {}),
+        error: UNAVAILABLE_MESSAGES[error.reason],
+      },
+      503,
+      NO_STORE,
+    );
+  }
   logger.error('Project Library request failed', {
     error: error instanceof Error ? error.message : 'non-Error thrown',
   });

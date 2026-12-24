@@ -167,8 +167,9 @@ handled is not closed twice. The desktop bell and Help are non-modal popovers:
 Tab past the last item closes them and focus moves to the next element in page
 order, never to `body`; the phone bell sheet stays modal and keeps its Tab trap.
 When the whole return chain is gone, focus falls to the page's `main` landmark.
-A control that is disabled or removed while it holds focus (a primary button
-that goes off while its write is pending) would leave focus on `body`, where
+A shared button keeps its focus while its write is pending
+([SDK contract](../reference/sdk.md#button)). A native control that is disabled
+while it holds focus, or any control removed then, would leave focus on `body`, where
 the surface's Escape and Tab handlers never run, so the panel takes focus and
 the feature may then move it somewhere better, as a taken schedule name moves it
 to the Name field.

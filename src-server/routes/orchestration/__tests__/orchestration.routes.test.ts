@@ -2570,6 +2570,54 @@ describe('Orchestration Routes', () => {
     },
   );
 
+  test.each([
+    ['says nothing about where', undefined, 200],
+    ['says here', { kind: 'current' }, 200],
+    ['names a third Station', { kind: 'saved', id: 'third' }, 403],
+  ])(
+    'a connected Station continuing its chat %s',
+    async (_name, environment, status) => {
+      const continued = vi.fn().mockResolvedValue({
+        conversationId: 'conversation:one',
+        sessionId: 'session-one',
+        providerTurnId: 'turn-2',
+        target: { kind: 'agent', id: 'codex' },
+      });
+      const app = createOrchestrationRoutes(
+        {
+          readCurrentConversationSession: async () => ({
+            events: [
+              {
+                method: 'session.started',
+                metadata: { environmentId: 'this-station' },
+              },
+            ],
+          }),
+        } as any,
+        {
+          getUserId: () => ROUTE_TEST_USER_ID,
+          eventBus: new EventBus(),
+          logger: { debug: vi.fn() },
+          continueForegroundMessage: continued,
+          resolveInboundDeviceKind: () => 'delegation',
+          receiverEnvironmentId: () => 'this-station',
+          isRequestPrincipalCurrent: () => true,
+        },
+      );
+      const answer = await app.request('/chat/conversation%3Aone/continue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientTurnId: 'second-turn',
+          message: 'And one more thing',
+          ...(environment ? { environment } : {}),
+        }),
+      });
+      expect(answer.status, await answer.clone().text()).toBe(status);
+      expect(continued).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+    },
+  );
+
   test('POST /chat/:conversationId/continue preserves typed indeterminacy', async () => {
     const app = createOrchestrationRoutes({} as any, {
       getUserId: () => ROUTE_TEST_USER_ID,

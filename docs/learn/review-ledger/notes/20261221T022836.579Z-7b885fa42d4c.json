@@ -1,0 +1,7 @@
+{
+  "revision": "752e6decccce7bb2437e92f602718f37006626e6",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"api.md change only adds the Library upload permission refusal (503 library-permission-denied); this page's claims about its own topics are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

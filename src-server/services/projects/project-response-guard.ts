@@ -1,3 +1,10 @@
+/** The guard asked and was told no: this caller no longer has access. */
+export class ProjectAuthorizationEndedError extends Error {
+  constructor() {
+    super('Project authorization ended before response delivery.');
+    this.name = 'ProjectAuthorizationEndedError';
+  }
+}
 /** Recheck Project membership at transport release, including queued chunks. */
 export async function guardProjectResponse(
   response: Response,
@@ -32,10 +39,7 @@ export async function guardProjectResponse(
             controller.close();
             return;
           }
-          if (!(await current()))
-            throw new Error(
-              'Project authorization ended before response delivery.',
-            );
+          if (!(await current())) throw new ProjectAuthorizationEndedError();
           controller.enqueue(atRelease ? atRelease(next.value) : next.value);
         } catch (error) {
           closed = true;

@@ -40,6 +40,7 @@ import {
   pluginVisibilityGrantSchema,
   validate,
 } from '../schemas/schemas.js';
+import { stationPluginOperatorOnly } from './plugin-operator-authority.js';
 
 /**
  * The minimal per-request shape principal resolution needs — the same
@@ -183,6 +184,13 @@ export function registerPluginVisibilityRoutes(
       }
     });
 
+  // RD-10: Station's internal token resolves as the operator but is never
+  // the operator here; an agent proposes sight grants, it does not write them.
+  app.on(
+    ['POST', 'DELETE'],
+    '/visibility/grants',
+    stationPluginOperatorOnly('change who sees a plugin'),
+  );
   app.post(
     '/visibility/grants',
     validate(pluginVisibilityGrantSchema),

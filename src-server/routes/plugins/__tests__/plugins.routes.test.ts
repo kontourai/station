@@ -1956,6 +1956,13 @@ describe('Plugin Routes', () => {
           registryTrust: { state: 'none' },
           hasBundle: true,
           hasSettings: true,
+          // No install was recorded in this fixture's home: the Station scope,
+          // with no installer named.
+          installAttribution: {
+            scope: { kind: 'station', id: 'station' },
+            installedBy: null,
+            installedAt: null,
+          },
           layout: { slug: 'test-layout', source: 'layout.js' },
           // A ready row publishes its validated command declarations (none
           // in this manifest) and the generation a command request echoes:

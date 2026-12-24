@@ -1257,7 +1257,7 @@ describe('an excuse needs a complete capture and a sound comparison', () => {
       composedManifest: JSON.stringify(partial),
       baseCapture: mainAlsoFails,
     }).run();
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
     expect(result.out).toContain('recorded 2 of 181 expected screens');
     expect(result.calls).toBe('');
   });
@@ -1279,34 +1279,50 @@ describe('an excuse needs a complete capture and a sound comparison', () => {
     );
   });
 
+  const mismatch = 'does not match the requested Gallery screens';
   it.each([
-    ['partial', requested, manifest(composed.slice(0, 1), target)],
+    [
+      'partial',
+      requested,
+      manifest(composed.slice(0, 1), target),
+      'recorded 1 of 2 requested screens',
+    ],
     [
       'duplicate record',
       requested,
       manifest([...composed, screen('home')], target),
+      mismatch,
     ],
-    ['duplicate request', `${requested},home`, manifest(composed, target)],
-    ['wrong scope', requested, manifest(composed, ['other', 'home'])],
+    [
+      'duplicate request',
+      `${requested},home`,
+      manifest(composed, target),
+      mismatch,
+    ],
+    ['wrong scope', requested, manifest(composed, ['other', 'home']), mismatch],
     [
       'unknown',
       `${requested},other`,
       manifest([...composed, screen('other')], [...target, 'other']),
+      mismatch,
     ],
-    ['empty name', `${requested},`, manifest(composed, target)],
-    ['full instead', requested, manifest(composed)],
-  ])('refuses a targeted capture with %s', (reason, scope, data) => {
+    [
+      'empty name',
+      `${requested},`,
+      manifest(composed, target),
+      'Invalid --screens',
+    ],
+    ['full instead', requested, manifest(composed), mismatch],
+  ])('refuses a targeted capture with %s', (_reason, scope, data, said) => {
     const result = attributionFixture({
       composed,
       requested: scope,
       composedManifest: data,
       baseCapture: mainAlsoFails,
     }).run();
-    // A selection the judge itself refuses leaves nothing to compare.
-    const unjudged = ['partial', 'empty name'].includes(reason);
-    expect(result.output, result.out).toBe(
-      `verdict=${unjudged ? 'unattributed' : 'pr'}\n`,
-    );
+    // Nothing in such a capture says whose failure it is.
+    expect(result.output, result.out).toBe('verdict=unattributed\n');
+    expect(result.out).toContain(said);
     expect(result.calls).toBe('');
   });
 
@@ -1316,7 +1332,7 @@ describe('an excuse needs a complete capture and a sound comparison', () => {
       composedManifest: manifest(composed, ['child-chat-dark-390', 'home']),
       baseCapture: mainAlsoFails,
     }).run();
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
     expect(result.out).toContain('the capture is a targeted run');
   });
 

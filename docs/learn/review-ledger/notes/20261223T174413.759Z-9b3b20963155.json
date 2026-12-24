@@ -1,0 +1,11 @@
+{
+  "revision": "b7e0c7c72effb6dda8a95d855a9ff2352bbac81d",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"The browser test gains a case that no announcement region stays behind. The contract text is unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/src/components/ActionControl.tsx","src-ui/src/__tests__/action-control-focus.browser.test.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Only the hidden announcement region's lifetime changed: it leaves the page once nobody needs it. The described focus, refusal and announcement behavior still holds.","inputs":["packages/sdk/src/components/ActionControl.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the hidden announcement region's lifetime changed: it leaves the page once nobody needs it. The described focus, refusal and announcement behavior still holds.","inputs":["packages/sdk/src/components/ActionControl.tsx"]}
+  ]
+}

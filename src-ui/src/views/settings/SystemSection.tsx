@@ -3,7 +3,8 @@ import type { SettingProvenanceEntry } from '@kontourai/station-contracts/settin
 import { DEFAULT_UPDATE_DOWNLOAD_POLICY } from '@kontourai/station-contracts/system-status';
 import { useSystemStatusForApiBaseQuery } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Button } from '../../components/Button';
 import { SettingsGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { ChangelogPreference } from '../../components/updates/ChangelogPreference';
@@ -55,6 +56,7 @@ export function SystemSection({
   /** #4517: per-setting provenance, for the managed policy's badge and lock. */
   provenance?: Record<string, SettingProvenanceEntry>;
 }) {
+  const importFile = useRef<HTMLInputElement>(null);
   const [buildDetailsOpen, setBuildDetailsOpen] = useState(false);
   const stationName = useThisStationName() ?? '';
   const platformProfile = usePlatformProfile();
@@ -211,26 +213,27 @@ export function SystemSection({
           {settingsRow('backup-restore').title}
         </span>
         <div className="settings__export-row">
-          <button
-            type="button"
-            className="settings__secondary-btn"
-            onClick={onExport}
-          >
+          <Button variant="secondary" onClick={onExport}>
             Export Settings
-          </button>
-          <label className="settings__secondary-btn settings__import-label">
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => importFile.current?.click()}
+          >
             Import Settings
-            <input
-              type="file"
-              accept=".json"
-              hidden
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                if (file) await onImport(file);
-                event.target.value = '';
-              }}
-            />
-          </label>
+          </Button>
+          <input
+            ref={importFile}
+            type="file"
+            accept=".json"
+            aria-label="Settings file to import"
+            hidden
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              if (file) await onImport(file);
+              event.target.value = '';
+            }}
+          />
         </div>
         <span className="settings__field-hint">
           Export or import Station and device settings JSON. Account preferences
@@ -252,14 +255,13 @@ export function SystemSection({
         {/* Shaped like its Station-scope sibling below: the button carries
             the row's visible name, and the hint explains it. A separate
             label span would have repeated the button's own words. */}
-        <button
-          type="button"
-          className="settings__danger-btn"
+        <Button
+          variant="danger"
           disabled={deviceResetPlan.keys.length === 0}
           onClick={() => setShowDeviceResetModal(true)}
         >
           Restore device defaults
-        </button>
+        </Button>
         <span className="settings__field-hint">
           {deviceResetPlan.keys.length === 0
             ? // Scoped to what the plan computes: it considers
@@ -291,14 +293,13 @@ export function SystemSection({
         {...settingsRow('reset-defaults')}
         tabIndex={-1}
       >
-        <button
-          type="button"
-          className="settings__danger-btn"
+        <Button
+          variant="danger"
           disabled={hasUnsavedChanges}
           onClick={onResetToDefaults}
         >
           Reset Station settings
-        </button>
+        </Button>
         <span className="settings__field-hint">
           Restores most Station settings to their defaults. Device settings are
           kept.

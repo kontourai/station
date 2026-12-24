@@ -1,0 +1,7 @@
+{
+  "revision": "db1369e8bbe3875a9f718436257721691f7fab53",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"publicBarrel.test.ts only classifies the plugin-ask-to-add query-domain module as an implementation detail folded into plugins.ts. useAskToAddPluginMutation stays a root-barrel hook, as this reference documents, so its section is unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/publicBarrel.test.ts"]}
+  ]
+}

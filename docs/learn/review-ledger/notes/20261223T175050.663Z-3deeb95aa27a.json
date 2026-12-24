@@ -1,0 +1,17 @@
+{
+  "revision": "6d26912246b3d3264785666ce80dbf45efd09e02",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for Room unavailable, outages and ProjectRoom.tsx, and read what matched: nothing here describes what an open room shows while the server cannot answer, which is all that changed (src-ui/src/views/project-page/ProjectRoom.tsx).","inputs":["docs/architecture/module-map.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Searched the page for Room unavailable, outages and ProjectRoom.tsx, and read what matched: nothing here describes what an open room shows while the server cannot answer, which is all that changed (src-ui/src/views/project-page/ProjectRoom.tsx).","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Searched the page for Room unavailable, outages and ProjectRoom.tsx, and read what matched: nothing here describes what an open room shows while the server cannot answer, which is all that changed (src-ui/src/views/project-page/ProjectRoom.tsx).","inputs":["docs/reference/api.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched the page for Room unavailable, outages and ProjectRoom.tsx, and read what matched: nothing here describes what an open room shows while the server cannot answer, which is all that changed (src-ui/src/views/project-page/ProjectRoom.tsx).","inputs":["docs/reference/contracts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Searched the page for Room unavailable, outages and ProjectRoom.tsx, and read what matched: nothing here describes what an open room shows while the server cannot answer, which is all that changed (src-ui/src/views/project-page/ProjectRoom.tsx).","inputs":["docs/reference/sdk.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The Room unavailable row now says an open room stays on screen, with its draft, while Station cannot answer. Checked against ProjectRoom.tsx and its test; Retry still applies to a room that never opened.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]}
+  ]
+}

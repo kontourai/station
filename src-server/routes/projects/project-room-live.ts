@@ -8,7 +8,11 @@ import {
 } from '@kontourai/station-contracts/project-room-browser';
 import type { Context } from 'hono';
 import { z } from 'zod/v3';
-import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
+import { recheckProjectAccess } from '../../services/projects/project-access-recheck.js';
+import {
+  guardProjectResponse,
+  ProjectAuthorizationEndedError,
+} from '../../services/projects/project-response-guard.js';
 import type {
   ProjectRoomAdmission,
   ProjectRoomService,
@@ -96,6 +100,10 @@ export async function projectRoomLiveResponse(
   const first = admitted.find((item) => item.admission)?.admission;
   if (!first || !(await service.current(request, first)))
     return c.json({ error: { code: 'project_room_access_changed' } }, 403);
+  const current = (admission: ProjectRoomAdmission, ended: AbortSignal) =>
+    recheckProjectAccess(() => service.current(request, admission), ended);
+  // Ends with the stream, and with the Station's rooms when it stops.
+  const ended = new AbortController();
   const response = streamSSE(c, async (stream) => {
     let stopped = false;
     let wake: (() => void) | undefined;
@@ -111,6 +119,7 @@ export async function projectRoomLiveResponse(
     };
     const stop = () => {
       stopped = true;
+      ended.abort();
       if (timer) clearTimeout(timer);
       wake?.();
       if (writeTimer) clearTimeout(writeTimer);
@@ -221,7 +230,7 @@ export async function projectRoomLiveResponse(
           missing,
           sub.key,
         );
-        if (!(await service.current(request, sub.admission))) {
+        if (!(await current(sub.admission, ended.signal))) {
           await revoke(sub);
           return;
         }
@@ -357,7 +366,7 @@ export async function projectRoomLiveResponse(
               sub.last.typing
           )
             continue;
-          if (!(await service.current(request, sub.admission))) {
+          if (!(await current(sub.admission, ended.signal))) {
             await revoke(sub);
             continue;
           }
@@ -387,7 +396,8 @@ export async function projectRoomLiveResponse(
         });
       }
     } catch {
-      /* The transport closed or a read failed: the client reconnects. */
+      /* The transport closed, or a read or an access check gave no answer:
+         the client reconnects. */
     } finally {
       off();
       end();
@@ -395,7 +405,7 @@ export async function projectRoomLiveResponse(
     }
   });
   const guarded = await guardProjectResponse(response, () =>
-    service.current(request, first),
+    current(first, AbortSignal.any([request.signal, ended.signal])),
   );
   if (guarded.status !== 200 || !guarded.body) return guarded;
   // A guard refusal ends protected delivery: queued room content is
@@ -417,8 +427,11 @@ export async function projectRoomLiveResponse(
             const next = await reader.read();
             if (next.done) controller.close();
             else controller.enqueue(next.value);
-          } catch {
-            controller.enqueue(new TextEncoder().encode(terminal));
+          } catch (error) {
+            // Only a clear no says access is gone. Anything else ends the
+            // stream like a dropped connection, and the client asks again.
+            if (error instanceof ProjectAuthorizationEndedError)
+              controller.enqueue(new TextEncoder().encode(terminal));
             controller.close();
             void reader.cancel().catch(() => {});
           }

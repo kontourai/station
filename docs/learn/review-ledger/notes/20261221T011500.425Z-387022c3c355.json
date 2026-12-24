@@ -1,0 +1,7 @@
+{
+  "revision": "128e9a45d57e3e146d52ad73dc964107d143a445",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Project Library section: checked the publish sentences against write() (darwin publish via renameatx_np RENAME_EXCL with publishLeavesSource false; link publish recording the created inode in PUBLISHING until the staging name is cleared), singlyNamed in read and list, sweepIfDue on first access, and the retiring sentences against removeProject, retireFolder/returnFolder, sweepRetiredFolders with projectExists, and the ProjectLibraryPermissionError mapping.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/projects/projects.ts","src-server/runtime/routes/runtime-project-library.ts"]}
+  ]
+}

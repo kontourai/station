@@ -551,6 +551,7 @@ export {
   revokeWorkspaceHomeRoleGrant,
   useAddLayoutFromPluginMutation,
   useAddProjectLayoutFromPluginMutation,
+  useAskToAddPluginMutation,
   useDismissPluginLifecycleProposalMutation,
   usePluginAgentEnginesCapability,
   usePluginChangelogQuery,

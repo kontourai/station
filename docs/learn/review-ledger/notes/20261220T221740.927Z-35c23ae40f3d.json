@@ -1,0 +1,7 @@
+{
+  "revision": "d53541b56849ed9d57edf6d8c00c9bb65d3be27b",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"api.md change only adds Project delete Library refusals and cleanup; this guide's routing table and source API links are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-contracts/workspace-home-role';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { createConsentApp } from '../../../runtime/consent/consent-listener.js';
 import { bindRuntimeLocalOperator } from '../../../security/runtime-request-security.js';
 import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
@@ -251,7 +252,10 @@ describe('the grant does not outlive what it approved (derived on every read)', 
   test('revocation removes the record; what remains is none — the built-in floor', async () => {
     const { app, emit, projectHomeDir, pluginsDir } = setup();
     await grantDirectly(projectHomeDir, pluginsDir);
-    const response = await app.request('/home-role', { method: 'DELETE' });
+    // Withdrawing the Home role is the operator's.
+    const response = await withOperatorPrincipal(app).request('/home-role', {
+      method: 'DELETE',
+    });
     expect(response.status).toBe(200);
     expect(await readStatus(app)).toEqual({ state: 'none' });
     // #2067: the marker is part of the frame, not incidental. The SSE relay

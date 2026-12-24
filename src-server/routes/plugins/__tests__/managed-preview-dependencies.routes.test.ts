@@ -20,6 +20,7 @@ import {
 } from '@kontourai/station-contracts/managed-policy';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   clearAll,
@@ -117,7 +118,7 @@ async function previewWithUnsignedDependency(policy: boolean) {
       pluginsDir: join(root, 'plugins'),
       projectHomeDir: root,
     });
-    const response = await app.request('/preview', {
+    const response = await withOperatorPrincipal(app).request('/preview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source }),

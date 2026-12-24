@@ -710,7 +710,10 @@ test.describe('Settings', () => {
         .getByPlaceholder('Format (optional)'),
     ).toBeVisible();
     // Remove the last one
-    await page.locator('.settings__var-remove').last().click();
+    await page
+      .getByRole('button', { name: /^Remove template variable/ })
+      .last()
+      .click();
     await expect(page.locator('.settings__var-row')).toHaveCount(initialCount);
     // Discard if needed
     const pill = page.getByText('Unsaved changes', { exact: true });

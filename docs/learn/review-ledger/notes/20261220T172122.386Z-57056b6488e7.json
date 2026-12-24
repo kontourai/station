@@ -1,0 +1,7 @@
+{
+  "revision": "0d292fe443ff761e6a5e55fa1f1a7f9171d86df0",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Project Library section: checked the new paragraph against project-library-uploads.ts read/createDirectories and project-library-directory.ts walkLibraryDirectory (macOS openat/mkdirat, Linux /proc/self/fd, Windows ancestor hold), the nlink refusal, and refuseRead typed error mapping.","inputs":["docs/architecture/modules/work-and-projects.md"]}
+  ]
+}

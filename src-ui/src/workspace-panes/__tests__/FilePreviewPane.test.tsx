@@ -1023,6 +1023,55 @@ describe('FilePreviewPane', () => {
     expect(screen.getByRole('status').textContent).toContain('too large');
   });
 
+  test('a deleted file shows what the last commit still has, and a missing one only that it is gone', () => {
+    previewQuery.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        path: 'src/example.ts',
+        status: 'missing',
+        renderKind: 'unknown',
+      },
+    });
+    const answer = (data: unknown) =>
+      changesQuery.mockReturnValue({
+        isLoading: false,
+        isError: false,
+        data,
+        refetch: vi.fn(),
+      });
+
+    // Until the last commit answers, neither sentence: one would replace the other.
+    const waiting = renderPane();
+    expect(screen.queryByText(/deleted|no longer available/)).toBeNull();
+    waiting.unmount();
+
+    answer({
+      state: 'changed',
+      base: 'HEAD',
+      patch:
+        'diff --git a/src/example.ts b/src/example.ts\ndeleted file mode 100644\n--- a/src/example.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-const gone = true;\n',
+    });
+    const { unmount } = renderPane();
+    expect(
+      within(screen.getByRole('region', { name: 'Deleted file' })).getByText(
+        'This file was deleted',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('region', {
+        name: 'src/example.ts changes against HEAD',
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/no longer available/)).toBeNull();
+    unmount();
+
+    answer({ state: 'untracked', base: 'HEAD' });
+    renderPane();
+    expect(screen.getByText(/no longer available/)).toBeTruthy();
+    expect(screen.queryByText(/This file was deleted/)).toBeNull();
+  });
+
   test('renders the canonical empty primitive when no preview resolved', () => {
     previewQuery.mockReturnValue({
       isLoading: false,

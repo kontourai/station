@@ -130,6 +130,14 @@ export const SERVER_EVENTS = {
   PLUGINS_SETTINGS_CHANGED: 'plugins:settings-changed',
   PLUGINS_GRANTS_CHANGED: 'plugins:grants-changed',
   PLUGINS_UPDATES_AVAILABLE: 'plugins:updates-available',
+  /**
+   * The operator turned one plugin's browser code off or on (S3 SQ-6,
+   * authority model E-7). Payload is `{ name }`, so the `plugins:` relay
+   * gate delivers it only to viewers who may see that plugin. Every shell
+   * that receives it rebuilds its plugin registry, which unloads a plugin
+   * that is now off from windows that already loaded it.
+   */
+  PLUGINS_BROWSER_ADMISSION_CHANGED: 'plugins:browser-admission-changed',
   RUNTIME_HEALTH_CHANGED: 'runtime:health-changed',
   /**
    * The server's own update state changed (#3851): availability, staging
@@ -276,6 +284,8 @@ export const SERVER_EVENT_BROADCAST_SAFETY: {
   [SERVER_EVENTS.PLUGINS_SETTINGS_CHANGED]: 'scoped',
   [SERVER_EVENTS.PLUGINS_GRANTS_CHANGED]: 'scoped',
   [SERVER_EVENTS.PLUGINS_UPDATES_AVAILABLE]: 'scoped',
+  // Names one plugin; the `plugins:` relay gate projects it per subscriber.
+  [SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED]: 'scoped',
   [SERVER_EVENTS.RUNTIME_HEALTH_CHANGED]: 'broadcast',
   // `ServerUpdateState`: this install's versions, release-check result,
   // update progress (launcher reason codes and the staging installer's last
