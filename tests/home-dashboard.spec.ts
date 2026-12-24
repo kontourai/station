@@ -243,6 +243,8 @@ async function openHome(
         })
       : route.fulfill(json(usage(new URL(route.request().url()))));
   });
+  // Home is only built for the Chat workspace; its off side is going.
+  await enableChatWorkspacePreview(page);
   await page.goto(options.path ?? '/');
 }
 
@@ -571,8 +573,6 @@ test.describe('chats stay one step from the sidebar', () => {
     }) => {
       const phone = width === 390;
       await openHome(page, { width });
-      await enableChatWorkspacePreview(page);
-      await page.reload();
       if (phone)
         await page.getByRole('button', { name: 'Toggle menu' }).click();
       const nav = page.getByRole('navigation', {
