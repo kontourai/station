@@ -401,6 +401,8 @@ interface ProjectRouteDeps {
     project: Pick<ProjectConfig, 'id'>,
     request: Request,
   ) => ProjectDeletionChannels;
+  /** Whether the Project's Browser keeps logins and visited pages. */
+  hasProjectBrowserData?: (project: Pick<ProjectConfig, 'id'>) => boolean;
   countProjectAutomations?: (
     project: Pick<ProjectConfig, 'id' | 'slug'>,
   ) => number;
@@ -1798,6 +1800,9 @@ export function createProjectRoutes(
         runningSessions:
           projectLifecycle &&
           (() => projectLifecycle.runningThreadIds(slug).length),
+        browserData:
+          deps.hasProjectBrowserData &&
+          (() => deps.hasProjectBrowserData!(project)),
         tasks: bound(deps.countProjectTasks, project),
         sessions: bound(deps.countProjectSessions, slug),
         channels:

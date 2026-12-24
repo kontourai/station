@@ -147,6 +147,11 @@ export interface ProjectDeletionPreview {
     /** Knowledge libraries stored inside the Project's own folder. */
     readonly knowledgeLibraries?: ProjectDeletionCount;
     readonly libraryFiles?: ProjectDeletionCount;
+    /**
+     * Whether the Project's Browser has profiles: cookies, website logins and
+     * visited pages. `null` when that could not be read.
+     */
+    readonly browserData?: boolean | null;
     /** Scheduled jobs that belong to the Project. */
     readonly schedules: ProjectDeletionCount;
     /** Anything else in the Project's folder. */
@@ -226,6 +231,15 @@ export function describeProjectDeletion(
       ),
       ...line(removes.skills, 'Project skill'),
       ...line(removes.appData, 'app’s data', 'apps’ data'),
+      ...(removes.browserData === false || removes.browserData === undefined
+        ? []
+        : [
+            {
+              ...(removes.browserData === null && { count: null }),
+              label: 'Browser data',
+              note: 'With website logins and visited pages',
+            },
+          ]),
       ...line(removes.schedules, 'schedule'),
       ...line(removes.layouts, 'saved view'),
       ...line(removes.otherFiles, 'other file'),

@@ -678,7 +678,8 @@ refuse a body naming `lifecycle` (400).
 `GET /api/projects/:slug/deletion-preview` counts what
 `DELETE /api/projects/:slug` removes: Layouts, knowledge documents, memory
 notes, recordings, Project skills, app data, Library uploads, the Project's
-schedules, a knowledge library stored inside the Project's folder, and any
+schedules, whether its Browser keeps logins and visited pages, a knowledge
+library stored inside the Project's folder, and any
 other file there. It also counts the running chats Delete stops and what it
 keeps: Tasks, chats, agents, automations, and the names of registered
 knowledge libraries. `channels` counts the channel messages Delete removes, how

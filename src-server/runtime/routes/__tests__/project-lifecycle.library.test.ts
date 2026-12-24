@@ -1,6 +1,11 @@
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { expect, test } from 'vitest';
+import {
+  browserProfileDir,
+  browserProfileFor,
+  browserProjectProfilesDir,
+} from '../../../services/browser/browser-session-registry.js';
 import { ProjectMemoryStore } from '../../../services/projects/project-memory-store.js';
 import {
   operatorAuthority,
@@ -143,6 +148,20 @@ test('the question before Delete names everything that Delete takes away', async
   );
   await f.storage.saveKnowledgeStoreRoot(root('Pier library', kept));
 
+  // Two people used the Browser here, and somebody in another Project.
+  for (const [project, actor] of [
+    [id, { kind: 'operator' }],
+    [id, { kind: 'project-admin', principalId: 'human:deployment:admin' }],
+    ['other-project', { kind: 'operator' }],
+  ] as const) {
+    const profile = browserProfileDir(
+      f.home,
+      browserProfileFor(project, actor)!.profileRef,
+    );
+    mkdirSync(join(profile, 'Default'), { recursive: true });
+    writeFileSync(join(profile, 'Default', 'Cookies'), 'logged in');
+  }
+
   const response = await send(`${route}/deletion-preview`, {}, 200);
   const { removes, keeps, channels } = (await response.json()).data;
   expect(channels).toEqual({
@@ -161,6 +180,7 @@ test('the question before Delete names everything that Delete takes away', async
     appData: 1,
     knowledgeLibraries: 1,
     libraryFiles: 1,
+    browserData: true,
     // The fixture has no scheduler: unknown, not none.
     schedules: null,
     otherFiles: 1,
@@ -179,6 +199,7 @@ test('the question before Delete names everything that Delete takes away', async
     [join('projects', slug), 'the entries counted above'],
     [join('project-library', id), 'libraryFiles'],
     [join('vectordb', `project-${slug}`), 'knowledgeDocuments'],
+    [relative(f.home, browserProjectProfilesDir(f.home, id)), 'browserData'],
   ];
   const unnamed = before.filter(
     (path) =>
@@ -189,6 +210,10 @@ test('the question before Delete names everything that Delete takes away', async
   expect(readdirSync(join(f.home, 'vectordb'))).toEqual([]);
   expect(existsSync(join(chosen, 'files', 'stays.md'))).toBe(true);
   expect(existsSync(kept)).toBe(true);
+  expect(existsSync(browserProjectProfilesDir(f.home, id))).toBe(false);
+  expect(existsSync(browserProjectProfilesDir(f.home, 'other-project'))).toBe(
+    true,
+  );
 });
 
 /**
@@ -214,7 +239,6 @@ const KEPT_ON_PURPOSE = [
 const KNOWN_LEFTOVERS = [
   /^config\/project-bindings\.json/,
   /^project-s3-sources\.json/,
-  /^browser\/(project-settings|local-targets|sessions)\.json/,
   /^devices\/shares\.json/,
   /^security\/agent-stewardship\.json/,
   /^pull-request-feedback\/pull-request-feedback\.sqlite#/,

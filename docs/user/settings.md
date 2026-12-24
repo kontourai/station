@@ -374,7 +374,8 @@ always offered:
   with a count for each. This can't be undone, so when more than the settings
   goes you first tick **Delete all of this for good**.
   - Gone: knowledge documents, memory notes, recordings, Library files,
-    Project skills, schedules with their history, saved views, and the
+    Project skills, the data of the Project's Browser with its website logins
+    and visited pages, schedules with their history, saved views, and the
     messages in the Project's channels, also those other people wrote.
   - Stays: Tasks, chats, agents, registered knowledge libraries, the checkout,
     pushed branches and pull requests. Find the Tasks with Search. A chat that

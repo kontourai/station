@@ -486,6 +486,14 @@ export function redactBrowserUrl(url: string): string {
   }
 }
 
+/** Every person's profile in a Project. */
+export function browserProjectProfilesDir(
+  stationHome: string,
+  projectId: string,
+): string {
+  return join(stationHome, 'browser', 'profiles', digest(projectId));
+}
+
 export function browserProfileDir(
   stationHome: string,
   profileRef: string,
@@ -548,6 +556,9 @@ export class BrowserSessionRegistry {
   private readonly generations = new Map<string, number>();
   private readonly hosts = new Map<string, HostEntry>();
   private readonly starting = new Map<string, Promise<HostEntry>>();
+  /** Browsers that were told to end but may still be running. */
+  private readonly ending = new Map<string, Promise<void>>();
+  private readonly deletedProjects = new Set<string>();
   /** Attaches in flight per profile; an idle shutdown waits for them. */
   private readonly reservations = new Map<string, number>();
   private readonly changeListeners = new Set<
@@ -1263,7 +1274,10 @@ export class BrowserSessionRegistry {
     profileActor?: BrowserSessionActor;
   }): Promise<BrowserSessionRecord> {
     this.assertRunning();
-    if (!isValidBrowserProjectId(input.projectId)) {
+    if (
+      !isValidBrowserProjectId(input.projectId) ||
+      this.deletedProjects.has(input.projectId)
+    ) {
       throw new BrowserSessionError(
         'invalid-project',
         'The Project id is not valid.',
@@ -1442,6 +1456,48 @@ export class BrowserSessionRegistry {
       this.scheduleIdleShutdown(this.keyOf(record), entry);
     }
     return structuredClone(record);
+  }
+
+  /**
+   * The Project is gone: ends its browsers, whoever opened them, forgets its
+   * sessions with the pages they visited, and opens nothing for it again. The
+   * profiles stay for the caller to remove. Throws when it could not be saved.
+   */
+  async deleteProject(projectId: string): Promise<void> {
+    this.deletedProjects.add(projectId);
+    const its = (key: string) => key.startsWith(`${projectId}\u001f`);
+    const records = [...this.sessions.values()].filter(
+      (record) => record.projectId === projectId,
+    );
+    // Before the browsers end, so that an opening page closes by itself.
+    for (const record of records) {
+      if (record.state === 'closed') continue;
+      record.state = 'closed';
+      record.endReason = 'closed';
+      this.notify(record);
+    }
+    await Promise.allSettled(
+      [...this.starting].filter(([key]) => its(key)).map(([, start]) => start),
+    );
+    for (const [key, entry] of [...this.hosts]) {
+      if (!its(key)) continue;
+      if (entry.idleTimer) clearTimeout(entry.idleTimer);
+      this.hosts.delete(key);
+      entry.offExit();
+      this.end(key, entry.host);
+    }
+    await Promise.all(
+      [...this.ending].filter(([key]) => its(key)).map(([, end]) => end),
+    );
+    const generations = [...this.generations.keys()].filter(its);
+    // Also what a page or a popup recorded while its browser was ending.
+    for (const [id, record] of this.sessions)
+      if (record.projectId === projectId) {
+        this.sessions.delete(id);
+        this.lastInput.delete(id);
+      }
+    for (const key of generations) this.generations.delete(key);
+    if (records.length || generations.length) this.save();
   }
 
   /** Server stop: shut every browser down; live sessions become needs-reopen. */
@@ -1758,6 +1814,16 @@ export class BrowserSessionRegistry {
     for (const record of changed) this.notify(record);
   }
 
+  private end(key: string, host: BrowserHost): void {
+    const ended = Promise.all([
+      this.ending.get(key),
+      host.shutdown().catch(() => {}),
+    ]).then(() => {
+      if (this.ending.get(key) === ended) this.ending.delete(key);
+    });
+    this.ending.set(key, ended);
+  }
+
   private scheduleIdleShutdown(key: string, entry: HostEntry): void {
     const busy = () =>
       entry.targets.size > 0 || (this.reservations.get(key) ?? 0) > 0;
@@ -1767,7 +1833,7 @@ export class BrowserSessionRegistry {
       if (this.hosts.get(key) !== entry || busy()) return;
       this.hosts.delete(key);
       entry.offExit();
-      void entry.host.shutdown().catch(() => {});
+      this.end(key, entry.host);
     }, this.options.idleShutdownMs ?? DEFAULT_BROWSER_IDLE_SHUTDOWN_MS);
     entry.idleTimer.unref?.();
   }
@@ -2023,6 +2089,15 @@ export class BrowserSessionRegistry {
   }
 
   private persist(): void {
+    try {
+      this.save();
+    } catch {
+      // Persistence is advisory for restart display; the in-memory registry
+      // stays authoritative for this process.
+    }
+  }
+
+  private save(): void {
     if (this.persistTimer) {
       clearTimeout(this.persistTimer);
       this.persistTimer = undefined;
@@ -2035,16 +2110,11 @@ export class BrowserSessionRegistry {
       generations: Object.fromEntries(this.generations),
       sessions: sessions.map(({ favicon: _favicon, ...record }) => record),
     };
-    try {
-      mkdirSync(join(this.options.stationHome, 'browser'), {
-        recursive: true,
-        mode: 0o700,
-      });
-      writeJsonDurably(this.storePath, store);
-    } catch {
-      // Persistence is advisory for restart display; the in-memory registry
-      // stays authoritative for this process.
-    }
+    mkdirSync(join(this.options.stationHome, 'browser'), {
+      recursive: true,
+      mode: 0o700,
+    });
+    writeJsonDurably(this.storePath, store);
   }
 }
 

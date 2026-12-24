@@ -2,6 +2,11 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectDeletionChannels } from '@kontourai/station-contracts/project-lifecycle';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import {
+  deleteBrowserProject,
+  hasBrowserData,
+} from '../../services/browser/browser-project-deletion.js';
+import type { BrowserService } from '../../services/browser/browser-service.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
 import { ProjectDeletionCleanup } from '../../services/projects/project-deletion-cleanup.js';
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
@@ -37,6 +42,8 @@ export function composeProjectDeletion(deps: {
   roomAgents: () => ProjectRoomAgentModule | undefined;
   /** `null` when this Station runs no channel coordinator now. */
   coordinator: () => ProjectRoomCoordinatorStore | null | undefined;
+  /** `undefined` while this Station runs no Browser. */
+  browser: () => BrowserService | undefined;
   notifications: () => NotificationService | undefined;
   scheduler: () => Pick<SchedulerService, 'forgetJobs'> | undefined;
   /** `undefined` while sharing Projects is switched off. */
@@ -124,6 +131,10 @@ export function composeProjectDeletion(deps: {
   const cleanup = new ProjectDeletionCleanup(deps.home, {
     steps: [
       {
+        name: 'browser',
+        run: ({ id }) => deleteBrowserProject(deps.home, id, deps.browser()),
+      },
+      {
         name: 'notifications',
         run: async ({ id }) => {
           await ready(deps.notifications(), 'Notifications').forgetForProject(
@@ -183,6 +194,8 @@ export function composeProjectDeletion(deps: {
 
   return {
     cleanup,
+    hasBrowserData: (localProjectId: string) =>
+      hasBrowserData(deps.home, localProjectId),
     /** What the question before Delete says about channels and people. */
     describe(localProjectId: string, ownerId: string): ProjectDeletionChannels {
       const project = here(localProjectId);

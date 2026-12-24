@@ -35,6 +35,7 @@ export interface ProjectDeletionSources {
   knowledgeDocuments?: Count;
   /** Absent when this Station has no Library. */
   libraryFiles?: Count;
+  browserData?: () => boolean;
   schedules?: Count;
   runningSessions?: Count;
   tasks?: Count;
@@ -141,6 +142,9 @@ export async function readProjectDeletion(
       }),
       ...(sources.libraryFiles
         ? { libraryFiles: await count('Library files', sources.libraryFiles) }
+        : {}),
+      ...(sources.browserData
+        ? { browserData: await known('Browser data', sources.browserData) }
         : {}),
       schedules: await count('schedules', sources.schedules),
     },

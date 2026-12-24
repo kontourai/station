@@ -12848,6 +12848,7 @@ export function configureRuntimeRoutes(
     roomService: projectRoomService,
     roomAgents: () => roomAgentRuntime?.module,
     coordinator: () => roomCoordinator?.store ?? null,
+    browser: () => browserService,
     notifications: () => roomMentionNotifications,
     scheduler: () => projectScheduler,
     membership: context.projectMembership,
@@ -13767,6 +13768,7 @@ export function configureRuntimeRoutes(
         },
         knowledge: context.knowledgeService,
         deletionCleanup: projectDeletion.cleanup,
+        hasProjectBrowserData: ({ id }) => projectDeletion.hasBrowserData(id),
         countProjectTasks: ({ id, slug }) => {
           // A different Project's exact ID takes precedence over this slug.
           const refs =
