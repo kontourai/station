@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-24T11:10:51Z | nightly-npm | 0.13.0-nightly.20261224.51570259614 | `6e1cb88` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51570259614) |
 | 2026-12-24T01:28:57Z | nightly-android | 0.2.0-nightly.20261223.3 | `f306278` | native cohort final receipt partial | [run](https://github.com/kontourai/station/actions/runs/51464121655) |
 | 2026-12-23T23:47:40Z | nightly-npm | 0.13.0-nightly.20261223.51464121655 | `f306278` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51464121655) |
 | 2026-12-23T18:34:36Z | nightly-npm | 0.13.0-nightly.20261223.51403784955 | `3fef22e` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51403784955) |
@@ -707,6 +708,33 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-24T11:10:51Z · nightly-npm · 0.13.0-nightly.20261224.51570259614
+
+- Ship SHA: `6e1cb881eef8353ebcd839c78f135443443508f9`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261224.51570259614 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `f306278` ([full sha](https://github.com/kontourai/station/commit/f30627821e03c451c6e297438bbc915643e5bca5)):
+
+**Fixes**
+
+- [#7010](https://github.com/kontourai/station/pull/7010) fix(connections): keep chats on another Station going, and refuse incomplete requests
+- [#6997](https://github.com/kontourai/station/pull/6997) fix(ui): open a Project's files, changes and terminal again
+- [#7006](https://github.com/kontourai/station/pull/7006) fix(settings): Reset Station settings no longer turns on copying chats from outside your Projects
+- [#6988](https://github.com/kontourai/station/pull/6988) fix(ui): keep keyboard focus on a busy button and say how it ended
+- [#6999](https://github.com/kontourai/station/pull/6999) fix(rooms): keep the draft and reconnect when access could not be checked
+- [#7000](https://github.com/kontourai/station/pull/7000) fix(orchestration): list conversations while a session is streaming
+- [#7005](https://github.com/kontourai/station/pull/7005) fix(chat): keep what is typed right after Enter
+- [#6991](https://github.com/kontourai/station/pull/6991) fix(chat): say in words that a reply was stopped
+
+**Other**
+
+- Merge commit from fork
+- Merge commit from fork
 
 ## 2026-12-24T01:28:57Z · nightly-android · 0.2.0-nightly.20261223.3
 

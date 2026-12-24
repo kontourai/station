@@ -5557,7 +5557,7 @@ one and a refused new provider is never created.
 
 The body is a connection as the create route takes it (`kind: "model"`). The
 check uses only the key in the body: a saved provider's stored key is never
-read here, and an `apiKeyConfigured` marker is dropped. A saved provider is
+used here, and an `apiKeyConfigured` marker is dropped. A saved provider is
 re-checked with `POST /api/connections/:id/test`, which reads its stored
 address too.
 

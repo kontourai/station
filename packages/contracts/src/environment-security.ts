@@ -19,6 +19,17 @@ export const DEVICE_PAIRING_PROTOCOL_VERSION = 1 as const;
  */
 export const DEVICE_PAIRING_SCOPE = 'station:interactive' as const;
 export const DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY = 'browser-cookie' as const;
+/**
+ * A Station sends this with each call it makes on another one, naming what
+ * it is. The other Station may use it only to allow less, never more: a
+ * caller can leave it out.
+ */
+export const STATION_CALLER_HEADER = 'X-Station-Caller';
+export const STATION_CALLER_HEADER_VALUE = 'station';
+
+/** A Station refused a call that it lets no other Station make (403). */
+export const STATION_CONNECTION_REFUSED_CODE = 'station_connection_refused';
+
 export const PUBLIC_DEVICE_PAIRING_REQUEST_PATH =
   '/.well-known/station/v1/pairing/request' as const;
 export const PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH =
