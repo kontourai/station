@@ -2660,9 +2660,10 @@ first, then working ones, then an agent asked and not started. `nobody` is
 returned only for an In progress Task whose chats were all read
 (`TaskChatWork.complete`). `deriveTaskLane` returns it as `now` and files the
 Task by that run; the Task's own failed run stays in front of another agent's
-work. `taskWorkNowWords` has the words, and `taskStateLine` puts them behind
-the status ("In progress · Scout is working"). Every place that shows a
-Task's state uses them.
+work. `taskWorkNowWords` has the words. `taskStateLine` is the one line for a
+row that shows nothing else: the agent's state ("Scout is working"), or the
+status when nobody works ("In progress · nobody working"). Every place that
+shows a Task's state uses them.
 
 `isTaskSessionIdShape` says whether a Session id has the shape of a Task's
 dispatched Session (`task-<taskId>-<n>`). A client uses it to skip a read

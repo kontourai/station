@@ -437,16 +437,19 @@ export function shownTaskWorkNow(
     : undefined;
 }
 
-/** A Task's whole state in one line, for a row that shows nothing else. */
+/**
+ * A Task's whole state in one line, for a row that shows nothing else. An
+ * agent's own state stands alone: a phone's row has no room for the status too.
+ */
 export function taskStateLine(
   status: TaskStatus,
   derivation: Pick<TaskBoardDerivation, 'now' | 'rung' | 'word'>,
   agent?: string,
 ): string {
   const now = shownTaskWorkNow(derivation);
-  return now
-    ? `${taskStatusLabel(status)} · ${taskWorkNowWords(now, agent).text}`
-    : derivation.word;
+  if (!now) return derivation.word;
+  const { text } = taskWorkNowWords(now, agent);
+  return now.kind === 'nobody' ? `${taskStatusLabel(status)} · ${text}` : text;
 }
 
 const MERGED = 'MERGED';

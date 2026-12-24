@@ -130,7 +130,9 @@ export function ProjectOverviewSection({
         <button type="button" className="project-overview__open" onClick={open}>
           {task.title}
         </button>
-        <TaskStateChip tone={tone}>{word ?? placement.word}</TaskStateChip>
+        <span className="project-overview__state">
+          <TaskStateChip tone={tone}>{word ?? placement.word}</TaskStateChip>
+        </span>
       </li>
     );
   }
@@ -195,10 +197,12 @@ export function ProjectOverviewSection({
                           >
                             {sessionTitle(chat)}
                           </button>
-                          <StatusChip tone="active">
-                            {chatStatuses.get(chat.threadId)?.word ??
-                              WORK_STATUS_WORDS.working}
-                          </StatusChip>
+                          <span className="project-overview__state">
+                            <StatusChip tone="active">
+                              {chatStatuses.get(chat.threadId)?.word ??
+                                WORK_STATUS_WORDS.working}
+                            </StatusChip>
+                          </span>
                         </li>
                       ))}
                     </ul>

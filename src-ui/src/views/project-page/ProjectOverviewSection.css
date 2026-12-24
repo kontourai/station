@@ -72,6 +72,7 @@
 /* Tasks and chats under the composer, one column rhythm apart; nothing to
    list leaves no gap. */
 .project-overview__lists {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--k-space-6);
@@ -83,6 +84,20 @@
 
 .project-overview__lists:empty {
   display: none;
+}
+
+/* In a narrow column the state goes under the title, as on a board card. */
+@container (max-width: 30rem) {
+  .project-overview__row:has(> .project-overview__state) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block-end: var(--k-space-2);
+  }
+
+  .project-overview__row:has(> .project-overview__state)
+    > .project-overview__open {
+    flex-basis: 100%;
+  }
 }
 
 /* A fact still being read: its line is held in the muted tone. */

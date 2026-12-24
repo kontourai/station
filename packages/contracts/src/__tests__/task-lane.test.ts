@@ -963,14 +963,14 @@ describe('who is working on a Task now', () => {
     const complete = true;
     const runs = [asked('chat-a', RUNNING)];
     expect(line({ chatWork: { runs, complete } }, 'Scout')).toBe(
-      'In progress \u00b7 Scout is working',
+      'Scout is working',
     );
     expect(
       line({ chatWork: { runs: [...runs, asked('b', RUNNING)], complete } }),
-    ).toBe('In progress \u00b7 2 agents are working');
+    ).toBe('2 agents are working');
     expect(
       line({ chatWork: { runs: [asked('b', ASKING)], complete } }, 'Scout'),
-    ).toBe('In progress \u00b7 Scout needs your answer');
+    ).toBe('Scout needs your answer');
     expect(
       line(
         {
@@ -981,7 +981,7 @@ describe('who is working on a Task now', () => {
         },
         'Scout',
       ),
-    ).toBe('In progress \u00b7 Scout is starting');
+    ).toBe('Scout is starting');
     expect(
       line(
         {
@@ -992,7 +992,7 @@ describe('who is working on a Task now', () => {
         },
         'Scout',
       ),
-    ).toBe('In progress \u00b7 Scout starts when the folder is free');
+    ).toBe('Scout starts when the folder is free');
     expect(line({ chatWork: { runs: [], complete } })).toBe(
       'In progress \u00b7 nobody working',
     );

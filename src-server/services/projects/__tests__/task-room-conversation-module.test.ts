@@ -908,6 +908,20 @@ test('Task title edits persist for the exact incarnation; room start accepts Rea
   });
 });
 
+test('a request the shared history could not take still moves its Task to In progress', async () => {
+  const f = await fixture();
+  try {
+    vi.spyOn(f.room, 'message').mockRejectedValueOnce(
+      new Error('database is locked'),
+    );
+    await requestAgent(f);
+    expect(f.graph.readTaskView(f.task.id)?.status).toBe('in_progress');
+    expect(f.adapter.turns).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
+
 async function requestAgent(f: Awaited<ReturnType<typeof fixture>>) {
   const response = await f.post('/delegations', {
     prompt: 'Investigate',

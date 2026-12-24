@@ -145,34 +145,43 @@ export class TaskRoomConversationModule {
     const scope = await this.deps.authorize(record.taskId, request, principal);
     const room = this.deps.room();
     if (!scope || scope.taskCreatedAt !== record.taskCreatedAt || !room) return;
-    await room.message({
-      taskId: record.taskId,
-      request,
-      proposalId: `room-request:${record.operationId}:${record.requesterId}`,
-      occurredAt: record.createdAt,
-      expectedTaskCreatedAt: record.taskCreatedAt,
-      ...(record.attachments?.length
-        ? { attachments: record.attachments }
-        : {}),
-      text: `**@${(await this.deps.readAgentLabel?.(record.agentId)) ?? record.agentId}** ${record.prompt}`,
-    });
-    const current = await this.deps.authorize(
-      record.taskId,
-      request,
-      principal,
-    );
-    if (
-      !current ||
-      current.taskCreatedAt !== record.taskCreatedAt ||
-      current.projectId !== scope.projectId ||
-      current.requesterId !== scope.requesterId
-    )
-      return;
-    const started = await this.deps.graph.startTaskRoomWork(
-      record.taskId,
-      record.taskCreatedAt,
-    );
-    if (started.changed)
+    const startWork = async () => {
+      const current = await this.deps.authorize(
+        record.taskId,
+        request,
+        principal,
+      );
+      if (
+        !current ||
+        current.taskCreatedAt !== record.taskCreatedAt ||
+        current.projectId !== scope.projectId ||
+        current.requesterId !== scope.requesterId
+      )
+        return undefined;
+      return this.deps.graph.startTaskRoomWork(
+        record.taskId,
+        record.taskCreatedAt,
+      );
+    };
+    let started: Awaited<ReturnType<typeof startWork>>;
+    try {
+      await room.message({
+        taskId: record.taskId,
+        request,
+        proposalId: `room-request:${record.operationId}:${record.requesterId}`,
+        occurredAt: record.createdAt,
+        expectedTaskCreatedAt: record.taskCreatedAt,
+        ...(record.attachments?.length
+          ? { attachments: record.attachments }
+          : {}),
+        text: `**@${(await this.deps.readAgentLabel?.(record.agentId)) ?? record.agentId}** ${record.prompt}`,
+      });
+    } finally {
+      // The agent is at work whether or not the shared history took the
+      // request, and this is the only call that moves the Task off "To do".
+      started = await startWork();
+    }
+    if (started?.changed)
       await room.message({
         taskId: record.taskId,
         request,
