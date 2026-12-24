@@ -333,6 +333,11 @@ focusing it does not zoom the page. A 390px phone keeps the two choices on one
 line; at 360px the Station takes a line and the workspace choice shares the
 next with the folder.
 
+What is typed between Start and the new chat's message box goes into that box
+([typing-ahead](../../src-ui/src/lib/typing-ahead.ts)): an unseen field holds the
+focus meanwhile, so a phone's keyboard stays open. If the chat does not start,
+the text returns behind the message in the start composer.
+
 The start box, the reply composer's capsule and the Project Room composer's
 frame are one composer frame. Its border, corner radius (`--radius-xl`, which
 a custom appearance's corner size sets for all three) and the field's focus
@@ -771,8 +776,9 @@ source Project’s slug as a receiver selection. This is an explicit foreground
 chat under the existing personal-peer grant, not portable Task placement;
 portable Project offers retain their existing separate consent. The bridge
 allows bounded conversation, request, media and catalog reads, live events,
-typed foreground sends, inbox changes, Stop, steering, request decisions and
-checkpoint restores. It confirms the saved environment identity,
+typed foreground sends, inbox changes, Stop, steering and request decisions.
+Files are restored from a checkpoint on the Station that runs the chat. The
+bridge confirms the saved environment identity,
 forwards only the saved peer credential, refuses redirects, withholds results
 after authority or credential rotation, and publishes no remote cookies.
 
@@ -993,7 +999,7 @@ Mark done is independent of an open tab: a desktop row reveals one ⋯ menu on
 hover or keyboard focus (Open chat, Mark done, the snooze list, Discard draft),
 and Mark done puts any conversation away without stopping work or deleting
 history. Undo reverses it; inbox search reveals work marked done with Reopen.
-A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. One action definition supplies the desktop shortcuts, Details sheet and
+A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. Starting or ending a selection moves no row: long titles keep the lines they had, and the selection bar takes New chat's room. Until the finger that held lifts, it can press nothing else, so it never selects a neighbour. One action definition supplies the desktop shortcuts, Details sheet and
 swipe tray, including availability, labels and pending state.
 With the Chat workspace Feature Preview enabled, phone Chats rows follow the finger on a left
 swipe and snap to reveal labelled actions. Only one row's tray stays open.
@@ -1426,7 +1432,9 @@ other cut to one line with the full text as its tooltip). Who stopped it comes
 from Station's `session.stop-settled` record and the recovery abort's marker,
 not from the reason text. Recovery's restart notice is dropped under a row that
 already says "Station restarted mid-turn"; a partial answer keeps it as its own
-line. Where it shows, the notice is one of Station's transcript markers, not a
+line. A stopped turn that has text ends with the same words in italics:
+*Canceled* for the person's own Stop, otherwise the short line. Where it shows,
+the restart notice is one of Station's transcript markers, not a
 message: **Interrupted when Station restarted**, or **Interrupted when the
 agent exited** with "Nothing is running now." when the engine process ended
 under a Station that kept running. Any other stored reason reads
@@ -2328,8 +2336,9 @@ simple per-device preference rather than claiming to detect an attached keyboard
   that shows the reader again, before that frame paints, so the reader's
   place does not shift on return.
 - A send the engine refuses because of its attachments
-  (`attachment_input_unsupported`) is shown as one chat error with **Remove
-  attachments** instead of Retry, because the same send would be refused
+  (`attachment_input_unsupported`), or that Station refuses because the disk is
+  almost full or its limit for files is reached, is shown as one chat error with
+  **Remove attachments** instead of Retry, because the same send would be refused
   again. On a conversation whose sends never took, the session failure banner
   defers to that error instead of repeating it.
 

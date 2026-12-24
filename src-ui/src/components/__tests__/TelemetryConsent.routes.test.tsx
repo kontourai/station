@@ -1077,7 +1077,21 @@ test.each(['off', 'dismiss', 'lite'] as const)(
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       await service.flushDaily();
-      expect(sent).toHaveLength(action === 'lite' ? 1 : 0);
+      // The active day was before the choice, so not even a yes sends it.
+      expect(sent).toEqual([]);
+      vi.setSystemTime('2026-10-14T10:00:00Z');
+      await service.track('client_connected', {
+        surface: 'desktop',
+        device_class: 'other',
+        version: 'custom',
+      });
+      vi.setSystemTime('2026-10-15T10:00:00Z');
+      await service.flushDaily();
+      expect(sent).toEqual(
+        action === 'lite'
+          ? [expect.objectContaining({ surfaces_today: ['desktop'] })]
+          : [],
+      );
       expect(calls('/lite-notices')).toHaveLength(0);
       expect((await loader.loadAppConfig()).telemetryTier).toEqual(
         action === 'dismiss' ? {} : { kontour: action, operator: action },

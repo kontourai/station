@@ -4,6 +4,7 @@ import { downloadSessionTape } from '../../hooks/orchestration/replay/tape-file'
 import { describeStationFailure } from '../../utils/stationFailure';
 import { PauseGlyph, PlayGlyph, ReturnGlyph } from '../icons/Glyph';
 import './ReplayTransport.css';
+import { countPhrase } from '../../utils/phrases';
 
 function transcriptElement(): HTMLElement | null {
   return (
@@ -158,7 +159,7 @@ export function ReplayTransport({ sessionId }: { sessionId: string }) {
           {` · ${observation.execution.orchestrationStatus ?? observation.execution.status ?? 'idle'}`}
           {observation.streaming.present ? ' · streaming' : ''}
           {observation.issues.length
-            ? ` · ${observation.issues.length} issue(s)`
+            ? ` · ${countPhrase(observation.issues.length, { one: '{count} issue detected in this frame.', other: '{count} issues detected in this frame.' })}`
             : observation.performance?.render?.phase === 'observed'
               ? ' · No issues detected in this frame.'
               : ' · State only; render not observed.'}

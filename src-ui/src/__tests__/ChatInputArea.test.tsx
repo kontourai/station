@@ -646,6 +646,29 @@ describe('ChatInputArea', () => {
     }
   });
 
+  // Japanese, Chinese, or an accent on a phone's keyboard. Safari ends the
+  // composition before it reports the Enter that ended it; others report it
+  // while composing.
+  test.each([
+    { browser: 'Safari', endsFirst: true },
+    { browser: 'other browsers', endsFirst: false },
+  ])(
+    'Enter that only finishes a word does not send ($browser)',
+    async ({ endsFirst }) => {
+      const props = renderChatInputArea({ input: '日本' });
+      const input = screen.getByRole('textbox');
+      fireEvent.compositionStart(input);
+      if (endsFirst) fireEvent.compositionEnd(input);
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+      if (!endsFirst) fireEvent.compositionEnd(input);
+      expect(props.onSend).not.toHaveBeenCalled();
+      expect(props.onClearInput).not.toHaveBeenCalled();
+      // The next Enter is the person's own.
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+      await waitFor(() => expect(props.onSend).toHaveBeenCalledOnce());
+    },
+  );
+
   // A short dock can scroll the transcript's error card out of view; the fix
   // for an attachment-only block must be on the line that states it.
   test('a send blocked only by its attachments offers their removal on the validation line', () => {

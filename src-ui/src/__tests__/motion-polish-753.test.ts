@@ -272,7 +272,7 @@ describe('station#753 item 5: press micro-feedback', () => {
     ).toBe(fileURLToPath(actionControlUrl));
     const bodies = rulesFor(
       actionControlCss,
-      '.button--primary:active:not(:disabled)',
+      '.button--primary:active:not(:disabled, .is-unavailable)',
     );
     const declarations = bodies.flatMap((body) => body.split(';'));
     expect(

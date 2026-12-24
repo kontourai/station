@@ -13,12 +13,16 @@
 //   check-archives --payload P --archives D     (local bytes are the signed ones)
 //   verify         --manifest <file|https URL> --expected-payload P [--keys T]
 //   verify-assets  --payload P                  (published bytes are the signed ones)
+//   published      --repository owner/name --version V --source-sha S  (GITHUB_OUTPUT line)
 //   not-regressing --candidate-version V --current <file|https URL> [--keys T]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CHANNEL_VERSION } from '../packages/shared/src/release-manifest.mjs';
+import {
+  CHANNEL_VERSION,
+  verifyReleaseManifest,
+} from '../packages/shared/src/release-manifest.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import {
   MAX_ANDROID_VERSION_CODE,
@@ -183,6 +187,30 @@ export function assertPayloadIdentity(payload, { version, sourceSha }) {
   );
 }
 
+/**
+ * Whether this Nightly's server is already published. A rerun of the same run
+ * asks before it builds the server again. False only when the versioned
+ * release has no public manifest. Anything published under this version that
+ * is not exactly this Nightly throws: a bad signature, another source, or
+ * archives that are not the bytes the manifest signs.
+ */
+export async function alreadyPublished(
+  { manifest, version, sourceSha, keys },
+  options = {},
+) {
+  const envelope = await readManifest(manifest, {
+    ...options,
+    allowMissing: true,
+  });
+  if (envelope === null) return false;
+  const payload = verifyReleaseManifest(envelope, keys, {
+    expectedChannel: RING,
+  });
+  assertPayloadIdentity(payload, { version, sourceSha });
+  await verifyPublishedAssets(payload, options);
+  return true;
+}
+
 function readJson(path) {
   return JSON.parse(readFileSync(resolve(path), 'utf8'));
 }
@@ -288,6 +316,20 @@ async function main(argv) {
       await verifyPublishedAssets(readJson(values.payload));
       process.stdout.write('every published archive matches the manifest\n');
       return;
+    case 'published': {
+      const { baseUrl, manifestAsset } = publicationLocations(
+        values.repository,
+        values.version,
+      );
+      const published = await alreadyPublished({
+        manifest: `${baseUrl}${manifestAsset}`,
+        version: values.version,
+        sourceSha: values['source-sha'],
+        keys: keys(),
+      });
+      process.stdout.write(`published=${published}\n`);
+      return;
+    }
     case 'not-regressing': {
       const current = await readManifest(values.current, {
         allowMissing: true,
@@ -304,7 +346,7 @@ async function main(argv) {
     }
     default:
       throw new Error(
-        'Usage: portable-nightly-publication.mjs <version|reservation|locations|dry-run-keys|check-payload|check-archives|verify|verify-assets|not-regressing> ...',
+        'Usage: portable-nightly-publication.mjs <version|reservation|locations|dry-run-keys|check-payload|check-archives|verify|verify-assets|published|not-regressing> ...',
       );
   }
 }

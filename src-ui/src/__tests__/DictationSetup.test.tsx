@@ -263,7 +263,11 @@ function app(Composer: () => React.ReactNode) {
   return { ...view, update: () => view.rerender(tree()) };
 }
 const mic = (name: string | RegExp) => screen.findByRole('button', { name });
-const draft = () => screen.getByRole<HTMLTextAreaElement>('textbox');
+// Not the unseen field that keeps what is typed right after Start.
+const draft = () =>
+  screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: (name) => name !== 'Next message',
+  });
 const setup = () => screen.findByRole('dialog', { name: 'Set up dictation' });
 
 /** The open list of services. It stands outside the dialog it belongs to. */
