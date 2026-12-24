@@ -192,7 +192,16 @@ vi.mock('../../components/coding-layout/DiffPanel', () => ({
 }));
 vi.mock('../../components/coding-layout/PullRequestsPanel', () => ({
   PullRequestsPanel: () => null,
-  CurrentBranchPullRequestLine: () => null,
+  CurrentBranchPullRequestLine: (props: {
+    activeRepoRoot: string;
+    thread?: string;
+  }) => (
+    <p
+      data-testid="pulls"
+      data-folder={props.activeRepoRoot}
+      data-thread={props.thread}
+    />
+  ),
 }));
 
 import { getBuiltinWorkspacePaneRenderer } from '../builtinWorkspacePaneRegistry';
@@ -531,6 +540,17 @@ describe('beside a chat', () => {
     mocks.activeChat = 'c1';
     render(draw(TOOLS[0]));
     expect(acts('diff')).toBe(COPY);
+  });
+
+  test('pull requests are asked for the copy, by the chat that may read it', () => {
+    mocks.sessions = [chat('c1', COPY)];
+    mocks.activeChat = 'c1';
+    const view = render(draw(TOOLS[0]));
+    const { dataset } = screen.getByTestId('pulls');
+    expect([dataset.folder, dataset.thread]).toEqual([COPY, 'c1:session']);
+    mocks.activeChat = null;
+    view.rerender(draw(TOOLS[0]));
+    expect(screen.getByTestId('pulls').dataset.thread).toBeUndefined();
   });
 
   test('a file opened from a copy is that copy’s; a copy that is gone says so, and nothing takes its place', () => {

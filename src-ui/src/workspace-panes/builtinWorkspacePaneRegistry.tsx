@@ -631,11 +631,12 @@ function CodingDiffPane({ instance }: BuiltinWorkspacePaneProps) {
   }
   const changes = (
     folder: string,
-    { onFolderMissing }: Partial<ToolPlacement> = {},
+    { thread, onFolderMissing }: Partial<ToolPlacement> = {},
   ) => (
     <CodingDiffPaneBody
       projectSlug={projectSlug}
       workingDir={folder}
+      {...(thread ? { thread } : {})}
       onFolderMissing={onFolderMissing}
       onOpenLinkedAsPane={openLinkedAsPane}
     />
