@@ -400,10 +400,10 @@ record saying which command ran and whether it passed is the receipt. A
 workflow can use a route-back to send a failed test result to the step that
 can fix it.
 
-When a Flow run in a Project has used up its attempts, only a person can move it
-on. It then waits in the **Inbox** of whoever may accept an exception in that
-Project. The entry names the step that stopped and what is missing. It leaves
-once somebody accepts the exception or the run goes on.
+When a Flow run in a Project has used up its attempts, it stops and waits for a
+person. It then shows in the **Inbox** of whoever may accept an exception in
+that Project. The entry names the step that stopped and what is missing, and
+opens the run. It leaves once somebody accepts the exception or the run goes on.
 
 - A **degraded capability** is a bounded feature Station runs without,
   reported with a specific reason and remediation instead of failing silently

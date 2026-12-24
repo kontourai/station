@@ -1510,7 +1510,7 @@ export class AttentionProjectionService {
   }
 
   /**
-   * Flow runs only a person can move on, found by Project: a run started with
+   * Flow runs that wait for a person, found by Project: a run started with
    * `station flow` or by another tool has no chat to be found through.
    *
    * A Project's runs are for the people who may read that Project, in the

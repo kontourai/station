@@ -15,7 +15,7 @@ export interface FlowRunProject {
   workingDirectory?: string;
 }
 
-/** One gate that has used up its attempts, so only a person can move the run. */
+/** One gate that has used up its attempts: its run waits for a person. */
 export interface StoppedFlowRun {
   projectSlug: string;
   runId: string;

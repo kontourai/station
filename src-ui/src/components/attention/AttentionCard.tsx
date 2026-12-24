@@ -1262,6 +1262,8 @@ export function GateReEvaluateAction({
 /**
  * `gate-exception`: the gate's retry budget is exhausted, so re-evaluating
  * cannot resolve it — a human exception decision is genuinely pending. The
+ * run comes first: the entry names one missing condition, the run's page all
+ * of them. That page opens a linked run whatever the Flow preview says. The
  * dialog posts to the EXISTING `POST .../runs/:runId/exception` endpoint
  * (receipt parity with accepting the exception from the run console).
  */
@@ -1293,15 +1295,21 @@ function GateExceptionAction({ item }: { item: GateExceptionAttentionItem }) {
   return (
     <>
       <div className="notice-actions">
-        <NoticeAction
-          type="button"
-          className="notice-action--primary"
-          onClick={() => setIsOpen(true)}
+        <a
+          className="button notice-action notice-action--primary"
+          href={item.openHref}
+          onClick={(event) => {
+            if (!isPlainLeftClick(event)) return;
+            event.preventDefault();
+            navigateToAttentionTarget(item.openHref);
+          }}
         >
+          Open the run
+        </a>
+        <NoticeAction type="button" onClick={() => setIsOpen(true)}>
           Accept exception…
         </NoticeAction>
       </div>
-      <OpenFlowConsoleLink href={item.openHref} />
       <MutationError error={mutation.error} />
       {isOpen && (
         <AcceptExceptionDialog

@@ -233,6 +233,11 @@ test.describe('Attention inbox — gate items (station#612)', () => {
       timeout: 10000,
     });
 
+    // The way to the whole run stands first, with the Flow preview off too.
+    await expect(
+      page.getByRole('link', { name: 'Open the run' }),
+    ).toHaveAttribute('href', '/projects/dev/flow-console?run=run-3');
+
     await page.getByRole('button', { name: 'Accept exception…' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Accept exception' });
