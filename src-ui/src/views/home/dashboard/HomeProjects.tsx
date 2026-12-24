@@ -5,6 +5,7 @@ import { Button } from '../../../components/Button';
 import { InlineLink } from '../../../components/InlineLink';
 import { ArrowDownGlyph } from '../../../components/icons/Glyph';
 import { ProjectIcon } from '../../../components/icons/ProjectIcon';
+import { WorkDraft } from '../../../components/needs/WorkDraft';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
 import {
   HeldReadNote,
@@ -197,7 +198,8 @@ export function HomeProjects({
                   onOpen={() => row.last && model.continueWork(row.last)}
                 >
                   <span className="home-projects__work">
-                    <span>{row.last.title}</span>{' '}
+                    <span>{row.last.title}</span>
+                    <WorkDraft item={row.last} />{' '}
                     {row.last.updatedAt > 0 && (
                       <span className="need-row__time">
                         {relativeTime(row.last.updatedAt, now)}

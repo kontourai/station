@@ -1393,6 +1393,19 @@ describe('HomeView', () => {
     },
   );
 
+  test.each(['sessions', 'tasks', 'conversationInventory'] as const)(
+    'an answer for %s that is not a list leaves Home standing and claims nothing',
+    async (read) => {
+      fixtures[read] = {} as never;
+      await renderHomeView({ onNavigate: vi.fn() });
+      expect(screen.getByRole('form', { name: 'Start work' })).toBeTruthy();
+      expect(
+        screen.getByRole('region', { name: 'Your projects' }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Nothing needs you')).toBeNull();
+    },
+  );
+
   test('a confirmed empty Station leads with its first conversation, what Station found, and two plain links', async () => {
     fixtures.projects = [];
     const onNavigate = vi.fn();

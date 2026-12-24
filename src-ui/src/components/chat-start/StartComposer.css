@@ -814,6 +814,8 @@
 }
 .start-composer[data-rest] .start-composer__input {
   resize: none;
+  /* As far as a chat's own message box (`sizeDraft`, ChatInputArea.tsx). */
+  max-height: clamp(88px, 30dvh, 160px);
   /* A long message keeps lines that can be read, however wide the page. */
   max-inline-size: 60rem;
   /* Its words start where a card's do. */

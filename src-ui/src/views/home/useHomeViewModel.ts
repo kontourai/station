@@ -41,6 +41,7 @@ import {
   dockFoldsToOneRegion,
   useDockSlotDevice,
 } from '../../hooks/useIsMobile';
+import { listRead } from '../../lib/list-read';
 import { pagePresses } from '../../lib/page-presses';
 import {
   isRemoteInventoryUnavailable,
@@ -144,7 +145,7 @@ interface HomeWorkData {
 function useHomeWorkData(): HomeWorkData {
   const { apiBase } = useApiBase();
   const { namespace } = useAuthorityPersistence();
-  const projectsQuery = useScopedProjectsQuery();
+  const projectsQuery = listRead(useScopedProjectsQuery());
   const projects = projectsQuery.data ?? [];
   const projectNames = useMemo(
     () =>
@@ -156,9 +157,9 @@ function useHomeWorkData(): HomeWorkData {
       ),
     [projectsQuery.data],
   );
-  const sessions = useOrchestrationSessionsQuery();
-  const inventory = useConversationInventoryQuery();
-  const tasks = useTasksQuery();
+  const sessions = listRead(useOrchestrationSessionsQuery());
+  const inventory = listRead(useConversationInventoryQuery());
+  const tasks = listRead(useTasksQuery());
   const taskStatus = useHomeTaskStatus(tasks.data);
   const remoteSessions = useRemoteSessionsQuery(stationViewReadQueryOptions);
   const remoteError = remoteSessions.error;

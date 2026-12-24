@@ -5,6 +5,7 @@ import type { WorkFacts } from '../../views/home/work-facts';
 import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import { workPlace } from './needs-model';
+import { WorkDraft } from './WorkDraft';
 import { WorkEntry } from './WorkEntry';
 import './needs.css';
 
@@ -37,7 +38,8 @@ export function WorkingRow({
       >
         <span className="need-row__title">{item.title}</span>{' '}
         <span className="need-row__detail">
-          {workPlace(item)} · {status.detail ?? item.agentLabel}
+          {workPlace(item)}
+          <WorkDraft item={item} /> · {status.detail ?? item.agentLabel}
         </span>
       </WorkEntry>
       {since !== undefined && (

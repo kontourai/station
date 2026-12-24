@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 88,
+  "pageLocalMediaQueryCeiling": 97,
   "pageLocal": {
     "src-ui/src/app-shell/view-transitions.css": {
       "count": 1,
@@ -146,8 +146,28 @@
       "reason": "prefers-reduced-motion: no-preference. The opt-in component transitions sheet (fetched only after someone turns transitions on) gates every rule on the device allowing motion, so the device's Reduced setting always wins over the opt-in. A motion capability query, not responsive layout."
     },
     "src-ui/src/views/HomeView.css": {
+      "count": 3,
+      "reason": "The phone's page gutters and welcome, and the board's two steps by its own width: lists beside each other from 46rem, figures beside the Projects from 98rem. The board is narrowed by an open chat, so the window's width does not say which it needs. The steps are in the first stylesheet because the frame drawn before the board's code has the same geometry."
+    },
+    "src-ui/src/components/chat-start/StartComposer.css": {
       "count": 1,
-      "reason": "Single-column action cards, a taller card floor and stacked task rows on the page's own bottom gutter. The second block this entry recorded \u2014 the 1024px hide of the desktop-only top-actions row \u2014 went away with #992's shell-chrome move; corrected here because the ratchet never reports an over-recorded file (#1160)."
+      "reason": "Home's message box rests as one line and becomes two rows under 44rem of its own width. It answers to its wrapper, not the window: beside an open chat it is as narrow as on a phone, which no window-width primitive can tell."
+    },
+    "src-ui/src/components/needs/FinishedRow.css": {
+      "count": 1,
+      "reason": "A finished row's menu button takes the place of its time while a mouse is over the row. A pointer capability: a finger has no hover and opens the same menu by holding."
+    },
+    "src-ui/src/components/needs/needs.css": {
+      "count": 2,
+      "reason": "The rows of what waits, shared by Home and the Inbox. One is a pointer capability: without hover the menu button gives its room to the words. The other gives a list under 30rem of its own width two lines of title and drops what does not fit after the place; the two pages give the list different widths in the same window."
+    },
+    "src-ui/src/views/home/dashboard/HomeBoard.css": {
+      "count": 2,
+      "reason": "From 46rem of the board's width a Project's facts are columns under names; under 30rem a heading keeps its name and drops the words beside it. Apart from HomeView.css's step at the same width because these rules load with the board and would cost the first paint there."
+    },
+    "src-ui/src/views/home/dashboard/HomeStats.css": {
+      "count": 1,
+      "reason": "In a chart narrower than 22rem an automation's runs stand under its name. It answers to the chart's own width: side by side on a wide page the charts are as narrow as on a phone."
     },
     "src-ui/src/views/MonitoringWidgets.css": {
       "count": 1,
@@ -163,7 +183,7 @@
     },
     "src-ui/src/views/apps/AppsView.css": {
       "count": 1,
-      "reason": "Apps › Discover's own phone layout: one column with Works with as a row of chips, the other filters folded under a More filters control, then the apps. No shared primitive lays this out."
+      "reason": "Apps \u203a Discover's own phone layout: one column with Works with as a row of chips, the other filters folded under a More filters control, then the apps. No shared primitive lays this out."
     },
     "src-ui/src/views/project-page-frame.css": {
       "count": 1,

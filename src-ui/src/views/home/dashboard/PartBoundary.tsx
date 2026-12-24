@@ -1,16 +1,15 @@
 import { Component, type ReactNode } from 'react';
 import { HomeHeading } from './HomeListCard';
 import { CardNotice } from './HomeStats';
-import { DASHBOARD_DAYS } from './home-dashboard-model';
 
 const AGAIN_MS = 60_000;
 
 /**
- * Figures that cannot be drawn must not take the page with them: what waits
- * for the person stays. They are drawn again by themselves after a while.
+ * A part of Home that cannot be drawn says so in its own place and leaves the
+ * other parts standing. It is drawn again by itself after a while.
  */
-export class StatsBoundary extends Component<
-  { children: ReactNode },
+export class PartBoundary extends Component<
+  { name: string; title: string; children: ReactNode },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -30,16 +29,15 @@ export class StatsBoundary extends Component<
   }
 
   render() {
-    if (!this.state.failed) return this.props.children;
+    const { name, title, children } = this.props;
+    if (!this.state.failed) return children;
+    const id = `home-${name}-failed-heading`;
     return (
-      <section
-        className="home-board__stats"
-        aria-labelledby="home-stats-heading"
-      >
+      <section className={`home-board__${name}`} aria-labelledby={id}>
         <HomeHeading
-          id="home-stats-heading"
-          title={`The last ${DASHBOARD_DAYS} days`}
-          notice={<CardNotice text="Couldn't show the figures" />}
+          id={id}
+          title={title}
+          notice={<CardNotice text="Couldn't show this" />}
         />
       </section>
     );

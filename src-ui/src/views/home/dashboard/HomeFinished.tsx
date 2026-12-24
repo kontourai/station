@@ -8,8 +8,10 @@ import {
   finishedThread,
 } from '../../../components/needs/finished-result';
 import { workPlace } from '../../../components/needs/needs-model';
+import { WorkDraft } from '../../../components/needs/WorkDraft';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
+import { listRead } from '../../../lib/list-read';
 import { HOME_FINISHED_ROWS } from '../home-card-sizes';
 import { finishedAtOf, type HomeLaneItem } from '../home-lane-model';
 import type { HomeBoardProps } from './HomeBoard';
@@ -26,10 +28,12 @@ export function HomeFinished({
   const scope = useHostRequestAuthorityScope();
   // Only the few words of the result come from here, so a read that fails
   // costs those words and nothing else.
-  const { data: notices = [] } = useNotificationsQuery(
-    { inbox: true },
-    { enabled: Boolean(scope?.isCurrent()) },
-    scope ?? undefined,
+  const { data: notices = [] } = listRead(
+    useNotificationsQuery(
+      { inbox: true },
+      { enabled: Boolean(scope?.isCurrent()) },
+      scope ?? undefined,
+    ),
   );
   const resultOf = (item: HomeLaneItem) => {
     const ids = [item.orchestrationThreadId, item.conversationId, item.id];
@@ -64,31 +68,38 @@ export function HomeFinished({
       </HomeHeading>
       <div className="home-board__card" data-list="finished">
         <ul>
-          {chats.slice(0, HOME_FINISHED_ROWS).map((item) => (
-            <li key={item.stableId} className="finished-row">
-              <WorkEntry
-                item={item}
-                facts={model.workFacts?.get(item.id)}
-                now={lanes.now}
-                className="finished-row__open"
-                onOpen={() => model.continueWork(item)}
-              >
-                <FinishedLine
-                  mark={
-                    <span className="need-row__mark" data-kind="calm">
-                      <CheckGlyph />
-                    </span>
-                  }
-                  title={item.title}
-                  detail={[workPlace(item), resultOf(item)]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  at={new Date(finishedAtOf(item)).toISOString()}
-                  unread
-                />
-              </WorkEntry>
-            </li>
-          ))}
+          {chats.slice(0, HOME_FINISHED_ROWS).map((item) => {
+            const result = resultOf(item);
+            return (
+              <li key={item.stableId} className="finished-row">
+                <WorkEntry
+                  item={item}
+                  facts={model.workFacts?.get(item.id)}
+                  now={lanes.now}
+                  className="finished-row__open"
+                  onOpen={() => model.continueWork(item)}
+                >
+                  <FinishedLine
+                    mark={
+                      <span className="need-row__mark" data-kind="calm">
+                        <CheckGlyph />
+                      </span>
+                    }
+                    title={item.title}
+                    detail={
+                      <>
+                        {workPlace(item)}
+                        <WorkDraft item={item} />
+                        {result && ` · ${result}`}
+                      </>
+                    }
+                    at={new Date(finishedAtOf(item)).toISOString()}
+                    unread
+                  />
+                </WorkEntry>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </section>

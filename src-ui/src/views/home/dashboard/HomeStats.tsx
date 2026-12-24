@@ -21,6 +21,7 @@ import { useActiveStationName } from '../../../hooks/useActiveStationName';
 import { useKeepTrying } from '../../../hooks/useKeepTrying';
 import { useOnline } from '../../../hooks/useOnline';
 import { useShowEstimatedCosts } from '../../../lib/cost-formatting';
+import { listRead } from '../../../lib/list-read';
 import {
   aboutCost,
   engineName,
@@ -156,7 +157,7 @@ export function HomeStats({
   const [tables, setTables] = useState(false);
   const station = useActiveStationName();
   const usage = useHomeUsage();
-  const jobs = useSchedulerJobs();
+  const jobs = listRead(useSchedulerJobs());
   const jobsFailure = useRetainedReadFailure(jobs, { held: true });
   /** Whether each has figures; undefined until its read answers. */
   const hasFigures: Record<HomeChart, boolean | undefined> = {

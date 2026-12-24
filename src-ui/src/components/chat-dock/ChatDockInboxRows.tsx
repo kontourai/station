@@ -176,7 +176,7 @@ export function inboxRowIconAgent(
 }
 
 /** Pencil on the project line for a row with an unsent composer draft. */
-function DraftMarker() {
+export function DraftMarker() {
   return (
     <span
       className="inbox-row__draft-marker"
@@ -580,7 +580,7 @@ export interface InboxRowProps {
  * nothing has been sent — two draft words on one row would read as two
  * different facts.
  */
-function useHasUnsentComposerDraft(item: HomeWorkItem): boolean {
+export function useHasUnsentComposerDraft(item: HomeWorkItem): boolean {
   const key = item.lifecycleLabel === 'Draft' ? undefined : item.chatSessionId;
   return useSyncExternalStore(
     chatDraftsStore.subscribe,

@@ -5,6 +5,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { needRows } from '../../../components/needs/needs-model';
 import { useNeeds } from '../../../components/needs/useNeeds';
+import { listRead } from '../../../lib/list-read';
 import { canContinue } from '../can-continue';
 import { finishedChats } from '../finished-chats';
 import { type HomeCardSizes, writeCardSizes } from '../home-card-sizes';
@@ -16,9 +17,9 @@ import { HomeProjects } from './HomeProjects';
 import { HomeStats } from './HomeStats';
 import { HomeWorking } from './HomeWorking';
 import { homeProjects } from './home-board-model';
-import { projectTaskRows } from './home-dashboard-model';
+import { DASHBOARD_DAYS, projectTaskRows } from './home-dashboard-model';
 import { KeepPlace } from './KeepPlace';
-import { StatsBoundary } from './StatsBoundary';
+import { PartBoundary } from './PartBoundary';
 import './HomeBoard.css';
 
 export interface HomeBoardProps {
@@ -54,8 +55,8 @@ export function HomeBoard({
     projects,
   });
   // The reads Home already holds, by the same keys: no request of their own.
-  const tasks = useTasksQuery();
-  const sessions = useOrchestrationSessionsQuery();
+  const tasks = listRead(useTasksQuery());
+  const sessions = listRead(useOrchestrationSessionsQuery());
   const taskRows = useMemo(
     () => projectTaskRows(tasks.data ?? [], sessions.data ?? [], projects),
     [tasks.data, sessions.data, projects],
@@ -100,33 +101,45 @@ export function HomeBoard({
   return (
     <KeepPlace within=".home-view" sizes={sizes}>
       <div className="home-board" data-finished={done > 0 || undefined}>
-        <HomeNeeds
-          needs={lines}
-          waiting={needs.length}
-          expected={expected}
-          lanes={lanes}
-          model={model}
-          incomplete={incomplete}
-          answered={answered}
-        />
-        <HomeWorking lanes={lanes} model={model} />
+        <PartBoundary name="needs" title="Needs you">
+          <HomeNeeds
+            needs={lines}
+            waiting={needs.length}
+            expected={expected}
+            lanes={lanes}
+            model={model}
+            incomplete={incomplete}
+            answered={answered}
+          />
+        </PartBoundary>
+        <PartBoundary name="working" title="Working now">
+          <HomeWorking lanes={lanes} model={model} />
+        </PartBoundary>
         {done > 0 && (
-          <HomeFinished chats={finished} lanes={lanes} model={model} />
+          <PartBoundary name="finished" title="Finished">
+            <HomeFinished chats={finished} lanes={lanes} model={model} />
+          </PartBoundary>
         )}
-        <HomeProjects
-          rows={rows}
-          tasks={tasks}
-          model={model}
-          now={lanes.now}
-          onNewProject={onNewProject}
-        />
-        <StatsBoundary key={apiBase}>
+        <PartBoundary name="projects" title="Your projects">
+          <HomeProjects
+            rows={rows}
+            tasks={tasks}
+            model={model}
+            now={lanes.now}
+            onNewProject={onNewProject}
+          />
+        </PartBoundary>
+        <PartBoundary
+          key={apiBase}
+          name="stats"
+          title={`The last ${DASHBOARD_DAYS} days`}
+        >
           <HomeStats
             apiBase={apiBase}
             fullCharts={held.charts}
             onFull={setFull}
           />
-        </StatsBoundary>
+        </PartBoundary>
       </div>
     </KeepPlace>
   );

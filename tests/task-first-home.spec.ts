@@ -2123,7 +2123,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
         const home = page.getByRole('region', { name: 'Home', exact: true });
         const draftedChat = home
           .getByRole('region', { name: 'Working now 1' })
-          .getByRole('button', { name: /^Prepare the release summary/ });
+          .getByRole('button', {
+            name: /Prepare the release summary.*unsent draft/,
+          });
         await expect(draftedChat).toBeInViewport();
         await draftedChat.click();
         await expect(composer).toHaveValue(draft);
@@ -3153,7 +3155,9 @@ for (const surface of ['Home', 'Task'] as const) {
                 Number.parseFloat(style.lineHeight) * 5 +
                 Number.parseFloat(style.paddingTop) +
                 Number.parseFloat(style.paddingBottom);
-              return Math.abs(field.clientHeight - fiveLines);
+              // Home's box grows as far as a chat's, in a 900px window.
+              const most = field.closest('[data-rest]') ? 160 : fiveLines;
+              return Math.abs(field.clientHeight - most);
             }),
           )
           .toBeLessThanOrEqual(1);

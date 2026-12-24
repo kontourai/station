@@ -577,7 +577,7 @@ describe('The last 14 days', () => {
     });
     const stats = part('The last 14 days');
     expect((await stats.findByRole('status')).textContent).toBe(
-      "Couldn't show the figures · Trying again",
+      "Couldn't show this · Trying again",
     );
     expect(part(/^Needs you/).getByText('Which region?')).toBeTruthy();
     reads.usage.mockImplementation(async () => rollup(usageRows));
@@ -597,6 +597,65 @@ describe('The last 14 days', () => {
     );
     expect(open).toHaveBeenCalledWith({ authority: scope });
     open.mockRestore();
+  });
+});
+
+describe('an answer that is not what was asked for', () => {
+  const asks = () =>
+    work('Which region?', { lifecycleLabel: 'Needs attention' });
+  const runs = () => work('Trim the bundle', { lifecycleLabel: 'Running' });
+  const done = () => work('Write the guide', { unread: true });
+  const everything = () => {
+    mount({ needsYou: [asks()], running: [runs()], idle: [done()] });
+    expect(part(/^Needs you/).getByText('Which region?')).toBeTruthy();
+    expect(part(/^Working now/).getByText('Trim the bundle')).toBeTruthy();
+    expect(part(/^Finished/).getByText(/Write the guide/)).toBeTruthy();
+    expect(part('Your projects').getByText('Web')).toBeTruthy();
+    expect(part('The last 14 days').getByText('Tokens')).toBeTruthy();
+  };
+
+  test('requests: says not everything was checked', async () => {
+    reads.attention = { items: {} as never };
+    everything();
+    expect(
+      await part(/^Needs you/).findByText(/Couldn't check everything/),
+    ).toBeTruthy();
+  });
+
+  test('automations: neither quiet nor none', async () => {
+    reads.jobs.mockResolvedValue({});
+    everything();
+    expect(
+      await part(/^Needs you/).findByText(/Couldn't check everything/),
+    ).toBeTruthy();
+    expect(
+      await part('Automations').findByText(/Couldn't load automations/),
+    ).toBeTruthy();
+    expect(screen.queryByText('No automations yet')).toBeNull();
+  });
+
+  test('Tasks: not loaded, never none open', async () => {
+    reads.tasks.mockResolvedValue({});
+    everything();
+    const projects = part('Your projects');
+    expect(await projects.findByText('Tasks not loaded')).toBeTruthy();
+    expect(projects.queryByText('None open')).toBeNull();
+  });
+
+  test("notices: costs a finished chat's result and nothing else", () => {
+    reads.notices = {} as never;
+    everything();
+  });
+
+  test("a Project's days: not loaded, never no activity", async () => {
+    reads.usage.mockImplementation(
+      async ({ projectSlug }: { projectSlug?: string }) =>
+        projectSlug ? [] : rollup(usageRows),
+    );
+    everything();
+    expect(
+      await part('Your projects').findByText('Activity not loaded'),
+    ).toBeTruthy();
   });
 });
 

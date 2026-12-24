@@ -9,6 +9,17 @@
   );
   overflow-x: clip;
 }
+/* Under a board Home takes all the width it has: a wider page shows more side
+   by side, not more margin. A phone's own gutters below still win. */
+.home-view:where(:has(.home-view__dash)) {
+  width: 100%;
+  padding-inline: var(--k-space-5);
+}
+/* An open dock holds the composer, so the figures lead the page and need only
+   the board's own space above them. */
+.home-view:where(:has(.home-view__dash):has(.home-view__start > [hidden])) {
+  padding-top: 0;
+}
 /* U2: the page's skip target, visible only when it has focus. */
 .home-view__skip {
   position: absolute;
@@ -28,6 +39,10 @@
 }
 .home-view__start {
   margin: 0 0 24px;
+}
+.home-view__start:where(:has(> [hidden])) {
+  block-size: auto;
+  margin-bottom: 0;
 }
 .home-view__section-heading button:focus-visible {
   outline: 2px solid var(--accent-primary);
@@ -269,24 +284,6 @@
   }
 }
 
-/* Under a board Home takes all the width it has: a wider page shows more side
-   by side, not more margin. */
-@media (min-width: 769px) and (min-height: 541px) {
-  .home-view:has(.home-view__dash) {
-    --home-gutter: clamp(24px, 5vw, 64px);
-    width: 100%;
-    padding-inline: var(--k-space-5);
-  }
-  /* An open dock holds the composer, so the figures lead the page and need
-     only the board's own space above them. */
-  .home-view:has(.home-view__dash):has(.home-view__start > [hidden]) {
-    padding-top: 0;
-  }
-  .home-view__start:has(> [hidden]) {
-    block-size: auto;
-    margin-bottom: 0;
-  }
-}
 /* ── Home role (archive#3122) ─────────────────────────────────── */
 /* The provenance bar above a granted Home Pane: always names who provides
    the route and always offers the way back to the built-in. */

@@ -299,21 +299,29 @@ span.home-projects__days {
     display: none;
   }
 }
-/* Side by side while they have the page's width to themselves. */
-@container home-board (46rem <= inline-size < 98rem) {
-  .home-board__card[data-list="finished"] > ul {
-    display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-  }
-  .home-board__card[data-list="finished"] .finished-row + .finished-row {
-    border-block-start: 0;
-    border-inline-start: var(--k-border-thin) solid var(--k-line);
-  }
+/* Side by side while they have the page's width to themselves: under 46rem,
+   and from 98rem on, a column asks for more than there is, so there is one. */
+.home-board__card[data-list="finished"] > ul {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fit,
+      minmax(
+        min(
+          100%,
+          max(14rem, (46rem - 100cqi) * 1000, (100cqi - 97.9rem) * 1000)
+        ),
+        1fr
+      )
+    );
 }
 .home-board__card[data-list="finished"] .finished-row {
   box-sizing: border-box;
+  min-inline-size: 0;
   block-size: var(--home-row);
+  border: 0;
+  /* The line to the one before, above it or beside it; the card cuts the rest. */
+  box-shadow: calc(var(--k-border-thin) * -1) calc(var(--k-border-thin) * -1) 0
+    0 var(--k-line);
 }
 .home-board__card[data-list="finished"] .finished-row__open {
   block-size: 100%;

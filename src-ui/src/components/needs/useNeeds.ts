@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useKeepTrying } from '../../hooks/useKeepTrying';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
+import { listRead } from '../../lib/list-read';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { useRetainedReadFailure } from '../state/useRetainedReadFailure';
@@ -30,15 +31,18 @@ export function useNeeds({
   incomplete: boolean;
 } {
   const authority = useHostRequestAuthorityScope();
-  const { attention, query } = useScopedAttention(authority);
-  const jobs = useSchedulerJobs();
+  const { attention: answer, query } = useScopedAttention(authority);
+  // Requests that are not a list were not read: never "nothing waits".
+  const unread = answer !== undefined && !Array.isArray(answer.items);
+  const attention = unread ? undefined : answer;
+  const jobs = listRead(useSchedulerJobs());
   const attentionFailure = useRetainedReadFailure(query, { held: true });
   const jobsFailure = useRetainedReadFailure(jobs, { held: true });
   const projectNames = useMemo(
     () => new Map(projects.map(({ slug, name }) => [slug, name || slug])),
     [projects],
   );
-  useKeepTrying(attentionFailure?.retryable === true, () => {
+  useKeepTrying(unread || attentionFailure?.retryable === true, () => {
     void query.refetch();
   });
   useKeepTrying(jobsFailure?.retryable === true, () => {
@@ -53,10 +57,10 @@ export function useNeeds({
       projectNames,
     }),
     answered: Boolean(
-      (attention || attentionFailure) && (jobs.data || jobsFailure),
+      (answer || attentionFailure) && (jobs.data || jobsFailure),
     ),
     incomplete: Boolean(
-      (attentionFailure && !attention) || (jobsFailure && !jobs.data),
+      unread || (attentionFailure && !attention) || (jobsFailure && !jobs.data),
     ),
   };
 }

@@ -12,6 +12,7 @@ import {
 } from '../icons/Glyph';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import type { Need, NeedKind } from './needs-model';
+import { WorkDraft } from './WorkDraft';
 import { WorkEntry } from './WorkEntry';
 import './needs.css';
 
@@ -82,6 +83,7 @@ export function NeedRow({
       )}{' '}
       <span className="need-row__detail">
         {need.place}
+        {'work' in target && <WorkDraft item={target.work} />}
         {need.by && <span className="need-row__by"> · {need.by}</span>}
         {need.what && ` · ${need.what}`}
       </span>

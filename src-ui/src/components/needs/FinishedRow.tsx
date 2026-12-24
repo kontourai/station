@@ -26,7 +26,7 @@ export function FinishedLine({
   /** In place of the dot, where everything listed is new. */
   mark?: ReactNode;
   title: string;
-  detail?: string;
+  detail?: ReactNode;
   /** When the work finished. */
   at: string;
   unread: boolean;
