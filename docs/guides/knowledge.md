@@ -1228,6 +1228,13 @@ files** choice before selecting **Save storage**. Clear the field and save
 to return to the default folder. A folder change leaves the old files in
 place. It does not move or copy them.
 
+With **Write files** off, the search file holds the only copy of the text.
+If that file is damaged, Station keeps every document it can still read. One
+it can't says **Text lost**: remove it, then add it again. Until none is
+missing, the damaged file stays beside the new one as `vectors.json.damaged`,
+under `vectordb/` in Station's folder. With **Write files** on, documents come
+back by themselves at the first search after a start.
+
 In **Rules & Steering**, **Save Rules** updates only `project-rules.md` or
 creates it if absent. Other files stay separate. If saving fails, the editor
 keeps your draft. For instructions that apply to new sessions, use **Project

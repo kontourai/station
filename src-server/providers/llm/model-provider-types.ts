@@ -254,13 +254,18 @@ export interface IVectorDbProvider {
   namespaceExists(namespace: string): Promise<boolean>;
   addDocuments(namespace: string, docs: VectorDocument[]): Promise<void>;
   deleteDocuments(namespace: string, docIds: string[]): Promise<void>;
+  /** How many pieces of text each document (`metadata.docId`) has here. */
+  documentPieces?(namespace: string): Promise<Map<string, number>>;
   /**
-   * The documents (`metadata.docId`) that have text here. A damaged store is
-   * set aside and has none: `keepOnly` removes that copy.
+   * Makes a damaged store usable again with every piece that is still whole.
+   * The damaged copy is set aside until `keepOnly` finds nothing missing.
    */
-  documentIds?(namespace: string): Promise<string[]>;
-  /** Removes the text of every document but these (`metadata.docId`). */
-  keepOnly?(namespace: string, docIds: readonly string[]): Promise<void>;
+  recover?(namespace: string): Promise<void>;
+  /** Removes the text of every document but these, given with their pieces. */
+  keepOnly?(
+    namespace: string,
+    documents: ReadonlyMap<string, number>,
+  ): Promise<void>;
   search(
     namespace: string,
     query: number[],

@@ -19,6 +19,7 @@ import {
 import {
   deleteKnowledgeDocument,
   getKnowledgeDocumentContent,
+  lostKnowledgeDocuments,
   restoreMissingText,
   updateKnowledgeDocument,
   uploadKnowledgeDocument,
@@ -245,6 +246,35 @@ export class KnowledgeService {
       resolveStorageDir: (slug, targetNamespace) =>
         this.resolveStorageDir(slug, targetNamespace),
     });
+  }
+
+  /** As `listDocuments`, and says which of them no search can find any more. */
+  async listDocumentsForPeople(
+    projectSlug: string,
+    namespace?: string,
+    filter?: KnowledgeSearchFilter,
+  ): Promise<KnowledgeDocumentMeta[]> {
+    const docs = await this.listDocuments(projectSlug, namespace, filter);
+    // The others are kept as files, and come back by themselves.
+    const categories = new Set(
+      docs.flatMap((doc) => ('storagePath' in doc ? [] : [doc.namespace])),
+    );
+    const lost = new Set<string>();
+    for (const id of categories)
+      for (const docId of await lostKnowledgeDocuments(
+        {
+          vectorDb: this.resolveVectorDb(),
+          dataDir: this.dataDir,
+          resolveStorageDir: (slug, target) =>
+            this.resolveStorageDir(slug, target),
+        },
+        projectSlug,
+        id,
+      ))
+        lost.add(docId);
+    return docs.map((doc) =>
+      lost.has(doc.id) ? { ...doc, textLost: true } : doc,
+    );
   }
 
   /** The documents that go when their Project does. */

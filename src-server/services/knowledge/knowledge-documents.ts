@@ -99,10 +99,12 @@ async function forgetDeletedText(
   await readKnowledgeDocuments(documents, (transaction) =>
     vectorDb.keepOnly!(
       knowledgeVectorNamespace(projectSlug, namespace),
-      transaction
-        .metadata()
-        .filter(({ chunkCount }) => chunkCount > 0)
-        .map(({ id }) => id),
+      new Map(
+        transaction
+          .metadata()
+          .filter(({ chunkCount }) => chunkCount > 0)
+          .map(({ id, chunkCount }) => [id, chunkCount]),
+      ),
     ),
   );
 }
@@ -235,6 +237,47 @@ export async function uploadKnowledgeDocument(
   return committed;
 }
 
+/** The documents whose text isn't all in the search store, with their file. */
+async function documentsMissingText(
+  vectorDb: IVectorDbProvider,
+  documents: Parameters<typeof readKnowledgeDocuments>[0],
+) {
+  const { projectSlug, namespace } = documents;
+  return readKnowledgeDocuments(documents, async (transaction) => {
+    const here = await vectorDb.documentPieces!(
+      knowledgeVectorNamespace(projectSlug, namespace),
+    );
+    return transaction
+      .metadata()
+      .filter(({ id, chunkCount }) => (here.get(id) ?? 0) < chunkCount)
+      .map((doc) => ({
+        doc,
+        content: transaction.readDocument(doc.path || doc.filename),
+      }));
+  });
+}
+
+/** The documents of a category whose text is in no file any more, by ID. */
+export async function lostKnowledgeDocuments(
+  deps: Pick<
+    KnowledgeDocumentDeps,
+    'vectorDb' | 'dataDir' | 'resolveStorageDir'
+  >,
+  projectSlug: string,
+  namespace: string,
+): Promise<Set<string>> {
+  if (!deps.vectorDb?.documentPieces) return new Set();
+  const missing = await documentsMissingText(deps.vectorDb, {
+    storageDir: deps.resolveStorageDir(projectSlug, namespace),
+    dataDir: deps.dataDir,
+    projectSlug,
+    namespace,
+  });
+  return new Set(
+    missing.flatMap(({ doc, content }) => (content === null ? [doc.id] : [])),
+  );
+}
+
 /**
  * Makes documents searchable again whose text is missing in the search store:
  * its file was damaged, or their text could not be saved there. Only those
@@ -246,7 +289,7 @@ export async function restoreMissingText(
   namespace: string,
 ): Promise<void> {
   const { vectorDb, embeddingProvider } = deps;
-  if (!vectorDb?.documentIds || !embeddingProvider) return;
+  if (!vectorDb?.documentPieces || !embeddingProvider) return;
   const vectorNamespace = knowledgeVectorNamespace(projectSlug, namespace);
   const documentRoot = {
     storageDir: deps.resolveStorageDir(projectSlug, namespace),
@@ -254,19 +297,11 @@ export async function restoreMissingText(
     projectSlug,
     namespace,
   };
-  const missing = await readKnowledgeDocuments(
-    documentRoot,
-    async (transaction) => {
-      const here = new Set(await vectorDb.documentIds!(vectorNamespace));
-      return transaction
-        .metadata()
-        .filter(({ id, chunkCount }) => chunkCount > 0 && !here.has(id))
-        .map((doc) => ({
-          doc,
-          content: transaction.readDocument(doc.path || doc.filename),
-        }));
-    },
+  // Under the lock, so that nothing is saved there meanwhile.
+  await readKnowledgeDocuments(documentRoot, () =>
+    vectorDb.recover?.(vectorNamespace),
   );
+  const missing = await documentsMissingText(vectorDb, documentRoot);
   for (const { doc, content } of missing) {
     if (content === null) continue;
     const { body } = parseKnowledgeFrontmatter(content);

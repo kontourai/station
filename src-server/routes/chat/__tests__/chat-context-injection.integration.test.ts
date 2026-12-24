@@ -491,6 +491,9 @@ async function realKnowledge(earlier?: string) {
       id: 'proj-1-id',
       slug: 'proj-1',
       name: 'Harbor',
+      knowledgeNamespaces: [
+        { id: 'notes', label: 'Notes', behavior: 'rag', writeFiles: false },
+      ],
       createdAt: '2026-12-24T10:00:00.000Z',
       updatedAt: '2026-12-24T10:00:00.000Z',
     });
@@ -621,6 +624,47 @@ describe('a source, from its import to its removal', () => {
     expect(turn.input).toContain(WORD);
     expect(turn.sources).toEqual(['lighthouse.md']);
     expect(readdirSync(dirname(file))).toEqual(['vectors.json']);
+  });
+
+  test('a document kept nowhere else says that its text is lost, until it is added again', async () => {
+    const f = await realKnowledge();
+    const note = (filename: string, content: string) =>
+      f.call('/ns/notes/upload', 'POST', { filename, content });
+    await note('lighthouse.md', `The lighthouse: ${WORD}.`);
+    await note('ferry.md', 'The ferry leaves at noon.');
+    const folder = join(f.home, 'vectordb', 'project-proj-1:notes');
+    const file = join(folder, 'vectors.json');
+    writeFileSync(file, readFileSync(file, 'utf8').slice(0, -20));
+
+    const next = await realKnowledge(f.home);
+    const lost = async () =>
+      (
+        (await next.call('/ns/notes', 'GET')) as {
+          id: string;
+          filename: string;
+          textLost?: true;
+        }[]
+      ).filter(({ textLost }) => textLost);
+    const [ferry, ...others] = await lost();
+    expect(ferry?.filename).toBe('ferry.md');
+    expect(others).toEqual([]);
+    // What came before the cut is found again, by itself.
+    expect((await next.ask('Where is the lighthouse?')).sources).toEqual([
+      'lighthouse.md',
+    ]);
+    expect(readdirSync(folder).sort()).toEqual([
+      'vectors.json',
+      'vectors.json.damaged',
+    ]);
+
+    await next.call(`/ns/notes/${ferry!.id}`, 'DELETE');
+    await next.call('/ns/notes/upload', 'POST', {
+      filename: 'ferry.md',
+      content: 'The ferry leaves at noon.',
+    });
+    expect(await lost()).toEqual([]);
+    expect(await next.search('ferry')).toContain('noon');
+    expect(readdirSync(folder)).toEqual(['vectors.json']);
   });
 
   test('a cut-off file nobody needs any more goes', async () => {

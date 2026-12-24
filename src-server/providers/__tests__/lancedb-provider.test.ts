@@ -1,4 +1,4 @@
-import { readdirSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
@@ -12,20 +12,36 @@ const text = (docId: string) => ({
   metadata: { docId },
 });
 
-test('a damaged file is set aside until every document is here again', async () => {
+const pieces = (...ids: string[]) => new Map(ids.map((id) => [id, 1]));
+
+test('a file that was cut off keeps what is whole, and its copy until nothing is missing', async () => {
   const dataDir = makeTempDir('station-vectors-');
   const provider = new LanceDBProvider({ dataDir });
   await provider.createNamespace('ns');
-  const files = () => readdirSync(join(dataDir, 'ns')).sort();
-  writeFileSync(join(dataDir, 'ns', 'vectors.json'), '[{"id":"ferry:0","te');
-  expect(await provider.documentIds('ns')).toEqual([]);
-  expect(files()).toEqual(['vectors.json.damaged']);
-  await provider.addDocuments('ns', [text('ferry')]);
-  // The other one was kept nowhere else.
-  await provider.keepOnly('ns', ['ferry', 'printer']);
-  expect(files()).toEqual(['vectors.json', 'vectors.json.damaged']);
-  await provider.keepOnly('ns', ['ferry']);
-  expect(files()).toEqual(['vectors.json']);
+  const ferry = { ...text('ferry'), text: 'says "},{\\"id\\":" itself' };
+  await provider.addDocuments('ns', [ferry, text('printer'), text('pier')]);
+  const folder = join(dataDir, 'ns');
+  const file = join(folder, 'vectors.json');
+  writeFileSync(file, readFileSync(file, 'utf8').slice(0, -20));
+  // Reading changes nothing.
+  expect([...(await provider.documentPieces('ns')).keys()]).toEqual([
+    'ferry',
+    'printer',
+  ]);
+  expect(readdirSync(folder)).toEqual(['vectors.json']);
+
+  await provider.recover('ns');
+  expect(
+    (await provider.search('ns', [1, 0], 5)).map(({ text }) => text),
+  ).toEqual([ferry.text, 'about printer']);
+  await provider.keepOnly('ns', pieces('ferry', 'printer', 'pier'));
+  expect(readdirSync(folder).sort()).toEqual([
+    'vectors.json',
+    'vectors.json.damaged',
+  ]);
+  await provider.addDocuments('ns', [text('pier')]);
+  await provider.keepOnly('ns', pieces('ferry', 'printer', 'pier'));
+  expect(readdirSync(folder)).toEqual(['vectors.json']);
 });
 
 test('keeps only the text of the documents that still exist', async () => {
@@ -34,7 +50,7 @@ test('keeps only the text of the documents that still exist', async () => {
   });
   await provider.createNamespace('ns');
   await provider.addDocuments('ns', [text('ferry'), text('printer')]);
-  await provider.keepOnly('ns', ['printer']);
+  await provider.keepOnly('ns', pieces('printer'));
   expect(
     (await provider.search('ns', [1, 0], 5)).map(({ text }) => text),
   ).toEqual(['about printer']);

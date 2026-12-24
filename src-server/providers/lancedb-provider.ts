@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -37,6 +38,36 @@ function loadDocs(dataDir: string, namespace: string): VectorDocument[] {
   const file = vectorsFile(dataDir, namespace);
   if (!existsSync(file)) return [];
   return JSON.parse(readFileSync(file, 'utf-8')) as VectorDocument[];
+}
+
+/**
+ * As `loadDocs`. Of a file that was cut off, everything before the cut: a
+ * quotation mark inside a text is escaped, so this start of an entry is one.
+ */
+function wholeDocs(dataDir: string, namespace: string): VectorDocument[] {
+  try {
+    return loadDocs(dataDir, namespace);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    const raw = readFileSync(vectorsFile(dataDir, namespace), 'utf-8');
+    const end = raw.lastIndexOf('},{"id":');
+    if (end < 0) return [];
+    try {
+      return JSON.parse(`${raw.slice(0, end + 1)}]`) as VectorDocument[];
+    } catch {
+      // Damaged in the middle as well.
+      return [];
+    }
+  }
+}
+
+function piecesByDocument(docs: VectorDocument[]): Map<string, number> {
+  const pieces = new Map<string, number>();
+  for (const { metadata } of docs) {
+    const id = String(metadata.docId);
+    pieces.set(id, (pieces.get(id) ?? 0) + 1);
+  }
+  return pieces;
 }
 
 function saveDocs(
@@ -110,25 +141,31 @@ export class LanceDBProvider implements IVectorDbProvider {
     );
   }
 
-  async documentIds(namespace: string): Promise<string[]> {
+  async documentPieces(namespace: string): Promise<Map<string, number>> {
+    return piecesByDocument(wholeDocs(this.dataDir, namespace));
+  }
+
+  async recover(namespace: string): Promise<void> {
     try {
-      const docs = loadDocs(this.dataDir, namespace);
-      return [...new Set(docs.map((d) => String(d.metadata.docId)))];
+      loadDocs(this.dataDir, namespace);
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
+      const whole = wholeDocs(this.dataDir, namespace);
       const file = vectorsFile(this.dataDir, namespace);
-      renameSync(file, `${file}.damaged`);
-      return [];
+      copyFileSync(file, `${file}.damaged`);
+      saveDocs(this.dataDir, namespace, whole);
     }
   }
 
-  async keepOnly(namespace: string, docIds: readonly string[]): Promise<void> {
+  async keepOnly(
+    namespace: string,
+    documents: ReadonlyMap<string, number>,
+  ): Promise<void> {
     const docs = loadDocs(this.dataDir, namespace);
-    const kept = docs.filter((d) => docIds.includes(String(d.metadata.docId)));
+    const kept = docs.filter((d) => documents.has(String(d.metadata.docId)));
     if (kept.length < docs.length) saveDocs(this.dataDir, namespace, kept);
-    // It may be the only copy of a document, until all of them are here again.
-    const here = new Set(kept.map((d) => d.metadata.docId));
-    if (docIds.every((id) => here.has(id)))
+    const here = piecesByDocument(kept);
+    if ([...documents].every(([id, count]) => (here.get(id) ?? 0) >= count))
       rmSync(`${vectorsFile(this.dataDir, namespace)}.damaged`, {
         force: true,
       });
