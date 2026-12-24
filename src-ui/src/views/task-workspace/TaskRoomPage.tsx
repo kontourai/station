@@ -61,7 +61,7 @@ import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
 
 /**
- * Lies at the end of its row, so showing it moves nothing. The presence notice
+ * Hangs below the controls, so showing it moves nothing. The presence notice
  * hangs over the same place and has a next step, so it goes first.
  */
 function TaskStreamStatus({ taskId }: { taskId: string }) {

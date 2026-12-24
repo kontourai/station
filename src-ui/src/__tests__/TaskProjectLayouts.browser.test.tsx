@@ -206,10 +206,9 @@ async function expectAppLink(page: Page, name: string) {
   expect(style.slice(0, 2)).toEqual(style.slice(2));
 }
 
-test('the worktree branch fits in both the Task header and Board card at phone and desktop widths', async () => {
+test('the worktree branch fits in the Board card at phone and desktop widths', async () => {
   const { browser, page, errors } = await taskLayoutPage();
   try {
-    const header = page.locator('.task-room-attention');
     const lane = page.getByRole('region', { name: 'In review', exact: true });
     await lane.getByText(branch, { exact: true }).waitFor();
     const out = process.env.STATION_TASK_HEADER_SCREENSHOTS;
@@ -245,7 +244,7 @@ test('the worktree branch fits in both the Task header and Board card at phone a
           await captureSettledScreenshot(page, `${out}/${width}-${theme}.png`);
         }
       }
-      for (const [name, surface] of Object.entries({ header, lane })) {
+      for (const [name, surface] of Object.entries({ lane })) {
         const label = surface.getByText(branch, { exact: true });
         const row = await surface.boundingBox();
         if (!row) throw new Error(`Missing ${name} at ${width}px`);
@@ -297,14 +296,14 @@ test('on a phone the status and actions meet the touch floor and the selected la
     expect(shareBox?.y).toBe(statusBox?.y);
     expect(actionsBox?.y).toBe(statusBox?.y);
     expect(actionsBox?.width).toBeGreaterThanOrEqual(44);
-    const headerPr = page
-      .locator('.task-room-attention')
+    const pullRequest = page
+      .getByRole('region', { name: 'In review', exact: true })
       .getByRole('button', { name: 'PR #12 · Ready to merge' });
-    const headerPrBox = await headerPr.boundingBox();
-    expect(headerPrBox?.height).toBeGreaterThanOrEqual(44);
-    expect(headerPrBox?.width).toBeGreaterThanOrEqual(44);
+    const pullRequestBox = await pullRequest.boundingBox();
+    expect(pullRequestBox?.height).toBeGreaterThanOrEqual(44);
+    expect(pullRequestBox?.width).toBeGreaterThanOrEqual(44);
     expect(
-      await headerPr.evaluate(
+      await pullRequest.evaluate(
         (button) => getComputedStyle(button).borderTopWidth,
       ),
     ).toBe('0px');
@@ -380,7 +379,7 @@ test('a refused presence sits below the Task controls without moving them', asyn
       const boxes = () =>
         Promise.all(controls.map((control) => control.boundingBox()));
       const below = () =>
-        page.locator('.task-room-attention').first().boundingBox();
+        page.locator('.task-room-header-notices ~ *').first().boundingBox();
       const before = await boxes();
       const belowBefore = await below();
       await page.evaluate(
@@ -417,26 +416,25 @@ test('a refused presence sits below the Task controls without moving them', asyn
       expect(await boxes()).toEqual(before);
 
       // Live updates fall behind, then are current again.
-      const rail = page.locator('.task-room-attention ~ *').first();
-      const railBefore = await rail.boundingBox();
       await page.evaluate(
         "window.stream('', 'caught-up', 1); window.stream('', 'interrupted', 2); window.stream('', 'receiving', 3)",
       );
       const behind = page.locator('.task-room-stream-notice [data-tone]');
       await behind.getByText('Catching up…').waitFor();
-      expect(await below(), `${width}px: its row stays put`).toEqual(
+      expect(await below(), `${width}px: the page stays put`).toEqual(
         belowBefore,
       );
-      expect(await rail.boundingBox()).toEqual(railBefore);
+      expect(await boxes()).toEqual(before);
       const box = (await behind.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
-      // One line high at the end of its row, however many lines the row has.
+      // One line high, below every control, and a press goes through it.
       expect(box.height, `${width}px: one line`).toBeLessThan(40);
-      expect(box.y).toBeGreaterThanOrEqual(belowBefore!.y);
-      expect(box.y + box.height).toBeLessThanOrEqual(
-        belowBefore!.y + belowBefore!.height,
-      );
+      for (const control of before)
+        expect(box.y).toBeGreaterThan(control!.y + control!.height - 1);
+      expect(
+        await behind.evaluate((node) => getComputedStyle(node).pointerEvents),
+      ).toBe('none');
       const shots = process.env.TASK_NOTICE_SHOTS;
       if (shots)
         await captureSettledScreenshot(page, `${shots}/${width}-behind.png`);

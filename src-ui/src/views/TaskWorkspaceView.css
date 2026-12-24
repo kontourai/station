@@ -2188,6 +2188,17 @@
   white-space: nowrap;
 }
 
+/* Small, below the controls' end. It has no action, so presses go through. */
+.task-room-header-controls > .task-room-stream-notice {
+  --attached-notice-line: 0px;
+  inset-inline: auto 0;
+}
+.task-room-header-controls
+  > .task-room-stream-notice
+  > .attached-notice__strip {
+  pointer-events: none;
+}
+
 .task-room-header-notices {
   padding-inline: var(--k-space-3);
 }
