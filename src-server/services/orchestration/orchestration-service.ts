@@ -4686,6 +4686,7 @@ export class OrchestrationService {
           this.options.eventStore?.listSessionProjectionEvents(threadId) ?? []
         ).map((stored) => stored.payload),
       sessionAdapterFor: (threadId) => this.sessionAdapters.get(threadId),
+      requestedStops: this.options.eventStore,
       publishEvent: (event) => {
         this.projectAndPublishEvent(event);
       },
@@ -4877,6 +4878,14 @@ export class OrchestrationService {
         this.sessionAttachmentSettled = true;
         this.sessionAttachmentSettledSignal.settle();
         receiptBus.publish({ kind: 'session.attachment.settled' });
+        try {
+          // First: nothing below may go on with a turn somebody stopped.
+          this.cooperativeStop.settleStopsFromBefore();
+        } catch (error) {
+          this.options.logger.warn('Stops from before the start are unread', {
+            error: errorMessage(error),
+          });
+        }
         try {
           this.recoveryCoordinator?.reconcile();
         } catch (error) {
@@ -5876,6 +5885,15 @@ export class OrchestrationService {
           ),
         ])
       : [];
+    const openStops = this.cooperativeStop.settleOpenStops();
+    const openStopResults = openStops
+      ? await Promise.allSettled([
+          this.adapterRetirement.runCleanupWithinDeadline(
+            async () => void (await openStops),
+            'Open stops at shutdown',
+          ),
+        ])
+      : [];
     // Preserve only resumable idle room Sessions, under their lifecycle lock.
     // An unavailable binding is a parking failure; all other teardown still runs.
     const roomParkingResults = await Promise.allSettled(
@@ -5945,6 +5963,7 @@ export class OrchestrationService {
     const failures = [
       ...(await retirementResults),
       ...cascadeResults,
+      ...openStopResults,
       ...roomParkingResults,
       ...recoveryResults,
       ...cleanupResults,

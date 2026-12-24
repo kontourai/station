@@ -818,6 +818,23 @@ export class InterruptedTurnRecovery {
           }
           continue;
         }
+        // A stop from before this start was settled first (`settleStopsFromBefore`),
+        // after these records were read. Somebody ended that turn: no banner,
+        // and nothing goes on with it.
+        if (
+          ownEnding === 'ended' &&
+          eventStore.latestEventByMethod(
+            record.threadId,
+            'session.stop-settled',
+          )?.turnId === ownTurnId
+        ) {
+          eventStore.resolveInterruptedTurnBoundary({
+            boundaryId: record.boundaryId,
+            ownerId: record.ownerId,
+            state: boundaryState,
+          });
+          continue;
+        }
         if (
           ownEnding === undefined &&
           ownTurnId &&

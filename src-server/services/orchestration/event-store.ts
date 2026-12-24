@@ -383,6 +383,7 @@ import {
   readConversationStartSeedCarrier,
 } from './conversation-start-context.js';
 import { derivedConversationTitle } from './conversation-title.js';
+import type { RequestedStop } from './cooperative-stop.js';
 import {
   type CoordinatorStore,
   createSqliteCoordinatorStore,
@@ -16439,6 +16440,37 @@ export class EventStore extends SessionListingReader {
     );
   }
 
+  /** A Stop that was pressed and whose turn has yet to end. */
+  recordRequestedStop(stop: RequestedStop): void {
+    this.db
+      .prepare(
+        'INSERT OR IGNORE INTO orchestration_requested_stops VALUES (?, ?, ?)',
+      )
+      .run(stop.threadId, stop.turnId, stop.byPerson ? 1 : 0);
+  }
+
+  forgetRequestedStop(threadId: string, turnId: string): void {
+    this.db
+      .prepare(
+        'DELETE FROM orchestration_requested_stops WHERE thread_id = ? AND turn_id = ?',
+      )
+      .run(threadId, turnId);
+  }
+
+  listRequestedStops(): RequestedStop[] {
+    return (
+      this.db
+        .prepare(
+          'SELECT thread_id, turn_id, by_person FROM orchestration_requested_stops',
+        )
+        .all() as { thread_id: string; turn_id: string; by_person: number }[]
+    ).map((row) => ({
+      threadId: row.thread_id,
+      turnId: row.turn_id,
+      byPerson: row.by_person === 1,
+    }));
+  }
+
   ownedStopTargets(parentId: string) {
     return this.readOwnershipSnapshot(() =>
       ownedDescendantsBottomUp(this.db, parentId).filter(
@@ -18418,6 +18450,11 @@ export class EventStore extends SessionListingReader {
       this.db
         .prepare(
           'DELETE FROM orchestration_cancellation_fences WHERE thread_id = ?',
+        )
+        .run(threadId);
+      this.db
+        .prepare(
+          'DELETE FROM orchestration_requested_stops WHERE thread_id = ?',
         )
         .run(threadId);
       // A deleted conversation is no one's coordinator any more.

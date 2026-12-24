@@ -206,6 +206,8 @@ owed.
   `list_delegated_tasks`, `delegate_task`, `get_task`, `get_task_events`,
   `continue_task`, and `interrupt_task` for resumable work through either a
   Station Agent or external engine, on this Station or a supported saved environment
+  (`interrupt_task` also stops a worker that waits for an approval or an answer;
+  its request is then cancelled)
 - `respond_to_task_request` for an open approval or permission request from a
   delegated worker
 - `coordinator_picture_read` and `coordinator_picture_update` for the bound

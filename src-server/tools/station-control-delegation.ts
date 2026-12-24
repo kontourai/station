@@ -4215,6 +4215,18 @@ async function loadDelegatedTask(
 }
 
 /** Whether this Conversation can accept a follow-up without competing work. */
+/**
+ * Whether Stop has something to stop. An agent that waits for an approval or
+ * an answer is still in its turn, and may hold the Project's folder: Stop
+ * settles its request as cancelled and ends the turn.
+ */
+function taskCanBeStopped(status: DelegatedTaskSnapshot['status']): boolean {
+  return (
+    status === 'stalled' ||
+    (isSessionLifecycleState(status) && !isSessionLifecycleStateAtRest(status))
+  );
+}
+
 function conversationCanAcceptFollowUp(
   status: DelegatedTaskSnapshot['status'],
 ): boolean {
@@ -4391,8 +4403,7 @@ export function snapshotFor(options: {
           },
         }
       : {}),
-    canInterrupt:
-      status === 'queued' || status === 'running' || status === 'stalled',
+    canInterrupt: taskCanBeStopped(status),
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
@@ -5038,8 +5049,7 @@ async function verifyDelegatedTaskListItem(options: {
           },
         }
       : {}),
-    canInterrupt:
-      status === 'queued' || status === 'running' || status === 'stalled',
+    canInterrupt: taskCanBeStopped(status),
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
@@ -5294,8 +5304,7 @@ export async function observeDelegatedTaskEvents(
     events,
     nextCursor: taskEventCursor(rawNextSequence),
     hasMore: page.hasMore,
-    canInterrupt:
-      status === 'queued' || status === 'running' || status === 'stalled',
+    canInterrupt: taskCanBeStopped(status),
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
