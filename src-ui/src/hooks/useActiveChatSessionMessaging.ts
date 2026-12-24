@@ -110,6 +110,23 @@ import type { ACPConnectionInfo } from './useACPConnections';
 import { buildOutgoingUserMessage } from './useActiveChatSessions.helpers';
 import { useStreamingMessage } from './useStreamingMessage';
 
+/** See `takenText` on a send. */
+export interface TakenComposerText {
+  left(): void;
+  giveBack(): void;
+  /**
+   * Sends it again after a refusal gave it back: only this text leaves the box,
+   * and the saved draft keeps it until something else holds it. `undefined`
+   * when it went back to the box with an earlier refused message meanwhile.
+   */
+  resend<T>(
+    send: (composer: {
+      onDurable: () => void;
+      takenText: TakenComposerText;
+    }) => Promise<T>,
+  ): Promise<T | undefined>;
+}
+
 interface SendTransaction {
   submittedDraft: string;
   // archive#1311 merge: these hold the client's own `ChatUIState.messages`
@@ -138,6 +155,8 @@ interface SendTransaction {
    * from the composer, so a rejection gives nothing back to it.
    */
   composed?: true;
+  /** The box is not this message's any more: a refusal gives the text back. */
+  takenText?: TakenComposerText;
 }
 
 type UserCancelableAbortController = AbortController & {
@@ -153,10 +172,14 @@ function prepareSendTransaction(options: {
   /** The send's idempotency key: the bubble's identity too. */
   clientTurnId: string;
   composed?: boolean;
+  takenText?: TakenComposerText;
 }): SendTransaction {
   const originalMessages = options.state?.messages ?? [];
   const attachmentStages = options.state?.attachmentStages;
-  const composed = options.composed ? ({ composed: true } as const) : {};
+  const composed = {
+    ...(options.composed ? ({ composed: true } as const) : {}),
+    ...(options.takenText ? { takenText: options.takenText } : {}),
+  };
   // A resend of the same key (a replay of a kept row, a Retry) is the same
   // message: it keeps its one bubble instead of gaining a second.
   if (
@@ -220,7 +243,9 @@ function rejectedSendRollback(
   if (transaction.composed)
     return rollbackMessages ? { messages: rollbackMessages } : {};
   return {
-    ...(latestState?.input === '' ? { input: transaction.submittedDraft } : {}),
+    ...(latestState?.input === '' && !transaction.takenText
+      ? { input: transaction.submittedDraft }
+      : {}),
     ...((latestState?.attachments?.length ?? 0) === 0 &&
     transaction.attachments?.length
       ? { attachments: transaction.attachments }
@@ -464,6 +489,13 @@ export function useSendMessage(
          * visual skill, a replay, or storage unavailable).
          */
         onDurable?: () => void;
+        /**
+         * The composer's text was taken out of the box when the person pressed
+         * Enter (`takeText`): the box holds what they typed since, which this
+         * send never clears. `left` once the chat shows the message instead;
+         * `giveBack` where a refusal would return the text to the box.
+         */
+        takenText?: TakenComposerText;
         /** Retire recovery actions whose originating submission was superseded. */
         claimRetry?: () => boolean;
         /** Start again: continue the chat past an engine start that is held. */
@@ -499,6 +531,26 @@ export function useSendMessage(
       const releaseRestoredDraft = () => {
         if (chatDraftsStore.get(sessionId).trim() === content.trim())
           chatDraftsStore.clear(sessionId);
+      };
+      /**
+       * A resend from this message's refusal. Text the composer took goes
+       * through it again, so only that leaves the box it went back to.
+       */
+      const resendRefused = <T>(
+        send: (composer: {
+          onDurable: () => void;
+          takenText?: TakenComposerText;
+        }) => Promise<T>,
+      ): Promise<T | undefined> => {
+        if (options?.takenText) return options.takenText.resend(send);
+        // The draft the rollback restored is this message: sending it empties
+        // the composer as a send would.
+        if (
+          !preserveComposer &&
+          activeChatsStore.getSnapshot()[sessionId]?.input === content
+        )
+          updateChatState(sessionId, { input: '' });
+        return send({ onDurable: releaseRestoredDraft });
       };
       const updateChat = (key: string, updates: Partial<ChatUIState>) => {
         if (!queueBusyFollowUp || key !== sessionId) {
@@ -861,7 +913,8 @@ export function useSendMessage(
           'mcpPromptOrigin' in result
         ) {
           if (steerOpenTurn) {
-            updateChat(sessionId, { input: submittedDraft });
+            if (!options?.takenText)
+              updateChat(sessionId, { input: submittedDraft });
             addEphemeralMessage(sessionId, {
               role: 'system',
               endsWhen: 'turn-idle',
@@ -989,7 +1042,8 @@ export function useSendMessage(
             liveSteer = undefined;
             throw new Error('Station authority changed.');
           }
-          if (
+          if (options?.takenText) options.takenText.left();
+          else if (
             activeChatsStore.getSnapshot()[sessionId]?.input === submittedDraft
           )
             clearInput(sessionId);
@@ -1033,7 +1087,8 @@ export function useSendMessage(
                   ? 'The conversation changed before Station could accept the steer. Try again.'
                   : 'This steer conflicted with an earlier message. Review the conversation.';
               await liveSteer.refused();
-              if (
+              if (options?.takenText) options.takenText.giveBack();
+              else if (
                 (activeChatsStore.getSnapshot()[sessionId]?.input ?? '') === ''
               )
                 updateChat(sessionId, { input: submittedDraft });
@@ -1163,6 +1218,7 @@ export function useSendMessage(
         attachments,
         clientTurnId: resolvedTurnId,
         composed: leaveComposer,
+        takenText: options?.takenText,
       });
       // The conversation this send names; the delivery lookup asks by it.
       // A replay sends (and is looked up) under the conversation its row
@@ -1207,7 +1263,20 @@ export function useSendMessage(
       // reached nothing, whatever it was.
       let requestMade = false;
 
-      if (!leaveComposer) clearInput(sessionId);
+      // What was typed, or added as a file, since Enter is the next message's.
+      const sentIds = new Set(attachments?.map(({ id }) => id));
+      const filesLeft = options?.takenText
+        ? {
+            attachments: currentState?.attachments?.filter(
+              ({ id }) => !sentIds.has(id),
+            ),
+            attachmentStages: currentState?.attachmentStages?.filter(
+              ({ clientAttachmentId }) => !sentIds.has(clientAttachmentId),
+            ),
+          }
+        : { attachments: [], attachmentStages: [] };
+      if (options?.takenText) options.takenText.left();
+      else if (!leaveComposer) clearInput(sessionId);
       // The person sent again: a notice about what they did last (command
       // output, a refused attempt, a confirmation) has been read and acted on.
       // An outbox replay is not their send and leaves those notices alone.
@@ -1226,7 +1295,7 @@ export function useSendMessage(
         // The window a Stop has to be held through, named (
         // review): from here until this dispatch's own `turn.started`.
         pendingClientTurnId: resolvedTurnId,
-        ...(leaveComposer ? {} : { attachments: [], attachmentStages: [] }),
+        ...(leaveComposer ? {} : filesLeft),
         // A new attempt for this key: a lookup answer about an earlier one
         // (a `received` whose refusal was lost in transit, before the
         // lookup-driven resend) describes nothing in flight now.
@@ -1334,8 +1403,11 @@ export function useSendMessage(
               // sending it again: the text goes back to the composer, never
               // lost, and a new send of it is a new message.
               const latest = activeChatsStore.getSnapshot()[sessionId];
-              const restored = (latest?.input ?? '') === '';
-              if (restored) updateChat(sessionId, { input: submittedDraft });
+              const restored =
+                !!options?.takenText || (latest?.input ?? '') === '';
+              if (options?.takenText) options.takenText.giveBack();
+              else if (restored)
+                updateChat(sessionId, { input: submittedDraft });
               addEphemeralMessage(
                 sessionId,
                 discardedMessageNotice(
@@ -1893,6 +1965,7 @@ export function useSendMessage(
           }
         }
         if (sourceStart) {
+          options?.takenText?.giveBack();
           const latest = activeChatsStore.getSnapshot()[sessionId];
           const rollback = rejectedSendRollback(transaction, latest);
           updateChat(sessionId, {
@@ -1927,6 +2000,7 @@ export function useSendMessage(
         // on is an explicit send at the mode the chat already has.
         if (isFullAccessRefusal(error) && !options?.dispatch) {
           if (stationAnswered(error)) options?.onStationRefusal?.(error);
+          options?.takenText?.giveBack();
           const refusedState = activeChatsStore.getSnapshot()[sessionId];
           const rollback = rejectedSendRollback(transaction, refusedState);
           updateChat(sessionId, {
@@ -1949,7 +2023,7 @@ export function useSendMessage(
             content: FULL_ACCESS_REFUSAL_SUMMARY,
             fullAccessRefusal: {
               ...fullAccessRefusalNotice(error, 'message-not-sent'),
-              draftRestored: 'input' in rollback,
+              draftRestored: !!options?.takenText || 'input' in rollback,
             },
             // Offered only when the chat's own mode is not full access, so
             // the resend cannot carry what was just refused.
@@ -1965,10 +2039,6 @@ export function useSendMessage(
                     handler: () => {
                       if (options?.claimRetry && !options.claimRetry()) return;
                       const now = activeChatsStore.getSnapshot()[sessionId];
-                      // The draft the rollback restored is this message:
-                      // sending it empties the composer as a send would.
-                      if (!preserveComposer && now?.input === content)
-                        updateChat(sessionId, { input: '' });
                       if (
                         rollback.attachments &&
                         now?.attachments === rollback.attachments
@@ -1979,25 +2049,27 @@ export function useSendMessage(
                         });
                       return observeSendAdmission(
                         (onAdmission) =>
-                          sendMessage(
-                            sessionId,
-                            agentSlug,
-                            now?.conversationId ?? conversationId,
-                            content,
-                            attachments,
-                            ambientContext,
-                            resolvedTurnId,
-                            {
-                              connection,
-                              queueOnBusy: options?.queueOnBusy,
-                              onAdmission,
-                              claimRetry: options?.claimRetry,
-                              onDurable: releaseRestoredDraft,
-                              skipPersonalApprovalDefault: true,
-                              ...(preserveComposer
-                                ? { preserveComposer: true }
-                                : {}),
-                            },
+                          resendRefused((composer) =>
+                            sendMessage(
+                              sessionId,
+                              agentSlug,
+                              now?.conversationId ?? conversationId,
+                              content,
+                              attachments,
+                              ambientContext,
+                              resolvedTurnId,
+                              {
+                                connection,
+                                queueOnBusy: options?.queueOnBusy,
+                                onAdmission,
+                                claimRetry: options?.claimRetry,
+                                ...composer,
+                                skipPersonalApprovalDefault: true,
+                                ...(preserveComposer
+                                  ? { preserveComposer: true }
+                                  : {}),
+                              },
+                            ),
                           ),
                         options?.onAdmission,
                       );
@@ -2143,13 +2215,17 @@ export function useSendMessage(
               // threw away. A discarded text still goes back to the user.
               const latest = activeChatsStore.getSnapshot()[sessionId];
               const restored =
-                retiredAs === 'discarded' && (latest?.input ?? '') === '';
+                retiredAs === 'discarded' &&
+                (!!options?.takenText || (latest?.input ?? '') === '');
+              if (restored) options?.takenText?.giveBack();
               updateChat(sessionId, {
                 status: 'idle',
                 abortController: undefined,
                 pendingClientTurnId: undefined,
                 sendAwaitingTurnStart: undefined,
-                ...(restored ? { input: submittedDraft } : {}),
+                ...(restored && !options?.takenText
+                  ? { input: submittedDraft }
+                  : {}),
                 // Not sent from here: the bubble this call added goes.
                 ...(transaction.optimisticMessages !==
                 transaction.originalMessages
@@ -2277,6 +2353,7 @@ export function useSendMessage(
           );
         }
         const observedSessionId = foreground?.sessionId;
+        if (!foregroundIndeterminate) options?.takenText?.giveBack();
         const rollbackComposer = foregroundIndeterminate
           ? {}
           : {
@@ -2415,13 +2492,13 @@ export function useSendMessage(
           ),
         );
         if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
-        // Said only when the rollback put the draft back: a user who typed
-        // during the send keeps what they typed instead.
+        // Said only when this refusal put the text back in the box.
         const textIsInBox =
           (err.code === SESSION_START_INDETERMINATE_CODE ||
             err.code === PROVIDER_SESSION_START_FAILED_CODE ||
             turnStartBlocked) &&
-          'input' in rollbackComposer;
+          !foregroundIndeterminate &&
+          (!!options?.takenText || 'input' in rollbackComposer);
         const failureMessage = {
           role: 'system' as const,
           // With the text back in the box the card holds nothing of its own,
@@ -2462,7 +2539,7 @@ export function useSendMessage(
             failureHint ? `\n\n${failureHint}` : ''
           }${
             textIsInBox
-              ? ' It’s still in the box below.'
+              ? ' Your message is back in the box below.'
               : // An outbox send: its row was kept above (`indeterminate`)
                 // and the composer was not touched, so the message waits in
                 // the pending list.
@@ -2494,37 +2571,35 @@ export function useSendMessage(
                     handler: () => {
                       if (options?.claimRetry && !options.claimRetry()) return;
                       const now = activeChatsStore.getSnapshot()[sessionId];
-                      // The draft the rollback restored is this message:
-                      // sending it empties the composer as a send would.
-                      if (!preserveComposer && now?.input === content)
-                        updateChat(sessionId, { input: '' });
                       return observeSendAdmission(
                         (onAdmission) =>
-                          // The same key: Station sends this message once,
-                          // however often this is pressed.
-                          sendMessage(
-                            sessionId,
-                            agentSlug,
-                            // A chat that never began has nothing on Station to
-                            // continue: its message begins another.
-                            now?.conversationId ??
-                              conversationId ??
-                              `${agentSlug}:${Date.now()}`,
-                            content,
-                            attachments,
-                            ambientContext,
-                            resolvedTurnId,
-                            {
-                              connection,
-                              queueOnBusy: options?.queueOnBusy,
-                              onAdmission,
-                              claimRetry: options?.claimRetry,
-                              onDurable: releaseRestoredDraft,
-                              startAgain: true,
-                              ...(preserveComposer
-                                ? { preserveComposer: true }
-                                : {}),
-                            },
+                          resendRefused((composer) =>
+                            // The same key: Station sends this message once,
+                            // however often this is pressed.
+                            sendMessage(
+                              sessionId,
+                              agentSlug,
+                              // A chat that never began has nothing on Station to
+                              // continue: its message begins another.
+                              now?.conversationId ??
+                                conversationId ??
+                                `${agentSlug}:${Date.now()}`,
+                              content,
+                              attachments,
+                              ambientContext,
+                              resolvedTurnId,
+                              {
+                                connection,
+                                queueOnBusy: options?.queueOnBusy,
+                                onAdmission,
+                                claimRetry: options?.claimRetry,
+                                ...composer,
+                                startAgain: true,
+                                ...(preserveComposer
+                                  ? { preserveComposer: true }
+                                  : {}),
+                              },
+                            ),
                           ),
                         options?.onAdmission,
                       );
@@ -2556,21 +2631,23 @@ export function useSendMessage(
                           return;
                         return observeSendAdmission(
                           (onAdmission) =>
-                            sendMessage(
-                              sessionId,
-                              agentSlug,
-                              latestState?.conversationId ?? conversationId,
-                              content,
-                              attachments,
-                              ambientContext,
-                              resolvedTurnId,
-                              {
-                                connection,
-                                queueOnBusy: options?.queueOnBusy,
-                                onAdmission,
-                                claimRetry: options?.claimRetry,
-                                onDurable: releaseRestoredDraft,
-                              },
+                            resendRefused((composer) =>
+                              sendMessage(
+                                sessionId,
+                                agentSlug,
+                                latestState?.conversationId ?? conversationId,
+                                content,
+                                attachments,
+                                ambientContext,
+                                resolvedTurnId,
+                                {
+                                  connection,
+                                  queueOnBusy: options?.queueOnBusy,
+                                  onAdmission,
+                                  claimRetry: options?.claimRetry,
+                                  ...composer,
+                                },
+                              ),
                             ),
                           options?.onAdmission,
                         );

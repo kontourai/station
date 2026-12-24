@@ -320,7 +320,9 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
         expect(posts).toEqual(['/api/orchestration/chat']);
         expect(chat?.input).toBe('held follow-up');
         expect(outbox).toEqual([]);
-        expect(notices()[0]).toContain('It’s still in the box below.');
+        expect(notices()[0]).toContain(
+          'Your message is back in the box below.',
+        );
         expect(notices()[0]).not.toContain('pending');
       } else {
         // The replay is the outbox's own request; it adds no second row and

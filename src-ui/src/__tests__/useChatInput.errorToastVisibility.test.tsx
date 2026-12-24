@@ -549,14 +549,17 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     activeChatsStore.updateChat(SESSION_ID, { input: 'durable now' });
     let draftWhileInFlight: string | undefined;
     sendMessageMock.mockImplementationOnce(async (...args: unknown[]) => {
-      const options = args[7] as { onDurable?: () => void };
-      // The send path's order: clear the composer, make the row durable,
-      // then the request.
-      activeChatsStore.updateChat(SESSION_ID, { input: '' });
+      const options = args[7] as {
+        onDurable?: () => void;
+        takenText?: { left(): void; giveBack(): void };
+      };
+      // The send path's order: the chat shows the message, its row is made
+      // durable, then the request.
+      options.takenText?.left();
       options.onDurable?.();
       draftWhileInFlight = chatDraftsStore.get(SESSION_ID);
-      // Station refuses; the send path restores the composer.
-      activeChatsStore.updateChat(SESSION_ID, { input: 'durable now' });
+      // Station refuses; the send path gives the text back.
+      options.takenText?.giveBack();
       return false;
     });
     const { result } = renderHook(
@@ -650,8 +653,16 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
       [attachment],
       undefined,
       undefined,
-      // The composer always offers the durable-handoff callback.
-      { onDurable: expect.any(Function) },
+      // The composer always offers the durable-handoff callback, and says the
+      // text is already out of the box.
+      {
+        onDurable: expect.any(Function),
+        takenText: {
+          left: expect.any(Function),
+          giveBack: expect.any(Function),
+          resend: expect.any(Function),
+        },
+      },
     );
     expect(chatDraftsStore.get(SESSION_ID)).toBe('same text');
     expect(activeChatsStore.getSnapshot()[SESSION_ID].input).toBe('same text');
@@ -681,6 +692,9 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     await act(() => result.current.handleSend());
 
     expect(chatDraftsStore.get(SESSION_ID)).toBe('failed outright');
+    expect(activeChatsStore.getSnapshot()[SESSION_ID].input).toBe(
+      'failed outright',
+    );
   });
 
   test('clearing the composer removes its sidebar-visible persisted draft', () => {

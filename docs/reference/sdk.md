@@ -4612,6 +4612,16 @@ Fetches provider override state for a plugin. Disabled when `pluginName` is unde
 ### `usePluginInstallMutation()`
 
 Installs a plugin from a source URL. Invalidates plugins, layouts, and agents caches on success.
+Installing, updating, removing, configuring and granting are the Station
+operator's; any other caller gets `403` with `plugin-operator-required`.
+
+### `useAskToAddPluginMutation()`
+
+"Ask to add" for a caller who is not the operator: files an install proposal
+(`POST /api/plugin-proposals` with `kind: 'install'`) from `{ source, rationale }`,
+where `source` is the app's Git URL. The operator sees it in Needs attention.
+A folder on the host is refused (`plugin-source-host-folder`). Invalidates the
+proposal and attention caches.
 
 Optional `agentEngines` names the engine connection each contributed Agent
 runs on (`null`: Station's own engine), for Agents whose preview component

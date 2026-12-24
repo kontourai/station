@@ -869,7 +869,7 @@ protocol.
 
 The browser hands eligible busy sends and IndexedDB replay to the server inbox
 with `whenBusy: 'queue'`; a definitive unqueued refusal of a composer send
-restores the draft. A replay neither clears nor restores the composer.
+puts the text back in front of what was typed since. A replay neither clears nor restores the composer.
 Legacy sessionStorage records lack a Station/authority identity and remain
 review-only, without automatic drain or reassignment to the current account.
 New hosts expose `steerHead` in the inbox snapshot. Pass it as the steer’s
@@ -2727,10 +2727,12 @@ the boot advertisement is separate from the capabilities section. A capable
 host acknowledges the stream request with the response header
 `X-Station-General-Stream: 1`. Without that acknowledgement, the browser uses
 the legacy `/events` connection as well; general events remain ephemeral and can
-be missed while either connection is reconnecting. When the connection that
-carries them re-opens after a failure, the UI invalidates the queries those
-events keep current (not its whole cache); missed toasts, navigation and
-plugin registry reloads are not replayed. These frames use `event: station:general` and contain a
+be missed while either connection is reconnecting. Whenever the connection
+that carries them opens again in the same document (after a failure, a restart
+after a long sleep or an authority change, or a stream built again), the UI
+invalidates the queries those events keep current (not its whole cache) and
+re-checks plugin admission; missed toasts, navigation and unconditional plugin
+registry reloads are not replayed. These frames use `event: station:general` and contain a
 JSON envelope with the original `event` and `data` strings. They have no SSE
 `id`, so they do not advance the orchestration replay cursor. General and
 orchestration events retain their respective request-authority checks. The bare

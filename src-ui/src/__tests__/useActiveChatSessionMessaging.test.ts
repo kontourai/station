@@ -323,6 +323,7 @@ import { activeChatsStore } from '../contexts/active-chats-store';
 import {
   describeStopTurnOutcome,
   type StopTurnOutcome,
+  type TakenComposerText,
   useCancelMessage,
   useSendMessage,
 } from '../hooks/useActiveChatSessionMessaging';
@@ -334,6 +335,7 @@ import {
   outboundDispatch,
   type QueuedOutboundTurn,
 } from '../lib/outboundQueue';
+import type { FileAttachment } from '../types';
 
 const sessionId = 'chat-session-1';
 
@@ -2658,7 +2660,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       const last = chat?.ephemeralMessages?.at(-1);
       expect(last?.content).toMatch(notice);
       expect(last?.content).toContain('Check it before sending again');
-      expect(last?.content).toContain('It’s still in the box below.');
+      expect(last?.content).toContain('Your message is back in the box below.');
       expect(last?.content).not.toContain('Retrying may help');
       expect(last?.content).not.toContain('Provider session creation');
       expect(last?.action).toBeUndefined();
@@ -2688,7 +2690,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(notice?.content).toContain('**Build helper couldn’t start**');
     expect(notice?.content).toContain('Kiro is not installed.');
     expect(notice?.content).toContain('Your message wasn’t sent.');
-    expect(notice?.content).toContain('It’s still in the box below.');
+    expect(notice?.content).toContain('Your message is back in the box below.');
     expect(notice?.action).toMatchObject({
       label: 'Start again',
       note: 'Continues from this chat’s history',
@@ -2717,6 +2719,53 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     ).toEqual([]);
   });
 
+  it.each([
+    ['Start again', 'session_start_held'],
+    ['Retry', 'provider_session_start_failed'],
+  ])(
+    '%s goes through the box’s own text and keeps a file added since',
+    async (label, code) => {
+      const takenText = {
+        left: vi.fn(),
+        giveBack: vi.fn(),
+        resend: vi.fn((send) => send({ onDurable: vi.fn(), takenText })),
+      } as unknown as TakenComposerText;
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new CodedOrchestrationError(409, 'The engine stopped.', code),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(
+          sessionId,
+          'codex',
+          undefined,
+          'continue',
+          undefined,
+          undefined,
+          undefined,
+          { takenText },
+        );
+      });
+      const file = { id: 'later', name: 'notes.md' } as FileAttachment;
+      activeChatsStore.updateChat(sessionId, {
+        input: 'and list what is open',
+        attachments: [file],
+      });
+      const { action } = activeChatsStore
+        .getSnapshot()
+        [sessionId]!.ephemeralMessages!.at(-1)!;
+      expect(action?.label).toBe(label);
+      await act(async () => {
+        await action!.handler();
+      });
+      expect(takenText.resend).toHaveBeenCalledTimes(1);
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+      const after = activeChatsStore.getSnapshot()[sessionId];
+      expect(after?.input).toBe('and list what is open');
+      expect(after?.attachments).toEqual([file]);
+    },
+  );
+
   it('a failed start’s card goes once the person sends again', async () => {
     sendExecutionMessageMock.mockRejectedValueOnce(
       new CodedOrchestrationError(
@@ -2732,7 +2781,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     const card = activeChatsStore
       .getSnapshot()
       [sessionId]?.ephemeralMessages?.at(-1);
-    expect(card?.content).toContain('It’s still in the box below.');
+    expect(card?.content).toContain('Your message is back in the box below.');
 
     await act(async () => {
       await result.current(sessionId, 'codex', undefined, 'continue');
@@ -3364,7 +3413,9 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       expect(notice?.content).toMatch(
         /Your earlier message may still be running|Another start is still in progress|The previous agent is still stopping/,
       );
-      expect(notice?.content).toContain('It’s still in the box below.');
+      expect(notice?.content).toContain(
+        'Your message is back in the box below.',
+      );
       expect(notice?.action).toBeUndefined();
     },
   );

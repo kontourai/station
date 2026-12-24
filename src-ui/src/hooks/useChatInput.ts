@@ -58,9 +58,17 @@ import {
   describeFailedAction,
   describeStationFailure,
 } from '../utils/stationFailure';
+import {
+  draftWithOutgoing,
+  hasOutgoingText,
+  takeText,
+} from './composer-outgoing';
 import { clearLastChosenModel } from './lastChosenModel';
 import { readPendingEngineStart } from './orchestration/engineStartWaits';
-import { describeStopTurnOutcome } from './useActiveChatSessionMessaging';
+import {
+  describeStopTurnOutcome,
+  type TakenComposerText,
+} from './useActiveChatSessionMessaging';
 import { useCancelMessage, useSendMessage } from './useActiveChatSessions';
 import { useAutocompleteState } from './useAutocompleteState';
 import { useComposerAttachments } from './useComposerAttachments';
@@ -271,7 +279,7 @@ export function useChatInput({
         if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
         draftTimerRef.current = null;
       }
-      setDraft(sid, '');
+      setDraft(sid, draftWithOutgoing(sid, ''));
     },
     [setDraft],
   );
@@ -522,12 +530,17 @@ export function useChatInput({
     draftTimerRef.current = null;
     const pending = pendingDraftRef.current;
     pendingDraftRef.current = null;
-    if (pending) setDraft(pending.sessionId, pending.text);
+    if (pending)
+      setDraft(
+        pending.sessionId,
+        draftWithOutgoing(pending.sessionId, pending.text),
+      );
   }, [setDraft]);
 
   useEffect(() => {
     if (!sessionId) return;
-    const restored = getDraft(sessionId);
+    // A text on its way is in the saved draft only in case Station closes now.
+    const restored = hasOutgoingText(sessionId) ? '' : getDraft(sessionId);
     // Only into an empty composer. What the composer already holds is the
     // newer text, and can be longer than its saved copy, which is capped.
     if (restored && !activeChatsStore.getSnapshot()[sessionId]?.input) {
@@ -717,27 +730,75 @@ export function useChatInput({
     ) => {
       if (!sessionId || !agentSlug) return;
       const submittedExperienceDraft = activeChatState?.skillExperienceDraft;
-      const prepared = await prepareOutgoingText(overrideText);
-      if (options?.startSignal?.aborted) return;
-      if (!prepared) return;
+      const chatNow = () => activeChatsStore.getSnapshot()[sessionId];
+      if (
+        chatNow()?.attachmentStages?.some((stage) => stage.state !== 'complete')
+      )
+        return;
+      // Enter takes the text and empties the box before anything is waited
+      // for, so what is typed next is a message of its own. A command keeps its
+      // line until it has run: one that cannot run is left to be corrected.
+      const typed = overrideText === undefined ? (chatNow()?.input ?? '') : '';
+      const taken =
+        typed.trim() && !typed.trimStart().startsWith('/')
+          ? takeText(sessionId, typed)
+          : undefined;
+      /** Saves what the box holds now, with any text still on its way. */
+      const saveBox = () => {
+        pendingDraftRef.current = null;
+        if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+        const kept = draftWithOutgoing(sessionId, chatNow()?.input ?? '');
+        if (kept || chatDraftsStore.getQuotes(sessionId).length)
+          setDraft(sessionId, kept);
+        else clearDraft(sessionId);
+      };
+      const giveBack = () => {
+        if (!taken) return;
+        updateChat(sessionId, {
+          input: taken.giveBack(chatNow()?.input ?? ''),
+        });
+        saveBox();
+      };
+      const filesAtEnter = chatNow()?.attachments ?? [];
+      if (taken) {
+        updateChat(sessionId, { input: '' });
+        saveBox();
+        // Station takes one message at a time, so the next waits for its answer
+        // to the one before: sent together, one was refused as already running.
+        await taken.previousAnswered;
+        if (!taken.isHeld()) {
+          options?.onSent?.(false, false);
+          return;
+        }
+      }
+      const prepared = await prepareOutgoingText(taken?.text ?? overrideText);
+      if (options?.startSignal?.aborted || !prepared) {
+        giveBack();
+        return;
+      }
       if ('refused' in prepared) {
+        giveBack();
         if (options?.onPreparationRefusal)
           options.onPreparationRefusal(prepared.refused);
         else showToast(prepared.refused, 'error');
         return;
       }
       const { text, draft: canonicalDraft, quotes: submittedQuotes } = prepared;
-      let selectedAttachments = overrideAttachments ?? attachments;
+      // The files that were there at Enter, less any an earlier message took.
+      let selectedAttachments =
+        overrideAttachments ??
+        (taken
+          ? filesAtEnter.filter((file) =>
+              chatNow()?.attachments?.some(({ id }) => id === file.id),
+            )
+          : attachments);
       if (
         !text.trim() &&
         selectedAttachments.length === 0 &&
         attachmentStages.length === 0
       )
         return;
-      const incomplete = attachmentStages.some(
-        (stage) => stage.state !== 'complete',
-      );
-      if (incomplete) return;
       // Supplied attachments (Send again's recovered turn) were never staged;
       // a turn's earlier stage was released when that turn was accepted. Send
       // refuses unstaged files, so stage them first, as composer chips.
@@ -784,7 +845,10 @@ export function useChatInput({
         }
       }
 
-      if (options?.startSignal?.aborted) return;
+      if (options?.startSignal?.aborted) {
+        giveBack();
+        return;
+      }
       // History recalls words: quotes read inline, never as the model's block.
       if (text.trim())
         addToInputHistory(
@@ -799,7 +863,7 @@ export function useChatInput({
       // The composer's text is saved before the send clears it: a debounced
       // keystroke still pending would otherwise exist only in memory until
       // the outbox row is written.
-      if (overrideText === undefined && input) {
+      if (!taken && overrideText === undefined && input) {
         pendingDraftRef.current = null;
         if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
         draftTimerRef.current = null;
@@ -812,6 +876,12 @@ export function useChatInput({
       let draftHandedOff = false;
       const handOffDraft = () => {
         draftHandedOff = true;
+        if (taken) {
+          taken.release();
+          chatDraftsStore.consumeQuotes(sessionId, submittedQuotes);
+          saveBox();
+          return;
+        }
         const now = activeChatsStore.getSnapshot()[sessionId];
         if (
           (now?.input && now.input !== input) ||
@@ -829,7 +899,66 @@ export function useChatInput({
         clearDraft(sessionId);
       };
       options?.onPrepared?.(text.trim(), connection);
-      const sent = await sendMessageAction(
+      let left = false;
+      /**
+       * Whether the text is somewhere else now: it left (a refusal after that
+       * gives it back itself) or waits in the chat's queue or the outbox.
+       * Anything else, a send that ended without an answer included, was not
+       * sent.
+       */
+      const isElsewhere = (hasLeft: boolean, sent: unknown) => {
+        const after = chatNow();
+        return (
+          hasLeft ||
+          sent === true ||
+          (sent !== false &&
+            (after?.status === 'queued' ||
+              !!after?.queuedMessages?.includes(text.trim())))
+        );
+      };
+      const resend: TakenComposerText['resend'] = async (send) => {
+        // The refusal put it at the front, before anything typed since. A box
+        // that starts otherwise was edited: nothing is taken out of it.
+        const box = chatNow()?.input ?? '';
+        const again = takeText(sessionId, typed);
+        if (box === typed || box.startsWith(`${typed}\n`))
+          updateChat(sessionId, { input: box.slice(typed.length + 1) });
+        saveBox();
+        const handOff = () => {
+          again.release();
+          saveBox();
+        };
+        const giveBackAgain = () => {
+          updateChat(sessionId, {
+            input: again.giveBack(chatNow()?.input ?? ''),
+          });
+          saveBox();
+        };
+        await again.previousAnswered;
+        if (!again.isHeld()) return undefined;
+        let hasLeft = false;
+        try {
+          const sent = await send({
+            onDurable: handOff,
+            takenText: {
+              left: () => {
+                hasLeft = true;
+              },
+              giveBack: giveBackAgain,
+              resend,
+            },
+          });
+          if (!isElsewhere(hasLeft, sent)) giveBackAgain();
+          else if (again.isHeld()) handOff();
+          return sent;
+        } catch (error) {
+          giveBackAgain();
+          throw error;
+        } finally {
+          again.answered();
+        }
+      };
+      const sending = sendMessageAction(
         sessionId,
         agentSlug,
         conversationId,
@@ -851,6 +980,17 @@ export function useChatInput({
             : {}),
           connection,
           onDurable: handOffDraft,
+          ...(taken
+            ? {
+                takenText: {
+                  left: () => {
+                    left = true;
+                  },
+                  giveBack,
+                  resend,
+                },
+              }
+            : {}),
           ...(options?.onAdmission ? { onAdmission: options.onAdmission } : {}),
           ...(options?.onAccepted ? { onAccepted: options.onAccepted } : {}),
           ...(options?.onStationRefusal
@@ -861,6 +1001,21 @@ export function useChatInput({
             : {}),
         },
       );
+      let sent: Awaited<typeof sending>;
+      try {
+        sent = await sending;
+      } catch (error) {
+        giveBack();
+        throw error;
+      }
+      if (taken) {
+        if (!isElsewhere(left, sent)) giveBack();
+        else if (taken.isHeld()) handOffDraft();
+        taken.answered();
+        const result = typeof sent === 'boolean' ? sent : undefined;
+        options?.onSent?.(result === true, result);
+        return;
+      }
       // Refused after the handoff: the composer has the text back, so its
       // saved draft does too.
       const restored = activeChatsStore.getSnapshot()[sessionId]?.input;

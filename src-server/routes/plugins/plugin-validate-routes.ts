@@ -56,7 +56,9 @@ import {
   type AgentPluginManifestReport,
   parseAgentPluginManifest,
 } from '@kontourai/station-shared/agent-plugin-manifest';
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
+import { mayRunCommandsOnHost } from '../../security/coding-authority.js';
+import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
 import { isContextSafetyError } from '../../services/orchestration/context-safety.js';
 import { scanPluginPromptFileSafety } from '../../services/plugins/plugin-command-skill-source.js';
 import {
@@ -93,8 +95,6 @@ import {
   validate,
 } from '../schemas/schemas.js';
 
-export type { PluginValidateResult } from '../../services/plugins/plugin-validate-source.js';
-
 /** The shared manifest byte cap (#2342), under the name validate's tests import. */
 export const PLUGIN_VALIDATE_MANIFEST_MAX_BYTES = PLUGIN_MANIFEST_MAX_BYTES;
 
@@ -103,15 +103,58 @@ interface PluginValidateRouteDeps {
   logger: Logger;
   pluginsDir: string;
   projectHomeDir: string;
+  /**
+   * Whether this caller may see every installed plugin, so conflicts with
+   * installed contributors may be named. Absent or false: conflicts are not
+   * checked, because their messages name installed plugins.
+   */
+  canSeeInstalledPlugins?: (c: Context) => boolean;
 }
+
+/** What `POST /validate` reads: a folder on this host, or uploaded text. */
+export type PluginValidateInput = { source: string } | { manifest: string };
+
+/** The refusal for a host folder read by a caller without the authority. */
+const PLUGIN_VALIDATE_HOST_PATH_REFUSED = 'plugin-validate-host-path';
+
+const UPLOADED_SOURCE = '<uploaded plugin.json>';
 
 export function registerPluginValidateRoutes(
   app: Hono,
   deps: PluginValidateRouteDeps,
 ): void {
   app.post('/validate', validate(pluginValidateSchema), async (c) => {
-    const { source } = getBody(c) as { source: string };
-    const result = await validatePluginSource(source, deps);
+    const body = getBody(c) as { source?: string; manifest?: string };
+    // Reading a folder on this Station's computer needs the operator in
+    // person or command authority (a device holding `coding:exec`), and
+    // never an agent. Anyone else validates uploaded plugin.json text,
+    // which reads nothing from the host.
+    if (
+      body.source !== undefined &&
+      !mayRunCommandsOnHost(c.req.raw, grantedPairingScope(c))
+    )
+      return c.json(
+        {
+          success: false,
+          code: PLUGIN_VALIDATE_HOST_PATH_REFUSED,
+          error:
+            "Reading a folder on this Station's computer needs its operator or a device allowed to run commands. Send the plugin.json content as `manifest` instead.",
+        },
+        403,
+      );
+    let includeConflicts = false;
+    try {
+      includeConflicts = deps.canSeeInstalledPlugins?.(c) === true;
+    } catch {
+      includeConflicts = false;
+    }
+    const result = await validatePluginSource(
+      body.source !== undefined
+        ? { source: body.source }
+        : { manifest: body.manifest ?? '' },
+      deps,
+      { includeConflicts },
+    );
     return c.json(result);
   });
 }
@@ -139,54 +182,81 @@ function readManifestBounded(
       };
 }
 
-export async function validatePluginSource(
-  source: string,
+async function validatePluginSource(
+  input: PluginValidateInput,
   deps: PluginValidateRouteDeps,
+  options: { includeConflicts: boolean } = { includeConflicts: true },
 ): Promise<PluginValidateResult> {
   const diagnostics: PluginValidateDiagnostic[] = [];
+  const source = 'source' in input ? input.source : UPLOADED_SOURCE;
   const finish = (
     extra: Partial<Omit<PluginValidateResult, 'valid' | 'diagnostics'>> = {},
   ): PluginValidateResult => pluginValidateResult(source, diagnostics, extra);
 
-  // String checks only, before any filesystem call: a stat of a UNC or
-  // automount path is itself a network connection. Every filesystem call
-  // below uses the NORMALIZED path the check approved, never the raw string.
-  const resolution = resolvePluginValidateSource(source);
-  if (!resolution.ok) {
-    diagnostics.push(resolution.diagnostic);
-    return finish();
-  }
-  const pluginDir = resolution.path;
-  let isDirectory = false;
-  try {
-    isDirectory = statSync(pluginDir).isDirectory();
-  } catch {}
-  if (!isDirectory) {
+  // Uploaded text: nothing below reads the host. Folder checks (prompt
+  // files, entrypoint, bundle) need the folder and are reported as skipped.
+  let pluginDir: string | undefined;
+  let read: { ok: true; raw: string };
+  if ('manifest' in input) {
+    if (Buffer.byteLength(input.manifest, 'utf8') > PLUGIN_MANIFEST_MAX_BYTES) {
+      diagnostics.push({
+        level: 'error',
+        code: 'manifest-too-large',
+        component: 'plugin.json',
+        message: `plugin.json is larger than ${PLUGIN_MANIFEST_MAX_BYTES} bytes.`,
+      });
+      return finish();
+    }
+    read = { ok: true, raw: input.manifest };
     diagnostics.push({
-      level: 'error',
-      code: 'source-unavailable',
-      message: `Source not found or not a folder: ${source}`,
+      level: 'warning',
+      code: 'folder-not-checked',
+      component: 'plugin.json',
+      message:
+        'Validated the uploaded plugin.json only. Prompt files, the entrypoint and the bundle are checked when the operator previews the plugin folder.',
     });
-    return finish();
+  } else {
+    // String checks only, before any filesystem call: a stat of a UNC or
+    // automount path is itself a network connection. Every filesystem call
+    // below uses the NORMALIZED path the check approved, never the raw
+    // string.
+    const resolution = resolvePluginValidateSource(input.source);
+    if (!resolution.ok) {
+      diagnostics.push(resolution.diagnostic);
+      return finish();
+    }
+    pluginDir = resolution.path;
+    let isDirectory = false;
+    try {
+      isDirectory = statSync(pluginDir).isDirectory();
+    } catch {}
+    if (!isDirectory) {
+      diagnostics.push({
+        level: 'error',
+        code: 'source-unavailable',
+        message: `Source not found or not a folder: ${source}`,
+      });
+      return finish();
+    }
+    const bounded = readManifestBounded(pluginDir);
+    if (!bounded.ok) {
+      diagnostics.push(bounded.diagnostic);
+      return finish();
+    }
+    read = bounded;
   }
 
   try {
     // Loader messages name the file they read; show the author a
     // package-relative path instead.
     const tidy = (message: string) =>
-      message.replaceAll(pluginDir, '<plugin root>');
-
-    const read = readManifestBounded(pluginDir);
-    if (!read.ok) {
-      diagnostics.push(read.diagnostic);
-      return finish();
-    }
+      pluginDir ? message.replaceAll(pluginDir, '<plugin root>') : message;
 
     let loaded: ReturnType<typeof parsePluginManifestDocumentWithFormat>;
     try {
       loaded = parsePluginManifestDocumentWithFormat(
         read.raw,
-        join(pluginDir, 'plugin.json'),
+        pluginDir ? join(pluginDir, 'plugin.json') : 'plugin.json',
       );
     } catch (error) {
       // The loader throws only the first Agent Plugins report, and path
@@ -229,11 +299,13 @@ export async function validatePluginSource(
     // field (the extension's) and disagree with the installer. It gets the
     // raw document parsed from the bounded read, so it never re-opens
     // plugin.json either.
-    const blocked = scanPluginPromptFileSafety(
-      pluginDir,
-      manifest.name,
-      JSON.parse(read.raw) as Pick<PluginManifest, 'prompts'>,
-    );
+    const blocked = pluginDir
+      ? scanPluginPromptFileSafety(
+          pluginDir,
+          manifest.name,
+          JSON.parse(read.raw) as Pick<PluginManifest, 'prompts'>,
+        )
+      : [];
     for (const file of blocked) {
       diagnostics.push({
         level: 'error',
@@ -244,15 +316,27 @@ export async function validatePluginSource(
       });
     }
 
-    const conflicts = [
-      ...detectPluginConflicts(
-        manifest,
-        deps.agentsDir,
-        deps.pluginsDir,
-        deps.logger,
-      ),
-      ...detectWorkspacePaneCatalogConflicts(manifest, deps.projectHomeDir),
-    ];
+    // Conflict messages name installed contributors, so only a caller who
+    // may see every installed plugin gets them.
+    const conflicts = options.includeConflicts
+      ? [
+          ...detectPluginConflicts(
+            manifest,
+            deps.agentsDir,
+            deps.pluginsDir,
+            deps.logger,
+          ),
+          ...detectWorkspacePaneCatalogConflicts(manifest, deps.projectHomeDir),
+        ]
+      : [];
+    if (!options.includeConflicts)
+      diagnostics.push({
+        level: 'warning',
+        code: 'conflicts-not-checked',
+        component: 'plugin.json',
+        message:
+          "Conflicts with installed apps are checked when this Station's operator previews the install.",
+      });
     for (const conflict of conflicts) {
       diagnostics.push(
         conflict.type === 'pane'
@@ -280,9 +364,10 @@ export async function validatePluginSource(
       });
     }
 
-    const entrypoint = manifest.entrypoint
-      ? checkEntrypoint(pluginDir, manifest.entrypoint)
-      : undefined;
+    const entrypoint =
+      manifest.entrypoint && pluginDir
+        ? checkEntrypoint(pluginDir, manifest.entrypoint)
+        : undefined;
     if (entrypoint && !entrypoint.present) {
       diagnostics.push({
         level: 'error',
@@ -295,6 +380,7 @@ export async function validatePluginSource(
     // `dist/bundle.js` the package already carries; with neither, a
     // plugin-component pane has no component to render.
     if (
+      pluginDir &&
       !manifest.entrypoint &&
       manifest.workspacePanes?.length &&
       !existsSync(join(pluginDir, 'dist', 'bundle.js'))
