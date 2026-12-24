@@ -742,16 +742,19 @@ describe('attachment refusal (attachment_input_unsupported)', () => {
 });
 
 describe('a file that wasn’t added', () => {
-  it.each(['attachment_disk_low', 'attachment_limit_reached'])(
+  it.each([
+    ['attachment_disk_low', 'Not enough free space'],
+    ['attachment_limit_reached', 'File limit reached'],
+  ])(
     '%s keeps the server’s reason and says what to do for the text',
-    (code) => {
+    (code, title) => {
       const translated = translateChatError({
         status: 400,
         code,
         message: 'There is no room for it.',
       });
       expect(translated).toMatchObject({
-        title: "File wasn't added",
+        title,
         body: 'There is no room for it. Nothing was sent.',
         hint: 'To send your text now, remove the file.',
         retryable: false,

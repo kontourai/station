@@ -506,7 +506,10 @@ export function translateChatError(
     code === ATTACHMENT_LIMIT_REACHED_CODE
   ) {
     return {
-      title: "File wasn't added",
+      title:
+        code === ATTACHMENT_DISK_LOW_CODE
+          ? 'Not enough free space'
+          : 'File limit reached',
       body: `${text} Nothing was sent.`,
       hint: 'To send your text now, remove the file.',
       retryable: false,

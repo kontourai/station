@@ -3014,7 +3014,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     });
     const chat = activeChatsStore.getSnapshot()[sessionId];
     const notice = chat?.ephemeralMessages?.at(-1);
-    expect(notice?.content).toContain("**File wasn't added**");
+    expect(notice?.content).toContain('**Not enough free space**');
     expect(notice?.content).toContain('is almost full');
     expect(notice?.action?.label).toBe('Remove attachments');
     expect(chat?.input).toBe('look');
