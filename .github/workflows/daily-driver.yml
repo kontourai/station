@@ -33,8 +33,14 @@ jobs:
       - run: npm run dependencies:ci
       - run: npm run build:connect && npm run build:sdk
       - run: npm run typecheck:e2e && npm run test:fixtures:check
-      - run: npm run install:playwright
-      - name: Measure the first reply and qualify browser conversations
+      # Every check below runs once these are ready, whatever an earlier check
+      # found: a red one still fails the job, but must not hide the others.
+      # In the first two scheduled runs one red spec did, and connections,
+      # message delivery and code review never ran.
+      - id: ready
+        run: npm run install:playwright
+      - name: Measure the first reply
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         shell: bash
         run: |
           out="$RUNNER_TEMP/daily-driver"
@@ -45,16 +51,29 @@ jobs:
               select(length == 1) | .[0] |
               select(.sourceRevision == $sha and .trackedFilesDirty == false and
                 (.firstReplyMs | type == "number" and . > 0))' > "$out/first-reply.json"
+      - name: Qualify browser conversations
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/daily-driver"
+          mkdir -p "$out"
+          failed=()
           for lane in deterministic ui scenarios; do
-            npm run "dogfood:daily-driver:$lane" -- --json | tee "$RUNNER_TEMP/$lane.log"
+            npm run "dogfood:daily-driver:$lane" -- --json | tee "$RUNNER_TEMP/$lane.log" || failed+=("$lane")
             tail -n 1 "$RUNNER_TEMP/$lane.log" > "$out/$lane.json"
             jq -e --arg lane "$lane" '
               .run.harnessStatus == "PASS" and all(.rows[]; .status != "FAIL") and
               (if $lane == "deterministic" then any(.rows[]; .status == "PASS")
                else any(.rows[]; .surface == "ui" and .status == "PASS") end)
-            ' "$out/$lane.json"
+            ' "$out/$lane.json" || failed+=("$lane result")
           done
+          if (( ${#failed[@]} )); then
+            printf -v names '%s, ' "${failed[@]}"
+            echo "::error title=Daily driver::Failed: ${names%, }."
+            exit 1
+          fi
       - name: Check skill imports, automation saves and plugin recovery
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: >-
           npm run test:e2e:product --
           --spec=tests/skills-command-surface.spec.ts
@@ -63,6 +82,7 @@ jobs:
           --spec=tests/schedule-runs.spec.ts
           --spec=tests/plugin-update.spec.ts
       - name: Check connections, device access and history recovery
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: >-
           npm run test:e2e:product --
           --spec=tests/skills.spec.ts
@@ -74,12 +94,15 @@ jobs:
           --spec=tests/connect-reconnect-banner.spec.ts
           --spec=tests/paired-device-presentation.spec.ts
       - name: Check message delivery, draft recovery and Task restart
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: >-
           npm run test:e2e:smoke-live --
           --spec=tests/message-delivery-recovery.spec.ts
           --spec=tests/task-room-reload-recovery.spec.ts
           --spec=tests/task-workspace.spec.ts
       - name: Check code review, comments and the walkthrough player
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        id: review
         env:
           STATION_TASK_CODE_REVIEW_SHOTS: ${{ runner.temp }}/daily-driver/code-review
           STATION_REVIEW_SHOTS_DIR: ${{ runner.temp }}/daily-driver/review
@@ -89,6 +112,7 @@ jobs:
           --spec=tests/task-review.spec.ts
           --grep='task-code-review.spec.ts|comments, relocates|renders a seeded Task|captures a real Browser'
       - name: Require walkthrough and Browser capture evidence
+        if: ${{ !cancelled() && steps.review.outcome == 'success' }}
         run: |
           for view in clip-player timeline; do
             for theme in light dark; do
@@ -105,6 +129,17 @@ jobs:
           path: ${{ runner.temp }}/daily-driver/
           retention-days: 30
           if-no-files-found: error
+      # Like the PR checks' own upload. The Stations these files show, and every
+      # sign-in in them, are gone when the job ends.
+      - name: Keep screenshots, traces and logs of what failed
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: daily-driver-failures-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   ui-journeys:
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
@@ -136,7 +171,7 @@ jobs:
       - run: npm run build:connect && npm run build:sdk
       - run: npm run typecheck:e2e && npm run test:fixtures:check
       - run: npm run test:ui:journeys -- --browser=${{ matrix.browser }}
-      - name: Retain browser outcomes without credentials or traces
+      - name: Retain browser outcomes
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -145,6 +180,17 @@ jobs:
           include-hidden-files: true
           retention-days: 30
           if-no-files-found: error
+      # Like the PR checks' own upload. The Stations these files show, and every
+      # sign-in in them, are gone when the job ends.
+      - name: Keep screenshots, traces and logs of what failed
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: ui-journeys-failures-${{ matrix.browser }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   macos:
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-15' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}

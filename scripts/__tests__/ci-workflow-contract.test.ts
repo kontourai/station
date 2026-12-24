@@ -3683,6 +3683,43 @@ describe('every pinned Playwright image matches the lockfile', () => {
     });
   });
 
+  it('runs every daily-driver check after a red one, stays red, and keeps what failed', () => {
+    type Step = {
+      id?: string;
+      name?: string;
+      run?: string;
+      if?: string;
+      'continue-on-error'?: boolean;
+      with?: Record<string, unknown>;
+    };
+    const { jobs } = load(workflow('daily-driver.yml')) as {
+      jobs: Record<string, { steps: Step[] }>;
+    };
+    const { steps } = jobs.baseline;
+    const ready = steps.findIndex((step) => step.id === 'ready');
+    const checks = steps
+      .slice(ready + 1)
+      .filter((step) => step.run && !step.name?.startsWith('Require '));
+    expect(checks.length).toBeGreaterThanOrEqual(6);
+    for (const step of checks)
+      expect(step.if, step.name).toBe(
+        "${{ !cancelled() && steps.ready.outcome == 'success' }}",
+      );
+    // Only uploads may fail without turning the job red.
+    for (const step of steps.filter((candidate) => candidate.run))
+      expect(step['continue-on-error'], step.name).toBeUndefined();
+    for (const job of ['baseline', 'ui-journeys'])
+      expect(
+        jobs[job].steps.find(
+          (step) =>
+            step.name === 'Keep screenshots, traces and logs of what failed',
+        ),
+      ).toMatchObject({
+        if: '${{ failure() }}',
+        with: { path: 'test-results/' },
+      });
+  });
+
   it('checks macOS speech and Keychain weekly and limits paid voice to manual runs on main', () => {
     const { jobs } = load(workflow('daily-driver.yml')) as {
       jobs: {
