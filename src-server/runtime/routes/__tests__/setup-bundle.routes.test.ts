@@ -93,7 +93,7 @@ function fixture(home: string) {
   /** What a deleted Project left. */
   const earlier = {
     tasks: [] as { projectId: string }[],
-    chats: [] as string[],
+    chats: [] as { chatId: string; projectSlug: string }[],
   };
   const projects = new ProjectService(
     storage,
@@ -101,7 +101,7 @@ function fixture(home: string) {
     async () => settings.isolation,
     stationShortNames({
       homeDir: home,
-      events: { chatIdsOfProjectSlug: () => earlier.chats },
+      events: { chatProjects: () => earlier.chats },
       tasks: () => earlier.tasks,
       agents: () => agents.listAgents(),
     }),
@@ -406,7 +406,7 @@ describe('Setup Bundle operator routes', () => {
       { projectId: 'dispatch' },
       { projectId: 'dispatch' },
     );
-    station.earlier.chats.push('chat-1');
+    station.earlier.chats.push({ chatId: 'c1', projectSlug: 'dispatch' });
     const sentence =
       '“Dispatch” was here before. Its 2 Tasks and 1 chat will belong to it again.';
     const project = (plan: SetupBundlePlan) =>

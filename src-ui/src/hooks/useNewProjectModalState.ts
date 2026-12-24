@@ -1,7 +1,6 @@
 import {
   findProjectSlugConflict,
   type ProjectMetadata,
-  type ProjectSlugConflict,
 } from '@kontourai/station-contracts/project';
 import { useProjectIconCandidatesQuery } from '@kontourai/station-sdk';
 import { useEffect, useRef, useState } from 'react';
@@ -16,6 +15,7 @@ import { forgetOpener } from './sectionFocusIntent';
 import { useNewProjectDraft } from './useNewProjectDraft';
 import {
   type ProjectNameConflict,
+  suggestedProjectName,
   useNewProjectSubmit,
 } from './useNewProjectSubmit';
 
@@ -55,19 +55,6 @@ function useCachedSlugConflictNotice(
   // Deliberately NOT a stated conflict: this one says only what a
   // possibly-stale cache can support.
   return `A project called ${resolvedName} may already exist. Station checks with the server when you create it.`;
-}
-
-/**
- * The free name that derives the free slug: "Plain" with `plain-2` taken reads
- * "Plain 3" when `plain-3` is the first free one, so offering it cannot collide
- * again.
- */
-function suggestedProjectName(
-  name: string,
-  conflict: ProjectSlugConflict,
-): string {
-  const suffix = conflict.suggestedSlug.slice(conflict.takenSlug.length + 1);
-  return `${name} ${/^\d+$/.test(suffix) ? suffix : '2'}`;
 }
 
 export function useNewProjectModalState(

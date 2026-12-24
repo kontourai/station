@@ -147,3 +147,26 @@ test('a Project that is there is still named as before', async () => {
     "A project called 'Pier' already exists.",
   );
 });
+
+test('two people make “Pier” at the same moment', async () => {
+  const f = await projectAuthorityFixture();
+  file(f, 'workspaces/pier/notes.md', 'Of a deleted one');
+  // In the app the name counts: the second hears that it is taken, and gets
+  // a free one offered.
+  const both = await Promise.all([
+    create(f, { ...fromName, workingDirectory: f.checkout }),
+    create(f, { ...fromName, workingDirectory: f.checkout }),
+  ]);
+  expect(both.map(({ status }) => status)).toEqual([201, 409]);
+  expect((await json(both[0]!)).data.slug).toBe('pier-2');
+  expect(await json(both[1]!)).toEqual({
+    success: false,
+    error: "A project called 'Pier' already exists.",
+    data: { takenSlug: 'pier', suggestedSlug: 'pier-3' },
+  });
+  // Without a short name, a request takes the next one, as before.
+  const more = await Promise.all(
+    [1, 2].map(() => made(f, { name: 'Pier', workingDirectory: f.checkout })),
+  );
+  expect(more.map(({ slug }) => slug)).toEqual(['pier-3', 'pier-4']);
+});

@@ -33,6 +33,7 @@ import {
   withoutLockedProjectOverrides,
 } from '../../domain/managed-settings.js';
 import {
+  FileStorageAlreadyExistsError,
   FileStorageUnavailableError,
   type ProjectStoredFileRevision,
 } from '../../domain/project-file-transactions.js';
@@ -505,10 +506,27 @@ export class ProjectService {
    * - `take-back`: somebody brings an earlier Project back, and knows that what
    *   it left will belong to it again.
    */
-  async createProject(
+  createProject(
     config: ProjectCreate,
     reservedId?: string,
     shortName: 'chosen' | 'from-name' | 'take-back' = 'chosen',
+  ): Promise<ProjectConfig> {
+    return this.oneAtATime(() => this.create(config, reservedId, shortName));
+  }
+
+  private creating: Promise<unknown> = Promise.resolve();
+
+  /** So that a second creation sees the name the first one took. */
+  private oneAtATime<T>(create: () => Promise<T>): Promise<T> {
+    const created = this.creating.then(create);
+    this.creating = created.catch(() => undefined);
+    return created;
+  }
+
+  private async create(
+    config: ProjectCreate,
+    reservedId: string | undefined,
+    shortName: 'chosen' | 'from-name' | 'take-back',
   ): Promise<ProjectConfig> {
     assertWritableProjectIcon(config.icon);
     // #4517: a project may not choose a setting the managed policy locks.
@@ -566,12 +584,15 @@ export class ProjectService {
       throw new FileStorageUnavailableError(
         'This storage adapter cannot atomically attach a portable Project.',
       );
-    const project = await this.prepareProjectConfig(
-      config,
-      undefined,
-      'chosen',
-    );
-    await create(project, identity);
+    const project = await this.oneAtATime(async () => {
+      const prepared = await this.prepareProjectConfig(
+        config,
+        undefined,
+        'chosen',
+      );
+      await create(prepared, identity);
+      return prepared;
+    });
     projectOps.add(1, {
       operation: 'create',
       project: project.slug || project.id,
@@ -579,6 +600,24 @@ export class ProjectService {
     // Readers never see a field a lock hides, the create response included.
     // Its only caller keeps the id and slug, so no repository label here.
     return withoutLockedProjectOverrides(project);
+  }
+
+  /**
+   * A Project of this name is there under a numbered short name, because of an
+   * earlier one. It is refused like any other name that is taken.
+   */
+  private refuseSameName(base: string): void {
+    const there = this.storageAdapter
+      .listProjects()
+      .some(
+        ({ slug, name }) =>
+          slug.startsWith(`${base}-`) && slugifyProjectName(name) === base,
+      );
+    if (there)
+      throw new FileStorageAlreadyExistsError(
+        'A Project with this name already exists',
+        base,
+      );
   }
 
   private async prepareProjectConfig(
@@ -642,8 +681,10 @@ export class ProjectService {
       // A Project that is there is refused by the storage, by its name.
       !this.shortNames.isProject(slug)
     ) {
-      if (shortName === 'from-name') slug = await this.shortNames.free(slug);
-      else await this.shortNames.assertFree(slug);
+      if (shortName === 'from-name') {
+        this.refuseSameName(slug);
+        slug = await this.shortNames.free(slug);
+      } else await this.shortNames.assertFree(slug);
     }
 
     const isolation = await this.effectiveWorkspaceIsolation(

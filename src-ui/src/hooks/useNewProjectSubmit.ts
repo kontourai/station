@@ -1,5 +1,8 @@
 import type { EnvironmentRef } from '@kontourai/station-contracts/execution-target';
-import type { ProjectStartIntent } from '@kontourai/station-contracts/project';
+import type {
+  ProjectSlugConflict,
+  ProjectStartIntent,
+} from '@kontourai/station-contracts/project';
 import {
   StationHttpError,
   useCreateProjectMutation,
@@ -110,14 +113,32 @@ function wasCreating(creating: boolean, error: unknown): boolean {
  * one sentence for this draft's name. Any other 409 (a retained operation that
  * conflicts, a lost storage race) is not a statement about the name.
  */
-function isTakenNameRefusal(error: unknown): boolean {
+function takenNameRefusal(error: unknown): ProjectSlugConflict | undefined {
   // The creation route answers a taken name with the slug it found taken as
   // data. The words of the refusal are never read.
   const data =
     error instanceof StationHttpError && error.status === 409
-      ? (error.data as { takenSlug?: unknown } | undefined)
+      ? (error.data as Partial<ProjectSlugConflict> | undefined)
       : undefined;
-  return typeof data?.takenSlug === 'string' && data.takenSlug.length > 0;
+  return data?.takenSlug
+    ? {
+        takenSlug: data.takenSlug,
+        suggestedSlug: data.suggestedSlug ?? data.takenSlug,
+      }
+    : undefined;
+}
+
+/**
+ * The free name that derives the free slug: "Plain" with `plain-2` taken reads
+ * "Plain 3" when `plain-3` is the first free one, so offering it cannot collide
+ * again.
+ */
+export function suggestedProjectName(
+  name: string,
+  conflict: ProjectSlugConflict,
+): string {
+  const suffix = conflict.suggestedSlug.slice(conflict.takenSlug.length + 1);
+  return `${name} ${/^\d+$/.test(suffix) ? suffix : '2'}`;
 }
 
 /** Creates once and retains the exact request until the Project can be opened. */
@@ -372,10 +393,16 @@ export function useNewProjectSubmit({
       // was created, so the saved request must not keep the form disabled
       // under the suggestion. Ambiguous failures keep their saved setup.
       if (wasCreating(creating, err) && !recovery.pending) {
+        const taken = takenNameRefusal(err);
         const nameConflict =
-          verifySlugAvailability && (await verifySlugAvailability(draft));
+          (await verifySlugAvailability?.(draft)) ??
+          // The list has no Project with this short name, and the Station
+          // still says that the name is taken: it knows a numbered one.
+          (taken && {
+            suggestedName: suggestedProjectName(draft.name, taken),
+          });
         if (nameConflict) {
-          if (attemptedRequestId && isTakenNameRefusal(err)) {
+          if (attemptedRequestId && taken) {
             try {
               recovery.clear(attemptedRequestId);
             } catch (settleError) {

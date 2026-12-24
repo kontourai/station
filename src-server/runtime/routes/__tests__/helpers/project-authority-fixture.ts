@@ -111,7 +111,7 @@ export async function projectAuthorityFixture() {
     stationShortNames({
       homeDir: home,
       events: {
-        chatIdsOfProjectSlug: (slug) => store.chatIdsOfProjectSlug(slug),
+        chatProjects: () => store.chatProjects(),
       },
       tasks: () => graph.listTasks(),
       agents: async () => agents,

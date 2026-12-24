@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { InboundWebhookConfiguration } from '@kontourai/station-contracts/inbound-webhook';
 import { listProjectSlugs } from '../../domain/file-storage-helpers.js';
 import { AutomationStore } from '../automation/automation-store.js';
@@ -32,8 +32,7 @@ export interface ShortNameSources {
   homeDir: string;
   /** The Project each Task names. */
   taskProjects(): readonly string[];
-  /** Chats by the short name they were last started with, in any spelling. */
-  chatIds(slug: string): readonly string[];
+  chatProjects(): readonly { chatId: string; projectSlug: string }[];
   agentProjects(): Promise<readonly (string | undefined)[]>;
   automations(): ReturnType<AutomationStore['read']>;
   webhooks(): InboundWebhookConfiguration;
@@ -68,58 +67,52 @@ async function names(path: string): Promise<string[]> {
   }
 }
 
+/** Every name that something uses now, one entry for each thing. */
+interface UsedNames {
+  projects: readonly string[];
+  tasks: readonly string[];
+  /** Chat ID to name. */
+  chats: ReadonlyMap<string, string>;
+  agents: readonly string[];
+  automations: readonly string[];
+  folders: readonly string[];
+  deleting: readonly string[];
+}
+
 export class ProjectShortNames {
   constructor(private readonly sources: ShortNameSources) {}
 
   /** What an earlier Project of this name left. Throws when that is unknown. */
   async remains(slug: string): Promise<ShortNameRemains> {
-    const { sources } = this;
-    const its = (name: string | undefined) => sameShortName(name, slug);
-    const { rules, sources: watched } = sources.automations();
-    const grants = [
-      ...watched.flatMap((source) => source.grants ?? []),
-      ...rules.map(({ action }) => action),
-    ].filter(({ projectId }) => its(projectId));
-    const hooks = (sources.webhooks().tokens ?? [])
-      .flatMap((token) => token.starts ?? [])
-      .filter(({ projectSlug }) => its(projectSlug));
+    const used = await this.used();
+    const count = (names: Iterable<string>) =>
+      [...names].filter((name) => sameShortName(name, slug)).length;
     return {
-      tasks: sources.taskProjects().filter(its).length,
-      chats: new Set([
-        ...sources.chatIds(slug),
-        ...(await this.chatFiles(slug)),
-      ]).size,
-      agents: (await sources.agentProjects()).filter(its).length,
-      automations: grants.length + hooks.length,
-      files: await this.hasFiles(slug),
-      deleting: (await sources.deleting()).some(its),
+      tasks: count(used.tasks),
+      chats: count(used.chats.values()),
+      agents: count(used.agents),
+      automations: count(used.automations),
+      files: count(used.folders) > 0,
+      deleting: count(used.deleting) > 0,
     };
   }
 
-  /** Nobody can say that it is free: a Project has it, something names it, or it can't be found out. */
-  async isUsed(slug: string): Promise<boolean> {
-    if (this.living(slug)) return true;
-    return Object.values(await this.remains(slug)).some(Boolean);
-  }
-
-  /** `base`, or the first of `base-2`, `base-3`, … that is free. */
+  /** `base`, or the first of `base-2`, `base-3`, … that nothing uses. */
   async free(base: string): Promise<string> {
-    try {
-      if (!(await this.isUsed(base))) return base;
-      for (let suffix = 2; suffix < 100; suffix++)
-        if (!(await this.isUsed(`${base}-${suffix}`)))
-          return `${base}-${suffix}`;
-    } catch {
-      // Something can't be read. A name nobody can have had is still free, so
-      // that a damaged file doesn't keep anybody from making a Project.
-    }
-    return `${base}-${randomBytes(3).toString('hex')}`;
+    const taken = await this.taken().catch(() => undefined);
+    // Something can't be read. A name nobody can have had is still free, so
+    // that a damaged file doesn't keep anybody from making a Project.
+    return taken ? firstFree(base, taken) : unheardOf(base);
   }
 
   /** For a short name somebody chose. */
   async assertFree(slug: string): Promise<void> {
-    if (await this.isUsed(slug).catch(() => true))
-      throw new ShortNameInUseError(slug, await this.free(slug));
+    const taken = await this.taken().catch(() => undefined);
+    if (taken && !taken.has(slug.toLowerCase())) return;
+    throw new ShortNameInUseError(
+      slug,
+      taken ? firstFree(slug, taken) : unheardOf(slug),
+    );
   }
 
   /** A Project has exactly this one. */
@@ -127,53 +120,102 @@ export class ProjectShortNames {
     return listProjectSlugs(this.sources.homeDir).includes(slug);
   }
 
-  private living(slug: string): boolean {
-    return listProjectSlugs(this.sources.homeDir).some((name) =>
-      sameShortName(name, slug),
+  private async taken(): Promise<Set<string>> {
+    const { chats, ...names } = await this.used();
+    return new Set(
+      [...Object.values(names).flat(), ...chats.values()].map((name) =>
+        name.toLowerCase(),
+      ),
     );
   }
 
-  /** Chats of Station's own agents, and imported ones, are kept as files too. */
-  private async chatFiles(slug: string): Promise<string[]> {
-    const agents = join(this.sources.homeDir, 'agents');
-    const ids: string[] = [];
-    for (const agent of await names(agents)) {
-      const folder = join(agents, agent, 'memory', 'conversations');
-      for (const file of await names(folder)) {
-        if (!file.endsWith('.json')) continue;
-        const text = await readFile(join(folder, file), 'utf8');
-        if (!text.toLowerCase().includes(JSON.stringify(slug.toLowerCase())))
-          continue;
-        try {
-          const { id, metadata } = JSON.parse(text);
-          if (sameShortName(metadata?.projectSlug, slug)) ids.push(String(id));
-        } catch {
-          // Damaged, and it names the Project.
-          ids.push(file);
-        }
-      }
-    }
-    return ids;
+  /** Read once for a creation, however many names are tried. */
+  private async used(): Promise<UsedNames> {
+    const { sources } = this;
+    const { rules, sources: watched } = sources.automations();
+    const chats = await this.chatFiles();
+    for (const { chatId, projectSlug } of sources.chatProjects())
+      chats.set(chatId, projectSlug);
+    return {
+      projects: listProjectSlugs(sources.homeDir),
+      tasks: sources.taskProjects(),
+      chats,
+      agents: (await sources.agentProjects()).filter(
+        (name) => name !== undefined,
+      ),
+      automations: [
+        ...watched.flatMap((source) => source.grants ?? []),
+        ...rules.map(({ action }) => action),
+        ...(sources.webhooks().tokens ?? []).flatMap((token) =>
+          (token.starts ?? []).map(({ projectSlug }) => ({
+            projectId: projectSlug,
+          })),
+        ),
+      ].flatMap(({ projectId }) => projectId ?? []),
+      folders: await this.foldersWithFiles(),
+      deleting: await sources.deleting(),
+    };
   }
 
-  private async hasFiles(slug: string): Promise<boolean> {
+  /** Chats of Station's own agents, and imported ones, are kept as files too. */
+  private async chatFiles(): Promise<Map<string, string>> {
+    const agents = join(this.sources.homeDir, 'agents');
+    const files: string[] = [];
+    for (const agent of await names(agents)) {
+      const folder = join(agents, agent, 'memory', 'conversations');
+      for (const file of await names(folder))
+        if (file.endsWith('.json')) files.push(join(folder, file));
+    }
+    const chats = new Map<string, string>();
+    for (let from = 0; from < files.length; from += 64)
+      await Promise.all(
+        files.slice(from, from + 64).map(async (path) => {
+          const text = await readFile(path, 'utf8');
+          const name = projectOfChat(text);
+          if (name) chats.set(basename(path, '.json'), name);
+        }),
+      );
+    return chats;
+  }
+
+  /** The names of work folders that aren't empty. */
+  private async foldersWithFiles(): Promise<string[]> {
     const workspaces = join(this.sources.homeDir, 'workspaces');
+    const used: string[] = [];
     for (const name of await names(workspaces))
       if (
-        sameShortName(name, slug) &&
         (await names(join(workspaces, name))).some(
           (entry) => entry !== '.DS_Store',
         )
       )
-        return true;
-    return false;
+        used.push(name);
+    return used;
   }
 }
+
+function projectOfChat(text: string): string | undefined {
+  try {
+    const name = JSON.parse(text)?.metadata?.projectSlug;
+    return typeof name === 'string' ? name : undefined;
+  } catch {
+    // A damaged one may still say it.
+    return /"projectSlug"\s*:\s*"([^"\\]+)"/.exec(text)?.[1];
+  }
+}
+
+function firstFree(base: string, taken: ReadonlySet<string>): string {
+  let name = base;
+  for (let suffix = 2; taken.has(name.toLowerCase()); suffix++)
+    name = `${base}-${suffix}`;
+  return name;
+}
+
+const unheardOf = (base: string) => `${base}-${randomBytes(3).toString('hex')}`;
 
 /** From everything a Station keeps. Each is read when a Project is made. */
 export function stationShortNames(station: {
   homeDir: string;
-  events: Pick<EventStore, 'chatIdsOfProjectSlug'>;
+  events: Pick<EventStore, 'chatProjects'>;
   tasks(): readonly { projectId: string }[];
   agents(): Promise<readonly { project?: string }[]>;
 }): ProjectShortNames {
@@ -181,7 +223,7 @@ export function stationShortNames(station: {
   return new ProjectShortNames({
     homeDir,
     taskProjects: () => station.tasks().map(({ projectId }) => projectId),
-    chatIds: (slug) => station.events.chatIdsOfProjectSlug(slug),
+    chatProjects: () => station.events.chatProjects(),
     agentProjects: async () =>
       (await station.agents()).map(({ project }) => project),
     automations: () => new AutomationStore(homeDir).read(),

@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   describeShortNameRemains,
@@ -22,7 +22,7 @@ function names(given: Partial<ShortNameSources> = {}) {
     names: new ProjectShortNames({
       homeDir,
       taskProjects: () => [],
-      chatIds: () => [],
+      chatProjects: () => [],
       agentProjects: async () => [undefined],
       automations: () => ({ sources: [], rules: [] }) as never,
       webhooks: () => ({ schemaVersion: 1 }),
@@ -40,7 +40,7 @@ test('a name nobody ever used is free', async () => {
 
 test.each<[string, Partial<ShortNameSources>]>([
   ['a Task', { taskProjects: () => ['pier'] }],
-  ['a chat', { chatIds: (slug) => (slug === 'pier' ? ['chat-1'] : []) }],
+  ['a chat', { chatProjects: () => [{ chatId: 'c1', projectSlug: 'pier' }] }],
   ['an agent', { agentProjects: async () => ['pier'] }],
   [
     'an automation, also a paused one',
@@ -110,16 +110,16 @@ test.each([
 ])('a stored chat counts: %s', async (_, text, used) => {
   const f = names();
   const remove = f.put('agents/scout/memory/conversations/c1.json', text);
-  expect(await f.names.isUsed('pier')).toBe(used);
+  expect(await f.names.free('pier')).toBe(used ? 'pier-2' : 'pier');
   // The last thing goes, and the name is free again.
   remove();
-  expect(await f.names.isUsed('pier')).toBe(false);
+  expect(await f.names.free('pier')).toBe('pier');
 });
 
 test('the work folder counts while something lies in it', async () => {
   const f = names();
   f.put('workspaces/pier/.DS_Store');
-  expect(await f.names.isUsed('pier')).toBe(false);
+  expect(await f.names.free('pier')).toBe('pier');
   const remove = f.put('workspaces/pier/notes.md');
   expect(await f.names.free('pier')).toBe('pier-2');
   remove();
@@ -156,4 +156,27 @@ test('names only what an earlier Project left', () => {
   expect(say({ chats: 1 })).toBe(
     '“Pier” was here before. Its 1 chat will belong to it again.',
   );
+});
+
+test('reads everything once, however many names are taken', async () => {
+  const chatProjects = vi.fn(() => [{ chatId: 'c1', projectSlug: 'pier' }]);
+  const f = names({
+    chatProjects,
+    taskProjects: () => ['pier-2', 'pier-3', 'pier-4', 'PIER-5'],
+  });
+  await expect(f.names.assertFree('pier')).rejects.toMatchObject({
+    suggestedSlug: 'pier-6',
+  });
+  expect(chatProjects).toHaveBeenCalledOnce();
+});
+
+test('a chat that is kept twice is one chat', async () => {
+  const f = names({
+    chatProjects: () => [{ chatId: 'c1', projectSlug: 'pier' }],
+  });
+  f.put(
+    'agents/scout/memory/conversations/c1.json',
+    '{"id":"c1","metadata":{"projectSlug":"pier"}}',
+  );
+  expect((await f.names.remains('pier')).chats).toBe(1);
 });

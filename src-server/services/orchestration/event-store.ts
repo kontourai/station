@@ -15053,26 +15053,19 @@ export class EventStore extends SessionListingReader {
   }
 
   /**
-   * The chats whose last start names this Project, in any spelling. Read from
-   * the starts themselves, so archived and ended ones are among them.
+   * Every chat that names a Project, archived and ended ones too, from the one
+   * row each of them has. Reading their starts would take seconds.
    */
-  chatIdsOfProjectSlug(slug: string): string[] {
-    const rows = this.db
+  chatProjects(): { chatId: string; projectSlug: string }[] {
+    return this.db
       .prepare(
-        `SELECT DISTINCT conversation_id FROM (
-           SELECT COALESCE(cs.conversation_id, e.thread_id) AS conversation_id,
-                  json_extract(e.payload, '$.metadata.projectSlug') AS slug,
-                  MAX(e.sequence)
-             FROM orchestration_events e
-             LEFT JOIN orchestration_conversation_sessions cs ON cs.session_id = e.thread_id
-            WHERE e.method IN ('session.started', 'session.configured')
-              AND json_valid(e.payload)
-              AND json_type(e.payload, '$.metadata.projectSlug') = 'text'
-            GROUP BY e.thread_id)
-         WHERE lower(slug) = lower(?)`,
+        `SELECT COALESCE(cs.conversation_id, h.thread_id) AS chatId,
+                h.project_slug AS projectSlug
+           FROM orchestration_conversation_history h
+           LEFT JOIN orchestration_conversation_sessions cs ON cs.session_id = h.thread_id
+          WHERE h.project_slug IS NOT NULL`,
       )
-      .all(slug) as { conversation_id: string }[];
-    return rows.map((row) => row.conversation_id);
+      .all() as { chatId: string; projectSlug: string }[];
   }
 
   /** Null records an unbound Session. An absent row cannot prove its scope. */

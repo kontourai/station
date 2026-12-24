@@ -30,7 +30,7 @@ import {
 import type { PluginManifest } from '@kontourai/station-contracts/plugin';
 import {
   describeProjectSlugConflict,
-  findProjectSlugConflict,
+  nextAvailableProjectSlug,
   type ProjectConfig,
   type ProjectRunLocations,
   type ProjectSlugConflict,
@@ -1491,10 +1491,16 @@ export function createProjectRoutes(
       // computed from the store that just refused the write, through the same
       // contracts helper the modal's pre-POST check uses.
       if (error instanceof FileStorageAlreadyExistsError) {
-        const conflict = findProjectSlugConflict(
-          error.takenSlug,
-          storageAdapter.listProjects().map((project) => project.slug),
-        ) ?? { takenSlug: error.takenSlug, suggestedSlug: error.takenSlug };
+        const suggestedSlug = projectService.shortNames
+          ? await projectService.shortNames.free(error.takenSlug)
+          : nextAvailableProjectSlug(
+              error.takenSlug,
+              storageAdapter.listProjects().map((project) => project.slug),
+            );
+        const conflict: ProjectSlugConflict = {
+          takenSlug: error.takenSlug,
+          suggestedSlug,
+        };
         const name =
           typeof body.name === 'string' && body.name.trim()
             ? body.name.trim()
