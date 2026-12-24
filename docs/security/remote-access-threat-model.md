@@ -1308,7 +1308,11 @@ middleware, never scattered per-handler checks. Every authenticated HTTP route
 family and both the terminal and voice WebSocket upgrade paths are listed;
 Ordinary GET/HEAD routes require `orchestration:read` and ordinary mutating
 methods require `orchestration:operate`; explicit family and leaf rules can
-require a different tier. All `/api/registry/sources` methods require
+require a different tier. Another Station's connection is also held to a fixed
+[list of calls](../../src-server/security/station-connection-calls.ts), checked
+before any route; any other request gets `403 station_connection_refused`, and
+the connection opens no terminal or voice socket.
+All `/api/registry/sources` methods require
 `access:manage` plus a separate Station operator principal check in the handlers.
 Child-work instruction history inherits `orchestration:read`, but the bounded,
 separately paged read also checks current principal and Session/child ownership
