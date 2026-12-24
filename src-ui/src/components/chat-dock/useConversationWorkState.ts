@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -100,19 +101,26 @@ export function ConversationWorkStateProvider({
     WorkStateContext.Provider,
     { value: state },
     children,
+    // Open and Settled graduated (2026-12-21), so every Station reads its
+    // work state. It is not needed for the first view: reading it after
+    // keeps cold Home to its own requests and chunks.
     activation &&
       scope &&
       createElement(
-        Suspense,
-        { fallback: null },
-        createElement(LiveWorkState, {
-          key: activation,
-          activation,
-          scope,
-          namespace,
-          settlePreview: flags.has('settle-when-done'),
-          publish,
-        }),
+        AfterFirstView,
+        null,
+        createElement(
+          Suspense,
+          { fallback: null },
+          createElement(LiveWorkState, {
+            key: activation,
+            activation,
+            scope,
+            namespace,
+            settlePreview: flags.has('settle-when-done'),
+            publish,
+          }),
+        ),
       ),
   );
 }
