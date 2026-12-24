@@ -113,7 +113,7 @@ function ReportSummary({ report }: { report: CustomAppearanceRenderReport }) {
         </p>
       )}
       {failing + removed + unmatched === 0 && (
-        <p className="appearance-custom__report">No problems found.</p>
+        <p className="appearance-custom__report">There were no problems.</p>
       )}
     </>
   );

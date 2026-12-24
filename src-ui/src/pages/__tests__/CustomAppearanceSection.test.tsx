@@ -179,7 +179,7 @@ describe('Custom appearance section', () => {
     [
       'a clean preview says so once',
       { contrast: [true], stripped: 0, hooks: [3] },
-      ['No problems found.'],
+      ['There were no problems.'],
     ],
   ])('the last preview report: %s', (_name, result, sentences) => {
     query.data = doc({
