@@ -3417,19 +3417,19 @@ function pullRequestWatchScreens(): Screen[] {
           await panel.scrollIntoViewIfNeeded();
         },
         async cleanup() {
-          try {
-            await restoreTaskWatch?.();
-            await restoreTaskFacts?.();
-            await restoreHandshake?.();
-            if (taskProject) {
+          await runCleanups([
+            async () => restoreTaskWatch?.(),
+            async () => restoreTaskFacts?.(),
+            async () => restoreHandshake?.(),
+            async () => {
+              if (!taskProject) return;
               const deleted = await taskFixture!.request.delete(
                 `${resolveE2EApiBase()}/api/projects/${taskSlug}`,
               );
               expect(deleted.ok()).toBe(true);
-            }
-          } finally {
-            await taskFixture?.restore();
-          }
+            },
+            async () => taskFixture?.restore(),
+          ]);
         },
       };
 
@@ -6309,27 +6309,21 @@ function roomConversationScreens(): Screen[] {
             await close?.();
           },
           async cleanup() {
-            const close = closeRoomDialogs;
+            // After a failed capture a dialog can still be open; it went with
+            // the page.
             closeRoomDialogs = undefined;
-            if (close) {
-              // A failed capture still has its original error. Record a
-              // secondary dialog cleanup failure with the test artifacts.
-              await close().catch((error: unknown) =>
-                test.info().attach('Room dialog cleanup failure', {
-                  body: String(error),
-                  contentType: 'text/plain',
-                }),
-              );
-            }
-            await fixture?.cleanup();
-            await restoreHandshake?.();
-            await cleanupTask?.();
-            if (created) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${slug}`,
-              );
-              expect(removed.ok()).toBe(true);
-            }
+            await runCleanups([
+              async () => fixture?.cleanup(),
+              async () => restoreHandshake?.(),
+              async () => cleanupTask?.(),
+              async () => {
+                if (!created) return;
+                const removed = await request.delete(
+                  `${resolveE2EApiBase()}/api/projects/${slug}`,
+                );
+                expect(removed.ok()).toBe(true);
+              },
+            ]);
           },
         };
         return screen;
@@ -6443,21 +6437,25 @@ function roomCoordinatorScreens(): Screen[] {
           await page.mouse.move(0, 0);
         },
         async cleanup() {
-          await fixture?.cleanup();
-          await restoreHandshake?.();
-          if (created) {
-            const removed = await request.delete(
-              `${resolveE2EApiBase()}/api/projects/${slug}`,
-            );
-            expect(removed.ok()).toBe(true);
-          }
-          if (previousPreview !== undefined) {
-            const restored = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/project-room-coordinator`,
-              { data: { enabled: previousPreview } },
-            );
-            expect(restored.ok()).toBe(true);
-          }
+          await runCleanups([
+            async () => fixture?.cleanup(),
+            async () => restoreHandshake?.(),
+            async () => {
+              if (!created) return;
+              const removed = await request.delete(
+                `${resolveE2EApiBase()}/api/projects/${slug}`,
+              );
+              expect(removed.ok()).toBe(true);
+            },
+            async () => {
+              if (previousPreview === undefined) return;
+              const restored = await request.put(
+                `${resolveE2EApiBase()}/api/feature-previews/project-room-coordinator`,
+                { data: { enabled: previousPreview } },
+              );
+              expect(restored.ok()).toBe(true);
+            },
+          ]);
         },
       };
     }),
@@ -9521,10 +9519,8 @@ async function galleryPairingFixture(
   await register(resetUrl.href, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
   );
-  const reset = async () => {
-    // A live reconciler can write a journal hold while its storage is cleared.
-    await page.goto(resetUrl.href);
-    await page.evaluate(async ({ endpoint, profileId, clearActiveChats }) => {
+  const clearStored = () =>
+    page.evaluate(async ({ endpoint, profileId, clearActiveChats }) => {
       for (const target of [location.origin, ...(endpoint ? [endpoint] : [])]) {
         localStorage.removeItem(
           `station-pairing-pending-exchange:v1:${target}:direct`,
@@ -9552,11 +9548,16 @@ async function galleryPairingFixture(
       }
       if (clearActiveChats) sessionStorage.removeItem('activeChats');
     }, options);
+  const reset = async () => {
+    // A live reconciler can write a journal hold while its storage is cleared.
+    await page.goto(resetUrl.href);
+    await clearStored();
   };
   const cleanup = async () => {
     try {
       try {
-        if (!page.isClosed()) await reset();
+        // The app, and its reconciler, are gone by then.
+        if (!page.isClosed()) await clearStored();
       } finally {
         for (const unroute of routes.reverse()) {
           if (page.isClosed()) break;
@@ -11969,18 +11970,16 @@ const SCREENS: Screen[] = [
           },
           cleanup: async () => {
             const page = fixturePage;
-            await hooks.cleanup?.();
-            await page.unroute('**/api/orchestration/sessions/read-model');
-            await page.unroute(`**/api/conversations/${id}/open`);
-            await page.unroute(
-              `**/api/orchestration/conversations/${id}/inbox`,
-            );
-            await page.unroute(
-              `**/api/orchestration/conversations/${id}/event-window**`,
-            );
-            await page.unroute(
-              `**/api/orchestration/sessions/${id}/turns/*/basis`,
-            );
+            await runCleanups([
+              async () => hooks.cleanup?.(),
+              ...[
+                '**/api/orchestration/sessions/read-model',
+                `**/api/conversations/${id}/open`,
+                `**/api/orchestration/conversations/${id}/inbox`,
+                `**/api/orchestration/conversations/${id}/event-window**`,
+                `**/api/orchestration/sessions/${id}/turns/*/basis`,
+              ].map((url) => () => page.unroute(url)),
+            ]);
           },
         };
       }),

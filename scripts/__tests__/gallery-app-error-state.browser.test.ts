@@ -506,6 +506,12 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
       ],
       ['key', (page) => page.keyboard.press('Escape'), 'keyboard.press()'],
       ['page', (page) => page.waitForSelector('nav'), 'page.waitForSelector()'],
+      // Catching the refusal does not hide it.
+      [
+        'caught',
+        (page) => page.goto('about:blank').catch(() => undefined),
+        'page.goto()',
+      ],
     ];
     const started = performance.now();
     const { results } = await capture(

@@ -77,7 +77,8 @@ const INPUT_ACTIONS = [
 /**
  * Runs a screen's cleanup after `leaveForEmptyPage`. The app is gone by then,
  * so a click would wait out its whole timeout for a button that cannot come
- * back. Each of those steps fails at once instead, naming the screen. Routes,
+ * back. Each of those steps fails at once instead, naming the screen, and
+ * fails the cleanup even if it caught that error. Routes,
  * API requests, `page.evaluate` on stored values and media emulation still
  * work.
  */
@@ -87,6 +88,7 @@ async function withoutApp(
   cleanup: () => Promise<void>,
 ): Promise<void> {
   const restore: (() => void)[] = [];
+  let refused: Error | undefined;
   const refuse = (target: object, label: string, names: readonly string[]) => {
     for (const name of names) {
       if (typeof Reflect.get(target, name) !== 'function') continue;
@@ -95,9 +97,11 @@ async function withoutApp(
         configurable: true,
         writable: true,
         value: async () => {
-          throw new Error(
+          const error = new Error(
             `The cleanup of Gallery screen "${screen}" used ${label}.${name === '_expect' ? 'expect' : name}() after its page was left. The app is gone by then: put back stored values, routes or server data instead.`,
           );
+          refused ??= error;
+          throw error;
         },
       });
       restore.push(() => {
@@ -121,6 +125,7 @@ async function withoutApp(
   } finally {
     for (const undo of restore) undo();
   }
+  if (refused) throw refused;
 }
 
 /**
