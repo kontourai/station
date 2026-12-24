@@ -2203,7 +2203,9 @@ reacted. The stored message row is never rewritten.
 - **When uploads are refused.** Every upload re-derives the store's health
   under the store's cross-process lock, by the same scan of `bindings/` that a
   release uses. While any record is unknown, new attachments are refused with
-  `503 project_room_files_unavailable`. Sending text, reading and downloading
+  `503 project_room_files_unavailable`. While the computer Station runs on is
+  almost full they are refused with `409 project_room_disk_low` (see
+  [chat attachments](config.md#chat-attachments)). Sending text, reading and downloading
   existing files keep working. Nothing is cached between uploads, so every
   Station process sharing the home refuses alike, and no file write is needed
   for the refusal. `reclamation-blocked.json` in the store names each problem

@@ -174,6 +174,10 @@ export class RoomAttachments {
       metadata,
       bytes: Buffer.from(parseChatAttachmentDataUrl(dataUrl)!.base64, 'base64'),
     }));
+    const refusal = this.blobs.diskRefusal(
+      uploads.reduce((sum, { bytes }) => sum + bytes.length, 0),
+    );
+    if (refusal) throw refusal;
     if (
       this.options.referenceBoundBudget &&
       !storage(() =>
@@ -191,7 +195,7 @@ export class RoomAttachments {
         ),
       )
     )
-      throw new TaskRoomAttachmentCapacityError();
+      throw this.blobs.limitRefusal();
     return uploads.map(({ bytes, metadata }) => {
       const blobRef = this.blobs.writeBytes(bytes);
       if (!blobRef)
@@ -475,12 +479,6 @@ export class TaskRoomAttachments {
     attachments: TaskRoomAttachment[],
   ): ChatAttachmentInput[] {
     return this.files.resolve(taskBinding(scope), attachments);
-  }
-}
-
-export class TaskRoomAttachmentCapacityError extends Error {
-  constructor() {
-    super('The Station Task-room attachment store has reached its size limit.');
   }
 }
 

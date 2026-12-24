@@ -16,7 +16,6 @@ import { join } from 'node:path';
 import {
   CHAT_ATTACHMENT_MAX_BYTES,
   CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
-  CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES,
 } from '@kontourai/station-contracts/chat-attachment';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
@@ -42,6 +41,10 @@ import {
   delegatedTaskReason,
   projectDelegatedTaskEvent,
 } from '../../../tools/station-control-delegation.js';
+import {
+  AttachmentBlobStore,
+  AttachmentRefusedError,
+} from '../attachment-blob-store.js';
 import { MAX_EVENT_CONTENT_BYTES } from '../event-content-spill.js';
 import type { PersistedRuntimeEvent } from '../event-store.js';
 import {
@@ -10813,16 +10816,36 @@ describe('EventStore', () => {
     ).not.toThrow();
   });
 
-  test('atomically rejects reservations that would exceed the global quota', () => {
-    const reservation = CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES;
-    const threadCount = CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES / reservation;
-    for (let index = 0; index < threadCount; index += 1) {
-      store.reserveAttachmentCapacity(`thread-${index}`, reservation);
-    }
+  test('all chats together have no fixed total; a full disk refuses and charges nothing', () => {
+    const refusal = vi
+      .spyOn(AttachmentBlobStore.prototype, 'diskRefusal')
+      .mockReturnValue(undefined);
+    try {
+      // 640 MB, more than the total that once was.
+      for (let index = 0; index < 10; index += 1)
+        store.reserveAttachmentCapacity(
+          `thread-${index}`,
+          CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
+        );
 
-    expect(() =>
-      store.reserveAttachmentCapacity('thread-over-global-limit', 1),
-    ).toThrow('attachment storage is full');
+      const full = new AttachmentRefusedError('attachment_disk_low', 'full');
+      refusal.mockReturnValue(full);
+      expect(() =>
+        store.reserveAttachmentCapacity(
+          'thread-full',
+          CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
+        ),
+      ).toThrow(full);
+      refusal.mockReturnValue(undefined);
+      expect(() =>
+        store.reserveAttachmentCapacity(
+          'thread-full',
+          CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
+        ),
+      ).not.toThrow();
+    } finally {
+      refusal.mockRestore();
+    }
   });
 
   test('retains explicit persistence refusal after reopen and leaves legacy rows unknown', () => {

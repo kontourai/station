@@ -90,7 +90,9 @@ import type { TaskRoomAttachment } from '@kontourai/station-contracts/project-ta
 import {
   APPROVAL_MODES,
   type ApprovalMode,
+  ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   CLIENT_TURN_IN_FLIGHT_CODE,
   CLIENT_TURN_INPUT_CONFLICT_CODE,
   type DelegationProvenance,
@@ -4499,6 +4501,8 @@ export function createOrchestrationRoutes(
       // the winner is still sending a shared stage under the same key.
       if (
         (errorCode(error) === ATTACHMENT_INPUT_UNSUPPORTED_CODE ||
+          errorCode(error) === ATTACHMENT_DISK_LOW_CODE ||
+          errorCode(error) === ATTACHMENT_LIMIT_REACHED_CODE ||
           errorCode(error) === 'client_turn_input_conflict' ||
           (error instanceof OrchestrationCommandDispatchError &&
             error.receipt.status === 'rejected' &&
