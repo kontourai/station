@@ -333,6 +333,11 @@ focusing it does not zoom the page. A 390px phone keeps the two choices on one
 line; at 360px the Station takes a line and the workspace choice shares the
 next with the folder.
 
+What is typed between Start and the new chat's message box goes into that box
+([typing-ahead](../../src-ui/src/lib/typing-ahead.ts)): an unseen field holds the
+focus meanwhile, so a phone's keyboard stays open. If the chat does not start,
+the text returns behind the message in the start composer.
+
 The start box, the reply composer's capsule and the Project Room composer's
 frame are one composer frame. Its border, corner radius (`--radius-xl`, which
 a custom appearance's corner size sets for all three) and the field's focus

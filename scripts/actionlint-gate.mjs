@@ -950,6 +950,8 @@ const PORTABLE_SERVER_ARCHIVE_UPLOAD = Object.freeze({
       '${{ runner.temp }}/portable-server/station-server-${{ matrix.target }}.${{ matrix.format }}\n' +
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
       '${{ runner.temp }}/portable-server/station-server-${{ matrix.target }}.${{ matrix.format }}.json\n',
+    // A rerun rebuilds every target, also those the first attempt uploaded.
+    overwrite: true,
     'if-no-files-found': 'error',
     'retention-days': 7,
   },
@@ -3453,7 +3455,7 @@ function primaryCiRouterFindings(file, document) {
 // (the dequeue job fetches the candidate head as Git objects for merge-tree).
 // Any topology/authority change requires review and a new policy digest.
 const LANDING_POLICY_SHA256 =
-  '01bf91d4acef2d9e5e29d881298ed299c3e4c4f35e4dd889cf07a7553853a08d';
+  'b9a97ab87141f5cb4a059c60be7a97c6b6dbf18efe6806bf5a3e84cf7701ef77';
 function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === FIRST_PAINT_AA_WORKFLOW) {
     return matchesPolicyDigest(document, FIRST_PAINT_AA_SHA256)

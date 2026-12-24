@@ -375,7 +375,7 @@ describe('persistent runner policy', () => {
     [
       'an added upload input',
       (step: Record<string, unknown>) => {
-        step.with = { ...(step.with as object), overwrite: true };
+        step.with = { ...(step.with as object), 'compression-level': 0 };
       },
     ],
     [
