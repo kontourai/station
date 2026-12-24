@@ -81,6 +81,12 @@ export interface ChatErrorTranslation {
    */
   retryable?: boolean;
   /**
+   * Set when a new worktree is what could not be made. It replaces `hint`
+   * where the caller can start the same message in the current checkout: only
+   * a person who chose the worktree for this chat may choose again there.
+   */
+  checkoutHint?: string;
+  /**
    * The hints a RESTRICTED caller may see, declared per kind: `noSend` when
    * the server's open read refused it a send here (`continue === false`),
    * `noNewChat` when it refused it a new chat (`startChat === false`),
@@ -653,7 +659,9 @@ export function translateChatError(
     return {
       title: 'Chat could not start',
       body: 'Station couldn’t set up a separate folder for this chat.',
-      hint: 'Make a commit on the current branch, then send again.',
+      hint: 'Make a commit on the current branch, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint:
+        'Make a commit on the current branch, or start in the current checkout.',
       disclosureRaw: true,
     };
   }
@@ -666,7 +674,8 @@ export function translateChatError(
     return {
       title: 'Chat could not start',
       body: `A new worktree starts from the last commit, and this folder has ${uncommitted}.`,
-      hint: 'Commit your changes, or start in the current checkout.',
+      hint: 'Commit your changes, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'Commit your changes, or start in the current checkout.',
       disclosureRaw: true,
     };
   }

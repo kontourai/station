@@ -179,7 +179,9 @@ describe('translateChatError', () => {
     });
     expect(result).toMatchObject({
       body: 'Station couldn’t set up a separate folder for this chat.',
-      hint: 'Make a commit on the current branch, then send again.',
+      hint: 'Make a commit on the current branch, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint:
+        'Make a commit on the current branch, or start in the current checkout.',
       disclosureRaw: true,
     });
     expect(result.retryable).not.toBe(false);
@@ -195,7 +197,8 @@ describe('translateChatError', () => {
     });
     expect(result).toMatchObject({
       body: 'A new worktree starts from the last commit, and this folder has 1 uncommitted change.',
-      hint: 'Commit your changes, or start in the current checkout.',
+      hint: 'Commit your changes, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'Commit your changes, or start in the current checkout.',
     });
     expect(result.disclosureRaw && message).toContain('draft.txt');
     expect(result.retryable).not.toBe(false);

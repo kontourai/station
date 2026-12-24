@@ -2040,7 +2040,11 @@ function LiveConversationBody({
         const messageId = msg.id || `ephemeral-${idx}`;
         if (staleSendFailures.has(messageId) && 'action' in msg && msg.action) {
           // The message stays readable; only its Retry goes (#4400).
-          const settled = { ...msg, action: undefined };
+          const settled = {
+            ...msg,
+            action: undefined,
+            secondAction: undefined,
+          };
           return (
             <EphemeralMessage
               key={messageId}
@@ -2084,6 +2088,14 @@ function LiveConversationBody({
                       msg.action?.handler();
                       clearEphemeralMessages(activeSession.id);
                     }
+                  }
+                : undefined
+            }
+            onSecondAction={
+              msg.secondAction
+                ? () => {
+                    msg.secondAction?.handler();
+                    clearEphemeralMessages(activeSession.id);
                   }
                 : undefined
             }
