@@ -6,9 +6,9 @@ import { runInstant } from '../../utils/runTime';
 
 /** What moving a file automation into its own chat changes, and what not. */
 export function ownChatMessage(job: SchedulerJob): string {
-  return `New results come into that chat, and it asks you there before it uses a tool. Its schedule and past runs stay, and the files it already wrote stay where they are. Nothing runs now${
-    job.enabled ? '' : ', and it stays paused until you resume it'
-  }.`;
+  return `${
+    job.enabled ? 'From the next run' : 'Once you resume it'
+  }, results and questions come into that chat. Its schedule, past runs and files stay.`;
 }
 
 export function pauseMessage(label: string): string {
