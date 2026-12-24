@@ -28,7 +28,7 @@ import {
   handleOrchestrationEvent,
   settleSemanticDeliveryBuffer,
 } from './eventHandlers';
-import { noteFolderChange, noteReturnToWindow } from './folderChanges';
+import { noteFolderChange, noteUnseenChanges } from './folderChanges';
 import { promptSuggestionKey } from './promptSuggestionKey';
 import {
   recordReplayConnection,
@@ -346,7 +346,7 @@ function reensureRequestedStreams(): void {
   for (const apiBase of requestedBases) {
     connectOrchestrationEventStream(apiBase);
     const client = folderClient(apiBase);
-    if (client) noteReturnToWindow(client);
+    if (client) noteUnseenChanges(client);
   }
 }
 
@@ -1169,6 +1169,9 @@ function connectOrchestrationEventStream(
               queryKey: ['conversation-inbox', ...scope],
             });
           }
+          // What agents did in the gap is not replayed.
+          if (client && basesWithSnapshot.has(apiBase))
+            noteUnseenChanges(client);
           hasReceivedSnapshot = true;
           basesWithSnapshot.add(apiBase);
         } else if (

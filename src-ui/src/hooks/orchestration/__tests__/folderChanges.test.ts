@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { noteFolderChange, noteReturnToWindow } from '../folderChanges';
+import { noteFolderChange, noteUnseenChanges } from '../folderChanges';
 import type { OrchestrationEvent } from '../types';
 
 const MAIN = '/work/harbor';
@@ -251,8 +251,8 @@ describe('views nobody looks at', () => {
     expect(ask).not.toHaveBeenCalled();
     hidden = false;
     // Browsers report the same return twice: visible, then focused.
-    noteReturnToWindow(h.client);
-    noteReturnToWindow(h.client);
+    noteUnseenChanges(h.client);
+    noteUnseenChanges(h.client);
     await vi.advanceTimersByTimeAsync(400);
     expect(ask).toHaveBeenCalledTimes(1);
   });

@@ -149,9 +149,10 @@ export function noteFolderChange(
 }
 
 /**
- * The window is in front again. Files may have changed in an editor or a
- * terminal, which Station is not told about, so what is on screen asks once.
+ * Folders may have changed without an event: the window is in front again
+ * after work in an editor or a terminal, or the stream lost its place. What
+ * is on screen asks once.
  */
-export function noteReturnToWindow(client: QueryClient): void {
+export function noteUnseenChanges(client: QueryClient): void {
   mark(client, ANY);
 }
