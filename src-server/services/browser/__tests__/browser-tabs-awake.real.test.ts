@@ -380,21 +380,22 @@ describe('several tabs in one real Chromium', () => {
     for (const who of ['person', 'agent']) {
       const id = await open(`/${who}`);
       watch(id, 'desk');
-      for (const [from, to] of Object.values(at))
+      const pull = async ([from, to]: (typeof at)[keyof typeof at]) =>
         expect(
           who === 'person'
             ? await drag(id, from, to)
             : await automation.drag(agent, id, from, to),
+          who,
         ).toMatchObject({ ok: true });
+      await pull(at.slider);
       expect(await read<number>(id, '+slider.value'), who).toBeGreaterThan(70);
-      expect(await read(id, 'dropped'), who).toBe(true);
-      await (who === 'person'
-        ? drag(id, ...at.text)
-        : automation.drag(agent, id, ...at.text));
+      await pull(at.text);
       expect(
         (await read<string>(id, 'String(getSelection())')).length,
         who,
       ).toBeGreaterThan(10);
+      await pull(at.card);
+      expect(await read(id, 'dropped'), who).toBe(true);
     }
   }, 60_000);
 });
