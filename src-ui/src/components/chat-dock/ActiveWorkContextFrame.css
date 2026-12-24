@@ -1,0 +1,4 @@
+/* Room for what happened to a file, in a word. */
+.active-work-frame__files .active-work-frame__file {
+  grid-template-columns: 8ch minmax(0, 1fr);
+}

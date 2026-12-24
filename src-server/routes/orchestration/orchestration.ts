@@ -5308,7 +5308,8 @@ export function createOrchestrationRoutes(
           );
         if (
           deps.resolveInboundDeviceKind?.(c) === 'delegation' &&
-          (environment?.kind !== 'current' ||
+          // Unnamed means here, as it does for every other caller.
+          ((environment !== undefined && environment.kind !== 'current') ||
             !(await delegationConversationIsLocal(c, conversationId)))
         )
           return c.json(
