@@ -197,7 +197,7 @@
   bottom: calc(-1 * var(--k-space-1));
   margin-block-end: calc(-1 * var(--k-space-1));
   padding-block-end: var(--k-space-1);
-  background: var(--bg-primary);
+  background: var(--k-bg);
 }
 
 .branch-toolbar__repo-menu {
