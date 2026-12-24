@@ -1,5 +1,6 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import { useConversationPointRead } from '../components/chat-dock/useSideChatRelation';
+import { fetchConversationById } from '@kontourai/station-sdk';
+import { useQuery } from '@tanstack/react-query';
 
 /** The chat an automation answers in, when that is a chat a person chose. */
 export function automationChatId(
@@ -23,10 +24,14 @@ export function useAutomationChat(
   title: string | undefined;
   pending: boolean;
 } {
-  const read = useConversationPointRead({
+  // Asked here, not through the chat dock's own reader: sharing that file makes
+  // it one more request before the first screen of every start.
+  const read = useQuery({
+    queryKey: ['automation-chat', apiBase, conversationId],
+    queryFn: () => fetchConversationById(conversationId as string, apiBase),
     enabled: Boolean(conversationId && apiBase),
-    apiBase,
-    conversationId,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
   const slug = read.data?.agentSlug;
   return {
