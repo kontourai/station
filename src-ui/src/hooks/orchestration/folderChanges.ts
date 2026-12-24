@@ -49,7 +49,6 @@ function mayHaveChangedFiles(event: OrchestrationEvent): boolean {
 }
 
 interface Pace {
-  timer?: ReturnType<typeof setTimeout>;
   /** Something changed after the read that is running or just ran. */
   owed: boolean;
 }
@@ -108,24 +107,28 @@ function read(client: QueryClient, folder: string): void {
   // The next read waits for this one: a large repository answers slowly.
   void reading
     .catch(() => undefined)
-    .then(() => {
-      pace.timer = setTimeout(() => {
-        if (pace.owed) read(client, folder);
-        else paces.delete(folder);
-      }, WINDOW_MS);
-    });
+    .then(() => later(client, folder, WINDOW_MS));
+}
+
+function later(client: QueryClient, folder: string, wait: number): void {
+  const { paces } = watchOf(client);
+  setTimeout(() => {
+    if (paces.get(folder)?.owed) read(client, folder);
+    else paces.delete(folder);
+  }, wait);
 }
 
 function mark(client: QueryClient, folder: string): void {
   const { paces } = watchOf(client);
+  // Reading every folder settles what single ones were still owed.
+  if (folder === ANY) for (const pace of paces.values()) pace.owed = false;
   const pace = paces.get(folder);
   if (pace) {
     pace.owed = true;
     return;
   }
-  const next: Pace = { owed: true };
-  next.timer = setTimeout(() => read(client, folder), FIRST_MS);
-  paces.set(folder, next);
+  paces.set(folder, { owed: true });
+  later(client, folder, FIRST_MS);
 }
 
 /** Take one live event; most only cost the check. */
