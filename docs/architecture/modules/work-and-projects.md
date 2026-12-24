@@ -139,7 +139,7 @@ the Station home that is usually one method on the store and one line in
 [projectStoreSteps](../../../src-server/services/projects/project-deletion-stores.ts).
 [The leftovers test](../../../src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts)
 deletes a filled Project and searches the whole Station home for it. It names
-what stays on purpose and which stores are still open.
+what stays on purpose.
 
 ## Project working configuration
 
