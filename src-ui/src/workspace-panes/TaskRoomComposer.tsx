@@ -883,9 +883,10 @@ export function TaskRoomComposer({
             setReviewedBriefDigest(undefined);
             setIncludeBrief(true);
             setUnconfirmed(undefined);
+            // The room shows a dispatched Agent at work.
             setNotice(
               outcome.record.state === 'dispatched'
-                ? 'Agent request dispatched.'
+                ? ''
                 : 'Agent request recorded. Execution is not confirmed.',
             );
           }

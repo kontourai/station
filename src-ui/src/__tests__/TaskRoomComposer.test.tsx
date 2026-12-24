@@ -1366,7 +1366,12 @@ test('slash status changes rely on the server system line without a second compo
   expect(screen.queryByText(/Status →/)).toBeNull();
 });
 
-test('dispatch acknowledgement is a compact transient status that clears after a few seconds', async () => {
+test('a dispatched request needs no notice, and one not confirmed as sent says so for a few seconds', async () => {
+  mocks.agent.mockImplementationOnce(async (input: TaskRoomWorkInput) => ({
+    kind: 'recorded',
+    record: { ...input, state: 'starting' },
+    replayed: false,
+  }));
   vi.useFakeTimers();
   try {
     render(<TaskRoomComposer {...props} />);
@@ -1378,11 +1383,25 @@ test('dispatch acknowledgement is a compact transient status that clears after a
         screen.getByRole('button', { name: 'Send to task room' }),
       );
     });
-    expect(screen.getByText('Agent request dispatched.')).toBeTruthy();
+    expect(
+      screen.getByText('Agent request recorded. Execution is not confirmed.'),
+    ).toBeTruthy();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
-    expect(screen.queryByText('Agent request dispatched.')).toBeNull();
+    expect(
+      screen.queryByText('Agent request recorded. Execution is not confirmed.'),
+    ).toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '@researcher Go on' },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Send to task room' }),
+      );
+    });
+    expect(mocks.agent).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/Agent request/)).toBeNull();
   } finally {
     vi.useRealTimers();
   }
