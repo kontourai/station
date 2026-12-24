@@ -1,7 +1,14 @@
 import { ok } from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
+import {
+  type TaskRecord,
+  taskProposalBrief,
+} from '@kontourai/station-contracts/task-graph';
+import {
+  type SessionReadAuthority,
+  sessionReadAuthorityFromRequest,
+} from '@kontourai/station-contracts/tenancy';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -27,6 +34,7 @@ afterEach(async () => {
 async function fixture(
   current: () => boolean = () => true,
   readable: () => boolean = () => true,
+  proposal: Partial<Parameters<typeof createTaskRoutes>[1]> = {},
 ) {
   const home = temp('relationship-authority-');
   const storage = new FileStorageAdapter(home);
@@ -77,7 +85,11 @@ async function fixture(
       provider: 'claude',
       method: 'session.started',
       createdAt: project.createdAt,
-      metadata: { userId: owner, projectSlug: slug, agentSlug: 'station' },
+      metadata: {
+        userId: owner,
+        ...(slug ? { projectSlug: slug } : {}),
+        agentSlug: 'station',
+      },
     });
   };
   seed('chat');
@@ -121,6 +133,8 @@ async function fixture(
           }),
         },
         workChatConversations: inbox,
+        chatForNewTask: adapters.chatForNewTask,
+        ...proposal,
       }),
     );
   const input = (id: string) => ({
@@ -159,6 +173,187 @@ async function fixture(
     },
   };
 }
+
+const OFFER = {
+  title: 'Send receipts',
+  goal: 'Every guest gets one.',
+  doneWhen: ['It arrives.'],
+  firstStep: 'Read check-out.',
+};
+/** A chat's answer that offers a Task, and the request a person's yes sends. */
+const offered = {
+  readAuthorityForRequest: (request: Request) =>
+    sessionReadAuthorityFromRequest(
+      request.headers.get('principal') ?? 'owner',
+      undefined,
+      undefined,
+    ),
+  readAssistantTurn: async ({
+    sessionId,
+    turnId,
+  }: {
+    sessionId: string;
+    turnId: string;
+  }) =>
+    ({
+      status: 'found',
+      sessionId,
+      turnId,
+      ...(sessionId === 'no-project'
+        ? {}
+        : {
+            projectSlug: sessionId === 'cross-project' ? 'foreign' : 'project',
+          }),
+      message: {
+        id: 'answer',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'text',
+            text: `\`\`\`station-task-proposal\n${JSON.stringify(OFFER)}\n\`\`\``,
+          },
+        ],
+      },
+    }) as never,
+  seedProposalBrief: async () => true,
+};
+async function proposalFixture() {
+  let sessions: Awaited<ReturnType<typeof fixture>>['sessions'] | undefined;
+  const h = await fixture(undefined, undefined, {
+    ...offered,
+    canReadSession: (id: string, authority: SessionReadAuthority) =>
+      sessions?.canUserReadSession(id, authority) ?? false,
+  });
+  sessions = h.sessions;
+  const accept = async (
+    sessionId = 'chat',
+    { turnId = 'turn', projectId = h.project.slug, principal = 'owner' } = {},
+  ) => {
+    const response = await h.app.request('/api/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', principal },
+      body: JSON.stringify({
+        projectId,
+        title: OFFER.title,
+        description: OFFER.goal,
+        proposalBrief: taskProposalBrief(OFFER),
+        shapingSource: { sessionId, turnId },
+      }),
+    });
+    const body = (await response.json()) as { data?: TaskRecord };
+    return { status: response.status, task: body.data };
+  };
+  const chats = async (task: TaskRecord, principal = 'owner') => {
+    const response = await h.app.request(
+      `/api/tasks/${task.id}/work-chats?taskCreatedAt=${encodeURIComponent(task.createdAt)}`,
+      { headers: { principal } },
+    );
+    return ((await response.json()) as { data: { chats: object[] } }).data
+      .chats;
+  };
+  const row = async (task: TaskRecord, principal = 'owner') => {
+    const response = await h.app.request('/api/tasks?projectId=project', {
+      headers: { principal },
+    });
+    return (
+      (await response.json()) as {
+        data: (TaskRecord & { workChatConversationIds?: string[] })[];
+      }
+    ).data.find((item) => item.id === task.id);
+  };
+  return { ...h, accept, chats, row };
+}
+
+test('Create Task links the chat it was offered in, and tells nobody else of it', async () => {
+  const h = await proposalFixture();
+  const { status, task } = await h.accept();
+  expect(status).toBe(201);
+  ok(task);
+  expect(await h.chats(task)).toEqual([
+    { conversationId: 'chat', revision: 1 },
+  ]);
+  expect((await h.row(task))?.workChatConversationIds).toEqual(['chat']);
+  // Another person who may see the Task but not the chat learns nothing of it.
+  expect(await h.chats(task, 'other')).toEqual([]);
+  const seen = await h.row(task, 'other');
+  expect(seen?.title).toBe(OFFER.title);
+  expect(seen?.workChatConversationIds).toEqual([]);
+  expect(JSON.stringify(seen)).not.toMatch(/"chat"|hasDispatched|allWork/);
+  // The same answer accepted again is the same Task with the same link.
+  expect((await h.accept()).task?.id).toBe(task.id);
+  expect(await h.chats(task)).toHaveLength(1);
+});
+
+test('a chat outside the Project gets its Task without a link, and a hidden one gets none', async () => {
+  const h = await proposalFixture();
+  h.seed('no-project', 'owner', '');
+  const { status, task } = await h.accept('no-project');
+  expect(status).toBe(201);
+  ok(task);
+  expect(await h.chats(task)).toEqual([]);
+  const path = join(h.home, 'task-graph.json');
+  const before = readFileSync(path, 'utf8');
+  for (const hidden of ['private', 'cross-project'])
+    expect((await h.accept(hidden)).status, hidden).toBe(404);
+  expect(readFileSync(path, 'utf8')).toBe(before);
+  expect(JSON.parse(before).workChats).toEqual([]);
+});
+
+test('an unlinked chat stays unlinked when the same offer is accepted again; the next offer links it anew', async () => {
+  const h = await proposalFixture();
+  const { task } = await h.accept();
+  ok(task);
+  const unlinked = await h.app.request(`/api/tasks/${task.id}/work-chats`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      operationId: 'unlink',
+      task: { taskId: task.id, taskCreatedAt: task.createdAt },
+      conversationId: 'chat',
+      expectedRevision: 1,
+    }),
+  });
+  expect(unlinked.status, await unlinked.clone().text()).toBe(200);
+  expect((await h.accept()).task?.id).toBe(task.id);
+  expect(await h.chats(task)).toEqual([]);
+  const second = (await h.accept('chat', { turnId: 'later' })).task;
+  ok(second);
+  expect(second.id).not.toBe(task.id);
+  expect(await h.chats(second)).toHaveLength(1);
+  expect(await h.chats(task)).toEqual([]);
+});
+
+test('a save that fails leaves neither the Task nor the link', async () => {
+  const h = await proposalFixture();
+  const path = join(h.home, 'task-graph.json');
+  const before = readFileSync(path, 'utf8');
+  await expect(
+    h.graph.createTask(
+      { projectId: h.project.id, title: 'Half done' },
+      undefined,
+      undefined,
+      undefined,
+      {
+        chat: {
+          conversationId: 'chat',
+          current: () => {
+            throw new Error('the store went away');
+          },
+        },
+      },
+    ),
+  ).rejects.toThrow('the store went away');
+  expect(readFileSync(path, 'utf8')).toBe(before);
+});
+
+test('a chat that can no longer be opened leaves the list, and the Task stays', async () => {
+  const h = await proposalFixture();
+  const { task } = await h.accept();
+  ok(task);
+  vi.spyOn(h.sessions, 'resolveConversationOpen').mockResolvedValue(null);
+  expect(await h.chats(task)).toEqual([]);
+  expect((await h.row(task))?.workChatConversationIds).toEqual([]);
+});
 
 test('mounted composition uses real Conversation open/read authority, prepares linked targets, and hides another principal or Project', async () => {
   const h = await fixture();

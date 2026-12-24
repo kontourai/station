@@ -292,7 +292,7 @@ export function TaskPicker<TTarget>({
                     onNewTask(captured);
                   }}
                 >
-                  New Task from this
+                  Make this a Task
                 </Button>
               )}
               {submissionFailed && (

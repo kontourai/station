@@ -340,7 +340,7 @@ describe('mobile conversation focus', () => {
       'Make project coordinator',
       'Copy chat ID',
       'Chats',
-      'New Task from this',
+      'Make this a Task',
       'Background tasks — 2 running',
       'Full screen',
       'Chat settings',
@@ -887,16 +887,16 @@ describe('the ⋯ sheet’s copy rows (mobile parity)', () => {
   });
 });
 
-test('the phone chat actions offer New Task from this and dismiss the sheet before shaping', async () => {
+test('the phone chat actions offer Make this a Task and dismiss the sheet before shaping', async () => {
   const turnIntoTask = vi.fn();
   renderHeader({ onTurnIntoTask: turnIntoTask });
   await openActions();
   fireEvent.click(
-    await screen.findByRole('menuitem', { name: 'New Task from this' }),
+    await screen.findByRole('menuitem', { name: 'Make this a Task' }),
   );
   expect(turnIntoTask).toHaveBeenCalledTimes(1);
   expect(
-    screen.queryByRole('menuitem', { name: 'New Task from this' }),
+    screen.queryByRole('menuitem', { name: 'Make this a Task' }),
   ).toBeNull();
 });
 

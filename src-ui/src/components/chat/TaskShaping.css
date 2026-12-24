@@ -1,7 +1,8 @@
 .task-proposal {
   display: grid;
   gap: var(--k-space-3);
-  padding: var(--k-space-4);
+  max-inline-size: 40rem;
+  padding: var(--k-space-3) var(--k-space-4);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   background: var(--k-panel-raised);
@@ -16,10 +17,52 @@
   margin: 0;
 }
 .task-proposal h3 {
-  font-size: var(--k-text-lg);
+  font-size: var(--k-text-md);
 }
 .task-proposal h4 {
-  font-size: var(--k-text-md);
+  margin-block-end: var(--k-space-1);
+  font-size: var(--k-text-sm);
+}
+/* One line in place of the card once it is answered. */
+.task-proposal--created,
+.task-proposal--declined {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-block: var(--k-space-1);
+}
+.task-proposal--created {
+  border-color: color-mix(in srgb, var(--k-positive) 45%, var(--k-line));
+}
+.task-proposal--created .live-status-glyph {
+  color: var(--k-positive);
+}
+.task-proposal--declined {
+  background: transparent;
+  color: var(--k-text-muted);
+}
+.task-proposal--created > [role="alert"] {
+  grid-column: 1 / -1;
+}
+.task-proposal__answer {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.task-proposal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--k-space-2);
+}
+/* Beside the buttons while there is room, above them on a phone. */
+.task-proposal__actions .task-proposal__note {
+  flex: 1 1 14rem;
+}
+@media (max-width: 480px) {
+  .task-proposal__actions > .button {
+    flex: 1;
+  }
 }
 .task-proposal__eyebrow,
 .task-proposal__note {

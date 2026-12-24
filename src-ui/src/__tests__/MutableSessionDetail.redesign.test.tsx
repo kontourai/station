@@ -265,14 +265,14 @@ describe('a Task an automation rule started (#5869)', () => {
     station.hold = { held: true };
     await openRecord();
     expect(moreMenuLabels()).toEqual([
-      `New Task from this${AUTOMATION_CHAT_HELD_REASON}`,
+      `Make this a Task${AUTOMATION_CHAT_HELD_REASON}`,
       'Copy session ID',
     ]);
   });
 
   test('any other chat still offers it', async () => {
     await openRecord();
-    expect(moreMenuLabels()).toEqual(['New Task from this', 'Copy session ID']);
+    expect(moreMenuLabels()).toEqual(['Make this a Task', 'Copy session ID']);
   });
 });
 
@@ -414,7 +414,7 @@ describe('header', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['New Task from this', 'Copy session ID']);
+    ).toEqual(['Make this a Task', 'Copy session ID']);
     expect(menu.textContent).not.toContain(THREAD);
     const details = screen.getByTestId('session-details-disclosure');
     expect(details.textContent).toContain(THREAD);

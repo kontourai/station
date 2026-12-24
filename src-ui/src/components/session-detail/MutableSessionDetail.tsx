@@ -387,7 +387,7 @@ export function MutableSessionDetail({
       ? [
           {
             key: 'turn-into-task',
-            label: 'New Task from this',
+            label: 'Make this a Task',
             disabled: true,
             disabledReason: automationChatHeld,
             onSelect: () => {},
@@ -398,7 +398,7 @@ export function MutableSessionDetail({
       ? [
           {
             key: 'turn-into-task',
-            label: 'New Task from this',
+            label: 'Make this a Task',
             onSelect: () =>
               requestTaskShaping({
                 projectSlug: session.projectSlug,

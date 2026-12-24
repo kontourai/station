@@ -707,7 +707,7 @@ A chat started by an automation rule stays its own: its work isn't copied
 into another chat, Task or share link, and other chats' Agents can't read it.
 These hold whether or not the preview is on:
 
-- Fork, edit and resend, side chat, **New Task from this**, **Add to Task**,
+- Fork, edit and resend, side chat, **Make this a Task**, **Add to Task**,
   **Save to Project** and **Put in Orbit** show as unavailable, with the
   reason. **Share** and **New chat from this message** are not offered.
   Station itself refuses a fork, an edit and resend, a side chat, a new Task,

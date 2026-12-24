@@ -940,7 +940,7 @@ Personal Board proposal tools, and the person previews and applies the result
 in the Board. See [Personal Boards](../user/personal-boards.md).
 
 The Project page’s **New Task** action opens task shaping in the chat dock for
-that Project. **New Task from this** sends a shaping request in the source
+that Project. **Make this a Task** sends a shaping request in the source
 conversation without consuming its unsent draft or staged files. If a turn
 is running, the shaping request waits as a follow-up rather than steering that
 turn. The entry captures the selected Station before loading its controller;
@@ -2520,7 +2520,7 @@ is read-only. Open the original chat on its Station to create the Task.
 While an automation rule holds the original chat, the brief stays readable
 and explains why **Create Task** is unavailable.
 
-Chat actions offers **New Task from this** for a writable Station conversation,
+Chat actions offers **Make this a Task** for a writable Station conversation,
 sending shaping instructions in the same conversation after its tools and
 history are ready. Navigating away or changing Station during preparation
 cancels the request. A running turn keeps its work; the shaping request queues
@@ -2529,7 +2529,7 @@ further focus can be typed as the next message. The
 agent shapes a proposal; only **Create Task** on its card accepts the brief
 and links the source Session without assigning an Agent or execution Session. The Goal sentence is the description; the complete accepted markdown seeds the shared Task document through its authorized human edit path. Acceptance also clears shaping mode when the conversation has moved to another Session. A mismatched proposal asks for a fresh proposal; an oversized brief asks for a shorter one, including a brief over the 12,000-character proposal limit and one the Task document cannot hold (413, about 5,400 characters of plain text). The accepted brief is a replaceable revision candidate; a full immutable revision ledger no longer prevents seeding ([freeze policy](../decisions/revision-evidence-freeze-policy.md)). When the Task was created without its brief, the card offers **Open Task**. A transient seed failure retains the Task and shows a recoverable acceptance error; retry reuses the source identity and never overwrites a populated document. Shaping instructions use model context, leaving
 the person's idea as the visible message. The answer/input **Add to Task**
-picker offers **New Task from this** even with an empty Task catalog.
+picker offers **Make this a Task** even with an empty Task catalog.
 
 In a chat, **Browse all conversations** opens the saved conversation list
 with rename and delete actions. Choose a saved chat to open its transcript

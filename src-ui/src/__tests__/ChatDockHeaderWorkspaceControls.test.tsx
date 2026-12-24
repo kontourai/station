@@ -700,7 +700,7 @@ describe('ChatDockHeader More menu groups', () => {
       moreActions: [
         {
           key: 'turn-into-task',
-          label: 'New Task from this',
+          label: 'Make this a Task',
           onSelect: vi.fn(),
         },
       ],
@@ -745,7 +745,7 @@ describe('ChatDockHeader More menu groups', () => {
         },
         {
           key: 'turn-into-task',
-          label: 'New Task from this',
+          label: 'Make this a Task',
           onSelect: vi.fn(),
         },
       ],
@@ -761,7 +761,7 @@ describe('ChatDockHeader More menu groups', () => {
       expect.stringMatching(/^Open chat…/),
       '—',
       'Changed files',
-      'New Task from this',
+      'Make this a Task',
       'Background tasks',
       '—',
       'Copy chat ID',

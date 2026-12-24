@@ -5225,7 +5225,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             group: 'chat' as const,
             label: activeSession?.taskShaping
               ? 'Stop shaping this Task'
-              : 'New Task from this',
+              : 'Make this a Task',
             onSelect: turnIntoTask,
           },
         ]
@@ -5234,7 +5234,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             {
               key: 'turn-into-task',
               group: 'chat' as const,
-              label: 'New Task from this',
+              label: 'Make this a Task',
               disabled: true,
               disabledReason: automationHeldReason,
               onSelect: () => {},
@@ -7141,7 +7141,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       onTurnIntoTask: turnIntoTask,
                       turnIntoTaskLabel: activeSession?.taskShaping
                         ? 'Stop shaping this Task'
-                        : 'New Task from this',
+                        : 'Make this a Task',
                       onOpenConversation: requestOpenConversation,
                       onOpenInbox: mobileInboxShown
                         ? undefined

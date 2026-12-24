@@ -233,16 +233,16 @@ A Task is a durable, user-addressable work identity belonging to a Project. It s
 
 **New Task** on a Project, its Tasks layout, or Home starts a shaping
 chat in the normal composer, with a compact, removable **Shaping a Task** chip and the existing Project and Agent choices. Describe a rough idea or a clear one-liner. The
-Agent can ask questions or return a proposal with a title, goal, **Done when**
-checklist and suggested first step. Only **Create Task** on that card accepts
-it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the shaping Session without assigning an Agent or execution Session. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
+Agent can ask questions or return a proposal with a title, goal, and **Done when**
+checklist. **Not now** folds the card to one line on this device, with **Show
+again**. Only **Create Task** on that card accepts it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the chat, without assigning an Agent or execution Session. The person stays in the chat, and the card becomes **Task created** with **Open Task**. A chat of the Task's own Project also appears under **Linked chats**, where **Unlink** takes it out again. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
 
-Choose **New Task from this** in a chat's More menu to prepare a shaping request
+Choose **Make this a Task** in a chat's More menu to prepare a shaping request
 in that conversation. Station keeps your unsent draft and staged files; if a
 turn is running, the request waits as a follow-up rather than steering it.
 Navigating away or changing Station while preparation is pending cancels the
 entry. Add any focus as your next chat message.
-**Add to Task** offers **New Task from this** even when no Tasks exist;
+**Add to Task** offers **Make this a Task** even when no Tasks exist;
 it shapes the selected answer or input in the same conversation. The chat and
 its existing answers remain available. An unavailable engine or malformed
 proposal remains a chat, without an accepted Task.

@@ -7460,6 +7460,7 @@ export function configureRuntimeRoutes(
         );
       },
       proposalBriefAvailable: () => projectTaskRoomRuntime !== undefined,
+      chatForNewTask: taskRelationshipAuthority.chatForNewTask,
       seedProposalBrief: (input) =>
         projectTaskRoomRuntime?.seedProposalBrief(input) ??
         Promise.resolve(false),

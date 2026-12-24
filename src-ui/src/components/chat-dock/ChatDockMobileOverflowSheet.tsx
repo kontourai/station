@@ -217,7 +217,7 @@ export function ChatDockMobileOverflowSheet({
             className="composer-actions-menu__item"
             onClick={() => run(overflow.onTurnIntoTask!)}
           >
-            {overflow.turnIntoTaskLabel ?? 'New Task from this'}
+            {overflow.turnIntoTaskLabel ?? 'Make this a Task'}
           </button>
         )}
         {overflow.onOpenConversationHistory && (
