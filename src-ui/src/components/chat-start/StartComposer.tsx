@@ -49,6 +49,8 @@ import './StartComposer.css';
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
 const loadStartDictation = () => import('./StartDictation');
+/** Between leaving the field and the press on Start that caused it. */
+const JUST_LEFT_MS = 700;
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
 const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
   shared: 'Current checkout',
@@ -477,6 +479,7 @@ export function StartComposer({
   });
   const ownTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fieldRef = textareaRef ?? ownTextareaRef;
+  const leftFieldAt = useRef(0);
   // Not started after all: what was typed since stands behind the message.
   const wasPending = useRef(false);
   const giveTypingBack = useEffectEvent(() => {
@@ -677,7 +680,13 @@ export function StartComposer({
         event.preventDefault();
         if (!canStart || pending) return;
         setStarts((count) => count + 1);
-        if (promptReadOnly === undefined) holdTyping(fieldRef.current);
+        // A press on Start takes the focus from the field first. On a phone
+        // whose keyboard was away already, it stays away.
+        const writing =
+          document.activeElement === fieldRef.current ||
+          Date.now() - leftFieldAt.current < JUST_LEFT_MS;
+        if (promptReadOnly === undefined && (writing || !coarsePointer))
+          holdTyping();
         onStart();
       }}
     >
@@ -767,6 +776,9 @@ export function StartComposer({
               : undefined
           }
           className="editor-textarea start-composer__input"
+          onBlur={() => {
+            leftFieldAt.current = Date.now();
+          }}
           aria-label="What would you like done?"
           placeholder={placeholder}
           rows={compact ? 1 : 3}

@@ -31,7 +31,7 @@ afterEach(() => {
 
 test('keys typed before the new box is there stand in it, in order', () => {
   type('First message');
-  holdTyping(start);
+  holdTyping();
   start.remove();
   type('Next ');
   giveTypingTo(intoChat);
@@ -44,14 +44,14 @@ test('keys typed before the new box is there stand in it, in order', () => {
 });
 
 test('a refused start gives the text back, and the focus', () => {
-  holdTyping(start);
+  holdTyping();
   type('Next words');
   expect(takeTypingBack()).toEqual({ text: 'Next words', focus: true });
   expect(takeTypingBack()).toBeUndefined();
 });
 
 test('a started chat keeps what was typed for it', () => {
-  holdTyping(start);
+  holdTyping();
   type('Next words');
   giveTypingTo(intoChat);
   expect(takeTypingBack()).toBeUndefined();
@@ -61,7 +61,7 @@ test('a started chat keeps what was typed for it', () => {
 });
 
 test('moving the focus elsewhere hands the text over and leaves it there', () => {
-  holdTyping(start);
+  holdTyping();
   type('Next');
   giveTypingTo(intoChat);
   other.focus();
@@ -70,7 +70,7 @@ test('moving the focus elsewhere hands the text over and leaves it there', () =>
 });
 
 test('another window taking the focus ends nothing', () => {
-  holdTyping(start);
+  holdTyping();
   type('Next');
   giveTypingTo(intoChat);
   const field = document.activeElement as HTMLTextAreaElement;
@@ -83,11 +83,4 @@ test('another window taking the focus ends nothing', () => {
   document.body.append(chat);
   chat.focus();
   expect(chat.value).toBe('Next words');
-});
-
-test('Start pressed without the box in use takes no focus', () => {
-  other.focus();
-  holdTyping(start);
-  expect(document.activeElement).toBe(other);
-  expect(takeTypingBack()).toBeUndefined();
 });

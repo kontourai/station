@@ -29,10 +29,9 @@ function handOver() {
   if (text) give?.(text);
 }
 
-/** Start was pressed with `from` in use: holds the focus from here on. */
-export function holdTyping(from: HTMLElement | null) {
+/** Start was pressed by somebody writing: holds the focus from here on. */
+export function holdTyping() {
   finish();
-  if (!from || document.activeElement !== from) return;
   field = document.createElement('textarea');
   // The new chat's box may take the focus from here (`useWorkingChatFocus`).
   field.dataset.workingChatOrigin = '';
