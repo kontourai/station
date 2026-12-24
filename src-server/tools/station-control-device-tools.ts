@@ -69,13 +69,13 @@ export function registerDeviceTools(registry: StationControlToolRegistry) {
     .describe('session.sessionId from device_open or device_list.');
   registry.tool(
     'device_list',
-    'List accessible local and SSH-hosted simulators/emulators and sessions opened in this conversation. Needs a bound verified session.',
+    'List accessible local and SSH-hosted simulators/emulators and sessions opened in this conversation. inUseByAnotherChat marks a device another chat is using: choose one without it. Needs a bound verified session.',
     {},
     async () => callDevice('list', {}),
   );
   registry.tool(
     'device_open',
-    'Start a local or SSH-hosted device if needed, or open its shared live session without acquiring control. Returns starting while booting; retry with the running device ID from device_list. Requests Device pane reveal in the active conversation by default; reveal:false opens in the background. revealRequested is not confirmation that a user viewed it.',
+    'Start a local or SSH-hosted device if needed, or open its shared live session without acquiring control. The device then stays with this chat while its reply runs (30 minutes after the last use at most) and for 5 minutes after, or until device_close. device-in-use means another chat has it: use one of freeDevices, or wait freeWithinMinutes; do not retry sooner. A shared device keeps what was left open, so check the screen first. Returns starting while booting; retry with the running device ID from device_list. Requests Device pane reveal in the active conversation by default; reveal:false opens in the background. revealRequested is not confirmation that a user viewed it.',
     {
       platform: z.enum(['ios', 'android']),
       reveal: z.boolean().optional(),

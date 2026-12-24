@@ -959,6 +959,19 @@ device does not leave an idle agent blocking the human Tools drawer. Input
 responses carry the lease after completion/release; it may still name the agent
 if another concurrent call remains active.
 
+Between calls a device stays with the chat whose Agent last used it: while that
+Agent's reply runs, for at most 30 minutes after the last use, and otherwise for
+five minutes after it. Closing the session or deleting the chat frees it at
+once. Until then every tool of another chat is refused `device-in-use`, with
+`freeWithinMinutes`, up to five `freeDevices` and a sentence that says what to
+do; it never says which chat has the device. `device_list` marks such a device
+`inUseByAnotherChat`. Agents of one chat share its devices, and a refused call
+does not count as use. This holds back other chats' Agents only: a person can
+take over at any time, and the Agent is told that a person did. Station keeps it
+in memory, so a restart frees every device. It keeps two chats from disturbing
+each other; it does not separate them, because a shared device shows whoever
+uses it next what was left open.
+
 Complete pointer/key gestures within one batch: send down/move/up or key down/up
 together. Unmatched presses/releases return `incomplete-gesture` before any event
 is sent. Cross-call holds, drags and held keys are unsupported, and this API has

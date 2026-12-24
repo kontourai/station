@@ -119,9 +119,13 @@ for the full rules.
 ## Reserve a fresh device
 
 A regular share lets several Projects use the same screen, apps and data.
-Only one person or Agent drives at a time. For a clean device between
-Projects, turn on **Device lab** under **Settings → Advanced → Feature
-previews** on a personal Station.
+Whoever uses a shared device next sees what was left open on it.
+Only one person or Agent drives at a time. While an Agent works with a device,
+Agents of other chats wait: until five minutes after its last use, or up to 30
+minutes while its reply still runs. You can take over at any time.
+
+For a clean device between Projects, turn on **Device lab** under **Settings →
+Advanced → Feature previews** on a personal Station.
 
 1. In **Device → Device lab → Providers**, the operator allows **Local**,
    **USB phone** or a remote service. Allowing an integration saves no credentials.
