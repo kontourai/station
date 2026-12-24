@@ -237,7 +237,10 @@ describe('managed dependency graph uses canonical lifecycle owners', () => {
     expect(
       f.installDeps.packageMcpJournal.currentInstallation('leaf').state,
     ).toBe('not-observed');
-    expect(existsSync(join(f.root, 'agents', 'child-agent'))).toBe(false);
+    const childAgent = join(f.root, 'agents', 'child-agent');
+    expect(existsSync(join(childAgent, 'agent.json'))).toBe(false);
+    // Only the plugin's name stays, so its chats keep an owner.
+    expect(existsSync(join(childAgent, '.station-kept-chats.json'))).toBe(true);
     expect(existsSync(child.packageRoot)).toBe(true);
     expect(existsSync(leaf.packageRoot)).toBe(true);
     expect(readFileSync(join(child.dataRoot!, 'state'), 'utf8')).toBe(
