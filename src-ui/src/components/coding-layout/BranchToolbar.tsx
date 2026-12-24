@@ -26,10 +26,14 @@ import {
 } from '../icons/Glyph';
 import { resolveActiveRepo } from './activeRepo';
 import './BranchToolbar.css';
+import { Button } from '../Button';
 import { SkeletonList } from '../state';
 import { AttachedNotice } from '../state/AttachedNotice';
 import { CommitChooser, type CommitResult } from './CommitChooser';
 import { CommitResultNotice } from './CommitResultNotice';
+
+const commits = (count: number) =>
+  `${count} ${count === 1 ? 'commit' : 'commits'}`;
 
 /** `work/harbor-tides` is shown by its last part; that names the folder. */
 const folderNamed = (openIn: string) =>
@@ -129,6 +133,7 @@ export function BranchToolbar({
   const isClean = statusResolved && !!gitStatus && dirtyCount === 0;
   const ahead = gitStatus?.ahead ?? 0;
   const behind = gitStatus?.behind ?? 0;
+  const unpushed = gitStatus?.unpushed ?? ahead;
   // #1536 G5: Push was live in a checkout with nowhere to push, so the only
   // way to learn there was no remote was to press it and read git's error.
   // `absent` is a positive observation; `unknown` (or an older server that
@@ -328,16 +333,21 @@ export function BranchToolbar({
   // resolved, clean read takes it away; a loading or errored read keeps it,
   // because neither has earned the claim that there is nothing to do.
   const showCommitRow = showCommit && !isClean && repoLocation !== null;
+  // With nothing left to commit, the next step stands where the list was.
+  const showPushRow =
+    showCommit && isClean && unpushed > 0 && !noRemote && repoLocation !== null;
+  const row = showCommitRow ? 'commit' : showPushRow ? 'push' : 'none';
   /** Kept here because a commit that empties the tree takes the row away. */
   const [committed, setCommitted] = useState<
     (CommitResult & { root: string }) | null
   >(null);
   const clearCommitted = useCallback(() => setCommitted(null), []);
   useEffect(() => {
-    if (showCommitRow || !focusChipWhenRowLeaves.current) return;
+    // Never onto Push itself: Enter commits, and a second one must not push.
+    if (row === 'commit' || !focusChipWhenRowLeaves.current) return;
     focusChipWhenRowLeaves.current = false;
     triggerRef.current?.focus();
-  }, [showCommitRow]);
+  }, [row]);
 
   // No repos discovered. Subtle, non-error inline toolbar note — a short
   // status phrase inside a horizontal toolbar row, not a list/card placeholder,
@@ -380,9 +390,25 @@ export function BranchToolbar({
   const hasActions = !!repoRoot;
   const pushName = noRemote
     ? 'Push unavailable — no remote configured'
-    : ahead > 0
-      ? `Push ${ahead} commit(s)`
+    : unpushed > 0
+      ? `Push ${commits(unpushed)}`
       : 'Push to remote';
+  const pushBranch = () => {
+    clearCommitted();
+    push.mutate(
+      { setUpstream: true },
+      {
+        onSuccess: () => {
+          // The row that asked for it leaves with the last commit.
+          focusChipWhenRowLeaves.current = true;
+          setCommitted({
+            title: unpushed > 0 ? `Pushed ${commits(unpushed)}` : 'Pushed',
+            root: repoRoot!,
+          });
+        },
+      },
+    );
+  };
 
   return (
     <div className="branch-toolbar" ref={rootRef}>
@@ -669,12 +695,12 @@ export function BranchToolbar({
                 : pushName
             }
             disabled={push.isPending || !hasActions || noRemote}
-            onClick={() => push.mutate({ setUpstream: true })}
+            onClick={pushBranch}
           >
             <ArrowUpGlyph />
-            {(ahead > 0 || behind > 0) && (
+            {(unpushed > 0 || behind > 0) && (
               <span className="branch-toolbar__sync" aria-hidden="true">
-                {ahead > 0 ? `${ahead}` : ''}
+                {unpushed > 0 ? `${unpushed}` : ''}
                 {behind > 0 ? `↓${behind}` : ''}
               </span>
             )}
@@ -712,6 +738,21 @@ export function BranchToolbar({
             setCommitted({ ...result, root: repoRoot! });
           }}
         />
+      )}
+
+      {showPushRow && (
+        <div className="branch-toolbar__unpushed">
+          <span>{`${commits(unpushed)} not pushed`}</span>
+          <Button
+            variant="primary"
+            size="sm"
+            pending={push.isPending}
+            pendingLabel="Pushing…"
+            onClick={pushBranch}
+          >
+            Push
+          </Button>
+        </div>
       )}
 
       {showCommit && (

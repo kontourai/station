@@ -10,6 +10,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -390,9 +391,7 @@ describe('BranchToolbar', () => {
     expect(screen.queryByRole('button', { name: 'Commit 1 file' })).toBeNull();
     expect(screen.queryByLabelText('Commit message')).toBeNull();
     // Push stays: the ahead count is what it carries.
-    expect(
-      screen.getByRole('button', { name: 'Push 2 commit(s)' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Push 2 commits' })).toBeTruthy();
   });
 
   test('showCommit={false} keeps the first row and drops the commit row even on a dirty tree', () => {
@@ -408,9 +407,7 @@ describe('BranchToolbar', () => {
     expect(
       screen.getByRole('button', { name: /Current branch: main/ }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Push 2 commit(s)' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Push 2 commits' })).toBeTruthy();
   });
 
   test('a commit that empties the tree hands focus to the branch chip, not <body>', () => {
@@ -475,7 +472,7 @@ describe('BranchToolbar', () => {
 
   test('Push is an icon that counts the commits ahead, and bare when none', () => {
     render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
-    const push = screen.getByRole('button', { name: 'Push 2 commit(s)' });
+    const push = screen.getByRole('button', { name: 'Push 2 commits' });
     // No word on the control: the glyph and the count.
     expect(push.textContent).toBe('2');
     expect(push.querySelector('svg')).toBeTruthy();
@@ -539,7 +536,10 @@ describe('BranchToolbar', () => {
   test('Push fires push', () => {
     render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
     fireEvent.click(screen.getByRole('button', { name: /Push/ }));
-    expect(pushMutate).toHaveBeenCalledWith({ setUpstream: true });
+    expect(pushMutate).toHaveBeenCalledWith(
+      { setUpstream: true },
+      expect.anything(),
+    );
   });
 
   /**
@@ -548,6 +548,43 @@ describe('BranchToolbar', () => {
    * `absent` is a positive observation; `unknown` is not, and taking the
    * action away on no evidence is the mirror defect.
    */
+  test('with nothing left to commit, what is not pushed yet offers Push where the list was', () => {
+    const status = (change: object) => {
+      state.statusByRoot = {
+        '/repo': { ...makeStatus('fix/tide', false), ahead: 0, ...change },
+      };
+    };
+    // A new branch follows none, so it is ahead of none and still unpushed.
+    status({ unpushed: 1 });
+    const bar = (showCommit?: boolean) => (
+      <BranchToolbar
+        projectSlug="acme"
+        workingDir="/repo"
+        showCommit={showCommit}
+      />
+    );
+    const { rerender } = render(bar());
+    const row = screen.getByText('1 commit not pushed').parentElement!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Push' }));
+    expect(pushMutate).toHaveBeenCalledTimes(1);
+    act(() => pushMutate.mock.calls[0]![1].onSuccess());
+    expect(said()).toContain('Pushed 1 commit');
+
+    for (const change of [
+      { unpushed: 0 },
+      { unpushed: 1, remote: 'absent' },
+      { unpushed: 1, changes: ['M src/app.ts'], unstaged: 1 },
+    ]) {
+      status(change);
+      rerender(bar());
+      expect(screen.queryByText('1 commit not pushed')).toBeNull();
+    }
+    // The pull requests view has its own work to show.
+    status({ unpushed: 1 });
+    rerender(bar(false));
+    expect(screen.queryByText('1 commit not pushed')).toBeNull();
+  });
+
   describe('Push and the remote it needs', () => {
     test('is disabled, and says why, when the checkout has no remote', () => {
       state.statusByRoot = {
@@ -579,7 +616,10 @@ describe('BranchToolbar', () => {
         }) as HTMLButtonElement;
         expect(push.disabled).toBe(false);
         fireEvent.click(push);
-        expect(pushMutate).toHaveBeenCalledWith({ setUpstream: true });
+        expect(pushMutate).toHaveBeenCalledWith(
+          { setUpstream: true },
+          expect.anything(),
+        );
       },
     );
   });

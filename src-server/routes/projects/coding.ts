@@ -1055,6 +1055,15 @@ export function createCodingRoutes(
             ahead = parseInt(trackParts[0], 10) || 0;
             behind = parseInt(trackParts[1], 10) || 0;
           }
+          // A branch that follows nothing yet, as a chat's separate copy
+          // starts on, is ahead of no branch; what no remote has is still to
+          // be pushed.
+          const unpushed =
+            trackParts.length === 2
+              ? ahead
+              : await git(['rev-list', '--count', 'HEAD', '--not', '--remotes'])
+                  .then(({ stdout }) => Number.parseInt(stdout, 10) || 0)
+                  .catch(() => 0);
 
           const projectBase = compareProjectBase
             ? await (async () => {
@@ -1107,6 +1116,7 @@ export function createCodingRoutes(
             // belongs to.
             repoRoot: repository.top,
             branch: branchOut.stdout.trim(),
+            unpushed,
             changes,
             staged,
             unstaged,

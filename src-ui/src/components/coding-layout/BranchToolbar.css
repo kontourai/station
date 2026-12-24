@@ -359,6 +359,16 @@
   opacity: 0.6;
 }
 
+.branch-toolbar__unpushed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  padding-bottom: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
 .branch-toolbar__commit-btn {
   flex: none;
   align-self: stretch;

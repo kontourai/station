@@ -887,12 +887,16 @@ describe.skipIf(process.platform === 'win32')(
       expect(plain(copy, ['show', '--name-only', '--format=%s', 'HEAD'])).toBe(
         'round the tide\n\ntide.txt',
       );
+      // Its branch follows none yet, and still says what is to be pushed.
+      const waiting = async () => (await status(copy)).json.data.unpushed;
+      expect(await waiting()).toBe(1);
       const pushed = await post('/git/push', {
         projectSlug: 'acme',
         path: copy,
       });
       expect(pushed.status, JSON.stringify(pushed.json)).toBe(200);
       expect(bareHead('fix/tide')).toBe(head(copy));
+      expect(await waiting()).toBe(0);
       // The Project's own folder, its branch and its changes are untouched.
       expect(head()).toBe(main);
       expect((await status()).json.data.changes).not.toHaveLength(0);
