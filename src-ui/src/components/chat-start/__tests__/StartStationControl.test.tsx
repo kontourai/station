@@ -197,7 +197,6 @@ describe('StartStationControl', () => {
   });
 
   test('with one Station, Fleet adds no Runs on choice', () => {
-    previews.add('station-fleet-dashboard');
     render(<StartStationControl canChoose onOpen={vi.fn()} />);
     expect(
       screen.queryByRole('button', { name: /Runs on kontour/ }),
@@ -205,7 +204,6 @@ describe('StartStationControl', () => {
   });
 
   test('a paired Station makes Runs on a choice that offers Manage fleet', () => {
-    previews.add('station-fleet-dashboard');
     reads.peers = { isSuccess: true, isError: false, data: [PAIRED] };
     const open = vi.fn();
     render(<StartStationControl canChoose onOpen={open} />);
@@ -616,7 +614,8 @@ describe('the start menus wire the Station choice to the start', () => {
     expect(within(online).getByText('Online')).toBeTruthy();
     expect(within(unknown).queryByText('Online')).toBeNull();
     expect(within(unknown).getByText('Not checked')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Manage fleet' })).toBeNull();
+    // A second Station exists, so Manage fleet is offered beside them.
+    expect(screen.getByRole('button', { name: 'Manage fleet' })).toBeTruthy();
     for (const name of [/brian-media/, /old-host/])
       expect(
         (screen.getByRole('button', { name }) as HTMLButtonElement).disabled,

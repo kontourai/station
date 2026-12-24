@@ -537,7 +537,7 @@ test('a correction is recalled with the reviewer’s value and keeps what was ex
   });
 });
 
-test('every new route refuses a missing identity, another person and a disabled preview, and runs the delivery guard', async () => {
+test('every new route refuses a missing identity, another person and the Private memory setting off, and runs the delivery guard', async () => {
   const h = await contradiction();
   const [item] = (await h.json(await h.get('/memory/queue'))).items;
   const routes: [string, string, unknown?][] = [
@@ -576,9 +576,10 @@ test('every new route refuses a missing identity, another person and a disabled 
     h.state.allowRead = true;
     h.state.enabled = false;
     const off = await call(method, path, h.as('human'), body);
-    expect(off.status, `${method} ${path} preview off`).toBe(404);
+    expect(off.status, `${method} ${path} setting off`).toBe(404);
     expect(await off.json()).toMatchObject({
-      code: 'feature_preview_disabled',
+      code: 'setting_disabled',
+      setting: 'privateMemory',
     });
     h.state.enabled = true;
   }

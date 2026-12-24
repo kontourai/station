@@ -934,9 +934,10 @@ describe('Devices with access', () => {
           name: 'Change access for Windows · Chrome',
         }),
       );
-      const editor = document.querySelector(
-        '.station-access-editor',
-      ) as HTMLElement;
+      // The device's own editor: the MCP access section shares the class.
+      const editor = screen
+        .getByRole('radio', { name: /Delegation/ })
+        .closest('.station-access-editor') as HTMLElement;
       expect(editor.textContent).toContain(
         'role caps this device to Read-only',
       );

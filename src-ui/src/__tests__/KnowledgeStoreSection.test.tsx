@@ -372,8 +372,10 @@ describe('KnowledgeStoreSection', () => {
     render(<KnowledgeStoreSection />);
 
     fireEvent.click(
+      // Scoped recall is always on, so beside folders this connects a
+      // writable store.
       screen.getByRole('button', {
-        name: 'Connect an existing Obsidian vault instead',
+        name: 'Connect a writable Obsidian store',
       }),
     );
 
@@ -410,8 +412,10 @@ describe('KnowledgeStoreSection', () => {
     render(<KnowledgeStoreSection />);
 
     fireEvent.click(
+      // Scoped recall is always on, so beside folders this connects a
+      // writable store.
       screen.getByRole('button', {
-        name: 'Connect an existing Obsidian vault instead',
+        name: 'Connect a writable Obsidian store',
       }),
     );
     fireEvent.change(screen.getByLabelText('Obsidian vault path'), {

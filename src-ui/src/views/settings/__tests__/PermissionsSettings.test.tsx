@@ -78,6 +78,8 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
   useEngineConnectionsQuery: () => ({ data: fixture.engines }),
   useFeaturePreviewsQuery: () => ({
     data: [
+      // A host that serves the grant routes lists the graduated entry as on.
+      { id: 'delegation-grants', enabled: true, graduated: true },
       { id: 'codex-bound-browser-device-tools', enabled: fixture.codexPreview },
       ...(fixture.chatLogRequests ? [fixture.chatLogRequests] : []),
       ...(fixture.stationTools ? [fixture.stationTools] : []),

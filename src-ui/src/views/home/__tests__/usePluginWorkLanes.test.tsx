@@ -328,7 +328,14 @@ test('drops refused remote rows and keeps local work visible', async () => {
   await waitFor(() =>
     expect(result.current).toMatchObject({
       state: 'last-known',
-      lanes: { idle: [{ id: 'idle' }, { id: 'task' }], running: [] },
+      // The person settled `idle` (the host's work state), so it is Settled.
+      lanes: {
+        idle: [{ id: 'task' }],
+        running: [],
+        settled: expect.arrayContaining([
+          expect.objectContaining({ id: 'idle' }),
+        ]),
+      },
     }),
   );
 });
@@ -357,10 +364,10 @@ test.each([routes.tasks, routes.remote])(
         state: 'last-known',
         observedAt: older,
         lanes: {
-          idle: [
-            { id: 'idle', status: 'Last known: Idle' },
-            { id: 'task', status: 'Last known: Task · Not started' },
-          ],
+          idle: [{ id: 'task', status: 'Last known: Task · Not started' }],
+          settled: expect.arrayContaining([
+            expect.objectContaining({ id: 'idle' }),
+          ]),
           running: [
             { id: 'remote:build:thread-remote', status: 'Last known: Working' },
           ],

@@ -152,7 +152,8 @@ test('cache numbers show only with Developer tools on', () => {
         id: 'chat',
         conversationId: 'chat/a',
         orchestrationProvider: 'station-agent',
-      } as Parameters<typeof chatUsageSource>[0]['chat'],
+        messages: [],
+      } as unknown as Parameters<typeof chatUsageSource>[0]['chat'],
     });
   expect(source(false)?.showContextCache).toBe(false);
   expect(source(true)?.showContextCache).toBe(true);

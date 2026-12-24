@@ -91,9 +91,25 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://test.local',
     authorityKey: 'host-authority',
+    draftRecoveryKey: 'host-draft-key',
     isCurrent: () => true,
   }),
 }));
+// A verified Station: staging an Agent change (graduated 2026-12-21) has
+// settled, so Switch agent is decided by the hold, not "Checking…".
+vi.mock('../contexts/AuthorityPersistenceContext', async (load) => {
+  const actual =
+    await load<typeof import('../contexts/AuthorityPersistenceContext')>();
+  return {
+    ...actual,
+    useAuthorityPersistence: () => ({
+      ...actual.useAuthorityPersistence(),
+      status: 'verified',
+      namespace: 'host-namespace',
+      observation: { principal: { id: 'operator' } },
+    }),
+  };
+});
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
   useAgentsLoaded: () => true,

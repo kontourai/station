@@ -141,9 +141,8 @@ describe('KnowledgeConnectionView (customize-14)', () => {
 
     render(<KnowledgeConnectionView />);
 
-    const heading = screen.getByRole('heading', {
-      name: /Agents can search your files/,
-    });
+    // With a verified Station, scoped recall (always on) names it Agent index.
+    const heading = screen.getByRole('heading', { name: /Agent index/ });
     expect(within(heading).getByText('On')).toBeTruthy();
     expect(screen.queryByText('Off')).toBeNull();
   });
@@ -159,9 +158,8 @@ describe('KnowledgeConnectionView (customize-14)', () => {
 
     render(<KnowledgeConnectionView />);
 
-    const heading = screen.getByRole('heading', {
-      name: /Agents can search your files/,
-    });
+    // With a verified Station, scoped recall (always on) names it Agent index.
+    const heading = screen.getByRole('heading', { name: /Agent index/ });
     expect(within(heading).getByText('Off')).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Choose a search model' }),
@@ -192,9 +190,8 @@ describe('KnowledgeConnectionView (customize-14)', () => {
 
     render(<KnowledgeConnectionView />);
 
-    const heading = screen.getByRole('heading', {
-      name: /Agents can search your files/,
-    });
+    // With a verified Station, scoped recall (always on) names it Agent index.
+    const heading = screen.getByRole('heading', { name: /Agent index/ });
     expect(within(heading).getByText('Off')).toBeTruthy();
     expect(
       screen.getByText(
@@ -443,6 +440,10 @@ describe('KnowledgeConnectionView (customize-14)', () => {
   it('a dirty data-directory edit intercepts navigation with the discard confirmation instead of silently navigating away', () => {
     connectionsQueryData = [ollamaEmbedding, builtInStore];
     knowledgeStatusQueryState = searchOnStatus();
+    // A connected source, so Your knowledge links to Settings.
+    rootsQuery = {
+      data: [{ adapterId: 'kit-obsidian-store', registrationId: 'notes' }],
+    };
     render(<KnowledgeConnectionView />);
     fireEvent.click(screen.getByRole('button', { name: /^Advanced/ }));
 

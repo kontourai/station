@@ -255,13 +255,23 @@ async function expectSectionFocus(key: string, name: string) {
   });
 }
 
-test('previews off: exactly General, Workspace, Chat defaults, Tools and Views', async () => {
+test('previews off: exactly General, Workspace, Chat defaults, Tools, Views, Memory and Usage', async () => {
   settings('general');
+  // Memory and Usage are ordinary sections since Project coordination's
+  // preview retired.
   expect(
     rail()
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['General', 'Workspace', 'Chat defaults', 'Tools', 'Views']);
+  ).toEqual([
+    'General',
+    'Workspace',
+    'Chat defaults',
+    'Tools',
+    'Views',
+    'Memory',
+    'Usage',
+  ]);
   expect(
     await screen.findByRole('heading', { name: 'Instructions for agents' }),
   ).toBeTruthy();
@@ -375,18 +385,17 @@ test.each(['direct', 'operator-passkey', 'operator-sign-in', 'shared'])(
   },
 );
 
-test('the old Brief link opens General and a disabled Memory link explains how to enable it', async () => {
+test('the old Brief link opens General, and Memory opens with no preview to turn on', async () => {
   const mounted = settings('brief');
   expect(await screen.findByLabelText('Goal')).toBeTruthy();
   expect(window.location.search).toBe('?section=general');
   mounted.unmount();
   settings('memory');
+  expect(await screen.findByRole('group', { name: 'Memory' })).toBeTruthy();
+  expect(screen.queryByText(/is off/)).toBeNull();
   expect(
-    screen.getByText('Project memory, models and usage is off'),
-  ).toBeTruthy();
-  expect(
-    screen.getByRole('button', { name: 'Enable it in Feature previews' }),
-  ).toBeTruthy();
+    screen.queryByRole('button', { name: 'Enable it in Feature previews' }),
+  ).toBeNull();
 });
 
 test('General describes the display text, enforces the brief limits, and shows the Delete preview inline', async () => {
@@ -644,15 +653,9 @@ test('Chat defaults offers Full access and keeps the selected draft when Station
   );
 });
 
-test('Chat defaults offers to clear stored Task effort only with the preview on', async () => {
+test('Chat defaults offers to clear stored Task effort', async () => {
   fixture.project.taskEffort = 'low';
   const notice = 'This project has older Task model and effort settings.';
-  const previewOff = settings('chat-defaults');
-  await screen.findByRole('combobox', { name: 'Agent' });
-  expect(screen.queryByText(notice)).toBeNull();
-  previewOff.unmount();
-
-  fixture.previews.add('project-coordination');
   settings('chat-defaults');
   expect(await screen.findByText(notice)).toBeTruthy();
   expect(screen.queryByRole('combobox', { name: /effort/i })).toBeNull();

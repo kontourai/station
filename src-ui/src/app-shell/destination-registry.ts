@@ -55,6 +55,13 @@ export type DestinationIconId =
  */
 export const DEVELOPER_TOOLS_FLAG = 'device:developer-tools';
 
+/**
+ * Gates Fleet's palette entry: present once a second Station exists
+ * (`useFleetVisible`). The command palette adds it to the flags it passes;
+ * the route itself stays reachable.
+ */
+export const SECOND_STATION_FLAG = 'device:second-station';
+
 interface DestinationBadgeContext {
   attentionCount: number;
 }
@@ -535,6 +542,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     label: () => STATION_FLEET_LABEL,
     keywords: ['fleet', 'station', 'execution hosts'],
     hiddenFromNav: true,
+    previewFlag: SECOND_STATION_FLAG,
     palette: { order: 57 },
     view: { type: 'station', section: 'fleet' },
   },
