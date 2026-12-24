@@ -352,10 +352,29 @@ test('context support is negotiated, the selected reference survives newer brief
   ).rejects.toThrow('acknowledgement');
 });
 
+const TASK_HOLDER = {
+  place: { kind: 'task', id: 'task-2', title: 'Fix the total' },
+} as const;
+const CHAT_HOLDER = {
+  name: 'Harbor Helper',
+  waitsFor: 'approval',
+  yours: true,
+  place: { kind: 'chat', sessionId: 'session-7' },
+} as const;
+
 test.each([
   [
-    { reason: 'folder-busy', task: { id: 'task-2', title: 'Fix the total' } },
-    { reason: 'folder-busy', task: { id: 'task-2', title: 'Fix the total' } },
+    { reason: 'folder-busy', holder: TASK_HOLDER, canStartAnyway: true },
+    { reason: 'folder-busy', holder: TASK_HOLDER, canStartAnyway: true },
+  ],
+  [
+    { reason: 'folder-busy', holder: CHAT_HOLDER },
+    { reason: 'folder-busy', holder: CHAT_HOLDER },
+  ],
+  // What cannot be read is left out; the refusal itself still counts.
+  [
+    { reason: 'folder-busy', holder: { place: { kind: 'chat' } } },
+    { reason: 'folder-busy' },
   ],
   // A Task the requester may not see is not named.
   [{ reason: 'folder-busy' }, { reason: 'folder-busy' }],

@@ -43,6 +43,8 @@ export interface TaskRoomWorkInput {
   prompt: string;
   attachments?: TaskRoomAttachment[];
   context?: TaskRoomContextReference;
+  /** The person was told who has the folder and starts beside them anyway. */
+  startInBusyFolder?: true;
 }
 
 export interface TaskRoomWorkRecord {
@@ -86,13 +88,28 @@ export type TaskRoomWorkOutcome =
   /** The request surely never reached the agent, so it can be sent again. */
   | TaskRoomWorkNotStarted;
 
+/** The agent that has a Project's folder, and where to find it. */
+export interface TaskRoomFolderHolder {
+  /** The agent's name. */
+  name?: string;
+  /** It goes on only after a person says yes or answers. */
+  waitsFor?: 'approval' | 'answer';
+  /** The requester is the person it waits for. */
+  yours?: true;
+  place:
+    | { kind: 'task'; id: string; title: string }
+    | { kind: 'chat'; sessionId: string; title?: string };
+}
+
 export type TaskRoomWorkNotStarted =
   | {
       kind: 'refused';
-      /** Another agent works in the Project's folder. */
+      /** Another agent has the Project's folder. */
       reason: 'folder-busy';
-      /** The Task that agent works for, when the requester may see it. */
-      task?: { id: string; title: string };
+      /** Who has it, when the requester may see that. */
+      holder?: TaskRoomFolderHolder;
+      /** `startInBusyFolder` would start it; the Project allows that. */
+      canStartAnyway?: true;
     }
   /** `own-copy`: the Project gives each agent its own copy of the folder. */
   | { kind: 'refused'; reason: 'own-copy' | 'not-started' };

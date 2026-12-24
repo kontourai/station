@@ -1579,7 +1579,8 @@ Retain the exact operation and intent for an explicit retry or inspection;
 never generate a replacement operation automatically. A retry preflight failure
 proves only that retry was not sent; it does not resolve a prior unknown create.
 A `409` that proves the agent was never reached returns `kind: 'refused'` with
-`folder-busy` (and the busy `task`, when readable), `own-copy`, `not-started`,
+`folder-busy` (with its `holder`, when readable, and `canStartAnyway` when
+`startInBusyFolder` would start it), `own-copy`, `not-started`,
 `capacity` or `input`. That request can be sent again under a new operation.
 Other server non-success envelopes throw HTTP errors.
 `dispatched` records acknowledgement, not result quality, Task completion or

@@ -460,7 +460,12 @@ trustworthy acknowledgement and Station's own records cannot rule it out.
 `refused` means it surely did not. Either the post-reservation authority check
 refused before entering delegation, or the start failed while the Session has
 no open or unclear turn start and no recorded turn. The response then carries
-`folder-busy`, `own-copy` or `not-started` instead of a record. The log names
+`folder-busy`, `own-copy` or `not-started` instead of a record. A busy folder
+comes with who has it, a Task or a chat, if the requester could open that
+themselves, and whether the agent only waits for a person. The person can then
+start beside it (**Start now anyway**): both agents change the same files, and
+both Sessions record the warning. A Project whose policy is `refuse` does not
+offer that. The log names
 the failure's class, code and functions, never its message, prompt or paths.
 No stored row automatically
 starts another execution. A settlement write failure remains an error rather

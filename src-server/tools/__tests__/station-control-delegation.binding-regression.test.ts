@@ -706,6 +706,7 @@ describe('station#4543: delegate create -> status/events binding survives for an
     taskId: string,
     recheck: () => Promise<void> = async () => {},
     sessionId = `task:${randomUUID()}`,
+    more: { shareBusyFolder?: true } = {},
   ) {
     const { delegateTask } = await import('../station-control-delegation.js');
     return delegateTask(
@@ -724,6 +725,7 @@ describe('station#4543: delegate create -> status/events binding survives for an
           roomBinding: { projectId: 'project-workspace', taskId },
           recheck,
         },
+        ...more,
       },
       service,
     );
@@ -740,6 +742,7 @@ describe('station#4543: delegate create -> status/events binding survives for an
     ).rejects.toMatchObject({
       code: 'parallel_writer_refused',
       activeWriters: [first.taskId],
+      canShare: true,
       message: expect.stringContaining('Nothing was sent'),
     });
     expect(service.mayHaveReachedEngine(second)).toBe(false);
@@ -751,6 +754,31 @@ describe('station#4543: delegate create -> status/events binding survives for an
       (active) => !active,
     );
     expect((await askInTask('task-two')).turnId).toBeTruthy();
+  });
+
+  test('a person who was told starts beside the other agent, in the same folder', async () => {
+    makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    const first = await askInTask('task-one');
+    const beside = await askInTask('task-two', undefined, undefined, {
+      shareBusyFolder: true,
+    });
+    expect(beside.turnId).toBeTruthy();
+    expect(service.hasActiveTurn(first.taskId)).toBe(true);
+    const folder = (id: string) =>
+      eventStore.readSessionByThread(id)?.cwd ?? 'none';
+    expect(folder(beside.taskId)).toBe(folder(first.taskId));
+    // Both runs carry the warning.
+    for (const id of [first.taskId, beside.taskId])
+      expect(
+        eventStore
+          .listEventsByMethods(id, ['runtime.warning'])
+          .map(({ payload }) => payload),
+      ).toContainEqual(
+        expect.objectContaining({
+          message: expect.stringContaining('Shared folder warning'),
+        }),
+      );
   });
 
   test('a start refused by a database lock holds up no later start', async () => {

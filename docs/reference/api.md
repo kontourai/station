@@ -2703,7 +2703,7 @@ new `operationId`.
 
 | `data.reason` | Meaning |
 | --- | --- |
-| `folder-busy` | Another agent works in the Project's folder. `data.task` has the `id` and `title` of its Task when the requester may see it. |
+| `folder-busy` | Another agent has the Project's folder. `data.holder` names it when the requester may see that: `place` (its Task or chat), the agent's `name`, and `waitsFor` (`approval` or `answer`) with `yours: true` when it waits for this requester. With `data.canStartAnyway`, the same request with `taskRoomRequest.startInBusyFolder: true` starts beside it, in the same folder. |
 | `own-copy` | The Project gives each agent its own copy of the folder, which a Task room start cannot use yet. |
 | `not-started` | The agent could not be started. |
 

@@ -1172,7 +1172,7 @@ import { verifyTaskReviewEvidence } from '../../services/projects/task-review-ev
 import { TaskReviewModule } from '../../services/projects/task-review-module.js';
 import { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
 import {
-  busyTaskReader,
+  folderHolderReader,
   TaskRoomWorkModule,
   type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
@@ -10267,13 +10267,38 @@ export function configureRuntimeRoutes(
           roomConversation.waitForPublication(taskId),
         continued: (taskId) => roomConversation.reconcile(taskId),
         module: taskRoomWork,
-        busyTask: busyTaskReader({
+        folderHolder: folderHolderReader({
           taskOfSession: (sessionId) =>
             context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
               sessionId,
             )?.taskId,
           authorize: authorizeTaskRoomWork,
           readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
+          readSession: async (sessionId, principal) => {
+            const session = (
+              await context.orchestrationService.readSession(
+                sessionId,
+                readAuthorityForExecution(principal.id),
+              )
+            )?.session;
+            if (!session) return undefined;
+            const name =
+              context.orchestrationEventStore?.sessionAgentPresentation(
+                sessionId,
+              )?.agentDisplayName;
+            const ownerId =
+              context.orchestrationService.sessionRecordedOwnerId(sessionId);
+            return {
+              ...(session.displayTitle ? { title: session.displayTitle } : {}),
+              ...(name ? { name } : {}),
+              ...(session.lifecycleState === 'review_pending'
+                ? { waitsFor: 'approval' as const }
+                : session.lifecycleState === 'needs_input'
+                  ? { waitsFor: 'answer' as const }
+                  : {}),
+              ...(ownerId ? { ownerId } : {}),
+            };
+          },
         }),
         onRecorded: (record, request, principal) =>
           roomConversation.recorded(record, request, principal),

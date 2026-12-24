@@ -8,6 +8,7 @@ import {
   TASK_ROOM_CONTEXT_VERSION,
   TASK_ROOM_WORK_VERSION,
   type TaskRoomContextSnapshot,
+  type TaskRoomFolderHolder,
   type TaskRoomWorkInput,
   type TaskRoomWorkList,
   type TaskRoomWorkOutcome,
@@ -89,19 +90,28 @@ export interface TaskRoomStartFailures {
   mayHaveReachedAgent(sessionId: string): boolean;
   log(message: string, meta: Record<string, unknown>): void;
 }
-/** A start that surely never reached the agent, before the route names a Task. */
+/** A start that surely never reached the agent, before the route names who has the folder. */
 export type TaskRoomWorkSubmission =
   | TaskRoomWorkOutcome
   | {
       kind: 'refused';
       reason: 'folder-busy';
       busySessionIds: readonly string[];
+      canStartAnyway?: true;
     };
+/** What a person who may open a Session can know of it. */
+export interface FolderHolderSession {
+  title?: string;
+  name?: string;
+  waitsFor?: TaskRoomFolderHolder['waitsFor'];
+  /** Whose work it is. */
+  ownerId?: string;
+}
 /**
- * The Task a busy Session works for, named only to a requester who could open
- * that Task's room themselves.
+ * Who has the folder. A Task or a chat is named only to a requester who could
+ * open it themselves; for anybody else the folder is just busy.
  */
-export function busyTaskReader(deps: {
+export function folderHolderReader(deps: {
   taskOfSession(sessionId: string): string | undefined;
   authorize(
     taskId: string,
@@ -109,18 +119,35 @@ export function busyTaskReader(deps: {
     principal: PrincipalRef,
   ): Promise<unknown>;
   readTask(taskId: string): { id: string; title: string } | null | undefined;
+  readSession(
+    sessionId: string,
+    principal: PrincipalRef,
+  ): Promise<FolderHolderSession | undefined>;
 }) {
   return async (
     sessionIds: readonly string[],
     request: Request,
     principal: PrincipalRef,
-  ): Promise<{ id: string; title: string } | undefined> => {
+  ): Promise<TaskRoomFolderHolder | undefined> => {
     for (const sessionId of sessionIds) {
       const taskId = deps.taskOfSession(sessionId);
-      if (!taskId || !(await deps.authorize(taskId, request, principal)))
-        continue;
-      const task = deps.readTask(taskId);
-      if (task) return { id: task.id, title: task.title };
+      const readable =
+        taskId && (await deps.authorize(taskId, request, principal));
+      const task = readable ? deps.readTask(taskId) : undefined;
+      const session = await deps.readSession(sessionId, principal);
+      if (!task && !session) continue;
+      return {
+        ...(session?.name ? { name: session.name } : {}),
+        ...(session?.waitsFor ? { waitsFor: session.waitsFor } : {}),
+        ...(session?.ownerId === principal.id ? { yours: true } : {}),
+        place: task
+          ? { kind: 'task', id: task.id, title: task.title }
+          : {
+              kind: 'chat',
+              sessionId,
+              ...(session?.title ? { title: session.title } : {}),
+            },
+      };
     }
     return undefined;
   };
@@ -174,15 +201,17 @@ function notStarted(
     current instanceof Error && depth < 4;
     current = current.cause, depth += 1
   ) {
-    const { code, activeWriters } = current as {
+    const { code, activeWriters, canShare } = current as {
       code?: unknown;
       activeWriters?: unknown;
+      canShare?: unknown;
     };
     if (code === PARALLEL_WRITER_REFUSED_CODE)
       return {
         kind: 'refused',
         reason: 'folder-busy',
         busySessionIds: Array.isArray(activeWriters) ? activeWriters : [],
+        ...(canShare === true ? { canStartAnyway: true } : {}),
       };
     if (code === WORKTREE_UNAVAILABLE_CODE)
       return { kind: 'refused', reason: 'own-copy' };

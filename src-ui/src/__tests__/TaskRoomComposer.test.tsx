@@ -199,6 +199,7 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
   }),
 }));
 
+import { openChatsStore } from '../contexts/open-chats-store';
 import { TaskRoomComposer } from '../workspace-panes/TaskRoomComposer';
 
 /** A saved request can only be asked about while its fate cannot be read. */
@@ -1835,7 +1836,9 @@ test('a busy folder names its Task, keeps the text and sends again as a new requ
     .mockResolvedValueOnce({
       kind: 'refused',
       reason: 'folder-busy',
-      task: { id: 'task/2', title: 'Fix the checkout total' },
+      holder: {
+        place: { kind: 'task', id: 'task/2', title: 'Fix the checkout total' },
+      },
     })
     .mockResolvedValueOnce({
       kind: 'recorded',
@@ -1870,6 +1873,56 @@ test('a busy folder names its Task, keeps the text and sends again as a new requ
       screen.queryByRole('link', { name: 'Fix the checkout total' }),
     ).toBeNull(),
   );
+});
+
+test('a chat that waits for this person is named, opens, and does not hold them back', async () => {
+  mocks.agent.mockResolvedValueOnce({
+    kind: 'refused',
+    reason: 'folder-busy',
+    canStartAnyway: true,
+    holder: {
+      name: 'Harbor Helper',
+      waitsFor: 'approval',
+      yours: true,
+      place: {
+        kind: 'chat',
+        sessionId: 'session-7',
+        title: 'Tidy the harbour map',
+      },
+    },
+  });
+  const open = vi
+    .spyOn(openChatsStore, 'openConversation')
+    .mockResolvedValue(true);
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  const chat = await screen.findByRole('button', {
+    name: 'Tidy the harbour map',
+  });
+  expect(chat.closest('[role="status"]')?.textContent).toBe(
+    'Harbor Helper is waiting for your yes and keeps this Project’s folder: Tidy the harbour map. Nothing was sent. If you start now, both change the same files.',
+  );
+  fireEvent.click(chat);
+  expect(open).toHaveBeenCalledWith('session-7');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Start now anyway' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
+  const [first, second] = mocks.agent.mock.calls.map(([input]) => input);
+  expect(first).not.toHaveProperty('startInBusyFolder');
+  expect(second).toMatchObject({
+    prompt: first.prompt,
+    startInBusyFolder: true,
+  });
+  expect(second.operationId).not.toBe(first.operationId);
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'Start now anyway' }),
+    ).toBeNull(),
+  );
+  open.mockRestore();
 });
 
 test('a refused retry does not erase the original unknown operation or unlock a replacement send', async () => {
@@ -2563,7 +2616,9 @@ test('a refusal that came after the page was left still names the busy Task', as
     answer({
       kind: 'refused',
       reason: 'folder-busy',
-      task: { id: 'task-2', title: 'Fix the checkout total' },
+      holder: {
+        place: { kind: 'task', id: 'task-2', title: 'Fix the checkout total' },
+      },
     }),
   );
   comeBack();

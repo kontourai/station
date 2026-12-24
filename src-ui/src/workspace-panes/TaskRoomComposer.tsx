@@ -3,6 +3,7 @@ import type { TaskRoomAttachment } from '@kontourai/station-contracts/project-ta
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import type {
   TaskRoomContextSnapshot,
+  TaskRoomFolderHolder,
   TaskRoomWorkInput,
   TaskRoomWorkOutcome,
   TaskRoomWorkRecord,
@@ -47,6 +48,7 @@ import {
   isPlainLeftClick,
   useNavigationOptional,
 } from '../contexts/NavigationContext';
+import { openChatsStore } from '../contexts/open-chats-store';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
@@ -136,32 +138,54 @@ type NotSent =
   | typeof UNCLEAR
   | typeof NO_ANSWER;
 
-function AgentRequestNotSent({ refusal }: { refusal: NotSent }) {
+/** Leads to the Task or chat whose agent has the folder. */
+function FolderHolderLink({ place }: { place: TaskRoomFolderHolder['place'] }) {
   const navigation = useNavigationOptional();
+  if (place.kind === 'chat')
+    return (
+      <button
+        type="button"
+        className="inline-link"
+        onClick={() => void openChatsStore.openConversation(place.sessionId)}
+      >
+        {place.title ?? 'its chat'}
+      </button>
+    );
+  const href = `/tasks/${encodeURIComponent(place.id)}`;
+  return (
+    <a
+      className="inline-link"
+      href={href}
+      onClick={(event) => {
+        if (!navigation || !isPlainLeftClick(event)) return;
+        event.preventDefault();
+        navigation.navigate(href);
+      }}
+    >
+      {place.title}
+    </a>
+  );
+}
+
+function AgentRequestNotSent({ refusal }: { refusal: NotSent }) {
   switch (refusal.reason) {
     case 'folder-busy': {
-      const { task } = refusal;
-      const href = task && `/tasks/${encodeURIComponent(task.id)}`;
+      const { holder, canStartAnyway } = refusal;
+      const who =
+        holder?.name ?? (holder?.waitsFor ? 'An agent' : 'Another agent');
       return (
         <>
-          Another agent is working in this Project’s folder
-          {href ? (
+          {who}{' '}
+          {holder?.waitsFor
+            ? `is waiting for ${holder.yours ? 'your' : holder.waitsFor === 'approval' ? 'a' : 'an'} ${holder.waitsFor === 'approval' ? 'yes' : 'answer'} and keeps this Project’s folder`
+            : 'is working in this Project’s folder'}
+          {holder && (
             <>
-              :{' '}
-              <a
-                className="inline-link"
-                href={href}
-                onClick={(event) => {
-                  if (!navigation || !isPlainLeftClick(event)) return;
-                  event.preventDefault();
-                  navigation.navigate(href);
-                }}
-              >
-                {task.title}
-              </a>
+              : <FolderHolderLink place={holder.place} />
             </>
-          ) : null}
+          )}
           . Nothing was sent.
+          {canStartAnyway && ' If you start now, both change the same files.'}
         </>
       );
     }
@@ -859,7 +883,13 @@ export function TaskRoomComposer({
     setReviewedBriefDigest(undefined);
     setPreview(undefined);
   };
-  const submit = async (confirmed?: 'done' | 'canceled') => {
+  const submit = async ({
+    confirmed,
+    startInBusyFolder,
+  }: {
+    confirmed?: 'done' | 'canceled';
+    startInBusyFolder?: true;
+  } = {}) => {
     if (
       !writable ||
       checkingBrief ||
@@ -929,7 +959,8 @@ export function TaskRoomComposer({
           status !== confirmed
         ) {
           terminal.confirmStatusChange(status, () => {
-            if (ownerGeneration.current === sendGeneration) void submit(status);
+            if (ownerGeneration.current === sendGeneration)
+              void submit({ confirmed: status });
           });
           return;
         }
@@ -1086,6 +1117,7 @@ export function TaskRoomComposer({
           ...(selectedAttachments.length
             ? { attachments: selectedAttachments }
             : {}),
+          ...(startInBusyFolder ? { startInBusyFolder } : {}),
           ...(includeBrief && latestBrief
             ? {
                 context: {
@@ -1447,6 +1479,16 @@ export function TaskRoomComposer({
               {(notSent || checkingSaved) && notice && ' '}
               {notice}
             </p>
+            {notSent?.reason === 'folder-busy' && notSent.canStartAnyway && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!writable || locked || !scope}
+                onClick={() => void submit({ startInBusyFolder: true })}
+              >
+                Start now anyway
+              </Button>
+            )}
           </div>
         )}
       </div>

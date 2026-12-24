@@ -123,6 +123,7 @@ import type { SkillExperienceStartInputV1 } from '@kontourai/station-contracts/s
 import {
   TASK_ROOM_CONTEXT_VERSION,
   type TaskRoomContextSnapshot,
+  type TaskRoomFolderHolder,
   type TaskRoomWorkOutcome,
 } from '@kontourai/station-contracts/task-room-work';
 import {
@@ -1059,6 +1060,7 @@ export const delegateTaskSchema = z.object({
         })
         .strict()
         .optional(),
+      startInBusyFolder: z.literal(true).optional(),
     })
     .strict()
     .optional(),
@@ -2477,12 +2479,12 @@ export function createOrchestrationRoutes(
         principal: PrincipalRef,
       ): Promise<TaskRoomInvocationAdmission | undefined>;
       module: TaskRoomWorkModule;
-      /** The Task a busy Session works for, if this requester may see it. */
-      busyTask?(
+      /** Who has the folder, if this requester may see it. */
+      folderHolder?(
         sessionIds: readonly string[],
         request: Request,
         principal: PrincipalRef,
-      ): Promise<{ id: string; title: string } | undefined>;
+      ): Promise<TaskRoomFolderHolder | undefined>;
       onRecorded?(
         record: import('@kontourai/station-contracts/task-room-work').TaskRoomWorkRecord,
         request: Request,
@@ -6070,6 +6072,7 @@ export function createOrchestrationRoutes(
           ),
           ...(stagedFiles ? { stagedFiles } : {}),
           ...(roomAttachments ? { taskRoomAttachments: roomAttachments } : {}),
+          ...(roomRequest?.startInBusyFolder ? { shareBusyFolder: true } : {}),
           ...(contextSnapshot
             ? {
                 prompt: formatTaskRoomPrompt(body.prompt, contextSnapshot),
@@ -6242,7 +6245,7 @@ export function createOrchestrationRoutes(
           );
           let outcome: TaskRoomWorkOutcome;
           if ('busySessionIds' in submitted) {
-            const task = await work.busyTask?.(
+            const holder = await work.folderHolder?.(
               submitted.busySessionIds,
               c.req.raw,
               principal,
@@ -6250,7 +6253,8 @@ export function createOrchestrationRoutes(
             outcome = {
               kind: 'refused',
               reason: 'folder-busy',
-              ...(task ? { task } : {}),
+              ...(holder ? { holder } : {}),
+              ...(submitted.canStartAnyway ? { canStartAnyway: true } : {}),
             };
           } else outcome = submitted;
           if (

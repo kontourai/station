@@ -23,7 +23,8 @@ import { OrchestrationService } from '../../../services/orchestration/orchestrat
 import { hasPendingProjectTaskRoomExecution } from '../../../services/orchestration/project-task-room-source-seal.js';
 import { createTaskRoomContext } from '../../../services/projects/task-room-context.js';
 import {
-  busyTaskReader,
+  type FolderHolderSession,
+  folderHolderReader,
   TaskRoomWorkModule,
 } from '../../../services/projects/task-room-work-module.js';
 import { delegateTask } from '../../../tools/station-control-delegation.js';
@@ -662,16 +663,20 @@ test('a busy folder names its Task only to someone who could open that Task', as
         }
       : undefined,
   );
+  const started: { shareBusyFolder?: true }[] = [];
+  const sessions = new Map<string, FolderHolderSession>();
   const onRecorded = vi.fn();
   const app = createOrchestrationRoutes(service, {
     delegationAttemptClaimStore: new FileDelegationAttemptClaimStore(directory),
     eventBus,
     logger: { debug: vi.fn(), warn: vi.fn() },
     resolvePrincipal: () => principal,
-    delegateTask: async () => {
+    delegateTask: async (input: object) => {
+      started.push(input);
       throw Object.assign(new Error('busy'), {
         code: 'parallel_writer_refused',
         activeWriters: ['task:unbound', 'task:working-in-a'],
+        canShare: true,
       });
     },
     taskRoomWork: {
@@ -681,15 +686,16 @@ test('a busy folder names its Task only to someone who could open that Task', as
       }),
       authorize,
       onRecorded,
-      busyTask: busyTaskReader({
+      folderHolder: folderHolderReader({
         taskOfSession: (sessionId) =>
           sessionId === 'task:working-in-a' ? 'task-a' : undefined,
         authorize,
         readTask: (id) => ({ id, title: 'Prepare the secret launch' }),
+        readSession: async (sessionId) => sessions.get(sessionId),
       }),
     },
   });
-  const ask = async (operationId: string) => {
+  const ask = async (operationId: string, more = {}) => {
     const response = await app.request('/delegations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -705,6 +711,7 @@ test('a busy folder names its Task only to someone who could open that Task', as
           taskId: 'task-b',
           taskCreatedAt: '2026-09-30T12:00:00.000Z',
           operationId,
+          ...more,
         },
       }),
     });
@@ -721,6 +728,7 @@ test('a busy folder names its Task only to someone who could open that Task', as
     expect(JSON.parse(hidden.text).data).toEqual({
       kind: 'refused',
       reason: 'folder-busy',
+      canStartAnyway: true,
     });
     // Nor anything else that points to it.
     expect(hidden.text).not.toMatch(/secret launch|task-a|working-in-a/);
@@ -729,8 +737,42 @@ test('a busy folder names its Task only to someone who could open that Task', as
     expect(JSON.parse((await ask('with-access')).text).data).toEqual({
       kind: 'refused',
       reason: 'folder-busy',
-      task: { id: 'task-a', title: 'Prepare the secret launch' },
+      canStartAnyway: true,
+      holder: {
+        place: {
+          kind: 'task',
+          id: 'task-a',
+          title: 'Prepare the secret launch',
+        },
+      },
     });
+
+    // A chat this person may open, whose agent waits for them.
+    sessions.set('task:unbound', {
+      title: 'Tidy the harbour map',
+      name: 'Harbor Helper',
+      waitsFor: 'approval',
+      ownerId: principal.id,
+    });
+    expect(JSON.parse((await ask('own-chat')).text).data.holder).toEqual({
+      name: 'Harbor Helper',
+      waitsFor: 'approval',
+      yours: true,
+      place: {
+        kind: 'chat',
+        sessionId: 'task:unbound',
+        title: 'Tidy the harbour map',
+      },
+    });
+
+    // The person's choice reaches the start.
+    await ask('beside-them', { startInBusyFolder: true });
+    expect(started.map(({ shareBusyFolder }) => shareBusyFolder)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      true,
+    ]);
     // Nothing was sent, so nothing is posted and the Task does not move on.
     expect(onRecorded).not.toHaveBeenCalled();
   } finally {
