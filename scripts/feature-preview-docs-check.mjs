@@ -582,6 +582,63 @@ const catalogRegistrations = new Map([
   ['keepRetiredPreviewSetting', 1],
 ]);
 
+const retiredGuide = 'docs/guides/feature-previews.md#retired-previews';
+const capabilityFlagsPath =
+  'src-server/capabilities/station-capability-flags.ts';
+
+/**
+ * The setting each retired preview became, from `RETIRED_PREVIEW_SETTINGS`
+ * in the lift table (its `previewId` and every id it `absorbs`). It only
+ * sharpens a failure's advice, so a table this cannot read yields none.
+ */
+function retiredSettingKeys(root) {
+  const keys = new Map();
+  let text;
+  try {
+    text = readFileSync(join(root, retiredLiftPath), 'utf8');
+  } catch {
+    return keys;
+  }
+  const source = parseSource(retiredLiftPath, text);
+  const visit = (node) => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const field = (name) =>
+        node.properties.find(
+          (property) =>
+            ts.isPropertyAssignment(property) &&
+            property.name &&
+            propertyName(property.name) === name,
+        )?.initializer;
+      const previewId = field('previewId');
+      const settingKey = field('settingKey');
+      if (
+        previewId &&
+        settingKey &&
+        ts.isStringLiteral(previewId) &&
+        ts.isStringLiteral(settingKey)
+      ) {
+        keys.set(previewId.text, settingKey.text);
+        const absorbs = field('absorbs');
+        if (absorbs && ts.isArrayLiteralExpression(absorbs))
+          for (const element of absorbs.elements)
+            if (ts.isStringLiteral(element))
+              keys.set(element.text, settingKey.text);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return keys;
+}
+
+/** What a reader of a retired preview should read instead. */
+function retiredReplacement(id, settingKeys) {
+  const key = settingKeys.get(id);
+  if (key)
+    return `It became the \`${key}\` setting: read the setting instead (booleanSettingSwitch(config, '${key}') on the server). See ${retiredGuide}.`;
+  return `If it became a setting, read the setting (booleanSettingSwitch(config, '<key>')). If only some hosts serve it, read a capability flag from ${capabilityFlagsPath}. If it is on everywhere, delete the check and keep the feature. See ${retiredGuide}.`;
+}
+
 function retiredPreviews(root) {
   let parsed;
   try {
@@ -793,7 +850,7 @@ function servedCatalog(root, constants) {
         node.getStart(source),
       );
       problems.push(
-        `${file}:${line + 1} lists a catalog entry whose id '${resolved.name}' cannot be resolved to a string; use a literal or an exported string constant`,
+        `${file}:${line + 1} lists a catalog entry whose id '${resolved.name}' cannot be resolved to a string, so the check cannot tell which preview it serves. Name the id with a string literal or an exported string constant. See ${retiredGuide}.`,
       );
       return;
     }
@@ -1049,10 +1106,11 @@ function retiredPreviewReads(root) {
   if (!retired) return [];
   const constants = exportedConstants(root);
   const { served, problems } = servedCatalog(root, constants);
+  const settingKeys = retiredSettingKeys(root);
   for (const [id, how] of served)
     if (how === 'everywhere' && retired.ids.has(id))
       problems.push(
-        `${graduatedCatalogPath} lists the retired preview '${id}' as on everywhere: collapse its reads to plain code and drop the entry (owner rule 15)`,
+        `${graduatedCatalogPath} lists the retired preview '${id}' as on everywhere. Delete the entry, and delete every check that reads it so the feature stays on (owner rule 15). See ${retiredGuide}.`,
       );
   const names = [
     ...retired.ids,
@@ -1101,8 +1159,8 @@ function retiredPreviewReads(root) {
           )
             problems.push(
               use.write
-                ? `${at(node)} changes the retired preview '${id}' (${use.kind}); the registry no longer binds it`
-                : `${at(node)} reads the retired preview '${id}' (${use.kind}), which the catalog no longer lists, so it reads as off; treat it as always on`,
+                ? `${at(node)} changes the retired preview '${id}' (${use.kind}), which the registry no longer binds. ${retiredReplacement(id, settingKeys)}`
+                : `${at(node)} reads the retired preview '${id}' (${use.kind}), which the catalog no longer lists, so it reads as off. ${retiredReplacement(id, settingKeys)}`,
             );
         }
         if (
@@ -1113,7 +1171,7 @@ function retiredPreviewReads(root) {
           )
         )
           problems.push(
-            `${at(node)} reads featurePreviews.${node.name.text}, the selector of the retired preview '${retired.selectors.get(node.name.text)}'; the registry no longer has it`,
+            `${at(node)} reads featurePreviews.${node.name.text}, the selector of the retired preview '${retired.selectors.get(node.name.text)}', which the registry no longer has. ${retiredReplacement(retired.selectors.get(node.name.text), settingKeys)}`,
           );
         ts.forEachChild(node, visit);
       };

@@ -388,18 +388,8 @@ lifecycle record and add its id to
 (with its registry `selector`, if it had one) in the same change. Revisit tests
 for the supported behavior and run the sync check and documentation review.
 
-`npm run docs:feature-previews:check` then fails while source still reads a
-retired preview: a `featurePreviews.<selector>` access, a `setEnabled` or
-`bind` of its id (a test's `expect(…).rejects` of the refusal is fine, and so
-is a test registry that binds and sets the id itself to save an older build's
-choice), or a
-read of an id no catalog entry still lists, which silently reads as off. It
-follows literals and exported string constants, and ignores the same words
-used as an agent slug or pane id. A catalog entry that lists a retired
-preview as on everywhere fails too (owner rule 15): collapse its reads to
-plain code and drop the entry. Entries that follow a setting or that only
-some hosts serve stay. Only the catalog, the retired-choice lift and the
-tests that save an older build's choices may name retired ids freely.
+Then follow [Retired previews](#retired-previews): the check fails while
+source still reads the id.
 
 Check both upgrade directions. An older client may still require an enabled
 catalog entry to open the feature. If so, return a read-only entry with
@@ -435,3 +425,34 @@ lifecycle record, and
 updates incoming docs links. Explain handling of persisted feature data and
 queued work. Removing the binding hides the preview even if an old saved
 choice remains; do not reuse its ID for a different capability.
+
+## Retired previews
+
+A retired preview's id is listed in
+[`config/retired-feature-previews.json`](../../config/retired-feature-previews.json)
+and nothing reads it. Read what replaced it:
+
+| It became | Read instead |
+| --- | --- |
+| A setting | The setting: `booleanSettingSwitch(config, '<key>')` on the server, with the key from `RETIRED_PREVIEW_SETTINGS` in [`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts). A route answers `settingDisabledRefusal` (`setting_disabled`) while it is off. |
+| Served only by some hosts | A capability flag in [`station-capability-flags.ts`](../../src-server/capabilities/station-capability-flags.ts), which clients check with `hasCapability` ([server scope](../../src-server/AGENTS.md)). |
+| On everywhere | Nothing. Delete the check and keep the feature on (owner rule 15). |
+
+New code never reads a preview id for something that is a setting or a
+capability. Catalog entries that follow a setting or that only some hosts
+serve stay for released clients, but do not add a reader.
+
+`npm run docs:feature-previews:check` fails while source still reads a
+retired preview, and each failure names the replacement:
+
+- a `featurePreviews.<selector>` access;
+- a `setEnabled` or `bind` of its id. A test may expect the refusal
+  (`expect(…).rejects`), or bind and set the id on its own registry to save
+  an older build's choice;
+- a read of an id no catalog entry still lists, which silently reads as off;
+- a catalog entry that lists a retired preview as on everywhere.
+
+It follows literals and exported string constants, and ignores the same words
+used as an agent slug or pane id. A catalog id it cannot resolve fails.
+Only the catalog, the retired-choice lift and the tests that save an older
+build's choices may name retired ids freely.

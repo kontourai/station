@@ -600,6 +600,25 @@ describe('retired preview reads', () => {
     expect(result.output).toContain(
       "src-ui/src/reader.ts:1 reads the retired preview 'old-preview' (has(…)), which the catalog no longer lists",
     );
+    // Each failure says what to read instead.
+    expect(result.output).toContain(
+      "If it became a setting, read the setting (booleanSettingSwitch(config, '<key>')). If only some hosts serve it, read a capability flag from src-server/capabilities/station-capability-flags.ts. If it is on everywhere, delete the check and keep the feature. See docs/guides/feature-previews.md#retired-previews.",
+    );
+  });
+
+  it('names the setting a retired preview became, including one it absorbed', () => {
+    const lift = `export const RETIRED_PREVIEW_SETTINGS = [
+  { previewId: 'other-preview', settingKey: 'oldSetting', absorbs: ['old-preview'] },
+];`;
+    const result = withRetired({
+      'src-server/services/feature-previews/retired-preview-choices.ts': lift,
+      'src-server/runtime/wire.ts':
+        'export const wire = (context: { featurePreviews: Record<string, unknown> }) => context.featurePreviews.oldPreview;',
+    });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      "src-server/runtime/wire.ts:1 reads featurePreviews.oldPreview, the selector of the retired preview 'old-preview', which the registry no longer has. It became the `oldSetting` setting: read the setting instead (booleanSettingSwitch(config, 'oldSetting') on the server). See docs/guides/feature-previews.md#retired-previews.",
+    );
   });
 
   it('follows an exported constant to the retired id', () => {
@@ -719,7 +738,7 @@ export const catalog = GRADUATED_PREVIEWS;`,
     });
     expect(result.status).toBe(1);
     expect(result.output).toContain(
-      "lists the retired preview 'old-preview' as on everywhere",
+      "lists the retired preview 'old-preview' as on everywhere. Delete the entry, and delete every check that reads it so the feature stays on (owner rule 15).",
     );
   });
 
@@ -731,7 +750,7 @@ export const catalog = GRADUATED_PREVIEWS;`,
     });
     expect(result.status).toBe(1);
     expect(result.output).toContain(
-      "src-server/runtime/serve.ts:2 lists a catalog entry whose id 'id' cannot be resolved",
+      "src-server/runtime/serve.ts:2 lists a catalog entry whose id 'id' cannot be resolved to a string, so the check cannot tell which preview it serves. Name the id with a string literal or an exported string constant.",
     );
   });
 });
