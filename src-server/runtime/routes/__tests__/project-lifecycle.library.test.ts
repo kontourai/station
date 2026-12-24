@@ -6,6 +6,7 @@ import {
   browserProfileFor,
   browserProjectProfilesDir,
 } from '../../../services/browser/browser-session-registry.js';
+import { fillProjectStores } from '../../../services/projects/__tests__/helpers/fill-project-stores.js';
 import { ProjectMemoryStore } from '../../../services/projects/project-memory-store.js';
 import {
   operatorAuthority,
@@ -181,6 +182,7 @@ test('the question before Delete names everything that Delete takes away', async
     knowledgeLibraries: 1,
     libraryFiles: 1,
     browserData: true,
+    terminalHistory: false,
     // The fixture has no scheduler: unknown, not none.
     schedules: null,
     otherFiles: 1,
@@ -228,23 +230,11 @@ const KEPT_ON_PURPOSE = [
   // Its knowledge libraries, and where they are registered.
   /^knowledge\/projects\//,
   /^config\/knowledge-store-roots\.json(\.previous)?$/,
+  // Its bare ID, so that a late repeat of the request can't make it again.
+  /^project-creation-requests\//,
   // Until every rebuilt file is free of it, at the next start.
   /^config\/project-deletions\.json(\.previous)?$/,
 ];
-/**
- * Settings that no part of Delete removes yet. They hold no content and are
- * keyed by the Project's ID, so a new Project never inherits them. Remove a
- * line here together with the fault, and never add one.
- */
-const KNOWN_LEFTOVERS = [
-  /^config\/project-bindings\.json/,
-  /^project-s3-sources\.json/,
-  /^devices\/shares\.json/,
-  /^security\/agent-stewardship\.json/,
-  /^pull-request-feedback\/pull-request-feedback\.sqlite#/,
-  /^project-creation-requests\//,
-];
-
 test('after Delete nothing else in the home still knows the Project', async () => {
   const f = await projectAuthorityFixture();
   const word = 'qxzimtlaterne';
@@ -319,6 +309,7 @@ test('after Delete nothing else in the home still knows the Project', async () =
     byOtherPeople: 1,
     losingAccess: f.people.length,
   });
+  await fillProjectStores(f.home, { id, slug }, word);
   const words = [word, id, slug];
   // The search does see these places while the Project is there.
   const before = tracesInHome(f.home, words);
@@ -326,16 +317,15 @@ test('after Delete nothing else in the home still knows the Project', async () =
     'security/project-rooms.sqlite#project_room_messages',
     'security/project-membership.sqlite#project_invitations',
     `vectordb/project-${slug}/vectors.json`,
+    'proposed-changes.json',
+    'pull-request-feedback/pull-request-feedback.sqlite#head_reviews',
   ])
     expect(before).toContain(place);
 
   await send(route, { method: 'DELETE' });
 
   const unexplained = tracesInHome(f.home, words).filter(
-    (place) =>
-      ![...KEPT_ON_PURPOSE, ...KNOWN_LEFTOVERS].some((known) =>
-        known.test(place),
-      ),
+    (place) => !KEPT_ON_PURPOSE.some((known) => known.test(place)),
   );
   expect(unexplained).toEqual([]);
 });

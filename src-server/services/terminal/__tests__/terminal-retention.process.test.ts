@@ -582,6 +582,32 @@ describe('terminal retention, restore and reservation with real node-pty', () =>
     ).toEqual([a3.terminalId]);
   });
 
+  test('a deleted Project takes its terminals and everything typed in them, running ones too', async () => {
+    const running = await sessions.open(request(), scope, dimensions);
+    await sessions.write(
+      request(),
+      scope,
+      running.terminalId,
+      line(print('typed:', 'secret')),
+    );
+    await output(running.terminalId, 'typed:secret');
+    const ended = await sessions.open(request(), scope, dimensions);
+    await sessions.close(request(), scope, ended.terminalId);
+    const elsewhere = await sessions.open(request(), other, dimensions);
+    expect(await sessions.hasHistory('project-a')).toBe(true);
+
+    expect(await sessions.deleteProject('project-a')).toBe(true);
+
+    expect(await sessions.hasHistory('project-a')).toBe(false);
+    expect(await readdir(join(home, 'terminal-journals'))).toEqual([
+      elsewhere.terminalId,
+    ]);
+    expect(
+      await readFile(join(home, 'terminal-sessions.json'), 'utf8'),
+    ).not.toContain('project-a');
+    expect(await sessions.hasHistory('project-b')).toBe(true);
+  });
+
   test('shell numbers stay stable when the oldest ended shells are evicted, and older records are numbered on load', async () => {
     retention.maxTerminalBytes = MIB;
     retention.maxTotalBytes = 3 * MIB;

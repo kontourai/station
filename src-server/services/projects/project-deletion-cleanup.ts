@@ -9,6 +9,8 @@ export interface DeletionNote {
   slug: string;
   /** Its schedules. Their history names only the job, not the Project. */
   jobIds?: string[];
+  /** When Delete began. A new Project can have the same slug since then. */
+  at?: string;
 }
 
 /**
@@ -90,7 +92,12 @@ export class ProjectDeletionCleanup {
 
   /** Before anything is removed. Without the note, nothing may be removed. */
   async begin({ id, slug, jobIds }: DeletionNote): Promise<void> {
-    const note = { id, slug, ...(jobIds?.length ? { jobIds } : {}) };
+    const note = {
+      id,
+      slug,
+      ...(jobIds?.length ? { jobIds } : {}),
+      at: new Date().toISOString(),
+    };
     this.active.set(id, note);
     try {
       await this.put(note);

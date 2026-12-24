@@ -78,19 +78,24 @@ test('the most precious goes first, and an unknown count stays an unknown count'
   expect(projectDeletionHasContent(facts)).toBe(true);
 });
 
-test('Browser data is named only when there is some, or nobody knows', () => {
-  const gone = (browserData?: boolean | null) =>
-    describeProjectDeletion({
-      ...empty,
-      removes: { ...empty.removes, browserData },
-    }).gone.slice(0, -1);
-  const note = 'With website logins and visited pages';
-  expect(gone(true)).toEqual([{ label: 'Browser data', note }]);
-  expect(gone(null)).toEqual([{ count: null, label: 'Browser data', note }]);
-  expect(gone(false)).toEqual([]);
-  // An older Station doesn't say.
-  expect(gone()).toEqual([]);
-});
+test.each([
+  ['browserData', 'Browser data', 'With website logins and visited pages'],
+  ['terminalHistory', 'Terminal history', 'What was typed and shown'],
+] as const)(
+  '%s is named only when there is some, or nobody knows',
+  (field, label, note) => {
+    const gone = (there?: boolean | null) =>
+      describeProjectDeletion({
+        ...empty,
+        removes: { ...empty.removes, [field]: there },
+      }).gone.slice(0, -1);
+    expect(gone(true)).toEqual([{ label, note }]);
+    expect(gone(null)).toEqual([{ count: null, label, note }]);
+    expect(gone(false)).toEqual([]);
+    // An older Station doesn't say.
+    expect(gone()).toEqual([]);
+  },
+);
 
 test('chats from channels are part of the chats, not counted again', () => {
   const chats = (sessions: number, agentChats: number) =>

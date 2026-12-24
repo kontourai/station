@@ -36,6 +36,7 @@ export interface ProjectDeletionSources {
   /** Absent when this Station has no Library. */
   libraryFiles?: Count;
   browserData?: () => boolean;
+  terminalHistory?: () => Promise<boolean>;
   schedules?: Count;
   runningSessions?: Count;
   tasks?: Count;
@@ -145,6 +146,14 @@ export async function readProjectDeletion(
         : {}),
       ...(sources.browserData
         ? { browserData: await known('Browser data', sources.browserData) }
+        : {}),
+      ...(sources.terminalHistory
+        ? {
+            terminalHistory: await known(
+              'terminal history',
+              sources.terminalHistory,
+            ),
+          }
         : {}),
       schedules: await count('schedules', sources.schedules),
     },

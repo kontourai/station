@@ -1,0 +1,116 @@
+import { existsSync } from 'node:fs';
+import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import { AgentStewardshipStore } from '../agents/agent-stewardship-store.js';
+import { DeviceShareStore } from '../devices/device-shares.js';
+import { ToolLibraryService } from '../plugins/tool-library-service.js';
+import {
+  PullRequestFeedbackStore,
+  pullRequestFeedbackStorePath,
+} from '../pull-requests/pull-request-feedback-store.js';
+import { forgetProjectSetups } from './operator-setup-service.js';
+import { ProjectBindingsStore } from './project-binding-store.js';
+import { forgetProjectChatDefaults } from './project-chat-defaults.js';
+import { ProjectCreationService } from './project-creation-service.js';
+import type { DeletionNote, DeletionStep } from './project-deletion-cleanup.js';
+import { ProjectS3Sources } from './project-s3-sources.js';
+import { forgetProjectWorkingConfiguration } from './project-working-configuration.js';
+import { ProposedChangeService } from './proposed-change-service.js';
+
+/**
+ * Stores in the Station home that keep a Project's settings, names, addresses
+ * or texts under its ID. All of them read their file again for every change,
+ * so a second instance does no harm, and each is cleaned whether or not its
+ * feature is switched on now.
+ *
+ * A new store that names a Project belongs here, and into
+ * `__tests__/helpers/fill-project-stores.ts`.
+ */
+export function projectStoreSteps({
+  home,
+  storage,
+  deviceShares,
+}: {
+  home: string;
+  storage: IStorageAdapter;
+  /** The one that keeps them in memory, while devices can be shared. */
+  deviceShares: () => Pick<DeviceShareStore, 'forgetProject'> | undefined;
+}): { steps: DeletionStep[]; atNextStart: DeletionStep[] } {
+  /** Without a file nobody ever used it, and there is nothing to remove. */
+  function withFeedback(
+    use: (store: PullRequestFeedbackStore) => boolean,
+  ): boolean {
+    const path = pullRequestFeedbackStorePath(home);
+    if (!existsSync(path)) return true;
+    const store = new PullRequestFeedbackStore(path);
+    try {
+      return use(store);
+    } finally {
+      store.close();
+    }
+  }
+  /** For records that name the Project by its slug. */
+  const dated = ({ id, slug, at }: DeletionNote) => ({
+    id,
+    slug,
+    at: at ?? new Date().toISOString(),
+  });
+  return {
+    steps: [
+      {
+        name: 'folders on this computer',
+        run: ({ id }) => new ProjectBindingsStore(home).forgetProject(id),
+      },
+      {
+        name: 'S3 sources',
+        run: ({ id }) =>
+          new ProjectS3Sources(home, () => true).forgetProject(id),
+      },
+      {
+        name: 'shared devices',
+        run: ({ id }) =>
+          (deviceShares() ?? new DeviceShareStore(home)).forgetProject(id),
+      },
+      {
+        name: 'agent teams',
+        run: ({ id }) => new AgentStewardshipStore(home).forgetProject(id),
+      },
+      {
+        name: 'tools',
+        run: ({ id }) => new ToolLibraryService(home).forgetProject(id),
+      },
+      {
+        name: 'working configuration',
+        run: ({ id }) => forgetProjectWorkingConfiguration(home, id),
+      },
+      {
+        name: 'setup commands',
+        run: ({ id }) => forgetProjectSetups(home, id),
+      },
+      {
+        name: 'last used models',
+        run: ({ id }) => forgetProjectChatDefaults(home, id),
+      },
+      {
+        name: 'proposed changes',
+        run: (project) =>
+          new ProposedChangeService(home).forgetProject(dated(project)),
+      },
+      {
+        name: 'creation request',
+        run: ({ id }) =>
+          new ProjectCreationService(home, storage).forgetProject(id),
+      },
+      {
+        name: 'pull request reviews',
+        run: (project) =>
+          withFeedback((store) => store.forgetProject(dated(project))),
+      },
+    ],
+    atNextStart: [
+      {
+        name: 'pull request reviews',
+        run: () => withFeedback((store) => store.eraseLeftovers()),
+      },
+    ],
+  };
+}

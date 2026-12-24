@@ -192,6 +192,11 @@ export class DeviceShareStore {
     return removed;
   }
 
+  /** The Project is gone. */
+  forgetProject(projectId: string): void {
+    if (this.#projects.delete(projectId)) this.#save();
+  }
+
   #load(): void {
     if (!existsSync(this.#path)) return;
     try {

@@ -403,6 +403,10 @@ interface ProjectRouteDeps {
   ) => ProjectDeletionChannels;
   /** Whether the Project's Browser keeps logins and visited pages. */
   hasProjectBrowserData?: (project: Pick<ProjectConfig, 'id'>) => boolean;
+  /** Whether what was typed and shown in its terminals is kept. */
+  hasProjectTerminalHistory?: (
+    project: Pick<ProjectConfig, 'id'>,
+  ) => Promise<boolean>;
   countProjectAutomations?: (
     project: Pick<ProjectConfig, 'id' | 'slug'>,
   ) => number;
@@ -1803,6 +1807,9 @@ export function createProjectRoutes(
         browserData:
           deps.hasProjectBrowserData &&
           (() => deps.hasProjectBrowserData!(project)),
+        terminalHistory:
+          deps.hasProjectTerminalHistory &&
+          (() => deps.hasProjectTerminalHistory!(project)),
         tasks: bound(deps.countProjectTasks, project),
         sessions: bound(deps.countProjectSessions, slug),
         channels:

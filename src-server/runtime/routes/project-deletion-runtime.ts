@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectDeletionChannels } from '@kontourai/station-contracts/project-lifecycle';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
@@ -7,8 +7,10 @@ import {
   hasBrowserData,
 } from '../../services/browser/browser-project-deletion.js';
 import type { BrowserService } from '../../services/browser/browser-service.js';
+import type { DeviceShareStore } from '../../services/devices/device-shares.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
 import { ProjectDeletionCleanup } from '../../services/projects/project-deletion-cleanup.js';
+import { projectStoreSteps } from '../../services/projects/project-deletion-stores.js';
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
 import type { ProjectMembershipService } from '../../services/projects/project-membership-service.js';
 import type { ProjectRoomAgentModule } from '../../services/projects/project-room-agent-module.js';
@@ -20,6 +22,7 @@ import { projectDeletionBlock } from '../../services/projects/project-room-delet
 import type { ProjectRoomService } from '../../services/projects/project-room-service.js';
 import type { ProjectRoomStore } from '../../services/projects/project-room-store.js';
 import type { SchedulerService } from '../../services/scheduling/scheduler-service.js';
+import type { TerminalSessions } from '../../services/terminal/terminal-sessions.js';
 import { readMirrorDeployment } from './project-room-mirror-transport.js';
 import { mirrorSetupPath } from './project-room-setup-storage.js';
 
@@ -42,6 +45,12 @@ export function composeProjectDeletion(deps: {
   roomAgents: () => ProjectRoomAgentModule | undefined;
   /** `null` when this Station runs no channel coordinator now. */
   coordinator: () => ProjectRoomCoordinatorStore | null | undefined;
+  /** `undefined` while this Station runs no terminals. */
+  terminals: () =>
+    | Pick<TerminalSessions, 'deleteProject' | 'hasHistory'>
+    | undefined;
+  /** Kept in memory while devices can be shared. */
+  deviceShares: () => Pick<DeviceShareStore, 'forgetProject'> | undefined;
   /** `undefined` while this Station runs no Browser. */
   browser: () => BrowserService | undefined;
   notifications: () => NotificationService | undefined;
@@ -128,11 +137,24 @@ export function composeProjectDeletion(deps: {
     return undefined;
   }
 
+  const stores = projectStoreSteps(deps);
   const cleanup = new ProjectDeletionCleanup(deps.home, {
     steps: [
       {
         name: 'browser',
         run: ({ id }) => deleteBrowserProject(deps.home, id, deps.browser()),
+      },
+      {
+        name: 'terminals',
+        run: ({ id }) => {
+          const terminals = deps.terminals();
+          if (terminals) return terminals.deleteProject(id);
+          const path = join(deps.home, 'terminal-sessions.json');
+          return (
+            !existsSync(path) ||
+            !readFileSync(path, 'utf8').includes(JSON.stringify(id))
+          );
+        },
       },
       {
         name: 'notifications',
@@ -148,6 +170,7 @@ export function composeProjectDeletion(deps: {
           jobIds &&
           ready(deps.scheduler(), 'The scheduler').forgetJobs(id, jobIds),
       },
+      ...stores.steps,
       {
         name: 'channels',
         run: async ({ id }) => {
@@ -183,6 +206,7 @@ export function composeProjectDeletion(deps: {
         name: 'channel coordinator',
         run: () => withCoordinator((store) => store.eraseLeftovers()) ?? true,
       },
+      ...stores.atNextStart,
       {
         name: 'members',
         run: () =>
@@ -194,6 +218,8 @@ export function composeProjectDeletion(deps: {
 
   return {
     cleanup,
+    hasTerminalHistory: async (localProjectId: string) =>
+      (await deps.terminals()?.hasHistory(localProjectId)) ?? false,
     hasBrowserData: (localProjectId: string) =>
       hasBrowserData(deps.home, localProjectId),
     /** What the question before Delete says about channels and people. */

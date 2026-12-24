@@ -375,8 +375,9 @@ always offered:
   goes you first tick **Delete all of this for good**.
   - Gone: knowledge documents, memory notes, recordings, Library files,
     Project skills, the data of the Project's Browser with its website logins
-    and visited pages, schedules with their history, saved views, and the
-    messages in the Project's channels, also those other people wrote.
+    and visited pages, what was typed and shown in its terminals, schedules
+    with their history, saved views, and the messages in the Project's
+    channels, also those other people wrote.
   - Stays: Tasks, chats, agents, registered knowledge libraries, the checkout,
     pushed branches and pull requests. Find the Tasks with Search. A chat that
     began when an agent was asked in a channel keeps what was said there. Every

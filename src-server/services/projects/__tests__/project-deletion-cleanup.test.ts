@@ -182,7 +182,7 @@ test('a deletion under way is left to itself, also by a second Station', async (
   await station.begin(pier);
   await station.finish('id-other');
   await station.finish();
-  expect(f.notes()).toEqual([pier]);
+  expect(f.notes()).toMatchObject([pier]);
   // Another process on the same home starts, sees the Project and drops the
   // note. The deletion goes on from what it knows itself.
   await f.start().finish();

@@ -147,6 +147,8 @@ export interface ProjectDeletionPreview {
     /** Knowledge libraries stored inside the Project's own folder. */
     readonly knowledgeLibraries?: ProjectDeletionCount;
     readonly libraryFiles?: ProjectDeletionCount;
+    /** Whether what was typed and shown in its terminals is kept. */
+    readonly terminalHistory?: boolean | null;
     /**
      * Whether the Project's Browser has profiles: cookies, website logins and
      * visited pages. `null` when that could not be read.
@@ -206,6 +208,17 @@ export function describeProjectDeletion(
     count === undefined || count === 0
       ? []
       : [{ count, label: count === 1 ? one : many, ...(note && { note }) }];
+  /** Something there is or isn't, and nobody counts. */
+  const kept = (
+    there: boolean | null | undefined,
+    label: string,
+    note: string,
+  ): ProjectDeletionLine[] =>
+    there === null
+      ? [{ count: null, label, note }]
+      : there
+        ? [{ label, note }]
+        : [];
   const libraries = keeps.knowledgeLibraries;
   // Part of the chats, so they only get a line when that count can't hold them.
   const fromChannels = channels?.agentChats ?? 0;
@@ -231,15 +244,16 @@ export function describeProjectDeletion(
       ),
       ...line(removes.skills, 'Project skill'),
       ...line(removes.appData, 'app’s data', 'apps’ data'),
-      ...(removes.browserData === false || removes.browserData === undefined
-        ? []
-        : [
-            {
-              ...(removes.browserData === null && { count: null }),
-              label: 'Browser data',
-              note: 'With website logins and visited pages',
-            },
-          ]),
+      ...kept(
+        removes.browserData,
+        'Browser data',
+        'With website logins and visited pages',
+      ),
+      ...kept(
+        removes.terminalHistory,
+        'Terminal history',
+        'What was typed and shown',
+      ),
       ...line(removes.schedules, 'schedule'),
       ...line(removes.layouts, 'saved view'),
       ...line(removes.otherFiles, 'other file'),

@@ -79,6 +79,20 @@ test('publication before a lost response is recovered without recreating, and de
     ).phase,
   ).toBe('unavailable');
   expect(f.storage.listProjects()).toHaveLength(0);
+  // Once the deletion is cleaned up, the receipt no longer says what was
+  // asked for, and still doesn't make the Project again.
+  await restarted.forgetProject(recovered.projectId);
+  const receipt = join(f.home, 'project-creation-requests', id);
+  for (const name of ['operation.json', 'operation.json.previous'])
+    expect(readFileSync(join(receipt, name), 'utf8')).not.toContain('research');
+  expect(restarted.get(id)?.phase).toBe('unavailable');
+  expect(
+    (
+      await restarted.create(id, f.request, async () => {
+        throw new Error('must not resurrect');
+      })
+    ).phase,
+  ).toBe('unavailable');
 });
 
 test('a held attempt without visible Project never silently retries or overwrites a corrupt intent', async () => {

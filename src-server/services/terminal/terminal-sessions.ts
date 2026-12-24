@@ -1001,6 +1001,33 @@ export class TerminalSessions<Principal> {
     });
   }
 
+  /** Whether anything typed or shown in this Project's terminals is kept. */
+  async hasHistory(projectId: string): Promise<boolean> {
+    await this.ready;
+    return [...this.records.values()].some(
+      (record) => record.projectId === projectId,
+    );
+  }
+
+  /**
+   * The Project is gone: ends its terminals and removes what was typed and
+   * shown in them, whoever used them. `false` when one could not be ended.
+   */
+  async deleteProject(projectId: string): Promise<boolean> {
+    await this.endProject(projectId);
+    return this.serialize(async () => {
+      let complete = true;
+      for (const record of [...this.records.values()]) {
+        if (record.projectId !== projectId) continue;
+        const { terminalId } = record;
+        if (this.live.has(terminalId) || this.stopping.has(terminalId))
+          complete = false;
+        else await this.retire(record);
+      }
+      return complete;
+    });
+  }
+
   /**
    * A server-owned launch's journal, for the server component that started
    * it (an agent's ACP terminal); refuses an id outside `scope`.
