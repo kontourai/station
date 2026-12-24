@@ -10,6 +10,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
+  /* The card's button inherits its corners through here: without this its
+     hover fill drew square corners over the card's rounded ones. */
+  border-radius: inherit;
 }
 
 .subagent-card__controls {
