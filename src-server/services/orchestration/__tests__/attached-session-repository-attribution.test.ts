@@ -954,7 +954,12 @@ describe('a session no project claims is followed under No project (#3386)', () 
           () => '/real',
         ),
       ).toEqual([
-        { slug: 'quiet', workingDirectory: '/real', copyEngineChats: false },
+        {
+          slug: 'quiet',
+          workingDirectory: '/real',
+          copyEngineChats: false,
+          storedWorkingDirectory: '/stored',
+        },
         { slug: 'open', workingDirectory: '/real' },
       ]);
     });
