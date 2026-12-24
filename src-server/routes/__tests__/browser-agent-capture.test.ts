@@ -2267,7 +2267,7 @@ function probeProcesses(home: string) {
 }
 
 function probeRoot(home: string) {
-  return join(home, 'projects', PROJECT_SLUG, 'walkthroughs', '.task-clips');
+  return join(home, 'task-recordings');
 }
 
 async function probeRequest(

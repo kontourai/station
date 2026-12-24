@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { isCanonicalPathWithin } from '../../utils/path-containment.js';
@@ -12,6 +12,7 @@ export function hasCheckout(
   project: Pick<ProjectConfig, 'id' | 'workingDirectory'>,
 ): boolean {
   return (
+    // Only whether there is one.
     Boolean(project.workingDirectory) ||
     new ProjectBindingsStore(homeDir)
       .read()
@@ -60,6 +61,7 @@ export function guestsInProjectFolder(
     try {
       const { workingDirectory, knowledgeNamespaces } =
         storage.getProject(slug);
+      // Expanded below, with the others.
       chosen.push(workingDirectory);
       if (slug !== project.slug)
         for (const { storageDir } of knowledgeNamespaces ?? [])
@@ -75,7 +77,7 @@ export function guestsInProjectFolder(
   const real = realpathSync.native(folder);
   const inside = chosen.flatMap((path) => {
     if (!path) return [];
-    const full = expandTilde(path);
+    const full = resolve(expandTilde(path));
     // What isn't there can't be lost.
     if (!existsSync(full)) return [];
     return isCanonicalPathWithin(real, realpathSync.native(full)) ? [full] : [];

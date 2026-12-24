@@ -25,6 +25,7 @@
 /* What Delete takes and what stays, side by side where there is room. */
 .project-deletion {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: var(--k-space-5);
   margin-top: var(--k-space-4);
 }
@@ -72,10 +73,4 @@
 
 .project-lifecycle__accept {
   margin-top: var(--k-space-4);
-}
-
-@media (min-width: 641px) {
-  .project-deletion {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

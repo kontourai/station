@@ -127,7 +127,10 @@ export async function projectAuthorityFixture() {
   });
   const app = new Hono();
   const eventBus = new EventBus();
+  // Its folder lies in this Station's home, so no other Station uses it.
+  vi.stubEnv('STATION_HOME', home);
   const searchIndex = new LanceDBProvider({ dataDir: join(home, 'vectordb') });
+  vi.stubEnv('STATION_HOME', join(root, 'home'));
   const scopedTerminals: { sessions?: { dispose(): Promise<void> } } = {};
   closers.push(() => scopedTerminals.sessions?.dispose());
   const context = deepStub({

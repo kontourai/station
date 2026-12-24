@@ -120,9 +120,8 @@ function ProjectDeletionSummary({
     </p>
   ) : previewMissing ? (
     <p className="station-dialog__message">
-      Removes everything saved with the Project, such as documents, memory notes
-      and Library files. This Station can’t count them. Tasks, chats, the
-      checkout, pushed branches and pull requests stay.
+      This Station can’t list what goes for good. Tasks, chats, the checkout and
+      pull requests stay.
     </p>
   ) : (
     <p className="project-lifecycle__status" role="status">

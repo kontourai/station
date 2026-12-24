@@ -93,13 +93,8 @@
 }
 
 .knowledge-status__folder summary {
+  min-height: var(--touch-target-min, 0);
   padding-block: var(--k-space-1);
+  align-content: center;
   cursor: pointer;
-}
-
-@media (pointer: coarse) {
-  .knowledge-status__folder summary {
-    min-height: 44px;
-    align-content: center;
-  }
 }

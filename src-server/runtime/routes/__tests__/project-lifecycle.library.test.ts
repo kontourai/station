@@ -323,20 +323,24 @@ test('after Delete nothing else in the home still knows the Project', async () =
   }
   // A file the owner added in a channel and never sent. They wrote nothing
   // there, and nobody lists the owner among the members.
-  const { data: made } = await send<{ roomId: string }>(
+  const { data: owner } = await send<{ actor: { id: string } }>(
+    `${route}/room`,
+    {},
+  );
+  const { data: made } = await send<{ channelId: string }>(
     `${route}/channels`,
     json({
       expectedProjectId: id,
-      intentId: crypto.randomUUID(),
+      expectedActorId: owner.actor.id,
       name: 'lanterns',
     }),
   );
-  const there = `${route}/channels/${made.roomId}`;
+  const there = `${route}/channels/${made.channelId}`;
   const { data: channel } = await send<{ actor: { id: string } }>(there, {});
   await send(
     `${there}/attachments`,
     json({
-      expectedRoomId: made.roomId,
+      expectedRoomId: made.channelId,
       expectedProjectId: id,
       expectedActorId: channel.actor.id,
       attachments: [
