@@ -111,7 +111,7 @@ in the panel that reported the error.
 
 | Message | Next step |
 | --- | --- |
-| **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **Couldn't load this thread**, **Couldn't load history** | Select **Retry** in the search, channel, room or history panel. |
+| **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **Couldn't load this thread**, **Couldn't load history** | Select **Retry** in the search, channel, room or history panel. A room already open stays on screen with its messages and draft while Station cannot answer; select **Refresh conversation** to try again. |
 | **Couldn't load layouts**, **Couldn't load the Library**, **Couldn't open this file** | Select **Retry** in the affected panel. |
 | **Couldn't load project knowledge**, **Couldn't load project rules**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
 | **Couldn't load knowledge libraries** | Select **Retry libraries** in the same section. |
@@ -288,6 +288,13 @@ inline and offers **Download** for the rest.
   link to its Task, and as **Orphaned** once that Task is deleted. It is still
   listed and readable.
 - The Library is on personal Stations. A hosted Station does not offer it.
+- The Library checks every file it reads or lists against the folder it is in,
+  so it needs the Station home on a local filesystem: APFS on macOS, NTFS on
+  Windows, and on Linux ext4, XFS, Btrfs, tmpfs, F2FS, ZFS or overlayfs (and a
+  few other local filesystems). On a network or user-space filesystem (NFS,
+  SMB, 9p, virtiofs and other FUSE filesystems), or a macOS volume formatted HFS+
+  or FAT, the Library says it can't verify files and stays unavailable. In a
+  container, keep the Station home on a mounted local volume.
 
 A Project schedule runs each run as a Task in the Project, so a file that run
 keeps appears in the Library with a link to its Task.

@@ -685,10 +685,14 @@ If a chat is still running at the deadline, Delete returns 409 and leaves the
 Project and schedules on hold. Retry once the chat stops. Station reads the
 Project's jobs before removing the exact revision it put on hold. A Resume,
 edit or replacement while chats stop or jobs are read returns 409 without
-deleting jobs or Library uploads. After removal, Station attempts to clear
-the retired Library folder, remove each listed job by its recorded ID and
-end the Project's terminals. A Library cleanup failure does not skip the
-other steps. A folder that changed identity is left untouched.
+deleting jobs or Library uploads. If the Project's Library folder changes while
+Delete moves it aside, Delete returns 409 and deletes nothing. A host that cannot
+resolve Library folders safely, or a folder Station may not move, returns 503
+and deletes nothing. After removal, Station attempts to clear the retired
+Library folder, remove each listed job by its recorded ID and end the Project's
+terminals. A Library cleanup failure does not skip the other steps: it is logged
+and an unfinished removal finishes in a later cleanup. A folder that changed
+identity is left untouched.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard
@@ -2356,7 +2360,12 @@ channel, and that admission is checked again before every frame about it.
 Losing access to one channel ends only its subscription with `revoked`; a
 channel the caller cannot read, or that does not exist, answers `unavailable`
 (the same frame for both); losing the Project refuses the whole request (403)
-or ends the stream. Frames are named by kind and carry `key`, the channel id:
+or ends the stream. When a check gets no answer, because storage or the
+sign-in service is unavailable, the stream sends nothing and asks again for up
+to 10 seconds. It then carries on, or closes without `revoked`, and a client
+reconnects; a new request answers 503 while the outage lasts. The per-room
+`/events` stream does the same. Frames are named by kind and carry `key`, the
+channel id:
 
 - `subscribed { roomId, lastSeq, activity }`: the room's checkpoint at
   subscription. Clients reconcile with history once on every (re)connection.
@@ -4135,6 +4144,10 @@ The [routes](../../src-server/routes/me/personal-layouts.ts) return 400 with
 `principal_unresolved` when no principal can be resolved. A Board outside the
 resolved owner's store has the same 404 as an absent Board. Operations use the
 [personal-layout service](../../src-server/services/layouts/personal-layout-service.ts).
+Every write under `/api/me/layouts` (add, add from a plugin, reorder, update,
+clone, promote, remove) refuses a request that may be an agent's, including
+Station's internal token, with 403 `agent_proposes_only` before anything is
+read. Agents read and propose Boards instead.
 
 ### List My Boards
 
@@ -7491,7 +7504,10 @@ retained generations and recovery.
 ### List Installed Plugins
 
 `GET /api/plugins` returns `{plugins}` after projecting the installed inventory
-for the calling principal. The instance operator sees the installed set;
+for the calling principal. Each ready row carries `installAttribution`:
+`{scope: {kind: 'station', id: 'station'}, installedBy, installedAt}`, where
+`installedBy` is the installing principal's id, or `null` for an installation
+that predates the record. The instance operator sees the installed set;
 other principals see its intersection with their visibility grants. An unresolved
 principal returns 400; unreadable visibility, grants, or installation inventory
 returns 503 instead of an empty success.
@@ -7851,6 +7867,15 @@ cover preserve/reset and the observed installed generation. Do not construct
 fake revisions or reuse a preview after its source changes; use the
 [SDK install flow](sdk.md).
 
+Preview, install, recovery, update, removal, settings, overrides, permission
+grants and withdrawals, and Turn off (`PUT /api/plugins/safe-mode`) are the
+Station operator's: the operator in person or one of their own devices, never
+an agent. Any other caller gets 403 before the plugin is read:
+`plugin-operator-required` for another person's device (with or without
+`coding:exec`), `person-approval-required` for Station's agent tools, its
+internal token and delegated Stations. See the
+[plugins guide](../guides/plugins.md) for "Ask to add".
+
 Optional `agentEngines` maps a contributed Agent's slug to the engine
 connection it runs on (`null`: Station's own engine). It applies while the
 `plugin-agent-engine-choice` Feature Preview is on, and only to an Agent the
@@ -7948,7 +7973,8 @@ can return 409. Refresh before deciding again. See
 While the preview is active, an enrolled app rejects ordinary updates with
 409. Use its publisher controls or remove the policy first.
 
-`POST /api/plugins/:name/update` uses the person-approval predicate and resolves
+`POST /api/plugins/:name/update` is the operator's (see
+[Install Plugin](#install-plugin)) and resolves
 the installed identity/current generation. A managed installation selects new
 retained code with `dataPolicy: "preserve"`; this is not an in-place `git pull`
 of its selected bytes. Its update path supplies no new operator consent, so
@@ -7980,7 +8006,8 @@ contains the current identity, compensation, and activation branches.
 
 ### Remove Plugin
 
-`DELETE /api/plugins/:name` also requires person approval. It resolves the
+`DELETE /api/plugins/:name` is the operator's too, refused before any lookup,
+so another caller learns nothing about which plugins exist. It resolves the
 installed manifest identity, withdraws owned contributions/grants, and reconciles
 runtime state while preserving conversation memory. Managed package removal
 retains code/data for its lifecycle owner; it is not immediate disk reclamation.
@@ -7993,13 +8020,25 @@ complete.
 
 `GET /api/plugins/:name/bundle.js` returns JavaScript with `Cache-Control: no-cache`
 when the [bundle reader](../../src-server/routes/plugins/plugin-bundles.ts) can
-capture current, contained bytes. Unavailable/missing bytes return 404.
+capture current, contained bytes. Unavailable/missing bytes return 404. A
+plugin outside the caller's projection (see
+[List Installed Plugins](#list-installed-plugins)) returns the same 404 as a
+missing one, before the disabled marker or the tree is read.
 
 ### Serve Plugin Bundle (CSS)
 
+Every other per-plugin read (`/settings`, `/changelog`, `/providers`,
+`/overrides`, `/permissions`, `POST /fetch` and the plugin's server routes
+under `/api/plugins/:name/*`) answers a plugin outside the caller's projection
+exactly as one nobody installed. `/retained-generations` is operator-only.
+`POST /api/plugins/validate` takes `source` (a host folder: the operator or a
+`coding:exec` device only, else `403 plugin-validate-host-path`) or `manifest`
+(uploaded `plugin.json` text, which reads nothing from the host).
+
 `GET /api/plugins/:name/bundle.css` returns text/css for present bytes. The current
 handler returns an empty 200 when its reader returns no CSS, including unavailable
-reads. That result is not proof of a complete CSS-free installation.
+reads, and for a plugin outside the caller's projection. That result is not
+proof of a complete CSS-free installation.
 
 ### Get Plugin Permissions
 
@@ -8056,6 +8095,9 @@ The default identities `builtin:workspace-home` and `builtin:workspace-chat`
 refuse plugin removal and disabling with HTTP 400. The overrides endpoint
 refuses `requiredSlots` writes: Home assignment still uses its consent channel.
 Manifest slot erasure is also refused with HTTP 400 by the install route.
+`DELETE /api/plugins/home-role` withdraws the Home role Station-wide, so it is
+the operator's: another person's device gets `403 plugin-operator-required`,
+and Station's agent tools and internal token get `403 person-approval-required`.
 
 ### Get Plugin Overrides
 
@@ -8097,6 +8139,10 @@ and requires the instance operator.
 ### Install Agent from Registry
 
 `POST /api/registry/agents/install` accepts `{id, ...pluginInstallFields}`.
+Either path can put code under `plugins/`, so it is the operator's, like any
+plugin install: before any catalog is read, another person's device gets `403
+plugin-operator-required`, and Station's agent tools, internal token and
+delegated Stations get `403 person-approval-required`.
 A plain ID that more than one registered Agent catalog offers is refused with
 409 (`agent-catalog-ambiguous`), and one that cannot be matched because a
 catalog could not be read is refused with 503 (`agent-catalog-unavailable`,
@@ -8108,8 +8154,8 @@ refuses only an ID that a readable catalog offers as an agent. A source-qualifie
 installs through the plugin path, because a manifest agent entry is a package.
 When the ID resolves to a plugin, it uses the plugin install/consent path below.
 Otherwise it calls the Agent registry provider (which copies a plugin tree into
-the plugins directory, so a paired device needs the `coding:exec` grant here
-too) and returns its result. Before that copy it runs the install trust
+the plugins directory; the `coding:exec` command gate applies here too) and
+returns its result. Before that copy it runs the install trust
 migration; when that cannot read or update the trust records it returns 503
 with `code: "plugin-trust-records-unavailable"` (the same causes as install).
 The copied tree gets no install trust
@@ -8126,6 +8172,10 @@ and when the policy refuses the registry, that registry is not contacted and
 the recorded registry install decides. Plugin lifecycle pending
 results retain their activation semantics; a plain provider result is not the
 same receipt.
+Removing an installed Agent is the operator's: before the registry is read,
+another person's device gets `403 plugin-operator-required`, and Station's agent
+tools and internal token get `403 person-approval-required`, so the refusal says
+nothing about what is installed.
 
 ### List Available Integrations (Registry)
 
@@ -12138,7 +12188,14 @@ Older hosts or disabled previews return unavailable/preview guidance.
 A personal Station advertises the `projectLibrary` capability flag. A hosted
 Station leaves the Library routes unmounted. Each Project accepts up to 2,000
 uploads and 2 GiB of uploaded data. An upload that crosses either limit returns
-413 `library-full` with `persisted: false`.
+413 `library-full` with `persisted: false`. An upload or removal the host refuses
+Station (a file permission) returns 503 `library-permission-denied`. A host
+where the Library cannot verify files returns 503 with `library-filesystem-unsupported`
+(with `fsType`, such as `0x6969` for NFS or `hfs`), `library-proc-unavailable`
+(Linux without `/proc`) or `library-coarse-timestamps` (a volume whose
+timestamps are too coarse, such as HFS+ or FAT). Station logs a warning with
+the reason. Supported filesystems are listed under the Library in the user
+concepts guide.
 
 Set `publishToProject: true` on both a standing Task proposal and its
 `activate` intent to publish the reviewed title and body. An audience mismatch
