@@ -314,7 +314,7 @@ test.describe('Attention inbox — gate items (station#612)', () => {
     expect(exceptionBody).toEqual({
       gate: 'verify-gate',
       reason: 'Ship blocked on a flaky check',
-      authority: expect.stringMatching(/\S/),
+      authority: 'the owner',
     });
 
     await page.goBack();

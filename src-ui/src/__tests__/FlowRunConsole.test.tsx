@@ -822,7 +822,7 @@ describe('accepting an exception on the run’s page', () => {
   const button = () =>
     screen.queryByRole('button', { name: 'Accept exception…' });
 
-  test('shows the whole decision and records the person who is signed in', async () => {
+  test('shows the whole decision and records the owner, never the account name', async () => {
     attentionState.data = entry();
     openRun();
     fireEvent.click(button()!);
@@ -839,7 +839,8 @@ describe('accepting an exception on the run’s page', () => {
       dialog.getAllByRole('listitem').map(({ textContent }) => textContent),
     ).toEqual(['verify:static passes', 'Someone reviewed the change.']);
     expect(dialog.getByText(/does not go on by itself/)).toBeTruthy();
-    expect(dialog.getByText(/Robin Example/)).toBeTruthy();
+    expect(dialog.getByText('Recorded as: the owner.')).toBeTruthy();
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/robin/i);
     expect(dialog.getAllByRole('textbox')).toHaveLength(1);
 
     const accept = dialog.getByRole('button', { name: 'Accept exception' });
@@ -856,10 +857,13 @@ describe('accepting an exception on the run’s page', () => {
           runId: RUN,
           gate: gate.id,
           reason: 'Known, tracked elsewhere',
-          authority: 'Robin Example',
+          authority: 'the owner',
         },
       ],
     ]);
+    expect(JSON.stringify(acceptFlowException.mock.calls)).not.toMatch(
+      /robin/i,
+    );
     expect(invalidateQueries.mock.calls.map(([query]) => query)).toEqual([
       { queryKey: ['attention'] },
       { queryKey: ['flow-run-console', 'dev', RUN] },

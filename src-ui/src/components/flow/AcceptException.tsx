@@ -8,13 +8,18 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { useAuth } from '../../contexts/AuthContext';
 import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Dialog } from '../Dialog';
 import { NoticeAction } from '../notifications/NoticeAction';
+
+/**
+ * Flow keeps this text with the run, in the Project's folder, which can end up
+ * in a repository. So it never carries the computer's account name.
+ */
+const ACCEPTED_BY = 'the owner';
 
 /** What a gate still asks for, in the Flow definition's own words. */
 export function missingFromGate(gate: FlowConsoleGateVM) {
@@ -41,7 +46,6 @@ export function AcceptException({
   gate: FlowConsoleGateVM;
 }) {
   const { attention } = useScopedAttention(useHostRequestAuthorityScope());
-  const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const item = attention?.items.find(
     (candidate): candidate is GateExceptionAttentionItem =>
@@ -51,7 +55,7 @@ export function AcceptException({
       candidate.source.runId === runId &&
       candidate.source.gateId === gate.id,
   );
-  if (!item || !user) return null;
+  if (!item) return null;
   return (
     <div className="flow-gate-card__actions">
       <NoticeAction type="button" onClick={() => setIsOpen(true)}>
@@ -61,7 +65,6 @@ export function AcceptException({
         <AcceptExceptionDialog
           item={item}
           gate={gate}
-          person={user.name || user.alias}
           onClose={() => setIsOpen(false)}
         />
       )}
@@ -72,12 +75,10 @@ export function AcceptException({
 function AcceptExceptionDialog({
   item,
   gate,
-  person,
   onClose,
 }: {
   item: GateExceptionAttentionItem;
   gate: FlowConsoleGateVM;
-  person: string;
   onClose: () => void;
 }) {
   useDecisionSurface('gate-exception');
@@ -97,8 +98,7 @@ function AcceptExceptionDialog({
         runId,
         gate: gateId,
         reason: reason.trim(),
-        // Flow keeps any text here, so nobody is asked to write one.
-        authority: person,
+        authority: ACCEPTED_BY,
       });
       record();
     },
@@ -153,7 +153,7 @@ function AcceptExceptionDialog({
           required
         />
         <p className="flow-accept-exception__person">
-          Your name is recorded with it: {person}
+          Recorded as: {ACCEPTED_BY}.
         </p>
         <div className="notice-actions">
           <NoticeAction type="button" onClick={onClose}>
