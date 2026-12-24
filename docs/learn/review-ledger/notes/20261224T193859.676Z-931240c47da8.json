@@ -1,0 +1,7 @@
+{
+  "revision": "99f32b431dbfbc6e8c28f849676afac4b747f83a",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"One layout test now loads the styles of the two panels it opens, because they no longer stand in the startup files. What it measures, and what this page says about it, is unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx"]}
+  ]
+}
