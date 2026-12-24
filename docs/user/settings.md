@@ -383,6 +383,8 @@ always offered:
   - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, the checkout,
     pushed branches and pull requests. They're work and settings you may still
     need. Find the Tasks with Search; they stay linked to their pull requests.
+    Their Review, with its screenshots, recordings and comments, stays stored
+    but needs the Project to open.
     - A chat that began when an agent was asked in a channel keeps what was
       said there. Every chat also keeps what it started with: the Project's
       instructions and the titles of its memory notes at that time.

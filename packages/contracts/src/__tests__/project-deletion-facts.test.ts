@@ -61,7 +61,11 @@ test('the most precious goes first, and an unknown count stays an unknown count'
     settings,
   ]);
   expect(facts.stays).toEqual([
-    { count: 14, label: 'Tasks', note: 'Find them with Search' },
+    {
+      count: 14,
+      label: 'Tasks',
+      note: 'Find them with Search. Review no longer opens for them',
+    },
     { count: null, label: 'chats' },
     {
       count: 3,
@@ -96,9 +100,7 @@ test.each([
         removes: { ...empty.removes, [field]: there },
       }).gone.slice(0, -1);
     expect(gone(true)).toEqual([{ label, ...(note && { note }) }]);
-    expect(gone(null)).toEqual([
-      { count: null, label, ...(note && { note }) },
-    ]);
+    expect(gone(null)).toEqual([{ count: null, label, ...(note && { note }) }]);
     expect(gone(false)).toEqual([]);
     // An older Station doesn't say.
     expect(gone()).toEqual([]);

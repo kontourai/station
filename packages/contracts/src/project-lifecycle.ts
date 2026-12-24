@@ -276,7 +276,12 @@ export function describeProjectDeletion(
       },
     ],
     stays: [
-      ...line(keeps.tasks, 'Task', 'Tasks', 'Find them with Search'),
+      ...line(
+        keeps.tasks,
+        'Task',
+        'Tasks',
+        'Find them with Search. Review no longer opens for them',
+      ),
       ...line(
         keeps.sessions,
         'chat',

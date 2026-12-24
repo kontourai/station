@@ -263,7 +263,7 @@ test('Delete… says what goes and what stays before confirming', async () => {
   ]);
   expect(lines('Stops')).toEqual(['1 running chat']);
   expect(lines('Stays').slice(0, 2)).toEqual([
-    '4 TasksFind them with Search',
+    '4 TasksFind them with Search. Review no longer opens for them',
     '5 chats',
   ]);
   expect(request).toHaveBeenCalledTimes(2);

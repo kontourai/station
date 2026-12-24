@@ -167,7 +167,7 @@ describe('ProjectLifecycleSection', () => {
       '3 schedules',
       '2 saved views',
       'Project settingsSuch as tools, agent teams and invitations',
-      '7 TasksFind them with Search',
+      '7 TasksFind them with Search. Review no longer opens for them',
       '12 chats',
       'Checkout, branches and pull requests',
       '4 running chats',

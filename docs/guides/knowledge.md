@@ -1100,7 +1100,8 @@ Project's documents from it.
 
 Delete also removes reviews, proposed changes, Factory runs, tool choices, agent
 teams, S3 connections, sign-ins made for this Project only, and open
-invitations. Tasks stay with their files and recordings.
+invitations. Tasks stay with their files and recordings, but
+their Review can't be opened without the Project.
 
 Some other places keep traces of a deleted Project. Text that an earlier Station
 edited or deleted in a channel can remain in unused space of its files. Station's log files contain its

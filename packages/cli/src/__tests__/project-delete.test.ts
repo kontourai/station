@@ -69,7 +69,7 @@ test('shows the same facts as the app and deletes only after a yes', async () =>
     '     Project settings (Such as tools, agent teams and invitations)',
     '',
     'Stays',
-    '  14 Tasks (Find them with Search)',
+    '  14 Tasks (Find them with Search. Review no longer opens for them)',
     '     Library “Pier library” (Disconnect it under Customize > Knowledge)',
     '     Checkout, branches and pull requests',
     '',
