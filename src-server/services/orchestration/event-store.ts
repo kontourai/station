@@ -1123,6 +1123,26 @@ type TurnDigestTerminalMethod =
   | 'turn.aborted'
   | 'runtime.error';
 
+/** A turn's successful calls the engine reported as changing a file. */
+const TURN_FILE_ROWS_SQL = `FROM orchestration_events done
+         JOIN orchestration_events call
+           ON call.thread_id = done.thread_id AND call.turn_id = done.turn_id
+          AND call.method = 'tool.started' AND json_valid(call.payload)
+          AND json_extract(call.payload, '$.toolCallId') = json_extract(done.payload, '$.toolCallId')
+        WHERE done.thread_id = ? AND done.turn_id = ? AND done.method = 'tool.completed'
+          AND json_valid(done.payload)
+          AND json_extract(done.payload, '$.status') = 'success'
+          AND json_extract(done.payload, '$.toolKind') IN ('edit', 'delete', 'move')`;
+const TURN_FILE_PATH_SQL = `COALESCE(json_extract(call.payload, '$.arguments.path'),
+          json_extract(call.payload, '$.arguments.file_path'),
+          json_extract(call.payload, '$.arguments.filePath'))`;
+const TURN_FILE_COUNT_SQL = `SELECT COUNT(DISTINCT ${TURN_FILE_PATH_SQL}) AS total ${TURN_FILE_ROWS_SQL} AND typeof(${TURN_FILE_PATH_SQL}) = 'text'`;
+/** Whether the engine reports tool kinds for the turn at all. */
+const TURN_TOOL_KINDS_SQL = `SELECT COUNT(*) AS total FROM orchestration_events
+        WHERE thread_id = ? AND turn_id = ? AND method = 'tool.completed'
+          AND json_valid(payload)
+          AND json_extract(payload, '$.toolKind') IS NOT NULL`;
+
 /** The recorded facts of one turn; see `EventStore.readTurnDigestFacts`. */
 export interface TurnDigestFacts {
   threadId: string;
@@ -9199,6 +9219,21 @@ export class EventStore extends SessionListingReader {
   }
 
   /**
+   * How many distinct files one turn changed, counted as the turn digest
+   * counts them. `undefined` when the engine reported no tool kinds for the
+   * turn: nothing was said about files, which is not the same as none.
+   */
+  readTurnFilesChanged(threadId: string, turnId: string): number | undefined {
+    const total = (sql: string) =>
+      Number(
+        (this.db.prepare(sql).get(threadId, turnId) as { total: number }).total,
+      );
+    return total(TURN_TOOL_KINDS_SQL) > 0
+      ? total(TURN_FILE_COUNT_SQL)
+      : undefined;
+  }
+
+  /**
    * station#3413 (`get_session_digest`): the recorded facts of a window of a
    * conversation's turns, newest first, selected and aggregated in SQLite so
    * the digest never replays a transcript or reads a tool's (unbounded)
@@ -9292,29 +9327,10 @@ export class EventStore extends SessionListingReader {
           AND json_valid(payload)
         GROUP BY tool_name ORDER BY calls DESC, tool_name ASC`,
     );
-    const kinded = this.db.prepare(
-      `SELECT COUNT(*) AS total FROM orchestration_events
-        WHERE thread_id = ? AND turn_id = ? AND method = 'tool.completed'
-          AND json_valid(payload)
-          AND json_extract(payload, '$.toolKind') IS NOT NULL`,
-    );
-    const fileRows = `FROM orchestration_events done
-         JOIN orchestration_events call
-           ON call.thread_id = done.thread_id AND call.turn_id = done.turn_id
-          AND call.method = 'tool.started' AND json_valid(call.payload)
-          AND json_extract(call.payload, '$.toolCallId') = json_extract(done.payload, '$.toolCallId')
-        WHERE done.thread_id = ? AND done.turn_id = ? AND done.method = 'tool.completed'
-          AND json_valid(done.payload)
-          AND json_extract(done.payload, '$.status') = 'success'
-          AND json_extract(done.payload, '$.toolKind') IN ('edit', 'delete', 'move')`;
-    const filePath = `COALESCE(json_extract(call.payload, '$.arguments.path'),
-          json_extract(call.payload, '$.arguments.file_path'),
-          json_extract(call.payload, '$.arguments.filePath'))`;
-    const fileCount = this.db.prepare(
-      `SELECT COUNT(DISTINCT ${filePath}) AS total ${fileRows} AND typeof(${filePath}) = 'text'`,
-    );
+    const kinded = this.db.prepare(TURN_TOOL_KINDS_SQL);
+    const fileCount = this.db.prepare(TURN_FILE_COUNT_SQL);
     const fileList = this.db.prepare(
-      `SELECT ${filePath} AS path ${fileRows} AND typeof(${filePath}) = 'text'
+      `SELECT ${TURN_FILE_PATH_SQL} AS path ${TURN_FILE_ROWS_SQL} AND typeof(${TURN_FILE_PATH_SQL}) = 'text'
         GROUP BY path ORDER BY MIN(done.sequence) ASC LIMIT ${TURN_DIGEST_FILES_READ}`,
     );
     const pullRequests = this.db.prepare(

@@ -1,0 +1,41 @@
+/* The words of a row on Home, in the Inbox and on a Project's page: a title, a
+   line under it, and when. */
+.need-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--k-space-1) / 2);
+  min-inline-size: 0;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.need-row__text:hover .need-row__title {
+  text-decoration: underline;
+}
+.need-row__title,
+.need-row__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.need-row__title {
+  font-weight: var(--st-w-medium);
+}
+.need-row__detail {
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+}
+.need-row__time {
+  flex: none;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

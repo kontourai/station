@@ -1,0 +1,67 @@
+/* A row of finished work, which opens as a whole. Its mark, gap and padding are
+   those of what waits, so titles share an edge from list to list. */
+.finished-row__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2rem;
+}
+
+.finished-row__mark[data-unread]::before {
+  width: var(--k-space-2);
+  height: var(--k-space-2);
+  border-radius: 50%;
+  background: var(--k-brand);
+  content: "";
+}
+
+.finished-row .need-row__text:hover .need-row__title {
+  text-decoration: none;
+}
+
+/* One line each: finished work is a list to run down, not to study. */
+.finished-row .need-row__title {
+  display: block;
+  white-space: nowrap;
+}
+
+.finished-row {
+  position: relative;
+}
+
+.finished-row + .finished-row {
+  border-top: 1px solid var(--k-line);
+}
+
+.finished-row__open {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 50px;
+  align-items: center;
+  gap: var(--k-space-3);
+  padding: var(--k-space-2) var(--k-space-4);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+:is(a, button).finished-row__open {
+  cursor: pointer;
+}
+
+:is(a, button).finished-row__open:hover {
+  background: var(--k-panel-raised);
+}
+
+.finished-row__open:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
+.finished-row[data-selected] > .finished-row__open {
+  background: var(--k-active-soft);
+}
