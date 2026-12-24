@@ -56,10 +56,12 @@ say what works now and where its limits are.
   the Project, and a person decides which to keep. In a channel, people can
   talk, and those who may run agents can ask one there.
 - **Exists as a preview that is off by default:** one chat as your personal
-  lead, and a Project's own agent that others may ask in a shared Task.
-- **Doesn't exist yet:** asking somebody else's agent and having its owner
-  accept or decline, agents as members of a channel, a lead that suggests what
-  to share, and agents that always look into the Project's knowledge first.
+  lead, and an agent that others may ask in a shared Task.
+- **Doesn't exist yet:** offering your own agents to others. Today the only
+  agents anybody can ask are those of whoever runs the Station. Also missing
+  are the owner's choice to accept or decline a question, agents as members of
+  a channel, a lead that suggests what to share, and agents that always look
+  into the Project's knowledge first.
 
 Connecting a second device doesn't show that two people can work together, and
 supporting plugins doesn't show that Station is ready for a large organization.
@@ -99,14 +101,28 @@ own semantics and remains independently adoptable.
 - **Your lead** is one per person, across all their Projects and their own
   computers. It answers only to them.
 - **A Task's own chat** leads that Task.
-- **Agents are members of a channel, next to the people.** Everybody sees who
-  is there, whose agent it is and what it was asked.
-- **Every agent has somebody who answers for it.** There are two kinds:
-  - **Yours, brought into a channel.** It runs on your computer and your
-    account, so it works on your word.
-  - **The Project's own agent.** Whoever runs the Station sets it up for
-    everybody, with a model and tools they chose for that. People with the
-    right to do so may ask it directly.
+- **Agents are members of a channel, next to the people.** Everybody sees which
+  agents are offered there, whose they are and what they were asked.
+- **Everybody can offer their agents,** not only whoever runs the Station. Maya
+  brings hers, you bring yours.
+- **Every agent has somebody who answers for it:** the person who offers it. It
+  runs on their computer and their account, so it works on their word and
+  within their limits.
+
+What "offered" means is that person's choice, for each agent and channel:
+
+| Offer | Who can ask the agent |
+| --- | --- |
+| **Not offered** | Only its owner, and nobody else sees it. Every agent starts this way |
+| **Ask me first** | Everybody in the channel. The owner accepts or declines each question |
+| **Open for a while** | A named person or the whole channel, directly, until a time or a limit is reached |
+
+**An agent for the whole Project** is the same thing, offered for good by
+somebody who takes on its cost: whoever runs the Station, or a team that pays
+for a model together.
+
+**A channel is honest about who is there.** If the computer an agent runs on is
+off, the channel says "Not here", and a question waits or goes to somebody else.
 
 Reading a channel, directing an agent, and using somebody's account or model
 are three separate permissions. Seeing an agent's answer gives nobody control
@@ -115,16 +131,19 @@ themselves.
 
 ### Asking somebody else's agent
 
-1. Maya writes "@Scout, can you check the prices?" in a channel. **Her message
-   is there at once, for everybody.** Only the agent waits.
-2. You are the one Scout belongs to. You see her whole question and **accept or
+Scout is your agent, and you offer it as **Ask me first**.
+
+1. Maya writes "@Scout, can you check the prices?" in the channel. **Her
+   message is there at once, for everybody.** Only the agent waits.
+2. You see her whole question and **accept or
    decline** it. If you accept, the request counts as yours and names Maya as
    its author. If you decline, a short automatic reply says so, without using a
    model.
 3. The answer appears in the channel **once, for everybody**. What is worth
    keeping goes into the Project, with who asked and whose agent answered.
-4. If you like, you give Maya a standing permission for this one agent, for a
-   limited time. It is off by default and says plainly whose account pays.
+4. If you like, you open Scout to Maya for a while, so that she can ask it
+   directly. That is off until you choose it, and it says plainly whose account
+   pays.
 
 It works the other way round too: your agent may suggest a question for Maya's
 agent, and Maya decides. A person is always at the start.
