@@ -4,10 +4,12 @@
  * connection pool. Bundled by the fixture test, never by the app.
  *
  * Query: `task=1` adds the second stream a Task page holds. `release=0` leaves
- * the policy out, which is how Station behaved before.
+ * the policy out, which is how Station behaved before. `early=1` starts as the
+ * app does, where the rules load after the first view.
  */
 import { fetchSSE } from '@kontourai/station-sdk';
 import { getSseRelease } from '@kontourai/station-sdk/client';
+import { startHiddenTabRules } from '../../hiddenTabRules';
 import { installHiddenTabStreamRelease } from '../../hiddenTabStreams';
 
 declare global {
@@ -25,7 +27,8 @@ window.connected = () => getSseRelease() !== 'all';
 window.send = async (path) =>
   (await fetch(path, { method: 'POST', body: '{}' })).status;
 
-if (query.get('release') !== '0') installHiddenTabStreamRelease();
+if (query.get('early')) installHiddenTabStreamRelease();
+else if (query.get('release') !== '0') startHiddenTabRules(() => false);
 const open = (path: string, primary: boolean) =>
   fetchSSE(`${location.origin}${path}`, {
     primary,

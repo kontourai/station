@@ -34,7 +34,7 @@ import {
   chromiumIsInstalled,
   chromiumRequired,
 } from '../../../../tests/helpers/css-cascade-fixture';
-import { HIDDEN_TAB_RELEASE_MS } from '../hiddenTabStreams';
+import { HIDDEN_TAB_RELEASE_MS } from '../hiddenTabRules';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../');
 /** The longest an answered request may take. A stuck one never returns. */
@@ -214,6 +214,15 @@ describe.skipIf(!CHROMIUM)('hidden tabs over HTTP/1.1 (#6937)', () => {
     // The tab in use, and the one just left.
     await expect.poll(() => fixture.streams()).toBe(2);
     expect(await answered(tabs[0]!, '/status')).toBe(200);
+  }, 30_000);
+
+  test('eight Task tabs hidden before their rules have loaded still answer', async () => {
+    const tabs = await openTabs(8, 'task=1&early=1');
+    // The tab in use holds two. The others let go as they were hidden, and one
+    // connects again until that tab has its rules and says it is visible.
+    await expect.poll(() => fixture.streams(), { timeout: 10_000 }).toBe(3);
+    expect(await answered(tabs[0]!, '/status')).toBe(200);
+    expect(await answered(tabs[7]!, '/status')).toBe(200);
   }, 30_000);
 
   test('four Task tabs open, and a send and an approval go through', async () => {

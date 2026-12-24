@@ -1,5 +1,5 @@
 import { type SseRelease, setSseRelease } from '@kontourai/station-sdk/client';
-import { aborted, VISIBLE_LOCK } from './hiddenTabStreams';
+import { aborted, VISIBLE_LOCK } from './hiddenTabRules';
 
 /** Held by the hidden tab that connects when no tab is visible. */
 const KEEPER_LOCK = 'station-hidden-tab-stream';
@@ -16,7 +16,7 @@ interface Keeper {
   on: (shown?: () => void, closed?: () => void) => void;
 }
 
-/** One hidden tab connects while no tab is visible. See `hiddenTabStreams.ts`. */
+/** One hidden tab connects while no tab is visible. See `hiddenTabRules.ts`. */
 export function keepOne(keeper: Keeper): void {
   const { signal } = keeper;
   if (signal.aborted) return;
@@ -59,7 +59,7 @@ const ROLL_CALL_ANSWER_MS = 1_000;
 
 /**
  * Who stays connected with every tab hidden, without Web Locks
- * (`hiddenTabStreams.ts`). Ask who is there, then decide: connect only when no
+ * (`hiddenTabRules.ts`). Ask who is there, then decide: connect only when no
  * tab is visible and no hidden tab comes before this one. A tab that does not
  * answer has closed, crashed or been frozen. Browsers slow the timers of a
  * long-hidden tab to one a minute, so taking over can take that long here.

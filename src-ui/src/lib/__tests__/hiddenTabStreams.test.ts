@@ -8,10 +8,11 @@ import { useLiveSurface } from '../../live-surface/useLiveSurface';
 import '../../providers/voice';
 import { stageComposerAttachments } from '../attachment-staging-queue';
 import { REFRESH_EVERY_MS, ROLL_CALL_MS } from '../hiddenTabKeeper';
+import { HIDDEN_TAB_RELEASE_MS, startHiddenTabRules } from '../hiddenTabRules';
 import {
-  HIDDEN_TAB_RELEASE_MS,
   holdTabStreamsWhile,
   installHiddenTabStreamRelease,
+  tabIsBusy,
 } from '../hiddenTabStreams';
 
 let hidden = false;
@@ -169,7 +170,7 @@ describe('hidden tab streams (#6937)', () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
-  const install = () => uninstall.push(installHiddenTabStreamRelease());
+  const install = () => uninstall.push(startHiddenTabRules(tabIsBusy));
   const wait = (ms = HIDDEN_TAB_RELEASE_MS) => vi.advanceTimersByTimeAsync(ms);
 
   test('a short look away changes nothing', async () => {
@@ -315,6 +316,22 @@ describe('hidden tab streams (#6937)', () => {
     install();
     await wait(0);
     expect(getSseRelease()).toBe('all');
+  });
+
+  test('a tab hidden before its rules have loaded lets go at once, unless it is busy', async () => {
+    vi.useRealTimers();
+    let busy = true;
+    uninstall.push(holdTabStreamsWhile(() => busy));
+    useLocks(fakeLocks());
+    otherTab('b', navigator.locks as never).show();
+    uninstall.push(installHiddenTabStreamRelease());
+    show(false);
+    expect(getSseRelease()).toBe('none');
+    busy = false;
+    show(false);
+    expect(getSseRelease()).toBe('all');
+    show(true);
+    expect(getSseRelease()).toBe('none');
   });
 
   test('a busy tab keeps everything, and releases once it is done', async () => {
