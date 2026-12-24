@@ -328,9 +328,9 @@ or choose **No code? Ask for access** to ask someone at the computer to approve
 this browser.
 
 A browser opened with the computer's one-time sign-in link can create
-invitations and manage your devices. Choose Read-only, Standard or
-Full device access under **More options** before creating the invitation. When
-the phone requests access, review the device and type the six digits shown on
+invitations and manage your devices. The code gives normal access. Choose
+**Change** under it to let the phone only look, or to also let it run commands
+directly or skip approvals. When the phone requests access, review the device and type the six digits shown on
 the phone. The same approval applies when you make the Station reachable on
 your tailnet. Cancel an unused invitation to prevent it being redeemed.
 Removing a device ends access it already received.

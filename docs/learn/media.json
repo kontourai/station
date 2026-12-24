@@ -37,7 +37,7 @@
       "digest": "f6644a8d698b9364c622987aa23774ae395028c59189ddcaba606716f3cc3994",
       "alt": "Provider details for an example local connection.",
       "caption": "Inspect the address and check status for a saved local provider.",
-      "scenario": "Customize → Providers → saved provider",
+      "scenario": "Customize \u2192 Providers \u2192 saved provider",
       "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS, 1440x900 in dark theme with the default River valley appearance. The saved provider is a real Ollama-type connection to a scripted local server on the capture host (two example models, loopback only), so Ready and the Last check time come from Station's own check of that address. No model ran and no credential was entered. A synthetic Station name is saved in the instance; the account display name was substituted in the browser's status response.",
       "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
@@ -52,8 +52,8 @@
       "digest": "c84c44ad06766b3ed08f392eb5eada40dab73d7115e9553e17534ea574e454b2",
       "alt": "An Inbox row shows a pending fixture_read approval with its full arguments, who asked and when, and Deny, Allow once and the Allow for this session menu.",
       "caption": "Read an exact approval in the Inbox before answering it.",
-      "scenario": "Inbox → All → exact approval → Details",
-      "evidence": "Isolated built Station UI with real Hono, OrchestrationService and SQLite behind the exact-request fixture, at 1440 × 900 in dark theme. Opened the Inbox, expanded Details and checked Deny, Allow once and the Allow for this session menu. Used a synthetic Station name and account alias in the browser status responses. The capture stops before any decision; the fixture recorded zero effects.",
+      "scenario": "Inbox \u2192 All \u2192 exact approval \u2192 Details",
+      "evidence": "Isolated built Station UI with real Hono, OrchestrationService and SQLite behind the exact-request fixture, at 1440 \u00d7 900 in dark theme. Opened the Inbox, expanded Details and checked Deny, Allow once and the Allow for this session menu. Used a synthetic Station name and account alias in the browser status responses. The capture stops before any decision; the fixture recorded zero effects.",
       "capturedRevision": "f8f89667e8dc4f7273416f5d6a3bc974ca15de6e",
       "documents": [
         "docs/guides/starter-work.md",
@@ -67,7 +67,7 @@
       "digest": "f6a8fde1aba288655c7dce27c70ce5661ab5d1700b879f709c0b73c3dde62027",
       "alt": "Open an exact approval in the Inbox, expand its Details, point at the session choices and hide Details without deciding.",
       "caption": "Read the request in the Inbox, open Details, then hide them. No decision is made.",
-      "scenario": "Inbox → All → exact approval",
+      "scenario": "Inbox \u2192 All \u2192 exact approval",
       "evidence": "8.68-second silent Chromium recording from an isolated built Station UI and the exact-request fixture. The clip shows the Inbox row, expands Details, points at the Allow for this session menu and hides Details. The fixture recorded zero effects. Used a synthetic Station name and account alias in the browser status responses.",
       "capturedRevision": "f8f89667e8dc4f7273416f5d6a3bc974ca15de6e",
       "documents": [
@@ -81,7 +81,7 @@
       "digest": "e231add056302202bad9f8686060a9f0436746c854ed206dfb357415af6718c4",
       "alt": "Browse Providers, inspect an example provider and open Engines.",
       "caption": "View the Providers list, a saved local provider and the Engines overview.",
-      "scenario": "Customize → Providers and Engines",
+      "scenario": "Customize \u2192 Providers and Engines",
       "evidence": "5.8-second silent Chromium recording (VP9, 1440x900, dark theme) of the isolated Station dev instance at 61f5a2371d: the Providers list, the saved local provider and the Engines overview. The provider is a scripted local server on the capture host. The engine list and the host's found-engine list were answered empty in the browser, so the Engines overview has no connected engines. Trimmed to the journey with ffmpeg. No setup, provider check, sign-in or inference. A synthetic Station name is saved in the instance; the account display name was substituted in the browser's status response.",
       "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
@@ -95,8 +95,8 @@
       "digest": "e418824dbe4e924f40e757a9c7898d08e8ff32d6242099428ccf3a4d997f3180",
       "alt": "Knowledge Library shows 4373 repository records, 8428 links and the selected KnowledgeStoreProvider canonical record.",
       "caption": "Browse the repository-derived record graph and resolve canonical detail.",
-      "scenario": "Knowledge Library → selected repository record",
-      "evidence": "Actual installed Knowledge Library example plugin (npm run build --prefix examples/knowledge-library, installed through the Apps page's Install plugin dialog, its layout then added to the Project) on an isolated Station dev instance (start --watch, temporary home, instance pcp-knowledge, ports 4761/4766, every detected engine turned off) run from a detached worktree of committed code at ac9558c3ff. That revision's atlas, module map and review ledger were exported (input digest a1236dca09e5) and imported through the public SDK (createKnowledgeRoot, then the example ingest --apply) into a new project root: the first apply stopped at its 15-minute deadline after 3545 confirmed creates, and the identical rerun created the remaining 828, added the links and verified 4373 canonical records/8428 links. The shipped exporter refuses this revision because its limit is 2500 records, so the export and the import ran from scratch copies of the example with only that record limit raised to 6000. No graph/detail API fixture. Actual deep selection of KnowledgeStoreProvider, measured at 1440×1000 in dark theme in Playwright Chromium on macOS with no horizontal overflow (document width 1440) and no page errors. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Keyboard return and a next selection were not re-run for this capture. No provider, embedding/index or native proof. Repository content is an explicitly derived snapshot at ac9558c3ff; matching source hashes are not semantic approval.",
+      "scenario": "Knowledge Library \u2192 selected repository record",
+      "evidence": "Actual installed Knowledge Library example plugin (npm run build --prefix examples/knowledge-library, installed through the Apps page's Install plugin dialog, its layout then added to the Project) on an isolated Station dev instance (start --watch, temporary home, instance pcp-knowledge, ports 4761/4766, every detected engine turned off) run from a detached worktree of committed code at ac9558c3ff. That revision's atlas, module map and review ledger were exported (input digest a1236dca09e5) and imported through the public SDK (createKnowledgeRoot, then the example ingest --apply) into a new project root: the first apply stopped at its 15-minute deadline after 3545 confirmed creates, and the identical rerun created the remaining 828, added the links and verified 4373 canonical records/8428 links. The shipped exporter refuses this revision because its limit is 2500 records, so the export and the import ran from scratch copies of the example with only that record limit raised to 6000. No graph/detail API fixture. Actual deep selection of KnowledgeStoreProvider, measured at 1440\u00d71000 in dark theme in Playwright Chromium on macOS with no horizontal overflow (document width 1440) and no page errors. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Keyboard return and a next selection were not re-run for this capture. No provider, embedding/index or native proof. Repository content is an explicitly derived snapshot at ac9558c3ff; matching source hashes are not semantic approval.",
       "capturedRevision": "ac9558c3ff9f96fc145e057fe36a157c6c915248",
       "documents": [
         "docs/guides/knowledge.md",
@@ -109,8 +109,8 @@
       "digest": "dc1ea382cdcb8cd04753a7e9b0c33445a16c39dc004e295bc1da63344b164181",
       "alt": "Knowledge Library shows 4373 repository records, 8428 links and the selected KnowledgeStoreProvider canonical record, its title wrapped at the word boundary.",
       "caption": "Browse the repository-derived record graph and resolve canonical detail at a narrow browser width.",
-      "scenario": "Knowledge Library → narrow layout",
-      "evidence": "Actual installed Knowledge Library example plugin (npm run build --prefix examples/knowledge-library, installed through the Apps page's Install plugin dialog, its layout then added to the Project) on an isolated Station dev instance (start --watch, temporary home, instance pcp-knowledge, ports 4761/4766, every detected engine turned off) run from a detached worktree of committed code at ac9558c3ff. That revision's atlas, module map and review ledger were exported (input digest a1236dca09e5) and imported through the public SDK (createKnowledgeRoot, then the example ingest --apply) into a new project root: the first apply stopped at its 15-minute deadline after 3545 confirmed creates, and the identical rerun created the remaining 828, added the links and verified 4373 canonical records/8428 links. The shipped exporter refuses this revision because its limit is 2500 records, so the export and the import ran from scratch copies of the example with only that record limit raised to 6000. No graph/detail API fixture. Actual deep selection of KnowledgeStoreProvider, measured at 390×844 with touch in dark theme in Playwright Chromium on macOS with no horizontal overflow (document width 390) and no page errors; the record heading wraps as KnowledgeStore / Provider, and the phone page veil sits under the page's content. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Keyboard return and a next selection were not re-run for this capture. No provider, embedding/index or native proof. Repository content is an explicitly derived snapshot at ac9558c3ff; matching source hashes are not semantic approval.",
+      "scenario": "Knowledge Library \u2192 narrow layout",
+      "evidence": "Actual installed Knowledge Library example plugin (npm run build --prefix examples/knowledge-library, installed through the Apps page's Install plugin dialog, its layout then added to the Project) on an isolated Station dev instance (start --watch, temporary home, instance pcp-knowledge, ports 4761/4766, every detected engine turned off) run from a detached worktree of committed code at ac9558c3ff. That revision's atlas, module map and review ledger were exported (input digest a1236dca09e5) and imported through the public SDK (createKnowledgeRoot, then the example ingest --apply) into a new project root: the first apply stopped at its 15-minute deadline after 3545 confirmed creates, and the identical rerun created the remaining 828, added the links and verified 4373 canonical records/8428 links. The shipped exporter refuses this revision because its limit is 2500 records, so the export and the import ran from scratch copies of the example with only that record limit raised to 6000. No graph/detail API fixture. Actual deep selection of KnowledgeStoreProvider, measured at 390\u00d7844 with touch in dark theme in Playwright Chromium on macOS with no horizontal overflow (document width 390) and no page errors; the record heading wraps as KnowledgeStore / Provider, and the phone page veil sits under the page's content. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Keyboard return and a next selection were not re-run for this capture. No provider, embedding/index or native proof. Repository content is an explicitly derived snapshot at ac9558c3ff; matching source hashes are not semantic approval.",
       "capturedRevision": "ac9558c3ff9f96fc145e057fe36a157c6c915248",
       "documents": [
         "docs/guides/knowledge.md",
@@ -175,7 +175,7 @@
       "digest": "0c97cf1b5924a8989ae513feec958f819047fb07f0ad2aba6192ed3a69c7386d",
       "alt": "The Workspace MCP sign-in panel identifies the shared Station account and offers editable scopes.",
       "caption": "The Workspace MCP sign-in panel identifies the shared Station account and offers editable scopes.",
-      "scenario": "Customize → Tools → shared account sign-in",
+      "scenario": "Customize \u2192 Tools \u2192 shared account sign-in",
       "evidence": "Mounted Station browser UI in Chromium dark theme with sample API responses and a neutral Workspace MCP fixture. The image is cropped to the sign-in controls. It shows the shared Station account and the suggested workspace.read scope before sign-in. No credentials or OAuth flow.",
       "capturedRevision": "be5485fae7b47fa5d73c0d9010c22101ca4073cd",
       "documents": [
@@ -202,7 +202,7 @@
       "alt": "A paired browser offers operator sign-in without disclosing the device inventory.",
       "caption": "A paired browser offers operator sign-in without disclosing the device inventory.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium’s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "7b91672c2684ee48daccd5300d2ada167709503b",
       "documents": [
         "docs/guides/operator-passkeys.md"
@@ -215,7 +215,7 @@
       "alt": "The separate consent origin offers a passkey sign-in prompt.",
       "caption": "The separate consent origin offers a passkey sign-in prompt.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium’s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/guides/operator-passkeys.md"
@@ -228,7 +228,7 @@
       "alt": "A signed-in paired browser lists both devices with disabled access-change controls.",
       "caption": "A signed-in paired browser lists both devices with disabled access-change controls.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium’s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "7b91672c2684ee48daccd5300d2ada167709503b",
       "documents": [
         "docs/guides/operator-passkeys.md"
@@ -241,7 +241,7 @@
       "alt": "A different paired browser refuses the operator cookie copied from the signed-in browser.",
       "caption": "A different paired browser refuses the operator cookie copied from the signed-in browser.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium’s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "7b91672c2684ee48daccd5300d2ada167709503b",
       "documents": [
         "docs/guides/operator-passkeys.md"
@@ -254,7 +254,7 @@
       "alt": "A paired browser offers operator sign-in without revealing the device inventory.",
       "caption": "A paired browser offers operator sign-in without revealing the device inventory.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium’s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "7b91672c2684ee48daccd5300d2ada167709503b",
       "documents": [
         "docs/guides/operator-passkeys.md"
@@ -267,7 +267,7 @@
       "alt": "The signed-in browser lists both Devices and offers access-change actions without a credential paste field.",
       "caption": "The signed-in browser lists both Devices and offers access-change actions without a credential paste field.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium’s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "7b91672c2684ee48daccd5300d2ada167709503b",
       "documents": [
         "docs/guides/operator-passkeys.md"
@@ -280,7 +280,7 @@
       "alt": "The separate consent origin shows the Device identity, before/after access, full-access warning and passkey confirmation.",
       "caption": "The separate consent origin shows the Device identity, before/after access, full-access warning and passkey confirmation.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium’s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "7b91672c2684ee48daccd5300d2ada167709503b",
       "documents": [
         "docs/guides/operator-passkeys.md"
@@ -293,7 +293,7 @@
       "alt": "The paired-device panel reflects the completed access change after passkey confirmation and independent host CLI read-back.",
       "caption": "The paired-device panel reflects the completed access change after passkey confirmation and independent host CLI read-back.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium’s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "7b91672c2684ee48daccd5300d2ada167709503b",
       "documents": [
         "docs/guides/operator-passkeys.md"
@@ -306,7 +306,7 @@
       "alt": "Cancelled device revocation review with outcome text and no action buttons.",
       "caption": "Cancel ends the review without applying the requested change. The action buttons are hidden.",
       "scenario": "Per-action operator passkey step-up cancellation (#3257 S4)",
-      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium’s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "7b91672c2684ee48daccd5300d2ada167709503b",
       "documents": [
         "docs/guides/operator-passkeys.md"
@@ -776,8 +776,8 @@
       "path": "docs/learn/media/updates-notes-after-390-light.png",
       "kind": "image",
       "digest": "d81e893558a6957d31bf7334f1ad2ae9c02ecb08ce02d0f77c9bd7e4bc353863",
-      "alt": "Installed server release notes in the what’s new dialog.",
-      "caption": "Installed server release notes in the what’s new dialog.",
+      "alt": "Installed server release notes in the what\u2019s new dialog.",
+      "caption": "Installed server release notes in the what\u2019s new dialog.",
       "scenario": "Updates: status hierarchy and changelogs",
       "evidence": "The what's new dialog in the controlled server-older-banner Chromium harness, recaptured at 61f5a2371d: on a phone it is a bottom sheet with a drag handle and the sheet title. Run from a scratch copy of tests/server-older-banner.spec.ts that gives WhatsNewDialog the title its caller PostUpdateChangelog builds (Home server updated to 0.1.11-nightly.246303); the committed spec passes none, so its own frame has an empty header. The copied learning-media test passed in Playwright Chromium on macOS and this PNG was inspected. GitHub responses, update state and connection identity are controlled; the harness leaves the bundled fonts out, so text is in the fallback face. No horizontal overflow or page errors. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
       "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",

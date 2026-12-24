@@ -689,7 +689,7 @@ All new paths are proposals. Existing paths are cited.
 
 ### Enrollment (once per operator origin)
 
-1. On the remote browser (already paired), open Devices with access and choose
+1. On the remote browser (already paired), open Your devices and choose
    **Set up operator sign-in**. The page creates an enrollment request and
    opens the operator origin. The page shows: "Confirm on your Station host:
    code 482 913, this device 'Phone browser'."
@@ -914,7 +914,7 @@ not change production origin validation.
 Steps, with screenshots read and inspected (not just stamped) at each marked
 point:
 
-1. A paired, non-operator browser opens Devices with access. It sees **Sign in as
+1. A paired, non-operator browser opens Your devices. It sees **Sign in as
    operator**, and no inventory loads. *Screenshot.*
 2. Enroll. The host confirms through a child-process `station environment
    operator passkeys approve <code> --device <id-prefix>` with the exit status asserted.

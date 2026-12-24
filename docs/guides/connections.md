@@ -3178,7 +3178,7 @@ along with read and operate. The operator changes an existing Device's
 scope in place with **Your devices** → the Device → **Change**, or on
 the Station host with `station environment access scope`; `access:manage` is
 never granted this way. A phone or browser that uses Station's **Request
-access** screen asks for full device access: Standard plus **Run commands**
+access** screen asks for Standard plus **Run commands**
 and **Skip approval prompts**. Whoever approves enters the six digits from the
 device. The two elevated permissions stay off unless somebody ticks them under
 **Change**, where any other permission can be unticked too; only the operator (including one of the owner's own devices
@@ -3189,8 +3189,8 @@ details. A paired browser can sign in with an enrolled operator passkey and
 enter the number and confirm an ordinary pairing request on the consent origin. See [operator passkeys](operator-passkeys.md) for
 setup and availability. (The share prompt's **Request pairing for this browser** still
 asks for the full default grant; it says so on screen.) The requesting
-screen says the same level, and a grant approved as asked is listed as
-**Full device access**.
+screen says the same level. **Your devices** lists the grant as **Normal
+access**, and names an elevated permission beside it when one was allowed.
 
 A Device may already hold `access:manage` from the historical default grant.
 In **Change**, **Read-only**, **Delegation** and **Standard** preserve

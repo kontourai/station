@@ -502,8 +502,8 @@ A session spawned before this change has nothing recorded.
     request that asked for it (the Station app asks for it; only the operator
     credential, the desktop's local grant, the host browser session or one of
     the owner's own devices with owner-device standing may keep it, and it stays
-    off unless they tick it under **Change**), in the device access editor (**Paired devices** → the
-    device → **Change access** → "Skip approval prompts"), or on the Station
+    off unless they tick it under **Change**), in the device access editor (**Your devices** → the
+    device → **Change** → "Skip approvals"), or on the Station
     host with `station environment access scope <device> --add
     approval:full-access` (#1796).
 - **One derivation.** The check is `mayGrantFullAccess` in
@@ -578,8 +578,8 @@ A session spawned before this change has nothing recorded.
   (`grant.cli`, the exact host command
   `station environment access scope <short-id> --add approval:full-access`,
   run through the published package for the Station's channel, such as
-  `npx @kontourai/station-cli@nightly` for a nightly Station, and `grant.uiSteps`, the desktop app steps through **Paired devices** →
-  the device → **Change access**). When the device is tied to a person in
+  `npx @kontourai/station-cli@nightly` for a nightly Station, and `grant.uiSteps`, the desktop app steps through **Your devices** →
+  the device → **Change**). When the device is tied to a person in
   the Member group (#3557), `grant.groupLimited` is `{ group: 'member' }`,
   `grant.uiSteps` are the People steps (as the operator, the Station page →
   People, set the person to Admin), and there is no top-level `grant.cli`.

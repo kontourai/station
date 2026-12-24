@@ -17,7 +17,7 @@
 >
 > Connections is no longer a destination (first-release slice 1.2): **Engines, Providers,
 > Tools and Knowledge** are items on the Customize page, owned by `connection-sections.ts`,
-> and old `/connections` addresses open the matching item. Devices with access,
+> and old `/connections` addresses open the matching item. Your devices,
 > people and other Stations moved to the Station page (`/station`); Computers is no
 > longer listed, and `/connections/computers` still opens for the relay invites that name it. Resting states (such as a
 > saved, untested model connection or an engine the managed policy refuses) do not mark an

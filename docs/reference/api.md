@@ -11381,8 +11381,10 @@ Station that predates the field omits it.
 
 `confirm` may take `{ "scope": "<space-delimited>" }`: what the approver keeps,
 a non-empty subset of the request's scope, for an ordinary device request only
-(not a delegation, relay or account binding). Omitted, it keeps everything
-requested. Keeping `coding:exec` or `approval:full-access` needs the operator
+(not a delegation, relay or account binding). Omitted, it keeps the request
+without `coding:exec` and `approval:full-access`, unless the operator put them
+in the pairing code; a request for only those two is then 400
+`invalid_request`. Keeping `coding:exec` or `approval:full-access` needs the operator
 credential, a qualifying local-grant credential, that host-issued browser
 session, a Device with owner-device standing, or an operator passkey session
 followed by per-action review; an `access:approve` Device or
@@ -11398,7 +11400,9 @@ carries `requestedScope`, so a client built before `delegationScope` offers no
 list to edit that `confirm` would refuse. `managesDevices: true` beside
 `requestedScope` says this Station lets the owner's own devices add or remove
 devices, so an approver can be told that a device that may work and open a
-terminal here will too. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
+terminal here will too. `unchosenScope` beside it is what an approval that
+names no scope grants: the request without the elevated permissions, unless the
+operator put them in the pairing code. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
 the two calls that reader could make with these routes' own caller and kind
 rules: a host-issued browser or owner device is refused a delegation in both
 directions, and a device holding only `access:approve` is refused a request

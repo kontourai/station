@@ -3907,7 +3907,10 @@ station environment peers remove <environment-id>
   each request asks for (`asksFor`), and `approve` names it before confirming.
   `approve --scope=<scope,…>` keeps only those of the requested scopes; it can
   only narrow the request, and cannot be combined with `--bind-account`.
-  Without `--scope`, the device gets what it asked for.
+  Without `--scope`, the device gets what it asked for without **Run commands**
+  and **Skip approval prompts**, and the command says what it left out. A
+  permission the operator put in a pairing code stays. A request for only those
+  two needs `--scope`.
 - `access devices`/`scope` manage what each paired device may do. A local
   operator uses the proved host channel; a saved paired Station uses its own
   device credential, including at a loopback endpoint. Remote administration
