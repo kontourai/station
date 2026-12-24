@@ -284,6 +284,8 @@ export interface TaskBoardDerivation extends TaskLaneDerivation {
   activity: TaskLaneDerivation['placement'];
   board: TaskBoardPlacement;
   waitingOnYou: boolean;
+  /** Who is working on it, or needs something; absent when nothing is known. */
+  now?: TaskWorkNow;
 }
 
 export interface TaskLaneInput {
@@ -301,6 +303,62 @@ export interface TaskLaneInput {
    * claimed.
    */
   pullRequests: readonly TaskPullRequestFact[] | 'unavailable' | undefined;
+  /**
+   * The agents asked in the Task's chat or handed part of it, besides
+   * `session`: only those whose chats the reader may see. `undefined`: not
+   * read, so nothing is claimed about them.
+   */
+  chatWork?: TaskChatWork;
+}
+
+export interface TaskChatWork {
+  /** The current run of each chat. */
+  runs: readonly TaskSessionFact[];
+  /** Asked, and not started yet. */
+  waiting?: readonly { agentId: string; sessionId: string }[];
+}
+
+/**
+ * What is happening on a Task right now, whoever is doing it. It stands beside
+ * the status a person sets and never replaces it. The most urgent one wins: an
+ * agent that needs an answer, then one at work, then one still waiting.
+ */
+export type TaskWorkNow =
+  | { kind: 'answer'; run: TaskSessionFact }
+  | { kind: 'working'; run: TaskSessionFact; count: number }
+  | { kind: 'waiting'; agentId: string; sessionId: string }
+  | { kind: 'nobody' };
+
+/**
+ * `undefined` when there is nothing to say: the Task has ended or was not
+ * begun, or a fact that `nobody` would need was not read.
+ */
+export function describeTaskWorkNow(
+  input: Pick<TaskLaneInput, 'task' | 'session' | 'chatWork'>,
+): TaskWorkNow | undefined {
+  const { task, session, chatWork } = input;
+  if (task.status === 'done' || task.status === 'canceled') return undefined;
+  const runs = [
+    ...(session && session !== 'unreadable' ? [session] : []),
+    ...(chatWork?.runs ?? []),
+  ].filter(
+    (run, at, all) =>
+      // A transcript attached from another app is not this Station's to report.
+      run.controlMode !== 'read-only-attached' &&
+      all.findIndex((other) => other.threadId === run.threadId) === at,
+  );
+  const labelled = (label: string) =>
+    runs.filter((run) => orchestrationLifecycleLabel(run) === label);
+  const [asking] = labelled('Needs attention');
+  if (asking) return { kind: 'answer', run: asking };
+  const working = labelled('Running');
+  if (working[0])
+    return { kind: 'working', run: working[0], count: working.length };
+  const [waiting] = chatWork?.waiting ?? [];
+  if (waiting) return { kind: 'waiting', ...waiting };
+  return task.status === 'in_progress' && chatWork && session !== 'unreadable'
+    ? { kind: 'nobody' }
+    : undefined;
 }
 
 const MERGED = 'MERGED';
@@ -516,11 +574,14 @@ export function describeTaskPullRequest(fact: TaskPullRequestFact): {
 
 export function deriveTaskLane(input: TaskLaneInput): TaskBoardDerivation {
   const derivation = deriveTaskActivity(input);
+  const now = describeTaskWorkNow(input);
   return {
     ...derivation,
     activity: derivation.placement,
     board: taskBoardPlacement(input.task.status),
-    waitingOnYou: WAITING_ON_YOU_RUNGS.has(derivation.rung),
+    waitingOnYou:
+      WAITING_ON_YOU_RUNGS.has(derivation.rung) || now?.kind === 'answer',
+    ...(now ? { now } : {}),
   };
 }
 

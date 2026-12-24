@@ -3,6 +3,7 @@ import type { OrchestrationSessionSummary } from '../orchestration.js';
 import type { TaskRecord } from '../task-graph.js';
 import {
   deriveTaskLane,
+  describeTaskWorkNow,
   partitionTaskBoard,
   type TaskBoardDerivation,
   type TaskLaneDerivation,
@@ -859,5 +860,78 @@ describe('agent feedback adds a note, never a lane', () => {
     });
     expect(placed(ready)).toBe('lane:ready_to_merge');
     expect(ready.feedbackNote).toBeUndefined();
+  });
+});
+
+describe('who is working on a Task now', () => {
+  const ASKING = {
+    lifecycleState: 'needs_input',
+    transitionReason: 'input_requested',
+  } as const;
+  const asked = (threadId: string, overrides = {}) =>
+    session({ threadId, ...overrides });
+  const now = (input: Partial<TaskLaneInput> = {}) =>
+    describeTaskWorkNow({
+      task: task(),
+      session: undefined,
+      chatWork: { runs: [] },
+      ...input,
+    });
+
+  test('an agent asked in the chat counts like the Task\u2019s own run', () => {
+    expect(
+      now({ chatWork: { runs: [asked('chat-a', RUNNING)] } }),
+    ).toMatchObject({ kind: 'working', count: 1, run: { threadId: 'chat-a' } });
+    expect(
+      now({
+        session: session({ lifecycleState: 'completed' }),
+        chatWork: { runs: [asked('chat-a', RUNNING)] },
+      }),
+    ).toMatchObject({ kind: 'working', run: { threadId: 'chat-a' } });
+    // The same run named twice is one agent.
+    expect(
+      now({
+        session: session(RUNNING),
+        chatWork: { runs: [session(RUNNING), asked('chat-a', RUNNING)] },
+      }),
+    ).toMatchObject({ kind: 'working', count: 2 });
+  });
+
+  test('a question outranks work, and work outranks waiting', () => {
+    const waiting = [{ agentId: 'scout', sessionId: 'chat-c' }];
+    const runs = [asked('chat-a', RUNNING), asked('chat-b', ASKING)];
+    expect(now({ chatWork: { runs, waiting } })).toMatchObject({
+      kind: 'answer',
+      run: { threadId: 'chat-b' },
+    });
+    expect(
+      now({ chatWork: { runs: runs.slice(0, 1), waiting } }),
+    ).toMatchObject({ kind: 'working' });
+    expect(now({ chatWork: { runs: [], waiting } })).toEqual({
+      kind: 'waiting',
+      agentId: 'scout',
+      sessionId: 'chat-c',
+    });
+  });
+
+  test('holds for every status a person can set, until the Task has ended', () => {
+    const chatWork = { runs: [asked('chat-a', RUNNING)] };
+    for (const status of ['todo', 'in_progress', 'review', 'blocked'] as const)
+      expect(now({ task: task({ status }), chatWork })?.kind).toBe('working');
+    for (const status of ['done', 'canceled'] as const)
+      expect(now({ task: task({ status }), chatWork })).toBeUndefined();
+  });
+
+  test('says nobody only when everything was read and the Task is in progress', () => {
+    expect(now()).toEqual({ kind: 'nobody' });
+    expect(now({ task: task({ status: 'todo' }) })).toBeUndefined();
+    expect(now({ session: 'unreadable' })).toBeUndefined();
+    expect(now({ chatWork: undefined })).toBeUndefined();
+  });
+
+  test('an open question in the chat marks the board as waiting on the person', () => {
+    const board = derive({ chatWork: { runs: [asked('chat-b', ASKING)] } });
+    expect(board.waitingOnYou).toBe(true);
+    expect(board.now?.kind).toBe('answer');
   });
 });
