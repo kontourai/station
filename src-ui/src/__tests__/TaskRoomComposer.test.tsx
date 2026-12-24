@@ -1304,7 +1304,10 @@ test('confirmed discard removes reload recovery without claiming an uncertain re
   await screen.findByText(/Request acknowledgement is unavailable/);
   first.unmount();
   const next = render(<TaskRoomComposer {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Discard saved draft' }));
+  // Only after Station has looked for the request itself.
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Discard saved draft' }),
+  );
   expect(screen.getByRole('dialog').textContent).toContain(
     'An unconfirmed request may still be running',
   );
