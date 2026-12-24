@@ -1,0 +1,41 @@
+{
+  "revision": "56973db7b63c14d2a103876eac2dd1c86165fcbc",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Text search, not a full read: searched this page for Copilot beside preview, Shared Task agents, tracker follow-ups, preview-gated, Codex tool families, fleet consumer probes and Isolated GitHub repairs. No passage repeats the stale preview wording the changed pages had, so the port leaves it accurate.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/decisions/agent-authored-tracker-updates.md","note":"Text search, not a full read: searched this page for Copilot beside preview, Shared Task agents, tracker follow-ups, preview-gated, Codex tool families, fleet consumer probes and Isolated GitHub repairs. No passage repeats the stale preview wording the changed pages had, so the port leaves it accurate.","inputs":["docs/decisions/agent-authored-tracker-updates.md","docs/design/tracker-backed-tasks.md"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Text search, not a full read: searched this page for Copilot beside preview, Shared Task agents, tracker follow-ups, preview-gated, Codex tool families, fleet consumer probes and Isolated GitHub repairs. No passage repeats the stale preview wording the changed pages had, so the port leaves it accurate.","inputs":["docs/design/harness-conduit-alignment.md","docs/conformance/tool-policy-delivery.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Text search, not a full read: searched this page for Copilot beside preview, Shared Task agents, tracker follow-ups, preview-gated, Codex tool families, fleet consumer probes and Isolated GitHub repairs. No passage repeats the stale preview wording the changed pages had, so the port leaves it accurate.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Text search, not a full read: searched this page for Copilot beside preview, Shared Task agents, tracker follow-ups, preview-gated, Codex tool families, fleet consumer probes and Isolated GitHub repairs. No passage repeats the stale preview wording the changed pages had, so the port leaves it accurate.","inputs":["docs/plans/task-tracker-sync-upstream-gaps.md","docs/design/tracker-backed-tasks.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Text search for the same terms: the one hit (line 278) mentions a Task's tracker brief, not follow-up polling or any preview. The page describes how the shipped bundle is built and served; the bundle changed only because it was regenerated after these doc edits, and docs:mcp:check validates it.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Read the remote task engines paragraph, the GitHub observation poll paragraph and the isolated repair paragraphs: the gate no longer lists a Feature Preview (graduated 2026-12-21), new item streams are read with githubAutomationObservations on, runtime support binds the isolatedGitHubRepairs setting, and a grant is bound to that setting's generation. Checked against the #6913 registry (githubAutomationObservations, isolatedGitHubRepairs) and the plan doc's remote-task-engines row (graduated).","inputs":["docs/architecture/modules/background-services.md"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Read the sentence at line 376: the GitHub Copilot (SDK) engine is no longer called a preview engine. Checked against the plan doc row copilot-sdk-engine (graduated).","inputs":["docs/conformance/tool-policy-delivery.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the sentence at line 2014: the GitHub Copilot (SDK) engine is no longer called a preview engine. Checked against the plan doc row copilot-sdk-engine (graduated).","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Read the two sentences at lines 170 and 206: the GitHub Copilot (SDK) engine is no longer called a preview engine. Checked against the plan doc row copilot-sdk-engine (graduated).","inputs":["docs/design/session-tape-replay.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Read the usage table row for the GitHub Copilot (SDK) engine: it no longer says Feature Preview. Checked against the plan doc row copilot-sdk-engine (graduated).","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Read the runtime composition bullets: added that Station offers at most 15 previews and 14 since the December retirement, so this proposal would take the last place. Checked against docs:feature-previews:check (14 of 15).","inputs":["docs/design/ai-sdk-engine.md"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Read the fleet consumer probes row: it became the default-off fleetConsumerProbes setting on 2026-12-21 and is no longer a server preview. Checked against the #6913 registry entry and the plan doc row.","inputs":["docs/design/settings-launch-triage.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Read the status line, the opening section and the passages at lines 125, 567 and 648: follow-up polling is now behind the default-off taskTrackerFollowUps setting, not a preview. Checked against the registry entry (default false) and the plan doc row.","inputs":["docs/design/tracker-backed-tasks.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Read the shared answers section, the Crash-durable Station Agent paragraph and the autoApprove paragraph: Shared Task agents are set up in Project settings → Agents (graduated), Past answers no longer depend on a preview, the durable agent states its measured cost, unsupported inputs are refused with the setting on, and the Copilot engine is no longer a preview. Checked against the plan doc rows (shared-task-agents, copilot-sdk-engine graduated) and the durableStationAgent registry entry.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Read the introduction, the Codex tool family admission and resume paragraphs, and the automation action and isolated repair sections: the three GitHub settings are named, tool family admission no longer depends on a preview switch, action rules need the GitHub automation Tasks setting, and repair grants end when the Isolated GitHub repairs setting turns off. Checked against codex-adapter.ts (codex-tool-families graduated) and the #6913 registry.","inputs":["docs/guides/agent-efficiency.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Read the Preview and designed boundaries section: added that most families below are no longer previews and which became settings (including fleet consumer probes on #6913), with a link to the retirement table. Checked against the plan doc's December 21 table.","inputs":["docs/plans/whole-app-ux-campaign.md"]},
+
+    {"path":"docs/user/automations.md","note":"Read A Task an automation started stays in its chat: the list now holds for every such chat, with no preview condition. Checked against the plan doc rows for GitHub automation observations and new item triggers (settings, no preview).","inputs":["docs/user/automations.md"]}
+  ]
+}
