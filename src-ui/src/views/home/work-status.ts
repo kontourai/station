@@ -5,11 +5,7 @@ import {
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { formatDuration } from '../../utils/relativeTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
-import {
-  type HomeWorkItem,
-  TASK_AWAITS_ANSWER_LABEL,
-  TASK_BLOCKED_LABELS,
-} from './home-view-model';
+import type { HomeWorkItem } from './home-view-model';
 import type { WorkAttentionKind, WorkFacts } from './work-facts';
 
 /**
@@ -133,34 +129,33 @@ export function attentionWord(kind: WorkAttentionKind): string {
   return SESSION_STATUS_WORDS[kind];
 }
 
+/**
+ * What a Task waits on a person for, by how its words end; an agent's name
+ * only ever stands in front. `work-status.test.ts` pins them to the board's
+ * derivation.
+ */
+const TASK_ATTENTION: readonly [RegExp, WorkStatusRung][] = [
+  [/ approval$/, 'approval'],
+  [/ (answer|input)$/, 'answer'],
+  [/ interrupted$/i, 'interrupted'],
+  [/ (blocked|Fix attempts used)$/i, 'blocked'],
+];
+
 function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
   if (item.kind === 'task') {
     // The word and the lifecycle are the Tasks board's (`deriveTaskLane`).
     const word = item.kindLabel;
     switch (item.lifecycleLabel) {
       case 'Needs attention':
-        // #4003: an open Task-memory question asks a person for an answer,
-        // as does a run that owes one.
-        if (word === TASK_AWAITS_ANSWER_LABEL)
-          return { rung: 'answer', lane: 'needsYou', tone: 'attention', word };
-        if (word === `Task · ${SESSION_STATUS_WORDS.approval}`)
-          return {
-            rung: 'approval',
-            lane: 'needsYou',
-            tone: 'attention',
-            word,
-          };
-        if (word === `Task · ${SESSION_STATUS_WORDS.interrupted}`)
-          return {
-            rung: 'interrupted',
-            lane: 'needsYou',
-            tone: 'attention',
-            word,
-          };
-        // Only a blocked Task wears the lock; review waits on a person.
-        return TASK_BLOCKED_LABELS.has(word)
-          ? { rung: 'blocked', lane: 'needsYou', tone: 'attention', word }
-          : { rung: 'waiting', lane: 'needsYou', tone: 'attention', word };
+        // Review waits on a person without a kind of its own.
+        return {
+          rung:
+            TASK_ATTENTION.find(([ending]) => ending.test(word))?.[1] ??
+            'waiting',
+          lane: 'needsYou',
+          tone: 'attention',
+          word,
+        };
       case 'Failed':
         // The board files a Task whose run broke under Needs you.
         return { rung: 'failed', lane: 'needsYou', tone: 'broken', word };

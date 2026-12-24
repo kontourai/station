@@ -19,6 +19,8 @@ export function createTaskInboxProjection(deps: {
     EventStore,
     'readProjectTaskRoomExecutionBinding' | 'conversationForSession'
   >;
+  /** Whether this request may be told that it sees every chat of a Task. */
+  isOperator(request: Request): boolean;
 }) {
   return async (request: Request, tasks: readonly TaskRecord[]) => {
     const discover = async () => {
@@ -98,6 +100,17 @@ export function createTaskInboxProjection(deps: {
     }
     const currentCandidates = await discover();
     const result = new Map<string, TaskWorkChatPresentation>();
+    const operator = deps.isOperator(request);
+    if (operator)
+      for (const task of tasks)
+        if (
+          !candidates.get(task.id)!.ids.size &&
+          !currentCandidates.get(task.id)!.ids.size
+        )
+          result.set(task.id, {
+            workChatConversationIds: [],
+            allWorkChatsReadable: true,
+          });
     for (const { task, conversationIds, dispatched, access } of prepared) {
       const live = deps.graph.readTask(task.id);
       const project = live && access.canonicalProject(live.projectId);
@@ -121,6 +134,9 @@ export function createTaskInboxProjection(deps: {
       result.set(task.id, {
         workChatConversationIds,
         ...(hasDispatchedRoomRequest ? { hasDispatchedRoomRequest: true } : {}),
+        ...(operator && workChatConversationIds.length === current.ids.size
+          ? { allWorkChatsReadable: true }
+          : {}),
       });
     }
     return result;

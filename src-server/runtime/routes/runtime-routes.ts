@@ -7247,6 +7247,7 @@ export function configureRuntimeRoutes(
         relationships: taskRelationshipAuthority,
         work: taskRoomWork,
         events: context.orchestrationEventStore,
+        isOperator: isOperatorInPersonNotAgent,
       })
     : undefined;
   // #4511: bound below, once the Automation ledger is composed.

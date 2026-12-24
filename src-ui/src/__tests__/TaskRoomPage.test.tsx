@@ -468,7 +468,7 @@ test('Results retries a failed read in place and preserves the kept content', as
       answer: { content: 'Kept investigation' },
     },
   ];
-  mount(<TaskRoomResults task={task} />);
+  mount(<TaskRoomResults task={task} projectId={task.projectId} />);
   await screen.findByText(/Couldn't load some results/);
   expect(
     screen.getByRole('button', { name: 'Kept investigation' }),
@@ -505,11 +505,6 @@ test('says it is catching up until the live updates are current again', () => {
       task={task}
       projectId="project-1"
       projectSlug="project"
-      derivation={deriveTaskLane({
-        task,
-        session: undefined,
-        pullRequests: undefined,
-      })}
       onDetails={vi.fn()}
     />,
   );

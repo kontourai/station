@@ -102,6 +102,7 @@ async function fixture(
   });
   const work = new TaskRoomWorkModule(join(home, 'room-requests.json'));
   const inbox = createTaskInboxProjection({
+    isOperator: (request) => request.headers.get('principal') === 'operator',
     graph,
     work,
     events: store,

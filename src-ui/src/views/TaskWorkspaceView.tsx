@@ -20,6 +20,8 @@ import {
   usePluginsQuery,
   useQueryClient,
   useTaskGraphQuery,
+  useTaskRoomAgentRequestsQuery,
+  useTasksQuery,
   useTaskWorkItemQuery,
 } from '@kontourai/station-sdk';
 import { useProjectTaskRoomDiscoveryQuery } from '@kontourai/station-sdk/project-task-rooms';
@@ -732,7 +734,36 @@ function TaskWorkspaceContent({
         : { ...task, sessionId: dispatchSessionId },
     [task, dispatchSessionId],
   );
-  const tasks = useMemo(() => [effectiveTask], [effectiveTask]);
+  // The Project's Task list names the chats this reader may see, and with
+  // them who is at work. The Task's own graph leaves them out.
+  const listed = useTasksQuery(projectSlug).data?.find(
+    (row) => row.id === taskId && row.createdAt === task.createdAt,
+  );
+  const workChats = listed?.workChatConversationIds;
+  const allWorkChatsReadable = listed?.allWorkChatsReadable;
+  const tasks = useMemo(
+    () => [
+      {
+        ...effectiveTask,
+        ...(workChats ? { workChatConversationIds: workChats } : {}),
+        ...(allWorkChatsReadable ? { allWorkChatsReadable } : {}),
+      },
+    ],
+    [effectiveTask, workChats, allWorkChatsReadable],
+  );
+  const requests = useTaskRoomAgentRequestsQuery(
+    taskId,
+    task.createdAt,
+    requestScope,
+    collaborationEnabled && task.status !== 'done',
+  ).data;
+  const asked = useMemo(
+    () =>
+      requests?.kind === 'available'
+        ? requests.records.filter((record) => record.state === 'starting')
+        : undefined,
+    [requests],
+  );
   const model = useTaskBoardModel({
     projectSlug,
     tasks,
@@ -740,12 +771,13 @@ function TaskWorkspaceContent({
     agents,
     readPullRequests: true,
     taskId,
+    asked,
+    live: true,
   });
   const derivation = model.derivations.get(taskId);
   const execution = effectiveTask.sessionId
     ? currentExecution(model.sessionsById, effectiveTask.sessionId)
     : undefined;
-  const engine = agents.find((agent) => agent.slug === task.agentId)?.name;
   const linkedChats = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (linkedChatAddress && tab === 'Overview')
@@ -787,9 +819,7 @@ function TaskWorkspaceContent({
         collaborationEnabled={collaborationEnabled}
         projectSlug={projectSlug}
         projectId={projectId}
-        derivation={derivation}
         presentation={model.presentations.get(taskId)}
-        engine={engine}
         onDetails={() => setTab('Details')}
       />
       <div
@@ -998,7 +1028,11 @@ function TaskWorkspaceContent({
           <TaskActivityList graph={graph} sessions={model.sessionsById} />
           {tab === 'Overview' && (
             <div id="task-deliverables">
-              <TaskRoomResults task={task} />
+              <TaskRoomResults
+                task={task}
+                projectId={projectId}
+                pullRequests={derivation?.evidence.pullRequests}
+              />
               {flags.has('work-follow-up') && (
                 <LazyWorkMap task={{ taskId, taskCreatedAt: task.createdAt }} />
               )}

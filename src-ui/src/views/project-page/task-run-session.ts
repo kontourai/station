@@ -2,6 +2,7 @@ import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/o
 import type {
   TaskChatWork,
   TaskLaneInput,
+  TaskWorkNow,
 } from '@kontourai/station-contracts/task-lane';
 
 /**
@@ -38,6 +39,16 @@ export function sessionsByChat(
   return chats;
 }
 
+/** The name a reader knows the agent by that `now` is about. */
+export function taskWorkNowAgent(
+  now: TaskWorkNow | undefined,
+  agents: readonly { slug: string; name: string }[],
+): string | undefined {
+  if (!now || now.kind === 'nobody') return undefined;
+  const slug = now.kind === 'waiting' ? now.agentId : now.run.assignedAgentSlug;
+  return agents.find((agent) => agent.slug === slug)?.name;
+}
+
 /**
  * The agents at work in a Task's chats, besides its own run. The server names
  * only the chats this reader may see, so one they may not see is simply not
@@ -56,5 +67,10 @@ export function taskChatWork(
     const run = currentExecution(sessionsById, session.threadId);
     return run === 'unreadable' ? [] : [run];
   });
-  return { runs };
+  return {
+    runs,
+    complete:
+      task.allWorkChatsReadable === true &&
+      runs.length === task.workChatConversationIds.length,
+  };
 }

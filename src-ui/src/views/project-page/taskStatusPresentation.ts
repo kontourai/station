@@ -1,6 +1,9 @@
-import type {
-  TaskLaneDerivation,
-  TaskLaneTone,
+import {
+  shownTaskWorkNow,
+  type TaskBoardDerivation,
+  type TaskLaneDerivation,
+  type TaskLaneTone,
+  taskWorkNowWords,
 } from '@kontourai/station-contracts/task-lane';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import type { AgentSummary } from '../../types';
@@ -19,6 +22,14 @@ const SESSION_RUNGS: ReadonlySet<TaskLaneDerivation['rung']> = new Set([
   'elsewhere',
 ]);
 
+/** About the Task itself, and not said by its status. */
+const BESIDE_STATUS: ReadonlySet<TaskLaneDerivation['rung']> = new Set([
+  'taskQuestion',
+  'failed',
+  'fixAttemptsUsed',
+  'runUnknown',
+]);
+
 const TASK_RUN_WORDS: Partial<Record<TaskLaneDerivation['rung'], string>> = {
   running: WORK_STATUS_WORDS.working,
   approval: WORK_STATUS_WORDS.needsYou,
@@ -29,7 +40,10 @@ const TASK_RUN_WORDS: Partial<Record<TaskLaneDerivation['rung'], string>> = {
 
 /** A Task's one status, as every view of the Tasks section prints it. */
 export interface TaskStatusPresentation {
+  /** Empty when the status a person set already says everything. */
   word: string;
+  /** What happens on it now, for the status button: long, and short. */
+  beside?: { text: string; short: string };
   detail?: string;
   tone: TaskLaneTone;
   /** The longer form: why it failed, which PR, why nothing can answer. */
@@ -43,10 +57,11 @@ export interface TaskStatusPresentation {
  * knows the running tool, sub-agents and a failure's cause.
  */
 export function taskStatusPresentation(
-  derivation: TaskLaneDerivation,
+  derivation: TaskLaneDerivation & Pick<TaskBoardDerivation, 'now'>,
   session: OrchestrationSessionSummary | undefined,
   agents: AgentSummary[],
   now: number,
+  agentName?: string,
 ): TaskStatusPresentation {
   const ladder =
     session && SESSION_RUNGS.has(derivation.rung)
@@ -62,6 +77,25 @@ export function taskStatusPresentation(
     derivation.rung === 'canceled' ||
     (derivation.statusGlyph.startsWith('pr-') &&
       derivation.nextAction.kind !== 'open-task');
+  const working = shownTaskWorkNow(derivation);
+  if (working) {
+    const words = taskWorkNowWords(working, agentName);
+    const line = working.kind === 'nobody' ? words.short : words.text;
+    // The ladder adds what the run is doing, or what it asks.
+    const doing = working.kind === 'working' ? ladder?.detail : undefined;
+    return {
+      word: line,
+      beside: words,
+      ...(doing ? { detail: doing } : {}),
+      tone:
+        working.kind === 'answer'
+          ? 'attention'
+          : working.kind === 'working'
+            ? (ladder?.tone ?? 'active')
+            : 'neutral',
+      ...(reason ? { reason } : {}),
+    };
+  }
   if (activityOnly && derivation.evidence.sessionId && !session) {
     return { word: 'Run status unavailable', tone: 'caution' };
   }
@@ -74,12 +108,16 @@ export function taskStatusPresentation(
     : activityOnly
       ? agent?.detail
       : derivation.detail;
+  const word =
+    ladder?.word ??
+    agent?.word ??
+    runWord ??
+    (activityOnly || derivation.rung === 'notStarted' ? '' : derivation.word);
   return {
-    word:
-      ladder?.word ??
-      agent?.word ??
-      runWord ??
-      (activityOnly ? 'Not started' : derivation.word),
+    word,
+    ...(BESIDE_STATUS.has(derivation.rung)
+      ? { beside: { text: word, short: word } }
+      : {}),
     ...(detail ? { detail } : {}),
     // A quiet run is the ladder's caution; the lane's own tone otherwise.
     tone:

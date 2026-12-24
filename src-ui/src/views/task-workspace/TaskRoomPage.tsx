@@ -39,7 +39,6 @@ import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
 import { AttachedNotice } from '../../components/state/AttachedNotice';
-import { Tag } from '../../components/Tag';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
@@ -53,7 +52,6 @@ import { ProjectTaskRoomPresenceNotice } from '../../workspace-panes/ProjectTask
 import { TaskPlanNotice } from '../../workspace-panes/TaskPlanNotice';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import { ProjectTaskSharingControl } from '../project-page/ProjectTaskSharingControl';
-import { TaskAgentLine } from '../project-page/TaskAgentLine';
 import { TaskPullRequestChip } from '../project-page/TaskPullRequestChip';
 import type { TaskStatusPresentation } from '../project-page/taskStatusPresentation';
 import { useTaskPullRequestOpen } from '../project-page/useTaskPullRequestOpen';
@@ -88,18 +86,14 @@ export function TaskRoomHeader({
   projectSlug,
   projectId,
   collaborationEnabled,
-  derivation,
   presentation,
-  engine,
   onDetails,
 }: {
   task: TaskRecord;
   projectSlug: string;
   projectId: string;
   collaborationEnabled?: boolean;
-  derivation?: TaskBoardDerivation;
   presentation?: TaskStatusPresentation;
-  engine?: string;
   onDetails(): void;
 }) {
   const scope = useHostRequestAuthorityScope();
@@ -118,7 +112,6 @@ export function TaskRoomHeader({
     }
   }, []);
   const phone = useIsMobile();
-  const openPr = useTaskPullRequestOpen(projectId);
   const [notice, setNotice] = useState('');
   useEffect(() => {
     if (!notice) return;
@@ -227,7 +220,11 @@ export function TaskRoomHeader({
           className="task-room-header-controls"
           data-phone={phone || undefined}
         >
-          <TaskStatusControl task={task} />
+          <TaskStatusControl
+            task={task}
+            now={presentation?.beside}
+            tone={presentation?.tone}
+          />
           <ProjectTaskRoomPresence
             taskId={task.id}
             compact
@@ -260,6 +257,7 @@ export function TaskRoomHeader({
           />
           {/* Beside the people it is about. It moves none of the controls. */}
           <ProjectTaskRoomPresenceNotice taskId={task.id} />
+          <TaskStreamStatus taskId={task.id} />
         </div>
       </PageFrameActions>
       {/* Below the controls, so a message never moves them. */}
@@ -270,27 +268,6 @@ export function TaskRoomHeader({
           </p>
         )}
       </div>
-      {derivation && (
-        <div className="task-room-attention">
-          {derivation.rung !== 'roomRequest' && (
-            <TaskAgentLine
-              derivation={derivation}
-              presentation={presentation}
-            />
-          )}
-          {engine && <span>{engine}</span>}
-          {(task.taskWorktree?.branch ?? task.workspaceBinding?.branch) && (
-            <Tag className="tag--wrap">
-              {task.taskWorktree?.branch ?? task.workspaceBinding?.branch}
-            </Tag>
-          )}
-          <TaskPullRequestChip
-            facts={derivation.evidence.pullRequests}
-            onOpen={(fact) => openPr(fact, fact.url)}
-          />
-          <TaskStreamStatus taskId={task.id} />
-        </div>
-      )}
     </>
   );
 }
@@ -300,7 +277,20 @@ function statusGroup(status: TaskStatus) {
   return placement.kind === 'lane' ? placement.lane : placement.shelf;
 }
 
-function TaskStatusControl({ task }: { task: TaskRecord }) {
+/**
+ * The status a person sets, and what happens on the Task now beside it. On a
+ * phone the two stand below each other.
+ */
+function TaskStatusControl({
+  task,
+  now,
+  tone,
+}: {
+  task: TaskRecord;
+  now?: TaskStatusPresentation['beside'];
+  tone?: TaskStatusPresentation['tone'];
+}) {
+  const phone = useIsMobile();
   const status = useTaskStatusWrite(task);
   const terminal = useConfirmTerminalStatus();
   const label = taskStatusLabel(task.status);
@@ -331,7 +321,11 @@ function TaskStatusControl({ task }: { task: TaskRecord }) {
     },
   );
   return (
-    <div className="task-room-status" data-status-group={currentGroup}>
+    <div
+      className="task-room-status"
+      data-status-group={currentGroup}
+      data-now={now && tone}
+    >
       {task.statusLocked ? (
         <StatusReason reason="Status can't change while this Task starts.">
           <StatusChip tone="neutral">Starting…</StatusChip>
@@ -350,9 +344,18 @@ function TaskStatusControl({ task }: { task: TaskRecord }) {
         </StatusReason>
       ) : (
         <ActionOverflowMenu
-          label={`Status: ${label}. Change status`}
+          label={`Status: ${label}${now ? ` · ${now.text}` : ''}. Change status`}
           menuLabel="Move to"
-          triggerText={label}
+          triggerText={
+            now ? (
+              <span className="task-room-status-now">
+                <span>{label}</span>
+                <span>{phone ? now.short : ` · ${now.text}`}</span>
+              </span>
+            ) : (
+              label
+            )
+          }
           triggerGlyph={<ArrowDownGlyph className="choice-caret" />}
           triggerClassName="choice-trigger task-room-status-pill"
           actions={moves}
@@ -426,7 +429,17 @@ function useResults(task: TaskRecord) {
   };
 }
 
-export function TaskRoomResults({ task }: { task: TaskRecord }) {
+export function TaskRoomResults({
+  task,
+  projectId,
+  pullRequests = [],
+}: {
+  task: TaskRecord;
+  projectId: string;
+  /** What their provider last said about the Task's pull requests. */
+  pullRequests?: TaskBoardDerivation['evidence']['pullRequests'];
+}) {
+  const openPr = useTaskPullRequestOpen(projectId);
   const { answers, outputs, prs, unavailable } = useResults(task);
   const [selected, setSelected] = useState<string>();
   const [runNotice, setRunNotice] = useState('');
@@ -440,6 +453,10 @@ export function TaskRoomResults({ task }: { task: TaskRecord }) {
   return (
     <section aria-label="Task results" className="task-room-results">
       <h2>Ready to review</h2>
+      <TaskPullRequestChip
+        facts={pullRequests}
+        onOpen={(fact) => openPr(fact, fact.url)}
+      />
       {runNotice && <p role="alert">{runNotice}</p>}
       {unavailable && (
         <p role="alert">

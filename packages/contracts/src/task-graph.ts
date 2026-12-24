@@ -641,6 +641,11 @@ export interface TaskWorkChatPresentation {
   readonly workChatConversationIds?: readonly string[];
   /** A readable room request dispatched. This says nothing about a live turn. */
   readonly hasDispatchedRoomRequest?: true;
+  /**
+   * `workChatConversationIds` holds every chat of the Task. Set only for the
+   * Station's own operator, so its absence tells anyone else nothing.
+   */
+  readonly allWorkChatsReadable?: true;
 }
 
 export interface TaskRecord {

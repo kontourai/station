@@ -6,10 +6,7 @@ import { clientOriginSender } from '@kontourai/station-contracts/client-origin';
 import { isLowContentPrompt } from '@kontourai/station-contracts/conversation-title';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { unanswerableRequestNotice } from '@kontourai/station-contracts/orchestration';
-import {
-  isFirstSendFailure,
-  SESSION_STATUS_WORDS,
-} from '@kontourai/station-contracts/session-attention';
+import { isFirstSendFailure } from '@kontourai/station-contracts/session-attention';
 import type {
   OrchestrationSessionSummary,
   SessionControlMode,
@@ -417,7 +414,9 @@ export function buildHomeWorkItems({
     sessions.map((session) => [session.threadId, session]),
   );
   const taskItems = taskStatus
-    ? tasks.map((task) => buildDurableTaskItem(task, sessionsById, taskStatus))
+    ? tasks.map((task) =>
+        buildDurableTaskItem(task, sessionsById, taskStatus, agents),
+      )
     : [];
   const orchestrationItems = buildOrchestrationItems(
     sessions,
@@ -956,33 +955,14 @@ function isPersistedTaskCorrelation(
   );
 }
 
-/**
- * #4003: a live Task with an open Task-memory question. Its word is the
- * question's, whatever its status says, because the answer is what a person
- * can act on; the status returns once the question is answered.
- */
-export const TASK_AWAITS_ANSWER_LABEL =
-  `Task · ${SESSION_STATUS_WORDS.answer}` as const;
-
-/**
- * The board's words for a Task that is blocked (`deriveTaskLane`: a run that
- * is blocked, a watched pull request out of fix attempts, or a person's
- * mark), which the status ladder gives the lock. `work-status.test.ts` pins
- * them to the board's derivation.
- */
-export const TASK_BLOCKED_LABELS: ReadonlySet<string> = new Set([
-  `Task · ${SESSION_STATUS_WORDS.blocked}`,
-  'Task · Fix attempts used',
-  'Task · Marked blocked',
-]);
-
 /** A durable Task, worded by the Tasks board's derivation (#5057). */
 function buildDurableTaskItem(
   task: TaskListRecord,
   sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
   taskStatus: HomeTaskStatus,
+  agents: AgentSummary[],
 ): HomeWorkItem {
-  const { word, lifecycleLabel } = taskStatus(task, sessionsById);
+  const { word, lifecycleLabel } = taskStatus(task, sessionsById, agents);
   return {
     id: task.id,
     kind: 'task',

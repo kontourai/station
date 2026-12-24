@@ -5,10 +5,7 @@ import { Button } from '../components/Button';
 import { InboxTaskRow } from '../components/chat-dock/InboxTaskRow';
 import { useSwipeActions } from '../hooks/useSwipeActions';
 import { WORK_STATUS_WORDS } from '../utils/work-status-words';
-import {
-  type HomeWorkItem,
-  TASK_AWAITS_ANSWER_LABEL,
-} from '../views/home/home-view-model';
+import type { HomeWorkItem } from '../views/home/home-view-model';
 import '../index.css';
 import '../tailwind.css';
 import './inbox-storyboard.css';
@@ -47,7 +44,7 @@ function task(example: Example): HomeWorkItem {
     kind: 'task',
     kindLabel: (
       {
-        Reply: TASK_AWAITS_ANSWER_LABEL,
+        Reply: 'Task · Needs input',
         Review: 'Task · In review',
         Retry: 'Task · Blocked',
       } as const

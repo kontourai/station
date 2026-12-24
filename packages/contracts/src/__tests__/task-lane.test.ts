@@ -11,6 +11,7 @@ import {
   type TaskPullRequestFact,
   type TaskPullRequestFeedbackFact,
   taskBoardPlacement,
+  taskStateLine,
 } from '../task-lane.js';
 
 const OBSERVED = '2026-11-15T12:00:00.000Z';
@@ -874,7 +875,7 @@ describe('who is working on a Task now', () => {
     describeTaskWorkNow({
       task: task(),
       session: undefined,
-      chatWork: { runs: [] },
+      chatWork: { runs: [], complete: true },
       ...input,
     });
 
@@ -924,9 +925,74 @@ describe('who is working on a Task now', () => {
 
   test('says nobody only when everything was read and the Task is in progress', () => {
     expect(now()).toEqual({ kind: 'nobody' });
+    // Someone who may not see every chat is not told that nobody works.
+    expect(now({ chatWork: { runs: [] } })).toBeUndefined();
     expect(now({ task: task({ status: 'todo' }) })).toBeUndefined();
     expect(now({ session: 'unreadable' })).toBeUndefined();
     expect(now({ chatWork: undefined })).toBeUndefined();
+  });
+
+  test('files the Task by the chat\u2019s agent, but keeps its own failed run in front', () => {
+    const working = { runs: [asked('chat-a', RUNNING)], complete: true };
+    const failed = session({ lifecycleState: 'failed', status: 'error' });
+    expect(
+      derive({
+        session: session({ lifecycleState: 'completed' }),
+        chatWork: working,
+      }),
+    ).toMatchObject({
+      rung: 'running',
+      activity: { lane: 'running' },
+      evidence: { sessionId: 'chat-a' },
+    });
+    expect(derive({ session: failed, chatWork: working }).rung).toBe('failed');
+    expect(
+      derive({
+        session: failed,
+        chatWork: { runs: [asked('chat-b', ASKING)] },
+      }).nextAction,
+    ).toMatchObject({ kind: 'open-session', sessionId: 'chat-b' });
+  });
+
+  test('says it in one line, the same for every place', () => {
+    const line = (input: Partial<TaskLaneInput>, agent?: string) => {
+      const value = { status: 'in_progress' as const, ...input.task };
+      return taskStateLine(value.status, derive(input), agent);
+    };
+    const complete = true;
+    const runs = [asked('chat-a', RUNNING)];
+    expect(line({ chatWork: { runs, complete } }, 'Scout')).toBe(
+      'In progress \u00b7 Scout is working',
+    );
+    expect(
+      line({ chatWork: { runs: [...runs, asked('b', RUNNING)], complete } }),
+    ).toBe('In progress \u00b7 2 agents are working');
+    expect(
+      line({ chatWork: { runs: [asked('b', ASKING)], complete } }, 'Scout'),
+    ).toBe('In progress \u00b7 Scout needs your answer');
+    expect(
+      line(
+        {
+          chatWork: {
+            runs: [],
+            waiting: [{ agentId: 'scout', sessionId: 'c' }],
+          },
+        },
+        'Scout',
+      ),
+    ).toBe('In progress \u00b7 Scout starts when it is free');
+    expect(line({ chatWork: { runs: [], complete } })).toBe(
+      'In progress \u00b7 nobody working',
+    );
+    // Not told who works, a reader sees the status alone.
+    expect(line({ chatWork: { runs: [] } })).toBe('In progress');
+    // The Task's own question says more than nobody working.
+    expect(
+      line({
+        task: task({ openQuestionCount: 1 } as Partial<TaskRecord>),
+        chatWork: { runs: [], complete },
+      }),
+    ).toBe('Needs input');
   });
 
   test('an open question in the chat marks the board as waiting on the person', () => {

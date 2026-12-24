@@ -2092,8 +2092,7 @@
   white-space: pre-wrap;
 }
 
-.task-room-header-controls,
-.task-room-attention {
+.task-room-header-controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2146,23 +2145,40 @@
   content: "";
 }
 
-.task-room-status[data-status-group="in_progress"]
+.task-room-status:is([data-now="active"], [data-now="positive"])
   .task-room-status-pill::before {
   background: var(--k-active);
 }
 
-.task-room-status[data-status-group="blocked"] .task-room-status-pill::before {
+.task-room-status:is(
+    [data-status-group="blocked"],
+    [data-now="attention"],
+    [data-now="caution"]
+  )
+  .task-room-status-pill::before {
   background: var(--k-caution);
 }
 
-.task-room-attention {
-  padding: var(--k-space-2) var(--k-space-3);
+.task-room-status[data-now="broken"] .task-room-status-pill::before {
+  background: var(--k-negative);
 }
 
-.task-room-attention > .task-room-stream-notice {
-  --attached-notice-line: 0px;
-  inset-block: auto var(--k-space-2);
-  inset-inline: auto var(--k-space-3);
+.task-room-status-now {
+  min-width: 0;
+  text-align: start;
+}
+
+.task-room-header-controls[data-phone] .task-room-status-now {
+  display: grid;
+  flex: 1;
+  line-height: var(--k-leading-tight);
+}
+
+.task-room-header-controls[data-phone] .task-room-status-now > :last-child {
+  overflow: hidden;
+  color: var(--k-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .task-room-header-notices {

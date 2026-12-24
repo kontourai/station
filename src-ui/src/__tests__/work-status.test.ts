@@ -1,4 +1,7 @@
-import { deriveTaskLane } from '@kontourai/station-contracts/task-lane';
+import {
+  deriveTaskLane,
+  taskStateLine,
+} from '@kontourai/station-contracts/task-lane';
 import type {
   OrchestrationSessionSummary,
   TaskListRecord,
@@ -806,10 +809,10 @@ describe('status facts for chat, task and merged rows', () => {
 
   it.each([
     ['todo', 'Task · To do', 'idle', 'idle'],
-    ['ready', 'Task · Not started', 'idle', 'idle'],
+    ['ready', 'Task · To do', 'idle', 'idle'],
     ['triage', 'Task · To do', 'idle', 'idle'],
-    // A stored "in progress" with no run is not started (#5057).
-    ['in_progress', 'Task · Not started', 'idle', 'idle'],
+    // Who is at work is not known here, so the status stands alone.
+    ['in_progress', 'Task · In progress', 'idle', 'idle'],
     ['review', 'Task · Marked for review', 'needsYou', 'waiting'],
     ['verification', 'Task · Marked for review', 'needsYou', 'waiting'],
     ['blocked', 'Task · Marked blocked', 'needsYou', 'blocked'],
@@ -862,7 +865,6 @@ describe('status facts for chat, task and merged rows', () => {
       updatedAt: '2026-09-30T10:00:00.000Z',
       workChatConversationIds: ['chat'],
     };
-    expect(build(null, [], [task]).line).toBe('Task · Not started');
     const row = build(null, [], [{ ...task, hasDispatchedRoomRequest: true }]);
     expect(row.item.taskSessionId).toBeUndefined();
     expect(workStatus(row.item, NOW, row.facts)).toMatchObject({
@@ -878,7 +880,7 @@ describe('status facts for chat, task and merged rows', () => {
     ['todo', 2, 'Task · Needs input', 'needsYou', 'answer'],
     // The answer is what a person can act on, ahead of the lock.
     ['blocked', 1, 'Task · Needs input', 'needsYou', 'answer'],
-    ['in_progress', 0, 'Task · Not started', 'idle', 'idle'],
+    ['in_progress', 0, 'Task · In progress', 'idle', 'idle'],
     // A finished Task's leftover question asks nobody.
     ['done', 3, 'Task · Done', 'finished', 'done'],
     ['canceled', 1, 'Task · Canceled', 'finished', 'stopped'],
@@ -980,7 +982,7 @@ describe('status facts for chat, task and merged rows', () => {
         'todo',
         [run({ lifecycleState: 'running', hasActiveTurn: true })],
         'run-a',
-        'Task · Running',
+        'Task · To do · An agent is working',
         'running',
         'running',
       ],
@@ -996,7 +998,7 @@ describe('status facts for chat, task and merged rows', () => {
           }),
         ],
         'run-a',
-        'Task · Running',
+        'Task · In progress · An agent is working',
         'running',
         'running',
       ],
@@ -1014,7 +1016,7 @@ describe('status facts for chat, task and merged rows', () => {
         'todo',
         [run({ lifecycleState: 'blocked' })],
         'run-a',
-        'Task · Blocked',
+        'Task · To do · An agent is blocked',
         'needsYou',
         'blocked',
       ],
@@ -1023,9 +1025,9 @@ describe('status facts for chat, task and merged rows', () => {
         'blocked',
         [run({ lifecycleState: 'needs_input' })],
         'run-a',
-        'Task · Waiting on you',
+        'Task · Blocked · An agent needs your answer',
         'needsYou',
-        'waiting',
+        'answer',
       ],
     ] as const)(
       'a %s Task with its run reads as the board does',
@@ -1040,7 +1042,7 @@ describe('status facts for chat, task and merged rows', () => {
           session: currentExecution(sessionsById, sessionId),
           pullRequests: undefined,
         });
-        expect(line).toBe(`Task · ${board.word}`);
+        expect(line).toBe(`Task · ${taskStateLine(status, board)}`);
         const items = buildHomeWorkItems({
           chats: {},
           sessions: [...sessions],

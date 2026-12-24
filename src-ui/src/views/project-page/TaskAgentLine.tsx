@@ -1,4 +1,7 @@
-import type { TaskBoardDerivation } from '@kontourai/station-contracts/task-lane';
+import {
+  shownTaskWorkNow,
+  type TaskBoardDerivation,
+} from '@kontourai/station-contracts/task-lane';
 import { StatusChip } from '../../components/StatusChip';
 import {
   TASK_TONE,
@@ -12,9 +15,15 @@ export function TaskAgentLine({
   derivation: TaskBoardDerivation;
   presentation?: TaskStatusPresentation;
 }) {
+  if (!presentation.word) return null;
+  const now = shownTaskWorkNow(derivation) !== undefined;
   return (
     <span
-      title={derivation.waitingOnYou ? presentation.word : presentation.reason}
+      title={
+        derivation.waitingOnYou && !now
+          ? presentation.word
+          : presentation.reason
+      }
     >
       <StatusChip
         tone={
@@ -24,7 +33,7 @@ export function TaskAgentLine({
         }
         running={derivation.rung === 'running'}
       >
-        {derivation.waitingOnYou ? (
+        {derivation.waitingOnYou && !now ? (
           <>
             Waiting on you
             <span className="sr-only"> · {presentation.word}</span>
