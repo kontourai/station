@@ -1,0 +1,13 @@
+{
+  "revision": "1185aca055ae0871330c5ec403e58747609347b5",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Two components left the inventory because they no longer draw a row of actions of their own. Read every mention of the inventory and searched the page for both components: it describes how the inventory works and names neither, so it stays correct. Other sections were not reviewed again.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Two components left the inventory because they no longer draw a row of actions of their own. Read every mention of the inventory and searched the page for both components: it describes how the inventory works and names neither, so it stays correct. Other sections were not reviewed again.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Two components left the inventory because they no longer draw a row of actions of their own. Read every mention of the inventory and searched the page for both components: it describes how the inventory works and names neither, so it stays correct. Other sections were not reviewed again.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Two components left the inventory because they no longer draw a row of actions of their own. Read every mention of the inventory and searched the page for both components: it describes how the inventory works and names neither, so it stays correct. Other sections were not reviewed again.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
