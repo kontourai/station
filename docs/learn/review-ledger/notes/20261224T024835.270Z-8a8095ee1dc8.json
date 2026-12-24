@@ -1,0 +1,41 @@
+{
+  "revision": "640c2c1c36d49963b8d1dad9462b5720a7ec3413",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/decisions/telemetry-tiers.md","schemas/app.schema.json"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/design/ai-sdk-engine-consolidation.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/design/ai-sdk-engine.md","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","schemas/app.schema.json"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/design/offline-outbound-queue.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/design/plugin-installation-lifecycle.md","schemas/app.schema.json"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/design/registry-trust-policy.md","schemas/app.schema.json"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md","packages/contracts/src/settings-registry.ts","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/guides/discord-gateway.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/guides/machine-relationships.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/guides/plugins.md","schemas/app.schema.json"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Read the host-reachability row: graduated, Stop sharing whenever the Station shares, no server check, and tailnet setup needing Developer tools once Add your phone lands; the kept flag is gone under owner rule 15. The other hit (line 999, the review table) does not name the flag.","inputs":["docs/plans/feature-preview-review.md"]},
+
+    {"path":"docs/reference/api.md","note":"Text search for the listed terms: the hit (line 11036) says the reachability leaves graduated from the host-reachability preview and how an older host answers; it never named the kept flag, so removing the flag leaves it accurate.","inputs":["docs/reference/api.md","packages/contracts/src/config.ts","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the settings table where the hostReachabilityKept row was: the row is removed with the flag (owner rule 15); the surrounding rows are unchanged. Checked against config.ts and the registry, which no longer have the key.","inputs":["docs/reference/config.md","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","schemas/app.schema.json","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/reference/shared.md","packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/reference/usage-telemetry.md","schemas/app.schema.json","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Text search, not a full read: searched this page for hostReachabilityKept, host-reachability, kept flag and STATION_SAFETY_KEYS. No passage names the kept reachability flag, so removing it (AppConfig field, registry and schema entries, startup lift and operator-only key) leaves the page accurate.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/config.ts"]}
+  ]
+}
