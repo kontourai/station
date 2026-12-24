@@ -784,7 +784,10 @@ function EnabledFlowRunConsole({
       {/* `section`, not `main`: this renders inside the shell's `#station-main`
           landmark, and a nested second `main` makes the landmark list
           ambiguous. */}
-      <section ref={detail} className="flow-run-console__detail">
+      <section
+        ref={detail}
+        className={`flow-run-console__detail${linkedRunShown ? ' flow-run-console__detail--linked' : ''}`}
+      >
         {activeRunId && (
           <RunDetail
             key={JSON.stringify([projectSlug, activeRunId])}

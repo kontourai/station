@@ -258,6 +258,11 @@
   .flow-run-console__detail {
     padding: var(--k-space-3);
   }
+
+  /* Room to scroll a linked run to the top while it is still loading. */
+  .flow-run-console__detail--linked {
+    min-height: 100dvh;
+  }
 }
 
 /* Run-detail loading (archive#2651): canonical Skeleton lines inside the
