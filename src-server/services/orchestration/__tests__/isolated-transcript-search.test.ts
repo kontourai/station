@@ -1006,9 +1006,16 @@ describe('isolated transcript read owner and existing session policy', () => {
     const source = store.createIsolatedTranscriptReads();
     readers.push(source);
     // One very long message must not take every other result with it.
-    await expect(
-      source.search({ query: 'cobalt', ownerUserId: 'user-a', limit: 20 }),
-    ).resolves.toEqual([expect.objectContaining({ conversationId: 'large' })]);
+    const found = await source.search({
+      query: 'cobalt',
+      ownerUserId: 'user-a',
+      limit: 20,
+    });
+    expect(found.length).toBeGreaterThan(0);
+    for (const { conversationId, excerpt } of found) {
+      expect(conversationId).toBe('large');
+      expect(excerpt).toContain('cobalt');
+    }
     const authz = new SessionAuthorization({
       eventStore: store,
     });

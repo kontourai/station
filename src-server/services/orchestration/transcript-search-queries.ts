@@ -7,7 +7,6 @@ interface TranscriptQueryDatabase {
   prepare(sql: string): {
     get(...parameters: SQLInputValue[]): unknown;
     all(...parameters: SQLInputValue[]): unknown[];
-    iterate(...parameters: SQLInputValue[]): Iterable<unknown>;
   };
 }
 export class TranscriptReadLimitError extends Error {}
@@ -96,7 +95,7 @@ export function queryTranscriptMessages(
   const rows = db
     .prepare(
       `SELECT ${column('s.thread_id')} AS thread_id, ${column('s.event_id')} AS event_id,
-                ${column('s.turn_id')} AS turn_id, ${column('s.role', 9)} AS role, ${bounded ? `CASE WHEN length(CAST(s.content AS BLOB)) <= ${INDEXED_REPLY_MAX_BYTES} THEN s.content ELSE substr(s.content, 1, ${INDEXED_REPLY_MAX_BYTES / 4}) END` : 's.content'} AS content,
+                ${column('s.turn_id')} AS turn_id, ${column('s.role', 9)} AS role, ${bounded ? `CASE WHEN length(CAST(s.content AS BLOB)) <= 131072 THEN s.content ELSE substr(s.content, max(1, instr(lower(s.content), lower(?)) - 1000), 32768) END` : 's.content'} AS content,
                 ${column('s.created_at')} AS created_at, ${column('h.agent_slug')} AS agent_slug,
                 ${column('h.project_slug')} AS project_slug, ${column('p.provider')} AS provider,
                 ${column(`COALESCE(${personName}, h.title)`, 1024)} AS title,
@@ -119,6 +118,8 @@ export function queryTranscriptMessages(
           LIMIT ?`,
     )
     .all(
+      // One very long message is read around its match, not refused.
+      ...(bounded ? [options.query] : []),
       matchTerms.join(' AND '),
       ...ownerIds,
       options.tenantId ?? null,
@@ -308,14 +309,24 @@ export function querySessionOwner(
 }
 
 /** ACP completions can carry their reply only in preceding text deltas. */
-/** Indexed text of one answer: what the search's reader takes in one row. */
-export const INDEXED_REPLY_MAX_BYTES = 131_072;
+/** Indexed text per message: the search covers its first 256 KiB. */
+export const MESSAGE_SEARCH_MAX_INDEXED_BYTES = 256 * 1024;
+
+export function capSearchText(text: string): string {
+  if (Buffer.byteLength(text, 'utf8') <= MESSAGE_SEARCH_MAX_INDEXED_BYTES)
+    return text;
+  // A cut inside a multi-byte character decodes to U+FFFD; drop it.
+  return Buffer.from(text, 'utf8')
+    .subarray(0, MESSAGE_SEARCH_MAX_INDEXED_BYTES)
+    .toString('utf8')
+    .replace(/\uFFFD+$/u, '');
+}
 
 /**
  * Everything the agent wrote in a turn, in order, whatever the engine: also
  * what came before it used a tool. `outputText` is the engine's closing text,
  * for some engines only the last piece of it. `cut`: there is more than the
- * bound.
+ * search covers.
  */
 export function wholeReply(
   db: TranscriptQueryDatabase,
@@ -324,35 +335,30 @@ export function wholeReply(
 ): { text: string; cut: boolean } {
   const pieces = db
     .prepare(
-      `SELECT json_extract(payload, '$.itemId') AS item, json_extract(payload, '$.delta') AS delta
-         FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
-        WHERE thread_id = ? AND turn_id = ? AND method = 'content.text-delta'
-          AND json_valid(payload) AND json_type(payload, '$.delta') = 'text'
+      `SELECT item, delta FROM (
+         SELECT item, delta, sequence,
+                sum(length(delta)) OVER (ORDER BY sequence) - length(delta) AS before
+           FROM (
+             SELECT sequence, json_extract(payload, '$.itemId') AS item,
+                    substr(json_extract(payload, '$.delta'), 1, ${MESSAGE_SEARCH_MAX_INDEXED_BYTES + 1}) AS delta
+               FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+              WHERE thread_id = ? AND turn_id = ? AND method = 'content.text-delta'
+                AND json_valid(payload) AND json_type(payload, '$.delta') = 'text'))
+        WHERE before <= ${MESSAGE_SEARCH_MAX_INDEXED_BYTES}
         ORDER BY sequence ASC`,
     )
-    .iterate(turn.threadId, turn.turnId) as Iterable<{
-    item: unknown;
-    delta: string;
-  }>;
-  let text = '';
-  let bytes = 0;
-  let item: unknown;
-  for (const piece of pieces) {
+    .all(turn.threadId, turn.turnId) as Array<{ item: unknown; delta: string }>;
+  let whole = '';
+  pieces.forEach(({ item, delta }, index) => {
     // A new piece of text is a paragraph of its own.
-    const next =
-      text && piece.item !== item ? `\n\n${piece.delta}` : piece.delta;
-    item = piece.item;
-    bytes += Buffer.byteLength(next);
-    if (bytes > INDEXED_REPLY_MAX_BYTES) return { text, cut: true };
-    text += next;
-  }
-  if (outputText?.trim() && !text.includes(outputText.trim())) {
-    const all = text ? `${text}\n\n${outputText}` : outputText;
-    if (Buffer.byteLength(all) > INDEXED_REPLY_MAX_BYTES)
-      return { text, cut: true };
-    text = all;
-  }
-  return { text, cut: false };
+    if (whole && item !== pieces[index - 1]?.item) whole += '\n\n';
+    whole += delta;
+  });
+  const closing = outputText?.trim();
+  if (closing && !whole.includes(closing))
+    whole = whole ? `${whole}\n\n${closing}` : (outputText as string);
+  const text = capSearchText(whole);
+  return { text, cut: text !== whole };
 }
 
 /** Whether answers from before the search knew them whole are still added. */

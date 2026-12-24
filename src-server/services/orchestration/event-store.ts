@@ -557,8 +557,8 @@ import {
   MAX_TOOL_RESULT_DESCRIPTOR_OUTPUT_BYTES,
 } from './thread-tool-result-adapter.js';
 import {
+  capSearchText,
   cjkSearchTerms,
-  INDEXED_REPLY_MAX_BYTES,
   messageOwnerScopeKey,
   messageTenantScopeKey,
   olderRepliesPending,
@@ -1262,25 +1262,6 @@ const CLAUDE_NOTICE_START_PAIR_SQL = `
   AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.metadata.trigger') END) = 'provider'
   AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.inputKind') END) IS NOT 'steer'
   AND (CASE WHEN json_valid(marker.payload) THEN json_extract(marker.payload, '$.namespace') END) = '${CLAUDE_TRANSCRIPT_NAMESPACE}'`;
-
-/**
- * Indexed text per message. Both FTS projections store and tokenize what
- * they are given inside the append savepoint, so a 16 MiB reply would cost
- * several times that; search covers the first 256 KiB of a message.
- */
-const MESSAGE_SEARCH_MAX_INDEXED_BYTES = 256 * 1024;
-
-function capSearchText(
-  text: string,
-  maxBytes = MESSAGE_SEARCH_MAX_INDEXED_BYTES,
-): string {
-  if (Buffer.byteLength(text, 'utf8') <= maxBytes) return text;
-  // A cut inside a multi-byte character decodes to U+FFFD; drop it.
-  return Buffer.from(text, 'utf8')
-    .subarray(0, maxBytes)
-    .toString('utf8')
-    .replace(/\uFFFD+$/u, '');
-}
 
 /** SQLite function: whether an unresolved completion stands in the transcript. */
 const UNRESOLVED_COMPLETION_STANDS_SQL_FUNCTION =
@@ -3584,6 +3565,14 @@ export class EventStore extends SessionListingReader {
       this.conversationContextBoundaries =
         this.composeConversationContextBoundaries();
       this.conversationContextBoundaries.reconcileAtBoot();
+      // Answers up to here were indexed by an older version. Later ones are whole.
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO orchestration_message_search_reply_backfill
+             (id, last_global_sequence, target_global_sequence, updated_at)
+           SELECT 1, 0, coalesce(max(global_sequence), 0), ? FROM orchestration_events`,
+        )
+        .run(new Date().toISOString());
       if (this.backfillNextMessageSearchProjection()) {
         this.scheduleMessageSearchBackfill();
       }
@@ -19201,13 +19190,6 @@ export class EventStore extends SessionListingReader {
    * replace only by reading all of them.
    */
   private backfillWholeReplies(): boolean {
-    this.db
-      .prepare(
-        `INSERT OR IGNORE INTO orchestration_message_search_reply_backfill
-           (id, last_global_sequence, target_global_sequence, updated_at)
-         SELECT 1, 0, coalesce(max(global_sequence), 0), ? FROM orchestration_events`,
-      )
-      .run(new Date().toISOString());
     const cursor = this.db
       .prepare(
         `SELECT last_global_sequence AS last, target_global_sequence AS target
@@ -19329,7 +19311,7 @@ export class EventStore extends SessionListingReader {
         : reply !== undefined
           ? {
               role: 'assistant' as const,
-              content: capSearchText(reply, INDEXED_REPLY_MAX_BYTES),
+              content: capSearchText(reply),
             }
           : undefined;
     if (!entry?.content.trim()) return;
