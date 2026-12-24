@@ -141,7 +141,7 @@ export function automationNeeds(
         what: paused
           ? `${times} runs in a row failed`
           : at
-            ? `Last tried ${messageTime(at, now)}`
+            ? `Tried ${messageTime(at, now)}`
             : undefined,
         at,
         action: ACTIONS.failed,

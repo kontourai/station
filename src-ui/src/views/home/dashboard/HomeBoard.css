@@ -263,6 +263,13 @@ span.home-projects__days {
   color: var(--k-text-muted);
   font-size: var(--st-body);
 }
+/* Under the name, not under its icon. */
+@container home-board (inline-size < 46rem) {
+  .home-projects__row
+    > :is(.home-projects__tasks, .home-projects__last, .home-projects__none) {
+    padding-inline-start: calc(2rem + var(--k-space-3));
+  }
+}
 @container home-board (inline-size >= 46rem) {
   .home-projects__names,
   .home-projects__row {

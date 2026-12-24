@@ -345,19 +345,6 @@ a.home-stats__row:hover .home-stats__bar-name {
   border-block-end: var(--k-border-thin) dashed var(--k-panel);
 }
 
-/* Wide enough for a period and its note to share a line. */
-@container home-board (inline-size >= 60rem) {
-  .home-stats__figure-detail[data-room] {
-    min-block-size: 1lh;
-  }
-  .home-stats__figure-note {
-    display: inline-block;
-  }
-  .home-stats__figure-dot {
-    display: inline;
-  }
-}
-
 /* Narrower than this a name beside its strip is only its first word. */
 @container home-chart (inline-size < 22rem) {
   .home-stats__bars--runs {

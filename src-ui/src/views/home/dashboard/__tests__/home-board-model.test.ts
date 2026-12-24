@@ -70,6 +70,14 @@ describe('the Projects', () => {
     });
   });
 
+  test('say when their only work is listed above, and only then', () => {
+    expect(
+      read()
+        .filter((row) => !row.last && row.above)
+        .map(({ name }) => name),
+    ).toEqual(['App']);
+  });
+
   test('have no row for chats without a Project when there are none', () => {
     const rows = homeProjects({
       projects: [],

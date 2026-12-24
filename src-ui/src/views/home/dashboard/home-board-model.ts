@@ -9,6 +9,8 @@ export interface HomeProject {
   tasks?: ProjectTaskRow;
   /** The newest work that is not already listed above it. */
   last?: HomeLaneItem;
+  /** Some of its work is listed above it. */
+  above: boolean;
   /** When anything in it last changed. */
   at: number;
 }
@@ -46,15 +48,14 @@ export function homeProjects({
     const here = (item: HomeLaneItem) =>
       mine(item) && (item.projectSlug || undefined) === slug;
     const others = rest.filter(here).sort((a, b) => b.updatedAt - a.updatedAt);
+    const above = listed.filter(here);
     return {
       slug,
       name,
       tasks: slug ? tasks.find((row) => row.slug === slug) : undefined,
       last: others.find(canContinue),
-      at: Math.max(
-        0,
-        ...[...others, ...listed.filter(here)].map((item) => item.updatedAt),
-      ),
+      above: above.length > 0,
+      at: Math.max(0, ...[...others, ...above].map((item) => item.updatedAt)),
     };
   };
   const rows = projects
