@@ -1,0 +1,15 @@
+{
+  "revision": "e61cd982ff29995774beac1e5438a70927540dbb",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Edited: the check description now says a test registry that binds and sets a retired id itself, to save an older build's choice, is allowed. Read the paragraph in full against olderBuildFixtureIds and the bind({ id }) branch of previewUseKind in feature-preview-docs-check.mjs, and the four new cases in its test file.","inputs":["docs/guides/feature-previews.md","scripts/__tests__/feature-preview-docs-check.test.ts","scripts/feature-preview-docs-check.mjs"]},
+
+    {"path":"docs/user/settings.md","note":"Changed: the docs check also catches bind({ id }) of a retired preview and allows a test's older-build fixture. Method: a text search of this page for the check and for retired-feature-previews.json; the page describes neither, so no claim is affected.","inputs":["docs/user/settings.md","scripts/__tests__/feature-preview-docs-check.test.ts","scripts/feature-preview-docs-check.mjs"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Changed: the feature-preview guide's check paragraph gained the older-build fixture exception. Method: a text search of this page for the check and retired ids; it cites the guide only for how a preview ships, which is unchanged.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Changed: the feature-preview guide's check paragraph gained the older-build fixture exception. Method: a text search of this page for the check and retired-feature-previews.json; it cites the guide for the review process, which is unchanged.","inputs":["docs/plans/feature-preview-review.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Changed: the feature-preview guide's check paragraph gained the older-build fixture exception. Method: a text search of this page for the check; it cites the guide only for preview ownership, which is unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/feature-previews.md"]}
+  ]
+}
