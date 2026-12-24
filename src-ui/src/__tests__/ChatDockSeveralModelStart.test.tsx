@@ -65,10 +65,16 @@ import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext'
 import { MessageContextContext } from '../contexts/MessageContextContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
+import {
+  RegionModelProvider,
+  type RegionModelValue,
+  useRegionModel,
+} from '../contexts/RegionModelContext';
 import { ToastProvider, toastStore } from '../contexts/ToastContext';
 import { projectOutboundQueueEntries } from '../hooks/outboundQueueProjection';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { resetStartChoicesForTests } from '../hooks/useStartSelection';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import { discardMessage } from '../lib/messageDeliveryActions';
 import {
   dispatchNewChatIntent,
@@ -81,6 +87,12 @@ import {
   noteCurrentStation,
   outboundDispatch,
 } from '../lib/outboundQueue';
+import { toRegionArrangementRecord } from '../regions/region-arrangement-record';
+import {
+  DEFAULT_DEVICE_REGION_ARRANGEMENT,
+  updateRegion,
+} from '../regions/region-model';
+import { flushHistoryTraversals } from './fixtures/history-traversals';
 
 const fixture = vi.hoisted(() => ({
   preview: true,
@@ -583,17 +595,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openDraft({
-  context = 'sample',
-  initialFiles,
-  intent,
-  runSetup = true,
-}: {
-  context?: string;
-  initialFiles?: File[];
-  intent?: Partial<NewChatIntent>;
-  runSetup?: boolean;
-} = {}) {
+/** The dock's region, for tests that mount the dock with its region model. */
+let regionModel: RegionModelValue | undefined;
+function CaptureRegionModel() {
+  regionModel = useRegionModel();
+  return null;
+}
+
+function mountDock({ withRegions = false } = {}) {
+  // Built per render, so a refresh reaches the dock.
+  const dock = () => (
+    <DockShell>
+      {(shellChrome) => (
+        <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
+      )}
+    </DockShell>
+  );
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -627,14 +644,14 @@ async function openDraft({
                 <KeyboardShortcutsProvider>
                   <MessageContextContext>
                     <NavigationProvider>
-                      <DockShell>
-                        {(shellChrome) => (
-                          <ChatWorkspacePane
-                            placement="dock"
-                            shellChrome={shellChrome}
-                          />
-                        )}
-                      </DockShell>
+                      {withRegions ? (
+                        <RegionModelProvider>
+                          <CaptureRegionModel />
+                          {dock()}
+                        </RegionModelProvider>
+                      ) : (
+                        dock()
+                      )}
                     </NavigationProvider>
                   </MessageContextContext>
                 </KeyboardShortcutsProvider>
@@ -646,8 +663,23 @@ async function openDraft({
     </QueryClientProvider>
   );
   const mounted = render(tree());
-  await showDraft(context, initialFiles, intent, runSetup);
   return () => mounted.rerender(tree());
+}
+
+async function openDraft({
+  context = 'sample',
+  initialFiles,
+  intent,
+  runSetup = true,
+}: {
+  context?: string;
+  initialFiles?: File[];
+  intent?: Partial<NewChatIntent>;
+  runSetup?: boolean;
+} = {}) {
+  const refresh = mountDock();
+  await showDraft(context, initialFiles, intent, runSetup);
+  return refresh;
 }
 
 async function showDraft(
@@ -2878,3 +2910,165 @@ test.each([false, true])(
     expect(verdict).toHaveBeenCalledExactlyOnceWith('verified');
   },
 );
+
+/**
+ * The dock's own start box (#5592: an open dock with no chat) and the pages
+ * beside it. The dock is open either because the address says so (`dock=open`)
+ * or only because this device remembers it (the stored region arrangement),
+ * which the address then never mentions.
+ */
+const OPEN_BY = ['the address', 'this device alone'] as const;
+
+async function openDockWithoutChat(openBy: (typeof OPEN_BY)[number]) {
+  onTestFinished(async () => {
+    cleanup();
+    await flushHistoryTraversals();
+    regionModel = undefined;
+    deviceSettingsStore.reset('regionArrangement');
+    deviceSettingsStore.reset('chatDockProjectSlug');
+  });
+  if (openBy === 'this device alone') {
+    navigationStore.navigate('/', { dock: null, maximize: null, chat: null });
+    deviceSettingsStore.set(
+      'regionArrangement',
+      toRegionArrangementRecord(
+        updateRegion(
+          structuredClone(DEFAULT_DEVICE_REGION_ARRANGEMENT),
+          'bottom',
+          { visible: true },
+        ),
+      ),
+    );
+  }
+  mountDock({ withRegions: true });
+  await flushHistoryTraversals();
+  expect(dockIsOpen()).toBe(true);
+  expect(navigationStore.getSnapshot().isDockOpen).toBe(
+    openBy === 'the address',
+  );
+}
+
+function dockIsOpen() {
+  return regionModel!.regions.bottom.visible;
+}
+
+async function goTo(pathname: string) {
+  act(() => navigationStore.navigate(pathname));
+  await flushHistoryTraversals();
+}
+
+async function writeInStartBox() {
+  await screen.findByRole('form', { name: 'Start work' });
+  fireEvent.change(draftField(), {
+    target: { value: 'Round the tide times' },
+  });
+  fireEvent.paste(draftField(), {
+    clipboardData: {
+      files: [new File(['image'], 'tide-table.png', { type: 'image/png' })],
+      items: [],
+    },
+  });
+  await screen.findByText('tide-table.png');
+  return draftField();
+}
+
+function expectStartBoxKept(field: HTMLTextAreaElement) {
+  // The same field, not a new box that was given the kept text.
+  expect(draftField()).toBe(field);
+  expect(field.value).toBe('Round the tide times');
+  expect(screen.getByText('tide-table.png')).toBeTruthy();
+  expect(dockIsOpen()).toBe(true);
+}
+
+test.each(OPEN_BY)(
+  'going from page to page keeps the dock open by %s, with its own start box, text and file',
+  async (openBy) => {
+    await openDockWithoutChat(openBy);
+    const field = await writeInStartBox();
+
+    await goTo('/projects/sample/files');
+    expectStartBoxKept(field);
+    await goTo('/projects/sample');
+    expectStartBoxKept(field);
+    await goTo('/');
+    expectStartBoxKept(field);
+    expect(starts).toHaveLength(0);
+  },
+);
+
+test.each(OPEN_BY)(
+  'Back to the page before keeps the start box of a dock open by %s',
+  async (openBy) => {
+    await openDockWithoutChat(openBy);
+    const field = await writeInStartBox();
+    await goTo('/projects/sample');
+
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+
+    expect(navigationStore.getSnapshot().pathname).toBe('/');
+    expectStartBoxKept(field);
+  },
+);
+
+test.each(
+  OPEN_BY.flatMap((openBy) => [
+    [openBy, 'on the page it opened on', []] as const,
+    [openBy, 'after a page change', ['/projects/sample']] as const,
+  ]),
+)(
+  'Escape folds a dock open by %s, %s, and it stays folded',
+  async (openBy, _when, pages) => {
+    await openDockWithoutChat(openBy);
+    await screen.findByRole('form', { name: 'Start work' });
+    for (const page of pages) await goTo(page);
+
+    fireEvent.keyDown(draftField(), { key: 'Escape' });
+    await flushHistoryTraversals();
+
+    expect(dockIsOpen()).toBe(false);
+    expect(navigationStore.getSnapshot().isDockOpen).toBe(false);
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+
+    // Opened again, it has a start box again, not an empty area.
+    act(() => regionModel!.setRegion('bottom', { visible: true }));
+    expect(
+      await screen.findByRole('form', { name: 'Start work' }),
+    ).toBeTruthy();
+  },
+);
+
+test('a New chat someone opened is still dismissed by a page change', async () => {
+  await openDockWithoutChat('the address');
+  const onClosed = vi.fn();
+  await showDraft('sample', undefined, { onClosed }, false);
+
+  await goTo('/projects/sample');
+
+  expect(onClosed).toHaveBeenCalledExactlyOnceWith('dismissed', message);
+});
+
+test('a phone shows Chats, not a start box, and a page change folds its dock', async () => {
+  fixture.mobile = true;
+  await openDockWithoutChat('the address');
+  expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+
+  await goTo('/projects/sample');
+
+  expect(dockIsOpen()).toBe(false);
+  expect(navigationStore.getSnapshot().isDockOpen).toBe(false);
+  expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+});
+
+test('a New chat opened on a phone is dismissed by a page change, and the dock folds', async () => {
+  fixture.mobile = true;
+  await openDockWithoutChat('the address');
+  const onClosed = vi.fn();
+  await showDraft('sample', undefined, { onClosed }, false);
+
+  await goTo('/projects/sample');
+
+  expect(onClosed).toHaveBeenCalledExactlyOnceWith('dismissed', message);
+  expect(dockIsOpen()).toBe(false);
+  expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+});

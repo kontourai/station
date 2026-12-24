@@ -3122,6 +3122,34 @@ test('dismissing the dock’s own draft folds the dock to its toolbar and it sta
   expect(createChatSession).not.toHaveBeenCalled();
 });
 
+test('a page change that opens a chat leaves the dock’s own draft for it, with the dock open', async () => {
+  dockProbe.sessions = [chatSession('chat-a')];
+  navigationStore.navigate('/', { dock: 'open' });
+  renderDockedPane();
+  await act(async () => {});
+  await screen.findByRole('region', { name: 'New chat picker' });
+  // Without a chat to go to, the draft stays.
+  let handled: boolean | undefined;
+  act(() => {
+    navigationStore.navigate('/projects/pulse');
+    handled = pickerProps.at(-1)!.onPageChange();
+  });
+  expect(handled).toBe(true);
+  expect(screen.getByRole('region', { name: 'New chat picker' })).toBeTruthy();
+
+  act(() => {
+    navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
+    handled = pickerProps.at(-1)!.onPageChange();
+  });
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('region', { name: 'New chat picker' }),
+    ).toBeNull(),
+  );
+  expect(handled).toBe(true);
+  expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
+});
+
 test('a phone keeps its Chats list and a hidden layout does not open a draft', async () => {
   dockProbe.mobile = true;
   navigationStore.navigate('/', { dock: 'open' });

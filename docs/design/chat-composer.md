@@ -476,7 +476,11 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   draft unless focus has moved elsewhere by the time it loads. Dismissing a
   draft opened from that button returns focus to it if focus is not already
   elsewhere. Nothing is created until the draft is sent. Dismissing the dock's own draft folds
-  the dock to its toolbar, since there is no chat behind it; a draft someone
+  the dock to its toolbar, since there is no chat behind it, also when the dock
+  is open only because this device remembers it. Going to another page is not a
+  dismissal: the dock's own draft stays, with its text and files, unless that
+  page opens a chat. A layout route whose record is not loaded yet still mounts
+  the dock anew (`App`'s `showAmbientChatDock`), and that draft with it. A draft someone
   asked for (New chat, a Project or plugin request) puts the dock back as it
   was with its text kept: folded again if the draft unfolded it, else open on
   the chat behind it or the dock's own draft. A chat that was picked but

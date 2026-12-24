@@ -2152,7 +2152,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       restingSuppressed.current = true;
       dockBeforeDraft.current = null;
       closeNewChatDraft();
-      setDockState(false, lastDockMaximized);
+      // A dock open from this device's memory is not in the address
+      // (`dock=open`), so closing it there changes nothing and would leave an
+      // open dock with neither a chat nor a draft: fold the dock itself.
+      if (navigationStore.getSnapshot().isDockOpen)
+        setDockState(false, lastDockMaximized);
+      else applyDockSnap('collapsed');
       return;
     }
     if (inboxDraftReturnFocus.current)
@@ -2177,6 +2182,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }
     closeNewChatDraft();
   }, [
+    applyDockSnap,
     closeNewChatDraft,
     isFullscreenPlacement,
     isMobile,
@@ -2184,6 +2190,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     collapseMaximizedDock,
     lastDockMaximized,
   ]);
+  // Another page is not Escape: the dock's own draft stays as it is, with its
+  // text and files, and the dock keeps its size. Going to a chat leaves the
+  // draft for that chat. A draft someone asked for, and any draft on a phone,
+  // is dismissed as before.
+  const keepRestingDraftForPage = useCallback(() => {
+    if (!restingDraft.current || isMobile) return false;
+    if (navigationStore.getSnapshot().activeChat) closeNewChatDraft();
+    return true;
+  }, [closeNewChatDraft, isMobile]);
   // A started draft is a chat now: the dock stays open at the size it had,
   // as opening any chat does (`focusSession`); the full height was the draft's.
   // Called before Start navigates, whose collapse of the draft's Back entry
@@ -7717,6 +7732,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   },
                                   onClose: dismissNewChatDraft,
                                   onLeave: closeNewChatDraft,
+                                  onPageChange: keepRestingDraftForPage,
                                   canFocusDraft,
                                   returnFocusOverride: inboxDraftReturnFocus,
                                   holdBackEntry: !(
