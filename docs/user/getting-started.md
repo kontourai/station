@@ -2389,12 +2389,17 @@ yourself under **Third-party history**. Turning it on takes the same permission
 as choosing the Project's folder.
 
 While at least one Project has it off, Station reads a conversation outside
-your Projects only once it is sure where it belongs. It waits, and looks again
-by itself, when a folder doesn't answer, when a `.git` entry in it or above it
-can't be followed (a submodule's is one of these), and when the folder is gone.
-A conversation in another repository also waits while the repository of the
-Project that has it off can't be read. Conversations already listed under
-another Project go on.
+your Projects only once it is sure where it belongs. Until then it waits and
+looks again by itself:
+
+- A folder doesn't answer, or no longer exists.
+- A `.git` entry in the folder or above it can't be followed. In a Git submodule
+  outside your Projects that never changes, so those conversations are not read.
+- The folder of the Project that has it off is gone. Conversations in other
+  repositories outside your Projects then wait until it is back or the Project
+  is removed.
+
+Conversations already listed under another Project go on.
 
 A hosted Station never reads conversations outside your Projects. It reads the
 ones inside a Project, but no account can open them there.
