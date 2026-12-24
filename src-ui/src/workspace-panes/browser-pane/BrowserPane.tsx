@@ -1672,7 +1672,9 @@ function BrowserSessionPane({
         onControlState={setControl}
         fullScreenButton
         onImmersiveChange={setImmersive}
-        refitsOnControl={fit.refitsOnControl}
+        {...(fit.refitsOnControl
+          ? { onRefitPress: () => void fit.fitNow() }
+          : {})}
         renderImmersiveActions={() => (
           <BrowserImmersiveNav
             part="address"
@@ -2109,8 +2111,10 @@ function BrowserSessionPane({
             className="browser-pane__fit"
             title={
               chipTone === 'agent'
-                ? 'The page changes for the agent too.'
-                : undefined
+                ? 'Takes control from the agent, and fits the page.'
+                : chipTone === 'other'
+                  ? 'Takes control, and fits the page.'
+                  : undefined
             }
             aria-label="Fit to my screen"
             pending={fit.fitting}

@@ -197,6 +197,49 @@ describe('BrowserSessionRegistry', () => {
     ).rejects.toMatchObject({ code: 'invalid-zoom' });
     await registry.shutdown();
   });
+  test('a page that follows a pane is one line in the history, however often its size changes', async () => {
+    const { registry } = harness();
+    const { browserSessionId: id } = await registry.createSession({
+      projectId: 'alpha',
+      projectSlug: 'alpha',
+      url: 'https://example.com/',
+      actor: OPERATOR,
+    });
+    const size = (
+      width: number,
+      chosen: 'fit' | 'person' = 'fit',
+      actor:
+        | typeof OPERATOR
+        | { kind: 'project-admin'; principalId: string } = OPERATOR,
+    ) =>
+      registry.setViewport(
+        id,
+        { width, height: 600, deviceScaleFactor: 1 },
+        { actor, chosen },
+      );
+    for (let width = 500; width < 760; width += 1) await size(width);
+    const sizes = () =>
+      registry
+        .getSession(id)!
+        .history.entries.filter((entry) => entry.kind === 'viewport-changed')
+        .map((entry) => entry.detail);
+    expect(sizes()).toEqual(['759x600@1 to fit']);
+    // Who opened the page is still known; an agent's close goes by it.
+    expect(registry.getSession(id)!.history.entries[0]?.kind).toBe('created');
+    // A choice, and another person's fit, are lines of their own.
+    await size(800, 'person');
+    await size(700);
+    await size(650, 'fit', { kind: 'project-admin', principalId: 'casey' });
+    await size(640, 'fit', { kind: 'project-admin', principalId: 'casey' });
+    expect(sizes()).toEqual([
+      '759x600@1 to fit',
+      '800x600@1',
+      '700x600@1 to fit',
+      '640x600@1 to fit',
+    ]);
+    await registry.shutdown();
+  });
+
   test('turning Browser experience off refuses zoom and appearance, drops zoom on the next viewport change and both on reopen, and turning it on again restores control', async () => {
     const experience = { enabled: true };
     const { registry, hosts } = harness({ experience });

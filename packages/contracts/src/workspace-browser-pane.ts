@@ -372,6 +372,8 @@ export interface BrowserSessionView {
   viewport: BrowserViewportView;
   /** Who chose this size on purpose; absent, it fits whoever is in control. */
   fixedSize?: 'person' | 'agent';
+  /** The pane the page follows now, by the id that pane gave itself. */
+  followedPane?: string;
   zoomFactor?: number;
   colorScheme?: 'system' | 'light' | 'dark';
   generation: number;

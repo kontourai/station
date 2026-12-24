@@ -11952,12 +11952,14 @@ reachability or that the review was addressed. Tags and blobs remain claims.
 resolve to the exact current passing evaluation. A passing gate linked only
 to another Task stays claimed. Receipt references remain claims.
 
-`PUT /api/browser/sessions/:browserSessionId/pane` takes `{viewport, fit?: true}`:
-how big the caller's pane is. The page takes that size while its person is in
-control, unless somebody chose one (`fixedSize` on the session: `person` or
-`agent`); with `fit` it does so at once and gives up the chosen size. It needs
-drive authority, refuses any request that may come from an Agent, and answers
-the session.
+`PUT /api/browser/sessions/:browserSessionId/pane` takes
+`{pane, viewport, fit?: true}`: how big the caller's pane is, and the id the pane
+gave itself (8 to 64 letters, digits, `-` or `_`). The page takes the size of the
+pane that took control while its person holds it, unless somebody chose one
+(`fixedSize` on the session: `person` or `agent`). `fit` takes control and fits
+the page at once, also over a chosen size. A session names the pane it follows as
+`followedPane`. The address needs drive authority, refuses any request that may
+come from an Agent, and answers the session.
 
 Browser artifact routes on personal hosts require the `browser-artifacts`
 feature preview and Browser view authority:

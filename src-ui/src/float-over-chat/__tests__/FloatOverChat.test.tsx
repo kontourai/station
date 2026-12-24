@@ -1490,19 +1490,21 @@ describe('on a touch screen (pointerType touch)', () => {
       screen.getByRole('button', { name: 'Make floating window larger' }),
     );
     expect(player()?.style.width).not.toBe(before);
-    expect(
-      transport.mock.calls.some(([url]) => String(url).endsWith('/pane')),
-    ).toBe(false);
+    const told = () =>
+      transport.mock.calls
+        .filter(([url]) => String(url).endsWith('/pane'))
+        .map(([, init]) => JSON.parse(String(init?.body)));
+    const size = {
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    };
+    // It says how big the window is, not how big its small picture is.
+    await waitFor(() => expect(told()).toHaveLength(1));
+    expect(told()[0]).toMatchObject(size);
+    expect(told()[0]).not.toHaveProperty('fit');
     fireEvent.click(screen.getByRole('button', { name: 'Fit to my screen' }));
-    await waitFor(() => {
-      const resize = transport.mock.calls.find(([url]) =>
-        String(url).endsWith('/pane'),
-      );
-      expect(JSON.parse(String(resize?.[1]?.body))).toMatchObject({
-        fit: true,
-        viewport: { width: window.innerWidth, height: window.innerHeight },
-      });
-    });
+    await waitFor(() =>
+      expect(told().at(-1)).toMatchObject({ ...size, fit: true }),
+    );
   });
 
   test('on a touch screen the pill offers both Full screen and Open in Browser pane', async () => {

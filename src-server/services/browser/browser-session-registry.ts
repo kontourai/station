@@ -346,6 +346,9 @@ const SCREENSHOT_DEADLINE_MS = 10_000;
  */
 const BROWSER_SCREENSHOT_MAX_BYTES = 16 * 1024 * 1024;
 
+/** How long a change of the page's size is waited for. */
+const SIZE_DEADLINE_MS = 5_000;
+
 const STORE_VERSION = 2;
 const MAX_STORED_SESSIONS = 500;
 const CLOSED_RETENTION_MS = 24 * 60 * 60 * 1000;
@@ -867,8 +870,6 @@ export class BrowserSessionRegistry {
       actor: BrowserSessionActor;
       /** `fit`: a pane's size. Else who chose it, and it stays. */
       chosen: 'fit' | 'person' | 'agent';
-      /** With `fit`: the agent gets the size it had chosen back later. */
-      keepAgentSize?: boolean;
     },
   ): Promise<BrowserSessionRecord> {
     this.assertRunning();
@@ -895,24 +896,26 @@ export class BrowserSessionRegistry {
         ? (record.zoomFactor ?? 1)
         : 1;
     try {
-      await applyViewport(
-        cdp,
-        session,
-        browserEffectiveViewport(viewport, zoom),
+      await withinSizeDeadline(
+        applyViewport(cdp, session, browserEffectiveViewport(viewport, zoom)),
       );
     } catch (error) {
       // All or nothing: a half-applied emulation (new size, old touch mode)
       // must not outlive the refusal. Best effort; the original error wins.
-      await applyViewport(
+      const back = applyViewport(
         cdp,
         session,
         browserEffectiveViewport(previous, zoom),
       ).catch(() => {});
+      // A page that hangs answers neither; it does both once it is free.
+      if (!(error instanceof BrowserSessionError)) await back;
       throw error;
     }
     this.requireLive(browserSessionId, record.generation);
     if (options.chosen === 'fit') {
-      if (!options.keepAgentSize) delete record.agentSize;
+      // A person fits the page for now; the agent gets its own size back when
+      // it goes on. An agent that asks for the fit gives its size up.
+      if (options.actor.kind === 'agent') delete record.agentSize;
       else if (record.fixedSize === 'agent')
         record.agentSize = { ...record.viewport };
       delete record.fixedSize;
@@ -923,9 +926,30 @@ export class BrowserSessionRegistry {
     record.viewport = { ...viewport };
     if (zoom === 1 && this.options.experienceEnabled?.() !== true)
       delete record.zoomFactor;
-    this.record(record, 'viewport-changed', options.actor, {
-      detail: `${viewport.width}x${viewport.height}@${viewport.deviceScaleFactor}${mobile ? ' mobile' : ''}`,
-    });
+    const detail = `${viewport.width}x${viewport.height}@${viewport.deviceScaleFactor}${mobile ? ' mobile' : ''}`;
+    if (options.chosen !== 'fit') {
+      this.record(record, 'viewport-changed', options.actor, { detail });
+      return structuredClone(record);
+    }
+    // Following a pane that is dragged or turned is one line, not one each:
+    // the history keeps what people and agents did.
+    const last = record.history.entries.at(-1);
+    const fitted = `${detail}${FITTED}`;
+    if (
+      last?.kind === 'viewport-changed' &&
+      last.detail?.endsWith(FITTED) &&
+      last.generation === record.generation &&
+      JSON.stringify(last.actor) === JSON.stringify(options.actor)
+    ) {
+      last.detail = fitted;
+      last.at = this.now().toISOString();
+      record.updatedAt = last.at;
+      this.persistSoon();
+      this.notify(record);
+    } else
+      this.record(record, 'viewport-changed', options.actor, {
+        detail: fitted,
+      });
     return structuredClone(record);
   }
 
@@ -1317,6 +1341,10 @@ export class BrowserSessionRegistry {
       ...(input.threadId !== undefined ? { threadId: input.threadId } : {}),
       url,
       viewport: { ...viewport },
+      // A size an agent opens a page with is one it wants to see it at.
+      ...(input.viewport && input.actor.kind === 'agent'
+        ? { fixedSize: 'agent' as const }
+        : {}),
       generation: 0,
       hostKind: this.hostKind,
       hostId: LOCAL_BROWSER_HOST_ID,
@@ -1715,6 +1743,7 @@ export class BrowserSessionRegistry {
           openerBrowserSessionId: opener.browserSessionId,
           url: redactBrowserUrl(url),
           viewport: { ...opener.viewport },
+          ...(opener.fixedSize ? { fixedSize: opener.fixedSize } : {}),
           ...(opener.zoomFactor !== undefined
             ? { zoomFactor: opener.zoomFactor }
             : {}),
@@ -2137,6 +2166,34 @@ function summarize(record: BrowserSessionRecord): BrowserSessionSummary {
       omittedFromSummary: history.entries.length - entries.length,
     },
   };
+}
+
+/** Marks a size that followed a pane, in the history's detail. */
+const FITTED = ' to fit';
+
+/** A page in an endless loop does not answer, and nobody may wait for it. */
+async function withinSizeDeadline(change: Promise<void>): Promise<void> {
+  change.catch(() => {});
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      change,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new BrowserSessionError(
+                'page-busy',
+                'The page did not answer in time, so its size stays.',
+              ),
+            ),
+          SIZE_DEADLINE_MS,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function applyViewport(

@@ -101,6 +101,9 @@ export interface BrowserRouteProject {
   workspaceRoot?: string;
 }
 
+/** What a pane calls itself, made by the app when the pane opens. */
+const PANE_ID = /^[A-Za-z0-9_-]{8,64}$/;
+
 export interface BrowserRoutesDeps {
   registry: Pick<
     BrowserSessionRegistry,
@@ -128,17 +131,24 @@ export interface BrowserRoutesDeps {
   ): Promise<BrowserSessionRecord>;
   /**
    * A person's pane says how big it is: the page follows while they are in
-   * control, or at once with `fit`. Refuses an agent's request.
+   * control. With `fit` they take control, and it fits at once. Refuses an
+   * agent's request.
    */
   fitPane?(
     context: Context,
     browserSessionId: string,
     pane: {
+      /** The id the pane gave itself. */
+      pane: string;
       viewport: BrowserViewport;
       fit: boolean;
       actor: BrowserSessionActor;
+      /** Asked again right before the page changes. */
+      allowed: () => Promise<boolean>;
     },
   ): Promise<void>;
+  /** The pane the page follows now; responses carry it as `followedPane`. */
+  followedPaneFor?(browserSessionId: string): string | undefined;
   /**
    * The live-surface id of a live session (its screencast), when live
    * surfaces are wired. Session responses carry it as `surfaceId`.
@@ -287,6 +297,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     session: T,
   ): T & {
     surfaceId?: string;
+    followedPane?: string;
     serverNow: string;
     pendingDialog?: {
       dialogId: string;
@@ -300,6 +311,9 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     const surfaceId = live
       ? deps.surfaceIdFor?.(session.browserSessionId)
       : undefined;
+    const followedPane = live
+      ? deps.followedPaneFor?.(session.browserSessionId)
+      : undefined;
     const dialog = live
       ? deps.pendingDialogFor?.(session.browserSessionId)
       : undefined;
@@ -309,6 +323,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     return {
       ...session,
       ...(surfaceId ? { surfaceId } : {}),
+      ...(followedPane ? { followedPane } : {}),
       serverNow,
       ...(dialog
         ? {
@@ -905,12 +920,19 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
   });
 
   // How big the caller's pane is. The page takes that size while its person
-  // is in control, unless somebody chose a size; `fit` overrides that one.
+  // is in control, unless somebody chose a size; `fit` takes control and
+  // overrides that one.
   app.put('/sessions/:browserSessionId/pane', async (c) => {
     if (!deps.fitPane)
       return c.json({ success: false, code: 'not-supported' }, 404);
-    const body = await readJsonObject(c.req.raw, ['viewport', 'fit']);
-    if (!body || (body.fit !== undefined && body.fit !== true))
+    const body = await readJsonObject(c.req.raw, ['pane', 'viewport', 'fit']);
+    const pane = body?.pane;
+    if (
+      !body ||
+      typeof pane !== 'string' ||
+      !PANE_ID.test(pane) ||
+      (body.fit !== undefined && body.fit !== true)
+    )
       return c.json(invalid, 400);
     const viewportProblem = browserViewportProblem(body.viewport);
     if (viewportProblem)
@@ -924,9 +946,11 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     const id = found.session.browserSessionId;
     await deps.fitPane(c, id, {
+      pane,
       viewport: body.viewport as BrowserViewport,
       fit: body.fit === true,
       actor: found.actor,
+      allowed: async () => true,
     });
     return c.json({
       success: true,

@@ -360,6 +360,15 @@ export class LiveSurfaceHub {
     return this.viewers.size;
   }
 
+  /** Whether this person's device has a picture of the surface open. */
+  isWatchedBy(viewer: { principal: string; device?: string }): boolean {
+    return [...this.viewers].some(
+      ({ identity }) =>
+        identity?.principal === viewer.principal &&
+        identity.device === viewer.device,
+    );
+  }
+
   get isRunning(): boolean {
     return this.running;
   }

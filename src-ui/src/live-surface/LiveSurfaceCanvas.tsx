@@ -164,11 +164,11 @@ export interface LiveSurfaceCanvasProps {
    */
   onControlState?: (state: LiveSurfaceControlState) => void;
   /**
-   * Taking control will lay the surface out anew, so a press that takes it
-   * does only that: everything moves under the finger, and passed on it would
-   * land on something the person did not see there.
+   * Given while taking control would lay the surface out anew: a press calls
+   * this instead of reaching the surface. Everything moves under the finger,
+   * and passed on it would land on something the person did not see there.
    */
-  refitsOnControl?: boolean;
+  onRefitPress?: () => void;
   /** Dimensions of the most recently drawn frame, after rotation. */
   onFrameSize?: (size: { width: number; height: number }) => void;
   /**
@@ -318,6 +318,8 @@ const VIDEO_RESYNC_MIN_INTERVAL_MS = 2_000;
 const VIDEO_FAILURES_BEFORE_IMAGES = 3;
 
 const DOUBLE_CLICK_MS = 500;
+/** How long presses wait for the first picture in a new layout. */
+const REFIT_WAIT_MS = 1_000;
 const DOUBLE_CLICK_SLOP_PX = 4;
 /** A held-back touch press goes out once the finger has stayed down this long. */
 export const TOUCH_PRESS_HOLD_MS = 150;
@@ -737,6 +739,20 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     }
   }, [props.surfaceId, surface.status, closeVideoDecoder]);
   const { sendInput } = surface;
+  /** Pointers whose press was held back: none of their gesture is input. */
+  const heldBackRef = useRef(new Set<number>());
+  /**
+   * The new layout is on its way: a press now would be aimed at the old
+   * picture. Until the first picture in the new size, a second at most.
+   */
+  const [refitting, setRefitting] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new frame size is what ends it.
+  useEffect(() => setRefitting(false), [frameSize]);
+  useEffect(() => {
+    if (!refitting) return;
+    const timer = setTimeout(() => setRefitting(false), REFIT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [refitting]);
   const surfaceRef = useRef(surface);
   surfaceRef.current = surface;
   const inputChannel = surface.producerStatus.inputChannel;
@@ -1133,9 +1149,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       if (immersiveRef.current) revealChromeRef.current();
       return;
     }
-    if (props.refitsOnControl && !holdsControl(surface)) {
+    if (props.onRefitPress || refitting) {
       event.preventDefault();
-      void surface.claimControl();
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      heldBackRef.current.add(event.pointerId);
+      if (props.onRefitPress && !refitting) {
+        setRefitting(true);
+        props.onRefitPress();
+      }
       return;
     }
     const point = toSurface(event.clientX, event.clientY);
@@ -1172,6 +1193,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
 
   const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     touchesRef.current.delete(event.pointerId);
+    // Its press never reached the surface, so its release must not either.
+    if (heldBackRef.current.delete(event.pointerId)) return;
     if (panRef.current?.pointerId === event.pointerId) {
       panRef.current = null;
       return;
@@ -1313,6 +1336,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
         x: event.clientX,
         y: event.clientY,
       });
+    if (heldBackRef.current.has(event.pointerId)) return;
     const pan = panRef.current;
     if (pan?.pointerId === event.pointerId) {
       setZoom(
@@ -1817,6 +1841,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
           <canvas
             ref={canvasRef}
             style={fitStyle}
+            data-refitting={refitting || undefined}
             className={`live-surface__canvas${fitting ? ' live-surface__canvas--fit' : ''}${projecting ? ' live-surface__canvas--projected' : ''}`}
             role="img"
             aria-label={`Live view of ${label}`}

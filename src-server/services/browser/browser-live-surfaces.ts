@@ -33,6 +33,7 @@ import type {
   LiveSurfaceAuthorizationContext,
   LiveSurfaceRegistry,
 } from '../live-surface/registry.js';
+import { claimHumanControl } from '../live-surface/registry.js';
 import type { BrowserProjectAuthorizer } from './browser-access.js';
 import { browserAgentGrantAllows } from './browser-agent-authority.js';
 import { browserColorSchemeParams } from './browser-color-scheme.js';
@@ -194,6 +195,25 @@ export class BrowserLiveSurfaces {
         return surfaceId
           ? (options.surfaces.get(surfaceId)?.lease.snapshot().holder ?? null)
           : null;
+      },
+      claim: (id, viewer) => {
+        const surfaceId = this.surfaceIdFor(id);
+        const entry = surfaceId ? options.surfaces.get(surfaceId) : undefined;
+        return (
+          !!entry &&
+          claimHumanControl(entry, {
+            kind: 'human',
+            principal: viewer.principal,
+            ...(viewer.device !== undefined ? { device: viewer.device } : {}),
+          }).ok
+        );
+      },
+      watching: (id, viewer) => {
+        const surfaceId = this.surfaceIdFor(id);
+        return (
+          !!surfaceId &&
+          options.surfaces.get(surfaceId)?.hub.isWatchedBy(viewer) === true
+        );
       },
       ...(options.onError ? { onError: options.onError } : {}),
     });

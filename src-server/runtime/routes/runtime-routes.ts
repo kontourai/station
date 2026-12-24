@@ -11717,7 +11717,11 @@ export function configureRuntimeRoutes(
             operation,
           );
         },
-        fitPane: async (c, browserSessionId, { viewport, fit, actor }) => {
+        fitPane: async (
+          c,
+          browserSessionId,
+          { pane, viewport, fit, actor, allowed },
+        ) => {
           const caller = resolveLiveSurfaceHumanCaller?.(c);
           const panes = browserService?.fit;
           if (
@@ -11731,12 +11735,18 @@ export function configureRuntimeRoutes(
               'control-refused',
               'Browser control is unavailable.',
             );
-          await panes.report(browserSessionId, caller, viewport, actor);
-          if (fit)
-            await browserAutomation.betweenActions(browserSessionId, () =>
-              panes.fitNow(browserSessionId, caller, actor),
-            );
+          const viewer = { ...caller, pane };
+          await panes.report(
+            browserSessionId,
+            viewer,
+            viewport,
+            actor,
+            allowed,
+          );
+          if (fit) await panes.fitNow(browserSessionId, viewer, actor, allowed);
         },
+        followedPaneFor: (browserSessionId) =>
+          browserService?.fit?.followedPane(browserSessionId),
         acquisition: browserService.acquisition,
         surfaceIdFor: browserService.surfaceIdFor,
         pendingDialogFor: browserService.pendingDialogFor,

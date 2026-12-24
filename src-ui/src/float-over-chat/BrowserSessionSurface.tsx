@@ -1,6 +1,6 @@
 import type { BrowserSessionView } from '@kontourai/station-contracts/workspace-browser-pane';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LiveSurfaceCanvas,
   type LiveSurfaceControlState,
@@ -14,6 +14,7 @@ import {
   browserPaneApi,
   describeBrowserFailure,
 } from '../workspace-panes/browser-pane/browserPaneApi';
+import { useBrowserFit } from '../workspace-panes/browser-pane/useBrowserFit';
 import type { FloatFetch } from './FloatOverChatHost';
 import './BrowserSessionSurface.css';
 
@@ -25,6 +26,12 @@ export function browserSessionHost(url: string): string {
   }
 }
 
+export interface BrowserFitState {
+  /** Take control and fit the page to this window; none while it fits. */
+  fitNow?: () => Promise<void>;
+  error?: unknown;
+}
+
 export function BrowserSessionSurface({
   session,
   apiBase,
@@ -34,6 +41,7 @@ export function BrowserSessionSurface({
   onControlState,
   openInPanel,
   hostControls = true,
+  onFit,
 }: {
   session: BrowserSessionView;
   apiBase: string;
@@ -43,11 +51,49 @@ export function BrowserSessionSurface({
   onControlState: (state: LiveSurfaceControlState) => void;
   openInPanel: (() => unknown) | null;
   hostControls?: boolean;
+  onFit?: (state: BrowserFitState) => void;
 }) {
   const host = browserSessionHost(session.url);
   const queryClient = useQueryClient();
   const [control, setControl] = useState<LiveSurfaceControlState | null>(null);
   const pendingDialog = session.pendingDialog;
+  const api = useMemo(
+    () => browserPaneApi(apiBase, transport),
+    [apiBase, transport],
+  );
+  const refresh = () =>
+    queryClient.invalidateQueries({
+      queryKey: [
+        'float-over-chat',
+        apiBase,
+        'sessions',
+        session.projectSlug,
+        authorityKey,
+      ],
+    });
+  const [fitError, setFitError] = useState<unknown>();
+  // The picture here may be tiny, so the page fits the window it is in.
+  const fit = useBrowserFit({
+    api,
+    record: session,
+    enabled: control !== null,
+    immersive: false,
+    inControl: control?.tone === 'you',
+    onSession: () => {
+      setFitError(undefined);
+      void refresh();
+    },
+    onError: setFitError,
+  });
+  const fitNow = useRef(fit.fitNow);
+  fitNow.current = fit.fitNow;
+  const canFit = control !== null && !fit.fits;
+  useEffect(() => {
+    onFit?.({
+      ...(canFit ? { fitNow: () => fitNow.current() } : {}),
+      ...(fitError === undefined ? {} : { error: fitError }),
+    });
+  }, [onFit, canFit, fitError]);
   // One stable reporter per upstream callback: the canvas re-reports its
   // control state whenever this prop changes, so a fresh closure per render
   // would loop (report → state → render → new closure → report).
@@ -118,6 +164,9 @@ export function BrowserSessionSurface({
         transport={transport}
         hostControls={hostControls}
         inputRequiresLease
+        {...(fit.refitsOnControl
+          ? { onRefitPress: () => void fit.fitNow() }
+          : {})}
         agentActionsEnabled={agentActionsEnabled}
         onControlState={reportControl(onControlState)}
         renderImmersiveActions={() => (

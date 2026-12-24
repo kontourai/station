@@ -45,13 +45,17 @@ layout, your first tap only takes control, because everything moves under your
 finger. The next tap counts.
 
 Watching changes nothing: you see the whole page, scaled to your pane. While the
-page doesn't fit your screen, **Fit to my screen** is in the bar. One press fits
-it, for everyone watching and for an agent working in it.
+page doesn't fit your screen, **Fit to my screen** is in the bar. One press takes
+control and fits the page. In a floating or inline view, the page fits the window
+it is in, because the picture there may be small.
+
+The page itself keeps its place when the layout changes. A box that scrolls inside
+the page can shift, as when you resize any browser window.
 
 A size somebody chose stays when control changes: a preset or a rotation
 (**⋯ → View for everyone watching**), or a size an agent set to test something.
-**Fit to my screen** ends that. If you fitted the page while in control, an agent
-that goes on afterwards gets back the size it had set.
+**Fit to my screen** ends that. An agent that goes on after you gets back the
+size it had set.
 
 A phone preset only resizes the page. To test a real app on a simulator, use
 the [Device pane](mobile-device-workspace.md).

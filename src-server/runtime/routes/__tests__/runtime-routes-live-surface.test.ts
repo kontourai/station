@@ -37,6 +37,10 @@ import { authorizeBrowserSurfaceAction } from '../../../services/browser/browser
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import {
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+} from '../../../tools/station-control-shared.js';
+import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
@@ -447,6 +451,91 @@ describe('live surface routes in the runtime composition', () => {
       await h.result.browserService?.shutdown();
       await h.result.deviceHosts?.dispose();
       await h.result.deviceToolchainService?.shutdown();
+    }
+  });
+
+  test('a pane’s size is a person’s to tell: it reaches the fit as them and their device, and never from an agent or another Station', async () => {
+    const h = await setup();
+    const browserService = h.result.browserService!;
+    const id = 'bs_00000000-0000-4000-8000-000000000004';
+    const session = {
+      browserSessionId: id,
+      projectId: 'alpha',
+      projectSlug: 'alpha',
+      principalKey: 'operator',
+      state: 'live',
+      generation: 1,
+      url: 'https://example.com/',
+      history: { entries: [], total: 0 },
+    };
+    vi.spyOn(browserService.registry, 'getSession').mockReturnValue(
+      session as never,
+    );
+    const report = vi.spyOn(browserService.fit!, 'report').mockResolvedValue();
+    const fitNow = vi.spyOn(browserService.fit!, 'fitNow').mockResolvedValue();
+    const viewport = { width: 390, height: 640, deviceScaleFactor: 2 };
+    const put = (
+      extra: Record<string, string> = {},
+      credential = OPERATOR_SECRET,
+      fit?: true,
+    ) =>
+      h.app.request(
+        `/api/browser/sessions/${id}/pane`,
+        {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${credential}`,
+            'Content-Type': 'application/json',
+            ...extra,
+          },
+          body: JSON.stringify({
+            pane: 'a-pane-id',
+            viewport,
+            ...(fit ? { fit } : {}),
+          }),
+        },
+        credential === OPERATOR_SECRET ? LOOPBACK : REMOTE,
+      );
+    try {
+      const told = await put();
+      expect(told.status, JSON.stringify(h.errors.mock.calls)).toBe(200);
+      const viewer = {
+        principal: 'human:local:operator',
+        device: expect.any(String),
+        pane: 'a-pane-id',
+      };
+      expect(report).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining(viewer),
+        viewport,
+        { kind: 'operator' },
+        expect.any(Function),
+      );
+      expect(fitNow).not.toHaveBeenCalled();
+      expect((await put({}, OPERATOR_SECRET, true)).status).toBe(200);
+      expect(fitNow).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining(viewer),
+        { kind: 'operator' },
+        expect.any(Function),
+      );
+      report.mockClear();
+      fitNow.mockClear();
+      const marked = {
+        [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL,
+      };
+      expect((await put(marked, OPERATOR_SECRET, true)).status).toBeGreaterThan(
+        399,
+      );
+      stationGate.open = true;
+      const station = await put({}, h.delegation.credential, true);
+      stationGate.open = false;
+      expect(station.status).toBe(403);
+      expect(report).not.toHaveBeenCalled();
+      expect(fitNow).not.toHaveBeenCalled();
+    } finally {
+      await h.result.liveSurfaceRegistry!.dispose();
+      await browserService.shutdown();
     }
   });
 

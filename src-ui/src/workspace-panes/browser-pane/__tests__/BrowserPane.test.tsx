@@ -66,6 +66,7 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
 }));
 const canvasState = vi.hoisted(() => ({
   immersive: undefined as ((immersive: boolean) => void) | undefined,
+  refit: undefined as (() => void) | undefined,
   report: undefined as
     | ((
         state: import('../../../live-surface/LiveSurfaceCanvas').LiveSurfaceControlState,
@@ -87,11 +88,13 @@ vi.mock('../../../live-surface/LiveSurfaceCanvas', () => ({
     ) => void;
     overlay?: import('react').ReactNode;
     onImmersiveChange?: (immersive: boolean) => void;
+    onRefitPress?: () => void;
   }) => {
     useEffect(() => {
       canvasState.report = props.onControlState;
     }, [props.onControlState]);
     canvasState.immersive = props.onImmersiveChange;
+    canvasState.refit = props.onRefitPress;
     return (
       <div
         data-testid="live-canvas"
@@ -1339,7 +1342,15 @@ describe('BrowserPane address bar', () => {
   const paneCalls = (calls: ReturnType<typeof renderPane>['calls']) =>
     calls
       .filter((c) => c.path.endsWith('/pane'))
-      .map((c) => c.body as { viewport: BrowserViewportView; fit?: true });
+      .map((c) => {
+        const { pane, ...size } = c.body as {
+          pane: string;
+          viewport: BrowserViewportView;
+          fit?: true;
+        };
+        expect(pane).toMatch(/^[0-9a-f]{24}$/);
+        return size;
+      });
 
   test('the pane tells Station how big it is, also in full screen, and asks for nothing', async () => {
     stages([800, 500], [1000, 700]);
@@ -1357,6 +1368,67 @@ describe('BrowserPane address bar', () => {
       { viewport: { width: 1000, height: 700, deviceScaleFactor: 1 } },
     ]);
     expect(calls.some((c) => c.path.endsWith('/viewport'))).toBe(false);
+  });
+
+  const reportControl = (tone: 'you' | 'other') =>
+    act(() =>
+      canvasState.report?.({
+        status: 'live',
+        tone,
+        claimControl: async () => {},
+        releaseControl: async () => {},
+        keepControlAlive: async () => {},
+        immersive: false,
+        enterImmersive: () => {},
+        exitImmersive: () => {},
+      }),
+    );
+
+  test('in control in another window of this browser, a press here fits the page to this one', async () => {
+    stages([800, 500], [800, 500]);
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(
+        sessionView({ followedPane: 'the-other-window' }),
+      ),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: ok(
+        sessionView({ followedPane: 'the-other-window' }),
+      ),
+    });
+    await screen.findByTestId('live-canvas');
+    // To Station both windows are one device, so both hear "you".
+    reportControl('you');
+    expect(
+      await screen.findByRole('button', { name: 'Fit to my screen' }),
+    ).toBeTruthy();
+    await waitFor(() => expect(canvasState.refit).toBeDefined());
+    act(() => canvasState.refit?.());
+    await waitFor(() =>
+      expect(paneCalls(calls).at(-1)).toMatchObject({ fit: true }),
+    );
+  });
+
+  test('the button waits a moment for the person in control, and comes if the page never fits', async () => {
+    stages([800, 500], [800, 500]);
+    renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: ok(sessionView()),
+    });
+    await screen.findByTestId('live-canvas');
+    await screen.findByRole('button', { name: 'Fit to my screen' });
+    reportControl('you');
+    expect(canvasState.refit).toBeUndefined();
+    expect(
+      screen.queryByRole('button', { name: 'Fit to my screen' }),
+    ).toBeNull();
+    expect(
+      await screen.findByRole(
+        'button',
+        { name: 'Fit to my screen' },
+        { timeout: 3_000 },
+      ),
+    ).toBeTruthy();
   });
 
   test.each([
@@ -2553,7 +2625,10 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
       expect(
         calls.filter((c) => c.path.endsWith('/pane')).map((c) => c.body),
       ).toEqual([
-        { viewport: { width: 342, height: 364, deviceScaleFactor: 1 } },
+        {
+          pane: expect.any(String),
+          viewport: { width: 342, height: 364, deviceScaleFactor: 1 },
+        },
       ]),
     );
     expect(calls.some((c) => c.path.endsWith('/viewport'))).toBe(false);

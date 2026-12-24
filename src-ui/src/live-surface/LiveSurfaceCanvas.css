@@ -159,6 +159,12 @@
   justify-content: center;
 }
 
+/* The new layout is on its way: the old picture steps back, so that a press
+   that has to wait does not look lost. */
+.live-surface__canvas[data-refitting] {
+  opacity: 0.6;
+}
+
 .live-surface__canvas--fit {
   flex: 0 0 auto;
   height: auto;

@@ -24,6 +24,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -78,7 +79,11 @@ function stateRecord(l: LiveSurfaceControlLease): LiveSurfaceRecord {
   };
 }
 
-function frameRecord(seq: number, epoch: number): LiveSurfaceRecord {
+function frameRecord(
+  seq: number,
+  epoch: number,
+  size: { width: number; height: number } = { width: 1280, height: 800 },
+): LiveSurfaceRecord {
   return {
     kind: 'frame',
     header: {
@@ -86,8 +91,7 @@ function frameRecord(seq: number, epoch: number): LiveSurfaceRecord {
       seq,
       epoch,
       codec: 'png',
-      width: 1280,
-      height: 800,
+      ...size,
       deviceScaleFactor: 2,
       capturedAt: 1,
     },
@@ -2232,7 +2236,7 @@ describe('LiveSurfaceCanvas: which input may take control', () => {
   async function renderWith(
     h: ReturnType<typeof claimableHarness>,
     initial: LiveSurfaceControlLease,
-    extra: { inputRequiresLease?: boolean; refitsOnControl?: boolean } = {},
+    extra: { inputRequiresLease?: boolean; onRefitPress?: () => void } = {},
   ) {
     render(
       <LiveSurfaceCanvas
@@ -2300,25 +2304,45 @@ describe('LiveSurfaceCanvas: which input may take control', () => {
     ).toEqual(['down', 'up']);
   });
 
-  test('a click that will lay the surface out anew only takes control; the next one goes', async () => {
+  test('a press that will lay the surface out anew does only that: neither it nor its release is input, whenever control arrives', async () => {
     const h = claimableHarness();
-    const stream = await renderWith(h, lease(4, AGENT_HOLD), {
-      refitsOnControl: true,
-    });
-    click();
-    await flush();
-    expect(h.claims).toHaveLength(1);
-    expect(h.inputs).toEqual([]);
+    const onRefitPress = vi.fn();
+    const stream = await renderWith(h, lease(4, AGENT_HOLD), { onRefitPress });
+    const canvas = screen.getByTestId('live-surface-canvas');
+    const at = { clientX: 100, clientY: 100, button: 0, pointerId: 1 };
+    fireEvent.pointerDown(canvas, at);
+    expect(onRefitPress).toHaveBeenCalledTimes(1);
+    expect(canvas.getAttribute('data-refitting')).toBe('true');
+    // On the same computer, control is there before the button goes up.
     await stream.push(stateRecord(lease(8, MY_HOLD)));
+    fireEvent.pointerMove(canvas, { ...at, clientX: 140 });
+    fireEvent.pointerUp(canvas, { ...at, clientX: 140 });
     await flush();
+    expect(h.inputs).toEqual([]);
+  });
+
+  test.each([
+    ['the first picture in the new layout', true],
+    ['a second, if none comes', false],
+  ])('a further press waits for %s', async (_what, picture) => {
+    const h = claimableHarness();
+    const onRefitPress = vi.fn();
+    const stream = await renderWith(h, lease(8, MY_HOLD), { onRefitPress });
+    const canvas = screen.getByTestId('live-surface-canvas');
+    click();
     click();
     await flush();
-    expect(h.claims).toHaveLength(1);
-    expect(
-      h.inputs.flatMap((batch) =>
-        batch.events.map((event) => (event as { type: string }).type),
-      ),
-    ).toEqual(['down', 'up']);
+    expect(onRefitPress).toHaveBeenCalledTimes(1);
+    expect(h.inputs).toEqual([]);
+    // Another picture of the old layout does not end it.
+    await stream.push(frameRecord(2, 8));
+    expect(canvas.getAttribute('data-refitting')).toBe('true');
+    if (picture)
+      await stream.push(frameRecord(3, 8, { width: 390, height: 640 }));
+    await waitFor(
+      () => expect(canvas.hasAttribute('data-refitting')).toBe(false),
+      { timeout: picture ? 500 : 2_000 },
+    );
   });
 
   test('once this viewer holds control, hover and wheel reach the surface', async () => {

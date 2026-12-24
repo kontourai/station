@@ -66,8 +66,10 @@ itself ([decision](../decisions/browser-viewport-is-shared-fit-is-per-viewer.md)
 Unless somebody chose a size, the page takes the size of the pane whose person
 is in control. `browser_resize` takes a `width` with a `height` (100 to 4096,
 `mobile` optional) or a `preset`; the preset `fit` means the pane that reported
-last. Its answer names the size that applies. When the size changed since an agent's last
-answer, the next one carries `pageSize`. Use
+last. Its answer names the size that applies. When the size, the layout or the page
+zoom changed since an agent's last answer, an action at a position (`x`, `y`) is
+refused with `page-resized` before it touches the page, and any other answer
+carries `pageSize`, in the CSS pixels positions count in. Use
 the [Device pane](../guides/mobile-device-workspace.md) for simulators and emulators.
 
 If no supported browser is available, the operator can approve the displayed

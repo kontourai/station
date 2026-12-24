@@ -51,8 +51,16 @@ const samePage = (a: BrowserViewportView, b: BrowserViewportView) =>
   a.height === b.height &&
   (a.mobile === true) === (b.mobile === true);
 
+/** Control has just been taken: the size follows within a moment. */
+const FOLLOW_GRACE_MS = 2_000;
+
+const newPaneId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+
 /**
- * The page fits the screen of whoever is in control. This pane tells Station
+ * The page fits the screen of whoever is in control. This view tells Station
  * how big it is; Station changes the page once control has passed to this
  * person, and follows while they keep it.
  */
@@ -69,16 +77,19 @@ export function useBrowserFit({
 }: {
   api: BrowserPaneApi;
   record: BrowserSessionView | undefined;
-  stageRef: RefObject<HTMLElement | null>;
+  /** The element the page is drawn in; none: the page fits the window. */
+  stageRef?: RefObject<HTMLElement | null>;
   /** The page is live and this person may drive it. */
   enabled: boolean;
   immersive: boolean;
   inControl: boolean;
   /** Whether this pane just opened the page; asked once per page. */
-  openedHere: (browserSessionId: string) => boolean;
+  openedHere?: (browserSessionId: string) => boolean;
   onSession: (next: BrowserSessionView) => void;
   onError: (error: unknown) => void;
 }) {
+  // Two windows of one browser are one device to Station, but two panes.
+  const [paneId] = useState(newPaneId);
   const [pane, setPane] = useState<BrowserViewportView | null>(null);
   const [fitting, setFitting] = useState(false);
   const id = record?.browserSessionId;
@@ -87,13 +98,7 @@ export function useBrowserFit({
 
   useEffect(() => {
     if (!enabled || !id) return;
-    const stage = immersive
-      ? stageRef.current?.querySelector('.live-surface__stage')
-      : stageRef.current;
-    if (!stage) return;
-    const measure = () => {
-      const box = stage.getBoundingClientRect();
-      const next = paneViewport(box.width, box.height);
+    const take = (next: BrowserViewportView | null) => {
       if (next)
         setPane((before) =>
           before && (samePage(before, next) || keyboardOpened(before, next))
@@ -101,13 +106,33 @@ export function useBrowserFit({
             : next,
         );
     };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const observer = new ResizeObserver(() => {
+    const soon = (measure: () => void) => () => {
       clearTimeout(timer);
       timer = setTimeout(measure, SETTLE_MS);
-    });
+    };
+    if (!stageRef) {
+      const measure = () =>
+        take(paneViewport(window.innerWidth, window.innerHeight));
+      measure();
+      const resized = soon(measure);
+      window.addEventListener('resize', resized);
+      return () => {
+        clearTimeout(timer);
+        window.removeEventListener('resize', resized);
+      };
+    }
+    const stage = immersive
+      ? stageRef.current?.querySelector('.live-surface__stage')
+      : stageRef.current;
+    if (!stage) return;
+    const measure = () => {
+      const box = stage.getBoundingClientRect();
+      take(paneViewport(box.width, box.height));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(soon(measure));
     observer.observe(stage);
     return () => {
       clearTimeout(timer);
@@ -120,27 +145,45 @@ export function useBrowserFit({
   useEffect(() => {
     if (!enabled || !id || !pane) return;
     let current = true;
-    const fit = calls.current.openedHere(id);
-    api.pane(id, pane, fit).then(
-      (next) => {
-        if (current) calls.current.onSession(next);
-      },
-      // An older Station has no such address; the button then sets the size.
-      () => {},
-    );
+    const fit = calls.current.openedHere?.(id) === true;
+    api
+      .pane(id, { pane: paneId, viewport: pane, ...(fit ? { fit } : {}) })
+      .then(
+        (next) => {
+          if (current) calls.current.onSession(next);
+        },
+        // An older Station has no such address; the button then sets the size.
+        () => {},
+      );
     return () => {
       current = false;
     };
-  }, [api, enabled, id, pane]);
+  }, [api, enabled, id, pane, paneId]);
 
   const fits = !!pane && !!record && samePage(pane, record.viewport);
   const follows = !record?.fixedSize;
+  // In control in another window of this browser is not in control here.
+  const followed =
+    inControl &&
+    follows &&
+    (record?.followedPane === undefined || record.followedPane === paneId);
+  const waiting = enabled && !!pane && !fits && followed;
+  const [overdue, setOverdue] = useState(false);
+  useEffect(() => {
+    if (!waiting) {
+      setOverdue(false);
+      return;
+    }
+    const timer = setTimeout(() => setOverdue(true), FOLLOW_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+
   const fitNow = async () => {
     if (!id || !pane || fitting) return;
     setFitting(true);
     try {
       const next = await api
-        .pane(id, pane, true)
+        .pane(id, { pane: paneId, viewport: pane, fit: true })
         .catch((error: unknown) =>
           error instanceof BrowserApiError && error.status === 404
             ? api.viewport(id, pane, record?.generation)
@@ -157,10 +200,11 @@ export function useBrowserFit({
     fits,
     follows,
     fitting,
+    /** Take control, and fit the page to this screen. */
     fitNow,
     /** The page is another size than this screen, and nothing changes that by itself. */
-    offersFit: enabled && !!pane && !fits && !(inControl && follows),
-    /** Taking control will lay the page out anew: the tap that does it only does that. */
-    refitsOnControl: enabled && !!pane && !fits && follows,
+    offersFit: enabled && !!pane && !fits && (!followed || overdue),
+    /** Taking control lays the page out anew: the press that does it only does that. */
+    refitsOnControl: enabled && !!pane && !fits && follows && !followed,
   };
 }

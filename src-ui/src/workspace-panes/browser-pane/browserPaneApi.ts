@@ -193,16 +193,15 @@ export function browserPaneApi(apiBase: string, fetcher: BrowserFetch) {
             generation === undefined ? { viewport } : { viewport, generation },
         },
       ),
-    /** How big this pane is; with `fit`, the page takes that size now. */
+    /** How big this pane is; `fit` takes control and fits the page to it. */
     pane: (
       browserSessionId: string,
-      viewport: BrowserViewportView,
-      fit = false,
+      size: { pane: string; viewport: BrowserViewportView; fit?: true },
     ) =>
       call<BrowserSessionView>(
         fetcher,
         `${root}/sessions/${enc(browserSessionId)}/pane`,
-        { method: 'PUT', body: fit ? { viewport, fit } : { viewport } },
+        { method: 'PUT', body: size },
       ),
     zoom: (browserSessionId: string, factor: number, generation?: number) =>
       call<BrowserSessionView>(
