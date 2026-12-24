@@ -519,8 +519,9 @@ prevents a new attempt. A refused retry leaves the original unknown operation
 locked and saved; refusal of a new attempt does not establish that an earlier
 attempt failed. The exceptions are `folder-busy`, `own-copy`, `not-started`,
 `capacity` and `input`: Station looks for the operation before it can answer
-with one of them, so the original never ran. The composer keeps the text and
-the next send is a new request. Concurrent views compare their last saved snapshot before a
+with one of them, so the original never ran. The composer keeps the
+text and the files, also of a request restored after a reload, and the next
+send is a new request. Concurrent views compare their last saved snapshot before a
 write or removal, so a stale composer cannot overwrite newer uncertain intent.
 Explicit Discard removes only the local copy, not work
 that may already be running. Cancel keeps the saved copy.
