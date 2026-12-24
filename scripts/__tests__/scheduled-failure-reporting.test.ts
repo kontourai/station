@@ -551,10 +551,12 @@ async function runMainHealth(
   for (const [jobName, definition] of Object.entries(document.jobs)) {
     if (only && !only.includes(jobName)) continue;
     if (!evaluateGithubIf(String(definition.if), github)) continue;
-    started.push(jobName);
     const step = definition.steps.find(
       (candidate) => typeof candidate.with?.script === 'string',
-    ) as Step;
+    ) as Step | undefined;
+    // `retry-nightly` is a shell step; nightly-retry.test.ts runs it.
+    if (!step) continue;
+    started.push(jobName);
     // vm.compileFunction with the main loader hosts the step's dynamic
     // import(), so the script runs as written.
     const fn = vm.compileFunction(
@@ -1557,6 +1559,7 @@ describe('scheduled workflows that stop running', () => {
       'report-failure',
       'close-after-success',
       'overdue-schedules',
+      'retry-nightly',
     ]);
     expect(
       own.steps.some((step) => step.uses?.startsWith('actions/checkout@')),

@@ -260,9 +260,23 @@ jobs:
       rebuild_index: ${{ inputs.rebuild_index }}
     secrets: inherit
 
+  # A decision belongs to one attempt, and rerunning a lost native build does
+  # not rerun `advisory`. This is the same scan placed after the native builds,
+  # so GitHub reruns it with them. The first attempt skips it.
+  advisory-rerun:
+    name: 3 · Security decision for a rerun
+    needs: [test-gate, native-stage]
+    if: ${{ always() && !cancelled() && github.run_attempt != '1' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha }}
+    permissions: { contents: read }
+    uses: ./.github/workflows/release-advisory.yml
+    with:
+      audit_id: nightly
+      source_sha: ${{ needs.test-gate.outputs.source_sha }}
+      decision_only: true
+
   native-cohort:
     name: 3 · Publish native cohort
-    needs: [test-gate, native-stage, advisory, security-exception]
+    needs: [test-gate, native-stage, advisory, security-exception, advisory-rerun]
     if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['native-stage'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha }}
     # Reusable workflows can only reduce the caller's token. The cohort writes
     # recovery locks and promotion fences and attests the final receipt.
@@ -275,8 +289,8 @@ jobs:
       marketing_version: ${{ needs.native-stage.outputs.marketing_version }}
       bundle_version: ${{ needs.native-stage.outputs.bundle_version }}
       reservation_tag: ${{ needs.native-stage.outputs.reservation_tag }}
-      security_decision: ${{ needs.advisory.outputs.decision || needs.security-exception.outputs.decision }}
-      security_policy: ${{ needs.advisory.outputs.policy_sha }}
+      security_decision: ${{ github.run_attempt == '1' && (needs.advisory.outputs.decision || needs.security-exception.outputs.decision) || needs.advisory-rerun.outputs.decision }}
+      security_policy: ${{ github.run_attempt == '1' && needs.advisory.outputs.policy_sha || needs.advisory-rerun.outputs.policy_sha }}
     secrets: inherit
 
   # Reads the version phase one reserved from the plan artifact of this run,
@@ -294,6 +308,7 @@ jobs:
     permissions: { contents: read, actions: read }
     outputs:
       build: ${{ steps.plan.outputs.build }}
+      published: ${{ steps.published.outputs.published }}
       marketing_version: ${{ steps.version.outputs.marketing_version }}
       version_code: ${{ steps.version.outputs.version_code }}
     steps:
@@ -331,6 +346,23 @@ jobs:
           set -euo pipefail
           reserved=$(node scripts/portable-nightly-publication.mjs reservation --cohort-plan native-plan/cohort-plan.json --source-sha "$SOURCE_SHA" --run-id "$GITHUB_RUN_ID")
           printf '%s\n' "$reserved" >> "$GITHUB_OUTPUT"
+      # A rerun of the native builds repeats this job, and the first attempt may
+      # have published the server. Skip it only when what is out is this exact
+      # version and source, signed, with the archives its manifest names; stop
+      # with an error on any difference.
+      - id: published
+        name: Check whether this server Nightly is already out
+        if: steps.plan.outputs.build == 'true'
+        env:
+          SOURCE_SHA: ${{ needs.test-gate.outputs.source_sha }}
+          MARKETING_VERSION: ${{ steps.version.outputs.marketing_version }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          version=$(node scripts/portable-nightly-publication.mjs version --marketing-version "$MARKETING_VERSION" --version-code "$VERSION_CODE")
+          published=$(node scripts/portable-nightly-publication.mjs published --repository "$GITHUB_REPOSITORY" --version "$version" --source-sha "$SOURCE_SHA")
+          echo "Server v$version: $published"
+          printf '%s\n' "$published" >> "$GITHUB_OUTPUT"
 
   # #2675 slice E: the portable server archives under the native Nightly's
   # reserved version (X.Y.Z-nightly.<version code>). It needs the plan's
@@ -339,8 +371,8 @@ jobs:
   # STATION_PORTABLE_NIGHTLY_PUBLISH repository variable to `enabled`.
   portable-nightly:
     name: 3 · Portable server Nightly (dry run unless enabled)
-    needs: [test-gate, native-reservation, advisory, security-exception]
-    if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha && needs['native-reservation'].result == 'success' && needs['native-reservation'].outputs.build == 'true' && needs['native-reservation'].outputs.version_code != '' }}
+    needs: [test-gate, native-reservation, advisory, security-exception, advisory-rerun]
+    if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha && needs['native-reservation'].result == 'success' && needs['native-reservation'].outputs.build == 'true' && needs['native-reservation'].outputs.published == 'false' && needs['native-reservation'].outputs.version_code != '' }}
     # Reusable workflows can only reduce the caller's token. Only the callee's
     # owner-gated publish job uses the write scope.
     permissions: { contents: write }
@@ -349,8 +381,8 @@ jobs:
       source_sha: ${{ needs.test-gate.outputs.source_sha }}
       marketing_version: ${{ needs.native-reservation.outputs.marketing_version }}
       version_code: ${{ needs.native-reservation.outputs.version_code }}
-      security_decision: ${{ needs.advisory.outputs.decision || needs.security-exception.outputs.decision }}
-      security_policy: ${{ needs.advisory.outputs.policy_sha }}
+      security_decision: ${{ github.run_attempt == '1' && (needs.advisory.outputs.decision || needs.security-exception.outputs.decision) || needs.advisory-rerun.outputs.decision }}
+      security_policy: ${{ github.run_attempt == '1' && needs.advisory.outputs.policy_sha || needs.advisory-rerun.outputs.policy_sha }}
     # Pass caller-available secrets to this reusable workflow. Its publish job
     # separately names the protected portable-nightly-signing environment.
     # An earlier call without inheritance reported an empty signing key; retain
@@ -603,3 +635,41 @@ jobs:
           test -n "$CLI_VERSION"
           test -n "$CLI_RECORDED_AT"
           node scripts/lib/deploy-ledger-commit.mjs --subject-run-id "$GITHUB_RUN_ID" --record node scripts/deploy-ledger.mjs --if-absent --channel nightly-npm --version "$CLI_VERSION" --sha "$SOURCE_SHA" --timestamp "$CLI_RECORDED_AT" --workflow-run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --gate-result 'Nightly exact gates success; npm registry gitHead equals source SHA' --github-repo "$GITHUB_REPOSITORY" --artifact "npm:@kontourai/station-cli@$CLI_VERSION (dist-tag nightly; artifactBuiltAt unknown)" --note 'artifactBuiltAt is null: npm package has no native artifact manifest'
+
+  # GitHub sometimes never gives a job a runner, mostly hosted macOS. This job
+  # reads what happened to every other job and writes one line in the summary;
+  # scripts/nightly-retry.mjs owns the rule. A run cannot restart itself, so
+  # `main-health.yml` does it when this job leaves its artifact. A person's
+  # cancel skips this job, so a cancelled Nightly is never retried.
+  retry:
+    name: 5 · Decide on a retry
+    needs: [delivery-decide, station-weight, fleet-staging, test-gate, advisory, security-exception, native-stage, advisory-rerun, native-cohort, native-reservation, portable-nightly, nightly-cli, record-cli-ledger]
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && (github.run_attempt != '1' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - id: decide
+        name: Read what happened to every job of this attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RETRY_PAUSED: ${{ vars.STATION_RETRY_PAUSED }}
+        run: |
+          set -euo pipefail
+          jobs="$RUNNER_TEMP/run-attempt-jobs.json"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$jobs"
+          node scripts/nightly-retry.mjs "$jobs"
+      - name: Ask for the retry
+        if: steps.decide.outputs.retry == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-retry-${{ github.run_id }}
+          path: ${{ runner.temp }}/run-attempt-jobs.json
+          if-no-files-found: error
+          retention-days: 14

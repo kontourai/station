@@ -1399,6 +1399,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // the second verifier attempt and the recorded finality. Bounded,
   // single-shot children against fixture files; no network.
   'scripts/__tests__/nightly-finalize-runner-loss.test.ts',
+  'scripts/__tests__/nightly-retry.test.ts',
   // Proves the published-packages
   // JSON parse's success and refusal exit statuses as a real child process,
   // the same "gate as a real child" shape as the entry-point gates above.

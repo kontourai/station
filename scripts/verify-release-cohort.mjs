@@ -2,8 +2,10 @@
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { release } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readBundleIdentity } from './bundle-plist.mjs';
 import { spawnSyncBounded } from './lib/bounded-capture.mjs';
 import { LINUX_DOWNLOADS, LINUX_IMAGE } from './lib/linux-nightly.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
@@ -465,36 +467,15 @@ export function verifyAndroidAabIdentity(
   return observed;
 }
 
-export function parseMacosInfoPlist(json) {
-  let value;
-  try {
-    value = JSON.parse(json);
-  } catch {
-    fail('macOS Info.plist is not valid JSON');
-  }
-  if (
-    !plain(value) ||
-    typeof value.CFBundleIdentifier !== 'string' ||
-    typeof value.CFBundleShortVersionString !== 'string' ||
-    typeof value.CFBundleVersion !== 'string'
-  ) {
-    fail('macOS Info.plist lacks required string identity fields');
-  }
-  return {
-    CFBundleIdentifier: value.CFBundleIdentifier,
-    CFBundleShortVersionString: value.CFBundleShortVersionString,
-    CFBundleVersion: value.CFBundleVersion,
-  };
-}
+/** Both have the tar, java and python3 the checks below run. */
+const VERIFIER_PLATFORMS = new Set(['linux', 'darwin']);
 export function verifyMacosArchive(
   path,
   identity,
   { run = defaultSpawnSync, platform = process.platform } = {},
 ) {
-  if (platform !== 'darwin')
-    fail(
-      'macOS archive verification requires a protected macOS verifier runner',
-    );
+  if (!VERIFIER_PLATFORMS.has(platform))
+    fail('macOS archive verification requires a Linux or macOS verifier');
   const listing = output(
     run('tar', ['-tzf', path], {
       // The shipped bundle lists ~7 MiB of paths and ~10 MiB of metadata.
@@ -546,19 +527,8 @@ export function verifyMacosArchive(
     }),
     'tar Info.plist stdout extraction',
   );
-  if (!plist.trim()) fail('macOS updater archive Info.plist is empty');
-  const parsed = parseMacosInfoPlist(
-    output(
-      run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
-        encoding: 'utf8',
-        input: plist,
-        shell: false,
-        windowsHide: true,
-        timeout: 30_000,
-      }),
-      'plutil Info.plist conversion',
-    ),
-  );
+  if (!plist.length) fail('macOS updater archive Info.plist is empty');
+  const parsed = readBundleIdentity(plist, { run });
   if (
     parsed.CFBundleIdentifier !== 'io.kontourai.station.nightly' ||
     parsed.CFBundleShortVersionString !== identity.version ||
@@ -834,8 +804,8 @@ function ghVersion(runner) {
     .trim();
 }
 function protectedVerifierToolVersions() {
-  if (process.platform !== 'darwin')
-    fail('protected release-cohort verification requires macOS');
+  if (!VERIFIER_PLATFORMS.has(process.platform))
+    fail('protected release-cohort verification requires Linux or macOS');
   const bundletoolPath = process.env.STATION_BUNDLETOOL_PATH;
   const expectedBundletoolVersion = process.env.STATION_BUNDLETOOL_VERSION;
   if (!bundletoolPath || !expectedBundletoolVersion)
@@ -851,20 +821,15 @@ function protectedVerifierToolVersions() {
   )
     .trim()
     .split('\n')[0];
-  const macos = output(
-    defaultSpawnSync('sw_vers', ['-productVersion'], {
-      encoding: 'utf8',
-      shell: false,
-      windowsHide: true,
-      timeout: 30_000,
-    }),
-    'macOS verifier prerequisite',
-  ).trim();
-  if (bundletool !== expectedBundletoolVersion || !macos)
+  if (bundletool !== expectedBundletoolVersion)
     fail(
       'protected verifier prerequisite version does not match its protected identity',
     );
-  return { bundletool, bundletoolPath, macos };
+  return {
+    bundletool,
+    bundletoolPath,
+    os: `${process.platform} ${release()}`,
+  };
 }
 /**
  * Runs the Play readback adapter under PLAY_ADAPTER_LIMIT_MS. A run that hits
