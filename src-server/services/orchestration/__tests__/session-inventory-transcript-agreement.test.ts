@@ -1,10 +1,6 @@
-import { join } from 'node:path';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { describe, expect, test } from 'vitest';
-import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../event-store.js';
-
-const tempRoot = trackTempDirs();
 
 /** Seeded PRNG, so a failure names one reproducible case. */
 function mulberry32(seed: number) {
@@ -157,6 +153,55 @@ function generateSession(random: () => number, threadId: string): Event[] {
   return events;
 }
 
+/**
+ * What the seeded sessions contain, so that nobody thins them out unnoticed:
+ * whether turns have text and complete, how each call begins, how it ends (up
+ * to two endings), and which beginnings meet which endings.
+ */
+function addShapes(
+  events: Event[],
+  seen: { basic: Set<string>; combined: Set<string> },
+) {
+  const turnsWith = (method: string) =>
+    new Set(events.filter((e) => e.method === method).map((e) => e.turnId));
+  const texted = turnsWith('content.text-delta');
+  const completed = turnsWith('turn.completed');
+  for (const turnId of turnsWith('turn.started')) {
+    seen.basic.add(`turn has text: ${texted.has(turnId)}`);
+    seen.basic.add(`turn completes: ${completed.has(turnId)}`);
+  }
+  const calls = new Set(events.flatMap((e) => e.toolCallId ?? []));
+  for (const toolCallId of calls) {
+    const own = events.filter((e) => e.toolCallId === toolCallId);
+    const starts = own.filter((e) => e.method === 'tool.started');
+    const ends = own.filter((e) => e.method === 'tool.completed');
+    const last = ends.at(-1);
+    const during = events.slice(
+      events.indexOf(starts[0]!),
+      last ? events.indexOf(last) : undefined,
+    );
+    const beginnings = [starts[0]!.turnId ? 'turn known' : 'turn unknown'];
+    if (new Set(starts.map((e) => e.turnId)).size > 1)
+      beginnings.push('id used again');
+    else if (starts.length > 1) beginnings.push('started twice');
+    if (during.some((e) => e.inputKind === 'steer')) beginnings.push('steered');
+    const ending = ends
+      .map((e) => {
+        if (e.status !== 'unresolved')
+          return e.output === 'late' ? `late ${e.status}` : e.status;
+        if (!String(e.output).includes('session ended'))
+          return 'settled by turn';
+        return `settled by session, turn known: ${Boolean(e.turnId)}`;
+      })
+      .join(' then ');
+    for (const beginning of beginnings) seen.basic.add(beginning);
+    if (ends.length > 2) continue;
+    seen.basic.add(`ends: ${ending}`);
+    for (const beginning of beginnings)
+      seen.combined.add(`${beginning}, ends: ${ending}`);
+  }
+}
+
 /** Every tool completion the listing reports, across all of its pages. */
 function listedCompletions(store: EventStore, threadId: string, limit: number) {
   const ids: string[] = [];
@@ -191,22 +236,28 @@ function transcriptCompletions(store: EventStore, threadId: string) {
 }
 
 describe('the Session inventory lists tool results exactly as the transcript shows them (#4178)', () => {
+  // Both cases write thousands of events, each its own transaction, but test
+  // only what is read back; those reads are the same in memory. On a file the
+  // writes took over 90 % of the time, and far more while the disk was busy.
+  // Not fewer sessions: some of the rarest shapes first occur after 700.
   test('agrees with the transcript on 1,000 seeded sessions in the shapes real writers emit', ({
     skip,
   }) => {
     // This override selects the performance case for its separate diagnostic.
     if (process.env.STATION_UNCACHED_PERFORMANCE_ONLY === '1') skip();
-    const store = new EventStore(
-      join(tempRoot('station-inventory-differential-'), 'orchestration.sqlite'),
-    );
+    const store = new EventStore(':memory:');
     try {
       const random = mulberry32(4178);
       const mismatches: string[] = [];
       let unresolvedListed = 0;
       let unresolvedReplaced = 0;
+      const seen = { basic: new Set<string>(), combined: new Set<string>() };
+      const threadIds: string[] = [];
       for (let index = 0; index < 1000; index += 1) {
         const threadId = `station:1:session:differential-${index}`;
         const events = generateSession(random, threadId);
+        threadIds.push(threadId);
+        addShapes(events, seen);
         const split = Math.floor(events.length / 2);
         for (const event of events.slice(0, split))
           store.appendEvent(event as never);
@@ -230,15 +281,18 @@ describe('the Session inventory lists tool results exactly as the transcript sho
             else unresolvedReplaced += 1;
       }
       expect(mismatches.length, mismatches.slice(0, 3).join('\n')).toBe(0);
+      // Rarer shapes need the later sessions: the last basic one is in 713.
+      const stored = [...store.countEventsByThreads(threadIds).values()];
+      expect(stored.filter((count) => count > 0)).toHaveLength(1000);
+      expect(seen.basic.size).toBe(36);
+      expect(seen.combined.size).toBe(113);
       // Reached: both outcomes occur often, not by luck of the seed.
       expect(unresolvedListed).toBeGreaterThan(100);
       expect(unresolvedReplaced).toBeGreaterThan(100);
     } finally {
       store.close?.();
     }
-    // 1,000 seeded sessions take ~22-25 s locally; the 30 s default left a
-    // loaded CI shard no headroom (#5741).
-  }, 60_000);
+  });
 
   test('one call id carrying 10k events reuses its projection across pages and reads only the new late result', ({
     skip,
@@ -249,9 +303,7 @@ describe('the Session inventory lists tool results exactly as the transcript sho
       process.env.STATION_UNCACHED_PERFORMANCE_ONLY !== '1'
     )
       skip();
-    const store = new EventStore(
-      join(tempRoot('station-inventory-differential-'), 'orchestration.sqlite'),
-    );
+    const store = new EventStore(':memory:');
     try {
       const threadId = 'station:1:session:one-call-id';
       store.appendEvent({

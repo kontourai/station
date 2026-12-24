@@ -1,0 +1,113 @@
+{
+  "revision": "1d0e52a92e605fe0b62201173695133256b96e22",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the added sentence on the identity replacement suite against package.json and the suite itself. The rest was not reread.","inputs":["docs/guides/testing.md","package.json#/scripts","scripts/__tests__/ci-workflow-contract.test.ts","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Read the added paragraph on creating, reading and restoring the identity record against the code and its tests, and against the rollback advice. The rest was not reread.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/ssh/device-pairing-service.ts","src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The device file's safety check is now one function that loading and restoring share. Pairing, grants and revocation did not change. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Discovery and proof read the record without the exclusive lock; a missing record is created again only at start, with the paired devices' identity. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Discovery and proof read the record without the exclusive lock; a missing record is created again only at start, with the paired devices' identity. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Discovery and proof read the record without the exclusive lock; a missing record is created again only at start, with the paired devices' identity. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Discovery and proof read the record without the exclusive lock; a missing record is created again only at start, with the paired devices' identity. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Discovery and proof read the record without the exclusive lock; a missing record is created again only at start, with the paired devices' identity. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Discovery and proof read the record without the exclusive lock; a missing record is created again only at start, with the paired devices' identity. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Discovery and proof read the record without the exclusive lock; a missing record is created again only at start, with the paired devices' identity. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"One more test file runs in the Windows portable floor. No dependency or version changed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"One more test file runs in the Windows portable floor. No dependency or version changed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"One more test file runs in the Windows portable floor. No dependency or version changed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"One more test file runs in the Windows portable floor. No command was added or renamed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"One more test file runs in the Windows portable floor. No command was added or renamed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"One more test file runs in the Windows portable floor. No command was added or renamed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"One more test file runs in the Windows portable floor. No command was added or renamed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"One more test file runs in the Windows portable floor. No command was added or renamed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"One more test file runs in the Windows portable floor. No command was added or renamed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"One more test file runs in the Windows portable floor. No command was added or renamed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"One more test file runs in the Windows portable floor. No command was added or renamed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"One more test file runs in the Windows portable floor. No command was added or renamed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json#/scripts"]},
+
+    {"path":"scripts/evals/README.md","note":"One more test file runs in the Windows portable floor. No command was added or renamed. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"The contract now requires the identity replacement suite in the Windows floor. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["scripts/__tests__/ci-workflow-contract.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The identity replacement suite is listed with the suites that own child processes. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"The identity replacement suite is listed with the suites that own child processes. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"The identity replacement suite is listed with the suites that own child processes. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read the added sentence against the floor's file list. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Read the added sentence against the floor's file list. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Read the added sentence against the floor's file list. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Read the added sentence against the floor's file list. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Read the added sentence against the floor's file list. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Read the added sentence against the floor's file list. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Read the added sentence against the floor's file list. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Read the added sentence against the floor's file list. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/design/automations.md","note":"Read the added paragraph against the read, restore and refusal code. Searched every citing document for claims about the identity record, its lock and the paired-device file; none needed a change beyond the updated threat model and testing guide. This is not a full reread.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

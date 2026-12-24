@@ -9924,7 +9924,8 @@ describe('lifecycle build + restart ergonomics', () => {
         host: '127.0.0.1',
         port: 3243,
       });
-      expect(tcpConnect).toHaveBeenCalledWith({
+      // Whatever has the voice port would answer; Station itself is asked.
+      expect(tcpConnect).not.toHaveBeenCalledWith({
         host: '127.0.0.1',
         port: 3244,
       });
@@ -10391,10 +10392,10 @@ describe('lifecycle build + restart ergonomics', () => {
     expect(spawn).not.toHaveBeenCalled();
   });
 
-  it('cleans the complete instance when voice readiness never arrives', async () => {
+  it('cleans the complete instance when its UI never answers', async () => {
     ensureDir(TEST_CWD);
     ensureDir(TEST_ALT_HOME);
-    writeBuildManifest('voice-not-ready');
+    writeBuildManifest('ui-not-ready');
     const spawn = vi
       .fn()
       .mockReturnValueOnce({ pid: 44001, unref: vi.fn() })
@@ -10415,25 +10416,19 @@ describe('lifecycle build + restart ergonomics', () => {
     });
     let now = 0;
     const dateSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
-    const tcpConnect = vi.fn(() => {
-      const socket = new EventEmitter() as EventEmitter & {
-        destroy: () => void;
-        setTimeout: () => void;
-      };
-      socket.destroy = vi.fn();
-      socket.setTimeout = vi.fn();
-      queueMicrotask(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string | URL | Request) => {
+        if (new URL(String(url)).pathname !== '/__station/identity')
+          return readyLifecycleFetch(url);
         // Each refused probe spends a whole base budget, so the wait walks
         // through its bounded slow-boot extensions (#2964) and still gives up.
         now += 90_000;
-        socket.emit('error', new Error('seeded voice refusal'));
-      });
-      return socket;
-    });
-    vi.stubGlobal('fetch', vi.fn(readyLifecycleFetch));
+        return Promise.reject(new Error('seeded refusal'));
+      }),
+    );
     const { lifecycle } = await loadLifecycleModule({
       childProcessMock: { execSync: vi.fn(() => ''), spawn },
-      netConnectMock: tcpConnect,
       platformOverrides: {
         killProcessTree,
         sleepSync: vi.fn(),
@@ -10444,7 +10439,7 @@ describe('lifecycle build + restart ergonomics', () => {
         // so with this clock frozen the capture blocked forever (station#1712).
         inspectProcessFingerprint: (pid: number) => ({
           pid,
-          startToken: 'voice-not-ready-start',
+          startToken: 'ui-not-ready-start',
           commandDigest: 'c'.repeat(64),
         }),
       },
@@ -10455,22 +10450,14 @@ describe('lifecycle build + restart ergonomics', () => {
         lifecycle.start({
           baseDir: TEST_ALT_HOME,
           host: '127.0.0.1',
-          instanceName: 'voice-not-ready',
+          instanceName: 'ui-not-ready',
           serverPort: 3242,
           uiPort: 5274,
         }),
-      ).rejects.toThrow('Timed out waiting for TCP listener 127.0.0.1:3244');
-      // start() hands the server child's liveness to the TCP waits (#2964):
-      // with it, the voice port is probed again after the base deadline;
-      // without it, the first refused probe would be the only one.
-      // The mock declares no parameters, so its calls are read as unknowns.
-      const voiceProbes = (tcpConnect.mock.calls as unknown[][]).filter(
-        ([target]) => (target as { port?: number } | undefined)?.port === 3244,
-      );
-      expect(voiceProbes.length).toBeGreaterThan(1);
+      ).rejects.toThrow('Timed out waiting for');
       expect(killProcessTree).toHaveBeenCalledWith(44001);
       expect(killProcessTree).toHaveBeenCalledWith(44002);
-      expect(existsSync(getInstanceStatePath('voice-not-ready'))).toBe(false);
+      expect(existsSync(getInstanceStatePath('ui-not-ready'))).toBe(false);
     } finally {
       dateSpy.mockRestore();
       killSpy.mockRestore();
@@ -10490,29 +10477,25 @@ describe('lifecycle build + restart ergonomics', () => {
     const killSpy = vi
       .spyOn(process, 'kill')
       .mockImplementation((() => true) as typeof process.kill);
-    const tcpConnect = vi.fn(() => {
-      const socket = new EventEmitter() as EventEmitter & {
-        destroy: () => void;
-        setTimeout: () => void;
-      };
-      socket.destroy = vi.fn();
-      socket.setTimeout = vi.fn();
-      queueMicrotask(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string | URL | Request) => {
+        if (new URL(String(url)).pathname !== '/__station/identity')
+          return readyLifecycleFetch(url);
+        // Each refused probe spends a whole base budget, so the wait walks
+        // through its bounded slow-boot extensions (#2964) and still gives up.
         now += 90_000;
-        socket.emit('error', new Error('seeded voice refusal'));
-      });
-      return socket;
-    });
-    vi.stubGlobal('fetch', vi.fn(readyLifecycleFetch));
+        return Promise.reject(new Error('seeded refusal'));
+      }),
+    );
     const { lifecycle } = await loadLifecycleModule({
       childProcessMock: { execSync: vi.fn(() => ''), spawn },
-      netConnectMock: tcpConnect,
       platformOverrides: {
         killProcessTree: vi.fn(),
         sleepSync: vi.fn((ms: number) => {
           now += ms;
         }),
-        // See the sibling voice-not-ready case: the module's own
+        // See the sibling ui-not-ready case: the module's own
         // `sleepSync` binding is not what this override replaces, so without a
         // seeded fingerprint the capture spins on the frozen clock (#1712).
         inspectProcessFingerprint: (pid: number) => ({
@@ -10535,9 +10518,7 @@ describe('lifecycle build + restart ergonomics', () => {
         .catch((error: unknown) => error);
 
       expect(failure).toBeInstanceOf(Error);
-      expect((failure as Error).message).toContain(
-        'Timed out waiting for TCP listener 127.0.0.1:3244',
-      );
+      expect((failure as Error).message).toContain('Timed out waiting for');
       expect((failure as Error).message).toContain(
         'Cleanup also failed: Failed to stop Station instance cleanup-also-fails.',
       );
@@ -10548,9 +10529,7 @@ describe('lifecycle build + restart ergonomics', () => {
             error instanceof Error ? error.message : String(error),
         ),
       ).toEqual([
-        expect.stringContaining(
-          'Timed out waiting for TCP listener 127.0.0.1:3244',
-        ),
+        expect.stringContaining('Timed out waiting for'),
         expect.stringContaining(
           'Failed to stop Station instance cleanup-also-fails.',
         ),
@@ -10558,6 +10537,71 @@ describe('lifecycle build + restart ergonomics', () => {
       expect(existsSync(getInstanceStatePath('cleanup-also-fails'))).toBe(true);
     } finally {
       dateSpy.mockRestore();
+      killSpy.mockRestore();
+    }
+  });
+
+  it.each([
+    [
+      'says so when another program has its voice port',
+      { port: 3244, portInUse: true },
+      "Voice isn't available: another program uses port 3244.",
+    ],
+    ['says nothing about voice when it has it', undefined, null],
+  ])('starts, and %s', async (_name, unavailable, said) => {
+    ensureDir(TEST_CWD);
+    ensureDir(TEST_ALT_HOME);
+    writeBuildManifest('voice-port');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string | URL | Request) =>
+        new URL(String(url)).pathname === '/api/system/voice-port'
+          ? Promise.resolve(
+              new Response(
+                JSON.stringify(
+                  unavailable
+                    ? { success: true, voice: false, unavailable }
+                    : { success: true, port: 3244 },
+                ),
+              ),
+            )
+          : readyLifecycleFetch(url),
+      ),
+    );
+    const killSpy = vi
+      .spyOn(process, 'kill')
+      .mockImplementation((() => true) as typeof process.kill);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { lifecycle } = await loadLifecycleModule({
+      childProcessMock: {
+        execSync: vi.fn(() => ''),
+        spawn: vi
+          .fn()
+          .mockReturnValueOnce({ pid: 46001, unref: vi.fn() })
+          .mockReturnValueOnce({ pid: 46002, unref: vi.fn() }),
+      },
+      platformOverrides: {
+        inspectProcessFingerprint: (pid: number) => ({
+          pid,
+          startToken: 'voice-port-start',
+          commandDigest: 'e'.repeat(64),
+        }),
+      },
+    });
+    try {
+      await lifecycle.start({
+        baseDir: TEST_ALT_HOME,
+        host: '127.0.0.1',
+        instanceName: 'voice-port',
+        serverPort: 3242,
+        uiPort: 5274,
+      });
+      const lines = log.mock.calls.flat().join('\n');
+      if (said) expect(lines).toContain(said);
+      else expect(lines).not.toContain('Voice');
+      expect(lines).toContain('✓ Server: ');
+    } finally {
+      log.mockRestore();
       killSpy.mockRestore();
     }
   });

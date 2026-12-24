@@ -461,13 +461,23 @@ const FileTreeNode = memo(function FileTreeNodeView({
 export function FileTreePanel({
   projectSlug,
   workingDir,
+  thread,
   selectedPath = null,
   onFileSelect,
+  onFolderMissing,
 }: {
   projectSlug: string;
   workingDir: string;
+  /**
+   * The Session working in `workingDir`, when that is a separate copy of the
+   * Project: Add to chat then reads the file there. A thread id, never a
+   * conversation id.
+   */
+  thread?: string;
   selectedPath?: string | null;
   onFileSelect: (intent: OpenFilePreviewIntent) => void;
+  /** Station answered that `workingDir` is not on the disk. */
+  onFolderMissing?: () => void;
 }) {
   const { apiBase } = useApiBase();
   // #2412: file reads and edits name the Project they act in.
@@ -482,6 +492,12 @@ export function FileTreePanel({
     limit: asked?.in === location ? asked.limit : undefined,
   });
   const tree = files.data?.entries ?? EMPTY_TREE;
+  const folderMissing =
+    files.error instanceof StationHttpError &&
+    files.error.code === 'folder-missing';
+  useEffect(() => {
+    if (folderMissing) onFolderMissing?.();
+  }, [folderMissing, onFolderMissing]);
   // A project whose whole tree came at once opens its top folders; in a
   // larger one they stay closed and are read when opened.
   const whole = !tree.some((entry) => entry.contents === 'not-loaded');
@@ -502,10 +518,13 @@ export function FileTreePanel({
     () =>
       new Set(
         attachedFiles
-          .filter((file) => file.projectSlug === projectSlug)
+          .filter(
+            (file) =>
+              file.projectSlug === projectSlug && file.thread === thread,
+          )
           .map((file) => file.path),
       ),
-    [attachedFiles, projectSlug],
+    [attachedFiles, projectSlug, thread],
   );
 
   const [search, setSearch] = useState('');
@@ -598,8 +617,9 @@ export function FileTreePanel({
     try {
       const preview = await previewProjectWorkspaceFile(apiBase, projectSlug, {
         path: intent.path,
+        ...(thread ? { thread } : {}),
       });
-      if (!addFile(intent, preview)) {
+      if (!addFile(intent, preview, thread)) {
         setActionError(
           'This preview cannot be added to the active conversation.',
         );
@@ -663,7 +683,9 @@ export function FileTreePanel({
       if (entry.type === 'file') {
         const attachmentsForPath = attachedFiles.filter(
           (file) =>
-            file.projectSlug === projectSlug && file.path === entry.path,
+            file.projectSlug === projectSlug &&
+            file.path === entry.path &&
+            file.thread === thread,
         );
         const hasWholeFile = attachmentsForPath.some((file) => !file.lineRange);
 
@@ -681,7 +703,8 @@ export function FileTreePanel({
                 attachmentsForPath.length === 1
                   ? 'Remove from chat'
                   : 'Remove whole file from chat',
-              onSelect: () => removeFile({ projectSlug, path: entry.path }),
+              onSelect: () =>
+                removeFile({ projectSlug, path: entry.path }, thread),
             });
           }
           if (attachmentsForPath.length > (hasWholeFile ? 1 : 0)) {
@@ -690,7 +713,8 @@ export function FileTreePanel({
             actions.push({
               key: 'remove-all-from-chat',
               label: `Remove all ${attachmentsForPath.length} ${attachmentNoun} from chat`,
-              onSelect: () => removeFilesAtPath(projectSlug, entry.path),
+              onSelect: () =>
+                removeFilesAtPath(projectSlug, entry.path, thread),
             });
           }
         }

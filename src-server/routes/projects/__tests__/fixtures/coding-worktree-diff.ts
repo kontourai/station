@@ -17,9 +17,9 @@ export function codingDiffFixture(directory: string) {
   const repository = codingDiffRepositoryFixture(directory);
   const { root } = repository;
   const app = codingDiffRoutes(root);
-  const request = () =>
+  const request = (query = '') =>
     app.request(
-      `/git/diff?projectSlug=project-alpha&path=${encodeURIComponent(root)}`,
+      `/git/diff?projectSlug=project-alpha&path=${encodeURIComponent(root)}${query}`,
     );
   return { ...repository, app, request };
 }
