@@ -511,7 +511,8 @@ export class NotificationService {
       options.occurrenceKey,
     );
     const key = options.endsEarlierWithSame;
-    const same = key && stored.metadata?.[key];
+    // `stored` is what everybody may read, so it can lack the value.
+    const same = key && opts.metadata?.[key];
     if (!same || stored.status === 'dismissed') return stored;
     for (const row of await this.readFiltered({
       status: ['delivered', 'pending'],
