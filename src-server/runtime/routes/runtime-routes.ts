@@ -12716,6 +12716,9 @@ export function configureRuntimeRoutes(
   context.app.use('/api/projects/:slug/*', projectReadGuard);
   const roomHome = context.configLoader.getProjectHomeDir();
   const roomStore = createProjectRoomRuntime(roomHome);
+  context.projectMembership?.readChannelsFrom((scope) =>
+    roomStore.store.channelHeads(scope),
+  );
   let roomClosed = false;
   const mirrorPath = process.env.STATION_PROJECT_ROOM_MIRROR;
   const personalRoom =

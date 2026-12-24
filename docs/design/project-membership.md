@@ -163,6 +163,14 @@ requires authenticated recipient identity, current inviter authority, an active
 Project and unconsumed invitation. Consume and record membership atomically.
 Do not auto-join from a link preview, email match or broker account listing.
 
+Joining also records its time and the number of the last message in each
+channel, in the
+[membership store](../../src-server/services/projects/project-member-joins.ts)
+on the Station. No route returns it and it changes nobody's access: members
+read a channel from its beginning. A change of role leaves it alone; somebody
+who leaves and joins again gets a second record. Members from before this
+existed are recorded as unknown.
+
 The initial action model distinguishes viewing shared work, discussion,
 document editing, starting work, approving work, managing members, managing
 extensions, managing layouts and managing compute contributions. The

@@ -33,6 +33,7 @@ import {
 } from '@kontourai/station-contracts/project-room';
 import { parseProjectRoomNote } from '@kontourai/station-contracts/project-room-browser';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
+import type { ChannelHead } from './project-member-joins.js';
 import {
   factsRecorded,
   insertAnswerFacts,
@@ -359,6 +360,24 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
   ): ProjectRoomChannel {
     const { scope: _, ...value } = channel;
     return { ...value, isDefault: value.channelId === defaultRoomId };
+  }
+  /** Every channel of the Project, whoever it is for, with its last message. */
+  channelHeads(scope: ProjectMembershipScope): ChannelHead[] {
+    scopeValue(scope);
+    return this.transaction(
+      () =>
+        this.db
+          .prepare(
+            `SELECT c.room_id, (SELECT COALESCE(MAX(m.seq),0) FROM project_room_messages m WHERE m.room_id=c.room_id) AS seq
+             FROM project_room_channels c WHERE c.scope_key=? ORDER BY c.room_id`,
+          )
+          .all(key(scope))
+          .map((row) => ({
+            roomId: String(row.room_id),
+            lastSeq: Number(row.seq),
+          })),
+      true,
+    );
   }
   /** The Project's channels, default first, then by name; empty before the room opens. */
   listChannels(scope: ProjectMembershipScope): ProjectRoomChannel[] {
