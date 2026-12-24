@@ -2472,6 +2472,12 @@ export function createOrchestrationRoutes(
         principal: PrincipalRef,
       ): Promise<TaskRoomInvocationAdmission | undefined>;
       module: TaskRoomWorkModule;
+      /** The Task a busy Session works for, if this requester may see it. */
+      busyTask?(
+        sessionIds: readonly string[],
+        request: Request,
+        principal: PrincipalRef,
+      ): Promise<{ id: string; title: string } | undefined>;
       onRecorded?(
         record: import('@kontourai/station-contracts/task-room-work').TaskRoomWorkRecord,
         request: Request,
@@ -6103,7 +6109,7 @@ export function createOrchestrationRoutes(
         };
         class AttachmentsUnavailable extends Error {}
         try {
-          const outcome = await work.module.submit(
+          const submitted = await work.module.submit(
             roomRequest.taskId,
             userId,
             {
@@ -6167,6 +6173,19 @@ export function createOrchestrationRoutes(
               }
             },
           );
+          let outcome: TaskRoomWorkOutcome;
+          if ('busySessionIds' in submitted) {
+            const task = await work.busyTask?.(
+              submitted.busySessionIds,
+              c.req.raw,
+              principal,
+            );
+            outcome = {
+              kind: 'refused',
+              reason: 'folder-busy',
+              ...(task ? { task } : {}),
+            };
+          } else outcome = submitted;
           if (
             outcome.kind === 'recorded' &&
             outcome.record.state !== 'refused'

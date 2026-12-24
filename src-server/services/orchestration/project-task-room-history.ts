@@ -77,24 +77,22 @@ const WORKER_FAILURE_COOLDOWN_MS = 1_000;
 const WORKER_IDLE_RETIRE_MS = 60_000;
 
 /**
- * How long the room worker waits for SQLite's write lock before a request
+ * How long the room worker tries for SQLite's write lock before a request
  * reads as `unavailable` (#1531).
  *
- * An admitted write holds `BEGIN IMMEDIATE` across a main-thread round trip:
- * the authorize phase, then the admit-new-write phase whose controller call
- * is bounded by `roomWriteAdmissionMs`. A second connection -- a seal from a
- * home transfer, a peer append -- that must "serialize behind an admitted
- * transaction" therefore has to be willing to wait at least as long as that
- * hold can legitimately last. The worker used to open with a fixed 175 ms,
- * a number related to nothing; under runner load the authorization round
- * trip alone outran it, the seal's `BEGIN IMMEDIATE` threw, and the catch
- * reported the room `unavailable` while its history was fine.
+ * An append or an open asks for permission with nothing locked, takes the
+ * lock only when it is free, and asks again whenever another writer had it.
+ * A seal or transfer locks first and asks right before its commit, for a
+ * short bounded time per attempt (`locked-commit-question.ts`). Other
+ * connections write to the same database, so a request must be willing to
+ * wait for them: a fixed 175 ms once reported rooms `unavailable` whose
+ * history was fine.
  *
- * Two phases plus slack for the resolver hops between them, capped so the
- * wait plus the request's own work stays inside the worker response budget
- * -- a worker that answers nothing for `workerResponseMs` is terminated,
- * and a lock wait that consumed that whole budget would turn every
- * contention into a dead worker.
+ * Derived from the admission deadline, because one attempt may ask twice and
+ * each question may take that long. Capped so the wait plus the request's own
+ * work stays inside the worker response budget -- a worker that answers
+ * nothing for `workerResponseMs` is terminated, and a lock wait that consumed
+ * that whole budget would turn every contention into a dead worker.
  */
 const SQLITE_LOCK_WAIT_SLACK_MS = 250;
 export function sqliteLockWaitMs(
@@ -1371,7 +1369,15 @@ function createWorkerStorage(
       failed();
     };
     worker.on('message', (message: unknown) => {
-      if (isPlainOwn(message, ['type', 'id', 'authorizationId', 'phase'])) {
+      if (
+        isPlainOwn(message, [
+          'type',
+          'id',
+          'authorizationId',
+          'phase',
+          'question',
+        ])
+      ) {
         if (
           message.type !== 'authorize' ||
           !Number.isSafeInteger(message.id) ||
@@ -1395,6 +1401,7 @@ function createWorkerStorage(
               id: message.id,
               authorizationId: message.authorizationId,
               phase: message.phase,
+              question: message.question,
               disposition,
             });
           } catch {

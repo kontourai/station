@@ -837,7 +837,11 @@ describe('project task room working state', () => {
     directory = makeTempDir('station-room-working-');
     const path = join(directory, 'orchestration.sqlite');
     const working = createProjectTaskRoomWorkingState(path);
-    let releaseCommit: ((allowed: boolean) => void) | undefined;
+    let releaseCommit!: (allowed: boolean) => void;
+    const decision = new Promise<boolean>((resolve) => {
+      releaseCommit = resolve;
+    });
+    let asked = false;
     const first = working.settle({
       scope,
       intentId: 'paused',
@@ -845,14 +849,12 @@ describe('project task room working state', () => {
       actorId: 'operator',
       epoch: 1,
       operations: [operation('paused-operation', 'secret')],
-      beforeCommit: () =>
-        new Promise<boolean>((resolve) => {
-          releaseCommit = resolve;
-        }),
+      beforeCommit: () => {
+        asked = true;
+        return decision;
+      },
     });
-    await expect
-      .poll(() => Boolean(releaseCommit), { timeout: 1_000 })
-      .toBe(true);
+    await expect.poll(() => asked, { timeout: 1_000 }).toBe(true);
 
     let readSettled = false;
     const read = working.read({ scope }).then((value) => {
@@ -870,7 +872,7 @@ describe('project task room working state', () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(readSettled).toBe(false);
 
-    releaseCommit?.(true);
+    releaseCommit(true);
     await expect(first).resolves.toMatchObject({
       kind: 'committed',
       text: 'secret',
@@ -896,6 +898,52 @@ describe('project task room working state', () => {
     ).resolves.toMatchObject({ kind: 'committed', text: '!secret' });
     await working.close();
   });
+
+  test.each([
+    ['saves the edit once', true],
+    ['refuses it when permission ended meanwhile', false],
+  ])(
+    'frees the database for the main thread, asks again and %s',
+    async (_name, stillAllowed) => {
+      directory = makeTempDir('station-room-working-');
+      const path = join(directory, 'orchestration.sqlite');
+      const working = createProjectTaskRoomWorkingState(path);
+      await working.read({ scope });
+      const writer = new DatabaseSync(path, { timeout: 5_500 });
+      writer.exec('CREATE TABLE main_thread_writes(value INTEGER)');
+      let asked = 0;
+      let waitedMs = Number.POSITIVE_INFINITY;
+      try {
+        const settled = await working.settle({
+          scope,
+          intentId: 'overlap',
+          intentDigest: 'overlap-digest',
+          actorId: 'operator',
+          epoch: 1,
+          operations: [operation('overlap-operation', 'typed text')],
+          beforeCommit: async () => {
+            asked += 1;
+            if (asked > 1) return stillAllowed;
+            const started = performance.now();
+            writer.exec('INSERT INTO main_thread_writes VALUES (1)');
+            waitedMs = performance.now() - started;
+            // Too late: the worker has let go of this attempt.
+            return true;
+          },
+        });
+        expect(waitedMs).toBeLessThan(1_000);
+        expect(asked).toBeGreaterThanOrEqual(2);
+        expect(settled.kind).toBe(stillAllowed ? 'committed' : 'rejected');
+        await expect(working.read({ scope })).resolves.toMatchObject({
+          text: stillAllowed ? 'typed text' : '',
+        });
+      } finally {
+        writer.close();
+        await working.close();
+      }
+    },
+    15_000,
+  );
 
   test('rolls back a denied pre-commit batch without exposing its text', async () => {
     directory = makeTempDir('station-room-working-');

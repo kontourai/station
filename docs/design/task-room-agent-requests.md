@@ -453,10 +453,14 @@ reserved and passed to delegation; it remains in the work record after restart.
 `starting` means the request is durable but execution is not confirmed. It does
 not prove a process is alive. `dispatched` records the delegation return against
 the reserved identity; it is not Task completion or customer acceptance.
-`indeterminate` means delegation did not produce a trustworthy acknowledgement;
-it can also retain a provider-effect refusal after delegation was entered.
-`refused` means the earlier post-reservation authority check refused before
-entering delegation. No stored row automatically
+`indeterminate` means the message may have reached the agent: delegation gave no
+trustworthy acknowledgement and Station's own records cannot rule it out.
+`refused` means it surely did not. Either the post-reservation authority check
+refused before entering delegation, or the start failed while the Session has
+no open or unclear turn start and no recorded turn. The response then carries
+`folder-busy`, `own-copy` or `not-started` instead of a record. The log names
+the failure's class, code and functions, never its message, prompt or paths.
+No stored row automatically
 starts another execution. A settlement write failure remains an error rather
 than a successful receipt, and lookup/replay does not invoke the provider.
 
@@ -512,7 +516,10 @@ occurrence time; a new server-default timestamp would conflict with the original
 proposal. Saved operations are written before dispatch, and storage refusal
 prevents a new attempt. A refused retry leaves the original unknown operation
 locked and saved; refusal of a new attempt does not establish that an earlier
-attempt failed. Concurrent views compare their last saved snapshot before a
+attempt failed. The exceptions are `folder-busy`, `own-copy`, `not-started`,
+`capacity` and `input`: Station looks for the operation before it can answer
+with one of them, so the original never ran. The composer keeps the text and
+the next send is a new request. Concurrent views compare their last saved snapshot before a
 write or removal, so a stale composer cannot overwrite newer uncertain intent.
 Explicit Discard removes only the local copy, not work
 that may already be running. Cancel keeps the saved copy.

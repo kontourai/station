@@ -26,8 +26,16 @@ import {
 import { PROJECT_TASK_ROOM_HISTORY_MIGRATION } from '../../domain/migrations/005-project-task-room-history.js';
 import { PROJECT_TASK_ROOM_ATTACHMENTS_MIGRATION } from '../../domain/migrations/023-project-task-room-attachments.js';
 import { PROJECT_TASK_ROOM_MEMBERS_MIGRATION } from '../../domain/migrations/028-project-task-room-members.js';
-import { applyWalJournalMode } from '../../utils/sqlite-wal.js';
+import {
+  applyWalJournalMode,
+  isSqliteContentionError,
+} from '../../utils/sqlite-wal.js';
 import { measureBoundedJson, plainDataObject } from './bounded-json.js';
+import {
+  answeredWhileLocked,
+  isUnansweredCommit,
+  retryUnanswered,
+} from './locked-commit-question.js';
 import {
   PROJECT_TASK_ROOM_APPEND_RECEIPT_COLUMNS,
   PROJECT_TASK_ROOM_APPEND_RECEIPT_LIMITS,
@@ -608,42 +616,101 @@ function exactReceipt(
   return parseDurableProjectTaskRoomAppendReceipt(identity, channelId)?.receipt;
 }
 
+/**
+ * Takes the write lock only if it is free right now. Waiting for it here
+ * would age the permission the caller was just given.
+ */
+function beginIfFree(): boolean {
+  db.exec('PRAGMA busy_timeout = 0');
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    return true;
+  } catch (error) {
+    if (isSqliteContentionError(error)) return false;
+    throw error;
+  } finally {
+    db.exec(`PRAGMA busy_timeout = ${init.lockWaitMs}`);
+  }
+}
+
+/**
+ * One write the main process must permit. The main process writes to this
+ * same database synchronously, so a lock held while it is asked would stop
+ * it from answering. `ask` therefore runs with nothing locked, and `write`
+ * starts at once after its answer, checks the stored facts again under the
+ * lock and commits. When another writer has the lock, the answer is dropped
+ * and `ask` runs again before the next attempt.
+ */
+async function writeWhenAdmitted<T>(
+  ask: () => Promise<{ kind: 'admitted' } | { kind: 'settled'; result: T }>,
+  write: () => T,
+): Promise<T | { kind: 'unavailable' }> {
+  const deadline = performance.now() + init.lockWaitMs;
+  let pause = 2;
+  for (;;) {
+    const answer = await ask();
+    if (answer.kind === 'settled') return answer.result;
+    if (beginIfFree()) return write();
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) return { kind: 'unavailable' };
+    await new Promise<void>((resolve) =>
+      setTimeout(resolve, Math.min(pause, remaining)),
+    );
+    pause = Math.min(pause * 2, 64);
+  }
+}
+
+function openedRoom(request: Extract<Request, { type: 'open' }>) {
+  const value = head(request.scope);
+  if (!value) return undefined;
+  return value.channel_id === request.channelId &&
+    value.project_slug === request.scope.projectSlug
+    ? { kind: 'existing' }
+    : { kind: 'unavailable' };
+}
+
 async function open(
   request: Extract<Request, { type: 'open' }>,
   requestId: number,
-) {
-  db.exec('BEGIN IMMEDIATE');
+): Promise<{ kind: string }> {
   try {
-    const authorization = await authorizeCommit(
-      requestId,
-      request.authorizationId,
+    return await writeWhenAdmitted<{ kind: string }>(
+      async () => {
+        const authorization = await authorizeCommit(
+          requestId,
+          request.authorizationId,
+        );
+        if (authorization !== 'admitted')
+          return { kind: 'settled', result: refused(authorization) };
+        // Every permission check opens the room, so an existing one must
+        // not take the write lock.
+        const existing = openedRoom(request);
+        return existing
+          ? { kind: 'settled', result: existing }
+          : { kind: 'admitted' };
+      },
+      () => {
+        const existing = openedRoom(request);
+        if (existing) {
+          db.exec('ROLLBACK');
+          return existing;
+        }
+        const genesis = sha(`room-genesis:${request.channelId}`);
+        db.prepare(
+          `INSERT INTO project_task_room_heads(channel_id,project_id,project_slug,task_id,epoch,head_seq,head_envelope_digest,head_checkpoint_digest,retained_anchor_seq,retained_anchor_envelope_digest,retained_anchor_checkpoint_digest,policy_revision) VALUES(?,?,?,?,0,0,NULL,?,0,NULL,?,?)`,
+        ).run(
+          request.channelId,
+          request.scope.projectId,
+          request.scope.projectSlug,
+          request.scope.taskId,
+          genesis,
+          genesis,
+          request.policyRevision,
+        );
+        db.exec('COMMIT');
+        return { kind: 'opened' };
+      },
     );
-    if (authorization !== 'admitted') {
-      db.exec('ROLLBACK');
-      return refused(authorization);
-    }
-    const value = head(request.scope);
-    if (value) {
-      db.exec('COMMIT');
-      return value.channel_id === request.channelId &&
-        value.project_slug === request.scope.projectSlug
-        ? { kind: 'existing' }
-        : { kind: 'unavailable' };
-    }
-    const genesis = sha(`room-genesis:${request.channelId}`);
-    db.prepare(
-      `INSERT INTO project_task_room_heads(channel_id,project_id,project_slug,task_id,epoch,head_seq,head_envelope_digest,head_checkpoint_digest,retained_anchor_seq,retained_anchor_envelope_digest,retained_anchor_checkpoint_digest,policy_revision) VALUES(?,?,?,?,0,0,NULL,?,0,NULL,?,?)`,
-    ).run(
-      request.channelId,
-      request.scope.projectId,
-      request.scope.projectSlug,
-      request.scope.taskId,
-      genesis,
-      genesis,
-      request.policyRevision,
-    );
-    db.exec('COMMIT');
-    return { kind: 'opened' };
   } catch {
     try {
       db.exec('ROLLBACK');
@@ -740,7 +807,7 @@ function inspectSourceSeal(
   }
 }
 
-async function sealSource(
+async function sealSourceOnce(
   request: Extract<Request, { type: 'seal-source' }>,
   requestId: number,
 ) {
@@ -790,9 +857,8 @@ async function sealSource(
         db.exec('ROLLBACK');
         return result;
       }
-      const admission = await authorizeCommit(
-        requestId,
-        request.authorizationId,
+      const admission = await answeredWhileLocked(
+        authorizeCommit(requestId, request.authorizationId),
       );
       db.exec(admission === 'admitted' ? 'COMMIT' : 'ROLLBACK');
       return admission === 'admitted' ? result : rolledBackTransfer(admission);
@@ -807,9 +873,8 @@ async function sealSource(
       db.exec('ROLLBACK');
       return rolledBackTransfer('denied');
     }
-    const authorization = await authorizeCommit(
-      requestId,
-      request.authorizationId,
+    const authorization = await answeredWhileLocked(
+      authorizeCommit(requestId, request.authorizationId),
     );
     if (authorization !== 'admitted') {
       db.exec('ROLLBACK');
@@ -956,7 +1021,9 @@ async function sealSource(
       : undefined;
     freshArchive = false;
     if (packet) {
-      const current = await authorizeCommit(requestId, request.authorizationId);
+      const current = await answeredWhileLocked(
+        authorizeCommit(requestId, request.authorizationId),
+      );
       if (current !== 'admitted') {
         db.exec('ROLLBACK');
         return rolledBackTransfer(current);
@@ -973,13 +1040,29 @@ async function sealSource(
     persistProjectTaskRoomSourceSeal(db, request.scope, seal);
     db.exec('COMMIT');
     return packet ? { kind: 'exported', packet } : { kind: 'sealed', seal };
-  } catch {
+  } catch (error) {
     try {
       db.exec('ROLLBACK');
       if (freshArchive) return { kind: 'conflict' };
     } catch {}
+    if (isUnansweredCommit(error)) throw error;
     return { kind: 'unavailable' };
   }
+}
+
+/**
+ * A transfer does its work before it asks, so the permission is given right
+ * before the commit and the lock stays held for that short question.
+ */
+async function sealSource(
+  request: Extract<Request, { type: 'seal-source' }>,
+  requestId: number,
+) {
+  return (
+    (await retryUnanswered(() => sealSourceOnce(request, requestId))) ?? {
+      kind: 'unavailable',
+    }
+  );
 }
 
 // Internal worker proof. Never mark delivery refusals or a failed rollback.
@@ -991,8 +1074,9 @@ function rolledBackTransfer(disposition: CommitDisposition) {
 
 type CommitPhase = 'authorize' | 'admit-new-write';
 type CommitDisposition = 'admitted' | 'denied' | 'unavailable';
+let questions = 0;
 const authorizationWaiters = new Map<
-  string,
+  number,
   (disposition: CommitDisposition) => void
 >();
 function authorizeCommit(
@@ -1001,13 +1085,14 @@ function authorizeCommit(
   phase: CommitPhase = 'authorize',
 ) {
   return new Promise<CommitDisposition>((resolve) => {
-    const key = `${requestId}:${authorizationId}:${phase}`;
-    authorizationWaiters.set(key, resolve);
+    const question = ++questions;
+    authorizationWaiters.set(question, resolve);
     parentPort!.postMessage({
       type: 'authorize',
       id: requestId,
       authorizationId,
       phase,
+      question,
     });
   });
 }
@@ -1030,333 +1115,393 @@ function* retentionCandidates(
   yield* stored;
 }
 
+function currentRoom(
+  room: Head | undefined,
+  request: AppendRequest,
+): room is Head {
+  return (
+    room !== undefined &&
+    room.channel_id === request.channelId &&
+    room.policy_revision === request.policyRevision
+  );
+}
+
+/**
+ * What an append would write, or why it writes nothing. It only reads, so it
+ * runs once before permission is asked and again under the write lock.
+ */
+function planAppend(request: AppendRequest) {
+  const room = head(request.scope);
+  if (!currentRoom(room, request))
+    return { kind: 'settled' as const, result: { kind: 'denied' } };
+  const existing = readIdentity(room.channel_id, request.proposalId);
+  if (existing) {
+    if (existing.proposal_digest !== request.proposalDigest)
+      return { kind: 'settled' as const, result: { kind: 'conflict' } };
+    const receipt = exactReceipt(existing, room.channel_id);
+    return {
+      kind: 'settled' as const,
+      result: receipt
+        ? { kind: 'duplicate', receipt }
+        : { kind: 'unavailable' },
+    };
+  }
+  if (readProjectTaskRoomSourceSeal(db, request.scope)) {
+    return { kind: 'settled' as const, result: { kind: 'denied' } };
+  }
+  const count = db
+    .prepare(
+      'SELECT count(*) AS count FROM project_task_room_identities WHERE channel_id=?',
+    )
+    .get(room.channel_id) as { count: number };
+  if (count.count >= init.maxIdentities) {
+    return { kind: 'settled' as const, result: { kind: 'capacity' } };
+  }
+  const seq = room.head_seq + 1;
+  const proposalBody = {
+    schemaVersion: 'station.project-task-room-proposal/v1',
+    scope: request.scope,
+    principal: request.principal,
+    body: request.body,
+    ...(request.correlationId ? { correlationId: request.correlationId } : {}),
+    ...(request.causationId ? { causationId: request.causationId } : {}),
+    grantReceipt: request.grantReceipt,
+  };
+  const proposal: ChannelProposal = {
+    schemaVersion: CHANNEL_PROPOSAL_SCHEMA_VERSION,
+    proposalId: request.proposalId,
+    channelId: room.channel_id,
+    author:
+      request.principal.kind !== 'agent'
+        ? {
+            memberId:
+              request.principal.kind === 'member'
+                ? request.principal.principalId
+                : request.principal.operatorId,
+            deviceId: request.principal.deviceId,
+            keyId: 'station-local-l0',
+          }
+        : {
+            memberId: request.principal.ownerOperatorId,
+            deviceId: request.principal.deviceId,
+            keyId: request.principal.agentId,
+          },
+    ...(request.principal.kind === 'agent'
+      ? {
+          onBehalfOf: {
+            ownerMemberId: request.principal.ownerOperatorId,
+            authorizationId: request.principal.authorizationReceiptId,
+          },
+          kind: 'agent-action' as const,
+        }
+      : { kind: 'message' as const }),
+    baseEpoch: room.epoch,
+    happenedAt: request.occurredAt,
+    body: proposalBody,
+  };
+  const envelope: ChannelSequencingEnvelope = {
+    schemaVersion: CHANNEL_SEQUENCE_SCHEMA_VERSION,
+    channelId: room.channel_id,
+    epoch: room.epoch,
+    seq,
+    proposal,
+    proposalDigest: sha(channelProposalDigestInput(proposal)),
+    committedAt: new Date().toISOString(),
+    prevEnvelopeDigest: room.head_envelope_digest,
+    policyRevision: room.policy_revision,
+    leaseRef: 'station-local-l0',
+  };
+  if (!validateChannelSequencingEnvelope(envelope).ok) {
+    return { kind: 'settled' as const, result: { kind: 'unavailable' } };
+  }
+  const envelopeMeasure = measureBoundedJson(envelope, {
+    maxBytes: 48 * 1024,
+    maxDepth: 12,
+    maxItems: 500,
+    maxStringCodeUnits: 16 * 1024,
+    maxKeyCodeUnits: 128,
+  });
+  if (!envelopeMeasure.ok) throw new Error('room envelope exceeds budget');
+  const envelopeDigest = sha(canonical(envelope));
+  const nextCheckpoint = sha(
+    `${room.head_checkpoint_digest}\u0000${envelopeDigest}`,
+  );
+  const bodyMeasure = measureBoundedJson(request.body, {
+    maxBytes: 16 * 1024,
+    maxDepth: 8,
+    maxItems: 160,
+    maxStringCodeUnits: 8 * 1024,
+    maxKeyCodeUnits: 64,
+  });
+  if (!bodyMeasure.ok) throw new Error('room body exceeds budget');
+  const hasAttachments =
+    request.body.kind === 'human-message' && !!request.body.attachments?.length;
+  const previousVersion = db
+    .prepare(
+      'SELECT version FROM project_task_room_member_formats WHERE channel_id=?',
+    )
+    .get(room.channel_id)
+    ? 'station.project-task-room/v5'
+    : db
+          .prepare(
+            'SELECT version FROM project_task_room_attachment_formats WHERE channel_id=?',
+          )
+          .get(room.channel_id)
+      ? 'station.project-task-room/v4'
+      : db
+            .prepare(
+              'SELECT version FROM project_task_room_formats WHERE channel_id=?',
+            )
+            .get(room.channel_id)
+        ? 'station.project-task-room/v3'
+        : 'station.project-task-room/v2';
+  const schemaVersion = projectTaskRoomWriteSchemaVersion(
+    previousVersion,
+    request.principal,
+    request.body,
+  );
+  const record: ProjectTaskRoomRecord = {
+    schemaVersion,
+    scope: request.scope,
+    principal: request.principal,
+    ...(request.correlationId ? { correlationId: request.correlationId } : {}),
+    ...(request.causationId ? { causationId: request.causationId } : {}),
+    envelope,
+    body: request.body,
+    bodyBytes: bodyMeasure.bytes,
+    checkpointDigest: nextCheckpoint,
+  };
+  const recordMeasure = measureBoundedJson(record, {
+    maxBytes: 48 * 1024,
+    maxDepth: 12,
+    maxItems: 500,
+    maxStringCodeUnits: 16 * 1024,
+    maxKeyCodeUnits: 128,
+  });
+  if (!recordMeasure.ok) throw new Error('room record exceeds budget');
+  const recordJson = canonical(record);
+  const recordBytes = recordMeasure.bytes;
+  let anchorSeq = room.retained_anchor_seq;
+  let anchorEnvelope = room.retained_anchor_envelope_digest;
+  let anchorCheckpoint = room.retained_anchor_checkpoint_digest;
+  let retainedCount = 0;
+  let retainedBytes = 0;
+  let floor = seq;
+  const stored = db
+    .prepare(
+      'SELECT seq,record_bytes FROM project_task_room_records WHERE channel_id=? AND epoch=? ORDER BY seq DESC',
+    )
+    .iterate(room.channel_id, room.epoch) as IterableIterator<{
+    seq: number;
+    record_bytes: number;
+  }>;
+  const newest = retentionCandidates(
+    { seq, record_bytes: recordBytes },
+    stored,
+  );
+  for (const candidate of newest) {
+    if (
+      retainedCount >= init.retentionRecords ||
+      (retainedCount > 0 &&
+        candidate.record_bytes > init.retentionBytes - retainedBytes)
+    )
+      break;
+    retainedCount += 1;
+    retainedBytes += candidate.record_bytes;
+    floor = candidate.seq;
+  }
+  if (floor - 1 > anchorSeq) {
+    const anchor = db
+      .prepare(
+        'SELECT seq,envelope_digest,checkpoint_digest FROM project_task_room_records WHERE channel_id=? AND epoch=? AND seq=?',
+      )
+      .get(room.channel_id, room.epoch, floor - 1) as
+      | { seq: number; envelope_digest: string; checkpoint_digest: string }
+      | undefined;
+    if (!anchor) throw new Error('retention anchor unavailable');
+    anchorSeq = anchor.seq;
+    anchorEnvelope = anchor.envelope_digest;
+    anchorCheckpoint = anchor.checkpoint_digest;
+  }
+  const receipt: ProjectTaskRoomAppendReceipt = {
+    schemaVersion: 'station.project-task-room-append-receipt/v1',
+    proposalId: request.proposalId,
+    proposalDigest: request.proposalDigest,
+    envelopeDigest,
+    coordinate: { channelId: room.channel_id, epoch: room.epoch, seq },
+    checkpoint: {
+      channelId: room.channel_id,
+      epoch: room.epoch,
+      throughSeq: seq,
+      checkpointDigest: nextCheckpoint,
+      retainedAnchorSeq: anchorSeq,
+      retainedAnchorDigest: anchorCheckpoint,
+    },
+    committedAt: envelope.committedAt,
+    assurance: 'L0',
+  };
+  const receiptMeasure = measureBoundedJson(receipt, {
+    ...PROJECT_TASK_ROOM_APPEND_RECEIPT_LIMITS,
+  });
+  if (!receiptMeasure.ok) throw new Error('room receipt exceeds budget');
+  const receiptJson = canonical(receipt);
+  return {
+    kind: 'fresh' as const,
+    room,
+    seq,
+    schemaVersion,
+    hasAttachments,
+    envelope,
+    envelopeDigest,
+    nextCheckpoint,
+    recordJson,
+    recordBytes,
+    anchorSeq,
+    anchorEnvelope,
+    anchorCheckpoint,
+    receipt,
+    receiptJson,
+    receiptMeasure,
+  };
+}
+
+/** `planAppend` over one unlocked snapshot. */
+function readPlan(request: AppendRequest) {
+  db.exec('BEGIN');
+  try {
+    return planAppend(request);
+  } finally {
+    db.exec('ROLLBACK');
+  }
+}
+
 async function append(request: AppendRequest, requestId: number) {
   let committed = false;
   try {
-    db.exec('BEGIN IMMEDIATE');
-    const room = head(request.scope);
-    if (
-      !room ||
-      room.channel_id !== request.channelId ||
-      room.policy_revision !== request.policyRevision
-    ) {
-      db.exec('ROLLBACK');
-      return { kind: 'denied' };
-    }
-    const authorization = await authorizeCommit(
-      requestId,
-      request.authorizationId,
-    );
-    if (authorization !== 'admitted') {
-      db.exec('ROLLBACK');
-      return refused(authorization);
-    }
-    const existing = readIdentity(room.channel_id, request.proposalId);
-    if (existing) {
-      db.exec('COMMIT');
-      if (existing.proposal_digest !== request.proposalDigest)
-        return { kind: 'conflict' };
-      const receipt = exactReceipt(existing, room.channel_id);
-      return receipt ? { kind: 'duplicate', receipt } : { kind: 'unavailable' };
-    }
-    if (readProjectTaskRoomSourceSeal(db, request.scope)) {
-      db.exec('ROLLBACK');
-      return { kind: 'denied' };
-    }
-    const count = db
-      .prepare(
-        'SELECT count(*) AS count FROM project_task_room_identities WHERE channel_id=?',
-      )
-      .get(room.channel_id) as { count: number };
-    if (count.count >= init.maxIdentities) {
-      db.exec('ROLLBACK');
-      return { kind: 'capacity' };
-    }
-    const seq = room.head_seq + 1;
-    const proposalBody = {
-      schemaVersion: 'station.project-task-room-proposal/v1',
-      scope: request.scope,
-      principal: request.principal,
-      body: request.body,
-      ...(request.correlationId
-        ? { correlationId: request.correlationId }
-        : {}),
-      ...(request.causationId ? { causationId: request.causationId } : {}),
-      grantReceipt: request.grantReceipt,
-    };
-    const proposal: ChannelProposal = {
-      schemaVersion: CHANNEL_PROPOSAL_SCHEMA_VERSION,
-      proposalId: request.proposalId,
-      channelId: room.channel_id,
-      author:
-        request.principal.kind !== 'agent'
-          ? {
-              memberId:
-                request.principal.kind === 'member'
-                  ? request.principal.principalId
-                  : request.principal.operatorId,
-              deviceId: request.principal.deviceId,
-              keyId: 'station-local-l0',
-            }
-          : {
-              memberId: request.principal.ownerOperatorId,
-              deviceId: request.principal.deviceId,
-              keyId: request.principal.agentId,
-            },
-      ...(request.principal.kind === 'agent'
-        ? {
-            onBehalfOf: {
-              ownerMemberId: request.principal.ownerOperatorId,
-              authorizationId: request.principal.authorizationReceiptId,
-            },
-            kind: 'agent-action' as const,
-          }
-        : { kind: 'message' as const }),
-      baseEpoch: room.epoch,
-      happenedAt: request.occurredAt,
-      body: proposalBody,
-    };
-    const envelope: ChannelSequencingEnvelope = {
-      schemaVersion: CHANNEL_SEQUENCE_SCHEMA_VERSION,
-      channelId: room.channel_id,
-      epoch: room.epoch,
-      seq,
-      proposal,
-      proposalDigest: sha(channelProposalDigestInput(proposal)),
-      committedAt: new Date().toISOString(),
-      prevEnvelopeDigest: room.head_envelope_digest,
-      policyRevision: room.policy_revision,
-      leaseRef: 'station-local-l0',
-    };
-    if (!validateChannelSequencingEnvelope(envelope).ok) {
-      db.exec('ROLLBACK');
-      return { kind: 'unavailable' };
-    }
-    const envelopeMeasure = measureBoundedJson(envelope, {
-      maxBytes: 48 * 1024,
-      maxDepth: 12,
-      maxItems: 500,
-      maxStringCodeUnits: 16 * 1024,
-      maxKeyCodeUnits: 128,
-    });
-    if (!envelopeMeasure.ok) throw new Error('room envelope exceeds budget');
-    const envelopeDigest = sha(canonical(envelope));
-    const nextCheckpoint = sha(
-      `${room.head_checkpoint_digest}\u0000${envelopeDigest}`,
-    );
-    const bodyMeasure = measureBoundedJson(request.body, {
-      maxBytes: 16 * 1024,
-      maxDepth: 8,
-      maxItems: 160,
-      maxStringCodeUnits: 8 * 1024,
-      maxKeyCodeUnits: 64,
-    });
-    if (!bodyMeasure.ok) throw new Error('room body exceeds budget');
-    const hasAttachments =
-      request.body.kind === 'human-message' &&
-      !!request.body.attachments?.length;
-    const previousVersion = db
-      .prepare(
-        'SELECT version FROM project_task_room_member_formats WHERE channel_id=?',
-      )
-      .get(room.channel_id)
-      ? 'station.project-task-room/v5'
-      : db
-            .prepare(
-              'SELECT version FROM project_task_room_attachment_formats WHERE channel_id=?',
-            )
-            .get(room.channel_id)
-        ? 'station.project-task-room/v4'
-        : db
-              .prepare(
-                'SELECT version FROM project_task_room_formats WHERE channel_id=?',
-              )
-              .get(room.channel_id)
-          ? 'station.project-task-room/v3'
-          : 'station.project-task-room/v2';
-    const schemaVersion = projectTaskRoomWriteSchemaVersion(
-      previousVersion,
-      request.principal,
-      request.body,
-    );
-    const record: ProjectTaskRoomRecord = {
-      schemaVersion,
-      scope: request.scope,
-      principal: request.principal,
-      ...(request.correlationId
-        ? { correlationId: request.correlationId }
-        : {}),
-      ...(request.causationId ? { causationId: request.causationId } : {}),
-      envelope,
-      body: request.body,
-      bodyBytes: bodyMeasure.bytes,
-      checkpointDigest: nextCheckpoint,
-    };
-    const recordMeasure = measureBoundedJson(record, {
-      maxBytes: 48 * 1024,
-      maxDepth: 12,
-      maxItems: 500,
-      maxStringCodeUnits: 16 * 1024,
-      maxKeyCodeUnits: 128,
-    });
-    if (!recordMeasure.ok) throw new Error('room record exceeds budget');
-    const recordJson = canonical(record);
-    const recordBytes = recordMeasure.bytes;
-    let anchorSeq = room.retained_anchor_seq;
-    let anchorEnvelope = room.retained_anchor_envelope_digest;
-    let anchorCheckpoint = room.retained_anchor_checkpoint_digest;
-    let retainedCount = 0;
-    let retainedBytes = 0;
-    let floor = seq;
-    const stored = db
-      .prepare(
-        'SELECT seq,record_bytes FROM project_task_room_records WHERE channel_id=? AND epoch=? ORDER BY seq DESC',
-      )
-      .iterate(room.channel_id, room.epoch) as IterableIterator<{
-      seq: number;
-      record_bytes: number;
-    }>;
-    const newest = retentionCandidates(
-      { seq, record_bytes: recordBytes },
-      stored,
-    );
-    for (const candidate of newest) {
-      if (
-        retainedCount >= init.retentionRecords ||
-        (retainedCount > 0 &&
-          candidate.record_bytes > init.retentionBytes - retainedBytes)
-      )
-        break;
-      retainedCount += 1;
-      retainedBytes += candidate.record_bytes;
-      floor = candidate.seq;
-    }
-    if (floor - 1 > anchorSeq) {
-      const anchor = db
-        .prepare(
-          'SELECT seq,envelope_digest,checkpoint_digest FROM project_task_room_records WHERE channel_id=? AND epoch=? AND seq=?',
+    return await writeWhenAdmitted<Record<string, unknown>>(
+      async () => {
+        const room = head(request.scope);
+        if (!currentRoom(room, request))
+          return { kind: 'settled', result: { kind: 'denied' } };
+        const authorization = await authorizeCommit(
+          requestId,
+          request.authorizationId,
+        );
+        if (authorization !== 'admitted')
+          return { kind: 'settled', result: refused(authorization) };
+        if (
+          !request.writeAdmissionRequired &&
+          request.body.kind !== 'output-feedback'
         )
-        .get(room.channel_id, room.epoch, floor - 1) as
-        | { seq: number; envelope_digest: string; checkpoint_digest: string }
-        | undefined;
-      if (!anchor) throw new Error('retention anchor unavailable');
-      anchorSeq = anchor.seq;
-      anchorEnvelope = anchor.envelope_digest;
-      anchorCheckpoint = anchor.checkpoint_digest;
-    }
-    const receipt: ProjectTaskRoomAppendReceipt = {
-      schemaVersion: 'station.project-task-room-append-receipt/v1',
-      proposalId: request.proposalId,
-      proposalDigest: request.proposalDigest,
-      envelopeDigest,
-      coordinate: { channelId: room.channel_id, epoch: room.epoch, seq },
-      checkpoint: {
-        channelId: room.channel_id,
-        epoch: room.epoch,
-        throughSeq: seq,
-        checkpointDigest: nextCheckpoint,
-        retainedAnchorSeq: anchorSeq,
-        retainedAnchorDigest: anchorCheckpoint,
+          return { kind: 'admitted' };
+        // Admission is asked last, and only for a record that is new and
+        // valid: a deterministic refusal must not have asked the controller
+        // for anything. Once admitted, what can still stop the write is a
+        // competing change, a lock that stays taken, process death or a
+        // storage fault. Those strand an unresolved admission, which the
+        // caller's exact retry or reconciliation settles.
+        const planned = readPlan(request);
+        if (planned.kind === 'settled') return planned;
+        const admission = await authorizeCommit(
+          requestId,
+          request.authorizationId,
+          'admit-new-write',
+        );
+        return admission === 'admitted'
+          ? { kind: 'admitted' }
+          : { kind: 'settled', result: refused(admission) };
       },
-      committedAt: envelope.committedAt,
-      assurance: 'L0',
-    };
-    const receiptMeasure = measureBoundedJson(receipt, {
-      ...PROJECT_TASK_ROOM_APPEND_RECEIPT_LIMITS,
-    });
-    if (!receiptMeasure.ok) throw new Error('room receipt exceeds budget');
-    const receiptJson = canonical(receipt);
-    // Admission is the last step before the first durable write of this
-    // transaction. Everything above it — the envelope, its validation, the
-    // record and receipt budgets, and the retention plan including its anchor
-    // lookup — is computation over rows this transaction has only read, so a
-    // deterministic refusal there rolls back without having asked the
-    // controller for anything. Nothing between this call and COMMIT can fail
-    // on its own inputs; what remains is process death and storage faults —
-    // COMMIT can still return SQLITE_FULL or SQLITE_IOERR, and the record
-    // INSERT would collide on its primary key if a room's head_seq ever
-    // lagged its rows. Both strand an unresolved admission and both are
-    // reconciliation's job, not a reordering's.
-    if (
-      request.writeAdmissionRequired ||
-      request.body.kind === 'output-feedback'
-    ) {
-      const admission = await authorizeCommit(
-        requestId,
-        request.authorizationId,
-        'admit-new-write',
-      );
-      if (admission !== 'admitted') {
-        db.exec('ROLLBACK');
-        return refused(admission);
-      }
-    }
-    if (schemaVersion === 'station.project-task-room/v5')
-      db.prepare(
-        'INSERT OR IGNORE INTO project_task_room_member_formats(channel_id,version) VALUES(?,5)',
-      ).run(room.channel_id);
-    if (hasAttachments)
-      db.prepare(
-        'INSERT OR IGNORE INTO project_task_room_attachment_formats(channel_id,version) VALUES(?,4)',
-      ).run(room.channel_id);
-    if (request.body.kind === 'output-feedback')
-      db.prepare(
-        'INSERT OR IGNORE INTO project_task_room_formats(channel_id,version) VALUES(?,3)',
-      ).run(room.channel_id);
-    db.prepare(
-      'INSERT INTO project_task_room_records(channel_id,epoch,seq,proposal_id,proposal_digest,envelope_digest,checkpoint_digest,record_json,record_bytes) VALUES(?,?,?,?,?,?,?,?,?)',
-    ).run(
-      room.channel_id,
-      room.epoch,
-      seq,
-      request.proposalId,
-      request.proposalDigest,
-      envelopeDigest,
-      nextCheckpoint,
-      recordJson,
-      recordBytes,
+      () => {
+        const planned = planAppend(request);
+        if (planned.kind === 'settled') {
+          db.exec('ROLLBACK');
+          return planned.result;
+        }
+        const {
+          room,
+          seq,
+          schemaVersion,
+          hasAttachments,
+          envelope,
+          envelopeDigest,
+          nextCheckpoint,
+          recordJson,
+          recordBytes,
+          anchorSeq,
+          anchorEnvelope,
+          anchorCheckpoint,
+          receipt,
+          receiptJson,
+          receiptMeasure,
+        } = planned;
+        if (schemaVersion === 'station.project-task-room/v5')
+          db.prepare(
+            'INSERT OR IGNORE INTO project_task_room_member_formats(channel_id,version) VALUES(?,5)',
+          ).run(room.channel_id);
+        if (hasAttachments)
+          db.prepare(
+            'INSERT OR IGNORE INTO project_task_room_attachment_formats(channel_id,version) VALUES(?,4)',
+          ).run(room.channel_id);
+        if (request.body.kind === 'output-feedback')
+          db.prepare(
+            'INSERT OR IGNORE INTO project_task_room_formats(channel_id,version) VALUES(?,3)',
+          ).run(room.channel_id);
+        db.prepare(
+          'INSERT INTO project_task_room_records(channel_id,epoch,seq,proposal_id,proposal_digest,envelope_digest,checkpoint_digest,record_json,record_bytes) VALUES(?,?,?,?,?,?,?,?,?)',
+        ).run(
+          room.channel_id,
+          room.epoch,
+          seq,
+          request.proposalId,
+          request.proposalDigest,
+          envelopeDigest,
+          nextCheckpoint,
+          recordJson,
+          recordBytes,
+        );
+        db.prepare(
+          'DELETE FROM project_task_room_records WHERE channel_id=? AND epoch=? AND seq<=?',
+        ).run(room.channel_id, room.epoch, anchorSeq);
+        db.prepare(
+          'UPDATE project_task_room_heads SET head_seq=?,head_envelope_digest=?,head_checkpoint_digest=?,retained_anchor_seq=?,retained_anchor_envelope_digest=?,retained_anchor_checkpoint_digest=? WHERE channel_id=? AND head_seq=?',
+        ).run(
+          seq,
+          envelopeDigest,
+          nextCheckpoint,
+          anchorSeq,
+          anchorEnvelope,
+          anchorCheckpoint,
+          room.channel_id,
+          room.head_seq,
+        );
+        db.prepare(
+          'INSERT INTO project_task_room_identities(channel_id,proposal_id,proposal_digest,epoch,seq,envelope_digest,checkpoint_digest,committed_at,receipt_json,receipt_bytes,receipt_digest) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+        ).run(
+          room.channel_id,
+          request.proposalId,
+          request.proposalDigest,
+          room.epoch,
+          seq,
+          envelopeDigest,
+          nextCheckpoint,
+          envelope.committedAt,
+          receiptJson,
+          receiptMeasure.bytes,
+          sha(receiptJson),
+        );
+        db.exec('COMMIT');
+        committed = true;
+        if (faultPending) {
+          faultPending = false;
+          throw new Error('injected post-commit fault');
+        }
+        if (unavailableAfterCommitPending) {
+          unavailableAfterCommitPending = false;
+          return { kind: 'unavailable' };
+        }
+        return { kind: 'committed', receipt };
+      },
     );
-    db.prepare(
-      'DELETE FROM project_task_room_records WHERE channel_id=? AND epoch=? AND seq<=?',
-    ).run(room.channel_id, room.epoch, anchorSeq);
-    db.prepare(
-      'UPDATE project_task_room_heads SET head_seq=?,head_envelope_digest=?,head_checkpoint_digest=?,retained_anchor_seq=?,retained_anchor_envelope_digest=?,retained_anchor_checkpoint_digest=? WHERE channel_id=? AND head_seq=?',
-    ).run(
-      seq,
-      envelopeDigest,
-      nextCheckpoint,
-      anchorSeq,
-      anchorEnvelope,
-      anchorCheckpoint,
-      room.channel_id,
-      room.head_seq,
-    );
-    db.prepare(
-      'INSERT INTO project_task_room_identities(channel_id,proposal_id,proposal_digest,epoch,seq,envelope_digest,checkpoint_digest,committed_at,receipt_json,receipt_bytes,receipt_digest) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-    ).run(
-      room.channel_id,
-      request.proposalId,
-      request.proposalDigest,
-      room.epoch,
-      seq,
-      envelopeDigest,
-      nextCheckpoint,
-      envelope.committedAt,
-      receiptJson,
-      receiptMeasure.bytes,
-      sha(receiptJson),
-    );
-    db.exec('COMMIT');
-    committed = true;
-    if (faultPending) {
-      faultPending = false;
-      throw new Error('injected post-commit fault');
-    }
-    if (unavailableAfterCommitPending) {
-      unavailableAfterCommitPending = false;
-      return { kind: 'unavailable' };
-    }
-    return { kind: 'committed', receipt };
   } catch {
     if (!committed) {
       try {
@@ -1854,6 +1999,7 @@ parentPort.on('message', (message: unknown) => {
       'id',
       'authorizationId',
       'phase',
+      'question',
       'disposition',
     ]) &&
     message.type === 'authorization' &&
@@ -1864,10 +2010,10 @@ parentPort.on('message', (message: unknown) => {
       message.disposition as string,
     )
   ) {
-    const key = `${message.id}:${message.authorizationId}:${message.phase}`;
-    const resolve = authorizationWaiters.get(key);
+    const question = message.question as number;
+    const resolve = authorizationWaiters.get(question);
     if (resolve) {
-      authorizationWaiters.delete(key);
+      authorizationWaiters.delete(question);
       resolve(message.disposition as CommitDisposition);
     }
     return;

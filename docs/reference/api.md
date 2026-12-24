@@ -2674,6 +2674,16 @@ admits current-Station execution in the exact Task Project, with the existing
 read/operate, readiness and provider-effect authority gates. A request receipt
 does not establish Task completion or result quality.
 
+A request that surely never reached its agent answers `409` with
+`data.kind: 'refused'` and one of these reasons. It can be sent again under a
+new `operationId`.
+
+| `data.reason` | Meaning |
+| --- | --- |
+| `folder-busy` | Another agent works in the Project's folder. `data.task` has the `id` and `title` of its Task when the requester may see it. |
+| `own-copy` | The Project gives each agent its own copy of the folder, which a Task room start cannot use yet. |
+| `not-started` | The agent could not be started. |
+
 Ordinary `POST /api/tasks/:taskId/room/messages` can include
 `expectedTaskCreatedAt`; the room's history grant rechecks that incarnation
 before commit. See the [ownership and failure contract](../design/task-room-agent-requests.md)

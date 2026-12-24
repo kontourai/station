@@ -2239,6 +2239,11 @@ export function configureRuntimeRoutes(
   });
   const taskRoomWork = new TaskRoomWorkModule(
     join(context.configLoader.getProjectHomeDir(), 'task-room-work.json'),
+    {
+      mayHaveReachedAgent: (sessionId) =>
+        context.orchestrationService.mayHaveReachedEngine(sessionId),
+      log: (message, meta) => context.logger.warn(message, meta),
+    },
   );
   const authorizeTaskRoomWork = async (
     taskId: string,
@@ -10230,6 +10235,22 @@ export function configureRuntimeRoutes(
           roomConversation.waitForPublication(taskId),
         continued: (taskId) => roomConversation.reconcile(taskId),
         module: taskRoomWork,
+        busyTask: async (sessionIds, request, principal) => {
+          for (const sessionId of sessionIds) {
+            const taskId =
+              context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
+                sessionId,
+              )?.taskId;
+            if (
+              !taskId ||
+              !(await authorizeTaskRoomWork(taskId, request, principal))
+            )
+              continue;
+            const task = context.taskGraphService.readTaskView(taskId);
+            if (task) return { id: task.id, title: task.title };
+          }
+          return undefined;
+        },
         onRecorded: (record, request, principal) =>
           roomConversation.recorded(record, request, principal),
         admitReply: (input, request, principal) =>

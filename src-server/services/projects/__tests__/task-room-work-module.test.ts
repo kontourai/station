@@ -362,3 +362,97 @@ test('a shortened brief preserves Unicode code points at the context boundary', 
   expect(context?.text.length).toBeLessThanOrEqual(16000);
   expect(context?.text).not.toMatch(/[\uD800-\uDFFF]/u);
 });
+
+test.each([
+  {
+    name: 'a busy folder',
+    error: Object.assign(new Error('busy: /home/person/secret-project'), {
+      code: 'parallel_writer_refused',
+      activeWriters: ['task:first'],
+    }),
+    reached: false,
+    state: 'refused',
+    outcome: {
+      kind: 'refused',
+      reason: 'folder-busy',
+      busySessionIds: ['task:first'],
+    },
+  },
+  {
+    name: 'a wrapped worktree refusal',
+    error: new Error('could not start', {
+      cause: Object.assign(new Error('worktree'), {
+        code: 'worktree_unavailable',
+      }),
+    }),
+    reached: false,
+    state: 'refused',
+    outcome: { kind: 'refused', reason: 'own-copy' },
+  },
+  {
+    name: 'any other start that surely sent nothing',
+    error: new Error('no provider call was made'),
+    reached: false,
+    state: 'refused',
+    outcome: { kind: 'refused', reason: 'not-started' },
+  },
+  {
+    name: 'an error that says itself that work may run',
+    error: Object.assign(new Error('unclear'), { outcome: 'indeterminate' }),
+    reached: false,
+    state: 'indeterminate',
+    outcome: { kind: 'recorded', record: { state: 'indeterminate' } },
+  },
+  {
+    name: 'a Session whose engine may have received the message',
+    error: Object.assign(new Error('late'), {
+      code: 'parallel_writer_refused',
+    }),
+    reached: true,
+    state: 'indeterminate',
+    outcome: { kind: 'recorded', record: { state: 'indeterminate' } },
+  },
+])(
+  'says what became of $name, and logs it without text or paths',
+  async ({ error, reached, state, outcome }) => {
+    const path = await file();
+    const log = vi.fn();
+    const module = new TaskRoomWorkModule(path, {
+      mayHaveReachedAgent: () => reached,
+      log,
+    });
+    await expect(
+      module.submit(
+        'task',
+        'alice',
+        input,
+        async () => scope,
+        async () => {
+          throw error;
+        },
+      ),
+    ).resolves.toMatchObject(outcome);
+    const stored = JSON.parse(await readFile(path, 'utf8'));
+    expect(stored.records[0].state).toBe(state);
+
+    expect(log).toHaveBeenCalledOnce();
+    const [, logged] = log.mock.calls[0]!;
+    expect(logged).toMatchObject({ state, errors: [{ name: 'Error' }] });
+    const text = JSON.stringify(logged);
+    expect(text).not.toContain(input.prompt);
+    expect(text).not.toContain('/');
+    expect(text).not.toContain(error.message);
+
+    // The next request is not held up by this one.
+    const start = vi.fn(async (sessionId: string) => ({ sessionId }));
+    await expect(
+      module.submit(
+        'other-task',
+        'alice',
+        { ...input, operationId: 'request-2' },
+        async () => scope,
+        start,
+      ),
+    ).resolves.toMatchObject({ record: { state: 'dispatched' } });
+  },
+);

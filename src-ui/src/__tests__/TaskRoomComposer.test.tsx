@@ -1361,6 +1361,46 @@ test('a second mounted room composer cannot overwrite another view’s uncertain
   ).toContain(original.operationId);
 });
 
+test('a busy folder names its Task, keeps the text and sends again as a new request', async () => {
+  mocks.agent
+    .mockResolvedValueOnce({
+      kind: 'refused',
+      reason: 'folder-busy',
+      task: { id: 'task/2', title: 'Fix the checkout total' },
+    })
+    .mockResolvedValueOnce({
+      kind: 'recorded',
+      record: { state: 'dispatched' },
+    });
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  const link = await screen.findByRole('link', {
+    name: 'Fix the checkout total',
+  });
+  expect(link.getAttribute('href')).toBe('/tasks/task%2F2');
+  expect(link.closest('[role="status"]')?.textContent).toBe(
+    'Another agent is working in this Project’s folder: Fix the checkout total. Nothing was sent. Send again when it has finished.',
+  );
+  expect(document.body.textContent).not.toMatch(/unknown outcome|confirm/i);
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toContain(
+    'Check the crane times',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
+  const [first, second] = mocks.agent.mock.calls.map(([input]) => input);
+  expect(second.prompt).toBe(first.prompt);
+  expect(second.operationId).not.toBe(first.operationId);
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('link', { name: 'Fix the checkout total' }),
+    ).toBeNull(),
+  );
+});
+
 test('a refused retry does not erase the original unknown operation or unlock a replacement send', async () => {
   mocks.agent
     .mockRejectedValueOnce(new Error('lost'))

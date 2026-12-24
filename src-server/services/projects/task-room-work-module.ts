@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { isTaskRoomAttachments } from '@kontourai/station-contracts/project-task-room';
+import { WORKTREE_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import {
   TASK_ROOM_CONTEXT_VERSION,
   TASK_ROOM_WORK_VERSION,
@@ -11,6 +12,7 @@ import {
   type TaskRoomWorkOutcome,
   type TaskRoomWorkRecord,
 } from '@kontourai/station-contracts/task-room-work';
+import { PARALLEL_WRITER_REFUSED_CODE } from '@kontourai/station-contracts/workspace-isolation';
 import { taskRoomModelOptionsDigest } from '@kontourai/station-sdk/client';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import {
@@ -80,8 +82,84 @@ export type TaskRoomInvocationAdmission = ReceiverExecutionEffectAdmission & {
   readonly roomBinding: { readonly projectId: string; readonly taskId: string };
 };
 type Scope = TaskRoomWorkScope;
+/** What Station knows about a start that failed. */
+export interface TaskRoomStartFailures {
+  /** False only when no message of this Session can have reached the agent. */
+  mayHaveReachedAgent(sessionId: string): boolean;
+  log(message: string, meta: Record<string, unknown>): void;
+}
+/** A start that surely never reached the agent, before the route names a Task. */
+export type TaskRoomWorkSubmission =
+  | TaskRoomWorkOutcome
+  | {
+      kind: 'refused';
+      reason: 'folder-busy';
+      busySessionIds: readonly string[];
+    };
 class TaskRoomWorkUnavailableError extends Error {}
 export class TaskRoomWorkAuthorityChangedError extends Error {}
+
+/**
+ * An error and its causes for the log: class, code and the functions it came
+ * from. Never the message, which can hold a path or the person's words.
+ */
+function errorTrail(error: unknown) {
+  const trail: { name: string; code?: string; at: string[] }[] = [];
+  for (
+    let current = error;
+    current instanceof Error && trail.length < 4;
+    current = current.cause
+  ) {
+    const code = (current as { code?: unknown }).code;
+    trail.push({
+      name: current.name,
+      ...(typeof code === 'string' || typeof code === 'number'
+        ? { code: String(code) }
+        : {}),
+      at: [
+        ...(current.stack ?? '').matchAll(/^\s+at (?:async )?([\w.$<>]+) \(/gm),
+      ]
+        .slice(0, 5)
+        .map((match) => match[1]!),
+    });
+  }
+  return trail;
+}
+
+function mayHaveStarted(error: unknown): boolean {
+  for (
+    let current = error, depth = 0;
+    current instanceof Error && depth < 4;
+    current = current.cause, depth += 1
+  )
+    if ((current as { outcome?: unknown }).outcome === 'indeterminate')
+      return true;
+  return false;
+}
+
+function notStarted(
+  error: unknown,
+): Extract<TaskRoomWorkSubmission, { kind: 'refused' }> {
+  for (
+    let current = error, depth = 0;
+    current instanceof Error && depth < 4;
+    current = current.cause, depth += 1
+  ) {
+    const { code, activeWriters } = current as {
+      code?: unknown;
+      activeWriters?: unknown;
+    };
+    if (code === PARALLEL_WRITER_REFUSED_CODE)
+      return {
+        kind: 'refused',
+        reason: 'folder-busy',
+        busySessionIds: Array.isArray(activeWriters) ? activeWriters : [],
+      };
+    if (code === WORKTREE_UNAVAILABLE_CODE)
+      return { kind: 'refused', reason: 'own-copy' };
+  }
+  return { kind: 'refused', reason: 'not-started' };
+}
 
 function validText(value: unknown, limit: number): value is string {
   return (
@@ -221,7 +299,10 @@ function requesterDisplayId(taskId: string, ownerId: string): string {
 }
 
 export class TaskRoomWorkModule {
-  constructor(private readonly file: string) {}
+  constructor(
+    private readonly file: string,
+    private readonly failures?: TaskRoomStartFailures,
+  ) {}
 
   async readPublicationRequests(input: {
     taskId: string;
@@ -582,7 +663,7 @@ export class TaskRoomWorkModule {
     ) => Promise<{ sessionId: string }>,
     resolveContext?: () => Promise<TaskRoomContextSnapshot | undefined>,
     beforeReserve?: () => Promise<void>,
-  ): Promise<TaskRoomWorkOutcome> {
+  ): Promise<TaskRoomWorkSubmission> {
     input = structuredClone(input);
     if (
       ![taskId, requesterId, input.operationId, input.agentId].every((v) =>
@@ -780,6 +861,7 @@ export class TaskRoomWorkModule {
     if (selected.kind === 'refused' || selected.replayed) return selected;
     const record = selected.record;
     let state: TaskRoomWorkRecord['state'] = 'indeterminate';
+    let refusal: TaskRoomWorkSubmission | undefined;
     try {
       const started = await start(
         record.sessionId,
@@ -801,8 +883,22 @@ export class TaskRoomWorkModule {
         record.context,
       );
       if (started.sessionId === record.sessionId) state = 'dispatched';
-    } catch {
-      // The invocation may have started work; the durable request is never replayed.
+    } catch (error) {
+      // Only what may have started work stays uncertain, and is never replayed.
+      if (
+        this.failures &&
+        !mayHaveStarted(error) &&
+        !this.failures.mayHaveReachedAgent(record.sessionId)
+      ) {
+        state = 'refused';
+        refusal = notStarted(error);
+      }
+      this.failures?.log('Task agent request did not start', {
+        sessionId: record.sessionId,
+        state,
+        ...(refusal?.kind === 'refused' ? { reason: refusal.reason } : {}),
+        errors: errorTrail(error),
+      });
     }
     const settled = await this.settle(record, state);
     const delivery = await authorize();
@@ -815,7 +911,7 @@ export class TaskRoomWorkModule {
       delivery.requesterId !== scope.requesterId
     )
       return { kind: 'refused', reason: 'access' };
-    return { kind: 'recorded', record: settled, replayed: false };
+    return refusal ?? { kind: 'recorded', record: settled, replayed: false };
   }
 
   private async settle(

@@ -3,6 +3,7 @@ import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import type {
   TaskRoomContextSnapshot,
   TaskRoomWorkInput,
+  TaskRoomWorkOutcome,
   TaskRoomWorkRecord,
 } from '@kontourai/station-contracts/task-room-work';
 import { useUpdateTaskStatusMutation } from '@kontourai/station-sdk';
@@ -39,7 +40,9 @@ import {
   useRoomMention,
 } from '../components/room/RoomMentionPicker';
 import { SkeletonBlock } from '../components/state';
+import { WarningNote } from '../components/state/WarningNote';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { isPlainLeftClick, useNavigation } from '../contexts/NavigationContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
@@ -81,6 +84,53 @@ export function savedRequestStateNotice(
       return 'Couldn’t confirm whether this request ran. Check its run before retrying.';
     case 'refused':
       return 'This request was refused, so it didn’t run. Send it again as a new request.';
+  }
+}
+
+type AgentRequestRefusal = Extract<TaskRoomWorkOutcome, { kind: 'refused' }>;
+
+/** Refusals that surely left the agent untouched, so the text can go again. */
+function wasNotSent({ reason }: AgentRequestRefusal): boolean {
+  return reason !== 'access' && reason !== 'conflict';
+}
+
+function AgentRequestNotSent({ refusal }: { refusal: AgentRequestRefusal }) {
+  const { navigate } = useNavigation();
+  switch (refusal.reason) {
+    case 'folder-busy': {
+      const { task } = refusal;
+      const href = task && `/tasks/${encodeURIComponent(task.id)}`;
+      return (
+        <>
+          Another agent is working in this Project’s folder
+          {href ? (
+            <>
+              :{' '}
+              <a
+                className="inline-link"
+                href={href}
+                onClick={(event) => {
+                  if (!isPlainLeftClick(event)) return;
+                  event.preventDefault();
+                  navigate(href);
+                }}
+              >
+                {task.title}
+              </a>
+            </>
+          ) : null}
+          . Nothing was sent. Send again when it has finished.
+        </>
+      );
+    }
+    case 'own-copy':
+      return 'This Project gives each agent its own copy of the folder, and an agent asked in a Task can’t use one yet. Nothing was sent. Start a chat in the Project instead.';
+    case 'capacity':
+      return 'This Station holds as many agent requests as it can. Nothing was sent.';
+    case 'context':
+      return 'The Task brief changed. Nothing was sent. Refresh the brief, then send again.';
+    default:
+      return 'The agent couldn’t be started. Nothing was sent. You can send again.';
   }
 }
 
@@ -189,6 +239,7 @@ export function TaskRoomComposer({
     attachments?: TaskRoomAttachment[];
   }>();
   const [notice, setNotice] = useState('');
+  const [notSent, setNotSent] = useState<AgentRequestRefusal>();
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(''), 5000);
@@ -730,6 +781,7 @@ export function TaskRoomComposer({
           name: selectedRecipient.name,
         });
         setUnconfirmed(input);
+        setNotSent(undefined);
         try {
           const outcome = await request.mutateAsync(input);
           if (
@@ -738,7 +790,17 @@ export function TaskRoomComposer({
             !scope.isCurrent()
           )
             return;
-          if (outcome.kind === 'recorded') {
+          if (
+            outcome.kind === 'recorded' &&
+            outcome.record.state === 'refused'
+          ) {
+            // An earlier try of this request, known not to have been sent.
+            setUnconfirmed(undefined);
+            setNotSent({ kind: 'refused', reason: 'not-started' });
+          } else if (outcome.kind === 'refused' && wasNotSent(outcome)) {
+            setUnconfirmed(undefined);
+            setNotSent(outcome);
+          } else if (outcome.kind === 'recorded') {
             setDraft((current) => (current === draft ? '' : current));
             setRecipient(undefined);
             attachments.clear();
@@ -971,6 +1033,11 @@ export function TaskRoomComposer({
           uses the same operation; discarding only removes your local copy.
         </p>
       )}
+      {notSent && (
+        <WarningNote>
+          <AgentRequestNotSent refusal={notSent} />
+        </WarningNote>
+      )}
       <RoomComposer
         id={`${id}-message`}
         label="Message the Task"
@@ -980,6 +1047,7 @@ export function TaskRoomComposer({
         disabled={!writable || locked || !scope}
         onValueChange={(value, caret) => {
           setNotice('');
+          setNotSent(undefined);
           setDraftOwner(owner);
           setDraft(value);
           if (!startsWithSelectedPerson(value, leadingPerson))

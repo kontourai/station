@@ -410,6 +410,7 @@ export function createProjectTaskRoomWorkingState(
             from.postMessage({
               type: 'before-commit-result',
               id: value.id,
+              question: value.question,
               allowed: allowed === true,
             });
         })
@@ -418,6 +419,7 @@ export function createProjectTaskRoomWorkingState(
             from.postMessage({
               type: 'before-commit-result',
               id: value.id,
+              question: value.question,
               allowed: false,
             });
         });
