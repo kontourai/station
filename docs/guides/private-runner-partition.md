@@ -66,7 +66,8 @@ These jobs name a GitHub-hosted image directly and ignore the switch:
 - The Linux portable archives and `node-pty` prebuilds, which build on Ubuntu
   22.04 to keep their glibc floor low, and the Intel macOS archive, because
   the providers' Macs are Apple silicon.
-- TestFlight delivery, which needs the reviewed Xcode 27 image.
+- TestFlight builds, which need the reviewed Xcode 27 image. The TestFlight
+  upload runs on GitHub's Linux image, because it attests the uploaded app.
 - The Seatbelt kernel checks, because Blacksmith's Mac image prints an extra
   line that those tests read as output.
 - The full test run behind `Main: Qualification` and releases.

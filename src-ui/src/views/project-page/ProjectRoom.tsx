@@ -2,6 +2,7 @@ import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   isProjectRoomUuid,
   PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
+  PROJECT_ROOM_DISK_LOW_CODE,
   PROJECT_ROOM_FILES_UNAVAILABLE_CODE,
   PROJECT_ROOM_FORBIDDEN_CODE,
   PROJECT_ROOM_LIMITS,
@@ -106,6 +107,7 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { messageProjectAgent } from '../../lib/messageProjectAgent';
 import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
+import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import {
   RoomCoordinatorBar,
   RoomCoordinatorCard,
@@ -123,6 +125,12 @@ import { useProjectSearch } from './project-room-navigation';
 import { RoomFollow } from './RoomFollow';
 import { RoomStandbySetup } from './RoomStandbySetup';
 import { useFillPageHeight } from './useFillPageHeight';
+
+/** No answer about the room: the server failed or could not be reached. */
+const isRoomOutage = (error: unknown) =>
+  error instanceof StationHttpError
+    ? error.status >= 500
+    : isStationTransportFailure(error);
 
 export interface ProjectRoomProps {
   slug: string;
@@ -1154,11 +1162,13 @@ function ProjectRoomSession({
       } catch (error) {
         // The room's file store is paused for repair (#4852): say so, and
         // that the text still sends without the files.
+        const code = error instanceof StationHttpError ? error.code : undefined;
         files.setError(
-          error instanceof StationHttpError &&
-            error.code === PROJECT_ROOM_FILES_UNAVAILABLE_CODE
+          code === PROJECT_ROOM_FILES_UNAVAILABLE_CODE
             ? 'Attachments are paused for now. Remove the files to send your message.'
-            : 'The files were not uploaded. Try sending again.',
+            : code === PROJECT_ROOM_DISK_LOW_CODE
+              ? 'The computer Station runs on is almost full, so the files weren’t added. Free up some space, or remove the files to send your message.'
+              : 'The files were not uploaded. Try sending again.',
           filesFor,
         );
         return;
@@ -1326,7 +1336,10 @@ function ProjectRoomSession({
       }
     />
   );
-  if (room.discovery.isError)
+  // A room already on screen stays there, draft and all, through an outage.
+  // Only an answer about the room itself (gone, or no longer readable) ends it.
+  const outage = !!view && isRoomOutage(room.discovery.error);
+  if (room.discovery.isError && !outage)
     return (
       <section className={roomClass} aria-label="Project room">
         {phone && channelHeader()}
@@ -2011,7 +2024,7 @@ function ProjectRoomSession({
       )}
       {standbySetup}
       {followControl}
-      {room.streamError && (
+      {(room.streamError || outage) && (
         <p role="status" className="project-room__notice">
           Live updates are interrupted.{' '}
           <Button

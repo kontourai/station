@@ -1,4 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { envelopeError, StationHttpError } from '../client/api-error-message';
+import { type JsonEnvelope, readJsonBody } from '../client/http';
 import {
   type QueryConfig,
   resolveApiBase,
@@ -35,6 +37,12 @@ export interface CodingFileEntry {
   size?: number;
   modified?: string;
   children?: CodingFileEntry[];
+  /**
+   * Why a folder's `children` say nothing about what is in it: the answer did
+   * not go that far (read it with `useCodingFolderQuery`), or Station may not
+   * read the folder. Absent from an older Station.
+   */
+  contents?: 'not-loaded' | 'unreadable';
 }
 
 async function postCodingFiles<T>(
@@ -127,6 +135,131 @@ export async function fetchCodingFiles(
   return entries;
 }
 
+/** One folder's own entries, with paths relative to `workingDir`. */
+export interface CodingFolder {
+  entries: CodingFileEntry[];
+  /** The folder holds, or may hold, more entries than these. */
+  truncated: boolean;
+  /**
+   * How many entries the folder holds. Absent from an older Station, which
+   * cannot say, and from a search.
+   */
+  total?: number;
+}
+
+/** Entries of one folder that a read asks for unless told otherwise. */
+const CODING_FOLDER_LIMIT = 5_000;
+/** The most entries of one folder that a read can ask for. */
+export const CODING_FOLDER_MAX = 50_000;
+/** Where an older Station stopped a listing, folders inside included. */
+const OLDER_LISTING_LIMIT = 500;
+
+const countEntries = (entries: CodingFileEntry[]): number =>
+  entries.reduce(
+    (sum, { children }) => sum + 1 + countEntries(children ?? []),
+    0,
+  );
+
+/** An older Station lists a folder it did not open as an empty one. */
+const askInsideEmpty = (entry: CodingFileEntry): CodingFileEntry =>
+  entry.type !== 'directory'
+    ? entry
+    : entry.children?.length
+      ? { ...entry, children: entry.children.map(askInsideEmpty) }
+      : { ...entry, children: [], contents: 'not-loaded' };
+
+/**
+ * Read `folder` (relative to `workingDir`, `''` for the workspace itself).
+ * The workspace answers with the folders in it as far as one answer goes; any
+ * other folder answers with its own entries only. `limit` asks for more of a
+ * folder that holds more than 5,000 entries.
+ *
+ * A Station from before folders were listed whole stops a workspace listing
+ * at 500 entries without saying so. Such an answer is asked for again as the
+ * workspace's own entries alone, and `truncated` then says it may be cut.
+ */
+export async function fetchCodingFolder(
+  location: CodingLocation,
+  folder: string,
+  apiBase?: string,
+  limit?: number,
+): Promise<CodingFolder> {
+  const resolvedApiBase = await resolveApiBase(apiBase);
+  const target = folder
+    ? {
+        ...location,
+        workingDir: `${location.workingDir.replace(/[\\/]+$/, '')}/${folder}`,
+      }
+    : location;
+  const read = async (bounds: string) => {
+    const response = await authenticatedFetch(
+      `${resolvedApiBase}/api/coding/files?${codingQuery(target)}${bounds}`,
+    );
+    const body = (await readJsonBody(response)) as
+      | (JsonEnvelope<CodingFileEntry[]> & {
+          truncated?: boolean;
+          total?: number;
+        })
+      | undefined;
+    if (!response.ok || !body?.success)
+      throw envelopeError(response, body, 'Failed to load files');
+    if (!Array.isArray(body.data)) throw new Error('Invalid file list');
+    return { ...body, data: body.data };
+  };
+  const ownEntries = `&depth=0&maxEntries=${limit ?? CODING_FOLDER_LIMIT}`;
+  let body = await read(
+    folder ? ownEntries : limit ? `&maxEntries=${limit}` : '',
+  );
+  const older = typeof body.total !== 'number';
+  if (older && !folder && countEntries(body.data) >= OLDER_LISTING_LIMIT)
+    body = await read(ownEntries);
+  const inWorkspace = (entry: CodingFileEntry): CodingFileEntry => ({
+    ...entry,
+    path: folder ? `${folder}/${entry.path}` : entry.path,
+  });
+  return {
+    entries: (older ? body.data.map(askInsideEmpty) : body.data).map(
+      inWorkspace,
+    ),
+    truncated: older
+      ? body.data.length >= CODING_FOLDER_LIMIT
+      : body.truncated === true,
+    ...(!older && { total: body.total }),
+  };
+}
+
+/**
+ * Files and folders of the whole workspace whose name holds `query`, or whose
+ * path does when it has a `/`. Files that Git ignores are left out.
+ */
+export async function searchCodingFiles(
+  location: CodingLocation,
+  query: string,
+  apiBase?: string,
+): Promise<CodingFolder> {
+  const resolvedApiBase = await resolveApiBase(apiBase);
+  const response = await authenticatedFetch(
+    `${resolvedApiBase}/api/coding/files/search?${codingQuery(location)}&query=${encodeURIComponent(query)}&maxResults=${FILE_SEARCH_LIMIT}&match=name`,
+  );
+  const body = (await readJsonBody(response)) as
+    | (JsonEnvelope<CodingFileEntry[]> & { scanTruncated?: boolean })
+    | undefined;
+  if (!response.ok || !body?.success)
+    throw envelopeError(response, body, 'Failed to search files');
+  return {
+    // An older Station also answers with looser matches.
+    entries: (body.data ?? []).filter((entry) => holdsQuery(entry, query)),
+    truncated: body.scanTruncated === true,
+  };
+}
+
+const FILE_SEARCH_LIMIT = 200;
+
+function holdsQuery({ name, path }: CodingFileEntry, query: string): boolean {
+  const wanted = query.toLowerCase();
+  return (wanted.includes('/') ? path : name).toLowerCase().includes(wanted);
+}
+
 export interface CodingFileMentionCandidates {
   entries: CodingFileEntry[];
   partial: boolean;
@@ -163,26 +296,95 @@ export async function fetchCodingFileMentionCandidates(
   };
 }
 
-export async function fetchCodingDiff(
+/** One file a commit would record, compared with the last commit. */
+export interface CodingChangedFile {
+  path: string;
+  change: 'new' | 'changed' | 'deleted';
+  /** Some or all of the change is already in git's staging area. */
+  staged: boolean;
+  /** Why this new file deserves a look before it is committed. */
+  concern?: string;
+}
+
+/**
+ * What a commit would record now: the patch, its files, and the revision
+ * `useGitCommitMutation` sends back so only what was shown is committed.
+ * `revision` is null where there is no repository, and from an older Station,
+ * which cannot commit chosen files.
+ */
+export interface CodingChanges {
+  diff: string;
+  files: CodingChangedFile[];
+  /** Repositories of their own inside this one, which a commit leaves out. */
+  nested?: string[];
+  revision: string | null;
+  /** New files the patch leaves out: a credential, a link, one too large. */
+  undrawn?: string[];
+  /** Why there is no patch, when the files are known but it cannot be drawn. */
+  patchError?: string;
+}
+
+export function fetchCodingChanges(
   location: CodingLocation,
   apiBase?: string,
-): Promise<string> {
+): Promise<CodingChanges> {
+  return readCodingChanges(location, apiBase, '&undrawn=named');
+}
+
+async function readCodingChanges(
+  location: CodingLocation,
+  apiBase: string | undefined,
+  partial: '' | '&undrawn=named',
+): Promise<CodingChanges> {
   const resolvedApiBase = await resolveApiBase(apiBase);
   const response = await authenticatedFetch(
-    `${resolvedApiBase}/api/coding/git/diff?${codingQuery(location)}`,
+    `${resolvedApiBase}/api/coding/git/diff?${codingQuery(location)}${partial}`,
   );
   const result = (await response.json()) as {
     success: boolean;
-    data?: { diff?: string } | string;
+    data?: Partial<CodingChanges> | string;
     error?: string;
-  };
+    code?: string;
+  } & Partial<Pick<CodingChanges, 'files' | 'nested' | 'revision'>>;
+  if (!result.success && result.code === 'patch-unavailable') {
+    return {
+      diff: '',
+      files: result.files ?? [],
+      nested: result.nested ?? [],
+      revision: result.revision ?? null,
+      patchError: apiErrorMessage(result, 'Failed to load diff'),
+    };
+  }
   if (!result.success) {
     throw new Error(apiErrorMessage(result, 'Failed to load diff'));
   }
   if (typeof result.data === 'string') {
-    return result.data;
+    return { diff: result.data, files: [], revision: null };
   }
-  return result.data?.diff ?? '';
+  return {
+    diff: result.data?.diff ?? '',
+    files: result.data?.files ?? [],
+    nested: result.data?.nested ?? [],
+    undrawn: result.data?.undrawn ?? [],
+    revision: result.data?.revision ?? null,
+  };
+}
+
+/** The patch, or the reason there is none: never an empty patch for both. */
+function patchOf(changes: CodingChanges): string {
+  if (changes.patchError !== undefined)
+    throw new StationHttpError(400, changes.patchError, {
+      code: 'patch-unavailable',
+    });
+  return changes.diff;
+}
+
+/** The whole patch or an error: a bare string cannot say what it leaves out. */
+export async function fetchCodingDiff(
+  location: CodingLocation,
+  apiBase?: string,
+): Promise<string> {
+  return patchOf(await readCodingChanges(location, apiBase, ''));
 }
 
 export async function fetchCodingFileContent(
@@ -294,6 +496,58 @@ function codingReadKey(
   ];
 }
 
+/**
+ * One folder's entries (`''` for the workspace), read when it is opened.
+ * Creating, renaming or deleting a file refreshes every folder read, a closed
+ * one when it is opened next. `config.limit` asks for more of a huge folder.
+ */
+export function useCodingFolderQuery(
+  location: CodingLocation | undefined,
+  folder: string,
+  apiBase?: string,
+  config?: QueryConfig<CodingFolder> & { limit?: number },
+) {
+  const limit = config?.limit;
+  return useApiQueryRefetchingInvalidatedOnMount(
+    [
+      ...codingReadKey('coding-files', location, apiBase),
+      'folder',
+      folder,
+      ...(limit ? [limit] : []),
+    ],
+    () => fetchCodingFolder(location!, folder, apiBase, limit),
+    {
+      // Asking for more of the same folder keeps what is already shown.
+      keepPreviousData: limit !== undefined,
+      refetchIntervalForError: config?.refetchIntervalForError,
+      enabled: isCodingLocation(location) && (config?.enabled ?? true),
+      retry: config?.retry,
+      staleTime: config?.staleTime,
+      gcTime: config?.gcTime,
+    },
+  );
+}
+
+/** Search every file of the workspace; idle while `query` is empty. */
+export function useCodingFileSearchQuery(
+  location: CodingLocation | undefined,
+  query: string,
+  apiBase?: string,
+  config?: QueryConfig<CodingFolder>,
+) {
+  return useApiQuery(
+    [...codingReadKey('coding-files', location, apiBase), 'search', query],
+    () => searchCodingFiles(location!, query, apiBase),
+    {
+      enabled:
+        isCodingLocation(location) && query !== '' && (config?.enabled ?? true),
+      retry: config?.retry,
+      staleTime: config?.staleTime,
+      gcTime: config?.gcTime,
+    },
+  );
+}
+
 export function useCodingFilesQuery(
   location: CodingLocation | undefined,
   apiBase?: string,
@@ -340,20 +594,45 @@ export function useCodingFileMentionCandidatesQuery(
   );
 }
 
+/** The one read behind both hooks below, so list and patch are one moment. */
+function useCodingChanges<T>(
+  location: CodingLocation | undefined,
+  apiBase: string | undefined,
+  config:
+    | { enabled?: boolean; staleTime?: number; gcTime?: number }
+    | undefined,
+  select: (changes: CodingChanges) => T,
+) {
+  return useApiQueryRefetchingInvalidatedOnMount(
+    codingReadKey('coding-diff', location, apiBase),
+    () => fetchCodingChanges(location!, apiBase),
+    {
+      enabled: isCodingLocation(location) && (config?.enabled ?? true),
+      staleTime: config?.staleTime,
+      gcTime: config?.gcTime,
+      select,
+    },
+  );
+}
+
+const everythingOf = (changes: CodingChanges) => changes;
+
+/** The patch of everything a commit would record. */
 export function useCodingDiffQuery(
   location: CodingLocation | undefined,
   apiBase?: string,
   config?: QueryConfig<string>,
 ) {
-  return useApiQueryRefetchingInvalidatedOnMount(
-    codingReadKey('coding-diff', location, apiBase),
-    () => fetchCodingDiff(location!, apiBase),
-    {
-      enabled: isCodingLocation(location) && (config?.enabled ?? true),
-      staleTime: config?.staleTime,
-      gcTime: config?.gcTime,
-    },
-  );
+  return useCodingChanges(location, apiBase, config, patchOf);
+}
+
+/** The files a commit would record, with the revision to commit them by. */
+export function useCodingChangesQuery(
+  location: CodingLocation | undefined,
+  apiBase?: string,
+  config?: QueryConfig<CodingChanges>,
+) {
+  return useCodingChanges(location, apiBase, config, everythingOf);
 }
 
 export function useCodingFileContentQuery(

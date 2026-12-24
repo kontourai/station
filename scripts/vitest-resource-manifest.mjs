@@ -1403,6 +1403,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // the second verifier attempt and the recorded finality. Bounded,
   // single-shot children against fixture files; no network.
   'scripts/__tests__/nightly-finalize-runner-loss.test.ts',
+  'scripts/__tests__/nightly-retry.test.ts',
   // Proves the published-packages
   // JSON parse's success and refusal exit statuses as a real child process,
   // the same "gate as a real child" shape as the entry-point gates above.
@@ -1709,6 +1710,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Task binding mounts the real renderer over a public diff route and real Git fixture.
   'src-ui/src/__tests__/TaskWorkspaceView.test.tsx',
   'src-server/services/projects/__tests__/workspace-diff-service.test.ts',
+  // Commits chosen files in real repositories and reads each commit with plain git.
+  'src-server/services/projects/__tests__/commit-choice.test.ts',
   // Capture primitives exercise real Git repositories, including storage exclusion.
   'src-server/routes/__tests__/browser-agent-capture.test.ts',
   'src-server/routes/__tests__/device-agent-capture.test.ts',
@@ -1851,6 +1854,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Owns Chromium to render the approval pickers under a managed ceiling (#4518).
   'src-ui/src/__tests__/approval-ceiling-pickers.browser.test.tsx',
   'src-ui/src/__tests__/agent-model-picker.browser.test.tsx',
+  // Owns Chromium: jsdom keeps focus on a button that becomes disabled.
+  'src-ui/src/__tests__/action-control-focus.browser.test.tsx',
   // Owns Chromium to render the composer approval sheet under a managed ceiling (#4518).
   'src-ui/src/__tests__/composer-mode-sheet-managed.browser.test.tsx',
   // Mounted Coding tool navigation and sticky controls own a Chromium instance.

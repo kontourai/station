@@ -118,7 +118,7 @@ describe('coding content routes — real git project', () => {
     'maxEntries=0',
     'maxEntries=-1',
     'maxEntries=1.5',
-    'maxEntries=5001',
+    'maxEntries=50001',
     'maxEntries=',
   ])('refuses invalid tree bounds: %s', async (query) => {
     const result = await get(`/files?projectSlug=r&${query}`);
@@ -134,8 +134,12 @@ describe('coding content routes — real git project', () => {
       const shallow = await get('/files?projectSlug=r&depth=0&maxEntries=1');
       expect(shallow.status).toBe(200);
       expect(shallow.json.data).toHaveLength(1);
+      expect(shallow.json.truncated).toBe(true);
+      expect(shallow.json.total).toBeGreaterThan(1);
       const deep = await get('/files?projectSlug=r&depth=10&maxEntries=5000');
       expect(deep.status).toBe(200);
+      expect(deep.json).not.toHaveProperty('truncated');
+      expect(deep.json.total).toBe(deep.json.data.length);
       expect(deep.json.data).toContainEqual(
         expect.objectContaining({
           name: 'src',

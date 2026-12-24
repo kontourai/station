@@ -2292,8 +2292,8 @@ So a break already on `main` does not turn unrelated
 PRs red, while breaking the same screen another way stays red. A crash or
 test-level assertion with no failing screen, a failing screen `main` lacks,
 more than 40 failing screens, an incomplete capture, or an attribution that
-cannot run also stays red; when a tool failed, the verdict says the failure was
-not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
+cannot run also stays red; when a tool failed or the capture is incomplete, the
+verdict says the failure was not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
 assertion in the same test is not seen until `main` is fixed, a different
 console error on an otherwise identical failure is not distinguished, and the
 excused screens get no pixel report. The base judge is authoritative for honest
@@ -2681,12 +2681,24 @@ identity and record; the first attempt's image (the full-page photo when one
 was taken) is kept as `gallery/transients/<screen>.attempt-1.png`. A second
 capture that fails, fails the screen as before, so a pull request that breaks a
 chunk fails twice and attribution proceeds unchanged. A second capture that
-throws (a screen's `cleanup`, say) fails that one screen with both errors and the
-capture goes on. A screen whose fixture keeps state across `beforeGoto` calls
-can behave differently the second time. The flip side: a pull request that makes
+throws fails that one screen with both errors and the capture goes on.
+A screen whose fixture keeps state across `beforeGoto` calls can behave differently the second time. The flip side: a pull request that makes
 chunk delivery fail intermittently, or only on a screen's first visit, passes
 each such screen as a transient with a warning, and fails only once more than
 five screens in one run need a second capture.
+
+Each screen's page is replaced with an empty one before its `cleanup` runs, so a
+cleanup puts back stored values, routes and server data and never uses the app.
+A click, key press or wait there fails at once and names the screen
+([`gallery-leave-page.ts`](../../tests/helpers/gallery-leave-page.ts)), and
+`scripts/__tests__/gallery-cleanup-page-use.test.ts` finds one by reading the
+scenes, through the helpers a cleanup calls. A cleanup
+that fails, fails its own screen without a second capture. Its other steps still
+run (`runCleanups`), the browser's stored values go back to what they were before
+that screen, and the other screens keep their results. A screen still busy after
+three minutes stops the capture with an error that names it and what it was doing.
+A screen that fails without an error surface lists the app files its page did not
+get as `lostFiles` in `capture.json` and in the log.
 
 Not verified: none of the four hosted runs this was built from (43751068714,
 43739274329, 43704347024, 43769487439) has been shown to have had a failed

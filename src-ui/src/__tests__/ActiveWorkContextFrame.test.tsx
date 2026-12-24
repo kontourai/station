@@ -188,13 +188,13 @@ describe('ActiveWorkContextFrame', () => {
       'src-ui/src/App.tsx',
       undefined,
     );
-    // Each row's badge is the change's git status code.
+    // Each row says what happened to the file, not git's status letters.
     expect(
       Array.from(
         document.querySelectorAll('.active-work-frame__file-status'),
         (badge) => badge.textContent,
       ).slice(0, 2),
-    ).toEqual(['M', 'R']);
+    ).toEqual(['Changed', 'Moved']);
     // A rename, a quoted path, and a traversal stay listed but never deep-link.
     for (const displayPath of [
       'old.ts -> new.ts',

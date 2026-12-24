@@ -857,6 +857,8 @@ rejected `413` before any body read. A lying or absent `Content-Length` is
 caught by a streaming byte counter that aborts past the ceiling and re-buffers
 the bounded body for ordinary handlers. The two media upload paths below
 retain a lazy bounded stream — `Content-Length` alone is not trusted.
+A body that breaks off, as when a connection is lost, is refused with `400`
+`request_incomplete` and never handled as an empty one.
 
 **Rate budget.** The budget key is the **server-derived principal**, never a
 caller-supplied header, body field, or query parameter. A budget keyed on
@@ -1306,7 +1308,11 @@ middleware, never scattered per-handler checks. Every authenticated HTTP route
 family and both the terminal and voice WebSocket upgrade paths are listed;
 Ordinary GET/HEAD routes require `orchestration:read` and ordinary mutating
 methods require `orchestration:operate`; explicit family and leaf rules can
-require a different tier. All `/api/registry/sources` methods require
+require a different tier. Another Station's connection is also held to a fixed
+[list of calls](../../src-server/security/station-connection-calls.ts), checked
+before any route; any other request gets `403 station_connection_refused`, and
+the connection opens no terminal or voice socket.
+All `/api/registry/sources` methods require
 `access:manage` plus a separate Station operator principal check in the handlers.
 Child-work instruction history inherits `orchestration:read`, but the bounded,
 separately paged read also checks current principal and Session/child ownership
