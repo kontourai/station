@@ -13,6 +13,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
@@ -529,6 +530,11 @@ describe('a new Session in a Project starts with its brief and memory on every e
     const dataDir = join(tmp, 'home');
     const projectSlug = 'billing';
     const namespace = 'rules';
+    mkdirSync(join(dataDir, 'projects', projectSlug), { recursive: true });
+    writeFileSync(
+      join(dataDir, 'projects', projectSlug, 'project.json'),
+      JSON.stringify(projects.billing),
+    );
 
     await mutateKnowledgeDocuments(
       {

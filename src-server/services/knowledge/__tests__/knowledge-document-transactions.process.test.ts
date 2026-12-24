@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { KnowledgeDocumentMeta } from '@kontourai/station-contracts/knowledge';
@@ -50,6 +50,7 @@ const makeTempDir = trackTempDirs();
 let home: string;
 let storageDir: string;
 let previousStationHome: string | undefined;
+const projectFile = () => join(home, 'projects', SLUG, 'project.json');
 
 beforeEach(async () => {
   home = makeTempDir('knowledge-document-transactions-');
@@ -57,6 +58,7 @@ beforeEach(async () => {
   previousStationHome = process.env.STATION_HOME;
   process.env.STATION_HOME = home;
   await mkdir(join(storageDir, 'files'), { recursive: true });
+  await writeFile(projectFile(), '{"id":"project-alpha"}');
   await writeFile(join(storageDir, 'files', 'guide.md'), 'old guide');
   await writeFile(
     join(storageDir, 'metadata.json'),
@@ -229,6 +231,7 @@ describe('legacy knowledge documents on ProjectFileTransactions', () => {
     const locked = new Promise<void>((resolve) => {
       projectLocked = resolve;
     });
+    await rm(projectFile());
     const projectWrite = new ProjectFileTransactions(home, {
       afterLockAcquired: async () => {
         projectLocked();

@@ -4,6 +4,7 @@ import {
   type KnowledgeDocumentMeta,
   type KnowledgeNamespaceConfig,
 } from '@kontourai/station-contracts/knowledge';
+import { ProjectNotFoundError } from '../../domain/project-file-transactions.js';
 import type {
   IEmbeddingProvider,
   IVectorDbProvider,
@@ -165,9 +166,33 @@ async function replaceDerivedVectors(
         })),
       );
     }
+    // Deleted while this was being prepared: its search text is gone already,
+    // so nobody else would remove what was just added.
+    await readKnowledgeDocuments(documents, () => {});
     await forgetDeletedText(deps, vectorDb, documents);
   } catch (error) {
+    if (error instanceof ProjectNotFoundError) {
+      await forgetPieces(vectorDb, input);
+      throw error;
+    }
     observeKnowledgeDerivedFailure('replace-document-vectors', error);
+  }
+}
+
+async function forgetPieces(
+  vectorDb: IVectorDbProvider,
+  document: { namespace: string; docId: string; chunks: readonly string[] },
+): Promise<void> {
+  const { namespace, docId, chunks } = document;
+  try {
+    await vectorDb.deleteDocuments(
+      namespace,
+      chunks.map((_, index) => `${docId}:${index}`),
+    );
+    if (!vectorDb.shared && (await vectorDb.count(namespace)) === 0)
+      await vectorDb.deleteNamespace(namespace);
+  } catch (error) {
+    observeKnowledgeDerivedFailure('remove-document-vectors', error);
   }
 }
 
@@ -191,7 +216,7 @@ export async function uploadKnowledgeDocument(
   const shouldWriteFiles = nsCfg?.writeFiles !== false;
   const { metadata: fmMeta, body } = parseKnowledgeFrontmatter(content);
   const filePath = filename;
-  const documentRoot = {
+  const documentRoot: DocumentRoot = {
     storageDir,
     dataDir: deps.dataDir,
     projectSlug,
@@ -201,9 +226,10 @@ export async function uploadKnowledgeDocument(
   // Decided before the embedding call: a path that is already taken costs a
   // metadata read, not a provider request per chunk. The mutation below
   // checks again under the lock, for an upload that lands in between.
-  await readKnowledgeDocuments(documentRoot, (transaction) =>
-    assertDocumentPathIsFree(transaction.metadata(), filePath, namespace),
-  );
+  await readKnowledgeDocuments(documentRoot, (transaction) => {
+    documentRoot.projectId = transaction.projectId;
+    assertDocumentPathIsFree(transaction.metadata(), filePath, namespace);
+  });
 
   const chunks = chunkKnowledgeText(body);
   const bodyHash = contentHash(body);
@@ -307,16 +333,17 @@ export async function restoreMissingText(
   const { vectorDb, embeddingProvider } = deps;
   if (!vectorDb?.documentPieces || !embeddingProvider) return;
   const vectorNamespace = knowledgeVectorNamespace(projectSlug, namespace);
-  const documentRoot = {
+  const documentRoot: DocumentRoot = {
     storageDir: deps.resolveStorageDir(projectSlug, namespace),
     dataDir: deps.dataDir,
     projectSlug,
     namespace,
   };
   // Under the lock, so that nothing is saved there meanwhile.
-  await readKnowledgeDocuments(documentRoot, () =>
-    vectorDb.recover?.(vectorNamespace),
-  );
+  await readKnowledgeDocuments(documentRoot, (transaction) => {
+    documentRoot.projectId = transaction.projectId;
+    return vectorDb.recover?.(vectorNamespace);
+  });
   const missing = await documentsMissingText(vectorDb, documentRoot);
   for (const { doc, pieces, content } of missing) {
     if (content === null) continue;
@@ -489,7 +516,7 @@ export async function updateKnowledgeDocument(
     throw new Error(`Document '${docId}' not found`);
   }
 
-  const documentRoot = {
+  const documentRoot: DocumentRoot = {
     storageDir: deps.resolveStorageDir(projectSlug, targetNs),
     dataDir: deps.dataDir,
     projectSlug,
@@ -498,6 +525,7 @@ export async function updateKnowledgeDocument(
   const updated = await mutateKnowledgeDocuments(
     { ...documentRoot, operation: 'update-document' },
     async (transaction) => {
+      documentRoot.projectId = transaction.projectId;
       const allMeta = transaction.metadata();
       const docIdx = allMeta.findIndex((candidate) => candidate.id === docId);
       if (docIdx < 0) throw new Error(`Document '${docId}' not found`);

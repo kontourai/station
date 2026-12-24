@@ -11,3 +11,7 @@ old one is still there, the new one gets another short name, such as `pier-2`.
 still used with `{ takenSlug, suggestedSlug }`. A setup bundle brings a deleted
 Project back with what it left only when asked to: `takeBack`, or `--take-back`
 on the command line.
+
+A document uploaded to a Project that was deleted meanwhile is refused with
+`404` and nothing of it is kept. The page of a deleted Project says so and leads
+home.

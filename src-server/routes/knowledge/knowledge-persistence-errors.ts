@@ -1,4 +1,7 @@
-import { FileStorageConflictError } from '../../domain/project-file-transactions.js';
+import {
+  FileStorageConflictError,
+  ProjectNotFoundError,
+} from '../../domain/project-file-transactions.js';
 import {
   KnowledgeStoreConflictError,
   KnowledgeStoreCorruptionError,
@@ -6,7 +9,7 @@ import {
 } from '../../knowledge-store/errors.js';
 
 type KnowledgePersistenceErrorProjection = {
-  status: 409 | 503;
+  status: 404 | 409 | 503;
   error: string;
 };
 
@@ -14,6 +17,9 @@ type KnowledgePersistenceErrorProjection = {
 export function projectKnowledgePersistenceError(
   error: unknown,
 ): KnowledgePersistenceErrorProjection | null {
+  // Deleted, perhaps while this was on its way.
+  if (error instanceof ProjectNotFoundError)
+    return { status: 404, error: 'Project not found' };
   if (
     error instanceof KnowledgeStoreConflictError ||
     error instanceof FileStorageConflictError

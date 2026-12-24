@@ -1087,10 +1087,11 @@ even under the same clock and path. Legacy registrations can omit it. This is no
 a record-content version or an execution grant; restoring metadata can retain
 its identifier.
 
-Deleting a Project removes its knowledge documents and their search index. Its
-registered libraries stay, with their files. **Customize > Knowledge** lists
-them under **Libraries of deleted Projects**, where the operator can disconnect
-them.
+Deleting a Project removes its knowledge documents and their search index. A
+document that is still being uploaded at that moment isn't kept, and Station
+answers `Project not found`. Its registered libraries stay, with their files.
+**Customize > Knowledge** lists them under **Libraries of deleted Projects**,
+where the operator can disconnect them.
 
 Files in a repository or a folder you chose stay there. With **Write files** off,
 the only text of a document is in the search index, so it goes with the Project,

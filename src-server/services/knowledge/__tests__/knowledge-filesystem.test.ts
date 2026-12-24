@@ -32,6 +32,8 @@ describe('knowledge-filesystem helpers', () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'knowledge-filesystem-'));
+    mkdirSync(join(dir, 'projects', 'test'), { recursive: true });
+    writeFileSync(join(dir, 'projects', 'test', 'project.json'), '{"id":"1"}');
   });
 
   afterEach(() => {

@@ -1,5 +1,6 @@
 import type { KnowledgeNamespaceConfig } from '@kontourai/station-contracts/knowledge';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
+import { ProjectNotFoundError } from '../../domain/project-file-transactions.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
@@ -13,6 +14,12 @@ import {
 } from '../schemas/schemas.js';
 import { createCrossProjectKnowledgeRoutes as createCrossProjectKnowledgeRouteHandlers } from './knowledge-cross-project.js';
 import { createKnowledgeDocumentRoutes } from './knowledge-document-routes.js';
+
+function namespaceError(c: Context, error: unknown) {
+  return error instanceof ProjectNotFoundError
+    ? c.json({ success: false, error: 'Project not found' }, 404)
+    : c.json({ success: false, error: errorMessage(error) }, 500);
+}
 
 // ── Per-project knowledge routes (mounted at /api/projects/:slug/knowledge) ──
 
@@ -30,7 +37,7 @@ export function createKnowledgeRoutes(knowledgeService: KnowledgeService) {
       const data = knowledgeService.listNamespaces(c.get('slug'));
       return c.json({ success: true, data });
     } catch (e: unknown) {
-      return c.json({ success: false, error: errorMessage(e) }, 500);
+      return namespaceError(c, e);
     }
   });
 
@@ -43,7 +50,7 @@ export function createKnowledgeRoutes(knowledgeService: KnowledgeService) {
         await knowledgeService.registerNamespace(c.get('slug'), body);
         return c.json({ success: true }, 201);
       } catch (e: unknown) {
-        return c.json({ success: false, error: errorMessage(e) }, 500);
+        return namespaceError(c, e);
       }
     },
   );
@@ -53,7 +60,7 @@ export function createKnowledgeRoutes(knowledgeService: KnowledgeService) {
       await knowledgeService.removeNamespace(c.get('slug'), param(c, 'nsId'));
       return c.json({ success: true });
     } catch (e: unknown) {
-      return c.json({ success: false, error: errorMessage(e) }, 500);
+      return namespaceError(c, e);
     }
   });
 
@@ -70,7 +77,7 @@ export function createKnowledgeRoutes(knowledgeService: KnowledgeService) {
         );
         return c.json({ success: true });
       } catch (e: unknown) {
-        return c.json({ success: false, error: errorMessage(e) }, 500);
+        return namespaceError(c, e);
       }
     },
   );

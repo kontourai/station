@@ -130,6 +130,8 @@ function safeDocumentPath(storageDir: string, filePath: string): string {
 }
 
 export interface KnowledgeDocumentFileTransaction {
+  /** `undefined` while the Project's own record can't be read. */
+  readonly projectId?: string;
   metadata(): KnowledgeDocumentMeta[];
   /**
    * As `metadata`, but `undefined` without a list. Its folder may be missing
@@ -150,11 +152,14 @@ type KnowledgeDocumentRoot = {
   dataDir: string;
   projectSlug: string;
   namespace: string;
+  /** Of the Project this began with: a new one can have the same name. */
+  projectId?: string;
 };
 
 function documentTransaction(
   files: ProjectDocumentFiles,
   { storageDir, dataDir, projectSlug, namespace }: KnowledgeDocumentRoot,
+  projectId: string | undefined,
 ): KnowledgeDocumentFileTransaction {
   const knownMetadata = () => {
     const metadataPath = join(storageDir, 'metadata.json');
@@ -170,6 +175,7 @@ function documentTransaction(
     return legacy.length ? legacy : undefined;
   };
   return {
+    projectId,
     metadata: () => knownMetadata() ?? [],
     knownMetadata,
     replaceMetadata: (docs) => {
@@ -200,7 +206,8 @@ export async function mutateKnowledgeDocuments<T>(
     input.projectSlug,
     input.storageDir,
     input.operation,
-    (files) => body(documentTransaction(files, input)),
+    (files, projectId) => body(documentTransaction(files, input, projectId)),
+    input.projectId,
   );
 }
 
@@ -211,7 +218,8 @@ export async function readKnowledgeDocuments<T>(
   return new ProjectFileTransactions(input.dataDir).readDocuments(
     input.projectSlug,
     input.storageDir,
-    (files) => body(documentTransaction(files, input)),
+    (files, projectId) => body(documentTransaction(files, input, projectId)),
+    input.projectId,
   );
 }
 
