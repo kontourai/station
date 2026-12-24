@@ -204,7 +204,7 @@ const STATION_SAFETY_KEYS = [
   // Background GitHub reads with the host's gh login that can wake agents.
   'pullRequestAgentFeedback',
   'taskTrackerFollowUps',
-  // Keeps Make reachable on my tailnet without Developer tools.
+  // Keeps tailnet setup without Developer tools for a home that had the preview on.
   'hostReachabilityKept',
   // Collects private memories, which cannot be deleted yet.
   'privateMemory',
