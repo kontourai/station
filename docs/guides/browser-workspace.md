@@ -58,7 +58,8 @@ the [Device pane](mobile-device-workspace.md).
 
 ## Agent authority and human input
 
-The chip beside the address bar shows who is driving: **Agent** or **You**.
+The chip beside the address bar shows who is driving: **Agent**, **You**, **You,
+elsewhere** (another device of yours) or **Someone else**.
 
 - Click or type on the page to take control. An Agent cannot take control
   away from you.
