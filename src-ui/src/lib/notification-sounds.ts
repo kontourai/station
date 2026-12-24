@@ -72,7 +72,6 @@ export function notificationSoundForCategory(
   return preferences[category as keyof NotificationSoundPreferences] ?? 'chime';
 }
 
-/** The foreground notification seam calls this after a real delivery arrives. */
 const PLAYED_KEY = 'station:played-notification-sounds';
 const PLAYED_MAX = 20;
 
@@ -95,6 +94,7 @@ function alreadyPlayed(id: string): boolean {
 }
 
 /**
+ * The foreground notification seam calls this after a real delivery arrives.
  * Several tabs can be connected at once, and each receives the notification.
  * The one in use plays it at once; the others wait their turn, a visible one
  * before a hidden one, and stay quiet if it was played meanwhile.

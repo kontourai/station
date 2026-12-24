@@ -7,12 +7,11 @@ import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useLiveSurface } from '../../live-surface/useLiveSurface';
 import '../../providers/voice';
 import { stageComposerAttachments } from '../attachment-staging-queue';
+import { REFRESH_EVERY_MS, ROLL_CALL_MS } from '../hiddenTabKeeper';
 import {
   HIDDEN_TAB_RELEASE_MS,
   holdTabStreamsWhile,
   installHiddenTabStreamRelease,
-  REFRESH_EVERY_MS,
-  ROLL_CALL_MS,
 } from '../hiddenTabStreams';
 
 let hidden = false;

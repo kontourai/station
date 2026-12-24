@@ -24,22 +24,15 @@ import {
  * Tabs tell each other when they are shown or left. Who stays connected with
  * none visible is settled by Web Locks, which the browser passes on when a tab
  * closes or crashes. Without them (plain HTTP on another address) the tabs
- * call a roll instead: see `keepByRollCall`.
+ * call a roll instead: see `hiddenTabKeeper.ts`.
  */
 export const HIDDEN_TAB_RELEASE_MS = 30_000;
-/** How often tabs without Web Locks check that the connected one is there. */
-export const ROLL_CALL_MS = 5_000;
-const ROLL_CALL_ANSWER_MS = 1_000;
-/** A visible window that is not connected catches up at least this often. */
-export const REFRESH_EVERY_MS = 10_000;
-/** One window at a time has a turn, and lets go before the next one starts. */
-const REFRESH_TURN_MS = 2_000;
-const REFRESH_CONNECTED_MS = 1_250;
 const CHANNEL = 'station-tabs';
 /** Held, shared, by every visible tab. */
-const VISIBLE_LOCK = 'station-visible-tab';
-/** Held by the hidden tab that connects when no tab is visible. */
-const KEEPER_LOCK = 'station-hidden-tab-stream';
+export const VISIBLE_LOCK = 'station-visible-tab';
+
+/** Loaded when a tab needs it, because this file is part of the first load. */
+const loadKeeper = () => import('./hiddenTabKeeper');
 
 type TabMessage =
   | { type: 'shown' | 'left' | 'closed'; id: string }
@@ -57,7 +50,7 @@ export function holdTabStreamsWhile(busy: () => boolean): () => void {
 }
 
 /** Resolves when `signal` aborts. */
-const aborted = (signal: AbortSignal) =>
+export const aborted = (signal: AbortSignal) =>
   new Promise<void>((done) => {
     if (signal.aborted) done();
     else signal.addEventListener('abort', () => done(), { once: true });
@@ -75,7 +68,8 @@ export function installHiddenTabStreamRelease(): () => void {
   /** Aborted when this tab is shown, left or closed. */
   let turn = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let refresh: ReturnType<typeof setInterval> | undefined;
+  /** Aborted when this window's turns end. */
+  let turns: AbortController | undefined;
   /** Set while this tab still has its look-away time. */
   let letGo: (() => void) | undefined;
   /** Called when another tab is shown. */
@@ -88,74 +82,20 @@ export function installHiddenTabStreamRelease(): () => void {
   const visibleOthers = () => [...others.values()].filter(Boolean).length;
 
   const connectVisible = () => {
-    clearInterval(refresh);
+    turns?.abort();
     const visible = visibleOthers() + 1;
     if (document.hasFocus() || visible <= 2) {
       setSseRelease('none');
       return;
     }
     const resting = visible <= 4 ? 'secondary' : 'all';
-    // Every window counts the same turns off the same clock.
-    const rank = [...others].filter(([other, up]) => up && other < id).length;
-    const round = Math.max(REFRESH_EVERY_MS, visible * REFRESH_TURN_MS);
-    const take = () => {
-      const into = (Date.now() % round) - rank * REFRESH_TURN_MS;
-      const mine = into >= 0 && into < REFRESH_CONNECTED_MS;
-      setSseRelease(mine ? 'none' : resting);
-    };
-    take();
-    refresh = setInterval(take, REFRESH_TURN_MS / 8);
-  };
-
-  /** Hold the keeper's place, and connect only while no tab is visible. */
-  const keepByLocks = async (signal: AbortSignal) => {
-    await locks.request(KEEPER_LOCK, { signal }, async () => {
-      while (!signal.aborted) {
-        await locks.request(VISIBLE_LOCK, { signal }, async () => {
-          const shown = new Promise<void>((done) => {
-            otherShown = done;
-          });
-          // A tab may have said it was shown just before this listened. It asks
-          // for the lock first, so then it is waiting for this one.
-          const { pending = [] } = await locks.query();
-          const waiting = pending.some(({ name }) => name === VISIBLE_LOCK);
-          if (!signal.aborted && !waiting) {
-            setSseRelease('secondary');
-            await Promise.race([aborted(signal), shown]);
-          }
-          otherShown = undefined;
-        });
-        // A shown tab asks for the lock before it says so, and gets it next.
-        if (!signal.aborted) setSseRelease('all');
-      }
-    });
-  };
-
-  /**
-   * Ask who is there, then decide: connect only when no tab is visible and no
-   * hidden tab comes before this one. A tab that does not answer has closed,
-   * crashed or been frozen. Browsers slow the timers of a long-hidden tab to
-   * one a minute, so taking over can take that long here.
-   */
-  const keepByRollCall = (signal: AbortSignal) => {
-    const decide = () => {
-      if (signal.aborted) return;
-      const first = [...others.keys()].every((other) => id < other);
-      setSseRelease(visibleOthers() === 0 && first ? 'secondary' : 'all');
-    };
-    const call = () => {
-      clearTimeout(timer);
-      if (signal.aborted) return;
-      others.clear();
-      say('who');
-      timer = setTimeout(() => {
-        decide();
-        timer = setTimeout(call, ROLL_CALL_MS);
-      }, ROLL_CALL_ANSWER_MS);
-    };
-    otherShown = () => setSseRelease('all');
-    otherClosed = call;
-    call();
+    setSseRelease(resting);
+    turns = new AbortController();
+    const { signal } = turns;
+    loadKeeper().then(
+      ({ takeTurns }) => takeTurns({ id, others, visible, resting, signal }),
+      () => signal.aborted || setSseRelease('secondary'),
+    );
   };
 
   const release = () => {
@@ -166,23 +106,31 @@ export function installHiddenTabStreamRelease(): () => void {
       return;
     }
     const { signal } = turn;
-    if (locks) {
-      setSseRelease('all');
-      void keepByLocks(signal).catch(() => {
-        // Aborted: this tab was shown or closed, and says what it needs itself.
-        if (!signal.aborted) setSseRelease('secondary');
-      });
-    } else if (channel) {
-      setSseRelease('all');
-      keepByRollCall(signal);
-    } else {
+    if (!locks && !channel) {
       setSseRelease('secondary');
+      return;
     }
+    // First let go, so that the rest of the rules can load.
+    setSseRelease('all');
+    loadKeeper().then(
+      ({ keepOne }) =>
+        keepOne({
+          id,
+          others,
+          signal,
+          ask: () => say('who'),
+          on: (shown, closed) => {
+            otherShown = shown;
+            otherClosed = closed;
+          },
+        }),
+      () => signal.aborted || setSseRelease('secondary'),
+    );
   };
 
   const update = () => {
     clearTimeout(timer);
-    clearInterval(refresh);
+    turns?.abort();
     turn.abort();
     turn = new AbortController();
     otherShown = undefined;
@@ -256,7 +204,7 @@ export function installHiddenTabStreamRelease(): () => void {
     say('closed');
     channel?.close();
     clearTimeout(timer);
-    clearInterval(refresh);
+    turns?.abort();
     turn.abort();
     setSseRelease('none');
   };

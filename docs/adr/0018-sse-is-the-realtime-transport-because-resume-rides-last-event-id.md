@@ -158,6 +158,7 @@ own event streams, one on most pages and two on a Task, so six open Home tabs
 left a request from any of them with no answer.
 
 - **Rule** ([policy](../../src-ui/src/lib/hiddenTabStreams.ts),
+  [who keeps the stream](../../src-ui/src/lib/hiddenTabKeeper.ts),
   [stream gate](../../packages/sdk/src/client/sse-release.ts)). The tab in use is
   always connected. A hidden tab is not, while any tab is visible. The one
   exception is the tab just left: it keeps its streams for 30 seconds, and lets
