@@ -3319,7 +3319,8 @@ What deleting the Project removes, stops and keeps
 A count that could not be read is `null`, not 0. `describeProjectDeletion`
 from `@kontourai/station-contracts/project-lifecycle` turns the preview into
 the lines the app and the command line show, and `projectDeletionRefusal` says
-why the Project can't be deleted now.
+why the Project can't be deleted now. `deleteProject` returns `{ cleaned }`;
+with `false`, Station keeps clearing the rest by itself.
 
 ### `useProjectSchedulesCapability()`
 

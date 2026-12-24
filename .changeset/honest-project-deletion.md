@@ -1,5 +1,7 @@
 ---
 '@kontourai/station-contracts': minor
+'@kontourai/station-sdk': minor
+'@kontourai/station-shared': minor
 '@kontourai/station-cli': minor
 ---
 
@@ -10,4 +12,6 @@ and without `--yes`, the command refuses and changes nothing.
 `ProjectDeletionPreview` counts everything stored with a Project and names what
 stays. A count that could not be read is now `null` instead of 0, so handle
 `null` in every count. `describeProjectDeletion` turns the preview into the
-lines the app and the command line show.
+lines the app and the command line show, and `projectDeletionRefusal` takes the
+preview and says why Delete is refused. `DELETE /api/projects/:slug` answers
+`{ cleaned }`: `false` while some of the data still has to be cleared.

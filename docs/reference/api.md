@@ -686,8 +686,11 @@ knowledge libraries. `channels` counts the channel messages Delete removes, how
 many of them other people wrote, the chats that began when an agent was asked
 in a channel (they stay, and are part of the chat count), and the people who
 lose access. It names copies on other Stations, which can't be deleted from
-here. Documents of a category kept in a
-repository or a chosen folder stay and are not counted. A count that can't be
+here. `workRecords` says whether there are reviews, proposed changes or Factory
+runs, `keeps.checkout` whether there is a checkout, and `guests` lists folders of
+something else inside the Project's own. Documents of a category kept in a
+repository or a chosen folder stay and are not counted, unless their only text is
+in the search index, which goes. A count that can't be
 read is `null`, never 0. The Task count includes records saved with the Project's
 ID or slug. If a slug matches another Project's ID, the ID takes precedence.
 `DELETE` holds the Project and stops its running turns as Pause does.
@@ -705,8 +708,11 @@ failure does not skip the other steps: it is logged and an unfinished removal
 finishes in a later cleanup. A folder that changed identity is left untouched.
 Delete answers 409 and changes nothing while this Station holds the safety copy
 of the Project's channels (`blocked: 'standby'`), while the channels are being
-moved (`'moving'`), and when they can't be read. Before it removes anything,
-Delete writes down the Project. Mentions in notifications, channels with their
+moved (`'moving'`), while the last messages haven't reached the safety copy
+(`'unconfirmed'`), and when they can't be read. It also answers 409 while `guests`
+isn't empty, and while another Delete of the same Project runs. It answers
+`{ cleaned }`: `false` when something couldn't be removed yet. Before it removes
+anything, Delete writes down the Project. Mentions in notifications, channels with their
 files, and members with their invitations are removed after the Project itself,
 and again after a while and at the next start until nothing is left.
 Deletion still succeeds if cleanup fails. Station logs the failure and

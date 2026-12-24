@@ -1092,14 +1092,18 @@ registered libraries stay, with their files. **Customize > Knowledge** lists
 them under **Libraries of deleted Projects**, where the operator can disconnect
 them.
 
-When Station starts, it also removes the search index in its own `vectordb`
-folder of any Project whose folder no longer exists, and logs the names. It
-keeps an index it can't be sure about. It never touches a library, a repository
-or an index folder outside the Station home.
+Files in a repository or a folder you chose stay there. With **Write files** off,
+the only text of a document is in the search index, so it goes with the Project,
+and the question before Delete counts it. If the index folder is outside the
+Station home, other Stations may use it too: Delete then removes only this
+Project's documents from it.
 
-A Station that received a copy of the channels from another Station can hold
-their text in unused space of its file until it starts again. Some other places
-keep traces of a deleted Project. Station's log files contain its
+Delete also removes reviews, proposed changes, Factory runs, tool choices, agent
+teams, S3 connections, sign-ins made for this Project only, and open
+invitations. Tasks stay with their files and recordings.
+
+Some other places keep traces of a deleted Project. Text that an earlier Station
+edited or deleted in a channel can remain in unused space of its files. Station's log files contain its
 name until they are removed by age. Its Tasks stay linked to their pull
 requests. An agent that was suspended or lost its maintainer stays on hold.
 Backups and exports made earlier still hold everything. Alerts already sent to

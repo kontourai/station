@@ -376,9 +376,11 @@ always offered:
   - Gone: knowledge documents, memory notes, recordings, Library files,
     Project skills, the data of the Project's Browser with its website logins
     and visited pages, what was typed and shown in its terminals, schedules
-    with their history, saved views, and the messages in the Project's
-    channels, also those other people wrote.
-  - Stays: Tasks, chats, agents, registered knowledge libraries, the checkout,
+    with their history, saved views, reviews, proposed changes, Factory runs,
+    and the messages in the Project's channels, also those other people wrote.
+    With its settings go tool choices, agent teams, S3 connections, sign-ins made
+    for this Project only and open invitations.
+  - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, the checkout,
     pushed branches and pull requests. They're work and settings you may still
     need. Find the Tasks with Search; they stay linked to their pull requests.
     - A chat that began when an agent was asked in a channel keeps what was
@@ -391,8 +393,13 @@ always offered:
 
   If a chat is still running after 10 seconds, Station keeps the Project and
   its schedules on hold. Try **Delete** again when the chat stops. A Project
-  can't be deleted while its channels are being moved to another Station, or
-  on the Station that holds their safety copy.
+  can't be deleted while its channels are being moved to another Station, while
+  a safety copy still waits for the last messages, or on the Station that holds
+  that copy. Nor while a checkout or another folder of yours lies inside the
+  folder Station keeps for the Project: Station names it, so you can move it.
+
+  If Station can't clear everything at once, for example because a file is in
+  use, it says so and keeps trying by itself.
 
 **Schedules** (the `project-schedules` Feature Preview) lists the Project's
 own automations. See
