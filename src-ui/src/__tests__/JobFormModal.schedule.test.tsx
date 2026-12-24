@@ -2136,7 +2136,7 @@ describe('Run in: external engines only where the host runs chat automations', (
     );
     fireEvent.click(screen.getByRole('button', { name: 'Its own chat' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(editMutate.mock.calls[0]?.[0]).toMatchObject({
+    expect(editMutate.mock.lastCall?.[0]).toMatchObject({
       target: 'check',
       changes: { target: { kind: 'dedicated' } },
     });

@@ -1,4 +1,5 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import { StationHttpError } from '@kontourai/station-sdk';
 import { useCallback, useState } from 'react';
 import { jobLabel } from '../../components/scheduler/jobName';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -14,6 +15,16 @@ import { scheduledAgentSlug } from './automationRow';
 import { type AutomationRun, taskIdFromRunOutput } from './automationRuns';
 import { useDeleteAutomation } from './useDeleteAutomation';
 import { useRunNow } from './useRunNow';
+
+/** Why Station left the automation where it runs. */
+function ownChatRefusal(error: Error): string {
+  if (
+    error instanceof StationHttpError &&
+    error.code === 'automation_target_owner_only'
+  )
+    return 'Only the person who owns this automation can let it run in a chat.';
+  return `It still runs as before. ${errorText(error)}`;
+}
 
 /**
  * What a person can do to one automation from its page: run it, pause or
@@ -73,7 +84,7 @@ export function useAutomationActions(job: SchedulerJob, running: boolean) {
     },
     closeOwnChat: dismiss,
     ownChatPending: editJob.isPending,
-    ownChatError: editJob.error ? errorText(editJob.error) : null,
+    ownChatError: editJob.error ? ownChatRefusal(editJob.error) : null,
     /** Only where its runs land changes; nothing starts through it. */
     useOwnChat: () =>
       editJob.mutate(

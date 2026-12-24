@@ -10,14 +10,12 @@ function toolWords({ toolName, serverId }: UnallowedCall): string {
   const station =
     serverId === 'station-control' && stationToolPhrase(toolName, 'pending');
   if (station) return `“${station}”`;
-  if (!serverId)
-    return `“${toolNamePhrase(toolName, 'pending') ?? toolName.replace(/[_-]+/g, ' ')}”`;
   // A name with no verb the phrases know is introduced as "Use …".
-  const words = externalToolPhrase(
-    { server: serverId, tool: toolName },
-    'pending',
+  const words = (
+    (serverId ? undefined : toolNamePhrase(toolName, 'pending')) ??
+    externalToolPhrase({ server: serverId ?? '', tool: toolName }, 'pending')
   ).replace(/^Use /, '');
-  return `“${words}” from ${serverId}`;
+  return serverId ? `“${words}” from ${serverId}` : `“${words}”`;
 }
 
 /** Why the run stopped, for the person whose automation it is. */

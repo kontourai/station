@@ -933,7 +933,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
                 },
               },
               // Pausing itself is the last word on the failures before it.
-              input.occurrenceId ? { endsEarlierWithSame: 'jobName' } : {},
+              ...(input.occurrenceId
+                ? [{ endsEarlierWithSame: 'jobName' }]
+                : []),
             );
             resolve(true);
           } catch (error) {

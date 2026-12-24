@@ -1457,15 +1457,19 @@ describe('when the last run stopped at a tool nobody could allow', () => {
     expect(run.mutate).not.toHaveBeenCalled();
   });
 
-  test('says in the question why Station did not accept it', () => {
-    edit.error = new Error('Only its owner can choose where it runs.');
+  test.each([
+    [
+      new StationHttpError(403, "Only this job's owner …", {
+        code: 'automation_target_owner_only',
+      }),
+      'Only the person who owns this automation can let it run in a chat.',
+    ],
+    [new Error('socket hang up'), 'It still runs as before.'],
+  ])('says in the question why nothing changed', (error, words) => {
+    edit.error = error;
     render(<AutomationPage name="digest" />);
     fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
-    expect(
-      within(screen.getByRole('dialog')).getByText(
-        /Only its owner can choose where it runs\./,
-      ),
-    ).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain(words);
   });
 
   test.each([false, null])(

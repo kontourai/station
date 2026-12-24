@@ -500,6 +500,7 @@ describe('BuiltinScheduler', () => {
     expect(schedule).toHaveBeenCalledWith(
       'scheduler',
       expect.objectContaining({ body: reason }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 
