@@ -9,7 +9,11 @@ import type {
   OrchestrationSessionSummary,
   TaskListRecord,
 } from '@kontourai/station-sdk';
-import { currentExecution } from './task-run-session';
+import {
+  currentExecution,
+  sessionsByChat,
+  taskChatWork,
+} from './task-run-session';
 
 /**
  * The Project Overview's groups (#5064) from the Tasks board's own read
@@ -69,6 +73,7 @@ export function projectWaitingOnYouCounts({
   const sessionsById = new Map(
     sessions.map((session) => [session.threadId, session]),
   );
+  const chats = sessionsByChat(sessions);
   const counts = new Map<string, number>();
   for (const task of tasks) {
     const sessionId = task.sessionId?.trim();
@@ -80,6 +85,9 @@ export function projectWaitingOnYouCounts({
           : 'unreadable'
         : undefined,
       pullRequests: undefined,
+      chatWork: sessionsKnown
+        ? taskChatWork(task, sessionsById, chats)
+        : undefined,
     });
     if (derivation.waitingOnYou)
       counts.set(task.projectId, (counts.get(task.projectId) ?? 0) + 1);

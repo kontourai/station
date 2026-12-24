@@ -1,4 +1,8 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import type {
+  TaskChatWork,
+  TaskLaneInput,
+} from '@kontourai/station-contracts/task-lane';
 
 /**
  * The run a Task's session stands for now. `TaskRecord.sessionId` names the
@@ -18,4 +22,39 @@ export function currentExecution(
   const current = named.currentSessionId?.trim();
   if (!current || current === sessionId) return named;
   return sessionsById.get(current) ?? 'unreadable';
+}
+
+/** Each chat's sessions, for `taskChatWork` to look up many Tasks at once. */
+export function sessionsByChat(
+  sessions: Iterable<OrchestrationSessionSummary>,
+): ReadonlyMap<string, readonly OrchestrationSessionSummary[]> {
+  const chats = new Map<string, OrchestrationSessionSummary[]>();
+  for (const session of sessions) {
+    const chat = session.conversationId ?? session.threadId;
+    const known = chats.get(chat);
+    if (known) known.push(session);
+    else chats.set(chat, [session]);
+  }
+  return chats;
+}
+
+/**
+ * The agents at work in a Task's chats, besides its own run. The server names
+ * only the chats this reader may see, so one they may not see is simply not
+ * counted. `undefined` when it named none at all: an older host, or a read
+ * that carries no chats.
+ */
+export function taskChatWork(
+  task: TaskLaneInput['task'],
+  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+  chats: ReadonlyMap<string, readonly OrchestrationSessionSummary[]>,
+): TaskChatWork | undefined {
+  if (!task.workChatConversationIds) return undefined;
+  const runs = task.workChatConversationIds.flatMap((chat) => {
+    const [session] = chats.get(chat) ?? [];
+    if (!session) return [];
+    const run = currentExecution(sessionsById, session.threadId);
+    return run === 'unreadable' ? [] : [run];
+  });
+  return { runs };
 }

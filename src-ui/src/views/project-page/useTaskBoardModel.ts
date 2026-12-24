@@ -21,7 +21,11 @@ import { chatBelongsToStation } from '../../connections/station-state';
 import { useOpenChatStatus } from '../../contexts/open-chat-status';
 import type { AgentSummary } from '../../types';
 import { taskSessionDeliveryTurns, type WorkFacts } from '../home/work-facts';
-import { currentExecution } from './task-run-session';
+import {
+  currentExecution,
+  sessionsByChat,
+  taskChatWork,
+} from './task-run-session';
 import {
   type TaskStatusPresentation,
   taskStatusPresentation,
@@ -121,6 +125,10 @@ export function useTaskBoardModel({
       ),
     [sessionsQuery.data],
   );
+  const chatSessions = useMemo(
+    () => sessionsByChat(sessionsById.values()),
+    [sessionsById],
+  );
   const sessionsKnown = sessionsQuery.data !== undefined;
   const facts = factsQuery.data;
   const factsFailed = factsQuery.isError;
@@ -153,7 +161,14 @@ export function useTaskBoardModel({
       } else if (factsFailed) {
         pullRequests = 'unavailable';
       }
-      const derivation = deriveTaskLane({ task, session, pullRequests });
+      const derivation = deriveTaskLane({
+        task,
+        session,
+        pullRequests,
+        chatWork: sessionsKnown
+          ? taskChatWork(task, sessionsById, chatSessions)
+          : undefined,
+      });
       byId.set(
         task.id,
         automationNewItems &&
@@ -169,7 +184,16 @@ export function useTaskBoardModel({
       );
     }
     return byId;
-  }, [tasks, boundSessions, facts, factsFailed, automationNewItems]);
+  }, [
+    tasks,
+    boundSessions,
+    sessionsById,
+    chatSessions,
+    sessionsKnown,
+    facts,
+    factsFailed,
+    automationNewItems,
+  ]);
 
   const queryClient = useQueryClient();
   const lastSessions = useRef<
