@@ -44,6 +44,7 @@ import {
   createStationTempDirSync,
   retainStationTempRecovery,
 } from '@kontourai/station-shared/temp-dir';
+import { SET_ASIDE_AGENT_CHATS_DIR } from '../../adapters/file/memory-adapter-paths.js';
 import {
   acquireAgentIdentityMutationLockAtHome,
   DefaultAgentMutationError,
@@ -2080,8 +2081,7 @@ function setUnownedChatsAside(
   slug: string,
   logger?: Logger,
 ): void {
-  // No Agent id starts with a dot, so nothing looks in here.
-  const aside = join(agentsDir, '.set-aside');
+  const aside = join(agentsDir, SET_ASIDE_AGENT_CHATS_DIR);
   mkdirSync(aside, { recursive: true, mode: 0o700 });
   const name = `${slug}-${randomUUID()}`;
   renameSync(targetDir, join(aside, name));
