@@ -949,6 +949,10 @@ from the Project's name then ends in random letters, and a given `slug` answers
 409 with the code `project_short_name_unknown`. Station's log says what can't be
 read.
 
+`POST /api/projects/attach` refuses in the same way. A setup bundle reports a
+conflict instead; with `takeBack: true` it brings the Project back under its old
+short name, with everything that still names it.
+
 ## Durable Project creation
 
 `POST /api/projects` optionally accepts a UUID `creationRequestId` alongside an
@@ -12292,8 +12296,8 @@ require a current operator principal and return the standard
 | Method and path | JSON request | Response data |
 | --- | --- | --- |
 | `POST /api/setup-bundles/export` | `{ name, description?, projects?, agents?, skills?, schedules? }` with arrays of names | Portable v1 bundle |
-| `POST /api/setup-bundles/preview` | `{ bundle, conflictPolicy? }` | `digest`, ordered `entries`, and `warnings` |
-| `POST /api/setup-bundles/import` | `{ bundle, conflictPolicy?, expectedPlanDigest? }` | The current plan, `completed` writes, and `complete` |
+| `POST /api/setup-bundles/preview` | `{ bundle, conflictPolicy?, takeBack? }` | `digest`, ordered `entries`, and `warnings` |
+| `POST /api/setup-bundles/import` | `{ bundle, conflictPolicy?, takeBack?, expectedPlanDigest? }` | The current plan, `completed` writes, and `complete` |
 
 The request limit is 1 MiB. `conflictPolicy` defaults to `skip`. An import
 with plan conflicts, a mismatched expected digest, or an interrupted batch
