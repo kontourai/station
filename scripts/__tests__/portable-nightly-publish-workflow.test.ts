@@ -1180,7 +1180,11 @@ describe('publication checks', () => {
     const version = '0.7.0-nightly.21';
     const manifest = 'https://example.test/manifest.json';
     const served = new Map<string, Buffer>();
-    const artifacts = platformPayload().artifacts.map((artifact) => {
+    const published = platformPayload().artifacts as {
+      name: string;
+      url: string;
+    }[];
+    const artifacts = published.map((artifact) => {
       const bytes = Buffer.from(`published ${artifact.name}`);
       served.set(artifact.url, bytes);
       return {
