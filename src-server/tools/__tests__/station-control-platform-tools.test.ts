@@ -10,10 +10,7 @@ import { asStationControlCaller } from '../../__test-utils__/station-control-cal
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../domain/config-loader.js';
 import { createToolRoutes } from '../../routes/agents/tools.js';
-import {
-  registerPluginValidateRoutes,
-  validatePluginSource,
-} from '../../routes/plugins/plugin-validate-routes.js';
+import { registerPluginValidateRoutes } from '../../routes/plugins/plugin-validate-routes.js';
 import { MCPService } from '../../services/plugins/mcp-service.js';
 
 /**
@@ -664,107 +661,20 @@ describe('station-control platform tools (characterization)', () => {
   });
 
   /**
-   * #2323 S1. The tool is driven end to end: its handler, the station-control
-   * HTTP client, and the real `/api/plugins/validate` route mounted where
-   * `plugins.ts` mounts it. Only the network hop is replaced, by handing the
-   * request to that Hono app.
+   * #2323 S1, authority model v2. The tool is driven end to end: its
+   * handler, the station-control HTTP client, and the real
+   * `/api/plugins/validate` route mounted where `plugins.ts` mounts it. Only
+   * the network hop is replaced, by handing the request to that Hono app.
+   * An agent never has the authority to read a host folder, so the tool
+   * sends the plugin.json text it wrote and the route reads nothing from
+   * disk.
    */
-  test('validate_plugin refuses a remote, network or relative source with the route’s own result, making no request', async () => {
-    const tools = await registerTools();
-    const root = mkdtempSync(join(tmpdir(), 'station-validate-refuse-'));
-    try {
-      const home = join(root, 'home');
-      mkdirSync(join(home, 'plugins'), { recursive: true });
-      const deps = {
-        agentsDir: join(home, 'agents'),
-        logger: { debug() {}, error() {}, info() {}, warn() {} } as any,
-        pluginsDir: join(home, 'plugins'),
-        projectHomeDir: home,
-      };
-      for (const [source, code] of [
-        ['https://example.invalid/owner/plugin.git', 'remote-source-refused'],
-        ['git@example.invalid:owner/plugin.git', 'remote-source-refused'],
-        ['\\\\attacker\\share\\plugin', 'network-path-refused'],
-        ['/net/attacker/plugin', 'network-path-refused'],
-        ['./my-plugin', 'source-not-absolute'],
-      ] as const) {
-        const payload = JSON.parse(
-          (await tools.validate_plugin({ source })).content[0].text,
-        );
-        // Same codes and the same shape as the route, not a tool dialect.
-        expect(payload, source).toEqual(
-          await validatePluginSource(source, deps),
-        );
-        expect(payload.diagnostics, source).toEqual([
-          expect.objectContaining({ code }),
-        ]);
-      }
-      expect(fetchMock).not.toHaveBeenCalled();
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
-
-  test('validate_plugin trims a padded source, answering exactly as the HTTP route does', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-validate-trim-'));
-    try {
-      const home = join(root, 'home');
-      mkdirSync(join(home, 'plugins'), { recursive: true });
-      const plugins = new Hono();
-      registerPluginValidateRoutes(plugins, {
-        agentsDir: join(home, 'agents'),
-        logger: { debug() {}, error() {}, info() {}, warn() {} } as any,
-        pluginsDir: join(home, 'plugins'),
-        projectHomeDir: home,
-      });
-      const app = new Hono().route('/api/plugins', plugins);
-      const tools = await registerTools();
-      for (const source of [
-        '  https://example.invalid/owner/plugin.git  ',
-        '\t/net/attacker/plugin\n',
-        '  ./my-plugin ',
-      ]) {
-        const viaTool = JSON.parse(
-          (await tools.validate_plugin({ source })).content[0].text,
-        );
-        const viaRoute = await (
-          await app.request('/api/plugins/validate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ source }),
-          })
-        ).json();
-        expect(viaTool, JSON.stringify(source)).toEqual(viaRoute);
-      }
-      expect(fetchMock).not.toHaveBeenCalled();
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
-
-  test('validate_plugin reaches the validate route and relays its diagnostics', async () => {
+  test('validate_plugin sends the plugin.json text and relays the route’s diagnostics, reading nothing from the host', async () => {
     const root = mkdtempSync(join(tmpdir(), 'station-validate-tool-'));
     try {
       const home = join(root, 'home');
       const pluginsDir = join(home, 'plugins');
       mkdirSync(pluginsDir, { recursive: true });
-      const source = join(root, 'author', 'tool-pulse');
-      mkdirSync(join(source, 'src'), { recursive: true });
-      writeFileSync(
-        join(source, 'plugin.json'),
-        JSON.stringify({
-          $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
-          name: 'tool-pulse',
-          version: '1.0.0',
-          extensions: {
-            'io.kontourai.station': {
-              schemaVersion: '1.0',
-              // Missing: the tool must relay the route's refusal.
-              entrypoint: './src/missing.tsx',
-            },
-          },
-        }),
-      );
       const plugins = new Hono();
       registerPluginValidateRoutes(plugins, {
         agentsDir: join(home, 'agents'),
@@ -779,21 +689,33 @@ describe('station-control platform tools (characterization)', () => {
         return app.request(url.pathname, init as RequestInit);
       });
       const tools = await registerTools();
+      const manifest = JSON.stringify({ name: 'tool-pulse', version: '1.0.0' });
 
-      const result = await tools.validate_plugin({ source });
+      const payload = JSON.parse(
+        (await tools.validate_plugin({ manifest })).content[0].text,
+      );
 
-      const payload = JSON.parse(result.content[0].text);
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(fetchMock.mock.calls[0][0]).toBe(
         `${API_BASE}/api/plugins/validate`,
       );
-      expect(payload.valid).toBe(false);
+      expect(
+        JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)),
+      ).toEqual({ manifest });
+      expect(payload.valid).toBe(true);
       expect(payload.plugin).toMatchObject({ name: 'tool-pulse' });
-      expect(payload.diagnostics).toEqual([
-        expect.objectContaining({ code: 'entrypoint-missing' }),
+      expect(payload.diagnostics.map((d: { code: string }) => d.code)).toEqual([
+        'folder-not-checked',
+        'conflicts-not-checked',
       ]);
       expect(payload).not.toHaveProperty('contentDigest');
       expect(readdirSync(pluginsDir)).toEqual([]);
+
+      const broken = JSON.parse(
+        (await tools.validate_plugin({ manifest: '{"name":"tool-pulse"}' }))
+          .content[0].text,
+      );
+      expect(broken.valid).toBe(false);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

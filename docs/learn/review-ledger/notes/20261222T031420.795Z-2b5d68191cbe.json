@@ -1,0 +1,11 @@
+{
+  "revision": "5d07d4466359c4e5bc02f1ce5060fb62e1ecb164",
+
+  "notes": [
+    {"path":"docs/architecture/modules/plugins.md","note":"The contract sentence now names POST /api/registry/agents/install by path as an install that can copy a plugin tree, which registry.ts refuses with the shared plugin-install rule before any catalog is read; the rest of the section is unchanged.","inputs":["docs/architecture/modules/plugins.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The plugins module doc only reworded one contract sentence to name the agent install route by path. The module map's entry for the plugins module, its owners and links are unchanged.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/plugins.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"station-docs-content.ts is regenerated output carrying the reworded plugins module contract sentence. The station_docs tool contract this reference describes is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

@@ -51,6 +51,8 @@ describe('projectLibraryUploadPath', () => {
     ['bad\u0000name', 'invalid'],
     ['trailing.', 'invalid'],
     ['', 'invalid'],
+    ['notes/report (deleted)', 'invalid'],
+    ['old (deleted)/report.txt', 'invalid'],
   ])('%s is refused as %s', (input, reason) => {
     expect(projectLibraryUploadPath(input)).toEqual({ ok: false, reason });
   });

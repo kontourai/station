@@ -1,4 +1,5 @@
 import {
+  type PluginInstallAttribution,
   type PluginInstallationReadiness,
   type PluginInstallationRevision,
   type PluginInstallResult,
@@ -112,6 +113,11 @@ export type InstalledPluginRecord =
        * `parseRegistryAppFacts`.
        */
       app?: unknown;
+      /**
+       * Who installed it, and for which scope (always the Station today).
+       * Absent from an older server.
+       */
+      installAttribution?: PluginInstallAttribution;
     })
   | RejectedInstalledPluginRecord;
 
