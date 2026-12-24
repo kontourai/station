@@ -30,6 +30,22 @@ function file(f: Fixture, path: string, text: string) {
   return () => rmSync(at);
 }
 
+function chatEvent(
+  f: Fixture,
+  method: 'session.started' | 'session.configured',
+  projectSlug?: string,
+) {
+  f.events.appendEvent({
+    eventId: method,
+    provider: 'codex',
+    threadId: 'chat-1',
+    sessionId: 'chat-1',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    method,
+    metadata: projectSlug ? { projectSlug } : {},
+  } as never);
+}
+
 /** What stays, how it gets there, and how the last of it goes. */
 const STAYS: [
   string,
@@ -49,14 +65,15 @@ const STAYS: [
   [
     'a chat',
     (f) => {
-      f.events.appendEvent({
-        eventId: 'started',
-        provider: 'codex',
-        threadId: 'chat-1',
-        createdAt: '2026-12-01T10:00:00.000Z',
-        method: 'session.started',
-        metadata: { projectSlug: 'pier' },
-      } as never);
+      chatEvent(f, 'session.started', 'pier');
+      return () => f.events.deleteThread('chat-1');
+    },
+  ],
+  [
+    'a chat that began outside a Project and was brought into it later',
+    (f) => {
+      chatEvent(f, 'session.started');
+      chatEvent(f, 'session.configured', 'pier');
       return () => f.events.deleteThread('chat-1');
     },
   ],
