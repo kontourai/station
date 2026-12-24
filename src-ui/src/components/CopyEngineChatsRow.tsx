@@ -3,6 +3,17 @@ import { Toggle } from './Toggle';
 
 const LABEL = 'Copy chats from other tools';
 
+/** What is true with the switch as it stands; whole sentences, one per case. */
+function description(creating: boolean, checked: boolean): string {
+  if (creating)
+    return checked
+      ? 'Station copies the full text of the chats you have in this folder with Claude Code, Codex and other tools.'
+      : 'Station copies no chats you have in this folder with Claude Code, Codex and other tools.';
+  return checked
+    ? 'Station copies the full text of the chats you have in this folder with Claude Code, Codex and other tools. If you turn this off, chats copied before stay in Station.'
+    : 'Station copies no chats you have in this folder with Claude Code, Codex and other tools. Chats copied before stay in Station.';
+}
+
 /**
  * The Project's one switch for the chats Station copies by itself
  * (`ProjectConfig.copyEngineChats`). New project says it before anything is
@@ -23,11 +34,7 @@ export function CopyEngineChatsRow({
     <PageRow
       label={LABEL}
       description={
-        <span id={`${id}-description`}>
-          {creating
-            ? 'Station copies the full text of the chats you have in this folder with Claude Code, Codex and other tools.'
-            : 'Station copies the full text of the chats you have in this folder with Claude Code, Codex and other tools. If you turn this off, chats copied before stay in Station.'}
-        </span>
+        <span id={`${id}-description`}>{description(creating, checked)}</span>
       }
       control={
         <Toggle
