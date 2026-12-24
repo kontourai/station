@@ -102,7 +102,7 @@ page, type the six digits shown on the requesting device. Pressing Enter
 with all six digits moves focus to **Approve**. Choose **Approve** and
 confirm with your passkey. A different number turns down that request.
 **Cancel** on the passkey page ends this review and leaves the pairing
-request waiting in Station. Choose **Deny** in Station to turn it down.
+request waiting in Station. Choose **Not mine** in Station to turn it down.
 An expired or already decided request, an ended session or a revoked passkey
 stops approval. Account binding also takes the number on the consent page.
 Delegation uses its host approval path.

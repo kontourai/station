@@ -662,7 +662,7 @@ access to this Station**. Station creates a rate-limited, five-minute request
 for that same origin without asking for a URL, camera, code, or operator
 credential. The waiting device shows a six-digit number. Whoever reviews the
 request checks the device name and scope and types that number to approve.
-Deny is a separate action. A different number turns the request down. If the name is already reserved or in use, Station may
+**Not mine** is a separate action. A different number turns the request down. If the name is already reserved or in use, Station may
 add a numeric suffix when it accepts the request or exchanges the approved
 request for access, and approval still applies to the request ID. The host inbox shows the remaining lifetime and removes
 expired requests automatically. It distinguishes same-origin requests from
