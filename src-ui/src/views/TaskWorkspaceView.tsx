@@ -1027,7 +1027,12 @@ function TaskWorkspaceContent({
               }}
             />
           )}
-          <TaskActivityList graph={graph} sessions={model.sessionsById} />
+          <TaskActivityList
+            graph={graph}
+            sessions={model.sessionsById}
+            agents={agents}
+            askedChats={workChats}
+          />
           {tab === 'Overview' && (
             <div id="task-deliverables">
               <TaskRoomResults
@@ -1044,6 +1049,7 @@ function TaskWorkspaceContent({
           <div ref={linkedChats}>
             <TaskRelationships
               kind="work-chats"
+              askedChats={workChats}
               sessions={model.sessionsById}
               agents={agents}
             />

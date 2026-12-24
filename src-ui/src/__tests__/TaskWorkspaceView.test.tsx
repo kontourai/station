@@ -3544,6 +3544,22 @@ describe('TaskWorkspaceView', () => {
     ).toBeTruthy();
   });
 
+  test('Activity tells what an agent asked in the Task did, and nothing of a chat this reader may not see', () => {
+    queryResult.data = graph({ sessionId: undefined });
+    taskSessionSummaries = [
+      { ...completed, threadId: 'asked', displayTitle: 'Count the berths' },
+      { ...completed, threadId: 'elsewhere', displayTitle: 'Something else' },
+    ];
+    projectTasks = [
+      { ...queryResult.data.task, workChatConversationIds: ['asked'] },
+    ];
+    render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+    expect(
+      screen.getByText('Claude Code finished “Count the berths”'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Something else/)).toBeNull();
+  });
+
   test('Activity merges kept answers, file outputs, pull requests and Task sessions newest first', async () => {
     taskSessionSummaries = [completed];
     turnReferencesResult.data = [
@@ -3599,11 +3615,11 @@ describe('TaskWorkspaceView', () => {
           .getAllByRole('listitem')
           .map((row) => row.querySelector('span')?.textContent),
       ).toEqual([
-        'Release checks finished',
+        'Claude Code finished “Release checks”',
         'Kept PR #12',
         'Kept checklist.txt',
         'Kept an answer from Release checks',
-        'Started Release checks',
+        'Claude Code began “Release checks”',
       ]);
       expect(
         within(section!).queryByRole('heading', {

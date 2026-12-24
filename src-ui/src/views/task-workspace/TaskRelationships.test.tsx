@@ -533,3 +533,54 @@ test.each(['counterfeit', 'overlong', 'wrong-parent'])(
     expect(state.create).toHaveBeenCalledTimes(1);
   },
 );
+
+test('an asked agent\u2019s chat is listed by itself, says what came of it, and cannot be unlinked', async () => {
+  const run = (threadId: string, over = {}) => ({
+    threadId,
+    conversationId: threadId,
+    provider: 'claude',
+    status: 'ready',
+    lifecycleState: 'idle',
+    displayTitle: `About ${threadId}`,
+    assignedAgentSlug: 'scout',
+    controlMode: 'station-owned',
+    answerability: { answerable: true },
+    isLoaded: true,
+    isPersisted: true,
+    eventCount: 2,
+    createdAt: '2026-10-22T10:00:00.000Z',
+    updatedAt: '2026-10-22T10:05:00.000Z',
+    ...over,
+  });
+  const sessions = new Map(
+    [
+      run('asked-chat', { lastTurnTerminalTurnId: 'turn' }),
+      run('canonical-chat', { hasActiveTurn: true, lifecycleState: 'running' }),
+      // In the reader's own list, but not one the server named for this Task.
+      run('other-chat', { lastTurnTerminalTurnId: 'turn' }),
+    ].map((session) => [session.threadId, session]),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TaskRelationshipsProvider task={task}>
+        <TaskRelationships
+          kind="work-chats"
+          sessions={sessions as never}
+          agents={[{ slug: 'scout', name: 'Scout' }] as never}
+          askedChats={['asked-chat', 'canonical-chat']}
+        />
+      </TaskRelationshipsProvider>
+    </QueryClientProvider>,
+  );
+  const asked = (await screen.findByText('About asked-chat')).closest('li')!;
+  expect(asked.textContent).toMatch(/Scout \u00b7 Finished/);
+  expect(asked.textContent).not.toContain('Unlink');
+  // Linked by hand and asked: one row, and the link can be taken back.
+  const linked = (await screen.findByText('Implementation')).closest('li')!;
+  expect(linked.textContent).toContain('Scout');
+  expect(linked.textContent).toContain('Unlink');
+  expect(document.querySelectorAll('.task-chat-row')).toHaveLength(2);
+  expect(screen.queryByText(/other-chat/)).toBeNull();
+  fireEvent.click(screen.getByText('About asked-chat'));
+  await waitFor(() => expect(state.open.mock.calls[0]?.[0]).toBe('asked-chat'));
+});

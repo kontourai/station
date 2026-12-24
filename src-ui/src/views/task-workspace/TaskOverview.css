@@ -42,6 +42,37 @@
   flex-wrap: wrap;
   gap: var(--k-space-3);
 }
+.task-relationships li.task-chat-row {
+  flex-wrap: nowrap;
+}
+.task-relationships .task-chat-row__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--k-space-3);
+  min-width: 0;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.task-chat-row__text {
+  display: grid;
+  min-width: 0;
+}
+.task-chat-row__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-chat-row__detail {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
 .task-relationships li + li {
   margin-block-start: var(--k-space-2);
 }
