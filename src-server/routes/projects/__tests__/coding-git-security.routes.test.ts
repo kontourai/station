@@ -1078,6 +1078,24 @@ describe.skipIf(process.platform === 'win32')(
     });
 
     test.each([
+      ['/srv/harbor.git', 'a folder on the computer Station runs on'],
+      ['../harbor.git', 'a folder on the computer Station runs on'],
+      ['file:///srv/harbor.git', 'a folder on the computer Station runs on'],
+      ['http://git.example.test/harbor.git', 'another kind of address'],
+      ['ext::sh', 'another kind of address'],
+    ])(
+      'a refused push to %s says in plain words what the remote is, without its address',
+      async (url, kind) => {
+        plain(project, ['remote', 'set-url', 'origin', url]);
+        const res = await post('/git/push', { projectSlug: 'acme' });
+        expect(res.status).toBe(409);
+        expect(res.json.error).toBe(
+          `Not pushed: Station pushes only to https:// or SSH addresses. This repository's remote is ${kind}`,
+        );
+      },
+    );
+
+    test.each([
       ['ext::sh -c touch% /tmp/station-2363-pwned', 'remote-malformed'],
       ['ext::sh', 'remote-unsupported-transport'],
       ['file:///tmp/station-2363.git', 'remote-unsupported-transport'],

@@ -596,11 +596,11 @@ describe('BranchToolbar', () => {
     [
       new StationHttpError(
         409,
-        'Not pushed: origin (/srv/harbor) is not an https:// or SSH address.',
+        'Not pushed: Station pushes only to https:// or SSH addresses.',
         { code: 'remote-unsupported-transport' },
       ),
       0,
-      'origin (/srv/harbor) is not an https:// or SSH address.',
+      'Station pushes only to https:// or SSH addresses.',
     ],
     [
       new StationHttpError(400, '! [rejected] main -> main (fetch first)'),

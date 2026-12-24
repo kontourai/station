@@ -448,7 +448,11 @@ function refusalMessage(refusal: CodingGitRefusal): string {
     case 'remote-credentials-in-url':
       return `Not pushed: ${refusal.remote}'s address contains a password or token. Remove it; Station pushes with the git credentials of the computer it runs on`;
     case 'remote-unsupported-transport':
-      return `Not pushed: ${refusal.remote} (${refusal.url}) is not an https:// or SSH address. Local paths, file://, http:// and git remote helpers (such as ext::) are refused`;
+      return `Not pushed: Station pushes only to https:// or SSH addresses. This repository's remote is ${
+        /^(?:file:|[a-z]:[\\/]|[^-:][^:]*$)/i.test(refusal.url)
+          ? 'a folder on the computer Station runs on'
+          : 'another kind of address'
+      }`;
     default:
       return `Not pushed: ${refusal.remote}'s address is not one Station can push to`;
   }
