@@ -206,8 +206,11 @@ export function countProjectRoomMessages(
   return total;
 }
 
-/** Tables keyed by room. One this version doesn't have yet is passed over. */
-const ROOM_TABLES = [
+/**
+ * Tables keyed by room. One this version doesn't have yet is passed over. A
+ * test fails when the file gets a table with a `room_id` that isn't here.
+ */
+export const ROOM_TABLES: readonly string[] = [
   'project_room_answer_facts',
   'project_room_audiences',
   'project_room_activity',
@@ -221,7 +224,7 @@ const ROOM_TABLES = [
   'project_room_writers',
   'project_room_channels',
   'project_rooms',
-] as const;
+];
 
 /** Removes the Project's rows; the last step, see the top of this file. */
 export function deleteProjectRoomRows(

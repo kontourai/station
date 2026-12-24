@@ -139,6 +139,15 @@ function capturedFrame(capture: ProjectRoomAgentCapture): {
     return {};
   }
 }
+/**
+ * Every table of this file, all keyed by request. `forget` clears them when a
+ * Project is deleted; a test fails when a table isn't here.
+ */
+export const REQUEST_TABLES: readonly string[] = [
+  'project_room_agent_captures',
+  'project_room_agent_failures',
+];
+
 export class ProjectRoomAgentModule {
   constructor(
     private readonly db: DatabaseSync,
@@ -163,9 +172,9 @@ export class ProjectRoomAgentModule {
   /** Forgets what these requests sent to an Agent: it holds the discussion. */
   forget(requestIds: readonly string[]): void {
     eraseRows(this.db, () => {
-      for (const table of ['captures', 'failures']) {
+      for (const table of REQUEST_TABLES) {
         const remove = this.db.prepare(
-          `DELETE FROM project_room_agent_${table} WHERE request_id=?`,
+          `DELETE FROM ${table} WHERE request_id=?`,
         );
         for (const id of requestIds) remove.run(id);
       }

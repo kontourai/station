@@ -4,9 +4,12 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { createProjectRoomAgentRuntime } from './project-room-agent-module.js';
+import {
+  createProjectRoomAgentRuntime,
+  REQUEST_TABLES,
+} from './project-room-agent-module.js';
 import { openProjectRoomCoordinatorStore } from './project-room-coordinator-store.js';
-import { projectDeletionBlock } from './project-room-deletion.js';
+import { projectDeletionBlock, ROOM_TABLES } from './project-room-deletion.js';
 import { ProjectRoomService } from './project-room-service.js';
 import { createProjectRoomRuntime } from './project-room-store.js';
 import { ProjectRoomAttachments } from './task-room-attachments.js';
@@ -228,6 +231,35 @@ describe('deleting a Project deletes its channels', () => {
       roomIds: [],
       sessionIds: [],
     });
+  });
+
+  it('knows every table that belongs to a channel or a request', async () => {
+    await fill(gone, SECRET);
+    const tables = (file: string, where = '1') => {
+      const db = new DatabaseSync(join(home, 'security', file), {
+        readOnly: true,
+      });
+      try {
+        return db
+          .prepare(
+            `SELECT name FROM sqlite_master m WHERE type='table' AND ${where}`,
+          )
+          .all()
+          .map(({ name }) => String(name))
+          .sort();
+      } finally {
+        db.close();
+      }
+    };
+    const byRoom = tables(
+      'project-rooms.sqlite',
+      "EXISTS (SELECT 1 FROM pragma_table_info(m.name) WHERE name='room_id')",
+    );
+    expect(byRoom.length).toBeGreaterThan(5);
+    expect(byRoom.filter((name) => !ROOM_TABLES.includes(name))).toEqual([]);
+    expect(tables('project-room-agent.sqlite')).toEqual(
+      [...REQUEST_TABLES].sort(),
+    );
   });
 
   it('overwrites the messages at once, before the file is rebuilt', async () => {
