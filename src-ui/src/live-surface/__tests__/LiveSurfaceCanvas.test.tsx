@@ -2373,6 +2373,7 @@ describe('LiveSurfaceCanvas: which input may take control', () => {
     await waitFor(() =>
       expect(canvas.hasAttribute('data-refitting')).toBe(false),
     );
+    layoutCanvas({ left: 0, top: 0, width: 390, height: 640 });
     click();
     await flush();
     expect(
@@ -2401,9 +2402,9 @@ describe('LiveSurfaceCanvas: which input may take control', () => {
     await act(async () => state?.claimControl());
     expect(onTakingControl).toHaveBeenCalledTimes(2);
     const keyboard = screen.getByLabelText(/^Keyboard input for/);
-    fireEvent.keyDown(keyboard, { key: 'a', code: 'KeyA' });
+    fireEvent.keyDown(keyboard, { key: 'Enter', code: 'Enter' });
     expect(onTakingControl).toHaveBeenCalledTimes(3);
-    fireEvent.keyUp(keyboard, { key: 'a', code: 'KeyA' });
+    fireEvent.keyUp(keyboard, { key: 'Enter', code: 'Enter' });
     expect(onTakingControl).toHaveBeenCalledTimes(3);
   });
 

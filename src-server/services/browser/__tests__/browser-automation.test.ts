@@ -385,16 +385,21 @@ async function harness(
         : {}),
     });
   const automation = again();
-  const open = (
+  const open = async (
     actor: BrowserSessionActor = { kind: 'operator' },
     projectId = 'alpha',
-  ) =>
-    sessions.createSession({
+  ) => {
+    const session = await sessions.createSession({
       projectId,
       projectSlug: projectId,
       url: 'about:blank',
       actor,
     });
+    // As an agent does before it uses a page a person opened: until it has
+    // seen the size, a position is refused once.
+    await automation.status(await authorityFor());
+    return session;
+  };
   const entryOf = (browserSessionId: string) =>
     surfaces.get(binder.surfaceIdFor(browserSessionId)!)!;
   return {
