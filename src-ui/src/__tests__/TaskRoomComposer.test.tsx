@@ -25,21 +25,13 @@ function render(ui: Parameters<typeof renderView>[0]) {
   });
 }
 
+/** A phone closing its keyboard, or a page, takes the focus while it sends. */
 function moveFocusToBody(expected: HTMLElement) {
   expect(expected).toBeInstanceOf(HTMLTextAreaElement);
   expect(expected.isConnected).toBe(true);
-  expect(expected.matches(':disabled')).toBe(true);
-  const focused = document.activeElement;
-  // JSDOM can apply the browser's disable-driven blur on a later task.
-  // The caller proves focus before sending; accept that blur if it landed.
-  if (focused === document.body) return;
-  expect(focused).toBe(expected);
-  // If native blur has not landed yet, model it on this exact input.
-  const input = expected as HTMLTextAreaElement;
-  const disabled = input.disabled;
-  input.disabled = false;
-  input.blur();
-  input.disabled = disabled;
+  expect(expected.matches(':disabled'), 'open while sending').toBe(false);
+  expect(document.activeElement).toBe(expected);
+  expected.blur();
 }
 
 const previews = vi.hoisted(() => new Set<string>());
@@ -612,6 +604,171 @@ test('a message acknowledgement preserves text entered for the next message', as
   expect((textbox as HTMLTextAreaElement).value).toBe('Next thought');
 });
 
+/** Message sends that end when the test says so, in the order they were made. */
+function heldMessages() {
+  const sends: {
+    text: string;
+    finish(outcome: ProjectTaskRoomAppendOutcome): Promise<void>;
+    lose(): Promise<void>;
+  }[] = [];
+  mocks.message.mockImplementation(
+    (input: { text: string }) =>
+      new Promise<ProjectTaskRoomAppendOutcome>((resolve, reject) => {
+        sends.push({
+          text: input.text,
+          finish: (outcome) => act(async () => resolve(outcome)),
+          lose: () => act(async () => reject(new Error('lost'))),
+        });
+      }),
+  );
+  return sends;
+}
+const committed = { kind: 'committed' } as ProjectTaskRoomAppendOutcome;
+const refused = {
+  kind: 'rejected',
+  reason: 'unsupported',
+} as ProjectTaskRoomAppendOutcome;
+const messageBox = () =>
+  screen.getByRole('textbox', {
+    name: 'Message the Task',
+  }) as HTMLTextAreaElement;
+const write = (value: string) =>
+  fireEvent.change(messageBox(), { target: { value } });
+const enter = () => fireEvent.keyDown(messageBox(), { key: 'Enter' });
+
+describe('writing on while a message is sent', () => {
+  afterEach(() => mocks.message.mockReset());
+
+  test('Enter empties the box at once and later messages go one by one, in order', async () => {
+    const sends = heldMessages();
+    render(<TaskRoomComposer {...props} />);
+    write('Alpha note');
+    enter();
+    expect(messageBox().value).toBe('');
+    expect(messageBox().disabled).toBe(false);
+    await waitFor(() => expect(sends).toHaveLength(1));
+    write('Bravo note');
+    enter();
+    expect(messageBox().value).toBe('');
+    write('Charlie note');
+    enter();
+    write('Delta half');
+    expect(sends).toHaveLength(1);
+    await sends[0]!.finish(committed);
+    await waitFor(() => expect(sends).toHaveLength(2));
+    expect(messageBox().value).toBe('Delta half');
+    await sends[1]!.finish(committed);
+    await waitFor(() => expect(sends).toHaveLength(3));
+    await sends[2]!.finish(committed);
+    expect(sends.map(({ text }) => text)).toEqual([
+      'Alpha note',
+      'Bravo note',
+      'Charlie note',
+    ]);
+    expect(messageBox().value).toBe('Delta half');
+  });
+
+  test('a refused message comes back in front, and none overtakes it', async () => {
+    const sends = heldMessages();
+    render(<TaskRoomComposer {...props} />);
+    write('Alpha note');
+    enter();
+    await waitFor(() => expect(sends).toHaveLength(1));
+    write('Bravo note');
+    enter();
+    write('Charlie half');
+    await sends[0]!.finish(refused);
+    expect(messageBox().value).toBe('Alpha note\nBravo note\nCharlie half');
+    expect(sends).toHaveLength(1);
+    expect(screen.getByText('Message rejected. Draft retained.')).toBeTruthy();
+  });
+
+  test('an unknown outcome holds what was written since until it is settled', async () => {
+    const sends = heldMessages();
+    render(<TaskRoomComposer {...props} />);
+    write('Alpha note');
+    enter();
+    await waitFor(() => expect(sends).toHaveLength(1));
+    write('Bravo note');
+    enter();
+    write('Charlie half');
+    await sends[0]!.lose();
+    expect(messageBox().value).toBe('Alpha note');
+    expect(messageBox().disabled).toBe(true);
+    expect(screen.getByText(/What you typed since comes back/)).toBeTruthy();
+    expect(sends).toHaveLength(1);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same room message' }),
+    );
+    await waitFor(() => expect(sends).toHaveLength(2));
+    await sends[1]!.finish({ kind: 'duplicate' } as typeof committed);
+    await waitFor(() => expect(sends).toHaveLength(3));
+    expect(sends.map(({ text }) => text)).toEqual([
+      'Alpha note',
+      'Alpha note',
+      'Bravo note',
+    ]);
+    await sends[2]!.finish(committed);
+    expect(messageBox().value).toBe('Charlie half');
+  });
+
+  test('discarding an unknown message keeps what was written since', async () => {
+    const sends = heldMessages();
+    render(<TaskRoomComposer {...props} />);
+    write('Alpha note');
+    enter();
+    await waitFor(() => expect(sends).toHaveLength(1));
+    write('Bravo half');
+    await sends[0]!.lose();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Discard',
+      }),
+    );
+    expect(messageBox().value).toBe('Bravo half');
+    expect(messageBox().disabled).toBe(false);
+    expect(sends).toHaveLength(1);
+  });
+
+  test('a message written while an Agent is asked goes to the same Agent', async () => {
+    const requests: { prompt: string; done(value: unknown): void }[] = [];
+    mocks.agent.mockImplementation(
+      (input: { prompt: string }) =>
+        new Promise((done) => {
+          requests.push({ prompt: input.prompt, done });
+        }),
+    );
+    try {
+      render(<TaskRoomComposer {...props} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Ask an agent' }));
+      fireEvent.click(
+        screen.getByRole('option', { name: /^Researcher Agent @researcher\b/ }),
+      );
+      write('Explore this');
+      enter();
+      await waitFor(() => expect(requests).toHaveLength(1));
+      write('Then that');
+      enter();
+      expect(requests).toHaveLength(1);
+      await act(async () =>
+        requests[0]!.done({
+          kind: 'recorded',
+          record: { state: 'dispatched' },
+        }),
+      );
+      await waitFor(() => expect(requests).toHaveLength(2));
+      expect(requests.map(({ prompt }) => prompt)).toEqual([
+        'Explore this',
+        'Then that',
+      ]);
+      expect(mocks.message).not.toHaveBeenCalled();
+    } finally {
+      mocks.agent.mockReset();
+    }
+  });
+});
+
 test.each(['committed', 'duplicate'] as const)(
   'returns to the original input after a %s Enter send and body focus loss',
   async (kind) => {
@@ -629,8 +786,6 @@ test.each(['committed', 'duplicate'] as const)(
     fireEvent.change(textbox, { target: { value: 'Hello team' } });
     fireEvent.keyDown(textbox, { key: 'Enter' });
     await waitFor(() => expect(mocks.message).toHaveBeenCalledOnce());
-    expect(textbox.matches(':disabled')).toBe(true);
-    // Observe or model focus falling to body while the input is pending.
     act(() => moveFocusToBody(textbox));
     expect(document.activeElement).toBe(document.body);
     await act(async () => acknowledge({ kind }));
@@ -659,7 +814,7 @@ test('waits until the human mutation releases its pending lock before restoring 
   mocks.messagePending = true;
   view.rerender(<TaskRoomComposer {...props} />);
   await act(async () => acknowledge({ kind: 'committed' }));
-  expect(textbox.matches(':disabled')).toBe(true);
+  expect(textbox.matches(':disabled')).toBe(false);
   expect(document.activeElement).toBe(document.body);
   mocks.messagePending = false;
   view.rerender(<TaskRoomComposer {...props} />);
@@ -841,7 +996,7 @@ test.each([
         if (timing === 'before acknowledgement') act(() => outside.remove());
       }
       await act(async () => acknowledge({ kind: 'committed' }));
-      expect(textbox.matches(':disabled')).toBe(true);
+      expect(textbox.matches(':disabled')).toBe(false);
       if (timing === 'during unlock wait') {
         act(() => outside.focus());
         expect(document.activeElement).toBe(outside);

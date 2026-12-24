@@ -19,6 +19,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -92,6 +93,9 @@ function startsWithSelectedPerson(value: string, person?: string) {
     text.startsWith(mention) && /^(?:\s|$)/.test(text.slice(mention.length))
   );
 }
+
+/** Each text on a line of its own, in the order they were written. */
+const inOrder = (...texts: string[]) => texts.filter(Boolean).join('\n');
 
 function recoveryAt(owner?: string) {
   try {
@@ -196,6 +200,17 @@ export function TaskRoomComposer({
   }, [notice]);
   const [preparing, setPreparing] = useState(false);
   const sendInFlight = useRef(false);
+  /**
+   * While `draft` is being sent the box stays open and holds `next`. Enter
+   * puts that in line; it goes once the message before it was answered.
+   */
+  const [next, setNext] = useState('');
+  const [waiting, setWaiting] = useState<
+    { text: string; recipient: typeof recipient }[]
+  >([]);
+  const ended = useRef<'sent' | 'kept'>(undefined);
+  const [sendWaiting, setSendWaiting] = useState(false);
+  const typedSince = inOrder(...waiting.map(({ text }) => text), next);
   const [includeBrief, setIncludeBrief] = useState(true);
   const [reviewedBriefDigest, setReviewedBriefDigest] = useState<string>();
   const [preview, setPreview] = useState<TaskRoomContextSnapshot>();
@@ -263,13 +278,16 @@ export function TaskRoomComposer({
       removeTaskRoomDraft(recoveryOwner, recoveryBaseline.current.saved);
       recoveryBaseline.current = { owner: recoveryOwner, saved: undefined };
       setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
-      setDraft('');
+      // What was typed after the discarded message was not discarded.
+      setDraft(typedSince);
+      setWaiting([]);
+      setNext('');
       attachments.clear();
       setRecipient(undefined);
       setLeadingPerson(undefined);
       setUnconfirmed(undefined);
       setUnconfirmedMessage(undefined);
-      setDraftOwner(undefined);
+      setDraftOwner(typedSince ? owner : undefined);
       setReviewedBriefDigest(undefined);
       setPreview(undefined);
       setIncludeBrief(true);
@@ -283,6 +301,7 @@ export function TaskRoomComposer({
   };
   const { DiscardModal } = useUnsavedGuard(
     !!draft ||
+      !!typedSince ||
       !!recipient ||
       !!unconfirmed ||
       !!unconfirmedMessage ||
@@ -341,13 +360,35 @@ export function TaskRoomComposer({
     draftOwner,
     owner,
   ]);
-  const pending =
-    preparing || request.isPending || message.isPending || attachments.busy;
+  const sending = preparing || request.isPending || message.isPending;
+  const pending = sending || attachments.busy;
   const recoveryHeld =
     !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
   const recoveryLocked =
     !!unconfirmed || !!unconfirmedMessage || connectionChanged || recoveryHeld;
   const locked = pending || checkingBrief || recoveryLocked;
+  // Sending never closes the box, only what is left unknown after it does.
+  const boxLocked = sending ? connectionChanged || recoveryHeld : locked;
+  useLayoutEffect(() => {
+    if (sending || unconfirmed || unconfirmedMessage || connectionChanged)
+      return;
+    const how = ended.current;
+    ended.current = undefined;
+    if (!how || !typedSince) return;
+    setDraftOwner(owner);
+    const [first, ...rest] = waiting;
+    if (how === 'sent' && first) {
+      setDraft(first.text);
+      setRecipient(first.recipient);
+      setWaiting(rest);
+      setSendWaiting(true);
+      return;
+    }
+    // Not sent: it is back in front, and none of the later ones overtakes it.
+    setDraft((current) => inOrder(current, typedSince));
+    setWaiting([]);
+    setNext('');
+  });
   const [teamOwner, setTeamOwner] = useState<string>();
   const [invitee, setInvitee] = useState<string>();
   const canInvite =
@@ -566,6 +607,7 @@ export function TaskRoomComposer({
     let focusReturnQueued = false;
     setNotice('');
     sendInFlight.current = true;
+    ended.current = 'kept';
     setPreparing(true);
     try {
       if (!recipient && !unconfirmedMessage && draft.trim().startsWith('/')) {
@@ -600,6 +642,7 @@ export function TaskRoomComposer({
             requestScope: scope,
           });
           if (currentOwner.current !== owner || !scope.isCurrent()) return;
+          ended.current = 'sent';
           setDraft((current) => (current === draft ? '' : current));
           setNotice('');
         } catch (error) {
@@ -739,6 +782,7 @@ export function TaskRoomComposer({
           )
             return;
           if (outcome.kind === 'recorded') {
+            ended.current = 'sent';
             setDraft((current) => (current === draft ? '' : current));
             setRecipient(undefined);
             attachments.clear();
@@ -824,6 +868,7 @@ export function TaskRoomComposer({
             focusReturnQueued = true;
             setReturnToMessage(focusAttempt);
           }
+          ended.current = 'sent';
           setDraft((current) => (current === draft ? '' : current));
           setLeadingPerson(undefined);
           attachments.clear();
@@ -845,6 +890,24 @@ export function TaskRoomComposer({
       sendInFlight.current = false;
       setPreparing(false);
     }
+  };
+  const sendFirstWaiting = useEffectEvent(() => {
+    void submit();
+    if (sendInFlight.current) return;
+    // It could not start: everything is back in the box.
+    setDraft(inOrder(draft, typedSince));
+    setWaiting([]);
+    setNext('');
+  });
+  useLayoutEffect(() => {
+    if (!sendWaiting) return;
+    setSendWaiting(false);
+    sendFirstWaiting();
+  }, [sendWaiting]);
+  const putInLine = () => {
+    if (!next.trim()) return;
+    setWaiting((current) => [...current, { text: next, recipient }]);
+    setNext('');
   };
   return (
     <div
@@ -963,22 +1026,28 @@ export function TaskRoomComposer({
         <p role="status">
           Couldn’t confirm this message was sent. Retry sends the same message;
           discarding only removes your local copy.
+          {typedSince && ' What you typed since comes back after that.'}
         </p>
       )}
       {unconfirmed && (
         <p role="status">
           This request has an unknown outcome and may already be running. Retry
           uses the same operation; discarding only removes your local copy.
+          {typedSince && ' What you typed since comes back after that.'}
         </p>
       )}
       <RoomComposer
         id={`${id}-message`}
         label="Message the Task"
         placeholder="Message the Task…"
-        value={draft}
+        value={sending && !connectionChanged ? next : draft}
         textareaRef={textarea}
-        disabled={!writable || locked || !scope}
+        disabled={!writable || boxLocked || !scope}
         onValueChange={(value, caret) => {
+          if (sending) {
+            setNext(value);
+            return;
+          }
           setNotice('');
           setDraftOwner(owner);
           setDraft(value);
@@ -987,14 +1056,18 @@ export function TaskRoomComposer({
           mention.find(value, caret);
         }}
         onSend={() => {
-          if (!composing) void submit();
+          if (composing) return;
+          if (sending) putInLine();
+          else void submit();
         }}
+        queuesWhilePending={sending && !!next.trim()}
         canSend={
           writable &&
           !recoveryHeld &&
           !connectionChanged &&
           !!scope &&
           (!!draft.trim() ||
+            (sending && !!next.trim()) ||
             attachments.files.length > 0 ||
             !!unconfirmed?.attachments?.length ||
             !!unconfirmedMessage?.attachments?.length) &&

@@ -53,6 +53,7 @@ export function RoomComposer({
   onSend,
   canSend,
   pending = false,
+  queuesWhilePending = false,
   sendLabel,
   sendOnEnter = true,
   readOnly = false,
@@ -75,6 +76,8 @@ export function RoomComposer({
   onSend(): void;
   canSend: boolean;
   pending?: boolean;
+  /** The box holds a next message, which `onSend` puts in line meanwhile. */
+  queuesWhilePending?: boolean;
   /** Accessible name of the send button, such as "Send to task room". */
   sendLabel: string;
   /** Set false for requests that require the explicit send control. */
@@ -160,8 +163,9 @@ export function RoomComposer({
     onMessage: (message) => port?.setError(message),
   });
 
+  const busy = pending && !queuesWhilePending;
   const send = () => {
-    if (canSend && !pending) onSend();
+    if (canSend && !busy) onSend();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // A key that belongs to an IME composition is the IME's: neither the @
@@ -302,9 +306,9 @@ export function RoomComposer({
             type="button"
             variant="primary"
             className="room-composer__send"
-            aria-label={pending ? 'Sending…' : sendLabel}
+            aria-label={busy ? 'Sending…' : sendLabel}
             title={sendLabel}
-            pending={pending}
+            pending={busy}
             pendingLabel="Sending…"
             disabled={!canSend}
             onClick={send}
