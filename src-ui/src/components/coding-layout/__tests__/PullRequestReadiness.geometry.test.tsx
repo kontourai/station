@@ -1,6 +1,5 @@
 /** @vitest-environment jsdom */
 
-import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -40,7 +39,7 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
     let css: string;
     beforeAll(async () => {
       browser = await chromium.launch();
-      css = `${resolveCssImports(resolve(HERE, '../../../index.css'))}\n${readFileSync(resolve(HERE, '../PullRequestReviewPanel.css'), 'utf8')}`;
+      css = `${resolveCssImports(resolve(HERE, '../../../index.css'))}\n${resolveCssImports(resolve(HERE, '../PullRequestReviewPanel.css'))}`;
       assertNoImportsSurvive(css);
     });
     afterAll(async () => {

@@ -117,7 +117,7 @@ test.each([
   const { browser, page, errors } = await render(state, theme, width);
   try {
     await page.getByRole('button', { name: 'Working' }).click();
-    const dialog = page.getByRole('dialog', { name: 'This chat' });
+    const dialog = page.getByRole('dialog', { name: 'Details' });
     await dialog.waitFor();
     const row = dialog.locator('[data-station-tools]');
     await row.waitFor();

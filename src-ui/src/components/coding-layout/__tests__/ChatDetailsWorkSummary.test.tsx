@@ -2,8 +2,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { ChatDetailsWorkSummary } from '../ChatDetailsInspectorBlocks';
+
+// No pull requests are linked: the line is made of what Details holds.
+vi.mock(
+  '../../pull-requests/useConversationPullRequestLinks',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../../pull-requests/useConversationPullRequestLinks')
+    >()),
+    useConversationPullRequestLinks: () => ({
+      links: { data: { links: [] }, isLoading: false, isError: false },
+    }),
+  }),
+);
 
 type Props = ComponentProps<typeof ChatDetailsWorkSummary>;
 

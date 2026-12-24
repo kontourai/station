@@ -5776,10 +5776,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         // chat menu's in both (owner, 2026-12-23).
         redesigned: true,
         // The Chat inventory line opens Work, offered once this chat's
-        // inventory host has registered: never a line that opens nothing.
-        onOpenWork: sessionInventoryControls
-          ? () => openDetailsAt({ section: 'work' })
-          : undefined,
+        // inventory can be read here (its host and this Station's authority):
+        // never a line that opens nothing.
+        onOpenWork:
+          sessionInventoryControls && requestAuthority
+            ? () => openDetailsAt({ section: 'work' })
+            : undefined,
         canMutate: conversationCanMutate,
         // The Usage route opens Details at Usage, which is a section of it.
         target:

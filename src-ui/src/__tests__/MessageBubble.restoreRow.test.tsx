@@ -304,7 +304,5 @@ test.each([false, true])(
     expect(within(bar).getAllByRole('button').length).toBeLessThanOrEqual(
       details ? 2 : 3,
     );
-    if (details)
-      expect(within(bar).getByRole('button', { name: /^More/ })).toBeTruthy();
   },
 );

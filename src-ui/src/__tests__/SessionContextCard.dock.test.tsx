@@ -1391,7 +1391,12 @@ describe('the chat’s own worktree', () => {
       expect(request).toHaveProperty('expectedHead', present.head);
       expect(request).not.toHaveProperty('acceptUncommittedLoss');
       await waitFor(() => {
-        const workspace = within(card()!).getByText('Workspace').closest('li')!;
+        // The discarded worktree's own Workspace row (the top block's folder
+        // line also names "Workspace", for screen readers).
+        const workspace = within(card()!)
+          .getAllByText('Workspace')
+          .map((label) => label.closest('li'))
+          .find((row) => row?.textContent?.includes('Worktree discarded'))!;
         expect(within(workspace).getByText('Worktree discarded')).toBeTruthy();
         expect(workspace.querySelector('time[datetime]')).toBeTruthy();
         expect(workspace.textContent).not.toContain('/work/demo');
@@ -2429,8 +2434,8 @@ describe('the chat’s Station tools', () => {
     withStationTools(DELIVERED);
     fixture.stationToolsPreview = false;
     await renderDetailsDock(undefined, ['Setup']);
-    // Setup has drawn its rows: the folder it runs in is among them.
-    await waitFor(() => expect(card()!.textContent).toContain('Folder'));
+    // Setup has drawn its rows: the model it runs on is among them.
+    await waitFor(() => expect(card()!.textContent).toContain('Change model'));
     expect(stationRow(card()!)).toBeNull();
     expect(card()!.textContent).not.toContain('Station tools');
   });

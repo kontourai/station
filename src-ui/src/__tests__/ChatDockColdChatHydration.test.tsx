@@ -934,7 +934,8 @@ test.each([10080, 300])(
     await waitFor(() =>
       expect(usage.queryByText('Loading engine account')).toBeNull(),
     );
-    expect(accountRead.quotaReads).toBe(1);
+    // The account block loads with Usage; its one read lands after that.
+    await waitFor(() => expect(accountRead.quotaReads).toBe(1));
     if (windowDurationMins === 10080) {
       expect(usage.getByText('62% left')).toBeTruthy();
     } else {

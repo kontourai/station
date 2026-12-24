@@ -802,6 +802,9 @@ describe('pull request status', () => {
   test('a failed check in the readiness line reads as a notice, with its icon', async () => {
     snapshot.workspacePreview = true;
     snapshot.current = base({
+      // Mergeable, so the failed check is what the line leads with (a
+      // conflict would come first).
+      pullRequest: { ...base().pullRequest, mergeability: 'mergeable' },
       checks: {
         state: 'available',
         partial: false,

@@ -533,7 +533,9 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
     running.getByRole('button', { name: '2 changed files · +2 −1' }),
   ).toBeTruthy();
   unfold('Work');
-  const lineage = within(screen.getByRole('region', { name: 'Where it came from' }));
+  const lineage = within(
+    screen.getByRole('region', { name: 'Where it came from' }),
+  );
   expect(await lineage.findByText('Haiku → Sonnet')).toBeTruthy();
   // Delegated work and engine history are listed once, elsewhere.
   expect(lineage.queryByText('Reviewer · Subagent')).toBeNull();
@@ -645,7 +647,9 @@ test('Details’ section choices survive closing and reopening the inspector', (
   first.unmount();
   mount();
   unfold('Work');
-  expect(screen.queryByRole('region', { name: 'Where it came from' })).toBeNull();
+  expect(
+    screen.queryByRole('region', { name: 'Where it came from' }),
+  ).toBeNull();
   expect(screen.getByRole('region', { name: 'Checks' })).toBeTruthy();
 });
 
