@@ -5,7 +5,8 @@ import type { ComponentProps } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ChatDetailsWorkSummary } from '../ChatDetailsInspectorBlocks';
 
-// No pull requests are linked: the line is made of what Details holds.
+// The chat's linked pull requests, as a test sets them; none by default.
+const linked = vi.hoisted(() => ({ links: [] as unknown[] }));
 vi.mock(
   '../../pull-requests/useConversationPullRequestLinks',
   async (importOriginal) => ({
@@ -13,14 +14,21 @@ vi.mock(
       typeof import('../../pull-requests/useConversationPullRequestLinks')
     >()),
     useConversationPullRequestLinks: () => ({
-      links: { data: { links: [] }, isLoading: false, isError: false },
+      links: {
+        data: { links: linked.links },
+        isLoading: false,
+        isError: false,
+      },
     }),
   }),
 );
 
 type Props = ComponentProps<typeof ChatDetailsWorkSummary>;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  linked.links = [];
+});
 
 /**
  * Work's folded line says what is in Work, from what Details already holds,
@@ -31,7 +39,12 @@ function summary(details: Partial<Props['details']>) {
   const { container } = render(
     <QueryClientProvider client={new QueryClient()}>
       <ChatDetailsWorkSummary
-        data={{ conversationId: 'conversation-1' } as Props['data']}
+        data={
+          {
+            conversationId: 'conversation-1',
+            accountScope: {},
+          } as unknown as Props['data']
+        }
         details={
           {
             backgroundTasksRunning: 0,
@@ -55,7 +68,7 @@ test('the folded line names the changed files and running tasks', () => {
       } as Props['details']['gitStatus'],
       backgroundTasksRunning: 1,
     }),
-  ).toBe('4 files changed · 1 task running');
+  ).toBe('4 files · 1 task running');
 });
 
 test('one file reads as one', () => {
@@ -67,9 +80,22 @@ test('one file reads as one', () => {
         changes: [' M a.ts'],
       } as Props['details']['gitStatus'],
     }),
-  ).toBe('1 file changed');
+  ).toBe('1 file');
 });
 
 test('nothing in Work leaves the line empty', () => {
   expect(summary({})).toBe('');
+});
+
+// A narrow /chats panel cut "Checks failing" mid-word: the words are short.
+test('failing checks lead in short words', () => {
+  const pr = (ref: string, checks: string) => ({
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'acme', name: 'app' },
+    ref,
+    status: { state: 'current', pullRequestState: 'OPEN', checks, title: ref },
+  });
+  linked.links = [pr('1', 'failing'), pr('2', 'failing')];
+  expect(summary({})?.trim()).toBe('2 PRs · Checks failing');
 });

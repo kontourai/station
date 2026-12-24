@@ -55,32 +55,29 @@ export function ChatInspectorUsage({
           action={<Button onClick={() => void usage.refetch()}>Retry</Button>}
         />
       )}
-      {total && (
+      {/* Nothing reported is no block at all: a heading and "not reported"
+          say less than leaving it out. */}
+      {total && (total.tokens.totalTokens !== undefined || cost) && (
         <div className="chat-inspector__usage">
           <p>With delegated work</p>
-          {total.tokens.totalTokens === undefined && !cost ? (
-            // Two "Not reported" rows say less than one line.
-            <p>Tokens and cost not reported</p>
-          ) : (
-            <dl className="chat-inspector__facts">
+          <dl className="chat-inspector__facts">
+            <div>
+              <dt>Tokens</dt>
+              <dd>
+                {total.tokens.totalTokens?.toLocaleString() ?? 'Not reported'}
+              </dd>
+            </div>
+            <div>
+              <dt>Cost</dt>
+              <dd>{cost ?? 'Not reported'}</dd>
+            </div>
+            {(!total.tokens.complete || !total.cost.complete) && (
               <div>
-                <dt>Tokens</dt>
-                <dd>
-                  {total.tokens.totalTokens?.toLocaleString() ?? 'Not reported'}
-                </dd>
+                <dt>Coverage</dt>
+                <dd>{total.partialReasons.join(' · ') || 'Partial'}</dd>
               </div>
-              <div>
-                <dt>Cost</dt>
-                <dd>{cost ?? 'Not reported'}</dd>
-              </div>
-              {(!total.tokens.complete || !total.cost.complete) && (
-                <div>
-                  <dt>Coverage</dt>
-                  <dd>{total.partialReasons.join(' · ') || 'Partial'}</dd>
-                </div>
-              )}
-            </dl>
-          )}
+            )}
+          </dl>
         </div>
       )}
       {weekly && (

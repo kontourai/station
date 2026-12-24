@@ -143,11 +143,11 @@ function ChangedFiles({
       {onReview && (
         <Button
           size="sm"
-          variant="ghost"
+          variant="secondary"
           className="chat-details-work__review"
           onClick={onReview}
         >
-          Review
+          Review changes
         </Button>
       )}
     </section>

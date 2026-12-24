@@ -141,7 +141,11 @@ export function ChatDetailsUsage() {
         // what an admin alone may see is decided inside ChatUsageAccount.
         <p>Account limits · {ACCOUNT_UNBOUND}</p>
       )}
-      <h4>This chat so far</h4>
+      {/* A heading only over something: with nothing reported and the
+          context meter shown, the block is left out. */}
+      {(reportsStats || (percentage === null && !label)) && (
+        <h4>This chat so far</h4>
+      )}
       {reportsStats ? (
         <LazyBoundary
           load={loadConversationUsage}

@@ -134,11 +134,12 @@ export function ChatDetailsSetup({
               >
                 Change model
               </Button>
-              <span id={caption}>{modelHint}</span>
             </div>
           )
         }
       >
+        {/* The note explains the model, so it sits under its name. */}
+        {onOpenModel && <p id={caption}>{modelHint}</p>}
         {onOpenModel && modelBlockedReason && (
           <div>
             <p>{modelBlockedReason}</p>

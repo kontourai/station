@@ -284,7 +284,8 @@ export function ChatDetailsWorkSummary({ data, details }: BlocksProps) {
     (link) => linkedPullRequestChecks(link) === 'failing',
   ).length;
   // The pull requests' count leads, as main's card listed them unfolded.
-  const pulls = `${rows.length} ${rows.length === 1 ? 'pull request' : 'pull requests'}`;
+  // Short words: the folded line shares a narrow panel with its heading.
+  const pulls = `${rows.length} ${rows.length === 1 ? 'PR' : 'PRs'}`;
   if (failing)
     return (
       <SummaryAlert tone="negative">
@@ -301,7 +302,7 @@ export function ChatDetailsWorkSummary({ data, details }: BlocksProps) {
     : 0;
   const running = details.backgroundTasksRunning;
   const parts = [
-    changed > 0 && `${changed} ${changed === 1 ? 'file' : 'files'} changed`,
+    changed > 0 && `${changed} ${changed === 1 ? 'file' : 'files'}`,
     rows.length > 0 && pulls,
     running > 0 && `${running} ${running === 1 ? 'task' : 'tasks'} running`,
   ].filter(Boolean);

@@ -625,9 +625,26 @@ button.session-context-card__line {
   inline-size: calc(100% + 2 * var(--k-space-2));
 }
 
-/* Review starts on Details' left edge: the ghost button's inline padding
-   moves outside it, as the folder line's action does on the right. */
+/* Review changes is a button of its own, on Details' left edge. */
 .chat-details-work__review {
   align-self: start;
-  margin-inline-start: calc(-1 * var(--k-space-1));
+}
+
+/* The popover's title starts on Details' one left edge. */
+.chat-details-sheet > .responsive-dialog-header {
+  padding-inline: var(--k-space-4);
+}
+
+/* Usage's blocks (context, account, this chat so far) stand as far apart
+   as Setup's and Work's rows. */
+.session-context-card__usage > .conversation-usage {
+  gap: var(--k-space-4);
+}
+
+/* A folded figure is never cut mid-word: a long one wraps under itself. */
+.session-context-card__section-summary {
+  white-space: normal;
+  text-align: end;
+  overflow: visible;
+  text-overflow: clip;
 }
