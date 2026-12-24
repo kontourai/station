@@ -168,7 +168,8 @@ left a request from any of them with no answer.
   page reads as catching up until the server says it has caught up. Changes that
   the server announces once and does not replay (Tasks, Projects, skills,
   schedules, plugins and the like) are read again, by that tab only
-  ([listener](../../src-ui/src/hooks/useServerEventsListener.ts)).
+  ([listener](../../src-ui/src/hooks/useServerEventsListener.ts)), also
+  when a tab opened in the background connects for the first time.
 - **No tab visible.** One hidden tab keeps its main stream, so notification
   sounds still play. A named Web Lock picks it, and the browser passes the lock
   on when that tab closes or crashes. Web Locks need HTTPS or `localhost`. On
