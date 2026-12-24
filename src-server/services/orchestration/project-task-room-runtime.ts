@@ -42,6 +42,7 @@ import {
   type SharedResultRef,
   TASK_ROOM_SHARED_RESULT_VERSION,
 } from '@kontourai/station-contracts/task-room-work';
+import { mergeText } from '@kontourai/station-shared/merge-text';
 import {
   LIVE_WORK_RECOVERY_SCHEMA_VERSION,
   type LiveWorkAuthorization,
@@ -2876,6 +2877,11 @@ export class ProjectTaskRoomRuntime {
     request: Request;
     intentId: string;
     desiredText: string;
+    /**
+     * The text `desiredText` was made from. What others changed since stays:
+     * without it, their words would count as deleted by this edit.
+     */
+    baseText?: string;
     /** Proposal acceptance must never overwrite an existing document. */
     onlyIfEmpty?: boolean;
     selection: { anchor: number; focus: number };
@@ -2915,12 +2921,20 @@ export class ProjectTaskRoomRuntime {
       // the planned document holds (#4008).
       nextIntentId: roomEditIntentId,
     });
+    const currentText = state.text();
+    const merged =
+      input.baseText === undefined
+        ? { text: input.desiredText, both: false }
+        : mergeText(input.baseText, input.desiredText, currentText);
     const plan = capability.plan({
-      currentText: state.text(),
-      desiredText: input.desiredText,
+      currentText,
+      desiredText: merged.text,
       selection: input.selection,
       pending: [],
     });
+    // Nothing of this edit is left to store, but the text may be another one.
+    if (plan.outcome === 'unchanged')
+      return { kind: 'unchanged', text: currentText } as const;
     if (plan.outcome !== 'planned') return { kind: plan.outcome };
     while (this.#plans.size >= 256)
       this.#plans.delete(this.#plans.keys().next().value!);
@@ -2938,6 +2952,7 @@ export class ProjectTaskRoomRuntime {
       optimistic: plan.batch.optimistic,
       selection: plan.batch.selection,
       operationCount: plan.batch.operations.length,
+      ...(merged.both ? { bothChanged: true as const } : {}),
     };
   }
 

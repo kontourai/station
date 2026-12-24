@@ -1836,6 +1836,14 @@ revision and current transport/account authority are checked again before
 effects and delivery. Membership changes wake subscribed streams; an invalid
 captured admission closes the stream, and the 15-second idle recheck remains.
 
+`POST /room/edit-plan` takes `intentId`, `desiredText`, `selection` and an
+optional `baseText`, the text the edit was made from. With it, only the
+difference is applied to the newest text; without it, `desiredText` replaces that
+text. A plan carries `bothChanged: true` when somebody else changed the same
+words, and both versions are in the text. `unchanged` answers with the stored
+`text`. [How edits meet](../design/shared-working-state.md#stored-documents-and-receipt-compatibility)
+explains the rule.
+
 Account-bound Devices cannot settle `/room/batches` or reach attachments,
 memory, personal review or personal agent requests. Discovery omits document writing.
 [Shared Task agent requests](#shared-task-agent-requests) use a separate

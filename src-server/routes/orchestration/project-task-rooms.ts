@@ -284,6 +284,10 @@ const editPlanSchema = z
   .object({
     intentId: z.string().min(1).max(256),
     desiredText: z.string().max(16 * 1024),
+    baseText: z
+      .string()
+      .max(16 * 1024)
+      .optional(),
     selection: z
       .object({
         anchor: z.number().int().nonnegative(),

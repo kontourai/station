@@ -1746,6 +1746,85 @@ describe('ProjectTaskRoomRuntime', () => {
     store.close();
   }, 600_000);
 
+  test("an agent's edit and a person's older text are both in the brief", async () => {
+    const store = new EventStore(
+      join(makeTempDir('station-room-two-writers-'), 'orchestration.sqlite'),
+    );
+    const { runtime } = runtimeComposition(store, {
+      taskRecord: { ...task, agentId: 'agent-1', sessionId: 'session-1' },
+    });
+    const request = new Request('http://station');
+    const agentWrites = async (desiredText: string) =>
+      expect(
+        await runtime.publishAgentDocumentEdit({
+          taskId: task.id,
+          agentId: 'agent-1',
+          sessionId: 'session-1',
+          provider: 'task-dispatch',
+          desiredText,
+        }),
+      ).toMatchObject({ kind: 'committed', text: desiredText });
+    const plan = (baseText: string, desiredText: string) =>
+      runtime.editPlan({
+        taskId: task.id,
+        request,
+        intentId: `browser-${desiredText.length}`,
+        baseText,
+        desiredText,
+        selection: { anchor: 0, focus: 0 },
+      });
+    const save = async (planned: Awaited<ReturnType<typeof plan>>) => {
+      if (planned.kind !== 'planned') throw new Error(planned.kind);
+      return runtime.submitBatch({
+        taskId: task.id,
+        request,
+        intentId: planned.intentId,
+        intentDigest: planned.digest,
+      });
+    };
+    try {
+      await agentWrites('Goal: open at nine.');
+      // The person still has the first text; the agent has written on.
+      await agentWrites('Goal: open at nine. Checked the crane.');
+      expect(
+        await save(
+          await plan('Goal: open at nine.', 'Goal: open early at nine.'),
+        ),
+      ).toMatchObject({
+        kind: 'committed',
+        text: 'Goal: open early at nine. Checked the crane.',
+      });
+
+      // The agent is faster than the person's planned edit.
+      const planned = await plan(
+        'Goal: open early at nine. Checked the crane.',
+        'Goal: open early at nine. Checked the crane. Ask Kim.',
+      );
+      await agentWrites('Goal: open early at nine. Checked the crane twice.');
+      const settled = await save(planned);
+      expect(settled.kind).toBe('committed');
+      expect('text' in settled && settled.text).toContain('twice');
+      expect('text' in settled && settled.text).toContain('Ask Kim.');
+
+      // Deleting what the agent has just changed does not delete its change.
+      const document = await runtime.document({ taskId: task.id, request });
+      if (document.kind !== 'snapshot' || !document.text)
+        throw new Error(document.kind);
+      const { text } = document;
+      await agentWrites(text.replace('twice', 'three times'));
+      const deletion = await plan(
+        text,
+        text.replace(' Checked the crane twice', ''),
+      );
+      if (deletion.kind === 'planned') await save(deletion);
+      const after = await runtime.document({ taskId: task.id, request });
+      expect('text' in after && after.text).toContain('three times');
+    } finally {
+      await runtime.close();
+      store.close();
+    }
+  });
+
   test('settles an associated agent edit with exact operation attribution and projects its live identity', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'station-room-agent-edit-'));
     directories.push(directory);

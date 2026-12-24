@@ -360,6 +360,7 @@ export function usePlanProjectTaskRoomEditMutation(taskId: string) {
     }: {
       intentId: string;
       desiredText: string;
+      baseText?: string;
       selection: { anchor: number; focus: number };
       requestScope?: ApiRequestScope;
     }) =>
