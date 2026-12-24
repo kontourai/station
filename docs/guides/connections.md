@@ -547,9 +547,9 @@ you brought from **Runs on**.
 
 Open the Station menu from the Station chip (a bordered button: its dot, the
 Station's name and a chevron on a desktop; the dot and chevron on a phone,
-where only **Can't connect** is also said in words), or press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. A
+where only **Can't connect** and a lasting **Busy** are also said in words), or press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. A
 state word follows the name only while the Station is not connected:
-**Reconnecting…**, **Can't connect**, **Awaiting approval**, **Needs access**
+**Reconnecting…**, **Busy**, **Can't connect**, **Awaiting approval**, **Needs access**
 (this device's credential was refused) or **Station changed** (the address now
 answers as a different Station). The chip says a state, never a verb: it opens
 the menu. A small **!** beside the dot means the Station has notices. The

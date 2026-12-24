@@ -536,7 +536,7 @@ describe('HeaderActions — self-describing connection surface', () => {
     // "Can't connect" a genuinely unreachable host produces.
     ['error', 'identity-mismatch', 'Station changed'],
     // station#2327: a Station answering slowly is not an unreachable one.
-    ['error', 'busy', 'Station is busy'],
+    ['error', 'busy', 'Busy'],
   ] as const)(
     'the visible label for %s/%s is inside the accessible name',
     (status, reason, visible) => {
@@ -565,6 +565,33 @@ describe('HeaderActions — self-describing connection surface', () => {
       'Default, Needs access, Station menu',
     );
   });
+
+  // A phone draws the word only with this class (control-surfaces.css). A
+  // colour alone says nothing to somebody who does not see it, and a stall that
+  // is over at once should not flash a word.
+  test.each([
+    ['busy', 2, false],
+    ['busy', 3, true],
+    ['busy', 7, true],
+    ['unreachable', 3, true],
+    ['authentication-failed', 1, false],
+  ] as const)(
+    'a phone says %s in words after %d failed tries: %s',
+    (reason, streak, said) => {
+      connectionStatus = 'error';
+      connectionReason = reason;
+      connectionFailureStreak = streak;
+      try {
+        renderHeader();
+        const state = document.querySelector('.app-toolbar__conn-state');
+        expect(state?.classList.contains('app-toolbar__conn-state--said')).toBe(
+          said,
+        );
+      } finally {
+        connectionFailureStreak = 0;
+      }
+    },
+  );
 
   // station#2327: the header hands the coordinator's streak to the
   // indicator, so a Station that has stayed busy for about a minute stops

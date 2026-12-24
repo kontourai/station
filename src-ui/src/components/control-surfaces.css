@@ -2266,19 +2266,19 @@
     line-height: 1;
     pointer-events: none;
   }
-  .app-toolbar__conn-state:not(.app-toolbar__conn-state--danger) {
+  .app-toolbar__conn-state:not(.app-toolbar__conn-state--said) {
     display: none;
   }
-  /* A Station that cannot be reached is said in words. The row keeps its
+  /* A Station that is away or stays busy is said in words. The row keeps its
      height: the wordmark gives up its place, and the words shorten last. */
-  .app-toolbar:has(.app-toolbar__conn-state--danger) .app-toolbar__brand {
+  .app-toolbar:has(.app-toolbar__conn-state--said) .app-toolbar__brand {
     display: none;
   }
-  .app-toolbar__conn:has(.app-toolbar__conn-state--danger) {
+  .app-toolbar__conn:has(.app-toolbar__conn-state--said) {
     flex: 0 1 auto;
     max-width: 100%;
   }
-  .app-toolbar__conn .app-toolbar__conn-state--danger {
+  .app-toolbar__conn .app-toolbar__conn-state--said {
     display: block;
     min-width: 0;
     overflow: hidden;
