@@ -8,6 +8,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { markHomeStartPainted } from '../../app-shell/after-home-paint';
+import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -32,7 +33,6 @@ import {
 } from '../../hooks/useStartSelection';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
-  dispatchNewChatIntent,
   type FleetRequest,
   MANAGE_FLEET_EVENT,
   type NewChatHandoff,
@@ -490,6 +490,7 @@ export function HomeStartComposer({
     else restoreDraft(first, rest);
   };
 
+  const showChat = () => showChatPageOrDock(() => setDockState(true));
   const noDock = () =>
     setNotice({
       text: 'No chat dock is open to take this. Open the chat dock and try again; your message is kept here.',
@@ -501,24 +502,32 @@ export function HomeStartComposer({
    * dock that took it may empty this field; if the dock's draft is then
    * dismissed (closed, or its setup journey cancelled), the text comes back.
    */
-  const handOff = (handoff: NewChatHandoff, agentSlug = agent?.slug) => {
+  const handOff = async (handoff: NewChatHandoff, agentSlug = agent?.slug) => {
     const target = agentSlug
       ? viewModel.flatList.find((candidate) => candidate.slug === agentSlug)
       : undefined;
     setMenu(null);
-    if (projectSlug) setDockState(true);
-    const accepted = dispatchNewChatIntent({
-      initialPrompt: prompt,
-      ...(startFiles.length ? { initialFiles: startFiles } : {}),
-      selection: start.startSelection(target ?? agent),
-      handoff,
-      // Dismissed: the dock's draft as it last read (edits included) comes
-      // back; started: it lives in its chat now.
-      onClosed: (outcome, dockDraft) => {
-        if (outcome === 'dismissed') draftStore.hold(dockDraft ?? prompt);
-        else clearSentOptions();
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const accepted = await openNewChatDraft(
+      {
+        initialPrompt: prompt,
+        ...(startFiles.length ? { initialFiles: startFiles } : {}),
+        selection: start.startSelection(target ?? agent),
+        handoff,
+        // Dismissed: the dock's draft as it last read (edits included) comes
+        // back; started: it lives in its chat now.
+        onClosed: (outcome, dockDraft) => {
+          if (outcome === 'dismissed') draftStore.hold(dockDraft ?? prompt);
+          else clearSentOptions();
+        },
       },
-    });
+      showChat,
+      undefined,
+      () => mounted.current,
+    );
+    inFlight.current = false;
+    if (!mounted.current) return;
     if (!accepted) {
       noDock();
       return;
@@ -792,19 +801,16 @@ export function HomeStartComposer({
     inFlight.current = true;
     setPending(true);
     setNotice(null);
-    void openNewChatDraft(
-      intent,
-      () => setDockState(true),
-      undefined,
-      isCurrentStart,
-    ).then((accepted) => {
-      if (accepted) return;
-      inFlight.current = false;
-      if (bound) firstRun?.declineDefault();
-      if (!mounted.current) return;
-      setPending(false);
-      if (isCurrentStart()) noDock();
-    });
+    void openNewChatDraft(intent, showChat, undefined, isCurrentStart).then(
+      (accepted) => {
+        if (accepted) return;
+        inFlight.current = false;
+        if (bound) firstRun?.declineDefault();
+        if (!mounted.current) return;
+        setPending(false);
+        if (isCurrentStart()) noDock();
+      },
+    );
   };
 
   // The sign-in sheet says "Your message is kept" while there is one to keep.

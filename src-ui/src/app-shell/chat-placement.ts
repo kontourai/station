@@ -49,13 +49,30 @@ export function subscribeCenterChatPageRequests(
   };
 }
 
+type ChatTabRequestListener = () => void;
+const chatTabRequestListeners = new Set<ChatTabRequestListener>();
+
+/** The region model answers: Chat's tab comes to the front of an open dock. */
+export function subscribeChatTabRequests(
+  listener: ChatTabRequestListener,
+): () => void {
+  chatTabRequestListeners.add(listener);
+  return () => {
+    chatTabRequestListeners.delete(listener);
+  };
+}
+
 /**
  * "Show Chat" for a writer outside the region model — the command palette,
  * a turn notification, a share or a new session. While the Coding centre owns
  * Chat that is its Chat page; opening the dock there would persist a visible
  * Chat region that renders nothing on the route (the region shells suspend
- * it). Anywhere else it is the dock, as before.
+ * it). Anywhere else it is the dock, with Chat's tab in front: a dock that is
+ * already open on another pane, such as the terminal, holds no mounted Chat to
+ * take a message, and opening it again would change nothing.
  */
 export function showChatPageOrDock(openDock: () => void): void {
-  if (!requestCenterChatPage()) openDock();
+  if (requestCenterChatPage()) return;
+  openDock();
+  for (const listener of [...chatTabRequestListeners]) listener();
 }
