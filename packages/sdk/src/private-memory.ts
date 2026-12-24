@@ -18,7 +18,7 @@ import type { ApiRequestScope } from './query-core';
 
 /**
  * Review, recall and brief a person's private memory
- * (`/api/knowledge/memory/*`, behind the `private-memory` preview).
+ * (`/api/knowledge/memory/*`, behind the default-off `privateMemory` setting).
  *
  * This is the public client: it speaks the HTTP routes and nothing else, and
  * never reaches the host's memory-root manager. The host decides who is

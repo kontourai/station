@@ -2,14 +2,14 @@
 
 [Issue #6294](https://github.com/kontourai/station/issues/6294) tracks decisions.
 Use the [current records](../../config/feature-previews/) for deadlines and
-promotion criteria; the December 21 retirement below removed most of them; 15 stay previews. A build can offer fewer previews. Device experiments and
+promotion criteria; the December 21 retirement below removed most of them; 14 stay previews. A build can offer fewer previews. Device experiments and
 the desktop installer have separate controls.
 
 ## December 21 retirement
 
 On December 21, 2026 the owner retired every Feature Preview but **Chat
-workspace**; later decisions, noted below as Postponed, kept 14 more as
-previews. Seven lanes removed 114 switches, their lifecycle records and
+workspace**; later decisions, noted below as Postponed, kept 13 more as
+previews. Seven lanes removed 115 switches, their lifecycle records and
 their settings rows. Previews whose behavior can spend credits, share data,
 widen access or start work by itself became Station settings, off by default
 and carried over once from a saved "on". The rest graduated into ordinary
@@ -26,8 +26,12 @@ Apps page replaces them.
 
 Postponed: Orbit stays a preview, so it adds no sidebar entry for everyone.
 
-Postponed: Private memory stays a preview until erasure works in Release 06.
-Its brief has no separate setting.
+Changed on 2026-12-24: Private memory is no longer held as a preview. It is
+the default-off `privateMemory` setting in **Your knowledge**, which gates
+both collecting memories and the brief new chats start with: Station cannot
+delete a memory yet, and rejecting one keeps its text, so nothing is collected
+until the operator turns it on. A home whose preview was saved on keeps it on,
+carried over once. Release 06 builds deletion in its own change.
 
 Postponed: Learning lifecycle review stays a preview; Release 06 turns it
 into Project memory.
@@ -990,7 +994,7 @@ comparison. Use the current records linked above when scheduling reviews.
 | `codex-bound-browser-device-tools` | 22 | Setting | Bound sessions can access private screens. #6379 fixed pending approvals after a bound call ended on December 13. | Verify approval cleanup and stale bindings on browser and device. Keep opt-in and recheck stability on January 12 or later. |
 | `durable-station-agent` | 22 | Hold | Journaling stores model and tool steps locally and can increase turn latency. | Compare latency and disk use, then interrupt a turn and check replay, uncertain requests and pending approvals. |
 | `opencode-native-engine` | 22 | Hold | The local server and ACP paths depend on version, effort settings and session history. | Compare policy and resume across supported versions, verify idle shutdown and test fallback. |
-| `private-memory` | 22 | Hold | Disabling hides retained personal records and the documented flow lacks full erasure. | Verify erasure, owner isolation, restoration and the contents of new engine prompts before expanding availability. |
+| `private-memory` | 22 | Setting (2026-12-24) | Disabling hides retained personal records and the documented flow lacks full erasure. | Verify erasure, owner isolation, restoration and the contents of new engine prompts before expanding availability. |
 | `provider-failover` | 22 | Setting | An ordered fallback can transmit a prompt to another provider and incur charges. | Keep routing consent explicit and check eligible refusals, uncertain outcomes and a disabled fallback. |
 | `host-reachability` | 23 | Setting | Making a host reachable can create a Tailscale Serve listener visible to its tailnet. | Prove publish and undo with an occupied port, a managed host and another application sharing Serve. |
 | `local-v1-gateway` | 23 | Setting | Loopback inference needs a scoped credential and can spend provider credits. | Verify revocation, spending controls and loopback-only behavior. Keep an explicit enable setting. |

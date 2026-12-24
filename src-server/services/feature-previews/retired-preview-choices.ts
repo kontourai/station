@@ -86,6 +86,9 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
   // Graduated, with Make reachable behind Developer tools; a saved "on"
   // keeps it without them (2026-12-24). No Settings row.
   { previewId: 'host-reachability', settingKey: 'hostReachabilityKept' },
+  // Became a setting, off by default, on 2026-12-24: collected memories
+  // cannot be deleted yet (Release 06). Gates collection and the brief.
+  { previewId: 'private-memory', settingKey: 'privateMemory' },
   // 2026-12-21: chat, connections and hosting.
   { previewId: 'pinned-local-host', settingKey: 'pinnedLocalHost' },
   { previewId: 'conversation-retention', settingKey: 'conversationRetention' },

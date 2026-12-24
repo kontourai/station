@@ -159,8 +159,8 @@ describe('knowledge-index routes', () => {
       });
       expect(response.status).toBe(404);
       expect(await response.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'private-memory',
+        code: 'setting_disabled',
+        setting: 'privateMemory',
       });
       expect(getEmbedder).not.toHaveBeenCalled();
     },

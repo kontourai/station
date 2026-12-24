@@ -107,6 +107,9 @@ import {
 import type { IAgent } from '../../types.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
+/** The `privateMemory` setting (it replaced the private-memory preview). */
+let privateMemorySetting = false;
+
 const CURRENT_API = 'http://station-dispatch-spawn.test';
 const OPERATOR_CREDENTIAL = 'test-only-operator-credential-dispatch-spawn';
 const ASSURANCE = 'station_control_assurance_insufficient';
@@ -615,6 +618,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        readAppConfigSync: () => ({ privateMemory: privateMemorySetting }),
         getLaunchabilityRevision: () => 0,
         // As `ConfigLoader.loadAgent` does: an unknown Agent throws.
         loadAgent: async (slug: string) => {
@@ -761,8 +765,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     );
     closers.push(() => result.projectRoomRuntime.close());
     await result.kitLifecycleReady;
-    if (options.privateMemories && !options.hosted)
-      await featurePreviews.setEnabled('private-memory', true);
+    privateMemorySetting = Boolean(options.privateMemories && !options.hosted);
     let resolvePort!: (port: number) => void;
     const listening = new Promise<number>((resolve) => {
       resolvePort = resolve;
@@ -1211,9 +1214,9 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       expect(result.status, body).toBe(200);
       expect(observed.has(label), body).toBe(true);
     };
-    await featurePreviews.setEnabled('private-memory', false);
+    privateMemorySetting = false;
     await chat('pitfall-owner', 'preview-off');
-    await featurePreviews.setEnabled('private-memory', true);
+    privateMemorySetting = true;
     await chat('pitfall-owner', 'first-match');
     await chat('pitfall-owner', 'repeat');
     await chat('pitfall-stranger', 'other-owner');

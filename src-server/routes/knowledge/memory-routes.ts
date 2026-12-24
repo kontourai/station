@@ -18,6 +18,7 @@ import {
 } from '../../knowledge-store/memory-review.js';
 import type { MemoryRootManager } from '../../knowledge-store/memory-root.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 
 interface MemoryRouteDeps {
   manager: MemoryRootManager;
@@ -136,13 +137,12 @@ const decisionInput = z
   })
   .strict();
 
-export const MEMORY_PREVIEW_DISABLED = {
-  success: false,
-  error: 'Enable Private memory in Settings → Advanced → Feature previews.',
-  code: 'feature_preview_disabled',
-  previewId: 'private-memory',
-  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
-} as const;
+/** While the default-off `privateMemory` setting is off. */
+export const MEMORY_SETTING_DISABLED = settingDisabledRefusal(
+  'privateMemory',
+  'Private memory',
+  { section: 'Your knowledge', view: 'knowledge', highlight: 'private-memory' },
+);
 
 export function isMemoryRootId(value: unknown): boolean {
   return typeof value === 'string' && /^root:memory:[a-f0-9]{64}$/.test(value);
@@ -151,7 +151,7 @@ export function isMemoryRootId(value: unknown): boolean {
 export function createMemoryRoutes(deps: MemoryRouteDeps) {
   const app = new Hono();
   app.use('/memory/*', async (c, next) => {
-    if (!deps.enabled()) return c.json(MEMORY_PREVIEW_DISABLED, 404);
+    if (!deps.enabled()) return c.json(MEMORY_SETTING_DISABLED, 404);
     await next();
   });
 

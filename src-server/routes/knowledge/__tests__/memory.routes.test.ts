@@ -63,8 +63,8 @@ test('memory routes require the preview and owner, and expose proposals only exp
   const off = await app.request('/memory/root', { method: 'POST', headers });
   expect(off.status).toBe(404);
   expect(await off.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'private-memory',
+    code: 'setting_disabled',
+    setting: 'privateMemory',
   });
   expect(await store.listRoots()).toEqual([]);
   enabled = true;

@@ -923,6 +923,18 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
+    key: 'privateMemory',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Private memory',
+    help: 'Station keeps memories from your chats for you to check, and new chats start with what you confirmed.',
+    // Replaced the `private-memory` preview; read at each memory route, each
+    // proposal and each brief (runtime-routes.ts `memoryEnabled`).
+    description:
+      'Collected memories cannot be deleted yet; rejecting one keeps its text. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'hostReachabilityKept',
     scope: 'station',
     descriptor: { kind: 'boolean' },

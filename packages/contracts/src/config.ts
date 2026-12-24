@@ -448,6 +448,17 @@ export interface AppConfig {
    */
   hostReachabilityKept?: boolean;
   /**
+   * Private memory: Station collects memories from a person's chats into
+   * their private store for them to check, and new chats start with a brief
+   * of what they confirmed. **Default off**: a collected memory cannot be
+   * deleted yet (Release 06 adds deletion), so nothing is collected until
+   * the operator turns this on. Replaced the `private-memory` Feature
+   * Preview; a saved on choice is carried here once at startup. Gates
+   * collection and the brief together. Only the Station operator in person
+   * can change it.
+   */
+  privateMemory?: boolean;
+  /**
    * Pull request agent feedback on a personal Station: Station checks the
    * pull requests a chat or Task keeps with the host's `gh` login every few
    * minutes, shows their status, and, where a person turned it on for a

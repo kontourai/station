@@ -416,12 +416,19 @@ flowchart LR
 The arrows show data flow. They do not imply automatic indexing or that every
 caller may read or rebuild every root.
 
-## Private memory preview
+<a id="private-memory-preview"></a>
 
-**Private memory** is off by default in Settings → Advanced → Feature previews.
-With the preview on, the host operator can create their author-private memory
-root through `POST /api/knowledge/memory/root`. Disabling the preview hides the
-root and refuses memory operations; saved records and proposals remain on disk.
+## Private memory
+
+**Private memory** is a Station setting in **Settings → Your knowledge**, off
+by default (`privateMemory`; it replaced the Private memory Feature Preview on
+2026-12-24, and a Station whose preview was on keeps it on). It covers both
+collecting memories and the brief new chats start with. It starts off because a
+collected memory cannot be deleted yet and rejecting one keeps its text. With
+it on, the host operator can create their author-private memory root through
+`POST /api/knowledge/memory/root`. Turning it off hides the root and refuses
+memory operations, answering `setting_disabled`; saved records and proposals
+remain on disk. Only the Station operator in person can change it.
 Project membership and delegation do not grant access to this root.
 
 On Windows, Corpus can recover interrupted private memory writes when Station

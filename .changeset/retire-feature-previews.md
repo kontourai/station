@@ -3,11 +3,11 @@
 '@kontourai/station-cli': patch
 ---
 
-Retire most Feature Previews (owner decision, December 21, 2026). Fifteen
+Retire most Feature Previews (owner decision, December 21, 2026). Fourteen
 stay previews: `chat-workspace`, `work-follow-up`, the four Open Factory
 previews, `context-compaction`, `visual-assistance`, `walkthroughs`,
-`apps-library`, `pane-apps`, `standing-agents`, `private-memory`,
-`learning-lifecycle-review` and `task-capabilities`. Previews whose behavior can spend credits, share data, widen access
+`apps-library`, `pane-apps`, `standing-agents`, `learning-lifecycle-review`
+and `task-capabilities`. Previews whose behavior can spend credits, share data, widen access
 or start work by itself become Station settings, each added to `AppConfig`
 and the settings registry, off by default: `continueUnattendedAfterRestart`,
 `coordinatorChat`, `projectSchedules`, `githubAutomationObservations`,
@@ -16,8 +16,11 @@ and the settings registry, off by default: `continueUnattendedAfterRestart`,
 `desktopNearbyDiscovery`, `stationDefaultTools`, `codexBoundTools`,
 `durableStationAgent`, `peerDelegationRecovery`, `fleetConsumerProbes`,
 `dynamicRoutePublications`, `localV1Gateway`, `memberPasskeys`,
-`pluginToolGateway` and `storageSizeSamples`. A home whose saved preview
-choice was on starts with its setting on, once.
+`pluginToolGateway`, `storageSizeSamples` and `privateMemory`. A home whose
+saved preview choice was on starts with its setting on, once. `privateMemory`
+gates collecting private memories and the brief made from them together;
+memories cannot be deleted yet, so it stays off until the operator turns it
+on. `hostReachabilityKept` has no Settings row.
 
 The other previews are now always available. Clients released before then
 still find each one listed as a read-only `graduated` catalog entry where its

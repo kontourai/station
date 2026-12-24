@@ -1396,7 +1396,7 @@ export interface StationCapabilityFlags {
   /**
    * Review, recall and briefing for private memory
    * (`/api/knowledge/memory/queue|recall|brief|measurement`). The routes also
-   * need the `private-memory` preview; absent on hosted deployments, which
+   * need the default-off `privateMemory` setting; absent on hosted deployments, which
    * never serve private memory.
    */
   privateMemoryReview?: boolean;

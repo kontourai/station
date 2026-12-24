@@ -1139,10 +1139,14 @@ A mismatch or a registry unable to pin that registration returns 409 before
 creation. Older hosts may ignore the field. A host from before December 21,
 2026 honors it only while its Scoped recall preview is on.
 
-## Private memory preview
+<a id="private-memory-preview"></a>
 
-With the default-off `private-memory` Feature Preview enabled on a personal
-Station, `POST /api/knowledge/memory/root` lets the host operator register their
+## Private memory
+
+With the default-off `privateMemory` setting on (it replaced the
+`private-memory` Feature Preview on 2026-12-24; a home whose preview was on
+keeps it on, and older clients still find `private-memory` as a `graduated`
+catalog entry that follows it) on a personal Station, `POST /api/knowledge/memory/root` lets the host operator register their
 author-private memory root. `POST /api/knowledge/memory/proposals` takes
 `{requestKey, candidate, evidence}` and stages a Corpus create proposal; the
 body is limited to 1 MiB. Matching retries return the same proposal ID, while
@@ -1160,8 +1164,10 @@ competing correction returns 409. Approval requires a separate decision.
 For chat preferences, `GET /api/knowledge/memory/chat-modes` returns
 `data.modes` on supported personal hosts. The owner can read or update `/api/knowledge/memory/chats/:conversationId` with
 `GET` or `PUT`. Send `{mode}` and read `data.mode`. The values are
-`normal`, `read-only` and `temporary`. A missing route, a hosted Station, or
-a host from before December 21, 2026 whose preview is off returns 404. Access to another person's chat is refused.
+`normal`, `read-only` and `temporary`. A missing route or a hosted Station
+returns 404; with the `privateMemory` setting off, a current host answers 404
+`setting_disabled`, and an older host whose preview is off answers 404 too.
+Access to another person's chat is refused.
 
 A chat a person starts gets [Station's default tools](../guides/self-configuring-agent.md#station-tools-in-your-own-chats).
 To start one without them, add `"stationTools": "none"` to the foreground

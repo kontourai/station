@@ -111,6 +111,9 @@ import {
 } from '../../mcp/station-knowledge-native-tools.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
+/** The `privateMemory` setting (it replaced the private-memory preview). */
+let privateMemorySetting = false;
+
 vi.mock(
   '@kontourai/station-contracts/terminal-transport',
   async (importOriginal) => {
@@ -501,6 +504,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       home,
       createLogger({ name: 'scoped-recall-test' }),
     );
+    privateMemorySetting = false;
     const appConfig = realAppConfig
       ? new ConfigLoader({ projectHomeDir: home })
       : undefined;
@@ -524,6 +528,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         getProjectHomeDir: () => home,
         loadAppConfig: () =>
           terminalProof ? { terminalShell: '/bin/sh' } : {},
+        readAppConfigSync: () => ({ privateMemory: privateMemorySetting }),
       },
       logger,
       activeAgents: new Map(),
@@ -1036,7 +1041,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect((await fetch(base + path + '/chat-modes', { headers })).status).toBe(
       404,
     );
-    await featurePreviews.setEnabled('private-memory', true);
+    privateMemorySetting = true;
     expect(await asOperatorUi(base, path + '/chat-modes')).toMatchObject({
       data: { modes: ['normal', 'read-only', 'temporary'] },
     });
@@ -1084,9 +1089,9 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         })
       ).success,
     ).not.toBe(true);
-    await featurePreviews.setEnabled('private-memory', false);
+    privateMemorySetting = false;
     expect((await chat('a-chat', 'normal')).status).toBe(404);
-    await featurePreviews.setEnabled('private-memory', true);
+    privateMemorySetting = true;
     expect(await (await chat('a-chat')).json()).toMatchObject({
       data: { mode: 'temporary' },
     });
@@ -2283,13 +2288,13 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   }
 
   test('binding a personal home during a Knowledge read withholds the record until unbound', async () => {
-    const { base, home, knowledge, featurePreviews } = await setup(
+    const { base, home, knowledge } = await setup(
       false,
       undefined,
       undefined,
       true,
     );
-    await featurePreviews.setEnabled('private-memory', true);
+    privateMemorySetting = true;
     const id = 'a-agent';
     const bind = await channelBinding(home, id, null);
     const call = nativeKnowledgeCaller(base, id, A);
@@ -2400,7 +2405,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       });
       const room = nativeKnowledgeCaller(base, sessionId, A);
       const direct = nativeKnowledgeCaller(base, 'a-agent', A);
-      await featurePreviews.setEnabled('private-memory', true);
+      privateMemorySetting = true;
       expect((await direct('list_knowledge_roots', {})).data).toContainEqual(
         expect.objectContaining({ displayName: 'OPERATOR-PERSONAL-NOTE' }),
       );

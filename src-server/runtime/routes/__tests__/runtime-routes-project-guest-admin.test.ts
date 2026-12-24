@@ -101,6 +101,9 @@ import {
   isProjectMemberPluginScaffold,
 } from '../runtime-routes.js';
 
+/** The `privateMemory` setting (it replaced the private-memory preview). */
+let privateMemorySetting = false;
+
 vi.mock('../runtime-route-support.js', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('../runtime-route-support.js')>();
@@ -398,6 +401,7 @@ describe('project guest administration over the production composition', () => {
     fixtureClosers.push(() => applicationSessions?.close());
 
     let appConfig: Record<string, unknown> = {};
+    privateMemorySetting = false;
     const app = new Hono();
     // A real bus, so /events relays through the production gates.
     const eventBus = new EventBus();
@@ -510,6 +514,10 @@ describe('project guest administration over the production composition', () => {
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: async () => ({ ...appConfig }),
+        readAppConfigSync: () => ({
+          ...appConfig,
+          privateMemory: privateMemorySetting,
+        }),
         mutateAppConfig: async (
           mutate: (current: Record<string, unknown>) => Record<string, unknown>,
         ) => {
@@ -4827,7 +4835,7 @@ describe('project guest administration over the production composition', () => {
       'Memory private',
     );
     vi.stubEnv('STATION_HOME', h.homeDir);
-    await h.featurePreviews.setEnabled('private-memory', true);
+    privateMemorySetting = true;
     const created = await h.request(
       '/api/knowledge/memory/root',
       h.operatorHeaders({ method: 'POST' }),

@@ -637,7 +637,7 @@ import { createKnowledgeStoreRoutes } from '../../routes/knowledge/knowledge-sto
 import {
   createMemoryRoutes,
   isMemoryRootId,
-  MEMORY_PREVIEW_DISABLED,
+  MEMORY_SETTING_DISABLED,
 } from '../../routes/knowledge/memory-routes.js';
 import { createNeo4jGraphRoutes } from '../../routes/knowledge/neo4j-graph-routes.js';
 import { createStationControlCallerRoutes } from '../../routes/mcp/station-control-caller-route.js';
@@ -15065,21 +15065,25 @@ export function configureRuntimeRoutes(
       () => true,
     ),
   );
-  // Private memory stays a Feature Preview until erasure works (Release 06).
-  // Hosted Stations do not offer it.
-  const privateMemoryPreview = isPersonalHost
-    ? context.featurePreviews.bind({
+  // Private memory is the default-off `privateMemory` setting (2026-12-24):
+  // a collected memory cannot be deleted yet (Release 06), so nothing is
+  // collected and no brief is made until the operator turns it on. It
+  // replaced the `private-memory` preview, whose saved "on" startup carries
+  // over once. Hosted Stations do not offer it.
+  const privateMemorySetting = isPersonalHost
+    ? booleanSettingSwitch(context.configLoader, 'privateMemory')
+    : undefined;
+  const memoryEnabled = () => privateMemorySetting?.enabled() === true;
+  if (isPersonalHost)
+    keepRetiredPreviewSetting(
+      context.featurePreviews,
+      {
         id: 'private-memory',
         label: 'Private memory',
-        description:
-          'Private memory you can check and search. New chats start with what you confirmed. No erasure yet.',
-      })
-    : undefined;
-  const memoryEnabled = () =>
-    privateMemoryPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+        settingsPlace: 'Your knowledge',
+      },
+      memoryEnabled,
+    );
   // A room execution can share a person’s principal without sharing their
   // audience. Its durable binding also applies after an engine change.
   const boundRoomProject = (id: string) =>
@@ -15185,7 +15189,7 @@ export function configureRuntimeRoutes(
     next: () => Promise<void>,
   ) => {
     if (!memoryEnabled() && isMemoryRootId(c.req.param('rootId')))
-      return c.json(MEMORY_PREVIEW_DISABLED, 404);
+      return c.json(MEMORY_SETTING_DISABLED, 404);
     await next();
   };
   context.app.use('/api/knowledge/roots/:rootId', memoryRootPreviewGuard);

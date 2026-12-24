@@ -1235,6 +1235,15 @@
       "configKey": "knowledgeStores"
     },
     {
+      "id": "private-memory",
+      "label": "Private memory",
+      "help": "Station keeps memories from your chats for you to check, and new chats start with what you confirmed.",
+      "scope": "station",
+      "section": "knowledge",
+      "route": "/settings?view=knowledge&highlight=private-memory",
+      "configKey": "privateMemory"
+    },
+    {
       "id": "app-version",
       "label": "Version",
       "scope": "informational",

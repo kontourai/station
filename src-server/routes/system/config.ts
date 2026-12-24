@@ -206,6 +206,8 @@ const STATION_SAFETY_KEYS = [
   'taskTrackerFollowUps',
   // Keeps Make reachable on my tailnet without Developer tools.
   'hostReachabilityKept',
+  // Collects private memories, which cannot be deleted yet.
+  'privateMemory',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

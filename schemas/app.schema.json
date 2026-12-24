@@ -510,6 +510,10 @@
       "default": false,
       "description": "Turn on Claude Code's Artifact tool (publishes pages to claude.ai; needs a claude.ai subscription login) for Claude sessions started afterwards. Default off."
     },
+    "privateMemory": {
+      "type": "boolean",
+      "description": "Collect memories from chats into each person's private store and start new chats with a brief of what they confirmed. Default off: collected memories cannot be deleted yet. Replaced the private-memory Feature Preview."
+    },
     "hostReachabilityKept": {
       "type": "boolean",
       "description": "Keep Make reachable on my tailnet in Connect a device without Developer tools. Written once at startup for a home whose host-reachability Feature Preview was saved on; not a Settings row. Default off."

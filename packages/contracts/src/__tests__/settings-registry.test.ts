@@ -360,6 +360,9 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // Confirmed against the reachability routes' `publishKept`
         // (`=== true`) in runtime-routes.ts — absent is off.
         'hostReachabilityKept',
+        // Confirmed against `memoryEnabled` in runtime-routes.ts, read
+        // through `booleanSettingSwitch` (`=== true`) — absent is off.
+        'privateMemory',
         // #4769: confirmed against `confinedNetworkPlan`, which reads an
         // absent value as an open network.
         'confinedNetwork',

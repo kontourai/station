@@ -143,7 +143,7 @@ function MemoryLookup({ scope }: { scope: LookupScope }) {
       {listMissing && (
         <Empty
           label="Private memory is unavailable"
-          description="Check that the preview is enabled and that you have access."
+          description="Check that Private memory is on in Your knowledge and that you have access."
         />
       )}
       {proposals.isError && !listMissing && (

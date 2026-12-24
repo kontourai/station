@@ -154,6 +154,9 @@ import {
 import { mintStationControlMcpToken } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
 
+/** The `privateMemory` setting (it replaced the private-memory preview). */
+let privateMemorySetting = false;
+
 // Deliberately NOT mocked (unlike the room-principal composition test): this
 // suite's entire point is exercising the REAL credential pipeline
 // (`configureRuntimeHttp`'s bearer parsing, `verifyCredential`,
@@ -463,6 +466,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       taskDispatcher?: unknown;
     } = {},
   ) {
+    privateMemorySetting = false;
     const { pairing, paired } = pairRealDevice(
       searchMode === 'home',
       orchestrationExtras.ownerDeviceStanding,
@@ -664,6 +668,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       configLoader: {
         getProjectHomeDir: () => roomHomeDir,
         loadAppConfig: () => ({}),
+        readAppConfigSync: () => ({ privateMemory: privateMemorySetting }),
       },
       logger: orchestrationExtras.onLog
         ? Object.fromEntries(
@@ -4770,7 +4775,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           (root) => root.adapterId === 'corpus-private-memory',
         ),
       ).toBe(false);
-      await featurePreviews.setEnabled('private-memory', true);
+      privateMemorySetting = true;
       const created = await request('/api/knowledge/memory/root', {
         method: 'POST',
         headers,
@@ -4896,7 +4901,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           ),
         ).toBe(false);
       }
-      await featurePreviews.setEnabled('private-memory', false);
+      privateMemorySetting = false;
       const disabledRecord = await request(
         `/api/knowledge/roots/${root.id}/records?type=raw`,
         { headers },

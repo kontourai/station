@@ -1449,6 +1449,14 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['chat history', 'search', 'root:conversations'],
     configKeys: ['knowledgeStores'],
   },
+  {
+    // Replaced the `private-memory` preview on 2026-12-24; off by default.
+    id: 'private-memory',
+    title: 'Private memory',
+    section: 'knowledge',
+    keywords: ['memory', 'remember', 'brief', 'private', 'recall'],
+    configKeys: ['privateMemory'],
+  },
   // ── About ── appended last so earlier rows keep their order.
   {
     id: 'app-version',

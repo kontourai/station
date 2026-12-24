@@ -126,6 +126,9 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'storageSizeSamples',
   // Station tools in each new chat (was a Feature Preview).
   'stationDefaultTools',
+  // Private memory, in the Your knowledge card (was a Feature Preview,
+  // 2026-12-24); off by default.
+  'privateMemory',
 ] as const;
 
 test('#2182: the split renders every key the one card used to, and no other', () => {

@@ -1,6 +1,6 @@
 /**
  * Wire shapes for reviewing, recalling and briefing from a person's private
- * memory (`/api/knowledge/memory/*`, behind the `private-memory` preview).
+ * memory (`/api/knowledge/memory/*`, behind the default-off `privateMemory` setting).
  *
  * These are Station's projection of the Knowledge Kit's memory-claim, routing
  * and review contracts, flattened so a client needs none of the Kit's types.

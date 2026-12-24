@@ -235,6 +235,9 @@ describe('buildStationResetPlan', () => {
       // stops the next startup registering root:conversations; it does not
       // remove a root that already exists.
       'knowledgeStores',
+      // Private memory: clearing it stops collecting and the brief; saved
+      // memories stay on disk.
+      'privateMemory',
     ]);
   });
 });

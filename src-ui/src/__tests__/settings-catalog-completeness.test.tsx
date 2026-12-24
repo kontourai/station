@@ -617,6 +617,13 @@ vi.mock('@kontourai/station-sdk', async () => {
           graduated: true,
         },
         {
+          id: 'private-memory',
+          label: 'Private memory',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
           id: 'pull-request-agent-feedback',
           label: 'Pull request agent feedback',
           description: 'Now a setting.',
@@ -2462,6 +2469,44 @@ describe('settings catalog completeness', () => {
 
       await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
       expect(updateConfig).toHaveBeenCalledWith({ knowledgeStores: false });
+    });
+  });
+
+  // Private memory replaced its preview on 2026-12-24 and starts off:
+  // collected memories cannot be deleted yet.
+  describe('Private memory (privateMemory)', () => {
+    test('renders in the Your knowledge card, off on a fresh home, and saving writes privateMemory', async () => {
+      window.history.replaceState(
+        {},
+        '',
+        '/settings?view=knowledge&highlight=private-memory',
+      );
+      updateConfig.mockResolvedValueOnce(undefined);
+      const { container } = await renderSettings();
+      const card = container.querySelector('#section-knowledge');
+      if (!card) throw new Error('Missing the Your knowledge card');
+      const row = card.querySelector('[data-catalog-id="private-memory"]');
+      if (!(row instanceof HTMLElement))
+        throw new Error('Missing the private memory row');
+      const toggle = within(row).getByRole('switch', {
+        name: 'Private memory',
+      });
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
+      fireEvent.click(toggle);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
+      expect(updateConfig).toHaveBeenCalledWith({ privateMemory: true });
+    });
+
+    test('a home whose preview was on shows it on', async () => {
+      configSnapshot.config = { ...INITIAL_CONFIG, privateMemory: true };
+      window.history.replaceState({}, '', '/settings?view=knowledge');
+      await renderSettings();
+      expect(
+        screen
+          .getByRole('switch', { name: 'Private memory' })
+          .getAttribute('aria-checked'),
+      ).toBe('true');
     });
   });
 

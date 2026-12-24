@@ -785,6 +785,13 @@ other setting off until you turn it on.
   growth. Each sample scans the databases in the background. The storage
   report itself is always available; see
   [Inspect database storage](#inspect-database-storage).
+- **Private memory** (**Settings → Your knowledge**): Station collects
+  memories from your chats into your private store for you to check, and new
+  chats start with a brief of what you confirmed. One switch covers both. A
+  collected memory cannot be deleted yet, and rejecting one keeps its text, so
+  it stays off on a new Station; a Station whose **Private memory** preview
+  was on keeps it on. See
+  [Private memory](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#private-memory-preview).
 
 ## Orbit
 
@@ -1191,7 +1198,6 @@ removed, or kept for a stated reason
 | `learning-lifecycle-review` | Learning lifecycle review | Shows evidence, decisions, active guidance, effects and retirement in Project Sources. | Personal POSIX hosts only. Owner-reviewed activation can change future Task context; it does not install or deploy a Skill. |
 | `pane-apps` | Plugin apps | Adds **Add to my apps** to an installed plugin's layout, and to its pane that needs no project, in **Apps › Library**, and **Where it goes** to the install review. The app becomes your own: a row under Apps in the sidebar that opens it. | Off by default. Adds one personal Board per layout or pane, only for you; adding it again opens the same one. Plugin visibility still applies. Turning it off hides the actions; apps you added stay. While it is on, removing a plugin also removes the apps you added from its panes and have not changed. |
 | `apps-library` | Apps library | Adds a searchable launcher for your personal Boards and plugin layouts, with name, icon and description editing. | Uses existing personal-layout permissions; does not install plugins or grant access. |
-| `private-memory` | Private memory | Private memory you can check and search. New chats start with what you confirmed. No erasure yet. | Memory can contain personal information. Off by default. The brief reaches Station-engine chats and verified owner sessions in local Claude Code, Codex and ACP engines. Add or correct memories in **Your knowledge**. Choose **Private memory** in **More start options** or in an existing chat’s **More** menu. All modes keep the transcript. Disabling hides access and retains the store. Hosted Stations do not offer it. |
 | `task-capabilities` | Task capabilities | Adds a capability and evidence path to Task Details, with searchable Project tool setup. | Opening tool inspection reads configured catalogs and may contact their providers. It starts no Agent and changes no tools or permissions. |
 
 Turning a preview on affects everyone who uses this Station.
