@@ -252,7 +252,10 @@ manifest and consent owners. Managed installation uses the existing build,
 Agent synchronization, provider publication, permission, and rollback flow.
 Agent sources are validated before prior definitions are removed. Only the
 definition goes: what an Agent keeps of its chats (`agents/<id>/memory`) stays, marked
-with the plugin's name, and only that plugin's Agent gets it back. Uninstall
+with the plugin's name, and only that plugin's Agent gets it back. The name stays even
+without a chat, so one still writing its first answer has an owner. Chats without a
+readable owner move to `agents/.set-aside` when a plugin adds an Agent with that ID.
+Uninstall
 withdraws admission and removes host contributions while retaining package code
 and data. Transaction compensation selects the recorded prior materialization with a
 fresh admission generation; it does not undo writes made by plugin code.
