@@ -53,12 +53,10 @@ function failedTests(report) {
   return failed;
 }
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escapes are the input.
+const COLOUR_CODES = /\u001b\[[0-9;]*m/g;
 const firstLine = (text = 'no error text') =>
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escapes are the input.
-  text
-    .replace(/\u001b\[[0-9;]*m/g, '')
-    .split('\n')[0]
-    .slice(0, 300);
+  text.replace(COLOUR_CODES, '').split('\n')[0].slice(0, 300);
 
 export function collectPublicFailures(resultsDir, outputDir) {
   const lines = [];
