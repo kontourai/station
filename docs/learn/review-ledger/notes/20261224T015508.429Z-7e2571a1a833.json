@@ -1,0 +1,11 @@
+{
+  "revision": "0ceccb2b9a6851d7b9c5585a43eed3f7470a7dde",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Read where each page cites it: for package exports, contract ownership and compatibility rules. The added rows in the failure code table change none of that.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read where each page cites it: for package exports, contract ownership and compatibility rules. The added rows in the failure code table change none of that.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Read where each page cites it: for package exports, contract ownership and compatibility rules. The added rows in the failure code table change none of that.","inputs":["docs/reference/contracts.md"]}
+  ]
+}
