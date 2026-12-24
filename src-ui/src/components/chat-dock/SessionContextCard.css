@@ -625,9 +625,11 @@ button.session-context-card__line {
   inline-size: calc(100% + 2 * var(--k-space-2));
 }
 
-/* Review changes is a button of its own, on Details' left edge. */
+/* Review changes is a button of its own, on Details' left edge, set apart
+   from the last file as Work's blocks are from each other. */
 .chat-details-work__review {
   align-self: start;
+  margin-block-start: var(--k-space-3);
 }
 
 /* The popover's title starts on Details' one left edge. */
