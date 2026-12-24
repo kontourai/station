@@ -4513,6 +4513,11 @@ revoked authority, never a guessed identity. Pass the SAME `ClientRequestOptions
 (request scope, credential, headers) as the caller's other protected requests;
 validate the closed shape before caching or comparing the public identity tuple.
 
+When the presented credential belonged to a device somebody removed, the read
+fails with `DeviceRemovedError`, a 401 `StationHttpError`. Only the holder of
+that credential is told. `saysDeviceWasRemoved(body)` answers the same for a
+refusal's body.
+
 The account/Project boundary is implemented by the
 [application-session client](../../packages/sdk/src/client/application-session.ts)
 and [service](../../src-server/services/identity/application-session-service.ts),
