@@ -20,7 +20,7 @@ and the settings registry, off by default: `continueUnattendedAfterRestart`,
 saved preview choice was on starts with its setting on, once. `privateMemory`
 gates collecting private memories and the brief made from them together;
 memories cannot be deleted yet, so it stays off until the operator turns it
-on. `hostReachabilityKept` has no Settings row.
+on.
 
 The other previews are now always available. Clients released before then
 still find each one listed as a read-only `graduated` catalog entry where its

@@ -143,6 +143,62 @@ describe.each(defaultOff)(
   },
 );
 
+/**
+ * The one compatibility requirement (owner rule, 2026-12-24): the owner's own
+ * home opens with its settings intact. A saved preview "on" stays on, a saved
+ * "off" stays off, saved settings are never replaced, and a second start
+ * changes nothing.
+ */
+test("the owner's home, with an old preview file and saved settings, opens with every choice kept", async () => {
+  const { dir, configLoader } = await home({
+    'coordinator-session': true,
+    'task-tracker-follow-ups': true,
+    'peer-delegation-recovery': true,
+    'continue-unattended-after-restart': false,
+    'private-memory': false,
+    'isolated-github-repairs': true,
+  });
+  await configLoader.updateAppConfig({
+    defaultApprovalMode: 'ask',
+    durableStationAgent: true,
+    isolatedGitHubRepairs: false,
+  });
+  const choices = () =>
+    Object.fromEntries(
+      (
+        [
+          'coordinatorChat',
+          'taskTrackerFollowUps',
+          'peerDelegationRecovery',
+          'continueUnattendedAfterRestart',
+          'privateMemory',
+          'isolatedGitHubRepairs',
+          'durableStationAgent',
+        ] as const
+      ).map((key) => [key, booleanSettingSwitch(configLoader, key).enabled()]),
+    );
+  const expected = {
+    coordinatorChat: true,
+    taskTrackerFollowUps: true,
+    peerDelegationRecovery: true,
+    continueUnattendedAfterRestart: false,
+    privateMemory: false,
+    // The saved setting wins over the preview's old "on".
+    isolatedGitHubRepairs: false,
+    durableStationAgent: true,
+  };
+
+  await lift(dir, configLoader);
+  expect(choices()).toEqual(expected);
+  expect(stored(dir).defaultApprovalMode).toBe('ask');
+
+  // The next start finds everything settled and changes nothing.
+  const before = stored(dir);
+  await lift(dir, configLoader);
+  expect(stored(dir)).toEqual(before);
+  expect(choices()).toEqual(expected);
+});
+
 describe('one lift over the whole table', () => {
   test('a saved "off" for an absorbed preview holds the setting off, and marks both', async () => {
     const { dir, configLoader } = await home({

@@ -439,15 +439,6 @@ export interface AppConfig {
    */
   isolatedGitHubRepairs?: boolean;
   /**
-   * A home whose retired `host-reachability` Feature Preview was saved on
-   * keeps tailnet setup in Connect a device without Developer tools, once
-   * that setup asks for them (2026-12-24). Not a Settings row: startup writes
-   * it once for such a home, so the update takes nothing away. The client
-   * reads it from `GET /config/app`; the server never refuses on it. Only the
-   * Station operator in person can change it.
-   */
-  hostReachabilityKept?: boolean;
-  /**
    * Private memory: Station collects memories from a person's chats into
    * their private store for them to check, and new chats start with a brief
    * of what they confirmed. **Default off**: a collected memory cannot be
