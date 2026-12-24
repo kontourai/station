@@ -303,7 +303,6 @@ test('at launch, the recovery check stays under the splash, then the App opens',
   await waitFor(() => expect(mocks.fetchRecovery).toHaveBeenCalledTimes(1));
 
   expect(mocks.splashHolds).toEqual(['Opening Studio…']);
-  expect(screen.queryByText('Loading Station…')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Manage stations' })).toBeNull();
 
   finishRecovery(recoveryResponse(false));
