@@ -3430,7 +3430,9 @@ currently becomes `null`, so that value is not proof of a clean repository.
 The status endpoint accepts `compareProjectBase=1` for an optional
 `projectBase` comparison to the Project repository's locally recorded
 `origin` default branch. The response identifies the exact ref and reports
-ahead and behind separately from the upstream counts. An unresolved comparison
+ahead and behind separately from the upstream counts. `unpushed` is what is
+still to be pushed: the same as `ahead`, or for a branch that follows none yet,
+the commits no remote has. An unresolved comparison
 returns `projectBase: null`. The standard hook leaves this comparison off.
 
 ### `useGitLogQuery(location, count?, config?)`
