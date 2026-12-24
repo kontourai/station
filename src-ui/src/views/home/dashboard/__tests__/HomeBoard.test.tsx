@@ -79,6 +79,7 @@ vi.mock('../../../../contexts/NavigationContext', async (importOriginal) => ({
     typeof import('../../../../contexts/NavigationContext')
   >()),
   useNavigation: () => ({ navigate }),
+  useNavigationActions: () => ({ navigate }),
 }));
 vi.mock('../../../../hooks/useActiveStationName', () => ({
   useActiveStationName: () => 'Studio',
@@ -260,7 +261,7 @@ describe('Needs you', () => {
     const needs = part(/^Needs you/);
     expect(await needs.findByText(/triage/)).toBeTruthy();
     expect(needs.getAllByRole('listitem')).toHaveLength(2);
-    expect(screen.getAllByText('Which region?')).toHaveLength(1);
+    expect(needs.getAllByText('Which region?')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Allow/ })).toBeNull();
   });
 

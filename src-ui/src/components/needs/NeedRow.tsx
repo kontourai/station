@@ -65,7 +65,10 @@ export function NeedRow({
   const gesture = useContextMenuGesture({
     // Work has the menu of the chat list on its own text (`WorkEntry`).
     enabled: menuItems.length > 0 && !('work' in target),
-    onOpen: () => setMenuOpen(true),
+    onOpen: () => {
+      setMenuOpen(true);
+      return true;
+    },
   });
   const text = (
     <>

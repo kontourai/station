@@ -358,7 +358,9 @@ test("an engine's own agent is named first too, by its mark, and its default is 
     trigger.querySelector('.composer-run-control__label')?.textContent,
   ).toBe('Claude Code · Default');
   expect(
-    trigger.querySelector('.composer-run-control__agent-mark svg'),
+    trigger.querySelector(
+      '.composer-run-control__agent-mark [data-brand-key="claude"]',
+    ),
   ).not.toBeNull();
   // The whole of it stays in the name a screen reader and the tooltip give.
   expect(trigger.getAttribute('aria-label')).toBe(
@@ -381,7 +383,9 @@ test('an engine without a mark of its own keeps the neutral one, never initials'
     </ComposerRunControl>,
   );
   const trigger = screen.getByTestId('run-setup-trigger');
-  expect(trigger.textContent).toBe('Local tool · o3');
+  expect(
+    trigger.querySelector('.composer-run-control__label')?.textContent,
+  ).toBe('Local tool · o3');
   expect(
     trigger.querySelector('.composer-run-control__agent-mark svg'),
   ).not.toBeNull();

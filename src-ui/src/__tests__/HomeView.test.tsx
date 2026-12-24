@@ -117,12 +117,12 @@ async function settleBoard() {
 }
 
 async function renderHomeView(
-  props: ComponentProps<typeof HomeView>,
+  props: Pick<ComponentProps<typeof HomeView>, 'onNavigate'>,
   queryClient = new QueryClient(),
 ) {
   const rendered = render(
     <QueryClientProvider client={queryClient}>
-      <HomeView {...props} />
+      <HomeView continuation={null} {...props} />
     </QueryClientProvider>,
   );
   await settleBoard();
@@ -478,6 +478,7 @@ vi.mock('../components/UsageTelemetryDisclosure', () => ({
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ selectedProject: null }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
 // The selection model the start composer reads, as a double: the default
 // Agent and Model are the fixtures', so a chip names what Start would send.
@@ -652,7 +653,7 @@ describe('HomeView', () => {
       render(
         <QueryClientProvider client={new QueryClient()}>
           <RequiredSlotRecoveryKernel enterSafeMode={enterSafeMode}>
-            <HomeView onNavigate={onNavigate} />
+            <HomeView continuation={null} onNavigate={onNavigate} />
           </RequiredSlotRecoveryKernel>
         </QueryClientProvider>,
       );
@@ -1378,14 +1379,14 @@ describe('HomeView', () => {
     unregister();
   });
 
-  test.each([
-    ['sessionsLoading', 'sessions'],
-    ['tasksLoading', 'Tasks'],
-  ] as const)('never says nothing waits while %s', async (loading) => {
-    fixtures[loading] = true;
-    await renderHomeView({ onNavigate: vi.fn() });
-    expect(screen.queryByText('Nothing needs you')).toBeNull();
-  });
+  test.each(['sessionsLoading', 'tasksLoading'] as const)(
+    'never says nothing waits while %s',
+    async (loading) => {
+      fixtures[loading] = true;
+      await renderHomeView({ onNavigate: vi.fn() });
+      expect(screen.queryByText('Nothing needs you')).toBeNull();
+    },
+  );
 
   test('a confirmed empty Station leads with its first conversation, what Station found, and two plain links', async () => {
     fixtures.projects = [];

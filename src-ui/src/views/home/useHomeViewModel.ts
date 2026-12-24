@@ -90,6 +90,7 @@ export type HomeViewNavigation = Extract<
 >;
 
 interface HomeWorkData {
+  apiBase: string;
   projects: NonNullable<ReturnType<typeof useScopedProjectsQuery>['data']>;
   /**
    * The agent catalog, exposed because Home's rows draw an agent icon and
@@ -108,6 +109,13 @@ interface HomeWorkData {
    */
   workFacts?: WorkFactsById;
   workLoading: boolean;
+  /** Reads still out, for a page that keeps its rows' room until then. */
+  projectsPending: boolean;
+  sessionsPending: boolean;
+  /** The inventory, which knows the chats the person has opened, is out. */
+  unreadPending: boolean;
+  /** Chats can answer first; Tasks may still add to what needs the person. */
+  tasksPending: boolean;
   workDegraded: boolean;
   workError: boolean;
   /** Rows are on screen from an earlier answer: when it came, and whether a refresh failed over it. */
@@ -320,11 +328,8 @@ function useHomeWorkData(): HomeWorkData {
     workItems,
     workFacts,
     workLoading,
-    /** Chats can answer first; Tasks may still add to what needs the person. */
-    /** Reads still out, for a page that keeps its rows' room until then. */
     projectsPending: !projectsQuery.data && !projectsQuery.isError,
     sessionsPending: !sessions.data && !sessions.isError,
-    /** The inventory knows which chats the person has opened. */
     unreadPending:
       (!sessions.data && !sessions.isError) ||
       (!inventory.data && !inventory.isError),

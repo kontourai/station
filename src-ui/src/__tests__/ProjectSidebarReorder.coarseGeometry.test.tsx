@@ -202,9 +202,12 @@ describe.skipIf(!chromiumAvailable)(
           const { rows } = await measure(hasTouch, theme);
           const { button, disclosure, handle } = rows[0];
           expect(disclosure).not.toBeNull();
-          expect(button.right).toBeLessThanOrEqual(disclosure!.left);
           expect(disclosure!.right).toBeLessThanOrEqual(handle.left);
+          // With a mouse they lie over the row's end, and take the press.
+          expect(disclosure!.centerHit).toBe(true);
+          expect(handle.centerHit).toBe(true);
           if (hasTouch) {
+            expect(button.right).toBeLessThanOrEqual(disclosure!.left);
             for (const target of [button, disclosure!, handle]) {
               expect(target.width).toBeGreaterThanOrEqual(44);
               expect(target.height).toBeGreaterThanOrEqual(44);

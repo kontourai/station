@@ -14,7 +14,11 @@ import {
 } from '../../views/home/home-lane-model';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
-import { type WorkStatusRung, workStatus } from '../../views/home/work-status';
+import {
+  attentionWord,
+  type WorkStatusRung,
+  workStatus,
+} from '../../views/home/work-status';
 import { jobLabel } from '../scheduler/jobName';
 
 /** What one waiting thing asks for, which decides its mark and its button. */
@@ -96,7 +100,7 @@ function workNeed(
     item.kind === 'task'
       ? status.word.replace(/^Task · /, '')
       : kind === 'approval'
-        ? 'Needs approval'
+        ? status.word
         : kind === 'answer'
           ? 'Needs an answer'
           : (status.detail ?? 'Waits for you');
@@ -159,7 +163,7 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   'gate-review': 'A review waits for you',
   'gate-exception': 'A check waits for your decision',
   review_pending: 'A review waits for you',
-  approval: 'Needs approval',
+  approval: attentionWord('approval'),
   needs_input: 'Needs an answer',
 };
 

@@ -351,7 +351,7 @@ for (const width of [390, 834, 1440, 2200]) {
                   (rect, at, all) => at === 0 || rect.left >= all[at - 1].right,
                 ),
             ),
-            await heading.textContent(),
+            (await heading.textContent()) ?? '',
           ).toBe(true);
         if (width === 390)
           for (const target of await page
@@ -360,7 +360,7 @@ for (const width of [390, 834, 1440, 2200]) {
             .all())
             expect(
               (await box(target)).height,
-              await target.textContent(),
+              (await target.textContent()) ?? '',
             ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         await page.screenshot({
           path: testInfo.outputPath(`home-${width}-${theme}.png`),

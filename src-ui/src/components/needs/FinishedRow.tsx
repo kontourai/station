@@ -87,7 +87,10 @@ export function FinishedRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const gesture = useContextMenuGesture({
     enabled: menuItems.length > 0,
-    onOpen: () => setMenuOpen(true),
+    onOpen: () => {
+      setMenuOpen(true);
+      return true;
+    },
   });
   const { href, open, error } = useNotificationOpen(
     notification,

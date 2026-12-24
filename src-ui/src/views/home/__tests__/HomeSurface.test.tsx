@@ -104,6 +104,10 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
 vi.mock('../../../hooks/useScopedAttention', () => ({
   useScopedAttention: () => ({ attention: { items: [] }, query: {} }),
 }));
+vi.mock('../../../contexts/NavigationContext', async (original) => ({
+  ...(await original<typeof import('../../../contexts/NavigationContext')>()),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
+}));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useActiveStationName: () => undefined,
 }));
@@ -203,7 +207,7 @@ test('Home refreshes from the page top and leaves nested scrolling to the list',
   await settleBoard();
   container.style.overflowY = 'auto';
   Object.defineProperty(container, 'scrollHeight', { value: 1000 });
-  const row = screen.getByText(work.title);
+  const [row] = screen.getAllByText(work.title);
   const list = row.closest('ul')!;
   const pull = (target: Element) => {
     const point = { identifier: 1, clientX: 10, clientY: 0 };
@@ -271,9 +275,13 @@ describe('HomeSurface composition', () => {
         order[index].compareDocumentPosition(part) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
-    // Each thing once.
-    for (const title of ['Pick a region', 'Trim the bundle', 'Write the guide'])
-      expect(screen.getAllByText(title)).toHaveLength(1);
+    // Each thing once, and the newest also where to pick up.
+    for (const [title, times] of [
+      ['Pick a region', 2],
+      ['Trim the bundle', 1],
+      ['Write the guide', 1],
+    ] as const)
+      expect(screen.getAllByText(title)).toHaveLength(times);
   });
 
   // #3312: a section and the form inside it were both named "Start work",
@@ -334,7 +342,7 @@ describe('HomeSurface composition', () => {
     try {
       await renderHome({ workItems: [done, waits] });
       expect(screen.getByRole('heading', { name: 'Needs you 1' })).toBeTruthy();
-      expect(screen.getByText('Pick a region')).toBeTruthy();
+      expect(screen.getAllByText('Pick a region')).not.toHaveLength(0);
     } finally {
       restoreInboxItems([done]);
     }
@@ -382,7 +390,7 @@ describe('work that could not be read', () => {
       workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
       workHeld: { since: min(5), failed: true },
     });
-    expect(screen.getByText('Held work')).toBeTruthy();
+    expect(screen.getAllByText('Held work')).not.toHaveLength(0);
     expect(screen.getAllByText(/^From /)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Retry|Refresh/ })).toBeNull();
   });
