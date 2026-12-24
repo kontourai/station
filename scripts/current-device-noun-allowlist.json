@@ -293,12 +293,6 @@
         "text": "This browser could not verify the Station. Check its address, connection and browser HTTPS settings."
       }
     ],
-    "src-ui/src/views/home/useHomeViewModel.ts": [
-      {
-        "class": "host",
-        "text": "Open Station from this computer to see work on your other Stations."
-      }
-    ],
     "src-ui/src/views/settings/ConnectedServerUpdates.tsx": [
       {
         "class": "desktop-only",
