@@ -12,7 +12,8 @@ import {
   useRecordInboxDecision,
 } from '../../hooks/useRecordInboxDecision';
 import { Button } from '../Button';
-import { CheckGlyph } from '../icons/Glyph';
+import { IconButton } from '../IconButton';
+import { CheckGlyph, CloseGlyph, WarningGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { SplitPaneLayout } from '../SplitPaneLayout';
 import { ErrorState } from '../state';
@@ -30,7 +31,6 @@ import {
 } from './reviewEvidenceCopy';
 import { SurveyFlowReviewDetail } from './SurveyFlowReviewDetail';
 import './review-detail.css';
-import { useToast } from '../../contexts/ToastContext';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import {
   describeFailedAction,
@@ -107,6 +107,8 @@ export function ReviewLayout(props: ReviewLayoutProps) {
   return <ProjectReview key={props.projectSlug} {...props} />;
 }
 
+const LINK_GONE = 'That review is no longer waiting.';
+
 interface ReviewLayoutProps {
   projectSlug: string;
   projectName?: string;
@@ -120,6 +122,8 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
     deepLinkSelection(window.location.search),
   );
   const [selectedId, setSelectedId] = useState<string | null>(deepLink);
+  /** The linked item while its absence would still be news to the person. */
+  const [unseenLink, setUnseenLink] = useState(deepLink);
   const [bulkIntent, setBulkIntent] = useState<BulkIntent | null>(null);
   const [unconfirmed, setUnconfirmed] = useState<UnconfirmedDecision | null>(
     null,
@@ -130,7 +134,10 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
       const target = deepLinkSelection(window.location.search);
       setDeepLink(target);
       // Back out of a dialog keeps the address, and the reader's own place.
-      if (target && target !== deepLink) setSelectedId(target);
+      if (target && target !== deepLink) {
+        setSelectedId(target);
+        setUnseenLink(target);
+      }
     };
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
@@ -288,25 +295,24 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
   const hasDetail = Boolean(
     selectedChange || selectedSurveyReview || selectedReceipt,
   );
+  // Once shown, an item that leaves is no news: the person saw it, or decided it.
+  if (hasDetail && unseenLink !== null && selectedId === unseenLink)
+    setUnseenLink(null);
   const deepLinkMissing =
-    deepLink !== null &&
+    unseenLink !== null &&
+    unseenLink === deepLink &&
     !loading &&
     !deepLinkUnreadable &&
     !hasDetail &&
     selectedId === deepLink;
 
-  const { showToast } = useToast();
-  // A toast, not a line above the list: arriving late, it would push the list.
-  useEffect(() => {
-    if (deepLinkMissing)
-      showToast(
-        'That review item is no longer pending.',
-        undefined,
-        undefined,
-        undefined,
-        'warning',
-      );
-  }, [deepLinkMissing, showToast]);
+  const nothingToReview =
+    changes.length === 0 &&
+    surveyReviews.length === 0 &&
+    reviewReceipts.length === 0;
+  // An empty list says it in its own row, unless some of it could not be read.
+  const emptyRowSaysIt =
+    deepLinkMissing && nothingToReview && sourceNotices.length === 0;
 
   const pendingIds = changes.map((change) => change.id);
   useDecisionSurface('proposed-change', pendingIds.length > 0);
@@ -444,25 +450,50 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
         selectedId={loading || hasDetail ? selectedId : null}
         onSelect={setSelectedId}
         onDeselect={() => setSelectedId(null)}
-        onSearch={setSearch}
+        onSearch={(value) => {
+          setSearch(value);
+          setUnseenLink(null);
+        }}
+        // Drawn with the list itself, so nothing on the page moves for it.
+        listIntro={
+          deepLinkMissing && !emptyRowSaysIt ? (
+            <div className="review-queue__gone" role="status">
+              <WarningGlyph />
+              <span>{LINK_GONE}</span>
+              <IconButton
+                aria-label="Close"
+                onClick={(event) => {
+                  event.currentTarget
+                    .closest<HTMLElement>('.split-pane__list')
+                    ?.focus();
+                  setUnseenLink(null);
+                }}
+              >
+                <CloseGlyph />
+              </IconButton>
+            </div>
+          ) : undefined
+        }
         searchValue={search}
         listFilteredEmptyNoun="review items"
         // The three sources are each independently empty; the collection as a
         // whole is empty only when ALL of them are, which is exactly when a
         // typed search should not be blamed for the empty list.
-        collectionEmpty={
-          changes.length === 0 &&
-          surveyReviews.length === 0 &&
-          reviewReceipts.length === 0
-        }
+        collectionEmpty={nothingToReview}
         searchPlaceholder="Search reviews…"
         listEmptyTitle={
           sourceNotices.length > 0
             ? "Couldn't load some reviews"
-            : 'Nothing to review'
+            : emptyRowSaysIt
+              ? LINK_GONE
+              : 'Nothing to review'
         }
         listEmptyDescription={
-          sourceNotices.length > 0 ? sourceNotices.join(' ') : undefined
+          sourceNotices.length > 0
+            ? sourceNotices.join(' ')
+            : emptyRowSaysIt
+              ? 'Nothing else to review.'
+              : undefined
         }
         emptyIcon={<CheckGlyph />}
         emptyTitle="Select an item"

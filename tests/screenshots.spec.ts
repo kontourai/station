@@ -4943,7 +4943,10 @@ function projectOverviewScreens(): Screen[] {
               }
               if (surface === 'legacy-review') {
                 await expect(
-                  page.getByText('That review item is no longer pending.'),
+                  page.getByText('That review is no longer waiting.'),
+                ).toBeVisible();
+                await expect(
+                  page.getByText('Nothing else to review.'),
                 ).toBeVisible();
                 const list = page.locator('.review-layout .split-pane__left');
                 const split = page.locator('.review-layout .split-pane');
@@ -4952,8 +4955,8 @@ function projectOverviewScreens(): Screen[] {
                 );
               } else if (surface === 'legacy-review-pending') {
                 await expect(
-                  page.getByText(`Project ${project.name}`, { exact: true }),
-                ).toBeVisible();
+                  page.getByTestId('review-queue-detail'),
+                ).toContainText(project.name);
                 await expect(
                   page.getByRole('button', { name: 'Approve', exact: true }),
                 ).toBeInViewport({ ratio: 0.9 });

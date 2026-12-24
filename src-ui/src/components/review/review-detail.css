@@ -180,6 +180,36 @@
   line-height: 1.4;
 }
 
+/* First row of the list: the linked review that is no longer in it. */
+.review-queue__gone {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: var(--k-space-2);
+  padding-inline-start: var(--k-space-3);
+  border: 1px solid var(--k-caution);
+  border-radius: var(--k-radius-sm);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+}
+
+.review-queue__gone > svg {
+  flex: none;
+  color: var(--k-caution);
+}
+
+.review-queue__gone > span {
+  flex: 1;
+  min-width: 0;
+  padding-block: var(--k-space-2);
+}
+
+@media (pointer: coarse) {
+  .review-queue__gone {
+    --icon-button-size: 44px;
+  }
+}
+
 .review-run-modal {
   width: min(680px, calc(100vw - 2rem));
 }

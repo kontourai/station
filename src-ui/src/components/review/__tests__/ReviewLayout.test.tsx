@@ -48,11 +48,6 @@ let bulkDecisionPending = false;
 const refetchChanges = vi.fn();
 let agentsFailed = false;
 const retryAgents = vi.fn();
-const showToast = vi.fn();
-
-vi.mock('../../../contexts/ToastContext', () => ({
-  useToast: () => ({ showToast }),
-}));
 
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -305,7 +300,6 @@ describe('the review layout kind', () => {
     bulkApprove.mockReset().mockReturnValue([]);
     bulkReject.mockReset().mockReturnValue([]);
     runReview.mockReset();
-    showToast.mockReset();
     changes = [makeChange()];
     surveyReviews = [makeSurveyReview()];
     reviewReceipts = [makeReceipt()];
@@ -453,16 +447,64 @@ describe('the review layout kind', () => {
 
     renderLayout();
 
-    expect(showToast).toHaveBeenCalledTimes(1);
-    expect(showToast.mock.calls[0]?.[0]).toBe(
-      'That review item is no longer pending.',
-    );
-    // Said beside the page, so the list stays where it is.
-    expect(
-      screen.queryByText('That review item is no longer pending.'),
-    ).toBeNull();
+    const notice = screen.getByRole('status');
+    expect(notice.textContent).toBe('That review is no longer waiting.');
+    // The first row of the list, not a line above it or over the page.
+    const list = notice.closest('.split-pane__list')!;
+    expect(list.firstElementChild).toBe(notice);
+    expect(within(list as HTMLElement).getByText('src/index.ts')).toBeTruthy();
     expect(screen.queryByTestId('review-queue-detail')).toBeNull();
   });
+
+  test('an empty list says in its own row that the linked review is gone', () => {
+    changes = [];
+    surveyReviews = [];
+    reviewReceipts = [];
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/project-a/layouts/review?change=change-decided',
+    );
+    renderLayout();
+    expect(
+      screen.getAllByText('That review is no longer waiting.'),
+    ).toHaveLength(1);
+    expect(screen.getByText('Nothing else to review.')).toBeTruthy();
+    expect(screen.queryByText('Nothing to review')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  });
+
+  test.each([
+    ['picks a review', () => fireEvent.click(screen.getByText('src/index.ts'))],
+    [
+      'searches',
+      () =>
+        fireEvent.change(screen.getByPlaceholderText('Search reviews…'), {
+          target: { value: 'index' },
+        }),
+    ],
+    [
+      'closes it',
+      () => fireEvent.click(screen.getByRole('button', { name: 'Close' })),
+    ],
+  ])(
+    'the notice about a gone review leaves when the person %s',
+    (_case, act) => {
+      window.history.replaceState(
+        {},
+        '',
+        '/projects/project-a/layouts/review?change=change-decided',
+      );
+      renderLayout();
+      expect(
+        screen.getByText('That review is no longer waiting.'),
+      ).toBeTruthy();
+      act();
+      expect(
+        screen.queryByText('That review is no longer waiting.'),
+      ).toBeNull();
+    },
+  );
 
   /** Unread is not decided: the source notice is the only thing Station knows. */
   test.each([
@@ -489,7 +531,7 @@ describe('the review layout kind', () => {
 
     renderLayout();
 
-    expect(showToast).not.toHaveBeenCalled();
+    expect(screen.queryByText('That review is no longer waiting.')).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain(notice);
     expect(screen.getByText('Select an item')).toBeTruthy();
   });
