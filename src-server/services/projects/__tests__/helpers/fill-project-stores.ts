@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { AgentStewardshipStore } from '../../../agents/agent-stewardship-store.js';
 import { DeviceShareStore } from '../../../devices/device-shares.js';
+import { DiscordGatewayConfigurationStore } from '../../../discord/discord-gateway-config-store.js';
 import { ToolLibraryService } from '../../../plugins/tool-library-service.js';
 import {
   PullRequestFeedbackStore,
@@ -62,6 +63,19 @@ export async function fillProjectStores(
     },
     'operator',
   );
+  const discord = new DiscordGatewayConfigurationStore(home);
+  const configured = discord.read();
+  discord.write({
+    ...configured,
+    identities: [
+      ...(configured.identities ?? []),
+      {
+        discordUserId: `user-${id}`.slice(0, 9),
+        stationIdentity: 'operator',
+        projectFileProjects: [slug],
+      },
+    ],
+  });
   const stewardship = new AgentStewardshipStore(home);
   await stewardship.saveTeam(
     id,

@@ -13832,6 +13832,7 @@ export function configureRuntimeRoutes(
               : [id];
           return context.taskGraphService.countProjectTasks(refs);
         },
+        principalIdOf: (request) => roomRequestPrincipals.get(request)?.id,
         projectChannels: ({ id }, request) => {
           const person = roomRequestPrincipals.get(request);
           if (!person) throw new Error('The person asking is unknown');

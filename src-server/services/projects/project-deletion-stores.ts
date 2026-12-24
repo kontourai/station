@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { AgentStewardshipStore } from '../agents/agent-stewardship-store.js';
 import { DeviceShareStore } from '../devices/device-shares.js';
+import { DiscordGatewayConfigurationStore } from '../discord/discord-gateway-config-store.js';
 import { forgetProjectImports } from '../knowledge/knowledge-document-import-service.js';
 import {
   forgetProjectFactoryRuns,
@@ -87,6 +88,11 @@ export function projectStoreSteps({
       name: 'shared devices',
       run: ({ id }) =>
         (deviceShares() ?? new DeviceShareStore(home)).forgetProject(id),
+    },
+    {
+      name: 'Discord',
+      run: ({ slug }) =>
+        new DiscordGatewayConfigurationStore(home).forgetProject(slug),
     },
     {
       name: 'agent teams',

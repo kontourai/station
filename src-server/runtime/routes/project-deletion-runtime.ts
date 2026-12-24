@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectDeletionChannels } from '@kontourai/station-contracts/project-lifecycle';
+import { removeProjectToolServerCredentials } from '@kontourai/station-shared/tool-server-credential-store';
 import { emptyProjectTrash } from '../../domain/project-trash.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import {
@@ -9,6 +10,7 @@ import {
 } from '../../services/browser/browser-project-deletion.js';
 import type { BrowserService } from '../../services/browser/browser-service.js';
 import type { DeviceShareStore } from '../../services/devices/device-shares.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
 import {
@@ -205,9 +207,19 @@ export function composeProjectDeletion(deps: {
         },
       },
       {
+        name: 'sign-ins for it alone',
+        run: ({ id, slug, by }) =>
+          removeProjectToolServerCredentials(deps.home, slug, [
+            LOCAL_OPERATOR_PRINCIPAL_ID,
+            ...(by ? [by] : []),
+            ...(withMembership((membership) => membership.everMembers(id)) ??
+              []),
+          ]),
+      },
+      {
         name: 'members',
-        // Which still asks who the members were.
-        after: 'channels',
+        // Which still ask who the members were.
+        after: ['channels', 'sign-ins for it alone'],
         run: ({ id }) =>
           withMembership((membership) => membership.deleteProject(id)),
       },

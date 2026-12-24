@@ -16,6 +16,7 @@ import {
   fillProjectStores,
   writeSharedRecords,
 } from './helpers/fill-project-stores.js';
+import { deletionPlaces } from './helpers/project-deletion-places.js';
 
 const temp = trackTempDirs();
 
@@ -50,27 +51,16 @@ test('every store loses the names, addresses and texts of the deleted Project, a
   const of = ({ id, slug }: typeof pier, word: string) =>
     tracesInHome(f.home, [id, slug, word]);
   const places = of(birch, 'qxwombatkanne');
-  // The search sees every store: one place, or more, for each step.
-  for (const place of [
-    'config/project-bindings.json',
-    'project-s3-sources.json',
-    'devices/shares.json',
-    'security/agent-stewardship.json',
-    'security/tool-library.json',
-    'project-chat-last-used.json',
-    'open-factory/runs.json',
-    'proposed-changes.json',
-    'pull-request-feedback/pull-request-feedback.sqlite#head_reviews',
-    'pull-request-feedback/pull-request-feedback.sqlite#project_defaults',
-  ])
-    expect(places).toContain(place);
-  for (const folder of [
-    'project-working-configuration/',
-    'operator-setup/',
-    'knowledge-document-imports/',
-    'project-creation-requests/',
-  ])
-    expect(places.some((place) => place.startsWith(folder))).toBe(true);
+  // The search sees every store, so finding nothing afterwards means something.
+  for (const { name } of f.steps()) {
+    const [place, ...more] = deletionPlaces(birch, [name]);
+    expect(place, `Where is “${name}” stored?`).toBeTruthy();
+    for (const one of [place!, ...more])
+      expect(
+        places.some((found) => found.startsWith(one)),
+        one,
+      ).toBe(true);
+  }
 
   expect(await f.clean(pier)).toEqual([]);
 

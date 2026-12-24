@@ -410,6 +410,7 @@ interface ProjectRouteDeps {
     project: Pick<ProjectConfig, 'id'>,
     request: Request,
   ) => ProjectDeletionChannels;
+  principalIdOf?: (request: Request) => string | undefined;
   /** Whether the Project's Browser keeps logins and visited pages. */
   hasProjectBrowserData?: (project: Pick<ProjectConfig, 'id'>) => boolean;
   /** Whether what was typed and shown in its terminals is kept. */
@@ -1937,6 +1938,7 @@ export function createProjectRoutes(
           (job) => job.unattendedPrincipal?.jobId ?? [],
         ),
         ...(indexes ? { indexes } : {}),
+        by: deps.principalIdOf?.(c.req.raw),
       });
       try {
         // The Library folder moves aside and returns if the bound delete fails;

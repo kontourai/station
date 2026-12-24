@@ -17,6 +17,8 @@ export interface DeletionNote {
   jobIds?: string[];
   /** Its search indexes. Afterwards nothing says which they were. */
   indexes?: ProjectIndex[];
+  /** Who deletes it, by principal ID. The owner isn't among the members. */
+  by?: string;
   /** When Delete began. A new Project can have the same slug since then. */
   at?: string;
 }
@@ -38,8 +40,8 @@ const isNote = (note: unknown): note is StoredNote => {
  */
 export interface DeletionStep {
   name: string;
-  /** Only once this step before it is complete. */
-  after?: string;
+  /** Only once these steps before it are complete. */
+  after?: readonly string[];
   run(project: DeletionNote): unknown | Promise<unknown>;
 }
 
@@ -122,7 +124,7 @@ export class ProjectDeletionCleanup {
   }
 
   /** Before anything is removed. Without the note, nothing may be removed. */
-  async begin({ id, slug, jobIds, indexes }: DeletionNote): Promise<void> {
+  async begin({ id, slug, jobIds, indexes, by }: DeletionNote): Promise<void> {
     if (this.active.has(id))
       throw new Error('This Project is being deleted already');
     const note = {
@@ -130,6 +132,7 @@ export class ProjectDeletionCleanup {
       slug,
       ...(jobIds?.length ? { jobIds } : {}),
       ...(indexes?.length ? { indexes } : {}),
+      ...(by ? { by } : {}),
       at: new Date().toISOString(),
     };
     this.active.set(id, note);
@@ -280,7 +283,7 @@ export class ProjectDeletionCleanup {
     for (const step of steps) {
       try {
         if (
-          (step.after && unfinished.has(step.after)) ||
+          step.after?.some((name) => unfinished.has(name)) ||
           (await step.run(note)) === false
         )
           unfinished.add(step.name);

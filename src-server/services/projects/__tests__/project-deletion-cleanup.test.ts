@@ -292,7 +292,7 @@ test('people are forgotten only after their channels, whatever else waits', asyn
         },
         {
           name: 'members',
-          after: 'channels',
+          after: ['channels'],
           run: () => {
             ran.push('members');
           },

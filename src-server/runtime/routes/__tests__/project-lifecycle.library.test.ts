@@ -1,13 +1,22 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { ProjectDeletionPreview } from '@kontourai/station-contracts/project-lifecycle';
+import {
+  principalToolServerCredentialBucket,
+  TOOL_SERVER_OAUTH_CREDENTIAL_KEYS,
+  ToolServerCredentialStore,
+} from '@kontourai/station-shared/tool-server-credential-store';
 import { expect, test } from 'vitest';
 import {
   browserProfileDir,
   browserProfileFor,
   browserProjectProfilesDir,
 } from '../../../services/browser/browser-session-registry.js';
-import { fillProjectStores } from '../../../services/projects/__tests__/helpers/fill-project-stores.js';
+import {
+  fillProjectStores,
+  writeSharedRecords,
+} from '../../../services/projects/__tests__/helpers/fill-project-stores.js';
+import { deletionPlaces } from '../../../services/projects/__tests__/helpers/project-deletion-places.js';
 import { ProjectMemoryStore } from '../../../services/projects/project-memory-store.js';
 import {
   operatorAuthority,
@@ -351,17 +360,39 @@ test('after Delete nothing else in the home still knows the Project', async () =
     losingAccess: f.people.length,
   });
   await fillProjectStores(f.home, { id, slug }, word);
+  writeSharedRecords(f.home, [{ id, slug }]);
+  await send(
+    `${route}/layouts`,
+    json({ slug: 'main', name: word, type: 'chat' }),
+  );
+  for (const path of ['walkthroughs/recording', 'skills/check-the-tide']) {
+    const at = join(f.home, 'projects', slug, path);
+    mkdirSync(at, { recursive: true });
+    writeFileSync(join(at, 'note.md'), word);
+  }
+  // A person signed in to a tool, for this Project only.
+  const signIns = new ToolServerCredentialStore(f.home, 'principal');
+  await signIns.upsert(
+    principalToolServerCredentialBucket('github', {
+      kind: 'principal-project',
+      principalId: member!.principal.id,
+      projectSlug: slug,
+    }),
+    TOOL_SERVER_OAUTH_CREDENTIAL_KEYS[0]!,
+    word,
+  );
   const words = [word, id, slug];
   // The search does see these places while the Project is there.
   const before = tracesInHome(f.home, words);
   for (const place of [
-    'security/project-rooms.sqlite#project_room_messages',
-    'security/project-membership.sqlite#project_invitations',
+    ...deletionPlaces({ id, slug }),
     `vectordb/project-${slug}/vectors.json`,
-    'proposed-changes.json',
-    'pull-request-feedback/pull-request-feedback.sqlite#head_reviews',
+    'security/tool-server-principal-credentials.json',
   ])
-    expect(before).toContain(place);
+    expect(
+      before.some((found) => found.startsWith(place)),
+      place,
+    ).toBe(true);
 
   await send(route, { method: 'DELETE' });
 

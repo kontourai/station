@@ -2,63 +2,23 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { GOES, WITH_THE_PROJECT } from './helpers/project-deletion-places.js';
 
 /**
  * Every source file that writes to disk and names a Project, with the decision
  * what happens to it when the Project is deleted. A new one fails this test
  * until somebody has decided.
  *
- * It must go? Give the store a way to forget a Project, add it to
- * `projectStoreSteps` and fill it in `helpers/fill-project-stores.ts`, so that
- * the leftovers test really looks for it. Then add it to `GOES`.
+ * It must go? Give the store a way to forget a Project, add a step to
+ * `projectStoreSteps` and fill it in `helpers/fill-project-stores.ts`. Then add
+ * it to `GOES` with its step and its place, where the leftovers tests look.
  */
 const src = fileURLToPath(new URL('../../../', import.meta.url));
 
 const WRITES =
-  /JsonFileStore|DatabaseSync\(|CREATE TABLE|writeJson[A-Z]\w*\(|mutateJsonFile|appendFile(Sync)?\(|writeFile(Sync)?\(|createWriteStream\(/;
+  /JsonFileStore|DatabaseSync\(|CREATE TABLE|writeJson[A-Z]\w*\(|mutateJsonFile|appendFile(Sync)?\(|writeFile(Sync)?\(|createWriteStream\(|publishThroughOwnedFile|publishJsonFile|openPrivateSqlite|renameSync\(|INSERT (OR \w+ )?INTO/;
 const NAMES =
-  /projectId|projectSlug|project_id|project_slug|localProjectId|local_project/i;
-
-/** Removed with the Project. */
-const GOES = [
-  // Its folder, with everything in it.
-  'domain/file-storage-adapter.ts',
-  'domain/file-storage-records.ts',
-  'domain/project-file-transactions.ts',
-  'services/projects/project-memory-store.ts',
-  'services/walkthroughs/task-walkthrough-store.ts',
-  'services/walkthroughs/walkthrough-service.ts',
-  'services/agents/skill-service.ts',
-  'services/agents/skill-service-install.ts',
-  // The rest by a step of its own.
-  'services/agents/agent-stewardship-store.ts',
-  'services/browser/browser-local-targets.ts',
-  'services/browser/browser-project-settings.ts',
-  'services/browser/browser-session-registry.ts',
-  'services/devices/device-shares.ts',
-  'services/knowledge/knowledge-document-import-service.ts',
-  'services/notifications/notification-service.ts',
-  'services/open-factory/open-factory-run-service.ts',
-  'services/plugins/tool-library-service.ts',
-  'services/projects/operator-setup-service.ts',
-  'services/projects/project-binding-store.ts',
-  'services/projects/project-chat-defaults.ts',
-  'services/projects/project-creation-service.ts',
-  'services/projects/project-library-uploads.ts',
-  'services/projects/project-membership-store.ts',
-  'services/projects/project-room-agent-module.ts',
-  'services/projects/project-room-coordinator-store.ts',
-  'services/projects/project-room-mirror-journal.ts',
-  'services/projects/project-room-replica.ts',
-  'services/projects/project-room-store.ts',
-  'services/projects/project-s3-sources.ts',
-  'services/projects/project-shared-task-store.ts',
-  'services/projects/project-working-configuration.ts',
-  'services/projects/proposed-change-service.ts',
-  'services/pull-requests/pull-request-feedback-store.ts',
-  'services/scheduling/scheduler-ledger.ts',
-  'services/terminal/terminal-sessions.ts',
-];
+  /projectId|projectSlug|projectFileProjects|project_id|project_slug|localProjectId|local_project/i;
 
 const TASKS = 'Tasks stay, and so does what belongs to one';
 const CHATS = 'chats stay, and so does what belongs to one';
@@ -78,7 +38,14 @@ const STAYS: Record<string, string> = {
   'services/orchestration/task-memory-store.ts': TASKS,
   'services/orchestration/flow-assignment-store.ts': TASKS,
   'services/orchestration/work-claims.ts': TASKS,
+  'services/orchestration/task-review-store.ts': TASKS,
+  'services/orchestration/task-write-back-store.ts': TASKS,
+  'services/orchestration/sqlite-revision-evidence-persistence.ts': TASKS,
+  'services/walkthroughs/task-walkthrough-store.ts': TASKS,
+  'services/evidence/task-answer-support-module.ts': TASKS,
   'services/orchestration/event-store.ts': CHATS,
+  'services/orchestration/delegation-attempt-claim-store.ts': CHATS,
+  'services/evidence/answer-assessment-module.ts': CHATS,
   'services/orchestration/agent-schedule.ts': CHATS,
   'services/orchestration/context-compaction.ts': CHATS,
   'services/orchestration/delegation-result-delivery.ts': CHATS,
@@ -102,6 +69,12 @@ const STAYS: Record<string, string> = {
     "the operator's own rules for delegated work",
   'services/projects/diff-comment-service.ts':
     'lies in the checkout, which stays',
+  'services/evidence/review-receipt-store.ts':
+    'lies in the checkout, which stays',
+  'services/projects/project-room-mirror-journal.ts':
+    'the ID and a fingerprint, no text: proves where the channels went',
+  'services/chat-apps/chat-app-core.ts':
+    'the chat app stays; its channel then leads nowhere',
 };
 
 /** Matches the search, and stores nothing of a Project by itself. */
@@ -116,8 +89,11 @@ const STORES_NOTHING: Record<string, string> = {
   'services/evidence/git-review-workspace-source.ts':
     'closed reviews, by checkout',
   'services/projects/attention-projection.ts': 'only in memory',
+  'services/secrets/secret-binding-administration.ts':
+    "holds the Station's own; one for a Project can't be made yet",
   'services/starter-work/starter-work-module.ts': 'only passes it on',
   'tools/station-docs-content.ts': 'documentation',
+  'utils/forget-project-entry.ts': 'only removes',
 };
 
 const sources = readdirSync(src, { recursive: true, withFileTypes: true })
@@ -138,7 +114,7 @@ const found = sources
   .map(({ name }) => name)
   .sort();
 const decided = [
-  ...GOES,
+  ...Object.keys(GOES),
   ...Object.keys(STAYS),
   ...Object.keys(STORES_NOTHING),
 ].sort();
@@ -152,4 +128,31 @@ test('every place that can store something of a Project has a decision for its d
 test('no decision is left for a place that is gone, and none is there twice', () => {
   expect(decided.filter((name) => !found.includes(name))).toEqual([]);
   expect(new Set(decided).size).toBe(decided.length);
+});
+
+test('whatever goes is removed by a step that exists, and something proves it', () => {
+  const steps = new Set([WITH_THE_PROJECT]);
+  for (const path of [
+    'runtime/routes/project-deletion-runtime.ts',
+    'services/projects/project-deletion-stores.ts',
+  ])
+    for (const [, name] of readFileSync(join(src, path), 'utf8').matchAll(
+      /\bname: '([^']+)'/g,
+    ))
+      steps.add(name!);
+  const used = new Set(Object.values(GOES).map(({ step }) => step));
+  expect([...used].filter((step) => !steps.has(step))).toEqual([]);
+  // These remove what others store, so no file here is theirs.
+  expect([...steps].filter((step) => !used.has(step)).sort()).toEqual([
+    'folder',
+    'search index',
+    'sign-ins for it alone',
+  ]);
+  for (const [store, entry] of Object.entries(GOES)) {
+    if (!('test' in entry)) continue;
+    const text = readFileSync(join(src, entry.test), 'utf8');
+    expect(text, `${entry.test} doesn't use ${store}`).toContain(
+      entry.calls ?? store.replace(/^.*\/|\.ts$/g, ''),
+    );
+  }
 });
