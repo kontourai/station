@@ -83,10 +83,13 @@ const stderrLines = (result) =>
     .filter(Boolean);
 
 function output(result, label) {
+  return String(outputBytes(result, label));
+}
+function outputBytes(result, label) {
   if (result?.error) fail(`${label} could not start: ${result.error.message}`);
   if (result?.status !== 0 || result?.signal)
     fail(`${label} did not succeed: ${String(result?.stderr ?? '').trim()}`);
-  return String(result.stdout ?? '');
+  return result.stdout ?? '';
 }
 function jsonOutput(result, label) {
   const raw = output(result, label);
@@ -518,7 +521,7 @@ export function verifyMacosArchive(
   );
   if (plists.length !== 1)
     fail('macOS updater archive must contain exactly one app Info.plist');
-  const plist = output(
+  const plist = outputBytes(
     run('tar', ['-xOzf', path, '--', plists[0]], {
       encoding: 'buffer',
       shell: false,

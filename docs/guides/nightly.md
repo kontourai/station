@@ -161,7 +161,8 @@ on them:
   and the archives its manifest names, and stops with an error otherwise.
 
 There is no retry after a job really failed, after a person cancelled the run,
-or for a second attempt. A lost server or publishing job alone is not retried
+or for a second attempt. A run whose source gate did not pass started no build,
+so it makes no decision either. A lost server or publishing job alone is not retried
 either; dispatch Nightly or wait for the next one.
 
 To pause these retries together with the

@@ -249,9 +249,15 @@ describe('the Nightly job that decides', () => {
   });
 
   it('never runs after a person cancelled, nor on a night without trouble', () => {
-    const runs = (results: string[], attempt = '1', cancelled = false) =>
+    const runs = (
+      results: string[],
+      attempt = '1',
+      cancelled = false,
+      gate = 'success',
+    ) =>
       evaluate(job.if, {
         results,
+        needs: { 'test-gate': { result: gate } },
         github: { ref: 'refs/heads/main', run_attempt: attempt },
         cancelled: () => cancelled,
       });
@@ -261,6 +267,9 @@ describe('the Nightly job that decides', () => {
     expect(runs(['success', 'cancelled'], '2', true)).toBe(false);
     expect(runs(['success', 'skipped'])).toBe(false);
     expect(runs(['success', 'skipped'], '2')).toBe(true);
+    // Without a passed source gate no build was started, so none was lost.
+    for (const gate of ['failure', 'cancelled', 'skipped'])
+      expect(runs([gate, 'skipped'], '1', false, gate)).toBe(false);
   });
 
   it('leaves the artifact only when it asks for a retry', () => {

@@ -738,7 +738,12 @@ describe('scheduled workflow failure reporting', () => {
       issues: 'write',
     });
     for (const [name, definition] of Object.entries(document.jobs)) {
-      expect(definition.permissions, name).toBeUndefined();
+      // The Nightly retry may restart runs and nothing else, issues included.
+      expect(definition.permissions, name).toEqual(
+        name === 'retry-nightly' ? { actions: 'write' } : undefined,
+      );
+      if (name === 'retry-nightly')
+        expect(definition.steps.some((step) => step.uses)).toBe(false);
       for (const step of definition.steps) {
         if (!step.uses?.startsWith('actions/checkout@')) continue;
         expect(step.with?.ref).toBe(

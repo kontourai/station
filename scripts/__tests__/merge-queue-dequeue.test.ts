@@ -2027,8 +2027,10 @@ describe.runIf(process.platform !== 'win32')(
           expect(result.stdout).toContain('dequeue: ignored');
           expect(git('rev-parse', 'HEAD')).toBe(workflowSha);
         }
-        expect(api.calls.map((call) => call.path)).toEqual([
+        expect(pathsWithoutQuery(api)).toEqual([
+          '/issues/comments',
           '/graphql',
+          '/issues/comments',
           '/graphql',
         ]);
       } finally {
@@ -2137,7 +2139,11 @@ describe.runIf(process.platform !== 'win32')(
         try {
           const { stdout } = await run(api, { cwd });
           expect(stdout).toContain('dequeue: ignored');
-          expect(api.calls.map((call) => call.path)).toEqual(['/graphql']);
+          // The one other read looks for requeues still waiting.
+          expect(pathsWithoutQuery(api)).toEqual([
+            '/issues/comments',
+            '/graphql',
+          ]);
         } finally {
           await api.close();
         }
@@ -2145,6 +2151,9 @@ describe.runIf(process.platform !== 'win32')(
     });
   },
 );
+
+const pathsWithoutQuery = (api: { calls: Array<{ path: string }> }) =>
+  api.calls.map((call) => call.path.split('?')[0]);
 
 function autolandPr(head: string) {
   return {

@@ -644,7 +644,7 @@ jobs:
   retry:
     name: 5 · Decide on a retry
     needs: [delivery-decide, station-weight, fleet-staging, test-gate, advisory, security-exception, native-stage, advisory-rerun, native-cohort, native-reservation, portable-nightly, nightly-cli, record-cli-ledger]
-    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && (github.run_attempt != '1' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && (github.run_attempt != '1' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions: { contents: read, actions: read }
