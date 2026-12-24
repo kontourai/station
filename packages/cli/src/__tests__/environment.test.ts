@@ -142,7 +142,9 @@ describe('environment CLI commands', () => {
     'environment %j only reads: a Station that never started gets no identity from it',
     async (args) => {
       const service = makeService();
-      service.readExistingRecord.mockRejectedValue(new Error('missing'));
+      vi.mocked(service.readExistingRecord).mockRejectedValue(
+        new Error('missing'),
+      );
 
       await expect(
         runEnvironmentCommand(args, {
