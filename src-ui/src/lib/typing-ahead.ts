@@ -36,9 +36,9 @@ export function holdTyping() {
   // The new chat's box may take the focus from here (`useWorkingChatFocus`).
   field.dataset.workingChatOrigin = '';
   field.setAttribute('aria-label', 'Next message');
-  // 16px, or Safari on a phone zooms the page.
+  // The size no phone zooms the page for.
   field.style.cssText =
-    'position:fixed;inset-block-end:0;inset-inline-start:0;inline-size:1px;block-size:1px;padding:0;border:0;opacity:0;font-size:16px;pointer-events:none';
+    'position:fixed;inset-block-end:0;inset-inline-start:0;inline-size:1px;block-size:1px;padding:0;border:0;opacity:0;font-size:var(--st-field-floor);pointer-events:none';
   field.addEventListener('keydown', (event) => {
     // The Enter of Start, pressed twice or held, is not a line of its own.
     if (event.key === 'Enter' && !field?.value) event.preventDefault();
