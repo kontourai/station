@@ -37,7 +37,7 @@ import type { WorkAttentionKind, WorkFacts } from './work-facts';
  *  blocked, interrupted                          (Needs you)
  *  failed, stopped                               (finished)
  *  elsewhere                                     (Idle)
- *  N sub-agents, owned cleanup, no progress, running, scheduled (Running)
+ *  N sub-agents, owned cleanup, quiet, running, scheduled (Running)
  *  draft                                         (Drafts)
  *  done                       (finished, or idle after a resumable result is read)
  *  idle, unknown cleanup alone                  (Idle)
@@ -293,7 +293,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           rung: 'quiet',
           lane: 'running',
           tone: 'caution',
-          word: 'No progress',
+          word: 'Quiet',
           detail: activity?.toolName,
           since: silentSince,
           turnStartedAt,

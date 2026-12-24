@@ -366,7 +366,7 @@ describe('the row says exactly what the ladder says', () => {
       }),
       { now },
     );
-    expect(statusText()).toBe('No progress');
+    expect(statusText()).toBe('Quiet');
     expect(screen.getByText('7m · quiet 6m')).toBeTruthy();
     expect(screen.getByTestId('inbox-row-status').dataset.tone).toBe('caution');
     expect(glyphPath()).toBeTruthy();

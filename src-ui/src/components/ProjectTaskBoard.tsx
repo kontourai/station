@@ -341,10 +341,15 @@ function TaskShelf({
         onToggle={() => setOpen(!open)}
         controls={id}
       >
-        {label} · <Count value={count} quiet />
+        {label} · {/* All of them waiting is one number, not two. */}
+        {waiting < count && (
+          <>
+            <Count value={count} quiet />
+            {waiting > 0 && ' · '}
+          </>
+        )}
         {waiting > 0 && (
           <>
-            {' · '}
             <span aria-hidden="true">
               <Count value={waiting} attention />
             </span>

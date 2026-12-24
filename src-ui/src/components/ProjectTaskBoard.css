@@ -54,6 +54,11 @@
   font: 600 var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui);
 }
 
+/* A shelf's name reads as the columns' names do. */
+.project-task-board__shelf .disclosure-toggle__label {
+  font: 600 var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui);
+}
+
 .project-task-board__cards {
   display: grid;
   align-content: start;

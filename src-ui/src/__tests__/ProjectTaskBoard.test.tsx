@@ -245,7 +245,7 @@ describe('ProjectTaskBoard', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Needs you' })).toBeNull();
     const shelf = screen.getByRole('button', {
-      name: /Blocked · 1 · 1 waiting on you/,
+      name: 'Blocked · 1 waiting on you',
     });
     expect(shelf.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(shelf);

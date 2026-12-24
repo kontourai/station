@@ -256,7 +256,7 @@ describe('the status ladder, from real server summaries', () => {
       tone: 'caution',
       // One number: how long it has been quiet (6m), not the turn's age
       // beside a second count baked into the word.
-      line: 'No progress · 6m 0s',
+      line: 'Quiet · 6m 0s',
     });
     // Never drawn as the healthy run it sits beside.
     const healthy = rowFor(RUNNING_TOOL);
@@ -565,7 +565,7 @@ const TABLE: ReadonlyArray<
     'running, but the watchdog reports no progress',
     { lifecycleLabel: 'Running', activeReason: 'turn', turnProgress: SILENCE },
     { activity: ACTIVITY },
-    'No progress · Bash · 6m 0s',
+    'Quiet · Bash · 6m 0s',
     'running',
     'running',
   ],

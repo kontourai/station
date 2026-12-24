@@ -788,6 +788,7 @@ export function InboxRowSummary({
             quietSince={quietSince}
             className="inbox-row__elapsed"
             descriptionId={`${statusId}-duration`}
+            afterWord
           />
         ) : status.since !== undefined ? (
           <InboxRowDuration

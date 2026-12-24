@@ -1051,7 +1051,7 @@ that could adopt it. See the
    An engine that exits mid-turn reports `exited` once, even if it never wrote
    a turn terminal. When the turn watchdog detects silence, the task reports
    `stalled` in `get_task` and `list_delegated_tasks`. Chat and Home show
-   **No progress** while the observation is active. Station sends one notice
+   **Quiet** while the observation is active. Station sends one notice
    per observed episode and clears the status when progress resumes. Open
    tool calls and approvals suspend stall detection. The child keeps running.
    A child still queued or connecting past the

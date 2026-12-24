@@ -4,7 +4,7 @@ import { ElapsedDuration } from '../ElapsedDuration';
 
 /**
  * archive#4054: display-only rendering of the watchdog's server projection,
- * in the status ladder's words ("No progress · 4m" on a row is "No progress
+ * in the status ladder's words ("Quiet · 4m" on a row is "Codex has been quiet
  * for 4m" in a sentence). The window the watchdog used is a tuning constant
  * and is not shown; the instant it has been silent since is the tooltip.
  *
@@ -22,7 +22,7 @@ export default function ProgressSilenceObservation({
   const title = absoluteTime(silentSince) || observation.silentSinceEventAt;
   return (
     <strong title={title}>
-      {engineName ? `No progress from ${engineName} for ` : 'No progress for '}
+      {`${engineName ?? 'The agent'} has been quiet for `}
       <ElapsedDuration since={silentSince} />
     </strong>
   );

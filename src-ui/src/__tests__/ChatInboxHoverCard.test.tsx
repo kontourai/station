@@ -241,7 +241,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('turn durations in the row and its hover card', () => {
   it.each([
     ['Working', '22m', false],
-    ['No progress', '22m · quiet 5m', true],
+    ['Quiet', '22m · quiet 5m', true],
   ] as const)(
     'shows matching compact time for %s',
     async (status, duration, quiet) => {
@@ -280,10 +280,13 @@ describe('turn durations in the row and its hover card', () => {
 
       const card = within(await screen.findByTestId('inbox-row-hover-card'));
       const cardStatus = card.getByText('Status').nextElementSibling;
-      const cardTime = card.getByText(duration);
+      // The card says the word right before it, so only the quiet time follows.
+      const cardTime = within(cardStatus as HTMLElement).getByText(
+        quiet ? '5m' : duration,
+      );
       expect(cardStatus?.textContent).toContain(`${status} · `);
       expect(cardTime.closest('dd')).toBe(cardStatus);
-      expect(cardTime.textContent).toBe(rowTime.textContent);
+      expect(rowTime.textContent).toContain(cardTime.textContent);
     },
   );
 });

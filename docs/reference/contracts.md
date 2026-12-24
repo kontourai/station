@@ -1860,7 +1860,7 @@ server-owned caller declares it, and no production caller does today
 builds the Muse adapter with neither `turnIdleTimeoutMs`
 nor `turnTimeoutMs`), so production Muse turns carry no Station-imposed
 bound. A turn that goes silent is surfaced instead: the stall watchdog's
-`progressSilence` (below) shows "No progress from <engine> for 4m" and the stall notice with a
+`progressSilence` (below) shows "<engine> has been quiet for 4m" and the stall notice with a
 Stop button, and the user decides. The watchdog's window is not armed while a
 tool call is open (`tool.started` without its `tool.completed`); the last
 call's completion re-arms it, so a long silent tool run is shown as the running

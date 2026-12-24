@@ -3503,8 +3503,7 @@ function LiveConversationBody({
                   (connection) =>
                     connection.id === activeSession.agentConnectionId,
                 )?.name ??
-                engineDisplayLabel(turnProgressSilence.provider) ??
-                'the agent'
+                engineDisplayLabel(turnProgressSilence.provider)
               }
             />
             {!chatWorkspace && (

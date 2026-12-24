@@ -584,10 +584,10 @@ column shows elapsed time, a scheduled time, or recency. On Chats, Inbox and
 Home rows, an active turn uses compact elapsed time such as `1m` or `1h 34m`.
 A running row with no recorded start leaves the time slot blank. On phones,
 this also applies to sub-agent work without an open turn. When the watchdog
-detects silence, the status reads **No progress** and the time slot shows
+detects silence, the status reads **Quiet** and the time slot shows
 elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
-is known, the slot shows `quiet 5m`. The hover card shows the same durations
-as the row. Screen readers get the durations in words.
+is known, the slot shows `quiet 5m`. Where the word stands right beside the
+time, as in the hover card, only the quiet time follows it: `Quiet · 5m`. Screen readers get the durations in words.
 
 With the Chat workspace preview on, Chats rows put the project and run time
 above a title that can wrap to two lines. The chat’s recorded Station, a

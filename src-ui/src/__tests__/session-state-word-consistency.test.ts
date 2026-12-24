@@ -39,7 +39,7 @@ const LANE_VOCABULARY: Record<SessionLaneId, ReadonlySet<string>> = {
   // Busy execution or retained cleanup; custody words do not claim progress.
   running: new Set([
     'Working',
-    'No progress',
+    'Quiet',
     '1 sub-agent',
     'Stopping',
     'Waiting on another Station process',
@@ -288,7 +288,7 @@ describe('a row word can never contradict its lane heading', () => {
       ['Needs input', 'Needs you'],
       ['Waiting on you', 'Needs you'],
     ]);
-    const refinements = /^(\d+ sub-agents?|No progress)$/;
+    const refinements = /^(\d+ sub-agents?|Quiet)$/;
     for (const entry of MIXED_FIXTURE) {
       const ui = wordOf(entry.threadId);
       const serverWord = sessionLadderWord(entry);
@@ -494,14 +494,11 @@ const RETIRED: ReadonlyArray<[retired: string, use: string]> = [
   ['sub-agents running', 'N sub-agents'],
   ['sub-agent running', 'N sub-agents'],
   ['Background work running', 'Running'],
-  [
-    'No progress for',
-    'No progress · Nm (the banner: ProgressSilenceObservation)',
-  ],
-  ['No progress events', 'No progress · Nm'],
-  ['No response from', 'No progress from <engine> for Ns'],
-  ['Still waiting', 'No progress'],
-  ['appears stalled', 'No progress for Nm'],
+  // Station knows only that nothing was reported, not that nothing happens.
+  ['No progress', 'Quiet · Nm'],
+  ['No response from', '<engine> has been quiet for Ns'],
+  ['Still waiting', 'Quiet'],
+  ['appears stalled', 'Quiet · Nm'],
   ['last activity', 'nothing: the row corner carries the time'],
   ['nothing sent yet', 'Draft'],
   ['just now', 'now'],
@@ -530,8 +527,6 @@ const RETIRED_ALLOWED: ReadonlyArray<[file: string, retired: string]> = [
   // The allowance's own window ("62% of this week left"), not a dated history
   // sub-heading.
   ['components/home/FoundEngineRows.tsx', 'This week'],
-  // The banner's one sentence form of the ladder's "No progress · Nm".
-  ['components/home/ProgressSilenceObservation.tsx', 'No progress for'],
   // The literal the model resolver returns, filtered OUT here, never shown.
   ['components/chat-dock/ChatInboxHoverCard.tsx', 'Model not reported'],
   ['components/chat-start/StartComposer.tsx', 'Model not reported'],
