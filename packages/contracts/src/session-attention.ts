@@ -28,7 +28,8 @@ import type { SessionLifecycleState } from './session-lifecycle.js';
  *    `lifecycleState` (event-fold outcome) are independent, so a runtime that
  *    crashes and then has its connection torn down (`status: 'closed'`) must
  *    read Failed, never Completed (station#1296 review).
- * 2. A recorded loss of this turn's outcome survives a closed connection.
+ * 2. A recorded loss of this turn's outcome, and a turn recovery recorded as
+ *    cut off (`isRecordedInterruption`), survive a closed connection.
  *    Otherwise a finished or closed session outranks stale sticky flags.
  * 3. awaiting — `pendingReview`, or a `needs_input`/`review_pending`/
  *    `blocked` lifecycleState: the session is waiting on the user. `via`
@@ -62,6 +63,10 @@ export interface SessionAttentionSubject {
   lifecycleState?: SessionLifecycleState;
   status?: ProviderSession['status'];
   pendingReview?: boolean;
+  transitionReason?: OrchestrationSessionSummary['transitionReason'];
+  transitionSource?: OrchestrationSessionSummary['transitionSource'];
+  threadId?: string;
+  currentSessionId?: string;
   /** Only `kind` is read — see {@link isFirstSendFailure}. */
   terminalAttribution?: { kind: string };
 }
@@ -82,6 +87,25 @@ export function isFirstSendFailure(
   return kind === 'send_refused' || kind === 'send_failed';
 }
 
+/**
+ * Interrupted-turn recovery recorded this session's latest turn as cut off.
+ * Only recovery writes this triple: a turn that finished rests at `idle`, and
+ * a stop folds to `canceled` with source `runtime`. An orderly Station stop
+ * also closes the connection, so `status` says nothing about it.
+ */
+export function isRecordedInterruption(
+  subject: Pick<
+    SessionAttentionSubject,
+    'lifecycleState' | 'transitionReason' | 'transitionSource'
+  >,
+): boolean {
+  return (
+    subject.lifecycleState === 'needs_input' &&
+    subject.transitionReason === 'runtime_exit' &&
+    subject.transitionSource === 'system_recovery'
+  );
+}
+
 /** Which door an `awaiting` session came through — and, server-side, which attention kind it projects. */
 export type SessionAwaitingVia = 'needs_input' | 'review_pending' | 'blocked';
 
@@ -99,6 +123,13 @@ export function sessionAttentionDisposition(
   }
   if (subject.lifecycleState === 'blocked' && subject.turnObservationLost)
     return { state: 'awaiting', via: 'blocked' };
+  // Continuing a cut-off chat can open a newer session; the older one keeps
+  // its stamp, but the interruption is dealt with.
+  if (isRecordedInterruption(subject))
+    return subject.currentSessionId !== undefined &&
+      subject.currentSessionId !== subject.threadId
+      ? { state: 'finished' }
+      : { state: 'awaiting', via: 'needs_input' };
   // #2540: `idle` is a finished turn on a live, reusable session — the same
   // "done" to anyone reading attention as the terminal `completed` it
   // replaced for ordinary turns.
@@ -204,7 +235,9 @@ export function orchestrationLifecycleLabel(
       return 'Completed';
     case 'awaiting':
       // The person can inspect the result even when this engine cannot resume.
+      // Nor does Continue need the engine that was cut off.
       return session.answerability.answerable ||
+        isRecordedInterruption(session) ||
         (disposition.via === 'blocked' && session.turnObservationLost)
         ? 'Needs attention'
         : 'Unanswerable';
@@ -251,7 +284,11 @@ export function sessionAttentionKind(
     Partial<
       Pick<
         OrchestrationSessionSummary,
-        'blockingOpenRequestIds' | 'openRequestKinds'
+        | 'blockingOpenRequestIds'
+        | 'openRequestKinds'
+        | 'transitionSource'
+        | 'threadId'
+        | 'currentSessionId'
       >
     >,
   answeredRequestIds: readonly string[] = [],

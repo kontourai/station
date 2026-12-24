@@ -2636,6 +2636,10 @@ station stop
 station start
 ```
 
+A chat whose agent was working then says **Interrupted when Station restarted**,
+and its row says **Interrupted** among the chats that need you. **Continue** picks
+the work up again.
+
 To uninstall the stable program while preserving Projects, connections, Tasks,
 and Sessions:
 

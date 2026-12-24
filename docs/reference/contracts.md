@@ -2720,6 +2720,11 @@ are absent from older hosts. See the
 [lifecycle fold](../../src-server/services/orchestration/session-lifecycle-service.ts)
 and the [inventory projection](../../src-server/services/orchestration/conversation-history-read-service.ts).
 
+`OrchestrationSessionSummary.interruptedBy` is present while a chat waits
+because Station ended during its turn. Its `restartId` is opaque and the same
+for every chat cut off by that end of Station, so a list can show them as one
+entry. The chat's next turn removes it.
+
 ### Child work steering
 
 Child-work items may expose `controls.steer.turnId` only for a running child
