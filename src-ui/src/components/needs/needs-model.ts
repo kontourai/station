@@ -35,7 +35,7 @@ export type NeedKind =
 export interface Need {
   key: string;
   kind: NeedKind;
-  /** Cut off, not broken: it can go on from where it was. */
+  /** Interrupted, not broken: it can go on from where it was. */
   interrupted?: boolean;
   title: string;
   /** After the title, never cut: how many things this row stands for. */
@@ -219,7 +219,7 @@ export function attentionNeeds(
     const kind = attentionNeedKind(item);
     const place = item.projectSlug && projectNames.get(item.projectSlug);
     const what = cutOff
-      ? 'Cut off before it finished'
+      ? 'Interrupted when Station restarted'
       : item.kind === 'session-failed'
         ? // When a limit resets and how often it failed come before the cause.
           [

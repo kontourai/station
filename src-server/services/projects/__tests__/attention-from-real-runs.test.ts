@@ -187,7 +187,7 @@ describe('the Inbox hears of a run that needs the person', () => {
     }
   });
 
-  test('one that a restart cut off is one entry that says so', async () => {
+  test('one that a restart interrupted is one entry that says so', async () => {
     const path = join(makeTempDir('real-runs-'), 'orchestration.sqlite');
     // Station dies while the turn runs: its hold on the turn is never settled.
     const dying = new EventStore(path);
@@ -220,7 +220,7 @@ describe('the Inbox hears of a run that needs the person', () => {
         expect.objectContaining({
           kind: 'needs_input',
           title: 'Compare the price tables',
-          body: 'This work was cut off before it finished.',
+          body: 'Interrupted when Station restarted.',
           interrupted: { conversationId: expect.any(String) },
         }),
       ]);

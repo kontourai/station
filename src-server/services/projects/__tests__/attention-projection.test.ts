@@ -1518,10 +1518,22 @@ describe('AttentionProjectionService', () => {
           expect.objectContaining({
             kind: 'needs_input',
             title: 'Check the contact pages',
-            body: 'This work was cut off before it finished.',
+            body: 'Interrupted when Station restarted.',
             interrupted: { conversationId: 'thread-cut-off' },
           }),
         );
+      });
+
+      test('is listed too while its engine is out of reach: continuing does not need it', async () => {
+        const { items, needsYouCount } = await makeService({
+          sessions: [cutOff()],
+          unanswerable: ['thread-cut-off'],
+        }).list();
+        expect(needsYouCount).toBe(1);
+        expect(items[0]).toMatchObject({
+          title: 'Check the contact pages',
+          interrupted: { conversationId: 'thread-cut-off' },
+        });
       });
 
       test('says a waiting approval ended, without repeating what it asked for', async () => {
@@ -1539,7 +1551,7 @@ describe('AttentionProjectionService', () => {
           },
         }).list();
         expect(items[0]?.body).toBe(
-          'This work was cut off while it waited for your approval. That request has ended. Continue the chat to be asked again.',
+          'Interrupted when Station restarted, while it waited for your approval. Continue the chat to be asked again.',
         );
         expect(JSON.stringify(items[0])).not.toContain('publish-site');
         expect(items[0]).not.toHaveProperty('requestReference');

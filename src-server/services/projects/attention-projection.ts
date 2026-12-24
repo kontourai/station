@@ -1074,7 +1074,9 @@ export class AttentionProjectionService {
         return buildSessionFailedItem(session);
       via = 'review_pending';
     } else {
-      if (!answerable) return null;
+      // Continuing does not need the engine that was interrupted, so a chat
+      // whose engine is out of reach after the restart is listed too.
+      if (!answerable && !isRecordedInterruption(session)) return null;
       via = disposition.via;
     }
 
@@ -1954,10 +1956,10 @@ function fallbackLifecyclePresentation(
           title: SESSION_STATUS_WORDS.interrupted,
           body:
             endedRequest === 'approval'
-              ? 'This work was cut off while it waited for your approval. That request has ended. Continue the chat to be asked again.'
+              ? 'Interrupted when Station restarted, while it waited for your approval. Continue the chat to be asked again.'
               : endedRequest === 'input'
-                ? 'This work was cut off while it waited for your answer. That question has ended. Continue the chat to be asked again.'
-                : 'This work was cut off before it finished.',
+                ? 'Interrupted when Station restarted, while it waited for your answer. Continue the chat to be asked again.'
+                : 'Interrupted when Station restarted.',
         };
       return {
         title: 'Input needed',

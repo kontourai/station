@@ -2430,7 +2430,7 @@ test('work a restart cut off is named, and offers Continue and Mark done', async
       id: 'needs_input:cut-off',
       kind: 'needs_input',
       title: 'Check the contact pages',
-      body: 'This work was cut off before it finished.',
+      body: 'Interrupted when Station restarted.',
       createdAt: time,
       updatedAt: time,
       openHref: '/?chat=cut-off&dock=open',

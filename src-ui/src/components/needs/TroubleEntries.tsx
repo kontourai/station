@@ -196,7 +196,8 @@ export function TroubleEntries({
                 need={{
                   key: group.key,
                   kind: 'failed',
-                  title: `${group.rows.length} chats stopped with the restart`,
+                  interrupted: true,
+                  title: `${group.rows.length} chats were interrupted when Station restarted`,
                   place: 'Nothing you wrote is lost',
                   at: Date.parse(group.rows[0]?.item.updatedAt ?? ''),
                   action: expanded ? 'Hide' : 'Show',

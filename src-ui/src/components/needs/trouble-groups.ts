@@ -2,16 +2,18 @@ import type { InboxUpdate } from '../notifications/inbox-updates';
 
 export type TroubleGroup =
   | { kind: 'one'; key: string; row: InboxUpdate }
-  /** Chats one event cut off: one row, which still counts each of them. */
-  | { kind: 'cut-off'; key: string; rows: InboxUpdate[] };
+  /** Chats one restart interrupted: one row, which still counts each of them. */
+  | { kind: 'interrupted'; key: string; rows: InboxUpdate[] };
 
 /**
  * How far apart entries of one restart can lie: Station settles the chats it
- * cut off one after another as it starts.
+ * interrupted one after another as it starts.
  */
 const ONE_EVENT_MS = 2 * 60_000;
+/** Up to this many stand for themselves; more would bury everything else. */
+const SINGLE_ROWS = 3;
 
-const cutOffAt = (row: InboxUpdate): number | undefined =>
+const interruptedAt = (row: InboxUpdate): number | undefined =>
   row.kind === 'attention' &&
   row.item.kind === 'needs_input' &&
   row.item.interrupted
@@ -27,7 +29,7 @@ export function groupTrouble(rows: readonly InboxUpdate[]): TroubleGroup[] {
   const events: { last: number; rows: InboxUpdate[]; at: number }[] = [];
   const byTime = rows
     .flatMap((row) => {
-      const at = cutOffAt(row);
+      const at = interruptedAt(row);
       return at === undefined ? [] : [{ row, at }];
     })
     .sort((a, b) => a.at - b.at);
@@ -40,7 +42,7 @@ export function groupTrouble(rows: readonly InboxUpdate[]): TroubleGroup[] {
   }
   const grouped = new Map<InboxUpdate, InboxUpdate[]>();
   for (const event of events)
-    if (event.rows.length > 1)
+    if (event.rows.length > SINGLE_ROWS)
       for (const row of event.rows) grouped.set(row, event.rows);
   const placed = new Set<InboxUpdate[]>();
   for (const row of rows) {
@@ -53,8 +55,8 @@ export function groupTrouble(rows: readonly InboxUpdate[]): TroubleGroup[] {
     if (placed.has(together)) continue;
     placed.add(together);
     groups.push({
-      kind: 'cut-off',
-      key: `cut-off:${together.map(({ id }) => id).sort()[0]}`,
+      kind: 'interrupted',
+      key: `interrupted:${together.map(({ id }) => id).sort()[0]}`,
       rows: rows.filter((candidate) => together.includes(candidate)),
     });
   }
