@@ -1714,18 +1714,20 @@ names nothing:
 A send that failed (`sendFailure`) is a warning card: the caution tint, a
 warning icon and one filled action. It comes into view whole for a reader at the
 end, and the composer keeps its place and its size. When an engine fails to
-start, the card names the engine and the cause, and says the message is still in
-the box. **Retry** sends the same message again when nothing of that start is
+start, the card names the engine and the cause, and says the message is back in
+the box: Enter took it out, and a refusal puts it back above anything typed
+since. **Retry** sends the same message again when nothing of that start is
 left. **Start again**
 ([Start a blocked chat again](../reference/session-api.md#start-a-blocked-chat-again))
 moves a blocked chat to a new Session from its history and sends the message.
-A card offers one of them, never both.
+A card offers one of them, never both. Either takes only that message out of the
+box again; newer text and files stay, and an edited message is left alone.
 
 The chat store removes `turn-idle` and `turn-started` notices on the update
 that ends their condition. A send the person makes removes `next-send`
 notices; an outbox replay is not their send and removes none. Every slash
 command's output is `next-send`. A send failure stays readable after a later
-send, without its Retry (#4400). One whose card says the text is still in the
+send, without its Retry (#4400). One whose card says the text is back in the
 box ends with the next send instead.
 
 Kiro's v2 engine reports a compaction twice on `_kiro.dev/compaction/status`:
