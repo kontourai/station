@@ -76,6 +76,7 @@ function harness(
     surfaceIdFor?: (browserSessionId: string) => string | undefined;
     cdp?: CdpResponder;
     experience?: boolean;
+    fitPane?: Parameters<typeof createBrowserRoutes>[0]['fitPane'];
   } = {},
 ) {
   const credentials = new Map([
@@ -194,6 +195,7 @@ function harness(
       withHumanControl: async (_context, _id, operation) =>
         operation(() => true),
       ...(options.surfaceIdFor ? { surfaceIdFor: options.surfaceIdFor } : {}),
+      ...(options.fitPane ? { fitPane: options.fitPane } : {}),
       isRequestPrincipalCurrent: (request) => {
         const seen = checks.get(request) ?? 0;
         checks.set(request, seen + 1);
@@ -595,6 +597,43 @@ describe('browser routes: validation and typed failures', () => {
         error: expected,
       });
     }
+  });
+
+  test('a pane says how big it is, and may ask for the page to fit it', async () => {
+    const fitPane = vi.fn(async () => {});
+    const h = harness({ fitPane });
+    const created = (await (await h.create('operator')).json()) as {
+      data: { browserSessionId: string };
+    };
+    const id = created.data.browserSessionId;
+    const viewport = { width: 390, height: 640, deviceScaleFactor: 2 };
+    const put = (credential: string, body: unknown) =>
+      h.request('PUT', `/sessions/${id}/pane`, credential, body);
+    expect((await put('operator', { viewport })).status).toBe(200);
+    const fitted = await put('operator', { viewport, fit: true });
+    expect(await fitted.json()).toMatchObject({
+      success: true,
+      data: { browserSessionId: id },
+    });
+    expect(fitPane.mock.calls.map((call) => call.slice(1))).toEqual([
+      [id, { viewport, fit: false, actor: { kind: 'operator' } }],
+      [id, { viewport, fit: true, actor: { kind: 'operator' } }],
+    ]);
+    for (const body of [
+      { viewport: { width: 20, height: 640, deviceScaleFactor: 1 } },
+      { viewport, fit: 'yes' },
+      { fit: true },
+    ])
+      expect((await put('operator', body)).status).toBe(400);
+    // Whoever may not drive the page decides nothing about its size.
+    expect((await put('viewer', { viewport })).status).toBe(403);
+    expect((await put('contributor-alpha', { viewport })).status).toBe(403);
+    expect(fitPane).toHaveBeenCalledTimes(2);
+    // A person's preset, unlike a pane's size, is a choice that stays.
+    await h.request('POST', `/sessions/${id}/viewport`, 'operator', {
+      viewport,
+    });
+    expect(h.registry.getSession(id)?.fixedSize).toBe('person');
   });
 
   test('a stale generation is a typed 409', async () => {

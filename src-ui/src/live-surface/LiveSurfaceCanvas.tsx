@@ -733,7 +733,6 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     }
   }, [props.surfaceId, surface.status, closeVideoDecoder]);
   const { sendInput } = surface;
-  const inControlRef = useRef(false);
   const surfaceRef = useRef(surface);
   surfaceRef.current = surface;
   const inputChannel = surface.producerStatus.inputChannel;
@@ -1130,7 +1129,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       if (immersiveRef.current) revealChromeRef.current();
       return;
     }
-    if (props.refitsOnControl && !inControlRef.current) {
+    if (props.refitsOnControl && !holdsControl(surface)) {
       event.preventDefault();
       void surface.claimControl();
       return;
@@ -1546,7 +1545,6 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const { onControlState } = props;
   const { status, claimControl, releaseControl, keepControlAlive } = surface;
   const tone = controller.tone;
-  inControlRef.current = tone === 'you';
   const handoff = holding ? 'Hand back to agent' : 'Take control';
   const control =
     assistKey && props.renderHeader && !props.hostControls ? (

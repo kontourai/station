@@ -357,3 +357,40 @@ test.each([
     });
   },
 );
+
+test('browser_resize takes a preset, a width and height, or fit, and only one of them', async () => {
+  const fetch = vi.fn(
+    async () =>
+      new Response(JSON.stringify({ ok: true }), {
+        headers: { 'content-type': 'application/json' },
+      }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  const sent = async (args: Record<string, unknown>) => {
+    fetch.mockClear();
+    const result = parse(
+      await run(good, 'browser_resize', { browserSessionId: 'bs_1', ...args }),
+    );
+    const call = fetch.mock.calls[0] as unknown as
+      | [string, RequestInit]
+      | undefined;
+    return call ? JSON.parse(String(call[1].body)) : result.code;
+  };
+  expect(await sent({ width: 768, height: 1024 })).toEqual({
+    browserSessionId: 'bs_1',
+    viewport: { width: 768, height: 1024, deviceScaleFactor: 1 },
+  });
+  expect(await sent({ width: 390, height: 844, mobile: true })).toMatchObject({
+    viewport: { width: 390, height: 844, mobile: true },
+  });
+  expect(await sent({ fit: true })).toEqual({
+    browserSessionId: 'bs_1',
+    fit: true,
+  });
+  for (const args of [
+    {},
+    { width: 768 },
+    { fit: true, width: 768, height: 1024 },
+  ])
+    expect(await sent(args), JSON.stringify(args)).toBe('invalid-request');
+});

@@ -2232,7 +2232,7 @@ describe('LiveSurfaceCanvas: which input may take control', () => {
   async function renderWith(
     h: ReturnType<typeof claimableHarness>,
     initial: LiveSurfaceControlLease,
-    extra: { inputRequiresLease?: boolean } = {},
+    extra: { inputRequiresLease?: boolean; refitsOnControl?: boolean } = {},
   ) {
     render(
       <LiveSurfaceCanvas
@@ -2293,6 +2293,27 @@ describe('LiveSurfaceCanvas: which input may take control', () => {
     click();
     await flush();
     expect(h.inputs.map((batch) => batch.epoch)).toEqual([4]);
+    expect(
+      h.inputs.flatMap((batch) =>
+        batch.events.map((event) => (event as { type: string }).type),
+      ),
+    ).toEqual(['down', 'up']);
+  });
+
+  test('a click that will lay the surface out anew only takes control; the next one goes', async () => {
+    const h = claimableHarness();
+    const stream = await renderWith(h, lease(4, AGENT_HOLD), {
+      refitsOnControl: true,
+    });
+    click();
+    await flush();
+    expect(h.claims).toHaveLength(1);
+    expect(h.inputs).toEqual([]);
+    await stream.push(stateRecord(lease(8, MY_HOLD)));
+    await flush();
+    click();
+    await flush();
+    expect(h.claims).toHaveLength(1);
     expect(
       h.inputs.flatMap((batch) =>
         batch.events.map((event) => (event as { type: string }).type),

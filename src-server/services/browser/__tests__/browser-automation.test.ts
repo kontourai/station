@@ -368,6 +368,7 @@ async function harness(
     surfaceIdFor: (id) => binder.surfaceIdFor(id),
     agentActionsEnabled: () => true,
     dialogWaitingForPerson: (id) => binder.pendingDialogFor(id) !== undefined,
+    personPane: (id) => binder.fit.newestPane(id),
     settings,
     ...(options.networkFor
       ? { networkFor: options.networkFor, networkPreviewEnabled: () => true }
@@ -2608,4 +2609,125 @@ test('system media request clears the override rather than forcing a host-specif
     { features: [{ name: 'prefers-color-scheme', value: 'dark' }] },
     { features: [{ name: 'prefers-color-scheme', value: '' }] },
   ]);
+});
+
+describe('BrowserAutomation: the page’s size between a person and an agent', () => {
+  const pane = { width: 390, height: 640, deviceScaleFactor: 1 };
+  const setUp = async () => {
+    const h = await harness();
+    pageBasics(h.fake);
+    const session = await h.open();
+    const id = session.browserSessionId;
+    const authority = await authorityFor();
+    const size = () => h.sessions.getSession(id)!;
+    const look = () =>
+      h.automation.waitFor(authority, id, { text: 'x', timeoutMs: 50 });
+    h.fake.handle('Runtime.evaluate', () => ({ result: { value: true } }));
+    const report = () =>
+      h.binder.fit.report(id, HUMAN, pane, { kind: 'operator' });
+    const take = async () => {
+      expect(claimHumanControl(h.entryOf(id), HUMAN).ok).toBe(true);
+      await vi.waitFor(() => expect(h.binder.fit.settled(id)).toBe(true));
+    };
+    return { ...h, id, authority, size, look, report, take };
+  };
+
+  test('any size an agent gives applies and stays when a person takes control', async () => {
+    const h = await setUp();
+    await h.report();
+    expect(
+      await h.automation.resize(h.authority, h.id, {
+        width: 768,
+        height: 1024,
+        deviceScaleFactor: 1,
+      }),
+    ).toMatchObject({ ok: true, viewport: { width: 768, height: 1024 } });
+    expect(h.size().fixedSize).toBe('agent');
+    await h.take();
+    expect(h.size().viewport.width).toBe(768);
+  });
+
+  test('taking control fits the page; the agent’s next answer names the new size, once', async () => {
+    const h = await setUp();
+    expect(await h.look()).not.toHaveProperty('pageSize');
+    await h.report();
+    await h.take();
+    expect(h.size().viewport).toMatchObject({ width: 390, height: 640 });
+    expect(await h.look()).toMatchObject({
+      ok: true,
+      pageSize: { width: 390, height: 640 },
+    });
+    expect(await h.look()).not.toHaveProperty('pageSize');
+  });
+
+  test('after a person fitted the page, the agent goes on at the size it had chosen', async () => {
+    const h = await setUp();
+    await h.report();
+    await h.automation.resize(h.authority, h.id, {
+      width: 768,
+      height: 1024,
+      deviceScaleFactor: 1,
+    });
+    await h.take();
+    await h.binder.fit.fitNow(h.id, HUMAN, { kind: 'operator' });
+    expect(h.size().viewport.width).toBe(390);
+    // Looking while the person holds control leaves their size alone.
+    await h.look();
+    expect(h.size().viewport.width).toBe(390);
+    const entry = h.entryOf(h.id);
+    releaseHumanControl(entry, HUMAN, entry.lease.snapshot().epoch);
+    await h.look();
+    expect(h.size()).toMatchObject({
+      viewport: { width: 768 },
+      fixedSize: 'agent',
+    });
+    expect(h.size().agentSize).toBeUndefined();
+  });
+
+  test('fit is the size of the person’s pane, and refused when nobody has the page open', async () => {
+    const h = await setUp();
+    expect(await h.automation.resize(h.authority, h.id, 'fit')).toMatchObject({
+      ok: false,
+      code: 'invalid-request',
+    });
+    await h.report();
+    expect(await h.automation.resize(h.authority, h.id, 'fit')).toMatchObject({
+      ok: true,
+      viewport: { width: 390, height: 640 },
+    });
+    expect(h.size().fixedSize).toBeUndefined();
+  });
+
+  test('what a person asks for runs between two actions of the agent, but does not wait for a long one', async () => {
+    const h = await setUp();
+    const order: string[] = [];
+    let end: () => void = () => {};
+    h.fake.handle(
+      'Runtime.evaluate',
+      () =>
+        new Promise((resolve) => {
+          end = () => resolve({ result: { value: true } });
+        }),
+    );
+    const action = h.look().then(() => order.push('action'));
+    await vi.waitFor(() =>
+      expect(h.fake.sent.some((s) => s.method === 'Runtime.evaluate')).toBe(
+        true,
+      ),
+    );
+    const person = h.automation.betweenActions(h.id, async () => {
+      order.push('person');
+    });
+    end();
+    await Promise.all([action, person]);
+    expect(order).toEqual(['action', 'person']);
+
+    const started = Date.now();
+    void h.look();
+    await h.automation.betweenActions(h.id, async () => {
+      order.push('person again');
+    });
+    expect(Date.now() - started).toBeLessThan(4_000);
+    end();
+  });
 });

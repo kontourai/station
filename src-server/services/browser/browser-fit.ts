@@ -97,6 +97,11 @@ export class BrowserFit {
     });
   }
 
+  /** Whether no size change is under way (tests). */
+  settled(browserSessionId: string): boolean {
+    return !this.changes.has(browserSessionId);
+  }
+
   forget(browserSessionId: string): void {
     this.panes.delete(browserSessionId);
   }

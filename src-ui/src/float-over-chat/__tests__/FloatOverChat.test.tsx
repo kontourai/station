@@ -1480,7 +1480,7 @@ describe('on a touch screen (pointerType touch)', () => {
     expect(screen.queryByTestId('float-canvas')).toBeNull();
   });
 
-  test('matches the client viewport and changes floating size independently', async () => {
+  test('fits the page to the screen and changes floating size independently', async () => {
     const { area } = chatArea();
     const { transport } = renderFloat(area);
     await screen.findByTestId('float-canvas');
@@ -1491,15 +1491,15 @@ describe('on a touch screen (pointerType touch)', () => {
     );
     expect(player()?.style.width).not.toBe(before);
     expect(
-      transport.mock.calls.some(([url]) => String(url).endsWith('/viewport')),
+      transport.mock.calls.some(([url]) => String(url).endsWith('/pane')),
     ).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Match my viewport' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fit to my screen' }));
     await waitFor(() => {
       const resize = transport.mock.calls.find(([url]) =>
-        String(url).endsWith('/viewport'),
+        String(url).endsWith('/pane'),
       );
       expect(JSON.parse(String(resize?.[1]?.body))).toMatchObject({
-        generation: 1,
+        fit: true,
         viewport: { width: window.innerWidth, height: window.innerHeight },
       });
     });
