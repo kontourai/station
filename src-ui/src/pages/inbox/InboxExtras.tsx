@@ -174,21 +174,21 @@ export function EarlierFailures({
   );
 }
 
-/** Nothing at all until somebody else has mentioned the reader. */
-export function Mentions() {
+/** What others wrote to the reader; nothing at all until there is something. */
+export function ForYou() {
   const { available, feed, mentions, open } = usePersonMentions();
   if (!available || (!feed.isError && mentions.length === 0)) return null;
   return (
-    <section className="inbox-page__section" aria-labelledby="inbox-mentions">
+    <section className="inbox-page__section" aria-labelledby="inbox-for-you">
       <header className="inbox-page__heading">
-        <h2 id="inbox-mentions">
-          Mentions{mentions.length > 0 && <span> {mentions.length}</span>}
+        <h2 id="inbox-for-you">
+          For you{mentions.length > 0 && <span> {mentions.length}</span>}
         </h2>
       </header>
       {feed.isError ? (
         <ErrorState
           variant="compact"
-          title="Couldn't load mentions"
+          title="Couldn't load what is for you"
           retrying={feed.isFetching}
           onRetry={
             readFailureRetryable(feed.error)

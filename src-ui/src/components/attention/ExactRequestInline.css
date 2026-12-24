@@ -142,21 +142,38 @@
   margin-block-start: auto;
 }
 
-/* A narrow card: the ways to look above the ways to answer. */
+/* Why "Allow" is locked. */
+.exact-request__reason {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: calc(var(--k-text-sm) * 1.5);
+}
+
+/* A narrow card: the ways to look above the ways to answer, the reason between. */
 @container (inline-size < 34rem) {
   .exact-request--card {
     --exact-request-bar: calc(
       2 *
       var(--exact-request-button) +
-      var(--k-space-2)
+      var(--exact-request-line)
     );
   }
   .exact-request--card > .exact-request__bar {
+    row-gap: 0;
     align-content: start;
   }
   .exact-request--card > .exact-request__bar > * {
     flex: 1 0 100%;
     min-block-size: var(--exact-request-button);
+  }
+  .exact-request--card .exact-request__actions {
+    row-gap: 0;
+  }
+  .exact-request--card .exact-request__reason {
+    flex: 1 0 100%;
+    min-block-size: var(--exact-request-line);
+    text-align: end;
   }
 }
 

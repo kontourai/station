@@ -7,6 +7,7 @@ import { getLatestTurnDigest } from '@kontourai/station-sdk/session-digest';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { AttentionCard } from '../../components/attention/AttentionCard';
+import { PluginProposalAttentionActions } from '../../components/attention/PluginProposalAttentionActions';
 import { SessionFailureFacts } from '../../components/attention/SessionFailureFacts';
 import { Button } from '../../components/Button';
 import {
@@ -124,6 +125,7 @@ export function InboxDetail({
             item={entry.item}
             context={context}
             pendingPairingCount={pendingPairingCount}
+            proposalActions={PluginProposalAttentionActions}
             focused={focused}
             confirmedDecision={receipt}
             menuItems={requestMenu}

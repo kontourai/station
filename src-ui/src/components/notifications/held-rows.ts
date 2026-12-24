@@ -1,3 +1,4 @@
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import {
   type RefObject,
   useCallback,
@@ -5,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { KeyedRow } from '../../components/notifications/inbox-lists';
+import type { KeyedRow } from './inbox-lists';
 
 export interface HeldRow<T> extends KeyedRow<T> {
   /** The source no longer lists it; the row keeps its place until released. */
@@ -123,4 +124,20 @@ export function useHeldRows<T>(
   }, [showNew]);
 
   return { ...held, showNew };
+}
+
+/**
+ * What a held card says once nothing waits any more, instead of buttons that
+ * can only be refused. A question or an approval reads its own exact state.
+ */
+export function overNotice(
+  item: AttentionItem,
+  gone: boolean,
+): string | undefined {
+  return gone &&
+    item.kind !== 'approval' &&
+    item.kind !== 'needs_input' &&
+    item.kind !== 'review_pending'
+    ? 'This no longer waits for you.'
+    : undefined;
 }

@@ -183,7 +183,7 @@ export function TroubleEntries({
             <UndoneRow
               key={group.key}
               of="need-row"
-              phase={phases.includes('pending') ? 'pending' : 'committing'}
+              phase={phases.find((phase) => phase !== 'done') ?? 'done'}
               undoKeys={group.rows.map(completion.key)}
             />
           );

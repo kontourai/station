@@ -7,6 +7,7 @@ import { useSchedulerJobs } from '@kontourai/station-sdk';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionCard } from '../../components/attention/AttentionCard';
 import { unavailableSourcesNotice } from '../../components/attention/AttentionSection';
+import { PluginProposalAttentionActions } from '../../components/attention/PluginProposalAttentionActions';
 import {
   AttentionDraftContext,
   type AttentionEditState,
@@ -28,6 +29,11 @@ import { NeedRow } from '../../components/needs/NeedRow';
 import { attentionNeeds } from '../../components/needs/needs-model';
 import { TroubleEntries } from '../../components/needs/TroubleEntries';
 import { useOpenNeed } from '../../components/needs/useOpenNeed';
+import {
+  overNotice,
+  useHeldRows,
+  useOnList,
+} from '../../components/notifications/held-rows';
 import { InboxUpdateRows } from '../../components/notifications/InboxUpdateRows';
 import {
   entryProject,
@@ -74,9 +80,8 @@ import type { NavigationView } from '../../types';
 import { isPendingPairingRequest } from '../../utils/attention';
 import { useHomeViewModel } from '../../views/home/useHomeViewModel';
 import { LazyWorkMap } from '../../views/work-follow-up/LazyWorkMap';
-import { useHeldRows, useOnList } from './held-rows';
 import { type DetailEntry, InboxDetail } from './InboxDetail';
-import { EarlierFailures, Mentions, SnoozedEntries } from './InboxExtras';
+import { EarlierFailures, ForYou, SnoozedEntries } from './InboxExtras';
 import { readRememberedProject, rememberProject } from './remembered-project';
 import { UnsentRow } from './UnsentRow';
 import { useInboxColumns } from './useInboxColumns';
@@ -405,6 +410,7 @@ function Inbox({
                 item={item}
                 context={contextFor.forAttention(item)}
                 pendingPairingCount={pendingPairingCount}
+                proposalActions={PluginProposalAttentionActions}
                 focused={key === linked}
                 confirmedDecision={receipt}
                 menuItems={[
@@ -525,7 +531,7 @@ function Inbox({
       <div className="inbox-page__column" ref={needsColumn}>
         {needsYou}
         <WorkingNow authority={authority} folded={columns === 1} model={work} />
-        <Mentions />
+        <ForYou />
       </div>
       {selected && chosen && (
         <div className="inbox-page__middle" ref={middle}>
@@ -587,19 +593,6 @@ function Inbox({
       </div>
     </div>
   );
-}
-
-/**
- * What a held card says once nothing waits any more, instead of buttons that
- * can only be refused. A question or an approval reads its own exact state.
- */
-function overNotice(item: AttentionItem, gone: boolean): string | undefined {
-  return gone &&
-    item.kind !== 'approval' &&
-    item.kind !== 'needs_input' &&
-    item.kind !== 'review_pending'
-    ? 'This no longer waits for you.'
-    : undefined;
 }
 
 function Section({

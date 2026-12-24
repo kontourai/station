@@ -1,4 +1,5 @@
 import { Button } from '../Button';
+import type { CompletionPhase } from '../notifications/inbox-updates';
 import { undoPendingAction } from '../undo/undoable-actions';
 
 /**
@@ -12,14 +13,14 @@ export function UndoneRow({
 }: {
   /** The kind of row it stands for, so it keeps that row's height. */
   of: 'need-row' | 'finished-row';
-  phase: 'pending' | 'committing';
+  phase: CompletionPhase;
   /** Several where one row stood for several entries. */
   undoKeys: readonly string[];
 }) {
   return (
     <li className={`${of} ${of}__undone`}>
       <span role="status">
-        {phase === 'pending' ? 'Marked done' : 'Saving…'}
+        {phase === 'committing' ? 'Saving…' : 'Marked done'}
       </span>
       {phase === 'pending' && (
         <Button

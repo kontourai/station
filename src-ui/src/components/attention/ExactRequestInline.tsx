@@ -377,7 +377,8 @@ function ExactDecisionControls({
 }) {
   const commandRef = useRef<HTMLPreElement>(null);
   const [expanded, setExpanded] = useState(false);
-  const [clamped, setClamped] = useState(false);
+  // Locked until the text was measured: never drawn as open before that.
+  const [clamped, setClamped] = useState(command !== undefined);
   const [details, setDetails] = useState(false);
   const detailsId = useId();
   const commandId = useId();
@@ -420,6 +421,14 @@ function ExactDecisionControls({
       ];
     }),
   };
+  const lockedReason =
+    clamped && !expanded
+      ? 'Show all first'
+      : decision.canApprove
+        ? undefined
+        : decision.contentUnavailable
+          ? "Couldn't load all of it"
+          : 'Loading all of it…';
   /** The published choice a row action stands for. */
   const choiceFor = (action: ApprovalAction) =>
     choices.find((choice) =>
@@ -492,6 +501,8 @@ function ExactDecisionControls({
         </div>
         {canShowDecision && !state && (
           <div className="exact-request__actions">
+            {/* Always there, so its words never move the buttons. */}
+            <p className="exact-request__reason">{lockedReason}</p>
             <DecisionActionRow
               body={body}
               busy={!decision.canDecide}
@@ -501,7 +512,8 @@ function ExactDecisionControls({
                   ? 'deny'
                   : 'once'
               }
-              allowOnceDisabled={!decision.canApprove || (clamped && !expanded)}
+              allowOnceDisabled={lockedReason !== undefined}
+              allowLockedReason={lockedReason}
               onChoose={(action) => {
                 const choice = choiceFor(action);
                 if (!choice) return;

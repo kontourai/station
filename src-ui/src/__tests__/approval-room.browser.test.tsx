@@ -1,6 +1,8 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import type { Page } from '@playwright/test';
+import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import {
@@ -9,9 +11,9 @@ import {
 } from './scroll-browser-fixture';
 
 /**
- * Nothing may move while somebody reads or is about to press: the entry under
- * an approval stands where it stood before the request arrived, once it has
- * arrived and after it was answered, whatever the request holds.
+ * Nothing may move while somebody reads or is about to press: what stands
+ * under a request stays where it stood before the card's code and its answer
+ * arrived, once they have, and after the request was answered.
  */
 const fixture = `
   import React from 'react';
@@ -20,134 +22,331 @@ const fixture = `
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {setClientCredentialResolver} from '@kontourai/station-sdk';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+  import {PreviewProvider} from './src-ui/src/contexts/PreviewContext';
   import {ToastProvider} from './src-ui/src/contexts/ToastContext';
-  import {ExactRequestInline} from './src-ui/src/components/attention/ExactRequestInline';
+  import {AttentionCard} from './src-ui/src/components/attention/AttentionCard';
+  import {PluginProposalAttentionActions} from './src-ui/src/components/attention/PluginProposalAttentionActions';
+  import './src-ui/src/pages/inbox/InboxPage.css';
+  const at = '2026-12-24T10:00:00.000Z';
   const reference = { threadId: 't', requestId: 'r', requestEventId: 'e' };
+  const base = { id: 'i', createdAt: at, updatedAt: at, projectSlug: 'docs-site' };
+  const ITEMS = {
+    approval: { ...base, kind: 'approval', title: 'Tool call awaiting approval: Bash', openHref: '/?chat=t', requestReference: reference, source: { notificationId: 'n', notificationSource: 'approval-inbox' }, actions: [] },
+    question: { ...base, kind: 'needs_input', title: 'Which regions should the table cover?', openHref: '/?chat=t', requestType: 'input', inputReference: reference, source: { threadId: 't' } },
+    'tool request': { ...base, kind: 'tool-request', title: 'Docs agent asks for Linear', openHref: '/inbox?toolRequest=q', source: { requestId: 'q' } },
+    'app change': { ...base, kind: 'plugin-lifecycle-proposal', title: 'An agent asks to add an app', openHref: '/apps', proposalKind: 'install', pluginSource: 'https://github.com/example/release-notes', rationale: 'It would draft the release notes from the merged work.', author: { principal: 'agent', agentSlug: 'docs' }, source: { proposalId: 'p' } },
+  };
   window.scope = { apiBase: location.origin, authorityKey: 'a', isCurrent: () => true };
   setClientCredentialResolver(() => ({ origin: location.origin, credential: 'fixture', requestAuthority: window.scope }));
-  window.mount = () => createRoot(document.getElementById('root')).render(
+  function Card({ kind }) {
+    const [receipt, setReceipt] = React.useState();
+    window.answer = () => setReceipt('Done here.');
+    return <AttentionCard item={ITEMS[kind]} context={[{ kind: 'chat', label: 'Chat', value: 'Check the invoices' }, { kind: 'project', label: 'Project', value: 'Docs site' }]} pendingPairingCount={0} menuItems={[]} confirmedDecision={receipt} proposalActions={PluginProposalAttentionActions} />;
+  }
+  window.mount = (kind) => createRoot(document.getElementById('root')).render(
     <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
-      <ConnectionsProvider defaultUrl={location.origin}><NavigationProvider><ToastProvider>
-        <div style={{containerType: 'inline-size', padding: 16}}>
-          <ExactRequestInline reference={reference} openHref="/?chat=t" />
-          <p data-testid="next">The next entry</p>
-        </div>
-      </ToastProvider></NavigationProvider></ConnectionsProvider>
+      <ConnectionsProvider defaultUrl={location.origin}><NavigationProvider><PreviewProvider><ToastProvider>
+        <div className="inbox-page" data-columns="1"><div className="inbox-page__card inbox-page__card--needs">
+          <Card kind={kind} />
+          <div data-testid="next" style={{padding: 16}}>The next entry</div>
+        </div></div>
+      </ToastProvider></PreviewProvider></NavigationProvider></ConnectionsProvider>
     </QueryClientProvider>);
 `;
 
-const REQUESTS = {
-  'one line': 'npm run lint:check',
-  'forty lines': Array.from({ length: 40 }, (_, i) => `echo step ${i}`).join(
-    '\n',
-  ),
+/** Holds the code a card loads on demand until the test lets it arrive. */
+const lateCode: Plugin = {
+  name: 'late-code',
+  setup(build) {
+    build.onResolve(
+      { filter: /\/(NeedsInputReply|ToolRequestsPanel)$/ },
+      async (args) => {
+        if (args.kind !== 'dynamic-import') return;
+        const real = await build.resolve(args.path, {
+          resolveDir: args.resolveDir,
+          kind: 'import-statement',
+        });
+        return { path: real.path, namespace: 'late-code' };
+      },
+    );
+    build.onLoad({ filter: /.*/, namespace: 'late-code' }, (args) => ({
+      contents: `await window.codeArrives; export * from ${JSON.stringify(args.path)};`,
+      resolveDir: resolve('.'),
+      loader: 'ts',
+    }));
+  },
 };
-const place = (page: Page, selector: string) =>
-  page
-    .locator(selector)
-    .evaluate((node) => Math.round(node.getBoundingClientRect().top));
 
-for (const [label, width] of [
+const LONG = Array.from({ length: 40 }, (_, i) => `echo step ${i}`).join('\n');
+const reference = { threadId: 't', requestId: 'r', requestEventId: 'e' };
+const at = '2026-12-24T10:00:00.000Z';
+
+/** What the Station answers, by the end of the address that is read. */
+const answers = (body: string): [RegExp, unknown][] => [
+  [
+    /\/requests\/r$/,
+    {
+      state: 'open',
+      reference,
+      requestType: 'approval',
+      provider: 'claude',
+      title: 'Run a shell command',
+      decisionBody: body,
+      openedAt: at,
+      answerability: { answerable: true },
+      canRespond: true,
+      allowedDecisions: approvalDecisions({
+        sessionGrantLabel: 'This tool',
+        ruleGrantLabel: 'Commands like this',
+      }),
+    },
+  ],
+  [
+    /\/input-requests\/r$/,
+    {
+      state: 'open',
+      reference,
+      agentId: 'docs',
+      conversationId: 't',
+      provider: 'claude',
+      engineId: 'claude',
+      capabilities: [],
+    },
+  ],
+  [
+    /\/access$/,
+    {
+      principalId: 'o',
+      name: 'Owner',
+      station: { name: 'Station', operator: true, canInstallTools: true },
+      projects: [],
+    },
+  ],
+  [
+    /\/requests$/,
+    [
+      {
+        id: 'q',
+        projectId: 'd',
+        projectSlug: 'docs-site',
+        projectName: 'Docs site',
+        requesterId: 'u',
+        requesterName: 'Docs agent',
+        sourceId: 'linear',
+        sourceKind: 'integration',
+        sourceName: 'Linear',
+        status: 'pending',
+        createdAt: at,
+        updatedAt: at,
+      },
+    ],
+  ],
+];
+
+const WIDTHS = [
   ['phone', 390],
   ['small phone', 320],
   ['computer', 1000],
-] as const)
-  for (const [size, body] of Object.entries(REQUESTS))
-    test(`${label}, ${size}: what stands below an approval stays put while it loads and once it is answered`, async () => {
-      let release = () => {};
-      const held = new Promise<void>((done) => {
-        release = done;
-      });
-      const { browser, page, errors } = await scrollBrowserFixture(
-        fixture,
-        [fixtureRequestScope],
-        { hasTouch: width < 600, isMobile: width < 600 },
-        async (target) => {
-          await target.route('**/api/**', async (route) => {
-            if (route.request().method() === 'POST')
-              return route.fulfill({
-                json: {
-                  success: true,
-                  receipt: {
-                    status: 'accepted',
-                    commandType: 'respondToRequest',
-                    commandId: 'c',
-                    threadId: 't',
-                    createdAt: '2026-12-24T10:00:00.000Z',
-                  },
-                },
-              });
-            await held;
-            return route.fulfill({
-              json: {
-                success: true,
-                data: {
-                  state: 'open',
-                  reference: {
-                    threadId: 't',
-                    requestId: 'r',
-                    requestEventId: 'e',
-                  },
-                  requestType: 'approval',
-                  provider: 'claude',
-                  title: 'Run a shell command',
-                  decisionBody: body,
-                  openedAt: '2026-12-24T10:00:00.000Z',
-                  answerability: { answerable: true },
-                  canRespond: true,
-                  allowedDecisions: approvalDecisions({
-                    onceLabel: 'Allow once',
-                  }),
-                },
-              },
-            });
-          });
-        },
-      );
-      try {
-        await page.addStyleTag({
-          content: resolveCssImports(resolve('src-ui/src/index.css')),
+] as const;
+
+async function start(width: number, body = LONG) {
+  let answer = () => {};
+  const answered = new Promise<void>((done) => {
+    answer = done;
+  });
+  const sent: string[] = [];
+  const phone = width < 600;
+  const touch = width < 1000;
+  const { browser, page, errors } = await scrollBrowserFixture(
+    fixture,
+    [fixtureRequestScope, lateCode],
+    { hasTouch: touch, isMobile: phone },
+    async (target) => {
+      await target.addInitScript(() => {
+        const held = window as unknown as Record<string, unknown>;
+        held.codeArrives = new Promise<void>((done) => {
+          held.letCodeArrive = done;
         });
-        await page.setViewportSize({ width, height: 844 });
-        await page.evaluate(() =>
-          (window as unknown as { mount(): void }).mount(),
+      });
+      await target.route('**/fonts/*', (route) => {
+        const file = resolve(
+          'src-ui/public/fonts',
+          new URL(route.request().url()).pathname.split('/').pop()!,
         );
-        await page.getByText('Open chat').waitFor();
-        const picture = (state: string) =>
-          page.screenshot({
-            path: `test-results/approval-room/${width}-${size.replace(' ', '-')}-${state}.png`,
-            clip: { x: 0, y: 0, width, height: 360 },
+        return existsSync(file)
+          ? route.fulfill({ body: readFileSync(file) })
+          : route.abort();
+      });
+      await target.route('**/api/**', async (route) => {
+        const request = route.request();
+        if (request.method() !== 'GET') {
+          sent.push(request.url());
+          return route.fulfill({
+            json: {
+              success: true,
+              receipt: {
+                status: 'accepted',
+                commandType: 'respondToRequest',
+                commandId: 'c',
+                threadId: 't',
+                createdAt: at,
+              },
+            },
           });
-        await picture('loading');
-        const before = {
-          next: await place(page, '[data-testid=next]'),
-          link: await place(page, '.exact-request__link'),
-        };
-        release();
-        await page.getByRole('button', { name: 'Deny' }).waitFor();
-        expect({
-          next: await place(page, '[data-testid=next]'),
-          link: await place(page, '.exact-request__link'),
-        }).toEqual(before);
-        // Allow waits until the whole request was on screen; the room around
-        // the text must not count as text that was shown.
-        const allow = page.getByRole('button', { name: 'Allow once' });
-        expect(await allow.isDisabled()).toBe(size === 'forty lines');
-        await picture('arrived');
-
-        if (size === 'forty lines') {
-          await page.getByRole('button', { name: 'Show all' }).click();
-          expect(await allow.isEnabled()).toBe(true);
-          await page.getByRole('button', { name: 'Show less' }).click();
-          expect(await allow.isDisabled()).toBe(true);
         }
+        await answered;
+        const { pathname } = new URL(request.url());
+        const data = answers(body).find(([end]) => end.test(pathname))?.[1];
+        return data
+          ? route.fulfill({ json: { success: true, data } })
+          : route.fulfill({ status: 404, json: { success: false } });
+      });
+    },
+  );
+  await page.addStyleTag({
+    content: resolveCssImports(resolve('src-ui/src/index.css')),
+  });
+  await page.setViewportSize({ width, height: 700 });
+  return { browser, page, errors, answer, sent };
+}
 
-        await page.getByRole('button', { name: 'Deny' }).click();
-        await page.getByText('Denied.').waitFor();
-        await picture('answered');
-        expect(await place(page, '[data-testid=next]')).toBe(before.next);
-        expect(errors).toEqual([]);
-      } finally {
-        await browser.close();
+const mount = (page: Page, kind: string) =>
+  page.evaluate(
+    (name) => (window as unknown as { mount(k: string): void }).mount(name),
+    kind,
+  );
+const nextEntry = (page: Page) =>
+  page
+    .getByTestId('next')
+    .evaluate((node) => Math.round(node.getBoundingClientRect().top));
+const picture = (page: Page, name: string) =>
+  page.screenshot({
+    path: `test-results/approval-room/${name}.png`,
+    animations: 'disabled',
+  });
+
+/** What shows that a card has everything. */
+const READY = {
+  approval: (page: Page) => page.getByRole('button', { name: 'Deny' }),
+  // Its field is locked until the Station says that the question is open.
+  question: (page: Page) => page.locator('textarea:enabled'),
+  'tool request': (page: Page) => page.getByRole('button', { name: 'Approve' }),
+  'app change': (page: Page) => page.getByRole('button', { name: 'Dismiss' }),
+} as const;
+
+for (const [label, width] of [...WIDTHS, ['tablet', 834]] as const) {
+  // A tablet has a finger's sizes in a computer's layout: the answer box differs.
+  for (const kind of (label === 'tablet'
+    ? ['question']
+    : Object.keys(READY)) as (keyof typeof READY)[])
+    for (const [size, body] of kind === 'approval'
+      ? [
+          ['one line', 'npm run lint:check'],
+          ['forty lines', LONG],
+        ]
+      : [['', LONG]])
+      test(`${label}: what stands below stays put for ${kind} ${size}`.trim(), async () => {
+        const { browser, page, errors, answer } = await start(width, body);
+        try {
+          await mount(page, kind);
+          await page.getByTestId('next').waitFor();
+          await page.evaluate(() => document.fonts.ready.then(() => {}));
+          const seen = { first: await nextEntry(page) } as Record<
+            string,
+            number
+          >;
+          const name = `${width}-${kind}-${size}`.replaceAll(' ', '-');
+          await picture(page, `${name}1-first`);
+          await page.evaluate(() =>
+            (window as unknown as { letCodeArrive(): void }).letCodeArrive(),
+          );
+          await page.waitForTimeout(250);
+          seen.code = await nextEntry(page);
+          answer();
+          await READY[kind](page).waitFor();
+          await page.waitForTimeout(250);
+          seen.answer = await nextEntry(page);
+          await picture(page, `${name}2-ready`);
+          await page.evaluate(() =>
+            (window as unknown as { answer(): void }).answer(),
+          );
+          await page.getByText('Done here.').waitFor();
+          seen.receipt = await nextEntry(page);
+          await picture(page, `${name}3-answered`);
+          expect(seen).toEqual({
+            first: seen.first,
+            code: seen.first,
+            answer: seen.first,
+            receipt: seen.first,
+          });
+          expect(errors).toEqual([]);
+        } finally {
+          await browser.close();
+        }
+      }, 60_000);
+
+  if (label === 'tablet') continue;
+  test(`${label}: nothing is allowed while part of the request is hidden, and the card says why`, async () => {
+    const { browser, page, errors, answer, sent } = await start(width);
+    try {
+      await mount(page, 'approval');
+      answer();
+      const allow = page.getByRole('button', { name: 'Allow once' });
+      await allow.waitFor();
+      // Drawn as locked from its first moment, not faded into it.
+      expect(
+        await allow.evaluate((button) => {
+          const { backgroundColor, borderTopStyle } = getComputedStyle(button);
+          return { backgroundColor, borderTopStyle };
+        }),
+      ).toEqual({
+        backgroundColor: 'rgba(0, 0, 0, 0)',
+        borderTopStyle: 'dashed',
+      });
+      const press = async () => {
+        const box = (await allow.boundingBox())!;
+        const middle = [box.x + box.width / 2, box.y + box.height / 2] as const;
+        await page.mouse.click(...middle);
+        if (width < 600) await page.touchscreen.tap(...middle);
+        await allow.evaluate((button: HTMLButtonElement) => {
+          button.focus();
+          button.click();
+        });
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Space');
+        await page.waitForTimeout(200);
+      };
+      const reason = page.getByText('Show all first').first();
+      await reason.waitFor();
+      await picture(page, `${width}-locked`);
+      await press();
+      expect(sent).toEqual([]);
+
+      // The grants for this session are locked with it, and say so too.
+      await page.getByRole('button', { name: /this session/ }).click();
+      const grants = page.getByRole('menuitem');
+      expect(await grants.count()).toBe(2);
+      for (const grant of await grants.all()) {
+        expect(await grant.getAttribute('aria-disabled')).toBe('true');
+        await grant.click({ force: true });
       }
-    }, 60_000);
+      await picture(page, `${width}-locked-menu`);
+      expect(sent).toEqual([]);
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('button', { name: 'Show all' }).click();
+      await page.getByRole('button', { name: 'Show less' }).click();
+      await press();
+      expect(sent).toEqual([]);
+
+      // The same press does allow it once the whole request is on screen.
+      await page.getByRole('button', { name: 'Show all' }).click();
+      expect(await reason.count()).toBe(0);
+      await allow.click();
+      await expect.poll(() => sent.length).toBe(1);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
+}

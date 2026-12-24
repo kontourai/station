@@ -79,7 +79,7 @@
 .notification-history__header-actions {
   display: flex;
   align-items: center;
-  gap: var(--k-space-1);
+  gap: var(--k-space-2);
 }
 
 /* Rows fold by the panel's own width, as they do on the page. */
@@ -315,6 +315,13 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--k-space-2);
+  /* As high without its button, which goes once all are marked. */
+  min-block-size: calc(
+    max(32px, var(--touch-target-min, 0px)) +
+    2 *
+    var(--k-space-2)
+  );
+  box-sizing: border-box;
   padding: var(--k-space-2) var(--k-space-4);
   border-top: 1px solid var(--k-line);
   font-size: var(--k-text-sm);

@@ -12,8 +12,8 @@ import { roomShortTime } from '../room/groupRows';
 import { ErrorState, readFailureRetryable } from '../state';
 import './PersonMentionsSection.css';
 
-/** What a person mention record is stored under (#4799). */
-const ROOM_MENTION_CATEGORY = 'room-mention';
+/** The records this list shows, by their category: a room mention (#4799). */
+const FOR_YOU_CATEGORIES: ReadonlySet<string> = new Set(['room-mention']);
 
 /** The same-origin path a record opens, or undefined. */
 function targetPath(notification: Notification) {
@@ -35,7 +35,7 @@ export function usePersonMentions() {
   const markRead = useMarkPersonNotificationReadMutation(scope);
   const mentions = (base && !feed.isError ? (feed.data ?? []) : []).filter(
     (item) =>
-      item.category === ROOM_MENTION_CATEGORY &&
+      FOR_YOU_CATEGORIES.has(item.category) &&
       item.status === 'delivered' &&
       !!targetPath(item),
   );

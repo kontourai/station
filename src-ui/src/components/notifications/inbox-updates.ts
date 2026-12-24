@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { completeInboxUpdate } from '@kontourai/station-sdk';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { toastStore } from '../../contexts/ToastContext';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import {
@@ -63,6 +64,14 @@ function completion(
     : undefined;
 }
 
+/**
+ * What was marked done here and is saved. A list that holds its rows still
+ * keeps such a row as done; without this it would come back as if it waited.
+ */
+const savedRows = new WeakMap<QueryClient, Set<string>>();
+
+export type CompletionPhase = 'pending' | 'committing' | 'done';
+
 export function useInboxUpdateCompletion(
   inbox: AttentionInboxController,
   /**
@@ -72,6 +81,7 @@ export function useInboxUpdateCompletion(
   alongside?: (row: InboxUpdate) => (() => Promise<unknown>) | undefined,
 ) {
   const phases = usePendingUndoPhases();
+  const queryClient = useQueryClient();
   const { authority } = inbox;
   const key = (row: InboxUpdate) =>
     JSON.stringify([
@@ -84,7 +94,9 @@ export function useInboxUpdateCompletion(
         ? row.item.updatedAt
         : row.item.completionRevision,
     ]);
-  const phase = (row: InboxUpdate) => phases.get(key(row));
+  const phase = (row: InboxUpdate): CompletionPhase | undefined =>
+    phases.get(key(row)) ??
+    (savedRows.get(queryClient)?.has(key(row)) ? 'done' : undefined);
   const eligible = (row: InboxUpdate) =>
     !!authority?.isCurrent() && !phase(row) && !!completion(row);
   const offer = (rows: readonly InboxUpdate[], bulk = false) => {
@@ -116,9 +128,13 @@ export function useInboxUpdateCompletion(
       isCurrent: authority.isCurrent,
       commit: async () => {
         const results = await Promise.allSettled(
-          captured.map(async ({ target, also }) => {
+          captured.map(async ({ key: rowKey, target, also }) => {
             if (!authority.isCurrent()) return { saved: false };
             const saved = await completeInboxUpdate(target, authority);
+            if (saved) {
+              const done = savedRows.get(queryClient) ?? new Set();
+              savedRows.set(queryClient, done.add(rowKey));
+            }
             if (saved && also && authority.isCurrent())
               try {
                 await also();

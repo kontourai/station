@@ -139,6 +139,15 @@
   margin-top: 12px;
 }
 
+/* The empty answer box (NeedsInputReply), which arrives a moment later. */
+.attention-answer--room {
+  /* Taller where its buttons are as tall as a finger needs. */
+  min-block-size: max(116px, calc(78px + var(--touch-target-min, 0px)));
+}
+.attention-answer--room[data-phone] {
+  min-block-size: 102px;
+}
+
 .attention-open-link {
   display: inline-flex;
   align-items: center;
@@ -235,7 +244,7 @@
 .attention-item__footer .attention-dismiss-link {
   margin: 0;
 }
-.attention-item__footer > .tool-requests-panel,
+.attention-item__footer > .attention-item__buttons,
 .attention-item__footer > .attention-answer,
 .attention-item__footer > .attention-error,
 .attention-item__footer > .attention-item__detail {
@@ -255,6 +264,15 @@
 .attention-item__footer > .attention-dismiss-link {
   order: -1;
   margin-right: auto;
+}
+
+.attention-item__footer[data-answered] {
+  align-content: flex-start;
+  align-items: flex-start;
+}
+
+.attention-item__buttons {
+  min-block-size: 44px;
 }
 
 .attention-item__quiet {

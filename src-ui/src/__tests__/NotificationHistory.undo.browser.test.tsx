@@ -39,7 +39,13 @@ const fixture = `
   window.bell = { attention: { pendingCount: 0, items: [] }, writes: [] };
   function Bell() {
     const [open, setOpen] = React.useState(true);
+    const [, again] = React.useState(0);
     window.openBell = () => setOpen(true);
+    window.arrive = () => {
+      const items = [failed('thread-new', 'Port the login screen'), ...window.bell.attention.items];
+      window.bell.attention = { pendingCount: items.length, items };
+      again((n) => n + 1);
+    };
     return <NotificationHistory isOpen={open} onClose={() => setOpen(false)} onViewAll={() => {}} />;
   }
   let root;
@@ -218,7 +224,25 @@ for (const [label, width, height] of [
         await expect
           .poll(() => writes(page), { timeout: 25_000 })
           .toEqual([['acknowledge', SECOND_ID]]);
+        // Saved, and still in its place: nothing moves up under a finger.
         expect(await rowCount(page, FIRST)).toBe(1);
+        expect(await collapsed(page).count()).toBe(1);
+        expect(await collapsed(page).getByRole('button').count()).toBe(0);
+
+        // What arrives meanwhile is offered, not put above the others.
+        const top = () =>
+          page
+            .getByText(FIRST)
+            .evaluate((node) => node.getBoundingClientRect().top);
+        const before = await top();
+        await page.evaluate(() =>
+          (window as unknown as { arrive(): void }).arrive(),
+        );
+        const show = page.getByRole('button', { name: 'Show 1 new' });
+        await show.waitFor();
+        expect(await top()).toBe(before);
+        await show.click();
+        await page.getByText('Port the login screen').waitFor();
         expect(errors).toEqual([]);
       } finally {
         await browser.close();

@@ -36,12 +36,20 @@ import {
 } from '@kontourai/station-sdk';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   publishInboxDecision,
   useRecordInboxDecision,
@@ -124,6 +132,10 @@ const loadNeedsInputReply = () =>
 
 export type InboxCardConfirmation = ExactRequestDecision | 'answered';
 
+type ProposalActions = ComponentType<{
+  item: PluginLifecycleProposalAttentionItem;
+}>;
+
 export function AttentionCard({
   item,
   focused = false,
@@ -135,6 +147,7 @@ export function AttentionCard({
   confirmedDecision,
   onDecisionConfirmed,
   compactContext,
+  proposalActions,
   markDoneAvailable = true,
 }: {
   item: AttentionItem;
@@ -164,8 +177,19 @@ export function AttentionCard({
   markDoneAvailable?: boolean;
   /** The bell's narrow panel: only the facts that tell work apart. */
   compactContext?: boolean;
+  /**
+   * How an agent's request to change an app is drawn. A list brings it along,
+   * so the card has its height from the start; without it the card loads it.
+   */
+  proposalActions?: ProposalActions;
 }) {
   const heading = requestHeading(item, context);
+  // A receipt is shorter than what it replaces. The card keeps the height it
+  // had, so nothing below moves under the next press.
+  const footer = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<number>();
+  if (confirmedDecision && room === undefined && footer.current)
+    setRoom(footer.current.offsetHeight);
   const cardRef = useRef<HTMLElement>(null);
   const openOnly =
     item.kind === 'approval'
@@ -217,7 +241,8 @@ export function AttentionCard({
         <div className="attention-item__content">
           <div className="attention-item__meta">
             <span className="attention-item__type">
-              {!confirmedDecision && attentionKindLabel(item)}
+              {/* An empty line would be lower than one with the word. */}
+              {confirmedDecision ? '\u00a0' : attentionKindLabel(item)}
             </span>
             <span className="attention-item__corner">
               <time className="attention-item__time" dateTime={item.updatedAt}>
@@ -251,12 +276,18 @@ export function AttentionCard({
           <InboxContextLine parts={heading.context} compact={compactContext} />
         </div>
       </header>
-      <div className="attention-item__footer">
+      <div
+        className="attention-item__footer"
+        ref={footer}
+        data-answered={confirmedDecision ? '' : undefined}
+        style={confirmedDecision && room ? { minHeight: room } : undefined}
+      >
         <AttentionAction
           item={item}
           dismissInMenu={menuMode}
           onOpen={onOpen}
           confirmedDecision={confirmedDecision}
+          proposalActions={proposalActions}
           onDecisionConfirmed={
             onDecisionConfirmed
               ? (decision) =>
@@ -359,6 +390,7 @@ export function AttentionDecisionReceipt({
 
 function AttentionAction({
   item,
+  proposalActions: ProposalActionsNow,
   onOpen,
   dismissInMenu,
   confirmedDecision,
@@ -366,6 +398,7 @@ function AttentionAction({
   pendingPairingCount,
 }: {
   item: AttentionItem;
+  proposalActions?: ProposalActions;
   onOpen?: () => void;
   pendingPairingCount: number;
   /** The card's dismiss lives in its ⋯ menu; render none here. */
@@ -391,11 +424,18 @@ function AttentionAction({
     case 'tool-request':
       return (
         <StationToolLibraryProvider>
-          <LazyBoundary
-            load={loadToolRequestPanel}
-            componentProps={{ requestId: item.source.requestId }}
-            pending={<SkeletonList count={1} />}
-          />
+          {/* One row of buttons, in room that is there before they are. */}
+          <div className="attention-item__buttons">
+            <LazyBoundary
+              load={loadToolRequestPanel}
+              componentProps={{ requestId: item.source.requestId }}
+              pending={
+                <span className="sr-only" role="status">
+                  Loading tool request
+                </span>
+              }
+            />
+          </div>
         </StationToolLibraryProvider>
       );
     case 'approval':
@@ -464,7 +504,9 @@ function AttentionAction({
     // #2323 S5: an agent asked for a plugin change it cannot make itself.
     // Loaded on demand: the summary stays off the first paint.
     case 'plugin-lifecycle-proposal':
-      return (
+      return ProposalActionsNow ? (
+        <ProposalActionsNow item={item} />
+      ) : (
         <LazyBoundary
           load={loadPluginProposalActions}
           componentProps={{ item }}
@@ -1093,6 +1135,7 @@ function ScopedInputReply({
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
 }) {
   const scope = useHostRequestAuthorityScope();
+  const mobile = useIsMobile();
   return (
     <>
       {scope?.isCurrent() ? (
@@ -1101,8 +1144,13 @@ function ScopedInputReply({
           load={loadNeedsInputReply}
           componentProps={{ item, scope, onAnswered }}
           pending={
-            <div className="attention-answer">
-              <SkeletonList count={1} label="Loading answer controls" />
+            <div
+              className="attention-answer attention-answer--room"
+              data-phone={mobile || undefined}
+            >
+              <span className="sr-only" role="status">
+                Loading answer controls
+              </span>
             </div>
           }
         />

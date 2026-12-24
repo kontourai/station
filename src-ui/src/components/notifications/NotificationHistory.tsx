@@ -25,6 +25,7 @@ import { isPendingPairingRequest } from '../../utils/attention';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { AttentionCard } from '../attention/AttentionCard';
 import { UnavailableAttentionSources } from '../attention/AttentionSection';
+import { PluginProposalAttentionActions } from '../attention/PluginProposalAttentionActions';
 import { exactDecisionReceipt } from '../attention/RequestInspectionDialog';
 import { FinishedEntry, finishedUpdate } from '../needs/FinishedEntry';
 import { isUnreadUpdate } from '../needs/finished-result';
@@ -41,6 +42,7 @@ import {
   readFailureRetryable,
   SkeletonList,
 } from '../state';
+import { overNotice, useHeldRows, useOnList } from './held-rows';
 import { inboxLists, type KeyedRow, type NeedsYouEntry } from './inbox-lists';
 import {
   INBOX_EMPTY_DESCRIPTION,
@@ -120,11 +122,23 @@ function NotificationHistoryPanel({
     snooze.enabled,
     jobs.data,
   );
-  // Requests first, each with its own controls; then what failed or stopped.
-  const requests = lists.needsYou.flatMap(({ item }) =>
-    item.kind === 'request' ? [item.item] : [],
+  // As on the page: while the person is in here, no row comes, goes or moves.
+  const inPanel = useOnList(dropdownRef);
+  const needs = useHeldRows(
+    lists.needsYou,
+    inbox.attentionComplete && !jobs.isPending,
+    inPanel,
   );
-  const rest = lists.needsYou.filter(({ item }) => item.kind !== 'request');
+  const done = useHeldRows(
+    lists.finished,
+    inbox.notificationsComplete,
+    inPanel,
+  );
+  // Requests first, each with its own controls; then what failed or stopped.
+  const requests = needs.rows.flatMap(({ item, gone }) =>
+    item.kind === 'request' ? [{ item: item.item, gone }] : [],
+  );
+  const rest = needs.rows.filter(({ item }) => item.kind !== 'request');
   const shownRest = firstRows(rest, TROUBLE_LIMIT);
   const trouble = shownRest.flatMap(({ item }) =>
     item.kind === 'update' ? [item.update] : [],
@@ -138,6 +152,7 @@ function NotificationHistoryPanel({
   ).length;
   const selected = requests.slice(0, NEEDS_YOU_LIMIT);
   const shown = selected.length + shownRest.length;
+  const listed = needs.rows.length + unsentHere;
   const current = inbox.authority?.isCurrent();
   const projected = new Map(
     inbox.items.map((item) => [requestInstanceKey(item), item]),
@@ -155,10 +170,10 @@ function NotificationHistoryPanel({
       })
     : [];
   const requestRows = selected
-    .map((item) => ({
+    .map(({ item, gone }) => ({
       key: requestInstanceKey(item),
       item,
-      receipt: inbox.receiptFor(item),
+      receipt: inbox.receiptFor(item) ?? overNotice(item, gone),
     }))
     .filter(({ key }) => !reserved.some((row) => row.key === key));
   for (const row of reserved) requestRows.splice(row.index, 0, row);
@@ -167,9 +182,7 @@ function NotificationHistoryPanel({
       requestRows.map(({ key, item, receipt }) => [key, { item, receipt }]),
     );
   });
-  const finished = lists.finished
-    .slice(0, FINISHED_LIMIT)
-    .map(({ item }) => item);
+  const finished = done.rows.slice(0, FINISHED_LIMIT).map(({ item }) => item);
   const completable = finished.map(finishedUpdate).filter(completion.eligible);
   const openLink = (
     <a
@@ -197,6 +210,16 @@ function NotificationHistoryPanel({
           {title}
         </h2>
         <div className="notification-history__header-actions">
+          {/* Leftmost, so nothing beside it moves when something arrives. */}
+          {needs.waiting > 0 && (
+            <button
+              type="button"
+              className="exact-request__link"
+              onClick={needs.showNew}
+            >
+              Show {needs.waiting} new
+            </button>
+          )}
           {openLink}
           <ResponsiveDialogCloseButton label="Close inbox" onClick={onClose} />
         </div>
@@ -232,6 +255,7 @@ function NotificationHistoryPanel({
                 key={key}
                 item={item}
                 pendingPairingCount={pendingPairingCount}
+                proposalActions={PluginProposalAttentionActions}
                 context={contextFor.forAttention(item)}
                 compactContext
                 onOpen={onClose}
@@ -268,9 +292,9 @@ function NotificationHistoryPanel({
                 inlineUndo
               />
             )}
-            {total > shown && (
+            {listed > shown && (
               <p className="notification-history__more">
-                Showing {shown} of {total} · {openLink}
+                Showing {shown} of {listed} · {openLink}
               </p>
             )}
             {inbox.notificationsLoading && (
