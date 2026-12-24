@@ -742,16 +742,16 @@ describe('JobFormModal schedule compatibility', () => {
     expect(document.activeElement).toBe(create);
     fireEvent.click(create);
 
-    // The button goes off while the write is pending. Focus must not rest on
-    // it (a disabled control takes no keys, so Escape would do nothing): it is
-    // still inside the dialog, on something that can take a key.
-    await waitFor(() => expect(create.disabled).toBe(true));
-    const dialog = screen.getByRole('dialog');
-    await waitFor(() => {
-      const active = document.activeElement as HTMLElement;
-      expect(dialog.contains(active)).toBe(true);
-      expect(active.matches(':disabled')).toBe(false);
-    });
+    // The button is unavailable while the write is pending, and keeps the
+    // focus: natively disabled, it would take no keys and Escape would do
+    // nothing.
+    await waitFor(() =>
+      expect(create.getAttribute('aria-disabled')).toBe('true'),
+    );
+    expect(document.activeElement).toBe(create);
+    expect(create.disabled).toBe(false);
+    fireEvent.click(create);
+    expect(addMutate).toHaveBeenCalledTimes(1);
 
     act(() => refuse?.());
     const field = (await screen.findByLabelText('Name')) as HTMLInputElement;
