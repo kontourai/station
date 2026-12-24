@@ -7,6 +7,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { envelopeReasons } from '@kontourai/station-sdk/client';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
@@ -113,6 +114,23 @@ describe('coding git-ops routes (real git, no mocks)', () => {
     expect(res.json.data.sha).toMatch(/^[0-9a-f]{40}$/);
     expect(Number(git(repo, 'rev-list', '--count', 'HEAD'))).toBe(before + 1);
     expect(git(repo, 'log', '-1', '--format=%s')).toBe('add file.txt');
+  });
+
+  test('an older app that names no files commits nothing, and is told once to update', async () => {
+    const before = git(repo, 'rev-parse', 'HEAD');
+    writeFileSync(join(repo, 'file.txt'), 'change\n');
+    const res = await app.request('/git/commit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ projectSlug: 'acme', message: 'add file.txt' }),
+    });
+    expect(res.status).toBe(400);
+    const { details } = (await res.json()) as { details: unknown };
+    // The sentences an app shows for a refused form.
+    expect(envelopeReasons(details)).toEqual([
+      'Update this app to commit: it did not say which files',
+    ]);
+    expect(git(repo, 'rev-parse', 'HEAD')).toBe(before);
   });
 
   test('commits a staged rename with later edits, then a staged deletion alone', async () => {

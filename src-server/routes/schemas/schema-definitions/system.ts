@@ -100,8 +100,11 @@ export const gitCommitSchema = z.object({
       required_error: 'Update this app to commit: it did not say which files',
     })
     .regex(/^[0-9a-f]{64}$/),
+  // The same words: an app that sends neither is told once.
   paths: z
-    .array(z.string().min(1).max(4096))
+    .array(z.string().min(1).max(4096), {
+      required_error: 'Update this app to commit: it did not say which files',
+    })
     .min(1, 'Choose at least one file to commit')
     .max(5000),
 });

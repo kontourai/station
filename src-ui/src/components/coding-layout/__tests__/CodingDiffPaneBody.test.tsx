@@ -10,17 +10,33 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+const repos = vi.hoisted(() => ({
+  asked: [] as unknown[],
+  data: undefined as { folderMissing?: true } | undefined,
+}));
+vi.mock('@kontourai/station-sdk', () => ({
+  useReposQuery: (location: unknown) => {
+    repos.asked.push(location);
+    return { data: repos.data };
+  },
+}));
 vi.mock('../BranchToolbar', () => ({
   BranchToolbar: ({
     leading,
     onActiveRepoChange,
     showCommit,
+    separateCopy,
   }: {
     leading: React.ReactNode;
     onActiveRepoChange?: (root: string) => void;
     showCommit?: boolean;
+    separateCopy?: string;
   }) => (
-    <div data-testid="git-rows" data-show-commit={String(showCommit)}>
+    <div
+      data-testid="git-rows"
+      data-show-commit={String(showCommit)}
+      data-separate-copy={separateCopy}
+    >
       {leading}
       <button type="button" onClick={() => onActiveRepoChange?.('/nested')}>
         pin nested
@@ -78,6 +94,44 @@ const mount = () =>
   render(<CodingDiffPaneBody projectSlug="repo" workingDir="/repo" />);
 
 describe('CodingDiffPaneBody', () => {
+  test('a separate copy is named to the git rows, and its missing folder reported', () => {
+    const onFolderMissing = vi.fn();
+    const view = (
+      <CodingDiffPaneBody
+        projectSlug="repo"
+        workingDir="/copies/fix-tide"
+        separateCopy="fix-tide"
+        onFolderMissing={onFolderMissing}
+      />
+    );
+    repos.asked = [];
+    const { rerender } = render(view);
+    expect(screen.getByTestId('git-rows').dataset.separateCopy).toBe(
+      'fix-tide',
+    );
+    // About the copy itself, not a repository pinned inside it.
+    fireEvent.click(screen.getByRole('button', { name: 'pin nested' }));
+    expect(new Set(repos.asked.map((asked) => JSON.stringify(asked)))).toEqual(
+      new Set([
+        JSON.stringify({ projectSlug: 'repo', workingDir: '/copies/fix-tide' }),
+      ]),
+    );
+    expect(onFolderMissing).not.toHaveBeenCalled();
+    repos.data = { folderMissing: true };
+    try {
+      rerender(
+        <CodingDiffPaneBody
+          projectSlug="repo"
+          workingDir="/copies/fix-tide"
+          onFolderMissing={onFolderMissing}
+        />,
+      );
+      expect(onFolderMissing).toHaveBeenCalledTimes(1);
+    } finally {
+      repos.data = undefined;
+    }
+  });
+
   test('starts on Changes: the diff alone, at the full width, with the switch pressed', () => {
     mount();
     expect(screen.getByTestId('diff').dataset.workingDir).toBe('/repo');
