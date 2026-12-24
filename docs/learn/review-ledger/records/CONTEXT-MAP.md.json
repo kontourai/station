@@ -10,23 +10,23 @@
   "limits": "Entry points and test titles were read; the named tests were not run for this review, and the last column names what they leave open.",
 
   "sources": [
-    "docs/contexts/agent-runtime/CONTEXT.md",
-
-    "docs/contexts/evidence-governance/CONTEXT.md",
-
-    "docs/contexts/extension-ecosystem/CONTEXT.md",
-
-    "docs/contexts/operations/CONTEXT.md",
-
-    "docs/contexts/workspace-surfaces/CONTEXT.md",
-
     "docs/glossary.md",
 
-    "packages/contracts/src/engine-capability-matrix.ts",
+    "src-server/services/orchestration/flow-policy-sidecar.ts",
 
-    "packages/contracts/src/session-lifecycle.ts",
+    "src-server/services/projects/project-room-service.ts",
 
-    "src-server/services/orchestration/flow-policy-sidecar.ts"
+    "src-server/services/remote-stations/remote-station-forwarder.ts",
+
+    "src-server/services/agents/agent-service.ts",
+
+    "src-ui/src/app-shell/destination-registry.ts",
+
+    "tests/station-connection-chat.spec.ts",
+
+    "tests/knowledge-onboarding.spec.ts",
+
+    "tests/native-conversation-restart.spec.ts"
   ],
 
   "checks": [
