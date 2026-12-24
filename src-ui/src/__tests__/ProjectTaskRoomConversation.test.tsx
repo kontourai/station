@@ -646,7 +646,7 @@ test('a shortened brief is disclosed before sending a thread reply and can be de
     within(thread).getByText(/brief exceeds 16,000 characters/),
   ).toBeTruthy();
   fireEvent.click(
-    within(thread).getByRole('checkbox', { name: 'Brief attached' }),
+    within(thread).getByRole('checkbox', { name: 'Include brief' }),
   );
   expect(
     within(thread).queryByText(/brief exceeds 16,000 characters/),

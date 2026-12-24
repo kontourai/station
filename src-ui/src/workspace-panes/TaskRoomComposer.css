@@ -56,9 +56,6 @@
   block-size: 18px;
   margin: 0;
 }
-.task-room-brief-short {
-  display: none;
-}
 .task-room-inline-status {
   margin: var(--k-space-1) var(--k-space-4);
   color: var(--k-text-muted);
@@ -78,14 +75,6 @@
 
 .task-room-composer--compact .task-room-brief-choice {
   min-height: 44px;
-}
-
-.task-room-composer--compact .task-room-brief-long {
-  display: none;
-}
-
-.task-room-composer--compact .task-room-brief-short {
-  display: inline;
 }
 
 .room-composer--compact .task-room-brief-choice {

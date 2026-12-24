@@ -885,7 +885,7 @@ export function ProjectTaskRoomConversation({
                       disabled={followup.isPending || uncertain}
                       onChange={(event) => setAttachBrief(event.target.checked)}
                     />
-                    Brief attached
+                    Include brief
                   </label>
                 }
                 below={

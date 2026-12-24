@@ -1,5 +1,6 @@
 import {
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type Ref,
   type TextareaHTMLAttributes,
@@ -167,6 +168,11 @@ export function RoomComposer({
   const send = () => {
     if (canSend && !busy) onSend();
   };
+  // Pressing Send leaves the focus where the person writes: on a phone the
+  // keyboard stays open, and the next letters are not lost.
+  const keepWriting = (event: MouseEvent) => {
+    if (document.activeElement === field.current) event.preventDefault();
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // A key that belongs to an IME composition is the IME's: neither the @
     // list nor sending may act on it (#4810 review 4).
@@ -309,8 +315,10 @@ export function RoomComposer({
             aria-label={busy ? 'Sending…' : sendLabel}
             title={sendLabel}
             pending={busy}
-            pendingLabel="Sending…"
+            pendingLabel={<span className="sr-only">Sending…</span>}
             disabled={!canSend}
+            onPointerDown={keepWriting}
+            onMouseDown={keepWriting}
             onClick={send}
           >
             {sendGlyph ?? (

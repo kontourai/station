@@ -314,7 +314,7 @@ test.describe
         await input.fill(messageText);
         await page.getByRole('button', { name: 'Send to task room' }).click();
         await expect(
-          page.getByText(/Message acknowledgement is unavailable/),
+          page.getByText(/Couldn’t confirm this message was sent/),
         ).toBeVisible();
         expect(receipts).toHaveLength(1);
         expect(beforeLoss).toBeDefined();

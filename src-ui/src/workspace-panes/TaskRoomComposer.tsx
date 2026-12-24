@@ -94,6 +94,45 @@ function startsWithSelectedPerson(value: string, person?: string) {
   );
 }
 
+/** The ready Agents a text typed by hand (`@name …`) could mean. */
+function agentsNamedBy<T extends { id: string; name: string; ready: boolean }>(
+  value: string,
+  targets: readonly T[] = [],
+) {
+  const typed = /^@([^\s]+)\s+([\s\S]*)$/.exec(value.trimStart());
+  if (!typed) return undefined;
+  const name = typed[1].toLowerCase();
+  return {
+    prompt: typed[2],
+    agents: targets.filter(
+      (target) =>
+        target.ready &&
+        (target.id.toLowerCase() === name ||
+          target.name.toLowerCase() === name),
+    ),
+  };
+}
+
+/** What to say when Station answered that it did not take the message in. */
+function plainRefusal(error: unknown) {
+  const status = (error as { status?: unknown } | null | undefined)?.status;
+  if (typeof status !== 'number' || status < 400 || status >= 500)
+    return undefined;
+  switch (status) {
+    case 401:
+    case 403:
+      return 'You can’t write in this Task right now. Your message is back in the box.';
+    case 404:
+      return 'Station can’t find this Task any more. Your message is back in the box.';
+    case 408:
+      return undefined;
+    case 413:
+      return 'This Task’s chat has no room for this message. It’s back in the box.';
+    default:
+      return 'Station didn’t take this message. It’s back in the box.';
+  }
+}
+
 function recoveryAt(owner?: string) {
   try {
     return {
@@ -196,6 +235,7 @@ export function TaskRoomComposer({
     return () => window.clearTimeout(timer);
   }, [notice]);
   const [preparing, setPreparing] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const sendInFlight = useRef(false);
   const [includeBrief, setIncludeBrief] = useState(true);
   const [reviewedBriefDigest, setReviewedBriefDigest] = useState<string>();
@@ -361,6 +401,8 @@ export function TaskRoomComposer({
     owner,
   ]);
   const pending = sending || attachments.busy;
+  // A first try still on its way is not in doubt; a retry of one that is, is.
+  const outcomeUnknown = !sending || retrying;
   const recoveryHeld =
     !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
   const recoveryLocked =
@@ -370,6 +412,11 @@ export function TaskRoomComposer({
   const boxLocked = sending ? connectionChanged || recoveryHeld : locked;
   const [teamOwner, setTeamOwner] = useState<string>();
   const [invitee, setInvitee] = useState<string>();
+  // The brief goes to Agents only, so its choice shows once one is asked.
+  const asksAgent =
+    !!recipient ||
+    (!startsWithSelectedPerson(draft, leadingPerson) &&
+      agentsNamedBy(draft, options.data?.targets)?.agents.length === 1);
   const canInvite =
     flags.has('task-collaboration') &&
     readable &&
@@ -588,6 +635,7 @@ export function TaskRoomComposer({
     sendInFlight.current = true;
     writing.ended('not-sent');
     setPreparing(true);
+    setRetrying(!!unconfirmed || !!unconfirmedMessage);
     try {
       if (!recipient && !unconfirmedMessage && draft.trim().startsWith('/')) {
         const statuses: Record<string, TaskStatus> = {
@@ -644,21 +692,14 @@ export function TaskRoomComposer({
         !unconfirmedMessage &&
         !startsWithSelectedPerson(draft, leadingPerson)
       ) {
-        const typed = /^@([^\s]+)\s+([\s\S]+)$/.exec(draft.trim());
-        if (typed) {
-          const matches =
-            options.data?.targets.filter(
-              (target) =>
-                target.ready &&
-                (target.id.toLowerCase() === typed[1].toLowerCase() ||
-                  target.name.toLowerCase() === typed[1].toLowerCase()),
-            ) ?? [];
-          if (matches.length !== 1) {
+        const typed = agentsNamedBy(draft.trim(), options.data?.targets);
+        if (typed?.prompt) {
+          if (typed.agents.length !== 1) {
             setNotice('Pick an agent from the list to send a request');
             return;
           }
-          selectedRecipient = matches[0];
-          selectedDraft = typed[2];
+          selectedRecipient = typed.agents[0];
+          selectedDraft = typed.prompt;
         } else if (/^@/.test(draft.trim())) {
           setNotice('Pick an agent from the list to send a request');
           return;
@@ -856,10 +897,19 @@ export function TaskRoomComposer({
           setUnconfirmedMessage(undefined);
           setNotice('Message rejected. Draft retained.');
         }
-      } catch {
-        setNotice(
-          'Message acknowledgement is unavailable. Check room history before resending.',
-        );
+      } catch (error) {
+        // A plain refusal took nothing in, so there is nothing to confirm. A
+        // refused retry says nothing about the first try.
+        const refusal = plainRefusal(error);
+        if (unconfirmedMessage || !refusal) return;
+        if (
+          !mounted.current ||
+          currentOwner.current !== owner ||
+          !scope.isCurrent()
+        )
+          return;
+        setUnconfirmedMessage(undefined);
+        setNotice(refusal);
       }
     } catch (error) {
       setNotice(describeStationFailure(error).body);
@@ -938,7 +988,7 @@ export function TaskRoomComposer({
           recovery is unavailable.
         </p>
       )}
-      {unconfirmed && (
+      {unconfirmed && outcomeUnknown && (
         <Button
           variant="secondary"
           disabled={pending || connectionChanged || !scope?.isCurrent()}
@@ -983,14 +1033,14 @@ export function TaskRoomComposer({
           Check saved request status
         </Button>
       )}
-      {unconfirmedMessage && (
+      {unconfirmedMessage && outcomeUnknown && (
         <p role="status">
           Couldn’t confirm this message was sent. Retry sends the same message;
           discarding only removes your local copy.
           {writing.since && ' What you typed since comes back after that.'}
         </p>
       )}
-      {unconfirmed && (
+      {unconfirmed && outcomeUnknown && (
         <p role="status">
           This request has an unknown outcome and may already be running. Retry
           uses the same operation; discarding only removes your local copy.
@@ -1164,33 +1214,22 @@ export function TaskRoomComposer({
                 />
               </Suspense>
             )}
-            <label className="task-room-brief-choice">
-              <input
-                type="checkbox"
-                aria-label="Brief attached to agent requests"
-                checked={includeBrief}
-                disabled={locked}
-                onChange={(event) =>
-                  event.currentTarget.checked
-                    ? setIncludeBrief(true)
-                    : removeBrief()
-                }
-              />
-              {recipient ? (
-                showReferences ? (
-                  'Brief'
-                ) : (
-                  'Include brief'
-                )
-              ) : (
-                <>
-                  <span className="task-room-brief-long">
-                    Brief attached to agent requests
-                  </span>
-                  <span className="task-room-brief-short">Brief attached</span>
-                </>
-              )}
-            </label>
+            {asksAgent && (
+              <label className="task-room-brief-choice">
+                <input
+                  type="checkbox"
+                  aria-label="Include brief"
+                  checked={includeBrief}
+                  disabled={locked}
+                  onChange={(event) =>
+                    event.currentTarget.checked
+                      ? setIncludeBrief(true)
+                      : removeBrief()
+                  }
+                />
+                {showReferences ? 'Brief' : 'Include brief'}
+              </label>
+            )}
             {canReviewBrief &&
               (showReferences && compact ? (
                 <IconButton
