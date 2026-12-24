@@ -187,8 +187,8 @@ vi.mock('../components/header/OverflowMenu', () => ({
  * Every label-bearing chip state, not just the original three — archive#4512
  * review widened this after `needs-repair` and `awaiting-approval`
  * shipped two labels LONGER than any this guard previously reproduced
- * ("Station changed", "Awaiting approval" ≈102px vs "Can't connect"
- * ≈81px), and a straight revert of the reserved-width bump these two
+ * ("Station changed", "Awaiting approval" ≈102px vs the
+ * ≈81px "Can't connect", now "Offline"), and a straight revert of the reserved-width bump these two
  * required stayed green here: nothing exercised the strings it was sized
  * for.
  */
@@ -458,6 +458,7 @@ describe.skipIf(!chromiumAvailable)(
                   width: window.innerWidth,
                   word: word.textContent,
                   wordSeen: word.getBoundingClientRect().width > 20,
+                  wordWhole: word.scrollWidth <= word.clientWidth,
                   buttons: buttons.length,
                   narrowest: Math.min(...buttons.map((box) => box.width)),
                   insideGutter: end <= window.innerWidth - 11.5,
@@ -475,8 +476,9 @@ describe.skipIf(!chromiumAvailable)(
         );
         for (const result of results) {
           const at = `at ${result.width}px: ${JSON.stringify(result)}`;
-          expect(result.word, at).toBe("Can't connect");
+          expect(result.word, at).toBe('Offline');
           expect(result.wordSeen, at).toBe(true);
+          if (result.width >= 360) expect(result.wordWhole, at).toBe(true);
           expect(result.narrowest, at).toBeGreaterThanOrEqual(44);
           expect(result.insideGutter, at).toBe(true);
           expect(result.height, at).toBe(results[0].height);
@@ -801,7 +803,7 @@ describe.skipIf(!chromiumAvailable)(
           `the error state is colour alone at ${width}px`,
         ).toBe(1);
         expect(measured.chipWidth).toBeGreaterThanOrEqual(44);
-        expect(measured.accessibleName).toContain("Can't connect");
+        expect(measured.accessibleName).toContain('Offline');
       }
     });
 

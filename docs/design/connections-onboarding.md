@@ -33,7 +33,7 @@ The Station control owns connection repair and pairing state. **Station details*
 connection control; the Station menu no longer lists it) keeps these facts and
 local-service recovery readable when the Station is offline;
 work-blocking restrictions also appear in the workspace. Routine reconnects use
-the connection indicator, which says **Can't connect** on every page; no toast
+the connection indicator, which says **Offline** on every page; no toast
 repeats it. After three failed checks, a toast adds only what the indicator does
 not say: that the Station limits sign-in checks, or that a paused
 reconnect needs attention. It leaves as soon as the Station answers, and the

@@ -305,7 +305,7 @@ export function HeaderActions({
   // archive#4512 — the same locally-tracked pending-request fact
   // `ConnectionBannerSource` already reads for the banner layer, so a pending
   // access request against a REACHABLE host reads as "Awaiting approval"
-  // here too instead of the generic "Can't connect" a device with no
+  // here too instead of the generic "Offline" a device with no
   // credential yet otherwise produces (every probe 401s until it is
   // approved). The hook decides its own tick from whether a
   // pending record exists, not from `connStatus`.
@@ -414,7 +414,7 @@ export function HeaderActions({
       idle: 'No Station',
       connected: 'Connected',
       connecting: 'Reconnecting…',
-      error: "Can't connect",
+      error: 'Offline',
       busy: 'Busy',
     }[
       // The other states always have an action label.

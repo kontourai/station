@@ -8184,7 +8184,7 @@ async function queueSendForRetry(
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(
     page.getByRole('button', { name: STATION_CHIP_NAME }),
-  ).toHaveAttribute('aria-label', /Can't connect/, { timeout: 30_000 });
+  ).toHaveAttribute('aria-label', /Offline/, { timeout: 30_000 });
   if (options.maximize) await expandMobileDock(page);
   await closeRunSetup(page);
   await textarea.fill('Message that has to be retried');

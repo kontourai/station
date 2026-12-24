@@ -41,7 +41,7 @@
  * specificity as the `flex-shrink: 1; overflow: hidden` that used to live on
  * this rule, so which one applied was decided by bundled stylesheet order
  * rather than by intent. When the shrinking pair won, a news-carrying
- * connection chip (`Can't connect` / `Reconnecting` / `Credential required`)
+ * connection chip (`Offline` / `Reconnecting` / `Credential required`)
  * grew the cluster past the space left over and the cluster clipped ITSELF
  * away: all four controls stayed in the DOM and in the accessibility tree
  * while painting no pixels, and the offline banner took the hit test at

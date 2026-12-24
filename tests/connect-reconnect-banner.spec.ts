@@ -247,7 +247,7 @@ test.describe('compatibility-aware reconnect', () => {
     state.healthy = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     const connection = page.getByTestId('app-toolbar-connection');
-    await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
+    await expect(connection).toHaveAttribute('aria-label', /Offline/);
     expect(state.maxInFlight).toBe(1);
 
     state.healthy = true;
@@ -319,11 +319,7 @@ test.describe('compatibility-aware reconnect', () => {
           await expect(
             page.getByRole('button', { name: STATION_CHIP_CONNECTED_NAME }),
           ).toBeVisible();
-        else
-          await expect(connection).toHaveAttribute(
-            'aria-label',
-            /Can't connect/,
-          );
+        else await expect(connection).toHaveAttribute('aria-label', /Offline/);
       };
       await page.goto('/');
       const start = page.getByRole('form', { name: 'Start work' });
@@ -475,7 +471,7 @@ test.describe('compatibility-aware reconnect', () => {
       await check();
       await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
         'aria-label',
-        /Can't connect/,
+        /Offline/,
       );
       // Longer than a part waits before it speaks for itself.
       await expect
@@ -497,7 +493,7 @@ test.describe('compatibility-aware reconnect', () => {
       await check();
       await expect(
         page.getByTestId('app-toolbar-connection'),
-      ).not.toHaveAttribute('aria-label', /Can't connect/, { timeout: 15_000 });
+      ).not.toHaveAttribute('aria-label', /Offline/, { timeout: 15_000 });
       await expect(page.getByText(/^Couldn't load/)).toHaveCount(0);
       await expect(page.locator('.toast-card')).toHaveCount(0);
       expect(await place()).toEqual(before);
@@ -542,7 +538,7 @@ test.describe('compatibility-aware reconnect', () => {
         await check();
         await expect(
           page.getByTestId('app-toolbar-connection'),
-        ).toHaveAttribute('aria-label', /Can't connect/);
+        ).toHaveAttribute('aria-label', /Offline/);
         const kept = home.getByText("Can't connect. Your message is kept.");
         await expectNothingMoves(page, {
           control: home.locator('.start-composer__box'),
@@ -609,7 +605,7 @@ test.describe('compatibility-aware reconnect', () => {
       await probe();
       await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
         'aria-label',
-        /Can't connect/,
+        /Offline/,
       );
       await page.evaluate(() => {
         window.history.pushState({}, '', '/developer');
@@ -660,7 +656,7 @@ test.describe('compatibility-aware reconnect', () => {
     state.healthy = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     const connection = page.getByTestId('app-toolbar-connection');
-    await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
+    await expect(connection).toHaveAttribute('aria-label', /Offline/);
     const actionBox = await connection.boundingBox();
     expect(actionBox).not.toBeNull();
     expect(actionBox!.x).toBeGreaterThanOrEqual(0);
@@ -685,7 +681,7 @@ test.describe('compatibility-aware reconnect', () => {
       .poll(() => state.identityRequests ?? 0)
       .toBeGreaterThan(requestsBeforeOpening);
     await expect.poll(() => state.inFlight).toBe(0);
-    await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
+    await expect(connection).toHaveAttribute('aria-label', /Offline/);
     await expect(retry).toBeVisible();
     // Pause the automatic ladder without fast-forwarding a transport deadline.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
@@ -815,7 +811,7 @@ test.describe('compatibility-aware reconnect', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
       'aria-label',
-      /Can't connect/,
+      /Offline/,
     );
     const details = await openStationDetails(page);
     await details

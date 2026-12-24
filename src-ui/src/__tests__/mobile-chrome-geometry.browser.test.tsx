@@ -18,7 +18,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
  * - A Station chip on a phone is the dot and the chevron at the 44px floor:
  *   the name stays out of the row (it is in the accessible name), so no
  *   Station name can widen the header. Only a state a phone says in words
- *   ("Can't connect", "Busy") shows its word.
+ *   ("Offline", "Busy") shows its word.
  * - The app toolbar stays at the top of the visible area when it starts
  *   below the layout viewport's top, as when iOS scrolls the page to the
  *   field the software keyboard types into (`visualViewport.offsetTop`).
@@ -70,7 +70,7 @@ createRoot(document.getElementById('root')).render(<>
       <span className="conn-dot"/><span className="app-toolbar__conn-label">Kontour</span><span className="app-toolbar__conn-state">Needs access</span>
     </button>
     <button type="button" data-testid="conn-said" className="app-toolbar__icon-btn app-toolbar__conn app-toolbar__conn--error">
-      <span className="conn-dot"/><span className="app-toolbar__conn-label">Kontour</span><span className="app-toolbar__conn-state app-toolbar__conn-state--said">Can't connect</span>
+      <span className="conn-dot"/><span className="app-toolbar__conn-label">Kontour</span><span className="app-toolbar__conn-state app-toolbar__conn-state--said">Offline</span>
     </button>
   </div>
 </>);

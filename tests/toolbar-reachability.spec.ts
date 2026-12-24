@@ -246,8 +246,8 @@ const NEWS_STATES: ReadonlyArray<{
     // still reading `Connected` 12s later.
     id: 'error (unreachable host)',
     modifier: 'app-toolbar__conn--error',
-    accessibleName: `${STATION_NAME}, Can't connect, Station menu`,
-    said: "Can't connect",
+    accessibleName: `${STATION_NAME}, Offline, Station menu`,
+    said: 'Offline',
     drive: async (page) => {
       await page.route(`**${PUBLIC_STATION_HANDSHAKE_PATH}*`, (route) =>
         route.abort('connectionrefused'),
