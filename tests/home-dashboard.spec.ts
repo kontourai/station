@@ -336,9 +336,10 @@ for (const width of [390, 834, 1440, 2200]) {
         await expect(
           lists.getByText('Pick the tax regions', { exact: true }),
         ).toHaveCount(1);
-        await expect(
-          page.getByText('Check links in the docs', { exact: true }),
-        ).toHaveCount(1);
+        // Read out as "New: …", so it is found by its end.
+        await expect(lists.getByText(/Check links in the docs$/)).toHaveCount(
+          1,
+        );
         await expect(page.getByRole('button', { name: /Allow/ })).toHaveCount(
           0,
         );
