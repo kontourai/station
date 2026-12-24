@@ -23,8 +23,10 @@ import {
   type WorkspacePaneDescriptor,
   type WorkspacePaneInstance,
 } from '@kontourai/station-contracts/workspace-pane';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   setLayout: vi.fn(),
@@ -33,6 +35,9 @@ const mocks = vi.hoisted(() => ({
   preview: vi.fn().mockResolvedValue({ ok: true }),
   open: vi.fn().mockReturnValue({ ok: true }),
   hasHost: false,
+  activeChat: null as string | null,
+  isDockOpen: true,
+  sessions: [] as unknown[] | undefined,
   projectWorkingDirectory: '/srv/alpha' as string | undefined,
   layoutWorkingDirectory: '/srv/alpha/layout' as string | undefined,
 }));
@@ -84,13 +89,26 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useFlowDefinitionsQuery: () => ({ data: undefined }),
   // Changes asks whether its folder is still there.
   useReposQuery: () => ({ data: undefined }),
+  useOrchestrationSessionsQuery: ({
+    select,
+    enabled = true,
+  }: {
+    select: (sessions: unknown[]) => unknown;
+    enabled?: boolean;
+  }) => ({
+    data: enabled && mocks.sessions ? select(mocks.sessions) : undefined,
+    isPending: !enabled || !mocks.sessions,
+    error: null,
+  }),
 }));
 vi.mock('../../contexts/NavigationContext', () => ({
-  useNavigation: () => ({
-    activeChat: null,
-    openFilePreviewIntent: null,
-    setLayout: mocks.setLayout,
-  }),
+  useNavigation: (select: (state: object) => unknown = (state) => state) =>
+    select({
+      activeChat: mocks.activeChat,
+      isDockOpen: mocks.isDockOpen,
+      openFilePreviewIntent: null,
+      setLayout: mocks.setLayout,
+    }),
 }));
 vi.mock('../../hooks/useDerivedSessions', () => ({
   useDerivedSessions: () => [],
@@ -110,8 +128,23 @@ vi.mock('../../contexts/openRelatedFilePreview', () => ({
   },
 }));
 vi.mock('../../components/coding-layout/CodingTerminalPane', () => ({
-  CodingTerminalPane: ({ workingDir }: { workingDir: string }) => (
-    <p data-testid="terminal" data-working-dir={workingDir} />
+  CodingTerminalPane: ({
+    workingDir,
+    bindingKey,
+    place,
+  }: {
+    workingDir: string;
+    bindingKey?: string;
+    place?: ReactNode;
+  }) => (
+    <>
+      {place}
+      <p
+        data-testid="terminal"
+        data-working-dir={workingDir}
+        data-binding={bindingKey ?? 'project'}
+      />
+    </>
   ),
 }));
 vi.mock('../../components/coding-layout/FileTreePanel', () => ({
@@ -120,7 +153,11 @@ vi.mock('../../components/coding-layout/FileTreePanel', () => ({
     projectSlug,
     selectedPath,
     onFileSelect,
+    onFolderMissing,
+    thread,
   }: {
+    onFolderMissing?: () => void;
+    thread?: string;
     workingDir: string;
     projectSlug: string;
     selectedPath: string | null;
@@ -135,6 +172,8 @@ vi.mock('../../components/coding-layout/FileTreePanel', () => ({
       data-testid="files"
       data-selected-path={selectedPath}
       data-working-dir={workingDir}
+      data-thread={thread}
+      onBlur={onFolderMissing}
       onClick={() =>
         onFileSelect({ version: '1.0', projectSlug, path: 'src/a.ts' })
       }
@@ -157,10 +196,14 @@ vi.mock('../../components/coding-layout/PullRequestsPanel', () => ({
 }));
 
 import { getBuiltinWorkspacePaneRenderer } from '../builtinWorkspacePaneRegistry';
+import { PanesBesideChatContext } from '../usePanelThread';
 
 afterEach(() => {
   mocks.setLayout.mockReset();
   mocks.hasHost = false;
+  mocks.activeChat = null;
+  mocks.isDockOpen = true;
+  mocks.sessions = [];
   mocks.transientFor.mockReset();
   mocks.preview.mockClear();
   mocks.open.mockClear();
@@ -349,4 +392,157 @@ test('Up to Files restores only the same Project tree’s related selection with
   mocks.transientFor.mockReturnValue({ target });
   mount(descriptor, withLayout(instance));
   expect(screen.getByTestId('files').dataset.selectedPath).toBeUndefined();
+});
+
+describe('beside a chat', () => {
+  const COPY = '/srv/copies/chat-1';
+  const chat = (
+    id: string,
+    cwd: string | undefined,
+    projectSlug = 'alpha',
+  ) => ({
+    threadId: `${id}:session`,
+    conversationId: id,
+    projectSlug,
+    cwd,
+    createdAt: '2026-12-24T09:00:00.000Z',
+    displayTitle: id === 'c1' ? 'Fix page two' : 'Round the tides',
+  });
+  const TOOLS = [
+    [
+      'diff',
+      WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR,
+      createWorkspaceCodingDiffPaneInstance,
+    ],
+    [
+      'files',
+      WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
+      createWorkspaceCodingFileBrowserPaneInstance,
+    ],
+    [
+      'terminal',
+      WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
+      createWorkspaceCodingTerminalPaneInstance,
+    ],
+  ] as const;
+  const draw = (
+    [, descriptor, create]: (typeof TOOLS)[number],
+    { beside = true, layout = false } = {},
+  ) => {
+    const plain = create('alpha-id');
+    if (!plain) throw new Error('fixture must parse');
+    const instance = layout ? withLayout(plain) : plain;
+    const Pane = getBuiltinWorkspacePaneRenderer(descriptor, instance)!;
+    return (
+      <QueryClientProvider client={new QueryClient()}>
+        <PanesBesideChatContext.Provider value={beside}>
+          <Pane descriptor={descriptor} instance={instance} />
+        </PanesBesideChatContext.Provider>
+      </QueryClientProvider>
+    );
+  };
+  /** Where a tool acts: a terminal by whose shells it shows. */
+  const acts = (tool: string) => {
+    const shown = screen.queryByTestId(tool);
+    return tool === 'terminal'
+      ? shown?.dataset.binding
+      : shown?.dataset.workingDir;
+  };
+  const inCopy = (tool: string) =>
+    tool === 'terminal' ? 'conversation:c1' : COPY;
+  const inProject = (tool: string) =>
+    tool === 'terminal' ? 'project' : '/srv/alpha';
+
+  test.each(TOOLS)(
+    '%s works in the chat’s own copy, folded dock or not, and says so',
+    (...tool) => {
+      mocks.sessions = [chat('c1', COPY)];
+      mocks.activeChat = 'c1';
+      const view = render(draw(tool));
+      expect(acts(tool[0])).toBe(inCopy(tool[0]));
+      expect(screen.getByText('In Fix page two’s own copy')).toBeTruthy();
+      // Folding the dock must not change where Commit goes.
+      mocks.isDockOpen = false;
+      view.rerender(draw(tool));
+      expect(acts(tool[0])).toBe(inCopy(tool[0]));
+    },
+  );
+
+  test.each(TOOLS)(
+    '%s follows the open chat, and goes to the Project once none is open',
+    (...tool) => {
+      mocks.sessions = [chat('c1', COPY), chat('c2', '/srv/alpha')];
+      mocks.activeChat = 'c1';
+      const view = render(draw(tool));
+      expect(acts(tool[0])).toBe(inCopy(tool[0]));
+      mocks.activeChat = 'c2';
+      view.rerender(draw(tool));
+      expect(acts(tool[0])).toBe(inProject(tool[0]));
+      expect(screen.queryByText(/own copy|In the Project folder/)).toBeNull();
+      mocks.activeChat = 'c1';
+      view.rerender(draw(tool));
+      mocks.activeChat = null;
+      view.rerender(draw(tool));
+      expect(acts(tool[0])).toBe(inProject(tool[0]));
+    },
+  );
+
+  test.each(TOOLS)(
+    '%s on the Project’s own page stays with the Project, and names it while the open chat has a copy',
+    (...tool) => {
+      mocks.sessions = [chat('c1', COPY)];
+      mocks.activeChat = 'c1';
+      render(draw(tool, { beside: false }));
+      expect(acts(tool[0])).toBe(inProject(tool[0]));
+      expect(screen.getByText('In the Project folder')).toBeTruthy();
+    },
+  );
+
+  test.each(TOOLS)('%s in Coding follows the chat there', (...tool) => {
+    mocks.sessions = [chat('c1', COPY)];
+    mocks.activeChat = 'c1';
+    render(draw(tool, { layout: true }));
+    expect(acts(tool[0])).toBe(inCopy(tool[0]));
+  });
+
+  test.each(TOOLS)(
+    '%s shows nothing before it knows the folder, and never another Project’s',
+    (...tool) => {
+      mocks.sessions = undefined;
+      mocks.activeChat = 'c1';
+      const view = render(draw(tool));
+      expect(screen.queryByTestId(tool[0])).toBeNull();
+      mocks.sessions = [chat('c1', '/srv/beta-copies/x', 'beta')];
+      view.rerender(draw(tool));
+      expect(acts(tool[0])).toBe(inProject(tool[0]));
+    },
+  );
+
+  test('after a new Session took over, before it says where it works, the chat’s folder stands', () => {
+    mocks.sessions = [
+      {
+        ...chat('c1', undefined),
+        threadId: 'c1:second',
+        createdAt: '2026-12-24T10:00:00.000Z',
+      },
+      chat('c1', COPY),
+    ];
+    mocks.activeChat = 'c1';
+    render(draw(TOOLS[0]));
+    expect(acts('diff')).toBe(COPY);
+  });
+
+  test('a file opened from a copy is that copy’s; a copy that is gone says so, and nothing takes its place', () => {
+    mocks.sessions = [chat('c1', COPY)];
+    mocks.activeChat = 'c1';
+    render(draw(TOOLS[1]));
+    const files = screen.getByTestId('files');
+    fireEvent.click(files);
+    expect(mocks.preview).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'src/a.ts', thread: 'c1:session' }),
+    );
+    fireEvent.blur(files);
+    expect(screen.getByText('This chat’s separate copy is gone')).toBeTruthy();
+    expect(screen.queryByTestId('files')).toBeNull();
+  });
 });

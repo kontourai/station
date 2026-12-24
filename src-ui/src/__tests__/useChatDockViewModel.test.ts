@@ -1082,6 +1082,30 @@ describe('useChatDockViewModel — station#1146 session directory', () => {
       new Set(['/work/project-root-copies/chat-1']),
     );
 
+    // A Session that has just taken over and names no folder yet: the chat
+    // still works where it worked, as the tools beside it say too.
+    queryState.gitStatusArgs = [];
+    render({
+      project,
+      orchestrationSessions: [
+        {
+          threadId: chatSession.id,
+          conversationId: 'lineage',
+          createdAt: '2026-12-24T10:00:00.000Z',
+        },
+        {
+          threadId: 'before',
+          conversationId: 'lineage',
+          cwd: '/work/project-root-copies/chat-1',
+          createdAt: '2026-12-24T09:00:00.000Z',
+        },
+      ] as any,
+      sessions: [{ ...chatSession, conversationId: 'lineage' }],
+    } as any);
+    expect(new Set(queryState.gitStatusArgs)).toEqual(
+      new Set(['/work/project-root-copies/chat-1']),
+    );
+
     // Before its first message a chat has no folder of its own.
     queryState.gitStatusArgs = [];
     render({ project, orchestrationSessions: [] });

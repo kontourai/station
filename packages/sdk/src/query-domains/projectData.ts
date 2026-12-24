@@ -324,6 +324,8 @@ export function useGitCheckoutMutation(
  */
 export function useGitCommitMutation(
   location: GitReadLocation | null | undefined,
+  /** Called for a recorded commit, also after this view has left. */
+  config?: { onSuccess?: () => void },
 ) {
   const refresh = useRefreshGitReads(location);
   return useMutation({
@@ -332,6 +334,7 @@ export function useGitCommitMutation(
       revision: string;
       paths: readonly string[];
     }) => postGitWrite<GitCommitResult>('commit', location, commit),
+    onSuccess: () => config?.onSuccess?.(),
     // A refusal can mean the folder changed: show what it holds now.
     onSettled: refresh,
   });
