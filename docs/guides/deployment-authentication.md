@@ -875,6 +875,14 @@ revocation remain in **Settings → Advanced → System**. A guest Project admin
 invitations. Only the Station operator can approve that browser. Account
 access, Device permissions, Project roles and shared compute stay separate.
 
+When somebody joins, the Project owner and the person who sent the invitation
+see it in their Inbox.
+
+To stop sharing a Project, revoke each person's access and cancel every open
+invitation. The Project still shows as shared, and the messages in its channels
+stay for you to read. Tasks that are still shared would be visible to anybody
+you invite later.
+
 ## Browser invitation entry
 
 `/account/join#invitation=<token>` previews the current Project, inviter and

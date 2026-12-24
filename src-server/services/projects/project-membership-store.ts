@@ -432,7 +432,12 @@ export class ProjectMembershipStore {
     token: string,
     actor: PrincipalRef,
     verifiedEmails: readonly string[],
-  ): { scope: ProjectMembershipScope; revision: number } {
+  ): {
+    scope: ProjectMembershipScope;
+    revision: number;
+    invitation: ProjectInvitationView;
+    ownerIds: string[];
+  } {
     if (!isPrincipalRef(actor) || actor.kind !== 'human')
       throw new ProjectMembershipRefusal('forbidden');
     return this.transaction(() => {
@@ -461,7 +466,17 @@ export class ProjectMembershipStore {
           JSON.stringify({ ...invitation, status: 'accepted' }),
           invitation.id,
         );
-      return { scope, revision: member.revision };
+      return {
+        scope,
+        revision: member.revision,
+        invitation: this.invitationView({ ...invitation, status: 'accepted' }),
+        ownerIds: this.db
+          .prepare('SELECT record FROM project_members WHERE project_id=?')
+          .all(scope.localProjectId)
+          .map((row) => this.parseMember(row.record))
+          .filter(({ role, status }) => role === 'owner' && status === 'active')
+          .map(({ principal }) => principal.id),
+      };
     });
   }
 

@@ -60,10 +60,23 @@ export interface ProjectMembershipChange {
   readonly revision: number;
 }
 
+/** Somebody came in with an invitation. */
+export interface ProjectMemberJoined {
+  readonly scope: ProjectMembershipScope;
+  readonly projectName: string;
+  readonly member: PrincipalRef;
+  readonly invitedBy: PrincipalRef;
+  readonly invitationId: string;
+  readonly ownerIds: readonly string[];
+}
+
 /** Couples membership transactions to the selected Project's current incarnation. */
 export class ProjectMembershipService {
   private readonly listeners = new Set<
     (change: ProjectMembershipChange) => void
+  >();
+  private readonly joinListeners = new Set<
+    (joined: ProjectMemberJoined) => void
   >();
 
   constructor(
@@ -81,6 +94,11 @@ export class ProjectMembershipService {
   subscribe(listener: (change: ProjectMembershipChange) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  subscribeJoined(listener: (joined: ProjectMemberJoined) => void): () => void {
+    this.joinListeners.add(listener);
+    return () => this.joinListeners.delete(listener);
   }
 
   private emitChange(projectId: string, principalId: string, revision: number) {
@@ -452,20 +470,38 @@ export class ProjectMembershipService {
     )
       throw new ProjectMembershipRefusal('invitation_invalid');
     const scope = this.members.invitationScope(token);
-    return this.withProject(scope.localProjectSlug, scope, async () => {
-      const actor = await this.currentActor(authority, initial.principal.id);
-      const accepted = this.members.accept(
-        token,
-        actor.principal,
-        actor.verifiedEmails,
-      );
-      this.emitChange(
-        scope.localProjectId,
-        actor.principal.id,
-        accepted.revision,
-      );
-      return accepted.scope;
-    });
+    return this.withProject(
+      scope.localProjectSlug,
+      scope,
+      async (_scope, projectName) => {
+        const actor = await this.currentActor(authority, initial.principal.id);
+        const accepted = this.members.accept(
+          token,
+          actor.principal,
+          actor.verifiedEmails,
+        );
+        this.emitChange(
+          scope.localProjectId,
+          actor.principal.id,
+          accepted.revision,
+        );
+        for (const listener of [...this.joinListeners]) {
+          try {
+            listener({
+              scope: accepted.scope,
+              projectName,
+              member: actor.principal,
+              invitedBy: accepted.invitation.invitedBy,
+              invitationId: accepted.invitation.id,
+              ownerIds: accepted.ownerIds,
+            });
+          } catch {
+            /* A listener cannot undo a committed entry. */
+          }
+        }
+        return accepted.scope;
+      },
+    );
   }
 
   async previewInvitation(token: string): Promise<ProjectInvitationPreview> {

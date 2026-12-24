@@ -288,6 +288,7 @@ import {
   readProjectChatWorktreeBase,
 } from '../../services/projects/project-chat-defaults.js';
 import { createProjectCheckoutFreshnessReader } from '../../services/projects/project-checkout-freshness.js';
+import { notifyProjectMemberJoined } from '../../services/projects/project-member-joined-notifications.js';
 import type {
   ProjectMembershipAuthority,
   ProjectMembershipService,
@@ -17070,6 +17071,20 @@ export function configureRuntimeRoutes(
       ),
   });
   roomMentionNotifications = notificationService;
+  if (context.projectMembership) {
+    const leave = context.projectMembership.subscribeJoined((joined) => {
+      void notifyProjectMemberJoined(notificationService, joined).catch(
+        (error: unknown) => {
+          context.logger.warn('Project member notification failed', { error });
+        },
+      );
+    });
+    registerConversationDeliveryShutdown(context.orchestrationService, {
+      name: 'projectMemberJoined',
+      stop: leave,
+      idle: async () => {},
+    });
+  }
   agentOfferNotifications = notificationService;
   projectScheduler = schedulerService;
   automationActions = runtimeAutomationActions;
