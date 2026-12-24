@@ -1,7 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { e2eManifest, getSpecsForSuite } from '../../tests/e2e-manifest.mjs';
+import {
+  e2eManifest,
+  getSpecsForSuite,
+  PR_BROWSER_SMOKE_CONTRACT,
+} from '../../tests/e2e-manifest.mjs';
 import { resolveE2ERunnerSelection } from '../lib/e2e-runner-options.mjs';
 
 // What the workflows really run in a browser. Two things went unnoticed for
@@ -104,6 +108,10 @@ function specsRunBy(workflows: { document: Workflow; shell: string }[]) {
     if (!startsByItself(document)) continue;
     const { calls, specs } = browserRuns(shell);
     for (const spec of [...specs, ...calls.flatMap(select)]) run.add(spec);
+    // The PR smoke suite adds these itself when their files change.
+    if (calls.some((argv) => argv.includes('--suite=pr-smoke')))
+      for (const { path } of PR_BROWSER_SMOKE_CONTRACT.whenChanged)
+        run.add(path);
   }
   return run;
 }
@@ -173,7 +181,7 @@ describe('a browser spec that no workflow runs', () => {
 
   it('has a reason and an owner, unless it is one of the old ones', () => {
     // The old ones may only become fewer: lower this with the list.
-    expect(before).toHaveLength(169);
+    expect(before).toHaveLength(168);
     expect(new Set([...before, ...Object.keys(exceptions)]).size).toBe(
       before.length + Object.keys(exceptions).length,
     );
@@ -205,6 +213,9 @@ describe('a browser spec that no workflow runs', () => {
     expect(runs('push', 'npx playwright test tests/a.spec.ts')).toEqual([
       'tests/a.spec.ts',
     ]);
+    expect(runs('push', 'npm run test:e2e:pr-smoke')).toContain(
+      'tests/notifications-inbox.spec.ts',
+    );
     // It names three specs and runs none.
     expect(runs('push', 'npm run test:fixtures:check')).toEqual([]);
   });

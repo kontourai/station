@@ -104,7 +104,6 @@
     "tests/new-project-choices.spec.ts",
     "tests/notification-deep-link-opening.spec.ts",
     "tests/notifications-attention.spec.ts",
-    "tests/notifications-inbox.spec.ts",
     "tests/notifications.spec.ts",
     "tests/onboarding-setup-banner.spec.ts",
     "tests/operator-sessions.spec.ts",
