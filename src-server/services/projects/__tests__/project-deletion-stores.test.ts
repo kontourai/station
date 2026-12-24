@@ -14,7 +14,7 @@ import {
 import { projectStoreSteps } from '../project-deletion-stores.js';
 import {
   fillProjectStores,
-  writeLastUsedModels,
+  writeSharedRecords,
 } from './helpers/fill-project-stores.js';
 
 const temp = trackTempDirs();
@@ -46,7 +46,7 @@ test('every store loses the names, addresses and texts of the deleted Project, a
   const birch = { id: randomUUID(), slug: 'xylobirch' };
   await fillProjectStores(f.home, pier, 'qxzimtlaterne');
   await fillProjectStores(f.home, birch, 'qxwombatkanne');
-  writeLastUsedModels(f.home, [pier, birch]);
+  writeSharedRecords(f.home, [pier, birch]);
   const of = ({ id, slug }: typeof pier, word: string) =>
     tracesInHome(f.home, [id, slug, word]);
   const places = of(birch, 'qxwombatkanne');
@@ -58,6 +58,7 @@ test('every store loses the names, addresses and texts of the deleted Project, a
     'security/agent-stewardship.json',
     'security/tool-library.json',
     'project-chat-last-used.json',
+    'open-factory/runs.json',
     'proposed-changes.json',
     'pull-request-feedback/pull-request-feedback.sqlite#head_reviews',
     'pull-request-feedback/pull-request-feedback.sqlite#project_defaults',

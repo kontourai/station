@@ -379,11 +379,14 @@ always offered:
     with their history, saved views, and the messages in the Project's
     channels, also those other people wrote.
   - Stays: Tasks, chats, agents, registered knowledge libraries, the checkout,
-    pushed branches and pull requests. Find the Tasks with Search. A chat that
-    began when an agent was asked in a channel keeps what was said there. Every
-    chat also keeps what it started with: the Project's instructions and the
-    titles of its memory notes at that time. A copy of the channels on another
-    Station also stays there.
+    pushed branches and pull requests. They're work and settings you may still
+    need. Find the Tasks with Search; they stay linked to their pull requests.
+    - A chat that began when an agent was asked in a channel keeps what was
+      said there. Every chat also keeps what it started with: the Project's
+      instructions and the titles of its memory notes at that time.
+    - An agent still says which Project it came from. If it was suspended, it
+      stays suspended, so that it doesn't start working again by itself.
+    - A copy of the channels on another Station stays there.
   - Stops: running chats, and other people's access to the Project.
 
   If a chat is still running after 10 seconds, Station keeps the Project and

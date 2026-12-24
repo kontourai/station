@@ -3,6 +3,7 @@ import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { AgentStewardshipStore } from '../agents/agent-stewardship-store.js';
 import { DeviceShareStore } from '../devices/device-shares.js';
 import { forgetProjectImports } from '../knowledge/knowledge-document-import-service.js';
+import { forgetProjectFactoryRuns } from '../open-factory/open-factory-run-service.js';
 import { ToolLibraryService } from '../plugins/tool-library-service.js';
 import {
   PullRequestFeedbackStore,
@@ -90,6 +91,10 @@ export function projectStoreSteps({
       {
         name: 'originals of imported documents',
         run: ({ id }) => forgetProjectImports(home, id),
+      },
+      {
+        name: 'Factory runs',
+        run: ({ id }) => forgetProjectFactoryRuns(home, id),
       },
       {
         name: 'last used models',

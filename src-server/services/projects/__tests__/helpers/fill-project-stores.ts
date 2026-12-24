@@ -174,11 +174,32 @@ export async function fillProjectStores(
   });
 }
 
-/** Last used models are kept in one file for all Projects. */
-export function writeLastUsedModels(
+/** Last used models and Factory runs share one file for all Projects. */
+export function writeSharedRecords(
   home: string,
   projects: readonly { id: string; slug: string }[],
 ): void {
+  mkdirSync(join(home, 'open-factory'), { recursive: true });
+  const runs = projects.map(({ id }) => ({
+    id: `run-${id}`,
+    projectId: id,
+    outputs: { 'build#1': { inference: { text: `An answer for ${id}` } } },
+  }));
+  writeFileSync(
+    join(home, 'open-factory', 'runs.json'),
+    JSON.stringify({
+      version: 1,
+      grants: projects.map(({ id }) => ({ id: `grant-${id}`, projectId: id })),
+      runs,
+      policies: projects.map(({ id, slug }) => ({
+        projectId: id,
+        slug,
+        runId: `run-${id}`,
+        by: 'operator',
+        at,
+      })),
+    }),
+  );
   writeFileSync(
     join(home, 'project-chat-last-used.json'),
     JSON.stringify({

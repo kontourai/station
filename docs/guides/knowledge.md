@@ -1117,7 +1117,8 @@ No repository, host folder or embedding connection is required.
 
 The operator imports files into canonical raw records. Station retains exact
 original bytes and provenance under its home, independently of the generated
-record body. Importing does not rebuild the retrieval index. Agents with
+record body. Deleting a document from the library doesn't remove its original;
+deleting the Project does. Importing does not rebuild the retrieval index. Agents with
 authorized Knowledge tools can list and read the records without embeddings;
 registration and import alone do not establish a successful Agent answer.
 

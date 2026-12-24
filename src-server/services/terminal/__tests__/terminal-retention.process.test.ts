@@ -608,6 +608,30 @@ describe('terminal retention, restore and reservation with real node-pty', () =>
     expect(await sessions.hasHistory('project-b')).toBe(true);
   });
 
+  test.skipIf(windows)(
+    'a terminal that writes without a pause leaves nothing behind either',
+    async () => {
+      const busy = await sessions.open(request(), scope, dimensions);
+      await sessions.write(
+        request(),
+        scope,
+        busy.terminalId,
+        line('while :; do echo still-writing; done'),
+      );
+      await output(busy.terminalId, 'still-writing');
+
+      expect(await sessions.deleteProject('project-a')).toBe(true);
+
+      // Long enough for a late write to bring it back.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(await sessions.hasHistory('project-a')).toBe(false);
+      expect(await readdir(join(home, 'terminal-journals'))).toEqual([]);
+      expect(
+        await readFile(join(home, 'terminal-sessions.json'), 'utf8'),
+      ).not.toContain('project-a');
+    },
+  );
+
   test('shell numbers stay stable when the oldest ended shells are evicted, and older records are numbered on load', async () => {
     retention.maxTerminalBytes = MIB;
     retention.maxTotalBytes = 3 * MIB;
