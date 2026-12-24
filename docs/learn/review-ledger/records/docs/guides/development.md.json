@@ -196,8 +196,6 @@
 
     "scripts/ui-bundle-delta-report.mjs",
 
-    "patches/modelcontextprotocol-client-2.5.0.patch",
-
     "factory.yaml",
 
     "workers/foreman/worker.md",
@@ -206,7 +204,9 @@
 
     "scripts/__tests__/open-factory-review.test.ts",
 
-    "src-server/runtime/bootstrap/station-http-server.ts"
+    "src-server/runtime/bootstrap/station-http-server.ts",
+
+    "patches/modelcontextprotocol-client-2.6.0.patch"
   ],
 
   "checks": [
