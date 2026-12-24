@@ -318,9 +318,7 @@ test('paired browser signs in and changes access only after consent-origin passk
     await pairingPage.goto(
       `${appOrigin}/pairing-fixture?request=${pendingPairing.requestId}`,
     );
-    await expect(
-      pairingPage.getByText(/New browser can see chats/),
-    ).toBeVisible();
+    await expect(pairingPage.getByText(/New browser asks for/)).toBeVisible();
     await pairingPage
       .getByRole('button', { name: 'Continue', exact: true })
       .click();
