@@ -765,13 +765,80 @@
   opacity: 0;
 }
 
-.sidebar__project-row:not(:hover):not(:focus-within)
-  .sidebar__project-actions:not(.sidebar__project-actions--touch):not(
-    .is-active
+@media (pointer: coarse), (max-width: 768px) {
+  .sidebar__project-row:not(:hover):not(:focus-within)
+    .sidebar__project-actions:not(.sidebar__project-actions--touch):not(
+      .is-active
+    ) {
+    position: absolute;
+    inset-inline-end: 0;
+    pointer-events: none;
+  }
+}
+
+/* With a mouse the name has the whole row. Its buttons lie over the end of it
+   while the row is pointed at or a key is on it, and the name fades out under
+   them, so nothing moves. */
+@media (min-width: 769px) and (not (pointer: coarse)) {
+  .sidebar:not(.sidebar--collapsed) .sidebar__project-row-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  }
+
+  .sidebar__project-row-main > * {
+    grid-row: 1;
+  }
+
+  .sidebar__project-row-main > .sidebar__project-btn {
+    grid-column: 1 / -1;
+  }
+
+  .sidebar__project-row-main > .sidebar__project-disclosure {
+    grid-column: 2;
+  }
+
+  .sidebar__project-row-main > .sidebar__project-actions {
+    grid-column: 3;
+  }
+
+  .sidebar__project-row-main > .sidebar__reorder-handle {
+    grid-column: 4;
+  }
+
+  .sidebar__project-row-main:not(:hover, :has(:focus-visible, .is-active))
+    > :not(.sidebar__project-btn, .sidebar__rail-project-badges) {
+    opacity: 0;
+  }
+
+  .sidebar:not(.sidebar--collapsed)
+    .sidebar__project-row-main:is(:hover, :has(:focus-visible, .is-active)) {
+    > :not(.sidebar__project-btn) {
+      opacity: 1;
+    }
+
+    .sidebar__project-name {
+      mask-image: linear-gradient(
+        to left,
+        transparent var(--sidebar-row-buttons, 88px),
+        #000 calc(var(--sidebar-row-buttons, 88px) + var(--k-space-4))
+      );
+    }
+
+    .sidebar__project-attention-count {
+      opacity: 0;
+    }
+  }
+
+  /* Another person's Project has one button, not three. */
+  .sidebar__project-row-main:not(:has(.sidebar__project-actions)) {
+    --sidebar-row-buttons: var(--k-space-3);
+  }
+
+  .sidebar__project-row-main:has(.sidebar__project-actions):not(
+    :has(.sidebar__reorder-handle)
   ) {
-  position: absolute;
-  inset-inline-end: 0;
-  pointer-events: none;
+    --sidebar-row-buttons: 60px;
+  }
 }
 
 .sidebar__project-row:hover .sidebar__project-actions,
