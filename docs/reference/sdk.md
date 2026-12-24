@@ -1574,8 +1574,11 @@ a retry itself was not sent.
 After the create starts, an error can mean the execution already exists.
 Retain the exact operation and intent for an explicit retry or inspection;
 never generate a replacement operation automatically. A retry preflight failure
-proves only that retry was not sent; it does not resolve a prior unknown create. Server non-success
-envelopes throw HTTP errors rather than returning every refusal union arm.
+proves only that retry was not sent; it does not resolve a prior unknown create.
+A `409` that proves the agent was never reached returns `kind: 'refused'` with
+`folder-busy` (and the busy `task`, when readable), `own-copy`, `not-started`,
+`capacity` or `input`. That request can be sent again under a new operation.
+Other server non-success envelopes throw HTTP errors.
 `dispatched` records acknowledgement, not result quality, Task completion or
 customer acceptance.
 
