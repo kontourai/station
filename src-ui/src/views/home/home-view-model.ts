@@ -86,8 +86,6 @@ export interface HomeWorkItem {
    * reports no read state; never derived on the client.
    */
   unread?: boolean;
-  /** An automation started this conversation (the inventory's `automation`). */
-  startedByAutomation?: true;
   /** The inventory version `unread` was computed for (epoch ms). */
   readVersion?: number;
   /**

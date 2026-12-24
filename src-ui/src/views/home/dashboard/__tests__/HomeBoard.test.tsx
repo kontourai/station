@@ -363,23 +363,26 @@ describe('Finished', () => {
   test('names the newest three nobody has opened, with what came of them', async () => {
     reads.notices = [notice('one', 3), notice('two', 0)];
     const one = finished('one', 1, { unread: true });
-    mount({
-      idle: [
-        finished('four', 40, { unread: true }),
-        one,
-        finished('opened', 2, { unread: false }),
-        finished('unknown', 2),
-      ],
-      recentlyFinished: [
-        finished('two', 5, { unread: true }),
-        finished('three', 9, { unread: true }),
-      ],
-      settled: [
-        finished('old', 900, { unread: true }),
-        finished('failed', 3, { unread: true, lifecycleLabel: 'Failed' }),
-        finished('nightly', 3, { unread: true, startedByAutomation: true }),
-      ],
-    });
+    mount(
+      {
+        idle: [
+          finished('four', 40, { unread: true }),
+          one,
+          finished('opened', 2, { unread: false }),
+          finished('unknown', 2),
+        ],
+        recentlyFinished: [
+          finished('two', 5, { unread: true }),
+          finished('three', 9, { unread: true }),
+        ],
+        settled: [
+          finished('old', 900, { unread: true }),
+          finished('failed', 3, { unread: true, lifecycleLabel: 'Failed' }),
+          finished('nightly', 3, { unread: true }),
+        ],
+      },
+      { workFacts: new Map([['nightly', { startedByAutomation: true }]]) },
+    );
     const list = part('Finished 5');
     expect(
       list

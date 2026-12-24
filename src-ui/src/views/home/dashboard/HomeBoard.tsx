@@ -61,7 +61,7 @@ export function HomeBoard({
     () => projectTaskRows(tasks.data ?? [], sessions.data ?? [], projects),
     [tasks.data, sessions.data, projects],
   );
-  const finished = finishedChats(lanes);
+  const finished = finishedChats(lanes, workFacts);
   const rows = homeProjects({
     projects,
     known: !model.projectsPending && !model.projectsFailed,

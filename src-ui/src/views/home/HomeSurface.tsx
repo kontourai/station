@@ -173,7 +173,9 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
       )}
       working={model.sessionsPending ? held.working : lanes.running.length}
       finished={
-        model.unreadPending ? held.finished : finishedChats(lanes).length
+        model.unreadPending
+          ? held.finished
+          : finishedChats(lanes, model.workFacts).length
       }
       projects={model.projectsPending ? held.projects : model.projects.length}
       loose={

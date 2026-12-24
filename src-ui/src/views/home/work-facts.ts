@@ -149,6 +149,8 @@ export interface WorkFacts {
    * item, not an item field, so the Home role projection is unchanged.
    */
   engineOpenedTurn?: true;
+  /** An automation started this conversation (the inventory's `automation`). */
+  startedByAutomation?: true;
   /**
    * The Session's latest turn completed at the engine's output limit
    * (`lastTurnCutOff`), so its reply is incomplete. Set only beside a
@@ -476,6 +478,7 @@ export function buildWorkFacts({
         entry.pullRequests = conversation.pullRequests;
       if (conversation?.observedWorkspace)
         entry.observedWorkspace = conversation.observedWorkspace;
+      if (conversation?.automation) entry.startedByAutomation = true;
     }
     facts.set(item.id, entry);
   }

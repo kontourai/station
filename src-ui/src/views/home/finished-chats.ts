@@ -1,5 +1,6 @@
 import { finishedAtOf, type HomeLaneItem } from './home-lane-model';
 import type { HomeWorkLanes } from './useHomeWorkLanes';
+import type { WorkFactsById } from './work-facts';
 
 /**
  * Chats that finished something the person has not opened yet, newest first.
@@ -10,12 +11,13 @@ import type { HomeWorkLanes } from './useHomeWorkLanes';
  */
 export function finishedChats(
   lanes: Pick<HomeWorkLanes, 'idle' | 'recentlyFinished' | 'settled'>,
+  workFacts?: WorkFactsById,
 ): HomeLaneItem[] {
   return [...lanes.recentlyFinished, ...lanes.idle, ...lanes.settled]
     .filter(
       (item) =>
         item.unread === true &&
-        !item.startedByAutomation &&
+        !workFacts?.get(item.id)?.startedByAutomation &&
         !item.environmentId &&
         item.lifecycleLabel !== 'Failed' &&
         item.lifecycleLabel !== 'Stopped' &&
