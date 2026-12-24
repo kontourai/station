@@ -466,7 +466,7 @@ function AttentionAction({
     case 'automation-stopped':
       return (
         <a
-          className="button notice-action notice-action--secondary"
+          className="notification-history__action"
           href={item.openHref}
           onClick={(event) => {
             if (!isPlainLeftClick(event)) return;
