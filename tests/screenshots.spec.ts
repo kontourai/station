@@ -4852,12 +4852,12 @@ function projectOverviewScreens(): Screen[] {
             );
             if (surface === 'unknown' || surface === 'unknown-settings') {
               await expect(
-                page.getByText("Couldn't load project", { exact: true }),
+                page.getByText('This Project isn’t here any more', {
+                  exact: true,
+                }),
               ).toBeVisible();
               await expect(
-                page.getByText(
-                  'This Project is unavailable or your access has changed.',
-                ),
+                page.getByText('It was deleted, or you no longer have access.'),
               ).toBeVisible();
               return;
             }

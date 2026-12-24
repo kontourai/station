@@ -484,7 +484,7 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
     await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
   });
 
-  await test.step('Missing Overview and Settings show the same access error', async () => {
+  await test.step('Missing Overview and Settings say so and lead home', async () => {
     for (const path of [
       '/projects/unknown-fixture',
       '/projects/unknown-fixture/settings',
@@ -493,10 +493,10 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
       await expect(
         page
           .getByRole('alert')
-          .getByText('This Project is unavailable or your access has changed.'),
+          .getByText('It was deleted, or you no longer have access.'),
       ).toBeVisible();
       await expect(
-        page.getByRole('button', { name: 'Retry', exact: true }),
+        page.getByRole('button', { name: 'Go home', exact: true }),
       ).toBeVisible();
     }
   });

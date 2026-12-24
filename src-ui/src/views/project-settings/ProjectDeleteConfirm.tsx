@@ -66,6 +66,8 @@ function DeletionList({
 }) {
   const id = useId();
   if (lines.length === 0) return null;
+  // Room for the numbers only where there are some.
+  const counted = lines.some(({ count }) => typeof count === 'number');
   return (
     <section aria-labelledby={id}>
       <h3 id={id} className="project-deletion__title">
@@ -73,8 +75,21 @@ function DeletionList({
       </h3>
       <ul className="project-deletion__lines">
         {lines.map(({ count, label, note }) => (
-          <li key={label} className="project-deletion__line">
-            <span className="project-deletion__count">{count ?? ''}</span>{' '}
+          <li
+            key={label}
+            className={
+              counted
+                ? 'project-deletion__line project-deletion__line--counted'
+                : 'project-deletion__line'
+            }
+          >
+            {counted && (
+              <>
+                <span className="project-deletion__count">
+                  {count ?? ''}
+                </span>{' '}
+              </>
+            )}
             <span>
               {count === null
                 ? `${label.charAt(0).toUpperCase()}${label.slice(1)}`
