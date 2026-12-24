@@ -1006,6 +1006,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/docs-index-reachability.test.ts',
   'scripts/__tests__/docs-reference-gate.test.ts',
   'scripts/__tests__/docs-snippets.test.ts',
+  // Gives every E2E runner call in package.json and the workflows to the
+  // runner's own parser; a new call in any workflow can be one it refuses.
+  'scripts/__tests__/e2e-runner-callers.scan.test.ts',
   'scripts/__tests__/first-release-design.test.ts',
   'scripts/__tests__/dogfood-evidence-retention.test.ts',
   // Reads the Gallery's scenes and every helper they import for a cleanup that
