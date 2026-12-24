@@ -4,8 +4,8 @@ import {
   attentionProjectCounts,
   canMarkAttentionItemDone,
   isAttentionRequest,
-  isKnownAttentionKind,
   isNeedsYouAttentionItem,
+  readAttentionItem,
 } from '../attention';
 
 /** Whether each kind counts, and whether it asks for an answer. */
@@ -19,6 +19,7 @@ const rules = {
   'gate-review': { counts: true, asks: true },
   'gate-route-back': { counts: true, asks: false },
   needs_input: { counts: true, asks: true },
+  notice: { counts: true, asks: false },
   'plugin-lifecycle-proposal': { counts: true, asks: true },
   'proposed-change': { counts: true, asks: true },
   'pull-request-feedback': { counts: true, asks: false },
@@ -73,11 +74,83 @@ test('a due follow-up or a waiting Task cannot be marked done from a list', () =
   expect(canMarkAttentionItemDone(item('task-waiting'))).toBe(false);
 });
 
-test('a kind this build does not know is recognised as such', () => {
-  expect(isKnownAttentionKind('session-failed')).toBe(true);
-  expect(isKnownAttentionKind('follow-up-due')).toBe(true);
-  expect(isKnownAttentionKind('from-a-newer-station')).toBe(false);
-  expect(isKnownAttentionKind('toString')).toBe(false);
+const fromNewerStation = (extra: Record<string, unknown> = {}) =>
+  readAttentionItem({
+    id: 'later:1',
+    kind: 'from-a-newer-station',
+    title: 'Three automations are held',
+    body: 'They run again once you decide.',
+    createdAt: '2026-12-23T10:00:00.000Z',
+    updatedAt: '2026-12-23T11:00:00.000Z',
+    projectSlug: 'web',
+    source: { secret: 'not shown' },
+    openHref: '/automations',
+    ...extra,
+  } as never);
+
+test('a kind this build does not know is a notice that counts', () => {
+  const notice = fromNewerStation();
+  expect(notice).toEqual({
+    id: 'later:1',
+    kind: 'notice',
+    title: 'Three automations are held',
+    body: 'They run again once you decide.',
+    createdAt: '2026-12-23T10:00:00.000Z',
+    updatedAt: '2026-12-23T11:00:00.000Z',
+    projectSlug: 'web',
+    source: { kind: 'from-a-newer-station' },
+    openHref: '/automations',
+  });
+  expect(isNeedsYouAttentionItem(notice)).toBe(true);
+  expect([...attentionProjectCounts([notice])]).toEqual([['web', 1]]);
+  // Nobody here knows what finishing it means, so no list offers it.
+  expect(canMarkAttentionItemDone(notice)).toBe(false);
+  expect(
+    isNeedsYouAttentionItem(
+      fromNewerStation({ snoozedUntil: '2099-01-01T00:00:00.000Z' }),
+    ),
+  ).toBe(false);
+});
+
+test.each(['toString', '__proto__', 7, undefined])(
+  'an unreadable kind (%s) still becomes a notice',
+  (kind) => {
+    expect(fromNewerStation({ kind }).kind).toBe('notice');
+  },
+);
+
+test('a notice shows even without the usual fields', () => {
+  expect(
+    fromNewerStation({
+      title: ' ',
+      body: { a: 1 },
+      createdAt: undefined,
+      updatedAt: 'soon',
+      projectSlug: 7,
+    }),
+  ).toEqual({
+    id: 'later:1',
+    kind: 'notice',
+    title: 'Something needs you',
+    createdAt: '1970-01-01T00:00:00.000Z',
+    updatedAt: '1970-01-01T00:00:00.000Z',
+    source: { kind: 'from-a-newer-station' },
+    openHref: '/automations',
+  });
+});
+
+test.each([
+  'https://elsewhere.test',
+  '//elsewhere.test',
+  '/\\elsewhere.test',
+  'javascript:alert(1)',
+])('a notice never leads out of the app (%s)', (openHref) => {
+  expect(fromNewerStation({ openHref })).not.toHaveProperty('openHref');
+});
+
+test('a known kind is passed on as it is', () => {
+  const known = item('session-failed', { title: 'Export' });
+  expect(readAttentionItem(known)).toBe(known);
 });
 
 test('a Project counts its failures with its requests, one per thing', () => {

@@ -1,4 +1,7 @@
-import type { AttentionItem } from '@kontourai/station-contracts/attention';
+import {
+  type AttentionItem,
+  readAttentionItem,
+} from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { expect, test } from 'vitest';
 import { inboxColumns } from '../../../pages/inbox/useInboxColumns';
@@ -65,6 +68,19 @@ test('requests lead, then what failed; finished work is apart', () => {
     'done',
     'stopped',
   ]);
+});
+
+test('an entry of an unknown kind stands with what needs the person', () => {
+  const later = readAttentionItem({
+    ...failedChat,
+    id: 'later:1',
+    kind: 'later',
+    title: 'Something new',
+  } as never);
+  const lists = inboxLists([later, approval('a1')], [], true);
+  expect(needs(lists)).toEqual(['approval:a1', 'later:1']);
+  const asleep = { ...later, snoozedUntil: '2099-01-01T00:00:00.000Z' };
+  expect(inboxLists([asleep], [], true).snoozedItems).toEqual([asleep]);
 });
 
 test('finished work keeps its order when somebody opens an older entry', () => {

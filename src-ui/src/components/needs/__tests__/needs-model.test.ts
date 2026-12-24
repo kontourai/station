@@ -309,3 +309,27 @@ describe('Tasks the Station lists', () => {
     );
   });
 });
+
+test('an entry of an unknown kind says what it can on Home', () => {
+  const notice = (extra: Record<string, unknown>) =>
+    attention({
+      id: 'later:1',
+      kind: 'notice',
+      title: 'Something new',
+      source: { kind: 'later' },
+      ...extra,
+    } as Partial<AttentionItem>);
+  expect(
+    attentionNeeds(
+      [
+        notice({ body: 'It waits for you.', projectSlug: 'web' }),
+        notice({ id: 'later:2', body: undefined }),
+      ],
+      new Set(),
+      names,
+    ),
+  ).toMatchObject([
+    { place: 'Web', what: 'It waits for you.', action: 'Open' },
+    { place: 'Waiting for you', action: 'Open' },
+  ]);
+});

@@ -171,7 +171,7 @@ export function InboxUpdateRows({
           label:
             item.kind === 'setup-incomplete'
               ? 'Open providers'
-              : item.kind === 'follow-up-due' || item.kind === 'task-waiting'
+              : ['follow-up-due', 'task-waiting', 'notice'].includes(item.kind)
                 ? 'Open'
                 : 'environmentKind' in item && item.environmentKind === 'peer'
                   ? 'Open task'

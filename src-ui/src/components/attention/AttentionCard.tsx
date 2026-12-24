@@ -472,6 +472,10 @@ function AttentionAction({
     case 'follow-up-due':
     case 'task-waiting':
       return <OpenSessionLink href={item.openHref} label="Open" />;
+    case 'notice':
+      return item.openHref ? (
+        <OpenSessionLink href={item.openHref} label="Open" />
+      ) : null;
   }
 }
 

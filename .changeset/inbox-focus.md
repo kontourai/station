@@ -13,7 +13,7 @@ Work map preview is on.
 The list of recent pop-up messages is gone. With quiet alerts, Station still tells
 you when something you did failed.
 
-Adds `isAttentionRequest`, `isKnownAttentionKind`, `OPT_IN_ATTENTION_KINDS`,
+Adds `isAttentionRequest`, `readAttentionItem`, `NoticeAttentionItem`,
 `AttentionItemBase.earlier`, `FollowUpDueAttentionItem`,
 `TaskWaitingAttentionItem`, `taskWaitsFor`,
 `AttentionProjection.automationsNeedingYou`, `automationNeedsPerson`,

@@ -1,7 +1,4 @@
-import {
-  AttentionSnoozeUntilError,
-  OPT_IN_ATTENTION_KINDS,
-} from '@kontourai/station-contracts/attention';
+import { AttentionSnoozeUntilError } from '@kontourai/station-contracts/attention';
 import {
   automationNeedsPerson,
   type SchedulerJob,
@@ -105,7 +102,6 @@ export function createAttentionRoutes(
         }
       : {}),
     isOperator: options.viewerIsOperator?.(c) ?? false,
-    kinds: new Set((c.req.query('kinds') ?? '').split(',').filter(Boolean)),
     ...(options.dueFollowUps
       ? { dueFollowUps: () => options.dueFollowUps?.(c.req.raw) ?? [] }
       : {}),
@@ -201,8 +197,7 @@ export function createAttentionRoutes(
         param(c, 'id'),
         until,
         options.readAuthorityForRequest?.(c.req.raw),
-        // Whoever names an entry of a later kind has seen it listed.
-        { ...viewerFor(c), kinds: new Set(OPT_IN_ATTENTION_KINDS) },
+        viewerFor(c),
       );
       if (!snoozedUntil)
         return c.json(

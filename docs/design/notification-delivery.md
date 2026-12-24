@@ -117,9 +117,11 @@ run was opened, only the Task's own state still counts. A message a device could
 not send is counted by the bell on that device only, because nothing else knows
 of it.
 
-A Station sends kinds of entries that older apps cannot show only to a client
-that names them in `GET /api/attention?kinds=`, and a client skips a kind it
-does not know.
+An app can meet a kind of entry it has no words for, because its Station is
+newer. The SDK turns it into a plain `notice` (`readAttentionItem`) with the
+title and text the Station gave it. It is listed under **Needs you**, counted and
+snoozed like the rest, and never left out. So every new kind needs a `title` and
+a `body` that make sense on their own.
 
 A [turn's notice](../../src-server/services/orchestration/turn-completion-notifications.ts)
 carries how many files the turn changed when its engine reports file changes.

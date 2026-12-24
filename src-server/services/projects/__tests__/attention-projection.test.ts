@@ -1333,9 +1333,8 @@ describe('AttentionProjectionService', () => {
           taskId: 'task-1',
         };
 
-        test('is listed and counted once for a client that knows the kind', async () => {
+        test('is listed and counted once', async () => {
           const viewer = {
-            kinds: new Set(['follow-up-due']),
             dueFollowUps: () => [due],
           };
           const service = makeService({
@@ -1368,20 +1367,10 @@ describe('AttentionProjectionService', () => {
           expect(needsYouCountByProject).toEqual({ 'billing-api': 1 });
         });
 
-        test('is left out, and out of the number, for a client that does not', async () => {
-          const { items, needsYouCount } = await makeService({}).list(
-            undefined,
-            { dueFollowUps: () => [due] },
-          );
-          expect(items).toEqual([]);
-          expect(needsYouCount).toBe(0);
-        });
-
         test('that cannot be read leaves the other entries listed', async () => {
           const { needsYouCount } = await makeService({
             sessions: [cutOff()],
           }).list(undefined, {
-            kinds: new Set(['follow-up-due']),
             dueFollowUps: () => {
               throw new Error('unreadable');
             },
@@ -1404,7 +1393,6 @@ describe('AttentionProjectionService', () => {
             ...extra,
           }) as never;
         const viewer = (...tasks: never[]) => ({
-          kinds: new Set(['task-waiting']),
           tasks: async () => tasks,
         });
 
@@ -1433,18 +1421,10 @@ describe('AttentionProjectionService', () => {
           expect(needsYouCount).toBe(1);
         });
 
-        test('is not read for a client that does not know the kind', async () => {
-          const tasks = vi.fn(async () => [blocked('a')]);
-          const { items } = await makeService({}).list(undefined, { tasks });
-          expect(items).toEqual([]);
-          expect(tasks).not.toHaveBeenCalled();
-        });
-
         test('that cannot be read leaves the other entries listed', async () => {
           const { needsYouCount } = await makeService({
             sessions: [cutOff()],
           }).list(undefined, {
-            kinds: new Set(['task-waiting']),
             tasks: async () => {
               throw new Error('unreadable');
             },

@@ -35,6 +35,9 @@ function fitsOneRow(row: InboxUpdate): boolean {
     case 'follow-up-due':
     case 'task-waiting':
       return true;
+    // Its text says all there is, where it has nowhere to lead.
+    case 'notice':
+      return row.item.openHref !== undefined;
     case 'session-failed': {
       const { recovery, signInEngine } = explainSessionFailure(row.item);
       return !recovery && !signInEngine;

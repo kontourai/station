@@ -763,7 +763,19 @@ export interface TaskWaitingAttentionItem extends AttentionItemBase {
   openHref: string;
 }
 
+/**
+ * Something that needs the person, of a kind without a form of its own here:
+ * what it says, and where it leads if it says so (`readAttentionItem`).
+ */
+export interface NoticeAttentionItem extends AttentionItemBase {
+  kind: 'notice';
+  /** The kind the Station gave it. */
+  source: { kind: string };
+  openHref?: string;
+}
+
 export type AttentionItem =
+  | NoticeAttentionItem
   | TaskWaitingAttentionItem
   | FollowUpDueAttentionItem
   | ToolRequestAttentionItem
@@ -838,6 +850,7 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   'tool-request',
   'follow-up-due',
   'task-waiting',
+  'notice',
 ]);
 
 /**
@@ -926,23 +939,42 @@ const ASKS_BY_KIND = {
   'pull-request-feedback': false,
   'follow-up-due': false,
   'task-waiting': false,
+  notice: false,
 } satisfies Record<AttentionItem['kind'], boolean>;
 
-/**
- * Kinds added after clients that fail on one they don't know. The Station
- * lists and counts them only for a client that names them when it reads
- * (`?kinds=`), so an older app keeps working.
- */
-export const OPT_IN_ATTENTION_KINDS = [
-  'follow-up-due',
-  'task-waiting',
-] as const satisfies readonly AttentionItem['kind'][];
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim() !== '';
+const NO_TIME = new Date(0).toISOString();
+const isTime = (value: unknown): value is string =>
+  isText(value) && !Number.isNaN(Date.parse(value));
 
-/** Whether this build knows the kind, so a newer Station can't break a list. */
-export function isKnownAttentionKind(
-  kind: string,
-): kind is AttentionItem['kind'] {
-  return Object.hasOwn(ASKS_BY_KIND, kind);
+/**
+ * An item as this build can show it. A Station may be newer than the app and
+ * list a kind the app has no words for. That becomes a plain `notice`, which is
+ * listed, counted and snoozed like the rest: an entry that needs the person
+ * must never vanish, nor break the list for the others.
+ */
+export function readAttentionItem(item: AttentionItem): AttentionItem {
+  if (Object.hasOwn(ASKS_BY_KIND, item.kind)) return item;
+  // What such an item holds is only known once it is looked at.
+  const raw: Partial<Record<keyof NoticeAttentionItem, unknown>> = item;
+  const { title, body, createdAt, projectSlug, openHref } = raw;
+  const { acknowledgedAt, snoozedUntil } = raw;
+  const at = [raw.updatedAt, createdAt].find(isTime) ?? NO_TIME;
+  return {
+    id: item.id,
+    kind: 'notice',
+    title: isText(title) ? title : 'Something needs you',
+    ...(isText(body) ? { body } : {}),
+    createdAt: isTime(createdAt) ? createdAt : at,
+    updatedAt: at,
+    ...(isText(projectSlug) ? { projectSlug } : {}),
+    ...(isText(acknowledgedAt) ? { acknowledgedAt } : {}),
+    ...(isText(snoozedUntil) ? { snoozedUntil } : {}),
+    source: { kind: String(raw.kind) },
+    // Only a place inside the app, never an address from elsewhere.
+    ...(isText(openHref) && /^\/(?![/\\])/.test(openHref) ? { openHref } : {}),
+  };
 }
 
 /**

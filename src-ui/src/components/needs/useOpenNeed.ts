@@ -1,3 +1,4 @@
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
 import type { HomeLaneItem } from '../../views/home/home-lane-model';
@@ -15,6 +16,7 @@ export function useOpenNeed(openWork: (item: HomeLaneItem) => void) {
     const { attention } = target;
     if (attention.kind === 'device-pairing')
       navigate('/station/devices', { request: attention.source.requestId });
-    else if (attention.openHref) navigateToAttentionTarget(attention.openHref);
+    // The Inbox shows whole what leads nowhere else.
+    else navigateToAttentionTarget(attention.openHref ?? INBOX_PATH);
   };
 }

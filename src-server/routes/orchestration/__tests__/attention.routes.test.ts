@@ -1,9 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  ATTENTION_SNOOZE_MAX_MS,
-  OPT_IN_ATTENTION_KINDS,
-} from '@kontourai/station-contracts/attention';
+import { ATTENTION_SNOOZE_MAX_MS } from '@kontourai/station-contracts/attention';
 import {
   type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
@@ -91,33 +88,6 @@ describe('Attention Routes', () => {
     expect(unread).toEqual({ pendingCount: 0, items: [], needsYouCount: 0 });
   });
 
-  test('GET / passes on the later kinds a client names, and none for an older one', async () => {
-    const list = vi.fn().mockResolvedValue({ pendingCount: 0, items: [] });
-    const app = createAttentionRoutes({ list } as never);
-    await app.request('/?kinds=follow-up-due');
-    await app.request('/');
-    expect(list.mock.calls.map((call) => [...call[1].kinds])).toEqual([
-      ['follow-up-due'],
-      [],
-    ]);
-  });
-
-  test('a snooze finds an entry of a later kind without naming the kinds again', async () => {
-    const snooze = vi.fn().mockResolvedValue('2026-12-24T09:00:00.000Z');
-    const response = await createAttentionRoutes({ snooze } as never).request(
-      '/task-waiting:a/snooze',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ until: '2026-12-24T09:00:00.000Z' }),
-      },
-    );
-    expect(response.status).toBe(200);
-    expect([...snooze.mock.calls[0][3].kinds]).toEqual([
-      ...OPT_IN_ATTENTION_KINDS,
-    ]);
-  });
-
   test('#2323 S5 review M6: GET / tells the projection whether the viewer is the operator, and fails closed without a resolver', async () => {
     const list = vi.fn().mockResolvedValue({ pendingCount: 0, items: [] });
     await createAttentionRoutes({ list } as never, {
@@ -198,7 +168,6 @@ describe('Attention Routes', () => {
     expect(list).toHaveBeenCalledWith(authority, {
       mayDecidePairingRequests: false,
       isOperator: false,
-      kinds: new Set(),
     });
     expect(acknowledge).toHaveBeenCalledWith('session-failed:alpha', authority);
   });

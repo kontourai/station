@@ -443,8 +443,6 @@ export class AttentionProjectionService {
        * absent means unknown, which projects none.
        */
       isOperator?: boolean;
-      /** The later kinds this client can show (`OPT_IN_ATTENTION_KINDS`). */
-      kinds?: ReadonlySet<string>;
       /** The follow-ups that are due and this person may see. */
       dueFollowUps?: () => readonly DueFollowUp[];
       /** The live Tasks this person may see. */
@@ -572,9 +570,7 @@ export class AttentionProjectionService {
 
     const proposedChangeItems = this.projectProposedChanges(readAuthority);
     // Tasks come from a store of their own; the rest lists without it.
-    const readableTasks = viewer?.kinds?.has('task-waiting')
-      ? await viewer.tasks?.().catch(() => undefined)
-      : undefined;
+    const readableTasks = await viewer?.tasks?.().catch(() => undefined);
     const pluginProposalItems = viewer?.isOperator
       ? this.projectPluginProposals(readAuthority)
       : [];
@@ -611,9 +607,7 @@ export class AttentionProjectionService {
       ...pairingItems,
       ...pullRequestFeedbackItems,
       ...setupItems,
-      ...(viewer?.kinds?.has('follow-up-due')
-        ? this.projectDueFollowUps(viewer.dueFollowUps)
-        : []),
+      ...this.projectDueFollowUps(viewer?.dueFollowUps),
     ];
     // The inventory's key (`conversationAcknowledgementKey`), so a person's
     // acknowledgement on one device holds on every device they use.

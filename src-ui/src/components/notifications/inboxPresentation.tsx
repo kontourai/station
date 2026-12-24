@@ -61,6 +61,8 @@ export function attentionKindMark(item: AttentionKindFacts): InboxMark {
       return { Glyph: PhoneGlyph, tone: 'caution' };
     case 'follow-up-due':
       return { Glyph: TimeGlyph, tone: 'caution' };
+    case 'notice':
+      return { Glyph: BellGlyph, tone: 'caution' };
     case 'task-waiting':
       return { Glyph: TargetGlyph, tone: 'caution' };
     case 'tool-request':

@@ -1,7 +1,6 @@
 import {
   type AttentionProjection,
-  isKnownAttentionKind,
-  OPT_IN_ATTENTION_KINDS,
+  readAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { apiErrorMessage } from '../api-core';
 import { envelopeError } from '../client/api-error-message';
@@ -25,16 +24,12 @@ export async function fetchAttention(
 ): Promise<AttentionProjection> {
   const resolvedApiBase = await resolveApiBase(apiBase);
   const response = await authenticatedFetch(
-    `${resolvedApiBase}/api/attention?kinds=${OPT_IN_ATTENTION_KINDS.join(',')}`,
+    `${resolvedApiBase}/api/attention`,
     options,
   );
   const data = await readEnvelopeOrThrow<AttentionProjection>(response);
   if (!data) throw new Error('Attention response is missing data');
-  // A newer Station may list a kind this build has no words or mark for.
-  return {
-    ...data,
-    items: data.items.filter((item) => isKnownAttentionKind(item.kind)),
-  };
+  return { ...data, items: data.items.map(readAttentionItem) };
 }
 
 export function useAttentionQuery(

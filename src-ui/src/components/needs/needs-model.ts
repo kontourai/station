@@ -168,6 +168,7 @@ const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
   needs_input: 'answer',
   'session-failed': 'failed',
   'follow-up-due': 'waiting',
+  notice: 'waiting',
 };
 /** An entry's kind; a Task says itself what it waits for. */
 const attentionNeedKind = (item: AttentionItem): NeedKind =>
@@ -211,7 +212,9 @@ export function attentionNeeds(
         ? explainSessionFailure(item).cause
         : item.kind === 'task-waiting'
           ? item.state
-          : (ATTENTION_WORDS[item.kind] ?? 'Waiting for you');
+          : item.kind === 'notice' && item.body
+            ? item.body
+            : (ATTENTION_WORDS[item.kind] ?? 'Waiting for you');
     return [
       {
         key: `attention:${item.id}`,

@@ -44,6 +44,38 @@ describe('attention SDK domain', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps an entry of a kind it does not know, as a notice among the others', async () => {
+    const known = {
+      id: 'needs_input:thread-1',
+      kind: 'needs_input',
+      title: 'Input needed',
+      createdAt: '2026-12-23T12:00:00.000Z',
+      updatedAt: '2026-12-23T12:00:00.000Z',
+      openHref: '/',
+      source: { threadId: 'thread-1' },
+    };
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          pendingCount: 2,
+          needsYouCount: 2,
+          items: [
+            { ...known, id: 'later:1', kind: 'later', title: 'Newer' },
+            known,
+          ],
+        },
+      }),
+    } as Response);
+    const { items, needsYouCount } = await fetchAttention();
+    expect(items.map(({ kind, title }) => [kind, title])).toEqual([
+      ['notice', 'Newer'],
+      ['needs_input', 'Input needed'],
+    ]);
+    expect(needsYouCount).toBe(2);
+  });
+
   it('surfaces a safe API error instead of returning a malformed projection', async () => {
     vi.mocked(fetch).mockResolvedValue({
       ok: false,
