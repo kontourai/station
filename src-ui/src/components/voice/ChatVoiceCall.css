@@ -3,10 +3,25 @@
   --call-ink: var(--k-text-muted);
   position: fixed;
   inset-inline-end: var(--k-space-4);
-  bottom: calc(var(--k-space-4) + env(safe-area-inset-bottom));
+  /* Above the composer the call was opened from, when it is known
+     (`useComposerClearance`): on the bottom edge the card and the strip
+     covered its message field, Agent & model and Send. */
+  bottom: max(
+    calc(var(--k-space-4) + env(safe-area-inset-bottom)),
+    calc(var(--call-composer-clearance, 0px) + var(--k-space-2))
+  );
   box-sizing: border-box;
   width: min(26rem, calc(100vw - 2 * var(--k-space-4)));
-  max-height: 80dvh;
+  max-height: min(
+    80dvh,
+    calc(
+      100dvh -
+      var(--call-composer-clearance, 0px) -
+      var(--app-toolbar-height, 46px) -
+      2 *
+      var(--k-space-2)
+    )
+  );
   overflow: auto;
   overflow-wrap: anywhere;
   display: grid;
