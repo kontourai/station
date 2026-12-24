@@ -4,6 +4,7 @@
  * launcher may act on it, and what Station says to run has to lead out.
  */
 import { execFile, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -13,6 +14,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { build } from 'esbuild';
@@ -142,23 +144,36 @@ function gaveUp(record: Record): {
     );
   const hold = readStationHomeUpdateHold(install.home);
   if (!hold) throw new Error('the home is not held');
-  // The versions never change. cp keeps the times a home is recognised by;
-  // Node's copy rounds them.
-  const copy = (from: string, to: string) =>
-    Promise.all(
-      [relative(install.root, install.home), RUNTIME].map(async (part) => {
-        rmSync(join(to, part), { recursive: true, force: true });
-        mkdirSync(dirname(join(to, part)), { recursive: true });
-        await run('cp', ['-Rp', join(from, part), join(to, part)], {
-          windowsHide: true,
-        });
-      }),
-    );
+  // Outside the home (station-home-lifecycle.ts). A stopped run leaves its lock
+  // there, and clearing it takes the next run extra changes, and up to 5 s: how
+  // many changes come before a step would differ from run to run.
+  const locks = join(
+    tmpdir(),
+    'kontourai-station-home-lifecycle',
+    createHash('sha256').update(realpathSync(install.home)).digest('hex'),
+  );
+  // cp keeps the times a home is recognised by; Node's copy rounds them.
+  const put = async (from: string, to: string) => {
+    rmSync(to, { recursive: true, force: true });
+    mkdirSync(dirname(to), { recursive: true });
+    if (existsSync(from))
+      await run('cp', ['-Rp', from, to], { windowsHide: true });
+  };
+  // The versions never change.
+  const live = [
+    [install.home, relative(install.root, install.home)],
+    [join(install.root, RUNTIME), RUNTIME],
+    [locks, 'locks'],
+  ];
   return {
     install,
     hold,
-    save: (as) => copy(install.root, join(root, as)),
-    restore: (saved) => copy(join(root, saved), install.root),
+    save: (as) =>
+      Promise.all(live.map(([path, name]) => put(path, join(root, as, name)))),
+    restore: (saved) =>
+      Promise.all(
+        live.map(([path, name]) => put(join(root, saved, name), path)),
+      ),
   };
 }
 
@@ -316,10 +331,14 @@ describe
           await restore('before');
           finished = await settleUntil(hold, choice, how, at);
           expectNothingLost(install, when);
+          const held = readStationHomeUpdateHold(install.home)?.state;
+          // Each stop is one change further than the last, so what was decided
+          // stays decided. Otherwise the stops do not cover every change.
+          if (how === 'kill' && settling > 0 && held)
+            expect(held, when).toBe('settling');
+          if (held === 'settling') settling += 1;
           // Most stops leave what an earlier one did.
           if (!isNew(wholeState(install))) continue;
-          const held = readStationHomeUpdateHold(install.home)?.state;
-          if (held === 'settling') settling += 1;
           await save('stopped');
           if (isNew(launcherView(install))) {
             await expectWaysOut(install, when);
