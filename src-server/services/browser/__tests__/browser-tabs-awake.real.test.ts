@@ -10,11 +10,8 @@
  * Runs against an INSTALLED Chromium only (never a download); without one
  * every case reports an explicit skip.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   afterAll,
   afterEach,
@@ -24,6 +21,7 @@ import {
   test,
   vi,
 } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   claimHumanControl,
   dispatchHumanInput,
@@ -50,9 +48,10 @@ import {
 } from '../station-listeners.js';
 import { playwrightChromium } from './real-chromium-selection.js';
 
-const acquisitionHome = mkdtempSync(join(tmpdir(), 'station-tabs-acq-'));
+// Before every other hook, so it removes after the browser has ended.
+const makeTempDir = trackTempDirs({ lifetime: 'file' });
 const acquisition = new ChromiumAcquisition(
-  acquisitionHome,
+  makeTempDir('station-tabs-acq-'),
   defaultChromiumAcquisitionDeps(),
 ).status();
 const executablePath =
@@ -220,7 +219,7 @@ describe('several tabs in one real Chromium', () => {
       ),
     );
     base = `http://127.0.0.1:${port}`;
-    home = mkdtempSync(join(tmpdir(), 'station-tabs-real-'));
+    home = makeTempDir('station-tabs-real-');
     const stationPort = port > 60_000 ? port - 10 : port + 10;
     const listeners = deriveStationListeners({
       serverPort: stationPort,
@@ -278,16 +277,11 @@ describe('several tabs in one real Chromium', () => {
   });
 
   afterAll(async () => {
-    if (executablePath) {
-      await binder?.dispose().catch(() => {});
-      await sessions?.shutdown().catch(() => {});
-      await surfaces?.dispose().catch(() => {});
-      await new Promise<void>((r) =>
-        fixture ? fixture.close(() => r()) : r(),
-      );
-      if (home) rmSync(home, { recursive: true, force: true });
-    }
-    rmSync(acquisitionHome, { recursive: true, force: true });
+    if (!executablePath) return;
+    await binder?.dispose().catch(() => {});
+    await sessions?.shutdown().catch(() => {});
+    await surfaces?.dispose().catch(() => {});
+    await new Promise<void>((r) => (fixture ? fixture.close(() => r()) : r()));
   }, 60_000);
 
   test('two tabs open on two devices are both live', async (ctx) => {
