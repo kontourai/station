@@ -261,7 +261,9 @@ export function LazyBoundaryError({
       data-lazy-surface={surface?.id}
       role="alert"
     >
-      <span>Couldn't load {thing}.</span>
+      <span className={onClose && 'lazy-boundary__closable'}>
+        Couldn't load {thing}.
+      </span>
       <button type="button" onClick={onRetry}>
         Retry
       </button>
