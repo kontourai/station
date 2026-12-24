@@ -1172,6 +1172,7 @@ import { verifyTaskReviewEvidence } from '../../services/projects/task-review-ev
 import { TaskReviewModule } from '../../services/projects/task-review-module.js';
 import { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
 import {
+  busyTaskReader,
   TaskRoomWorkModule,
   type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
@@ -10258,22 +10259,14 @@ export function configureRuntimeRoutes(
           roomConversation.waitForPublication(taskId),
         continued: (taskId) => roomConversation.reconcile(taskId),
         module: taskRoomWork,
-        busyTask: async (sessionIds, request, principal) => {
-          for (const sessionId of sessionIds) {
-            const taskId =
-              context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
-                sessionId,
-              )?.taskId;
-            if (
-              !taskId ||
-              !(await authorizeTaskRoomWork(taskId, request, principal))
-            )
-              continue;
-            const task = context.taskGraphService.readTaskView(taskId);
-            if (task) return { id: task.id, title: task.title };
-          }
-          return undefined;
-        },
+        busyTask: busyTaskReader({
+          taskOfSession: (sessionId) =>
+            context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
+              sessionId,
+            )?.taskId,
+          authorize: authorizeTaskRoomWork,
+          readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
+        }),
         onRecorded: (record, request, principal) =>
           roomConversation.recorded(record, request, principal),
         admitReply: (input, request, principal) =>

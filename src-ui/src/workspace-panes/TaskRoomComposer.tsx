@@ -243,6 +243,8 @@ export function TaskRoomComposer({
   }>();
   const [notice, setNotice] = useState('');
   const [notSent, setNotSent] = useState<AgentRequestRefusal>();
+  /** Uploaded files of a request that was not sent, for the next one. */
+  const [keptFiles, setKeptFiles] = useState<TaskRoomAttachment[]>();
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(''), 5000);
@@ -266,6 +268,10 @@ export function TaskRoomComposer({
   const attachments = useTaskRoomAttachments(taskId, taskCreatedAt, scope, () =>
     setDraftOwner(owner),
   );
+  const clearFiles = () => {
+    attachments.clear();
+    setKeptFiles(undefined);
+  };
   const currentOwner = useRef(owner);
   const ownerGeneration = useRef(0);
   const connectionChanged = draftOwner !== undefined && draftOwner !== owner;
@@ -318,7 +324,7 @@ export function TaskRoomComposer({
       recoveryBaseline.current = { owner: recoveryOwner, saved: undefined };
       setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
       setDraft('');
-      attachments.clear();
+      clearFiles();
       setRecipient(undefined);
       setLeadingPerson(undefined);
       setUnconfirmed(undefined);
@@ -340,6 +346,7 @@ export function TaskRoomComposer({
       !!recipient ||
       !!unconfirmed ||
       !!unconfirmedMessage ||
+      !!keptFiles?.length ||
       attachments.files.length > 0,
     discardRecovery,
   );
@@ -373,6 +380,7 @@ export function TaskRoomComposer({
             reviewedBriefDigest,
             unconfirmed,
             unconfirmedMessage,
+            attachments: keptFiles,
           },
           recoveryBaseline.current.saved,
         ),
@@ -391,6 +399,7 @@ export function TaskRoomComposer({
     reviewedBriefDigest,
     unconfirmed,
     unconfirmedMessage,
+    keptFiles,
     scope,
     draftOwner,
     owner,
@@ -597,6 +606,7 @@ export function TaskRoomComposer({
       pending ||
       (!draft.trim() &&
         !attachments.files.length &&
+        !keptFiles?.length &&
         !unconfirmed?.attachments?.length &&
         !unconfirmedMessage?.attachments?.length) ||
       connectionChanged ||
@@ -725,10 +735,11 @@ export function TaskRoomComposer({
           }
         }
       }
-      const selectedAttachments =
-        unconfirmed?.attachments ??
-        unconfirmedMessage?.attachments ??
-        (await attachments.prepare());
+      const selectedAttachments = unconfirmed?.attachments ??
+        unconfirmedMessage?.attachments ?? [
+          ...(keptFiles ?? []),
+          ...(await attachments.prepare()),
+        ];
       if (
         !mounted.current ||
         ownerGeneration.current !== sendGeneration ||
@@ -793,23 +804,29 @@ export function TaskRoomComposer({
             !scope.isCurrent()
           )
             return;
-          if (
-            outcome.kind === 'recorded' &&
-            outcome.record.state === 'refused'
-          ) {
-            // An earlier try of this request, known not to have been sent.
+          // An earlier try of this request, known not to have been sent.
+          const neverSent: AgentRequestRefusal | undefined =
+            outcome.kind === 'recorded' && outcome.record.state === 'refused'
+              ? { kind: 'refused', reason: 'not-started' }
+              : outcome.kind === 'refused' && wasNotSent(outcome)
+                ? outcome
+                : undefined;
+          if (neverSent) {
             setUnconfirmed(undefined);
-            setNotSent({ kind: 'refused', reason: 'not-started' });
-          } else if (outcome.kind === 'refused' && wasNotSent(outcome)) {
-            setUnconfirmed(undefined);
-            // Back to what the person had: their text, and the agent only if
-            // they had picked one.
-            setRecipient(recipient);
-            setNotSent(outcome);
+            setNotSent(neverSent);
+            // Back to what the person had. The agent is chosen only where the
+            // text does not name it, and files chosen before a reload are
+            // known to the request alone.
+            setRecipient(
+              draft.trim() && draft.trim() !== input.prompt
+                ? undefined
+                : { id: selectedRecipient.id, name: selectedRecipient.name },
+            );
+            if (!attachments.files.length) setKeptFiles(input.attachments);
           } else if (outcome.kind === 'recorded') {
             setDraft((current) => (current === draft ? '' : current));
             setRecipient(undefined);
-            attachments.clear();
+            clearFiles();
             setReviewedBriefDigest(undefined);
             setIncludeBrief(true);
             setUnconfirmed(undefined);
@@ -894,7 +911,7 @@ export function TaskRoomComposer({
           }
           setDraft((current) => (current === draft ? '' : current));
           setLeadingPerson(undefined);
-          attachments.clear();
+          clearFiles();
           setUnconfirmedMessage(undefined);
         } else {
           setUnconfirmedMessage(undefined);
@@ -958,6 +975,7 @@ export function TaskRoomComposer({
               setReviewedBriefDigest(saved.reviewedBriefDigest);
               setUnconfirmed(saved.unconfirmed);
               setUnconfirmedMessage(saved.unconfirmedMessage);
+              setKeptFiles(saved.attachments);
               setDraftOwner(owner);
               setRecovery({
                 owner: recoveryOwner,
@@ -1072,6 +1090,7 @@ export function TaskRoomComposer({
           !!scope &&
           (!!draft.trim() ||
             attachments.files.length > 0 ||
+            !!keptFiles?.length ||
             !!unconfirmed?.attachments?.length ||
             !!unconfirmedMessage?.attachments?.length) &&
           !(recipient && (!requests.data || requests.isError))
@@ -1114,22 +1133,43 @@ export function TaskRoomComposer({
           onKeyDown: mention.onKeyDown,
         }}
         above={
-          recipient && !showReferences ? (
-            <fieldset
-              className="room-composer__chip"
-              aria-label="Agent recipient"
-            >
-              Asking <strong>@{recipient.name}</strong>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={locked}
-                aria-label={`Remove ${recipient.name}`}
-                onClick={removeRecipient}
-              >
-                Remove
-              </Button>
-            </fieldset>
+          (recipient && !showReferences) || keptFiles?.length ? (
+            <>
+              {recipient && !showReferences && (
+                <fieldset
+                  className="room-composer__chip"
+                  aria-label="Agent recipient"
+                >
+                  Asking <strong>@{recipient.name}</strong>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={locked}
+                    aria-label={`Remove ${recipient.name}`}
+                    onClick={removeRecipient}
+                  >
+                    Remove
+                  </Button>
+                </fieldset>
+              )}
+              {!!keptFiles?.length && (
+                <fieldset
+                  className="room-composer__chip"
+                  aria-label="Files that go with your message"
+                >
+                  {keptFiles.map(({ name }) => name).join(', ')}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={locked}
+                    aria-label="Remove files"
+                    onClick={() => setKeptFiles(undefined)}
+                  >
+                    Remove
+                  </Button>
+                </fieldset>
+              )}
+            </>
           ) : undefined
         }
         tools={

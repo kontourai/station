@@ -5,6 +5,7 @@ import { TaskRoomWorkNotSentError } from '@kontourai/station-sdk/project-task-ro
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render as renderView,
   screen,
@@ -1556,4 +1557,93 @@ test('an image-only agent request survives lost acknowledgement and reload with 
   await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
   expect(mocks.agent.mock.calls[1][0]).toEqual(original);
   expect(mocks.upload).toHaveBeenCalledOnce();
+});
+
+test.each([
+  ['a busy folder', { kind: 'refused', reason: 'folder-busy' }],
+  [
+    'a replayed refusal',
+    { kind: 'recorded', record: { state: 'refused' }, replayed: true },
+  ],
+])('files of a restored request go again after %s', async (_name, refusal) => {
+  mocks.agent
+    .mockRejectedValueOnce(new Error('Lost acknowledgement'))
+    .mockResolvedValueOnce(refusal)
+    .mockResolvedValueOnce({
+      kind: 'recorded',
+      record: { state: 'dispatched' },
+    });
+  const view = render(<TaskRoomComposer {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Ask an agent' }));
+  fireEvent.click(
+    screen.getByRole('option', { name: /^Researcher Agent @researcher\b/ }),
+  );
+  attachScreenshot(
+    screen.getByRole('textbox', { name: 'Message the Task' }),
+    'paste',
+  );
+  await screen.findByRole('img', { name: 'screen.png' });
+  const ask = () => screen.getByRole('button', { name: 'Ask Researcher' });
+  await waitFor(() => expect(ask().matches(':disabled')).toBe(false));
+  fireEvent.click(ask());
+  await screen.findByText(/Request acknowledgement is unavailable/);
+  const original = mocks.agent.mock.calls[0][0];
+  // A reload forgets the chosen files; only the request knows them.
+  view.unmount();
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry same agent request' }),
+  );
+  const kept = await screen.findByRole('group', {
+    name: 'Files that go with your message',
+  });
+  expect(kept.textContent).toContain('screen.png');
+
+  // And over one more reload.
+  cleanup();
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  await waitFor(() => expect(ask().matches(':disabled')).toBe(false));
+  fireEvent.click(ask());
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(3));
+  const again = mocks.agent.mock.calls[2][0];
+  expect(again.attachments).toEqual(original.attachments);
+  expect(again.operationId).not.toBe(original.operationId);
+  expect(mocks.upload).toHaveBeenCalledOnce();
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('group', {
+        name: 'Files that go with your message',
+      }),
+    ).toBeNull(),
+  );
+});
+
+test('a retry that is refused does not put the agent into its next request', async () => {
+  mocks.agent
+    .mockRejectedValueOnce(new Error('lost'))
+    .mockResolvedValueOnce({ kind: 'refused', reason: 'folder-busy' })
+    .mockResolvedValueOnce({
+      kind: 'recorded',
+      record: { state: 'dispatched' },
+    });
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await screen.findByText(/Request acknowledgement is unavailable/);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry same agent request' }),
+  );
+  await screen.findByText(/Another agent is working/);
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(3));
+  const [first, , third] = mocks.agent.mock.calls.map(([input]) => input);
+  expect(third.prompt).toBe(first.prompt);
+  expect(third.agentId).toBe(first.agentId);
 });

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { isTaskRoomAttachments } from '@kontourai/station-contracts/project-task-room';
 import { WORKTREE_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import {
@@ -96,6 +97,34 @@ export type TaskRoomWorkSubmission =
       reason: 'folder-busy';
       busySessionIds: readonly string[];
     };
+/**
+ * The Task a busy Session works for, named only to a requester who could open
+ * that Task's room themselves.
+ */
+export function busyTaskReader(deps: {
+  taskOfSession(sessionId: string): string | undefined;
+  authorize(
+    taskId: string,
+    request: Request,
+    principal: PrincipalRef,
+  ): Promise<unknown>;
+  readTask(taskId: string): { id: string; title: string } | null | undefined;
+}) {
+  return async (
+    sessionIds: readonly string[],
+    request: Request,
+    principal: PrincipalRef,
+  ): Promise<{ id: string; title: string } | undefined> => {
+    for (const sessionId of sessionIds) {
+      const taskId = deps.taskOfSession(sessionId);
+      if (!taskId || !(await deps.authorize(taskId, request, principal)))
+        continue;
+      const task = deps.readTask(taskId);
+      if (task) return { id: task.id, title: task.title };
+    }
+    return undefined;
+  };
+}
 class TaskRoomWorkUnavailableError extends Error {}
 export class TaskRoomWorkAuthorityChangedError extends Error {}
 

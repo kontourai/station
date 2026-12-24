@@ -25,6 +25,7 @@ import { applyWalJournalMode } from '../../utils/sqlite-wal.js';
 import {
   answeredWhileLocked,
   isUnansweredCommit,
+  ROOM_LOCK_WAIT_MS,
   retryUnanswered,
 } from './locked-commit-question.js';
 import { projectTaskRoomRevisionPublicationId } from './project-task-room-document-id.js';
@@ -38,7 +39,9 @@ const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: new (path: string, options?: { timeout?: number }) => any;
 };
-const db = new DatabaseSync(workerData.databasePath, { timeout: 5_000 });
+const db = new DatabaseSync(workerData.databasePath, {
+  timeout: ROOM_LOCK_WAIT_MS,
+});
 // archive#3661: unguarded before, so a first-open race with another instance
 // killed this worker at startup on `database is locked`. Review MEDIUM-1: the
 // race no longer kills it, and every other failure still does — this worker

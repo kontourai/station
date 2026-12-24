@@ -229,7 +229,7 @@ thread may itself be waiting for that lock
 - **Seals, transfers and shared-document edits** do their work first and ask
   right before the commit, inside the transaction. The worker waits 100 ms for
   the answer, then rolls back, pauses and runs the transaction again, at most
-  four times ([locked-commit-question.ts](../../src-server/services/orchestration/locked-commit-question.ts)).
+  six times within two seconds ([locked-commit-question.ts](../../src-server/services/orchestration/locked-commit-question.ts)).
   Each question has its own number, so a late answer permits nothing. A write
   that starts during a long transfer still waits for that work and its question.
   When no try is answered the result is `unavailable` and nothing was written.

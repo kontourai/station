@@ -403,6 +403,34 @@ describe('ProjectTaskRoomRevisionEvidenceBridge production composition', () => {
     }
   });
 
+  test('a new Task still gets its brief when its first save was not possible', async () => {
+    const composed = await composition(makeTempDir('station-room-brief-seed-'));
+    try {
+      const settle = composed.working.settle;
+      const settled = vi
+        .spyOn(composed.working, 'settle')
+        .mockResolvedValueOnce({ kind: 'unavailable' })
+        .mockImplementation((input) => settle(input));
+      await expect(
+        composed.runtime.seedProposalBrief({
+          taskId: task.id,
+          request,
+          text: '# Goal\nTimes for the harbour mouth.',
+        }),
+      ).resolves.toBe(true);
+      const [first, second] = settled.mock.calls.map(([input]) => input);
+      expect(second!.intentId).toBe(first!.intentId);
+      await expect(
+        composed.runtime.document({ taskId: task.id, request }),
+      ).resolves.toMatchObject({
+        text: '# Goal\nTimes for the harbour mouth.',
+      });
+    } finally {
+      await composed.runtime.close();
+      composed.store.close();
+    }
+  });
+
   test('a writer that needs this event loop to finish cannot stall evidence freeze or wedge later person saves', async () => {
     const home = makeTempDir('station-room-revision-lock-');
     const composed = await composition(home);

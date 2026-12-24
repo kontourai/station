@@ -23,6 +23,8 @@ export interface TaskRoomDraftRecovery {
     occurredAt: string;
     attachments?: TaskRoomAttachment[];
   };
+  /** Uploaded files that go with the next send. */
+  attachments?: TaskRoomAttachment[];
 }
 
 function text(value: unknown, limit: number): value is string {
@@ -81,6 +83,8 @@ function entry(value: unknown): value is TaskRoomDraftRecovery {
     text(value.owner, 16_000) &&
     !!value.owner &&
     text(value.draft, 20_000) &&
+    (value.attachments === undefined ||
+      isTaskRoomAttachments(value.attachments)) &&
     typeof value.includeBrief === 'boolean' &&
     (value.reviewedBriefDigest === undefined ||
       (typeof value.reviewedBriefDigest === 'string' &&
@@ -158,6 +162,7 @@ export function saveTaskRoomDraft(
   if (
     saved.draft ||
     saved.recipient ||
+    saved.attachments?.length ||
     saved.unconfirmed ||
     saved.unconfirmedMessage
   )

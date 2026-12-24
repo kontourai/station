@@ -5,8 +5,19 @@
  * lets go after this long, which bounds that wait.
  */
 const LOCKED_ANSWER_MS = 100;
-/** Pauses, with nothing locked, between one attempt and the next. */
-const RETRY_PAUSES_MS = [10, 40, 160] as const;
+/**
+ * Pauses, with nothing locked, between one attempt and the next. They cost
+ * nothing, and the later ones outlast a main process that is merely busy:
+ * its own wait for the lock looks again only every 100 ms.
+ */
+const RETRY_PAUSES_MS = [10, 40, 160, 400, 800] as const;
+/**
+ * No attempt begins later than this. The main process ends a worker after five
+ * seconds, and an attempt may itself wait up to `ROOM_LOCK_WAIT_MS`.
+ */
+const LAST_ATTEMPT_MS = 2_000;
+/** How long one attempt of a room worker waits for SQLite's write lock. */
+export const ROOM_LOCK_WAIT_MS = 2_250;
 
 class UnansweredCommitError extends Error {}
 
@@ -45,13 +56,18 @@ export function isUnansweredCommit(error: unknown): boolean {
 export async function retryUnanswered<T>(
   transaction: () => Promise<T>,
 ): Promise<T | undefined> {
+  const started = performance.now();
   for (const pause of [...RETRY_PAUSES_MS, undefined]) {
     try {
       return await transaction();
     } catch (error) {
       if (!isUnansweredCommit(error)) throw error;
-      if (pause !== undefined)
-        await new Promise<void>((resolve) => setTimeout(resolve, pause));
+      if (
+        pause === undefined ||
+        performance.now() - started + pause > LAST_ATTEMPT_MS
+      )
+        return undefined;
+      await new Promise<void>((resolve) => setTimeout(resolve, pause));
     }
   }
   return undefined;

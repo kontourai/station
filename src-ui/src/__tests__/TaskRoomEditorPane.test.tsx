@@ -88,6 +88,7 @@ vi.mock('../workspace-panes/ProjectTaskRoomContext', () => ({
   }),
 }));
 
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { navigationStore } from '../contexts/navigation-store';
 import {
@@ -991,6 +992,41 @@ describe('TaskRoomEditorPane', () => {
     );
     expect(screen.queryByText(/isn’t saved yet/)).toBeNull();
   }, 25_000);
+
+  test.each([403, 404])(
+    'a %i ends the repeating, keeps the text and lets the person decide',
+    async (status) => {
+      navigationStore.navigate('/brief-access-ended');
+      mocks.plan.mockResolvedValue(planned());
+      mocks.batch
+        .mockResolvedValueOnce({ kind: 'unavailable' })
+        .mockRejectedValue(new StationHttpError(status, 'Not for you'));
+      render(<TaskRoomEditorPane taskId="task-1" />);
+      changeDraft('words without a home');
+      fireEvent.blur(editor());
+      expect(
+        (await screen.findByText(/can’t change this Task any more/))
+          .textContent,
+      ).toBe(
+        'You can’t change this Task any more. Copy your unsaved text if you still need it.',
+      );
+      expect(mocks.batch).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect((editor() as HTMLTextAreaElement).value).toBe(
+        'words without a home',
+      );
+      expect((editor() as HTMLTextAreaElement).readOnly).toBe(true);
+      // Longer than the next pause would have been: nothing is sent again.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 1_200)));
+      expect(mocks.batch).toHaveBeenCalledTimes(2);
+
+      act(() => navigationStore.navigate('/brief-access-ended-next'));
+      expect(window.location.pathname).toBe('/brief-access-ended');
+      fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+      expect(window.location.pathname).toBe('/brief-access-ended-next');
+    },
+    15_000,
+  );
 
   test('typing on while an edit is repeated loses nothing and is saved after it', async () => {
     mocks.plan.mockResolvedValue(planned());

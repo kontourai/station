@@ -807,11 +807,19 @@ function inspectSourceSeal(
   }
 }
 
-async function sealSourceOnce(
+/** What a transfer answers, and whether its writes are to be kept. */
+type SealWork = {
+  result: { kind: string; [detail: string]: unknown };
+  commit?: true;
+};
+
+/**
+ * A transfer's whole work under the write lock, without waiting for anything.
+ * The caller commits it, or rolls all of it back.
+ */
+function sealWork(
   request: Extract<Request, { type: 'seal-source' }>,
-  requestId: number,
-) {
-  db.exec('BEGIN IMMEDIATE');
+): SealWork {
   let freshArchive = false;
   try {
     const replica = request.replica;
@@ -820,8 +828,7 @@ async function sealSourceOnce(
       'scopeDigest' in replica &&
       replicaScopeDigest(request) !== replica.scopeDigest
     ) {
-      db.exec('ROLLBACK');
-      return { kind: 'conflict' };
+      return { result: { kind: 'conflict' } };
     }
     if (
       replica &&
@@ -854,14 +861,9 @@ async function sealSourceOnce(
         result.kind !== 'imported' &&
         result.kind !== 'activated'
       ) {
-        db.exec('ROLLBACK');
-        return result;
+        return { result };
       }
-      const admission = await answeredWhileLocked(
-        authorizeCommit(requestId, request.authorizationId),
-      );
-      db.exec(admission === 'admitted' ? 'COMMIT' : 'ROLLBACK');
-      return admission === 'admitted' ? result : rolledBackTransfer(admission);
+      return { result, commit: true };
     }
     const room = head(request.scope);
     if (
@@ -870,15 +872,7 @@ async function sealSourceOnce(
       room.project_slug !== request.scope.projectSlug ||
       room.policy_revision !== request.policyRevision
     ) {
-      db.exec('ROLLBACK');
-      return rolledBackTransfer('denied');
-    }
-    const authorization = await answeredWhileLocked(
-      authorizeCommit(requestId, request.authorizationId),
-    );
-    if (authorization !== 'admitted') {
-      db.exec('ROLLBACK');
-      return rolledBackTransfer(authorization);
+      return { result: rolledBackTransfer('denied') };
     }
     const all = db
       .prepare(
@@ -886,8 +880,7 @@ async function sealSourceOnce(
       )
       .iterate(room.channel_id, room.epoch) as IterableIterator<Row>;
     if (!validateHistory(room, all)) {
-      db.exec('ROLLBACK');
-      return { kind: 'unavailable' };
+      return { result: { kind: 'unavailable' } };
     }
     const existing = readProjectTaskRoomSourceSeal(db, request.scope) as
       | {
@@ -909,8 +902,7 @@ async function sealSourceOnce(
       (replica && existing && !receipt) ||
       isReplicaReservation(existing)
     ) {
-      db.exec('ROLLBACK');
-      return { kind: 'conflict' };
+      return { result: { kind: 'conflict' } };
     }
     if (existing) {
       const documentDigest = roomWorkingStateDigest(db, request.scope);
@@ -918,13 +910,12 @@ async function sealSourceOnce(
         replica && documentDigest
           ? exportReplica(db, request, documentDigest)
           : undefined;
-      db.exec('ROLLBACK');
       if (
         existing.operationId !== request.operationId ||
         existing.sourceHomeRef !== request.sourceHomeRef ||
         existing.targetHomeRef !== request.targetHomeRef
       )
-        return { kind: 'conflict' };
+        return { result: { kind: 'conflict' } };
       const priorCheckpoint = JSON.parse(existing.checkpointJson);
       if (
         canonical(priorCheckpoint) !== canonical(checkpoint(room)) ||
@@ -933,18 +924,20 @@ async function sealSourceOnce(
           (packet ? replicaDigest(packet) : documentDigest) ||
         (receipt && receipt.packet_digest !== existing.workingStateDigest)
       )
-        return { kind: 'unavailable' };
+        return { result: { kind: 'unavailable' } };
       if (packet && replica?.action === 'inspect')
-        return { kind: 'ready', scopeDigest: replica.scopeDigest };
-      if (packet) return { kind: 'exported', packet };
+        return { result: { kind: 'ready', scopeDigest: replica.scopeDigest } };
+      if (packet) return { result: { kind: 'exported', packet } };
       return {
-        kind: 'sealed',
-        seal: {
-          operationId: existing.operationId,
-          sourceHomeRef: existing.sourceHomeRef,
-          targetHomeRef: existing.targetHomeRef,
-          checkpoint: priorCheckpoint,
-          workingStateDigest: documentDigest,
+        result: {
+          kind: 'sealed',
+          seal: {
+            operationId: existing.operationId,
+            sourceHomeRef: existing.sourceHomeRef,
+            targetHomeRef: existing.targetHomeRef,
+            checkpoint: priorCheckpoint,
+            workingStateDigest: documentDigest,
+          },
         },
       };
     }
@@ -975,18 +968,15 @@ async function sealSourceOnce(
           )
           .get(request.scope.projectId, request.scope.taskId)
       ) {
-        db.exec('ROLLBACK');
-        return { kind: 'publication-pending' };
+        return { result: { kind: 'publication-pending' } };
       }
     }
     if (hasPendingProjectTaskRoomExecution(db, request.scope)) {
-      db.exec('ROLLBACK');
-      return { kind: 'execution-pending' };
+      return { result: { kind: 'execution-pending' } };
     }
     const workingStateDigest = roomWorkingStateDigest(db, request.scope);
     if (!workingStateDigest) {
-      db.exec('ROLLBACK');
-      return { kind: replica ? 'conflict' : 'unavailable' };
+      return { result: { kind: replica ? 'conflict' : 'unavailable' } };
     }
     const seal = {
       workingStateDigest,
@@ -1020,30 +1010,40 @@ async function sealSourceOnce(
       ? exportReplica(db, request, workingStateDigest)
       : undefined;
     freshArchive = false;
-    if (packet) {
-      const current = await answeredWhileLocked(
-        authorizeCommit(requestId, request.authorizationId),
-      );
-      if (current !== 'admitted') {
-        db.exec('ROLLBACK');
-        return rolledBackTransfer(current);
-      }
-    }
     if (packet && replica?.action === 'inspect') {
-      db.exec('ROLLBACK');
-      return { kind: 'ready', scopeDigest: replica.scopeDigest };
+      return { result: { kind: 'ready', scopeDigest: replica.scopeDigest } };
     }
     if (packet) {
       recordReplica(db, request, 'source', packet);
       seal.workingStateDigest = replicaDigest(packet);
     }
     persistProjectTaskRoomSourceSeal(db, request.scope, seal);
-    db.exec('COMMIT');
-    return packet ? { kind: 'exported', packet } : { kind: 'sealed', seal };
+    return {
+      result: packet ? { kind: 'exported', packet } : { kind: 'sealed', seal },
+      commit: true,
+    };
+  } catch (error) {
+    if (freshArchive) return { result: { kind: 'conflict' } };
+    throw error;
+  }
+}
+
+/** The one question comes last, so the permission is as fresh as the commit. */
+async function sealSourceOnce(
+  request: Extract<Request, { type: 'seal-source' }>,
+  requestId: number,
+) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const { result, commit } = sealWork(request);
+    const admission = await answeredWhileLocked(
+      authorizeCommit(requestId, request.authorizationId),
+    );
+    db.exec(commit && admission === 'admitted' ? 'COMMIT' : 'ROLLBACK');
+    return admission === 'admitted' ? result : rolledBackTransfer(admission);
   } catch (error) {
     try {
       db.exec('ROLLBACK');
-      if (freshArchive) return { kind: 'conflict' };
     } catch {}
     if (isUnansweredCommit(error)) throw error;
     return { kind: 'unavailable' };

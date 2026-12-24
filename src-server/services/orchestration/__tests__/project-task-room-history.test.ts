@@ -1795,6 +1795,105 @@ describe('ProjectTaskRoomHistory v2', () => {
     15_000,
   );
 
+  it('a move that keeps waiting for the lock still ends inside its time limit', async () => {
+    const path = databasePath();
+    const writer = new DatabaseSync(path);
+    let writing = false;
+    let answers = true;
+    const room = history(path, {
+      capabilities: {
+        async resolve(input) {
+          if (input.required === 'home-transfer' && !answers) {
+            // Too late for this attempt, and the next one finds the lock taken.
+            setTimeout(() => {
+              if (writing) return;
+              try {
+                writer.exec('BEGIN IMMEDIATE');
+              } catch {
+                return;
+              }
+              writing = true;
+              setTimeout(() => {
+                writer.exec('ROLLBACK');
+                writing = false;
+              }, 1_200);
+            }, 130);
+            await new Promise((resolve) => setTimeout(resolve, 300));
+          }
+          return capabilities.resolve(input);
+        },
+      },
+    });
+    try {
+      await room.open({ grant: grant('discover') });
+      answers = false;
+      const started = performance.now();
+      const move = await room.sealSource({
+        grant: grant('home-transfer'),
+        ...sealIntent,
+      });
+      expect(move).toEqual({ kind: 'unavailable' });
+      expect(performance.now() - started).toBeLessThan(
+        PROJECT_TASK_ROOM_LIMITS.workerResponseMs,
+      );
+      // The worker was not ended: the next request is answered at once.
+      answers = true;
+      expect((await room.read({ grant: grant('history-read') })).kind).toBe(
+        'available',
+      );
+    } finally {
+      await vi.waitFor(() => expect(writing).toBe(false), 3_000);
+      await room.close();
+      writer.close();
+    }
+  }, 20_000);
+
+  it.each(['seal', 'export'] as const)(
+    'a %s asks the worker question once, after its work and right before the commit',
+    async (kind) => {
+      const path = databasePath();
+      let checks = 0;
+      const room = history(path, {
+        capabilities: {
+          async resolve(input) {
+            if (input.required === 'home-transfer') checks += 1;
+            return capabilities.resolve(input);
+          },
+        },
+      });
+      const target = history();
+      const transfer = {
+        grant: grant('home-transfer'),
+        ...sealIntent,
+        current: () => true,
+      };
+      try {
+        await room.open({ grant: grant('discover') });
+        await target.open({ grant: grant('discover') });
+        await room.append(message('before-the-move'));
+        const check = await target.transferReplica({
+          ...transfer,
+          replica: { action: 'check' },
+        });
+        if (check.kind !== 'ready') throw new Error('Expected an empty target');
+        checks = 0;
+        const moved =
+          kind === 'seal'
+            ? await room.sealSource(transfer)
+            : await room.transferReplica({
+                ...transfer,
+                replica: { action: 'export', scopeDigest: check.scopeDigest },
+              });
+        expect(moved.kind).toBe(kind === 'seal' ? 'sealed' : 'exported');
+        // Before the work, the one question, and before the answer leaves.
+        expect(checks).toBe(3);
+      } finally {
+        await room.close();
+        await target.close();
+      }
+    },
+  );
+
   it('a move that is never answered in time says so and leaves the Task here', async () => {
     let answers = true;
     const room = history(databasePath(), {

@@ -20000,7 +20000,7 @@ export class OrchestrationService {
     const folder = this.workspaceFolderKey(cwd);
     // A start that never ran may still wait to give up its row. Reading does
     // not retry that, and it must not keep the folder busy.
-    this.sessionStartBoundaries.retryPendingTransitions();
+    this.retryPendingStartsAtOnce();
     return this.activeWorkspaceWriters(excluded)
       .filter(
         ({ cwd: candidate }) => this.workspaceFolderKey(candidate) === folder,
@@ -20143,12 +20143,20 @@ export class OrchestrationService {
     };
   }
 
+  /** Called while reading, so it never waits for the database. */
+  private retryPendingStartsAtOnce(): void {
+    const retry = () => this.sessionStartBoundaries.retryPendingTransitions();
+    const store = this.options.eventStore;
+    if (store) store.withImmediateWriteAttempt(retry);
+    else retry();
+  }
+
   /**
    * False only when this Session's engine cannot have received a message: no
    * start of one is open or unclear, and no turn was ever recorded.
    */
   mayHaveReachedEngine(threadId: string): boolean {
-    this.sessionStartBoundaries.retryPendingTransitions();
+    this.retryPendingStartsAtOnce();
     return (
       this.hasActiveTurn(threadId) ||
       this.options.eventStore?.hasRecordedTurn(threadId) !== false

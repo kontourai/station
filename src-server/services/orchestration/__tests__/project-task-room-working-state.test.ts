@@ -946,6 +946,38 @@ describe('project task room working state', () => {
     15_000,
   );
 
+  test('an edit outlasts a main process that is merely busy', async () => {
+    directory = makeTempDir('station-room-working-');
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+    );
+    await working.read({ scope });
+    let asked = 0;
+    try {
+      const settled = await working.settle({
+        scope,
+        intentId: 'busy',
+        intentDigest: 'busy-digest',
+        actorId: 'operator',
+        epoch: 1,
+        operations: [operation('busy-operation', 'typed text')],
+        beforeCommit: async () => {
+          asked += 1;
+          if (asked === 1) {
+            // Longer than all the short pauses together, without SQLite.
+            const until = performance.now() + 800;
+            while (performance.now() < until);
+          }
+          return true;
+        },
+      });
+      expect(settled).toMatchObject({ kind: 'committed', text: 'typed text' });
+      expect(asked).toBeGreaterThanOrEqual(2);
+    } finally {
+      await working.close();
+    }
+  }, 15_000);
+
   test('rolls back a denied pre-commit batch without exposing its text', async () => {
     directory = makeTempDir('station-room-working-');
     const path = join(directory, 'orchestration.sqlite');

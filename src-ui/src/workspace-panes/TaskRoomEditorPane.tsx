@@ -1,4 +1,5 @@
 import type { WorkspacePaneInstanceId } from '@kontourai/station-contracts/workspace-pane';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   adoptCommittedProjectTaskRoomDocument,
   type ProjectTaskRoomDocument,
@@ -25,6 +26,7 @@ import { SkeletonBlock } from '../components/state';
 import { WarningNote } from '../components/state/WarningNote';
 import { navigationStore } from '../contexts/navigation-store';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import {
   browserEpochMs,
   clearInteractiveWorkspacePerformanceBookkeeping,
@@ -96,6 +98,8 @@ export function TaskRoomEditorPane({
     /** Tries of this exact edit that ended without a clear answer. */
     unanswered: number;
   }>();
+  /** Station answered that this person cannot reach the brief any more. */
+  const [accessEnded, setAccessEnded] = useState(false);
   const [settlement, setSettlement] = useState<
     'unchanged' | 'committed' | 'duplicate'
   >();
@@ -199,7 +203,9 @@ export function TaskRoomEditorPane({
       proceed?.();
     }
   }, [dirty, possibleEffect]);
-  const guardNeeded = dirty || !!possibleEffect;
+  // Waiting for a save makes sense only while one can still succeed.
+  const guardNeeded = (dirty || !!possibleEffect) && !accessEnded;
+  const { DiscardModal } = useUnsavedGuard(dirty && accessEnded);
   useEffect(() => {
     if (!guardNeeded) return;
     return navigationStore.registerNavigationGuard(
@@ -212,14 +218,14 @@ export function TaskRoomEditorPane({
     );
   }, [guardNeeded, navigationOwner]);
   useLayoutEffect(() => {
-    if (!dirty && !possibleEffect) return;
+    if (!guardNeeded) return;
     const beforeUnload = (event: BeforeUnloadEvent) => {
       void saveLatest.current();
       event.preventDefault();
     };
     window.addEventListener('beforeunload', beforeUnload);
     return () => window.removeEventListener('beforeunload', beforeUnload);
-  }, [dirty, possibleEffect]);
+  }, [guardNeeded]);
   useLayoutEffect(() => {
     if (displayedTaskId.current === taskId) return;
     displayedTaskId.current = taskId;
@@ -227,6 +233,7 @@ export function TaskRoomEditorPane({
     pendingPerformanceApply.current = undefined;
     queryApplicationInitialized.current = false;
     setPossibleEffect(undefined);
+    setAccessEnded(false);
     setRejection(undefined);
     setSettlement(undefined);
     if (document.data?.kind === 'snapshot' || document.data?.kind === 'delta') {
@@ -336,7 +343,10 @@ export function TaskRoomEditorPane({
     documentAuthorityCurrent &&
     capabilities?.documentRead === true;
   const writable =
-    readable && capabilities?.documentWrite === true && authorizationCurrent;
+    readable &&
+    capabilities?.documentWrite === true &&
+    authorizationCurrent &&
+    !accessEnded;
   const paneId = projectTaskRoomEditorPaneId(taskId);
   const livePane = shared?.live?.panes.find(
     (pane) => pane.paneId === paneId && pane.actorId === shared.ownActorId,
@@ -651,9 +661,12 @@ export function TaskRoomEditorPane({
         setPossibleEffect(undefined);
         rejectSettlement(settled.reason);
       }
-    } catch {
+    } catch (error) {
       if (!isCurrentOperation(generation)) return;
-      if (!intent) {
+      if (endsAccess(error)) {
+        setPossibleEffect(undefined);
+        setAccessEnded(true);
+      } else if (!intent) {
         setPossibleEffect(undefined);
         setRejection('Station could not prepare this edit.');
       }
@@ -686,8 +699,12 @@ export function TaskRoomEditorPane({
         setPossibleEffect(undefined);
         rejectSettlement(settled.reason);
       }
-    } catch {
-      /* Keep the identical receipt; its effect remains unknown. */
+    } catch (error) {
+      if (isCurrentOperation(generation) && endsAccess(error)) {
+        setPossibleEffect(undefined);
+        setAccessEnded(true);
+      }
+      /* Otherwise keep the identical receipt; its effect is unknown. */
     } finally {
       countUnanswered(possibleEffect.intentId);
     }
@@ -776,33 +793,35 @@ export function TaskRoomEditorPane({
       ? 'Loading brief…'
       : !authorizationCurrent
         ? 'You no longer have access to this Task. The document is read-only.'
-        : possibleEffect
-          ? 'Saving brief…'
-          : document.isError
-            ? 'This brief is read-only until it refreshes.'
-            : document.data?.kind === 'gap'
-              ? 'The brief is out of date. Reload it before editing.'
-              : document.data?.kind === 'unavailable'
-                ? 'The brief is unavailable. Editing is disabled.'
-                : !roomAvailable
-                  ? 'The Task room is unavailable. This document is read-only.'
-                  : !readable
-                    ? 'You don’t have access to read this document.'
-                    : !writable
-                      ? 'This document is read-only.'
-                      : settlement === 'unchanged'
-                        ? 'Your draft matches the saved brief.'
-                        : settlement === 'committed'
-                          ? 'Saved'
-                          : settlement === 'duplicate'
+        : accessEnded
+          ? 'This brief is read-only now.'
+          : possibleEffect
+            ? 'Saving brief…'
+            : document.isError
+              ? 'This brief is read-only until it refreshes.'
+              : document.data?.kind === 'gap'
+                ? 'The brief is out of date. Reload it before editing.'
+                : document.data?.kind === 'unavailable'
+                  ? 'The brief is unavailable. Editing is disabled.'
+                  : !roomAvailable
+                    ? 'The Task room is unavailable. This document is read-only.'
+                    : !readable
+                      ? 'You don’t have access to read this document.'
+                      : !writable
+                        ? 'This document is read-only.'
+                        : settlement === 'unchanged'
+                          ? 'Your draft matches the saved brief.'
+                          : settlement === 'committed'
                             ? 'Saved'
-                            : capacityRefusal
-                              ? 'Not saved.'
-                              : rejection
-                                ? 'Save refused. Your draft is retained for retry.'
-                                : dirty
-                                  ? 'Saving brief…'
-                                  : '';
+                            : settlement === 'duplicate'
+                              ? 'Saved'
+                              : capacityRefusal
+                                ? 'Not saved.'
+                                : rejection
+                                  ? 'Save refused. Your draft is retained for retry.'
+                                  : dirty
+                                    ? 'Saving brief…'
+                                    : '';
   return (
     <section className="task-room-editor" aria-label="Task room editor">
       <div className="task-room-brief-heading">
@@ -956,6 +975,15 @@ export function TaskRoomEditorPane({
           Retry autosave
         </button>
       ) : null}
+      {accessEnded && dirty ? (
+        <div className="task-room-editor__note">
+          <WarningNote>
+            You can’t change this Task any more. Copy your unsaved text if you
+            still need it.
+          </WarningNote>
+        </div>
+      ) : null}
+      <DiscardModal />
       {saveOverdue ? (
         <div className="task-room-editor__note">
           <WarningNote onRetry={() => void retry()} retrying={batch.isPending}>
@@ -965,6 +993,14 @@ export function TaskRoomEditorPane({
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** Asking again cannot help: no access, or the Task is gone. */
+function endsAccess(error: unknown): boolean {
+  return (
+    error instanceof StationHttpError &&
+    (error.status === 403 || error.status === 404)
   );
 }
 
