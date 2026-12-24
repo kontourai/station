@@ -193,7 +193,8 @@ receive no automatic iOS retries. Make the PR a draft to stop a retry, also
 while one is waiting. Another candidate's classifier can delay the retry by 90
 seconds. If its iOS build is active, or classification stays unresolved, the
 report on the PR says the retry is waiting. Each later departure from the queue
-checks everything again and requeues, keeps waiting, or gives up. It gives up
+checks everything again, once and without a delay of its own, and requeues, keeps
+waiting, or gives up. It gives up
 two hours after the removal with one line on the PR, which appears at the next
 departure. It also stops if anyone changes auto-merge or the PR's place in the
 queue.

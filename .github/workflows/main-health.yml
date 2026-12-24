@@ -526,10 +526,6 @@ jobs:
             }
             if (failures.length) throw new Error(`Could not check ${failures.length} schedule(s): ${failures.join('; ')}`);
 
-  # Main: Health cannot watch itself through workflow_run, so its own red
-  # reaches a person here: one tracker, opened or rewritten by the smallest
-  # code path, with no checkout and no module. It is closed by hand once
-  # Main: Health runs green again.
   # A run cannot restart itself. The Nightly's last job decides and leaves an
   # artifact; without one, nothing happens here. The first attempt only.
   retry-nightly:
@@ -551,6 +547,10 @@ jobs:
             *) echo "::error::unreadable artifact count '$count'"; exit 1 ;;
           esac
 
+  # Main: Health cannot watch itself through workflow_run, so its own red
+  # reaches a person here: one tracker, opened or rewritten by the smallest
+  # code path, with no checkout and no module. It is closed by hand once
+  # Main: Health runs green again.
   report-own-failure:
     needs: [report-failure, close-after-success, overdue-schedules, retry-nightly]
     if: ${{ failure() }}

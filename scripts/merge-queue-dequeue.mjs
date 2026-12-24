@@ -885,8 +885,8 @@ async function iosQueueState(actions) {
   return 'idle';
 }
 
-function iosQueueGuard(actions, number) {
-  const delays = IOS_CLASSIFICATION_DELAYS_MS.values();
+function iosQueueGuard(actions, number, delaysMs) {
+  const delays = delaysMs.values();
   return async () => {
     let state = await iosQueueState(actions);
     let didWait = false;
@@ -1023,7 +1023,13 @@ async function requeueIosFailure({
   );
 
   const actions = { env: { ...env, GH_TOKEN: env.ACTIONS_TOKEN } };
-  const verifyIosQueueIdle = iosQueueGuard(actions, number);
+  // A resumed requeue looks once: a later event looks again, and any sleep
+  // here would come out of this event's own report and the job's time limit.
+  const verifyIosQueueIdle = iosQueueGuard(
+    actions,
+    number,
+    waiting ? [] : IOS_CLASSIFICATION_DELAYS_MS,
+  );
   const [owner, name] = repository.split('/');
   const readState = async () => {
     const { repository: repo } = await graphql(
