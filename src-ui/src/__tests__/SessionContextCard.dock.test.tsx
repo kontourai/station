@@ -702,7 +702,7 @@ async function unfoldDetails(
 ) {
   const dialog = await screen.findByRole('dialog', { name: 'Details' });
   for (const name of sections) {
-    const toggle = within(dialog).getByRole('button', { name, exact: true });
+    const toggle = within(dialog).getByRole('button', { name });
     if (toggle.getAttribute('aria-expanded') === 'false')
       fireEvent.click(toggle);
   }
