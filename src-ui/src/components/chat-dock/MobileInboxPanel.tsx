@@ -2,7 +2,14 @@ import {
   applyReturnFocus,
   captureReturnFocus,
 } from '@kontourai/station-shared/return-focus';
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import {
@@ -32,6 +39,7 @@ import {
   type InboxFailedRead,
   inboxRefreshFingerprint,
 } from './inboxRetry';
+import { useSelectionHoldsStill } from './inboxSelectionStill';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
 
@@ -135,11 +143,19 @@ function MobileInboxPanelImpl({
   const showLoadError = loadError || refresh?.recovering;
   // Offline, an empty list is the last one this browser saw, not "No chats yet".
   const online = useOnline();
-  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const [selected, writeSelected] = useState<Set<string> | null>(null);
   const [requestedDetails, setRequestedDetails] = useState<string | null>(null);
   const selecting = selected !== null;
+  const holdStill = useSelectionHoldsStill(listRef, selecting);
+  const setSelected = useCallback(
+    (next: Set<string> | null) => {
+      holdStill();
+      writeSelected(next);
+    },
+    [holdStill],
+  );
   const choose = (item: HomeWorkItem) =>
-    setSelected((prior) => {
+    writeSelected((prior) => {
       const next = new Set(prior);
       if (next.has(item.id)) next.delete(item.id);
       else next.add(item.id);
@@ -194,7 +210,7 @@ function MobileInboxPanelImpl({
   const [previousKey, setPreviousKey] = useState(selectionKey);
   if (previousKey !== selectionKey) {
     setPreviousKey(selectionKey);
-    setSelected(null);
+    writeSelected(null);
     setRequestedDetails(null);
     setArranging(false);
   }
@@ -313,7 +329,7 @@ function MobileInboxPanelImpl({
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose, open, selecting, toolsHost]);
+  }, [onClose, open, selecting, setSelected, toolsHost]);
 
   return (
     <section
@@ -452,9 +468,10 @@ function MobileInboxPanelImpl({
             groups={groups}
             actionsOnHold
             onSelectRow={choose}
-            onHoldRow={(item) =>
-              setSelected((previous) => new Set(previous).add(item.id))
-            }
+            onHoldRow={(item) => {
+              holdStill(item.id);
+              writeSelected((previous) => new Set(previous).add(item.id));
+            }}
             selectedIds={selected}
             requestedDetails={requestedDetails}
             onConsumeDetails={() => setRequestedDetails(null)}
@@ -488,8 +505,12 @@ function MobileInboxPanelImpl({
             actionsInDetails
             {...controller.rowActions}
           />
-          {onOpenHistory && !selecting && (
-            <Button variant="ghost" onClick={onOpenHistory}>
+          {onOpenHistory && (
+            <Button
+              variant="ghost"
+              className="mobile-inbox__browse"
+              onClick={onOpenHistory}
+            >
               <MessageGlyph />
               Browse all conversations
             </Button>
