@@ -431,13 +431,18 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   await deniedPairingRequestResponse;
   await expectPhoneAwaitingApproval(phone);
 
-  const phoneRequestCard = host
-    .getByRole('region', { name: 'Device access requests' })
-    .locator(':scope > div')
+  // The dialog goes from the way in to the number by itself, each time the
+  // phone asks.
+  const isThisYours = host
+    .getByRole('form', { name: 'Is this yours?' })
     .filter({ hasText: 'Phone E2E' });
-  const denyButton = phoneRequestCard.getByRole('button', { name: 'Not mine' });
-  await expect(denyButton).toBeVisible();
-  await denyButton.click();
+  const numberField = isThisYours.getByRole('textbox', {
+    name: 'Type the number Phone E2E shows.',
+  });
+  const notMine = isThisYours.getByRole('button', { name: 'Not mine' });
+  await expect(notMine).toBeVisible();
+  await notMine.click();
+  await expect(host.getByText('Phone E2E was turned down.')).toBeVisible();
   await expectPhoneDeclined(phone);
   expect(
     (await phoneContext.storageState()).cookies.filter(isDeviceSessionCookie),
@@ -449,10 +454,12 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   await expectPhoneAwaitingApproval(phone);
   const shown = await numberShownOnPhone(phone);
   const wrong = `${(Number(shown[0]) + 1) % 10}${shown.slice(1)}`;
-  await phoneRequestCard
-    .getByRole('textbox', { name: 'Number shown on the device' })
-    .fill(wrong);
-  await phoneRequestCard.getByRole('button', { name: 'Approve' }).click();
+  await numberField.fill(wrong);
+  const connect = isThisYours.getByRole('button', {
+    name: 'Connect',
+    exact: true,
+  });
+  await connect.click();
   await expect(
     phone.getByRole('dialog').getByText('Number didn’t match'),
   ).toBeVisible({ timeout: 20_000 });
@@ -470,14 +477,11 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   };
   await expectPhoneAwaitingApproval(phone);
 
-  const confirmButton = phoneRequestCard.getByRole('button', {
-    name: 'Approve',
-  });
-  await expect(confirmButton).toBeVisible();
-  await phoneRequestCard
-    .getByRole('textbox', { name: 'Number shown on the device' })
-    .fill(await numberShownOnPhone(phone));
-  await confirmButton.click();
+  await numberField.fill(await numberShownOnPhone(phone));
+  await connect.click();
+  const connected = host.getByRole('form', { name: 'Phone E2E is connected' });
+  await expect(connected).toBeVisible({ timeout: 20_000 });
+  await connected.getByRole('button', { name: 'Done' }).click();
   await expect(
     host
       .getByRole('region', { name: 'Your devices' })

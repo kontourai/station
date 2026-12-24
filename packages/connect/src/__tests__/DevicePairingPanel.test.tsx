@@ -19,6 +19,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { publishCurrentDevicePlatform } from '../core/currentDevice';
 import {
+  encodeCompactPairingPayload,
   encodeDevicePairingPayload,
   loadPendingExchange,
   observePendingPairingApproval,
@@ -3347,7 +3348,7 @@ describe('device pairing panels', () => {
       challenge: 'challenge-1',
       manualCode: 'PAIRME2345',
       endpoint: 'https://station.example.test',
-      scope: 'station:interactive',
+      scope: 'orchestration:read orchestration:operate terminal:operate',
       expiresAt: Date.now() + 60_000,
     };
     const fetchSpy = vi
@@ -3384,7 +3385,7 @@ describe('device pairing panels', () => {
     await waitFor(() =>
       expect(
         screen.getByTestId('pairing-qr').getAttribute('data-payload'),
-      ).toBe(encodeDevicePairingPayload(offer)),
+      ).toBe(encodeCompactPairingPayload(offer)),
     );
     fireEvent.change(screen.getByLabelText('Pairing QR destination'), {
       target: { value: 'app' },

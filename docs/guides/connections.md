@@ -3542,6 +3542,10 @@ a time, and each follows the last by itself:
    its own channel, and a browser page on the channel of the Station it is
    connected to (`build.channel` in `GET /api/system/status`,
    [`pairingAppChannel`](../../src-ui/src/components/OnboardingGate.tsx)).
+   A Station app from before the short form of this link can't read the code.
+   Update the app on the phone first, or type the ten characters under the
+   code. The short form is tested with pictures of the screen, not yet with a
+   phone's camera.
 2. **Is this yours?** replaces the code once a device asks with it. Type
    the six digits it shows and choose **Connect**. **Not mine** turns
    the request down and ends the code at once. A single device that is already

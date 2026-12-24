@@ -2584,7 +2584,7 @@ test.describe('compatibility-aware reconnect', () => {
               ).toBeVisible();
 
               await invite
-                .getByRole('button', { name: 'Done', exact: true })
+                .getByRole('button', { name: 'Cancel', exact: true })
                 .tap();
               await expect(stations).toBeVisible();
 
