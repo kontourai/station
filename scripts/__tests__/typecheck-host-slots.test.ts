@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -1263,7 +1264,7 @@ describe('tsc-slot runner', () => {
           '',
         ].join('\n'),
       );
-      const run = (env: NodeJS.ProcessEnv = {}) =>
+      const run = (env: NodeJS.ProcessEnv = {}, ...more: string[]) =>
         spawnSync(
           process.execPath,
           [
@@ -1271,6 +1272,7 @@ describe('tsc-slot runner', () => {
             `--compiler=${compiler}`,
             '-p',
             join(project, 'tsconfig.json'),
+            ...more,
           ],
           {
             cwd: project,
@@ -1295,6 +1297,30 @@ describe('tsc-slot runner', () => {
         const broken = run(env);
         expect(broken.status).not.toBe(0);
         expect(broken.stdout).toMatch(missing);
+      }
+      // A stored result that has lost the error, as the compilers' own
+      // incremental mode left one behind: it knows today's files, and holds no
+      // diagnostic for check.ts. This is the file the runner used to read.
+      const stored = tempDir('tc-lost-error-cache-');
+      const config = join(project, 'tsconfig.json');
+      const digest = createHash('sha256').update(config).digest('hex');
+      const file = join(
+        stored,
+        `external-${digest.slice(0, 16)}${compiler === 'tsc' ? '' : `.${compiler}`}.tsbuildinfo`,
+      );
+      const incremental = ['--incremental', '--tsBuildInfoFile', file];
+      expect(run({}, ...incremental).stdout).toMatch(missing);
+      const info = JSON.parse(readFileSync(file, 'utf8'));
+      expect(info).toHaveProperty('semanticDiagnosticsPerFile');
+      delete info.semanticDiagnosticsPerFile;
+      writeFileSync(file, JSON.stringify(info));
+      // It does hide the error from a run that trusts it …
+      expect(run({}, ...incremental).status).toBe(0);
+      // … and no check of ours does.
+      for (const CI of ['', 'true']) {
+        const checked = run({ STATION_TSBUILDINFO_DIR: stored, CI });
+        expect(checked.stdout).toMatch(missing);
+        expect(checked.status).not.toBe(0);
       }
       // Described, then no longer described: the error is back.
       write('record.ts', record(" | 'started'"));

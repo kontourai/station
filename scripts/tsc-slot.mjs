@@ -16,10 +16,10 @@
  *
  * Every run checks from scratch. This runner used to add `--incremental` with
  * a build info file per project, and a warm run then passed although a cold
- * one reported an error: `Exclude<keyof HomeWorkItem, …>` in an unchanged file
- * stayed "clean" after the interface it imports had grown. A check that can
- * hide an error is worth less than the seconds it saves. A caller that passes
- * tsc's own `--incremental` still gets it.
+ * one reported an error in a file that had not changed itself. TypeScript 7.0.2
+ * and tsc-ts 0.0.10 both did it, on the same two commits. A check that can hide
+ * an error is worth less than the seconds it saves. A caller that passes tsc's
+ * own `--incremental` still gets it.
  */
 import {
   accessSync,
