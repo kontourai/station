@@ -2,6 +2,7 @@ import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   isProjectRoomUuid,
   PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
+  PROJECT_ROOM_DISK_LOW_CODE,
   PROJECT_ROOM_FILES_UNAVAILABLE_CODE,
   PROJECT_ROOM_FORBIDDEN_CODE,
   PROJECT_ROOM_LIMITS,
@@ -1161,11 +1162,13 @@ function ProjectRoomSession({
       } catch (error) {
         // The room's file store is paused for repair (#4852): say so, and
         // that the text still sends without the files.
+        const code = error instanceof StationHttpError ? error.code : undefined;
         files.setError(
-          error instanceof StationHttpError &&
-            error.code === PROJECT_ROOM_FILES_UNAVAILABLE_CODE
+          code === PROJECT_ROOM_FILES_UNAVAILABLE_CODE
             ? 'Attachments are paused for now. Remove the files to send your message.'
-            : 'The files were not uploaded. Try sending again.',
+            : code === PROJECT_ROOM_DISK_LOW_CODE
+              ? 'The computer Station runs on is almost full, so the files weren’t added. Free up some space, or remove the files to send your message.'
+              : 'The files were not uploaded. Try sending again.',
           filesFor,
         );
         return;

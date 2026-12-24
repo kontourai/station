@@ -1,0 +1,199 @@
+{
+  "revision": "3e6b9c98fb835c71fa3c30f7d1fcc233ab814601",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Chat attachments: no fixed total any more; new files are refused while the disk is almost full or a set size limit is reached; the size limit removes nothing. Checked against AttachmentBlobStore.diskRefusal, refusal and applyRetention, EventStore.reserveAttachmentCapacity and RoomAttachments.store.","inputs":["docs/reference/config.md","packages/contracts/src/chat-attachment.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/attachment-blob-store.ts","src-server/services/orchestration/event-store.ts","src-server/services/projects/task-room-attachments.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added attachment_disk_low and attachment_limit_reached to the failure inventory, as provider-failure.ts classifies them.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts","packages/contracts/src/provider-failure.ts","packages/contracts/src/provider.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/utils/chatErrorTranslation.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Named the two new refusals of a send and of a waiting message, and that staged uploads are released. Checked against the dispatch catch in orchestration.ts and refusalOf in thread-inbox.ts.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/thread-inbox.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Task upload: the 409 now carries one of two codes, checked against project-task-rooms.ts.","inputs":["docs/reference/sdk.md","packages/contracts/src/provider-failure.ts","packages/contracts/src/provider.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Remove attachments is offered for the two new refusals too, checked against REFUSED_WITH_FILES in useActiveChatSessionMessaging.ts.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/attachment-blob-store.ts","src-server/services/orchestration/thread-inbox.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"An almost full disk refuses a Task upload with 409 like a set size limit. Checked against RoomAttachments.store.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/__tests__/task-room-attachments.test.ts","src-server/routes/orchestration/orchestration.ts","src-server/routes/orchestration/project-task-rooms.ts","src-server/services/projects/task-room-attachments.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added that new files are refused while the computer Station runs on is almost full.","inputs":["docs/user/getting-started.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/design/station-topology.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/attachment-blob-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/attachment-blob-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/orchestration/__tests__/event-store.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/projects/task-room-attachments.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/services/projects/task-room-attachments.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["packages/contracts/src/chat-attachment.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["packages/contracts/src/__tests__/provider-failure.test.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/utils/chatErrorTranslation.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["src-server/routes/orchestration/__tests__/task-room-attachments.test.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/glossary.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only what happens to a file Station does not take in changed (no fixed total; the disk or a set limit decides). Searched each citing page for claims about refused, stored or limited files; those that made one are edited and noted on their own.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

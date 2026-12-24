@@ -10,13 +10,14 @@
 //
 // `plan` judges the composed capture and prints `screens=<a,b>`: the failing
 // screens to capture again on the bare base. It prints
-// `unattributable=<reason>` when that cannot settle it: a capture that is
-// missing any of the requested screens or has unexpected screens, no
-// screen-level failure (a crash, or a test-level assertion), a failing
-// screen main does not have, or more than --max failing screens (default 40,
-// about four minutes of capture). The plan file also lists the screens that
-// rendered and passed, so the workflow can still run the comparison's
-// integrity checks over them.
+// `unattributable=<reason>` when that cannot settle it: no screen-level
+// failure (a test-level assertion), a failing screen main does not have, or
+// more than --max failing screens (default 40, about four minutes of capture).
+// A capture that is missing any of the requested screens or has unexpected
+// ones is an input error (below), said before anything in it is judged:
+// nothing tells whose fault the screens it never reached are. The plan file
+// also lists the screens that rendered and passed, so the workflow can still
+// run the comparison's integrity checks over them.
 //
 // `compare` judges the base's targeted capture of exactly those screens and
 // prints `verdict=main` only when every composed failure also fails on the
@@ -231,13 +232,19 @@ function exactSelection(capture, requested) {
 }
 
 function incompleteCapture(capture, requested, known) {
-  if (requested)
+  if (requested) {
+    const missing = requested.filter(
+      (name) => !capture.screens.some((screen) => screen.name === name),
+    );
+    if (missing.length > 0)
+      return `the capture recorded ${requested.length - missing.length} of ${requested.length} requested screens`;
     return exactSelection(capture, requested) &&
       requested.every((name) => Object.hasOwn(known, name)) &&
       Number.isInteger(capture.expected) &&
       capture.expected >= requested.length
       ? null
       : 'the capture does not match the requested Gallery screens';
+  }
   return incompleteFullCapture(capture);
 }
 
@@ -353,13 +360,6 @@ function describeIntroduced(failure, baseFailures) {
 
 function runPlan(options) {
   const capture = readCapture(options.gallery);
-  const verdict = judge(
-    capture,
-    readAllowlist(options.allowlist),
-    options.screens,
-  );
-  const root = resolve(dirname(options.gallery));
-  const failures = verdict.failures.map((failure) => failureKey(failure, root));
   const map = JSON.parse(
     readFileSync(join(options['base-root'], SCREEN_MAP), 'utf8'),
   );
@@ -368,9 +368,19 @@ function runPlan(options) {
     options.screens,
     map?.screens ?? {},
   );
-  const plan = incomplete
-    ? { reason: incomplete }
-    : planAttribution(failures, Object.keys(map?.screens ?? {}), options.max);
+  if (incomplete) throw new Error(incomplete);
+  const verdict = judge(
+    capture,
+    readAllowlist(options.allowlist),
+    options.screens,
+  );
+  const root = resolve(dirname(options.gallery));
+  const failures = verdict.failures.map((failure) => failureKey(failure, root));
+  const plan = planAttribution(
+    failures,
+    Object.keys(map?.screens ?? {}),
+    options.max,
+  );
   const failing = new Set(failures.map(({ screen }) => screen));
   const passing = capture.screens
     .map(({ name }) => name)

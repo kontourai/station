@@ -6,6 +6,10 @@ import { PROVIDER_FAILURE_KINDS } from '../../packages/contracts/src/provider-fa
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
+  'packages/contracts/src/catalog.ts:SKILL_CHANGED_CODE': [
+    'skill-changed',
+    'Request refusal (#7013): saving a skill answers 409 with this code when a newer version was saved in the meantime; no turn, start or engine failure.',
+  ],
   'src-server/routes/chat/conversation-work-state.ts:CONVERSATION_NEEDS_YOU_CODE':
     [
       'conversation_needs_you',
@@ -29,6 +33,11 @@ const exclusions = {
     'operator_only',
     'Authorization refusal: the engine installer routes answer anyone but the Station operator with this code, so a client shows nothing; no turn, start or engine failure.',
   ],
+  'packages/contracts/src/environment-security.ts:STATION_CONNECTION_REFUSED_CODE':
+    [
+      'station_connection_refused',
+      'Authorization refusal: a connected Station that makes a call outside its fixed list gets 403 with this code before any route; no turn, start or engine failure.',
+    ],
   'packages/contracts/src/automation.ts:AUTOMATION_CHAT_HELD_CODE': [
     'automation_chat_held',
     'Authorization refusal: Task shaping, a Task reference and a share link for a chat an automation rule started answer 403 with this code; no turn, start or engine failure.',

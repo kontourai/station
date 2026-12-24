@@ -26,7 +26,10 @@ import {
   type PluginManifest,
 } from '@kontourai/station-contracts/plugin';
 import type { PluginRegistryTrust } from '@kontourai/station-contracts/registry-trust';
-import { pluginAgentInstallationBinding } from '../../domain/plugin-agent-ownership.js';
+import {
+  keptPluginAgentChats,
+  pluginAgentInstallationBinding,
+} from '../../domain/plugin-agent-ownership.js';
 import { errorMessage } from '../../routes/schemas/schemas.js';
 import { isPortableKitPaneId } from '../../services/projects/portable-kit-workspace-panes.js';
 import { readCurrentWorkspacePaneCatalog } from '../../services/projects/workspace-pane-catalog.js';
@@ -722,6 +725,16 @@ export function detectPluginConflicts(
         id: slug,
         existingSource: 'installed',
       });
+    } else if (existsSync(directory)) {
+      // An Agent that is gone, whose chats are not: only its own plugin may
+      // have them back, so another one is told here, not after its consent.
+      const kept = keptPluginAgentChats(directory);
+      if (kept?.chats && kept.plugin && kept.plugin !== manifest.name)
+        conflicts.push({
+          type: 'agent',
+          id: slug,
+          existingSource: `chats with the agent of ${kept.plugin}`,
+        });
     }
   }
 

@@ -1768,7 +1768,7 @@ describe('TaskWorkspaceView', () => {
     );
     fireEvent.click(
       screen.getByRole('checkbox', {
-        name: 'Brief attached to agent requests',
+        name: 'Include brief',
       }),
     );
     fireEvent.change(

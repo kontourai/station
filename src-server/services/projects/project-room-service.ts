@@ -23,6 +23,7 @@ import {
   type ProjectRoomPresence,
 } from '@kontourai/station-contracts/project-room-browser';
 import { createLogger } from '../../utils/logger.js';
+import { AttachmentRefusedError } from '../orchestration/attachment-blob-store.js';
 import {
   isProjectAccessUnanswered,
   ProjectAccessUnansweredError,
@@ -201,6 +202,8 @@ export class ProjectRoomService {
       // input.
       if (error instanceof ProjectRoomFilesUnavailable)
         throw new ProjectRoomRefusal('files_unavailable');
+      if (error instanceof AttachmentRefusedError)
+        throw new ProjectRoomRefusal('disk_low');
       throw new ProjectRoomRefusal('invalid');
     }
   }

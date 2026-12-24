@@ -44,6 +44,7 @@ import { PRINCIPAL_UNRESOLVED_CODE } from './principal.js';
 import { PROJECT_IDENTITY_NOT_PREPARED_CODE } from './project-identity.js';
 import { PROJECT_HELD_REFUSAL_CODE } from './project-lifecycle.js';
 import {
+  PROJECT_ROOM_DISK_LOW_CODE,
   PROJECT_ROOM_FILES_UNAVAILABLE_CODE,
   PROJECT_ROOM_FORBIDDEN_CODE,
   PROJECT_ROOM_PROJECT_NOT_FOUND_CODE,
@@ -53,7 +54,9 @@ import {
   ACP_APPROVAL_GOVERNANCE_REFUSED_CODE,
   ACP_APPROVAL_TAKEOVER_FAILED_CODE,
   APPROVAL_ESCALATION_REQUIRES_RESTART_CODE,
+  ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   CLIENT_TURN_IN_FLIGHT_CODE,
   CLIENT_TURN_INPUT_CONFLICT_CODE,
   CLIENT_TURN_INPUT_UNSUPPORTED_CODE,
@@ -354,6 +357,7 @@ export const PROVIDER_FAILURE_KINDS = {
   // The room's file store cannot prove its references (#4852): attachments
   // pause until an operator repairs it; a later retry can succeed.
   [PROJECT_ROOM_FILES_UNAVAILABLE_CODE]: 'unavailable',
+  [PROJECT_ROOM_DISK_LOW_CODE]: 'conflict',
   [MODEL_OVERRIDE_UNSUPPORTED_CODE]: 'input_unsupported',
   [MODEL_NOT_ADVERTISED_CODE]: 'model_unavailable',
   [SESSION_REATTACH_CONFLICT_CODE]: 'conflict',
@@ -405,6 +409,9 @@ export const PROVIDER_FAILURE_KINDS = {
   'person-authored-turn-required': 'permission_denied',
   client_turn_settled: 'conflict',
   [ATTACHMENT_INPUT_UNSUPPORTED_CODE]: 'input_unsupported',
+  // Refused until somebody frees space or raises the limit.
+  [ATTACHMENT_DISK_LOW_CODE]: 'conflict',
+  [ATTACHMENT_LIMIT_REACHED_CODE]: 'conflict',
   [SESSION_ENDED_REJECTION_CODE]: 'session_gone',
   // #4521: a capability the machine's managed policy turned off.
   [MANAGED_POLICY_CAPABILITY_DISABLED_CODE]: 'permission_denied',

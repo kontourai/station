@@ -247,7 +247,7 @@ accounting. No destination is configured by default.
 
 | field | type | default | description |
 |---|---|---|---|
-| `telemetryTier` | map of `kontour`/`operator`/`publisher:<id>` to `off`/`lite`/`full` | Lite for Kontour/operator; Off for plugins | Saved choices precede `STATION_TELEMETRY_TIER` and legacy boolean fallbacks. DNT forces Off. Lite stays paused until confirmed, then sends on active days. Full requires a separate current disclosure acknowledgement for each publisher. Updating one publisher preserves the other. Standard paired devices may lower tiers; raises require the operator or `access:manage`. Reset preserves choices. |
+| `telemetryTier` | map of `kontour`/`operator`/`publisher:<id>` to `off`/`lite`/`full` | Lite for Kontour/operator; Off for plugins | Saved choices precede `STATION_TELEMETRY_TIER` and legacy boolean fallbacks. DNT forces Off. Lite stays paused until confirmed, then reports active days after the day of the confirmation. Full requires a separate current disclosure acknowledgement for each publisher. Updating one publisher preserves the other. Standard paired devices may lower tiers; raises require the operator or `access:manage`. Reset preserves choices. |
 | `publicTelemetryRegistries` | array of exact registry source keys | empty | Operator classification of public catalogs eligible for plugin telemetry; verified signatures and matching public item identity are also required. |
 | `telemetryPublisherPolicy` | map of publisher ID to tier | Built-in Lite / plugin Off ceiling | Operator defaults can lower a publisher to Off; Lite/Full never raise its default. Explicit choices win; distribution manifests will use the same resolver. |
 | `telemetryEnabled` | boolean | deprecated | A stored legacy false migrates to both Off; stored true migrates to operator Full with a current receipt, otherwise Lite, and Kontour Lite. A legacy write of false withdraws both publishers; true requests operator Full, still gated by disclosure. Writes follow the same authorization rules, and the legacy key is never persisted beside `telemetryTier`. |
@@ -525,17 +525,29 @@ the bytes themselves live under `<STATION_HOME>/attachments/<aa>/<sha256>`,
 addressed by the SHA-256 of their decoded content, so the same image pasted
 into many turns is stored once (station#3374).
 
-Deleting a conversation deletes its attachments' bytes, not merely its access
-to them: the binding is dropped and any blob left with no bindings is reclaimed
-immediately where filesystem removal succeeds; removal errors are swallowed and retention can retry later. A blob still shared with another conversation survives — content
-addressing means those are the same bytes, and the other conversation still
-shows them.
+A file stays as long as its conversation. Deleting a conversation deletes its
+attachments' bytes, not merely its access to them: the binding is dropped, and
+any blob no other conversation and no message waiting to be sent still names is
+removed immediately. A blob still shared with another conversation survives:
+content addressing means those are the same bytes, and the other conversation
+still shows them.
 
-Retention is age- and size-bounded, the same two axes as the event and server
-logs. When a blob has been reclaimed the transcript still shows the attachment
-as a chip carrying its name and type — it loses the preview, not the record
-that the turn carried a file, and the chat dock refuses to re-send that turn
-rather than re-sending it without the image.
+Once a day Station removes the blobs nothing names and nobody stored or read for
+a week: the file of a queued message that was taken back, one stored just before
+Station stopped, or one that could not be removed with its conversation.
+
+Station removes no other file by itself. New files are refused while the disk
+would have less than 2 GB free afterwards, or less than 5% on a disk under
+40 GB: a send answers `attachment_disk_low`, and a tool's image is left out of
+its result with a note. A disk Station can't read refuses nothing.
+
+For a Station that must stay small, the two variables below set a limit. The
+number of days also removes files from conversations that still exist. The
+transcript then still shows the attachment as a chip carrying its name and type,
+without a preview, and the chat dock refuses to re-send that turn rather than
+re-sending it without the image. The size removes nothing: once it is reached,
+new files are refused (`attachment_limit_reached`) until it is raised or
+conversations are deleted. A value that is not a positive number sets no limit.
 
 The transcript's own reads are byte-budgeted and hand on the reference rather
 than the bytes, so the browser fetches previews from
@@ -547,24 +559,25 @@ copy and caches the bytes it sent under that reference instead.
 
 | variable | default | description |
 |---|---|---|
-| `STATION_ATTACHMENT_RETENTION_DAYS` | `90` | Days an attachment blob is kept after it was last referenced — written, re-attached to another turn, or served to a transcript. A successful blob read refreshes its filesystem timestamp; merely leaving a conversation open is not a retention pin, and the size budget can still reclaim it. |
-| `STATION_ATTACHMENT_MAX_BYTES` | `536870912` (512 MiB) | Maximum total bytes retained across attachment blobs; oldest are removed first once the budget is exceeded. |
+| `STATION_ATTACHMENT_RETENTION_DAYS` | none | Days an attachment blob is kept after it was last referenced: written, re-attached to another turn, or served to a transcript. A successful blob read refreshes its filesystem timestamp; merely leaving a conversation open does not. |
+| `STATION_ATTACHMENT_MAX_BYTES` | none | Total bytes of attachment blobs from which on new files are refused. Task rooms are counted separately. |
 
-Two separate ceilings still bound what may be attached at all, per chat and per
-home (`CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES`,
-`CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES` in
-`packages/contracts/src/chat-attachment.ts`); a turn that would exceed either is
-refused before it is dispatched.
+One conversation takes at most 64 MiB of attachments, encoded
+(`CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES` in
+`packages/contracts/src/chat-attachment.ts`); a turn that would exceed that is
+refused before it is dispatched. There is no fixed total for all of them.
 
 Task room uploads use a separate store under
-`<STATION_HOME>/task-room-attachments`, with the same retention variables and
-defaults applied to that store independently. When admitting an upload, Station
-reclaims only blobs that a complete binding scan shows are unbound. An unknown
-binding skips reclamation. A batch that would add unique bytes beyond the size
-budget returns 409. A batch that adds no new bytes can still fit when an existing
-store already exceeds the budget. Project channel uploads use another store under
-`<STATION_HOME>/project-room-attachments` that the retention variables do not
-apply to: it never evicts by age or size, deletes only bytes no file names,
+`<STATION_HOME>/task-room-attachments`. A file there stays with its Task. When
+admitting an upload, Station removes only blobs that a complete binding scan
+shows are unbound: those a week old, and all of them when the store is over
+`STATION_ATTACHMENT_MAX_BYTES`, if that is set. An unknown binding skips the
+removal. With that limit set, a batch that would add unique bytes beyond it
+returns 409; a batch that adds no new bytes still fits. An almost full disk
+refuses a batch the same way. The number of days does not apply to this store. Project channel uploads use another store under
+`<STATION_HOME>/project-room-attachments` that neither variable
+applies to: it never evicts by age or size, refuses new files on an almost full
+disk like the others, deletes only bytes no file names,
 and stops deleting and pauses new uploads while any file record or store
 directory cannot be read (a linked store directory counts) or an old
 `repair/` directory holds anything, re-checked on every upload; a failed

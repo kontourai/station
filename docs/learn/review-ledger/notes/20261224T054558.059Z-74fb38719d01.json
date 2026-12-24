@@ -1,0 +1,11 @@
+{
+  "revision": "7ce591ba667d11aa3d69518b1a32574b4bad98e3",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Read the claims on usage counting and daily reports. The test only moves the saved choice to the day before the first counted use; its checks on cumulative, replayed and cross-day usage are unchanged, and no page says that use on the day of the choice is reported.","inputs":["src-server/analytics/__tests__/usage-observation-projection.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the claims on usage counting and daily reports. The test only moves the saved choice to the day before the first counted use; its checks on cumulative, replayed and cross-day usage are unchanged, and no page says that use on the day of the choice is reported.","inputs":["src-server/analytics/__tests__/usage-observation-projection.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Read the claims on usage counting and daily reports. The test only moves the saved choice to the day before the first counted use; its checks on cumulative, replayed and cross-day usage are unchanged, and no page says that use on the day of the choice is reported.","inputs":["src-server/analytics/__tests__/usage-observation-projection.test.ts"]}
+  ]
+}

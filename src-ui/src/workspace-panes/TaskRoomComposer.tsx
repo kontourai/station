@@ -38,6 +38,7 @@ import {
   RoomMentionPicker,
   useRoomMention,
 } from '../components/room/RoomMentionPicker';
+import { useWritingOn } from '../components/room/useWritingOn';
 import { SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -54,6 +55,7 @@ import {
   saveTaskRoomDraft,
   type TaskRoomDraftRecovery,
 } from './task-room-draft-recovery';
+import { untilAnswered } from './until-answered';
 import './TaskRoomComposer.css';
 
 const TaskTeamInvitation = lazy(() => import('./TaskTeamInvitation'));
@@ -91,6 +93,74 @@ function startsWithSelectedPerson(value: string, person?: string) {
   return (
     text.startsWith(mention) && /^(?:\s|$)/.test(text.slice(mention.length))
   );
+}
+
+/** The ready Agents a text typed by hand (`@name …`) could mean. */
+function agentsNamedBy<T extends { id: string; name: string; ready: boolean }>(
+  value: string,
+  targets: readonly T[] = [],
+) {
+  const typed = /^@([^\s]+)\s+([\s\S]*)$/.exec(value.trimStart());
+  if (!typed) return undefined;
+  const name = typed[1].toLowerCase();
+  return {
+    prompt: typed[2],
+    agents: targets.filter(
+      (target) =>
+        target.ready &&
+        (target.id.toLowerCase() === name ||
+          target.name.toLowerCase() === name),
+    ),
+  };
+}
+
+/** What to say when Station answered that it did not take the message in. */
+function plainRefusal(error: unknown) {
+  const status = (error as { status?: unknown } | null | undefined)?.status;
+  if (typeof status !== 'number' || status < 400 || status >= 500)
+    return undefined;
+  switch (status) {
+    case 401:
+    case 403:
+      return 'You can’t write in this Task right now. Your message is back in the box.';
+    case 404:
+      return 'Station can’t find this Task any more. Your message is back in the box.';
+    case 408:
+      return undefined;
+    case 413:
+      return 'This Task’s chat has no room for this message. It’s back in the box.';
+    default:
+      return 'Station didn’t take this message. It’s back in the box.';
+  }
+}
+
+const NO_ANSWER_SHOWS_AFTER_MS = 6_000;
+/** The Task room takes no longer text (`project-task-rooms.ts`). */
+const MESSAGE_MAX_CHARS = 16 * 1024;
+/** An Agent request takes no longer text (`task-room-work-module.ts`). */
+const REQUEST_MAX_CHARS = 12_000;
+
+/** What the box says while it does not know whether Station got it. */
+function doubt({
+  asked,
+  trying,
+  waiting,
+}: {
+  asked: boolean;
+  trying: boolean;
+  waiting: boolean;
+}) {
+  if (!trying)
+    return asked
+      ? 'Station hasn’t confirmed this request, so the agent may not have it. Sending it again can’t start it twice.'
+      : 'Station hasn’t confirmed this message, so it may not have been sent. Sending it again can’t post it twice.';
+  if (waiting)
+    return asked
+      ? 'Station isn’t answering yet. It keeps trying to send your request; what you wrote after it follows.'
+      : 'Station isn’t answering yet. It keeps trying to send your message; the later ones follow.';
+  return asked
+    ? 'Station isn’t answering yet. It keeps trying to send your request.'
+    : 'Station isn’t answering yet. It keeps trying to send your message.';
 }
 
 function recoveryAt(owner?: string) {
@@ -195,6 +265,9 @@ export function TaskRoomComposer({
     return () => window.clearTimeout(timer);
   }, [notice]);
   const [preparing, setPreparing] = useState(false);
+  const [noAnswerYet, setNoAnswerYet] = useState(false);
+  const stopSending = useRef<AbortController>(undefined);
+  useEffect(() => () => stopSending.current?.abort(), []);
   const sendInFlight = useRef(false);
   const [includeBrief, setIncludeBrief] = useState(true);
   const [reviewedBriefDigest, setReviewedBriefDigest] = useState<string>();
@@ -261,15 +334,18 @@ export function TaskRoomComposer({
       return false;
     try {
       removeTaskRoomDraft(recoveryOwner, recoveryBaseline.current.saved);
+      stopSending.current?.abort();
       recoveryBaseline.current = { owner: recoveryOwner, saved: undefined };
       setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
-      setDraft('');
+      // What was typed after the discarded message was not discarded.
+      setDraft(writing.since);
+      writing.clear();
       attachments.clear();
       setRecipient(undefined);
       setLeadingPerson(undefined);
       setUnconfirmed(undefined);
       setUnconfirmedMessage(undefined);
-      setDraftOwner(undefined);
+      setDraftOwner(writing.since ? owner : undefined);
       setReviewedBriefDigest(undefined);
       setPreview(undefined);
       setIncludeBrief(true);
@@ -281,8 +357,24 @@ export function TaskRoomComposer({
       return false;
     }
   };
+  const sending = preparing;
+  const writing = useWritingOn<typeof recipient>({
+    sending,
+    held: !!unconfirmed || !!unconfirmedMessage || connectionChanged,
+    draft,
+    fill: (text, to) => {
+      setDraftOwner(owner);
+      setDraft(text);
+      if (to) setRecipient(to);
+    },
+    send: () => {
+      void submit();
+      return sendInFlight.current;
+    },
+  });
   const { DiscardModal } = useUnsavedGuard(
     !!draft ||
+      !!writing.since ||
       !!recipient ||
       !!unconfirmed ||
       !!unconfirmedMessage ||
@@ -341,15 +433,31 @@ export function TaskRoomComposer({
     draftOwner,
     owner,
   ]);
-  const pending =
-    preparing || request.isPending || message.isPending || attachments.busy;
+  const pending = sending || attachments.busy;
+  const inDoubt = !!unconfirmed || !!unconfirmedMessage;
+  useEffect(() => {
+    setNoAnswerYet(false);
+    if (!sending || !inDoubt) return;
+    const timer = window.setTimeout(
+      () => setNoAnswerYet(true),
+      NO_ANSWER_SHOWS_AFTER_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [sending, inDoubt]);
   const recoveryHeld =
     !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
   const recoveryLocked =
     !!unconfirmed || !!unconfirmedMessage || connectionChanged || recoveryHeld;
   const locked = pending || checkingBrief || recoveryLocked;
+  // Sending never closes the box, only what is left unknown after it does.
+  const boxLocked = sending ? connectionChanged || recoveryHeld : locked;
   const [teamOwner, setTeamOwner] = useState<string>();
   const [invitee, setInvitee] = useState<string>();
+  // The brief goes to Agents only, so its choice shows once one is asked.
+  const asksAgent =
+    !!recipient ||
+    (!startsWithSelectedPerson(draft, leadingPerson) &&
+      agentsNamedBy(draft, options.data?.targets)?.agents.length === 1);
   const canInvite =
     flags.has('task-collaboration') &&
     readable &&
@@ -566,7 +674,15 @@ export function TaskRoomComposer({
     let focusReturnQueued = false;
     setNotice('');
     sendInFlight.current = true;
+    writing.ended('not-sent');
     setPreparing(true);
+    const stop = new AbortController();
+    stopSending.current = stop;
+    const stillMeant = () =>
+      mounted.current &&
+      currentOwner.current === owner &&
+      ownerGeneration.current === sendGeneration &&
+      scope.isCurrent();
     try {
       if (!recipient && !unconfirmedMessage && draft.trim().startsWith('/')) {
         const statuses: Record<string, TaskStatus> = {
@@ -600,6 +716,7 @@ export function TaskRoomComposer({
             requestScope: scope,
           });
           if (currentOwner.current !== owner || !scope.isCurrent()) return;
+          writing.ended('sent');
           setDraft((current) => (current === draft ? '' : current));
           setNotice('');
         } catch (error) {
@@ -622,27 +739,32 @@ export function TaskRoomComposer({
         !unconfirmedMessage &&
         !startsWithSelectedPerson(draft, leadingPerson)
       ) {
-        const typed = /^@([^\s]+)\s+([\s\S]+)$/.exec(draft.trim());
-        if (typed) {
-          const matches =
-            options.data?.targets.filter(
-              (target) =>
-                target.ready &&
-                (target.id.toLowerCase() === typed[1].toLowerCase() ||
-                  target.name.toLowerCase() === typed[1].toLowerCase()),
-            ) ?? [];
-          if (matches.length !== 1) {
+        const typed = agentsNamedBy(draft.trim(), options.data?.targets);
+        if (typed?.prompt) {
+          if (typed.agents.length !== 1) {
             setNotice('Pick an agent from the list to send a request');
             return;
           }
-          selectedRecipient = matches[0];
-          selectedDraft = typed[2];
+          selectedRecipient = typed.agents[0];
+          selectedDraft = typed.prompt;
         } else if (/^@/.test(draft.trim())) {
           setNotice('Pick an agent from the list to send a request');
           return;
         }
       }
       let latestBrief: TaskRoomContextSnapshot | undefined;
+      const excess =
+        selectedDraft.trim().length -
+        (selectedRecipient ? REQUEST_MAX_CHARS : MESSAGE_MAX_CHARS);
+      if (!unconfirmed && !unconfirmedMessage && excess > 0) {
+        const by = excess.toLocaleString();
+        setNotice(
+          selectedRecipient
+            ? `This request is too long for an agent. Shorten it by ${by} characters.`
+            : `This message is too long for a Task’s chat. Shorten it by ${by} characters.`,
+        );
+        return;
+      }
       if (selectedRecipient) {
         const currentRecipient = options.data?.targets.find(
           (target) => target.id === selectedRecipient.id && target.ready,
@@ -730,52 +852,53 @@ export function TaskRoomComposer({
           name: selectedRecipient.name,
         });
         setUnconfirmed(input);
-        try {
-          const outcome = await request.mutateAsync(input);
-          if (
-            !mounted.current ||
-            currentOwner.current !== owner ||
-            !scope.isCurrent()
-          )
-            return;
-          if (outcome.kind === 'recorded') {
+        const answer = await untilAnswered({
+          send: () => request.mutateAsync(input),
+          isRefusal: (error, first) =>
+            !!plainRefusal(error) ||
+            (first && error instanceof TaskRoomWorkNotSentError),
+          stillMeant,
+          stop: stop.signal,
+          answerWithinMs: 60_000,
+        });
+        if (!stillMeant() || stop.signal.aborted) return;
+        if (answer.kind === 'answered') {
+          const outcome = answer.value;
+          if (outcome.kind === 'refused') {
+            const earlier = !!unconfirmed || !answer.first;
+            if (!earlier) setUnconfirmed(undefined);
+            setNotice(
+              earlier
+                ? `Retry refused: ${outcome.reason}. The original request remains unconfirmed.`
+                : `Agent request refused: ${outcome.reason}. Draft retained.`,
+            );
+          } else if (outcome.record.state === 'refused') {
+            setUnconfirmed(undefined);
+            setNotice(savedRequestStateNotice('refused'));
+          } else {
+            writing.ended('sent');
             setDraft((current) => (current === draft ? '' : current));
             setRecipient(undefined);
             attachments.clear();
             setReviewedBriefDigest(undefined);
             setIncludeBrief(true);
             setUnconfirmed(undefined);
+            // The room shows a dispatched Agent at work.
             setNotice(
               outcome.record.state === 'dispatched'
-                ? 'Agent request dispatched.'
+                ? ''
                 : 'Agent request recorded. Execution is not confirmed.',
             );
-          } else {
-            if (!unconfirmed) setUnconfirmed(undefined);
-            setNotice(
-              unconfirmed
-                ? `Retry refused: ${outcome.reason}. The original request remains unconfirmed.`
-                : `Agent request refused: ${outcome.reason}. Draft retained.`,
-            );
           }
-        } catch (error) {
-          if (
-            !mounted.current ||
-            currentOwner.current !== owner ||
-            !scope.isCurrent()
-          )
-            return;
-          if (error instanceof TaskRoomWorkNotSentError) {
-            if (!unconfirmed) setUnconfirmed(undefined);
-            setNotice(
-              unconfirmed
-                ? `${describeStationFailure(error).body} The original request is still unconfirmed.`
-                : describeStationFailure(error).body,
-            );
-            return;
-          }
+        } else if (
+          answer.kind === 'refused' &&
+          answer.error instanceof TaskRoomWorkNotSentError
+        ) {
+          if (!unconfirmed) setUnconfirmed(undefined);
           setNotice(
-            'Request acknowledgement is unavailable. Check the request list, or retry this same request.',
+            unconfirmed
+              ? `${describeStationFailure(answer.error).body} The original request is still unconfirmed.`
+              : describeStationFailure(answer.error).body,
           );
         }
         return;
@@ -810,20 +933,24 @@ export function TaskRoomComposer({
         return;
       }
       setUnconfirmedMessage(input);
-      try {
-        const outcome = await message.mutateAsync(input);
+      const answer = await untilAnswered({
+        send: () => message.mutateAsync(input),
+        isRefusal: (error) => !!plainRefusal(error),
+        stillMeant,
+        stop: stop.signal,
+        answerWithinMs: 20_000,
+      });
+      if (!stillMeant() || stop.signal.aborted) return;
+      if (answer.kind === 'answered') {
         if (
-          !mounted.current ||
-          currentOwner.current !== owner ||
-          ownerGeneration.current !== sendGeneration ||
-          !scope.isCurrent()
-        )
-          return;
-        if (outcome.kind === 'committed' || outcome.kind === 'duplicate') {
+          answer.value.kind === 'committed' ||
+          answer.value.kind === 'duplicate'
+        ) {
           if (focusAttempt && !focusAttempt.cancelled) {
             focusReturnQueued = true;
             setReturnToMessage(focusAttempt);
           }
+          writing.ended('sent');
           setDraft((current) => (current === draft ? '' : current));
           setLeadingPerson(undefined);
           attachments.clear();
@@ -832,10 +959,14 @@ export function TaskRoomComposer({
           setUnconfirmedMessage(undefined);
           setNotice('Message rejected. Draft retained.');
         }
-      } catch {
-        setNotice(
-          'Message acknowledgement is unavailable. Check room history before resending.',
-        );
+      } else if (
+        // A no to a later try says nothing about the first one.
+        answer.kind === 'refused' &&
+        answer.first &&
+        !unconfirmedMessage
+      ) {
+        setUnconfirmedMessage(undefined);
+        setNotice(plainRefusal(answer.error) ?? '');
       }
     } catch (error) {
       setNotice(describeStationFailure(error).body);
@@ -843,6 +974,7 @@ export function TaskRoomComposer({
       if (!focusReturnQueued && focusReturnAttempt.current === focusAttempt)
         focusReturnAttempt.current = undefined;
       sendInFlight.current = false;
+      stopSending.current = undefined;
       setPreparing(false);
     }
   };
@@ -914,7 +1046,7 @@ export function TaskRoomComposer({
           recovery is unavailable.
         </p>
       )}
-      {unconfirmed && (
+      {unconfirmed && !sending && (
         <Button
           variant="secondary"
           disabled={pending || connectionChanged || !scope?.isCurrent()}
@@ -959,26 +1091,42 @@ export function TaskRoomComposer({
           Check saved request status
         </Button>
       )}
-      {unconfirmedMessage && (
-        <p role="status">
-          Couldn’t confirm this message was sent. Retry sends the same message;
-          discarding only removes your local copy.
-        </p>
+      {inDoubt && (noAnswerYet || !sending) && (
+        <div className="task-room-send-notice">
+          <p role="status">
+            {doubt({
+              asked: !!unconfirmed,
+              trying: sending,
+              waiting: writing.waiting > 0,
+            })}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={connectionChanged}
+            onClick={() => setShowDiscardRecovery(true)}
+          >
+            Discard
+          </Button>
+        </div>
       )}
-      {unconfirmed && (
-        <p role="status">
-          This request has an unknown outcome and may already be running. Retry
-          uses the same operation; discarding only removes your local copy.
-        </p>
+      {notice && (
+        <div className="task-room-send-notice">
+          <p role="status">{notice}</p>
+        </div>
       )}
       <RoomComposer
         id={`${id}-message`}
         label="Message the Task"
         placeholder="Message the Task…"
-        value={draft}
+        value={sending && !connectionChanged ? writing.next : draft}
         textareaRef={textarea}
-        disabled={!writable || locked || !scope}
+        disabled={!writable || boxLocked || !scope}
         onValueChange={(value, caret) => {
+          if (sending) {
+            writing.setNext(value);
+            return;
+          }
           setNotice('');
           setDraftOwner(owner);
           setDraft(value);
@@ -987,14 +1135,18 @@ export function TaskRoomComposer({
           mention.find(value, caret);
         }}
         onSend={() => {
-          if (!composing) void submit();
+          if (composing) return;
+          if (sending) writing.putInLine(recipient);
+          else void submit();
         }}
+        queuesWhilePending={sending && !!writing.next.trim()}
         canSend={
           writable &&
           !recoveryHeld &&
           !connectionChanged &&
           !!scope &&
           (!!draft.trim() ||
+            (sending && !!writing.next.trim()) ||
             attachments.files.length > 0 ||
             !!unconfirmed?.attachments?.length ||
             !!unconfirmedMessage?.attachments?.length) &&
@@ -1130,35 +1282,24 @@ export function TaskRoomComposer({
                 />
               </Suspense>
             )}
-            <label className="task-room-brief-choice">
-              <input
-                type="checkbox"
-                aria-label="Brief attached to agent requests"
-                checked={includeBrief}
-                disabled={locked}
-                onChange={(event) =>
-                  event.currentTarget.checked
-                    ? setIncludeBrief(true)
-                    : removeBrief()
-                }
-              />
-              {recipient ? (
-                showReferences ? (
-                  'Brief'
-                ) : (
-                  'Include brief'
-                )
-              ) : (
-                <>
-                  <span className="task-room-brief-long">
-                    Brief attached to agent requests
-                  </span>
-                  <span className="task-room-brief-short">Brief attached</span>
-                </>
-              )}
-            </label>
+            {asksAgent && (
+              <label className="task-room-brief-choice">
+                <input
+                  type="checkbox"
+                  aria-label="Include brief"
+                  checked={includeBrief}
+                  disabled={locked}
+                  onChange={(event) =>
+                    event.currentTarget.checked
+                      ? setIncludeBrief(true)
+                      : removeBrief()
+                  }
+                />
+                {showReferences ? 'Brief' : 'Include brief'}
+              </label>
+            )}
             {canReviewBrief &&
-              (showReferences && compact ? (
+              (compact ? (
                 <IconButton
                   className="room-composer__tool"
                   aria-label={previewLabel}
@@ -1228,28 +1369,12 @@ export function TaskRoomComposer({
           />
         </Suspense>
       )}
-      {notice ? (
-        <p className="task-room-inline-status" role="status">
-          {notice}
-        </p>
-      ) : null}
       {connectionChanged ? (
         <p role="alert">
           This draft belongs to the previous connection or Task. Reopen that
           Task to resolve it.
         </p>
       ) : null}
-      {!showReferences &&
-        (draft || recipient || unconfirmed || unconfirmedMessage) &&
-        !recoveryHeld && (
-          <Button
-            variant="secondary"
-            disabled={pending || connectionChanged}
-            onClick={() => setShowDiscardRecovery(true)}
-          >
-            Discard draft
-          </Button>
-        )}
       {preview && visibleBrief && (
         <TaskRoomBriefPreview
           brief={preview}

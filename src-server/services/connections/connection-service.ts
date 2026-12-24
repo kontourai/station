@@ -2358,6 +2358,16 @@ export class ConnectionService {
   }
 
   /**
+   * A provider as it is saved, its key included: for the server's own use,
+   * never for an answer. Unlike {@link readConnection} it contacts nobody.
+   */
+  savedProvider(id: string): ProviderConnectionConfig | undefined {
+    return this.providerService
+      .listProviderConnections()
+      .find((provider) => provider.id === id);
+  }
+
+  /**
    * `createOnly` refuses to replace an existing connection: a create that
    * reuses an id would otherwise overwrite that record wholesale, including
    * its stored secrets. Agent connections are adapter-owned and can only be
