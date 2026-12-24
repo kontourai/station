@@ -2254,6 +2254,7 @@
   /* A phone's chip is the dot and the chevron: the name and the state are in
      its accessible name, and holding the chip reveals the name. */
   .app-toolbar__conn {
+    position: relative;
     box-sizing: border-box;
     width: auto;
     min-width: 44px;
@@ -2266,9 +2267,6 @@
   }
   /* The notice mark overlays the dot instead of taking inline width, so a
      Station with notices keeps the same chip width as one without. */
-  .app-toolbar__conn {
-    position: relative;
-  }
   .app-toolbar__conn .app-toolbar__conn-notice {
     position: absolute;
     top: 6px;
@@ -2277,17 +2275,14 @@
     line-height: 1;
     pointer-events: none;
   }
-  .app-toolbar__conn-state:not(.app-toolbar__conn-state--said) {
-    display: none;
-  }
-  /* The state is said in words. The row keeps its height: the wordmark gives
-     up its place, then the words shorten, and no button leaves the screen. */
+  /* index.css hides a state's word on a phone; these states are said. The row
+     keeps its height: the wordmark gives up its place, then the words shorten,
+     and no button leaves the screen. */
   .app-toolbar__actions:has(.app-toolbar__conn-state--said) {
     flex-shrink: 1;
   }
   .app-toolbar__conn .app-toolbar__conn-state--said {
     display: block;
-    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
