@@ -728,12 +728,12 @@ export function detectPluginConflicts(
     } else if (existsSync(directory)) {
       // An Agent that is gone, whose chats are not: only its own plugin may
       // have them back, so another one is told here, not after its consent.
-      const kept = keptPluginAgentChats(directory)?.plugin;
-      if (kept && kept !== manifest.name)
+      const kept = keptPluginAgentChats(directory);
+      if (kept?.chats && kept.plugin && kept.plugin !== manifest.name)
         conflicts.push({
           type: 'agent',
           id: slug,
-          existingSource: `chats with the agent of ${kept}`,
+          existingSource: `chats with the agent of ${kept.plugin}`,
         });
     }
   }

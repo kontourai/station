@@ -4658,31 +4658,63 @@ describe('installPluginFromSource', () => {
       );
     });
 
-    test('a removal leaves nothing of an Agent nobody chatted with', async () => {
+    test('a removal leaves only the name of the plugin when nobody chatted with its Agent', async () => {
       const { root, install, agentDir } = await setUp();
       await install('chat-plugin', '1.0.0');
-      mkdirSync(join(agentDir, 'memory', 'sessions'), { recursive: true });
+      writeFileSync(join(agentDir, 'memory'), 'a file the plugin shipped');
       await uninstallInstalledPlugin('chat-plugin', deps(root));
-      expect(existsSync(agentDir)).toBe(false);
+      expect(readdirSync(agentDir)).toEqual(['.station-kept-chats.json']);
+      // Nothing to read, so the id is free for any plugin.
+      await install('other-plugin', '1.0.0');
+      expect(pluginAgentOwner(agentDir)).toBe('other-plugin');
+      expect(readdirSync(agentDir)).not.toContain('.station-kept-chats.json');
     });
 
-    test('a plugin that ships a file where the chats go can still be removed', async () => {
-      const { root, install, agentDir } = await setUp();
-      await install('chat-plugin', '1.0.0');
-      writeFileSync(join(agentDir, 'memory'), 'not a folder');
-      await uninstallInstalledPlugin('chat-plugin', deps(root));
-      expect(existsSync(agentDir)).toBe(false);
-    });
-
-    test('a folder a chat wrote after the removal does not stop a reinstall', async () => {
-      const { root, install, chat, sayHello, agentName } = await setUp();
+    test('a chat still writing its first answer during the removal belongs to that plugin', async () => {
+      const { root, install, agentDir, chat, sayHello, agentName } =
+        await setUp();
       await install('chat-plugin', '1.0.0');
       await uninstallInstalledPlugin('chat-plugin', deps(root));
       await sayHello();
+      await expect(install('other-plugin', '1.0.0')).rejects.toThrow(
+        /Chats with that Agent of the plugin 'chat-plugin' are still on this Station/,
+      );
+      expect(existsSync(join(agentDir, 'agent.json'))).toBe(false);
       await install('chat-plugin', '1.0.0');
       expect(agentName()).toBe('Writer 1.0.0');
       expect(await chat()).toEqual(WHOLE_CHAT);
     });
+
+    test.each([
+      ['no marker', undefined],
+      ['a damaged marker', '{"plugin":'],
+      ['a marker that names no plugin', '{}'],
+    ])(
+      'chats with %s go to no plugin: they are put aside, whole',
+      async (_, marker) => {
+        const { root, install, agentDir, chat, sayHello, agentName } =
+          await setUp();
+        await sayHello();
+        if (marker)
+          writeFileSync(join(agentDir, '.station-kept-chats.json'), marker);
+        await install('other-plugin', '1.0.0');
+        expect(agentName()).toBe('Writer 1.0.0');
+        expect(await chat()).toEqual({
+          summary: undefined,
+          text: undefined,
+          file: undefined,
+        });
+        const aside = join(root, 'agents', '.set-aside');
+        const [kept] = readdirSync(aside);
+        expect(kept).toMatch(/^writer-/);
+        expect(
+          readFileSync(
+            join(aside, kept!, 'memory', 'sessions', 'chat-1.ndjson'),
+            'utf-8',
+          ),
+        ).toContain('hello');
+      },
+    );
 
     test('another plugin with the same Agent id is refused and cannot read them', async () => {
       const { root, install, agentDir, chat, sayHello } = await setUp();

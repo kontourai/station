@@ -64,7 +64,10 @@ export function pluginAgentInstallationBinding(agentDir: string): {
 
 /** Where an Agent's chats and what it remembers are stored. */
 export const AGENT_CHATS_DIR = 'memory';
-/** Beside kept chats: which plugin's Agent they were with. */
+/**
+ * Whose Agent this was. Left behind by every removal, also before there is a
+ * chat: one that is still writing its first answer then has an owner too.
+ */
 export const KEPT_AGENT_CHATS_FILE = '.station-kept-chats.json';
 
 export function holdsFiles(directory: string): boolean {
@@ -75,14 +78,18 @@ export function holdsFiles(directory: string): boolean {
   );
 }
 
-/**
- * The chats an Agent left behind, or null when this folder is anything else.
- * `plugin` is null when a chat was still writing after its Agent was removed,
- * so nothing says whose it was.
- */
+/** What is left of an Agent that is gone. */
+export interface KeptPluginAgentChats {
+  /** The plugin it belonged to, or null when nothing readable says so. */
+  plugin: string | null;
+  /** Whether there are chats. A chat may still write its first one. */
+  chats: boolean;
+}
+
+/** What an Agent left behind, or null when this folder is anything else. */
 export function keptPluginAgentChats(
   agentDir: string,
-): { plugin: string | null } | null {
+): KeptPluginAgentChats | null {
   if (!lstatSync(agentDir).isDirectory()) return null;
   const names = readdirSync(agentDir);
   if (
@@ -92,15 +99,14 @@ export function keptPluginAgentChats(
     )
   )
     return null;
-  // Every chat was deleted since: nothing here to protect.
-  if (!holdsFiles(join(agentDir, AGENT_CHATS_DIR))) return { plugin: null };
+  const chats = holdsFiles(join(agentDir, AGENT_CHATS_DIR));
   try {
     const kept: unknown = JSON.parse(
       readFileSync(join(agentDir, KEPT_AGENT_CHATS_FILE), 'utf-8'),
     );
     const plugin = (kept as { plugin?: unknown } | null)?.plugin;
-    return { plugin: typeof plugin === 'string' ? plugin : null };
+    return { plugin: typeof plugin === 'string' ? plugin : null, chats };
   } catch {
-    return { plugin: null };
+    return { plugin: null, chats };
   }
 }
