@@ -1,0 +1,55 @@
+{
+  "revision": "7ee084650423ffeae21ba09e058d6b0ed414cc7c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The owners it names for the start composer, the Task room and the Task page are unchanged; the Task composer gained one helper file beside it (until-answered.ts), which the map does not list per file.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Read the Task room passage: exact recipients, the scoped SDK hooks and 'never re-invokes a recorded operation' still hold; the composer now relies on that last one when it sends the same operation again.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Only the name of the brief checkbox changed in the cited test (Include brief); no term of this context uses the old name.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added where typing goes between Start and the new chat's box. The start composer's layout and the empty bar's words are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"ChatDock.tsx now also puts what was typed while a new chat opened into that chat's box and draft. No pane relation or placement claim depends on that.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"ChatDock.tsx now also puts what was typed while a new chat opened into that chat's box and draft. Placement, the dock's overlays and the start composer's Project ownership read as before.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Task channel flow, brief and references are unchanged; the thread's reply box stays open while a reply is sent, which this page does not describe.","inputs":["docs/design/shared-task-channels.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"ChatDock.tsx now also puts what was typed while a new chat opened into that chat's box and draft. The coding layout read it cites is untouched.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The Task page's stylesheet changed only the phone edges of the working row and dropped two unused brief labels; the connection notices described here keep their styles.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Rewrote the send behaviour: the box stays open, refusals return the text, an unanswered send repeats the same operation for ten minutes, Include brief shows with an agent. Checked against TaskRoomComposer.tsx, until-answered.ts and the server's replay of a recorded operation.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/__tests__/TaskWorkspaceView.test.tsx","src-ui/src/components/room/RoomComposer.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomComposer.css","src-ui/src/workspace-panes/TaskRoomComposer.tsx","tests/task-room-reload-recovery.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Updated the Task draft recovery row to what the spec now drives: an emptied box leaves no saved draft, an unanswered send survives a reload, lost answers settle by themselves.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/task-room-reload-recovery.spec.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"ChatDock.tsx now also puts what was typed while a new chat opened into that chat's box and draft. No shortcut changed.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"ChatDock.tsx now also puts what was typed while a new chat opened into that chat's box and draft. The callers this guide names are unchanged.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"ChatDock.tsx now also puts what was typed while a new chat opened into that chat's box and draft. Focus, sheets and the phone dock behave as described.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Starting a direct chat and a Task's handoff read as before; the Task composer's new sending does not change the starter flow.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The walkthrough's Task tabs and Plan steps are unchanged; the brief checkbox it does not mention now shows only with an agent.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"The planned reload and lost acknowledgement journey stays covered by the changed spec, which now also drives settling without a reload.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx","tests/task-room-reload-recovery.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"ChatDock.tsx now also puts what was typed while a new chat opened into that chat's box and draft. No route or payload changed.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"ChatDock.tsx now also puts what was typed while a new chat opened into that chat's box and draft. No setting changed.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Its recorded guest and operator evidence does not include the operator's box while sending; the brief and message views it describes are unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"ChatDock.tsx now also puts what was typed while a new chat opened into that chat's box and draft. No concept described here changed.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added that you can write on while a message is sent, that a refused one comes back with the reason, that Station keeps trying for ten minutes, that the brief choice belongs to agent requests, and where typing goes after Start.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/room/RoomComposer.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"ChatDock.tsx now also puts what was typed while a new chat opened into that chat's box and draft. Boards do not use it.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"The cited test still drives both composers from first press to transcript, and the recording that outlives its chat; only its lookup of the message box got a name, because an unseen field may hold typing right after Start.","inputs":["docs/guides/local-speech.md","src-ui/src/__tests__/DictationSetup.test.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"It routes to the coverage matrix as an inventory; the changed matrix row for Task draft recovery does not alter the campaign's scope or handoff rules.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

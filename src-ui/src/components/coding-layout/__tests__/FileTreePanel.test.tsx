@@ -753,7 +753,58 @@ describe('FileTreePanel', () => {
     expect(addFileMock).toHaveBeenCalledWith(
       { projectSlug: 'project', path: 'src/app.ts' },
       expect.objectContaining({ content: 'const x = 1;' }),
+      undefined,
     );
+  });
+
+  test('Add to chat reads the file where the chat works, not the main folder', async () => {
+    const preview = { path: 'src/app.ts', status: 'ready', content: 'theirs' };
+    previewProjectWorkspaceFileMock.mockResolvedValue(preview);
+    // The main folder's file of the same path is attached already.
+    attachState.files = [
+      { projectSlug: 'project', path: 'src/app.ts', content: 'mine' },
+    ];
+    render(
+      <FileTreePanel
+        projectSlug="project"
+        workingDir="/copies/fix-tide"
+        thread="thread-1"
+        onFileSelect={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText('Attached to chat context')).toBeNull();
+    fireEvent.contextMenu(screen.getByText('app.ts'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to chat' }));
+    await vi.waitFor(() =>
+      expect(addFileMock).toHaveBeenCalledWith(
+        { projectSlug: 'project', path: 'src/app.ts' },
+        preview,
+        'thread-1',
+      ),
+    );
+    expect(previewProjectWorkspaceFileMock).toHaveBeenCalledWith(
+      '',
+      'project',
+      { path: 'src/app.ts', thread: 'thread-1' },
+    );
+  });
+
+  test.each([
+    ['folder-missing', 409, 1],
+    ['outside-project', 403, 0],
+  ])('a folder refused as %s is reported as gone %#', (code, status, times) => {
+    filesState.data = undefined as never;
+    filesState.error = new StationHttpError(status, 'private path', { code });
+    const onFolderMissing = vi.fn();
+    render(
+      <FileTreePanel
+        projectSlug="project"
+        workingDir="/copies/fix-tide"
+        onFileSelect={vi.fn()}
+        onFolderMissing={onFolderMissing}
+      />,
+    );
+    expect(onFolderMissing).toHaveBeenCalledTimes(times);
   });
 
   test('a refused preview explains the failed read without attaching a file', async () => {
@@ -778,10 +829,10 @@ describe('FileTreePanel', () => {
     expect(screen.getByLabelText('Attached to chat context')).toBeTruthy();
     fireEvent.contextMenu(screen.getByText('app.ts'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from chat' }));
-    expect(removeFileMock).toHaveBeenCalledWith({
-      projectSlug: 'project',
-      path: 'src/app.ts',
-    });
+    expect(removeFileMock).toHaveBeenCalledWith(
+      { projectSlug: 'project', path: 'src/app.ts' },
+      undefined,
+    );
   });
 
   test('keeps exact whole-file removal distinct from all same-path attachments', () => {
@@ -806,10 +857,10 @@ describe('FileTreePanel', () => {
     fireEvent.click(
       screen.getByRole('menuitem', { name: 'Remove whole file from chat' }),
     );
-    expect(removeFileMock).toHaveBeenCalledWith({
-      projectSlug: 'project',
-      path: 'src/app.ts',
-    });
+    expect(removeFileMock).toHaveBeenCalledWith(
+      { projectSlug: 'project', path: 'src/app.ts' },
+      undefined,
+    );
     expect(removeFilesAtPathMock).not.toHaveBeenCalled();
 
     fireEvent.contextMenu(screen.getByText('app.ts'));
@@ -818,7 +869,11 @@ describe('FileTreePanel', () => {
         name: 'Remove all 3 attachments from chat',
       }),
     );
-    expect(removeFilesAtPathMock).toHaveBeenCalledWith('project', 'src/app.ts');
+    expect(removeFilesAtPathMock).toHaveBeenCalledWith(
+      'project',
+      'src/app.ts',
+      undefined,
+    );
   });
 
   test('Copy path writes the workspace-relative path to the clipboard', async () => {

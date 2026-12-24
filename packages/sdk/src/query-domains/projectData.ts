@@ -138,6 +138,8 @@ export interface GitCheckoutResult {
 /** Server answer to a commit. */
 export interface GitCommitResult {
   sha: string;
+  /** Files a git hook changed or added while committing. */
+  changedByHook?: string[];
 }
 
 /** Server answer to a push: git's output and the remote it pushed to. */
@@ -310,7 +312,9 @@ export function useGitCheckoutMutation(
 }
 
 /**
- * Commit all changes with a message.
+ * Commit chosen files with a message. `revision` and `paths` come from
+ * `useCodingChangesQuery`: if the folder no longer matches that list, the
+ * server commits nothing and refuses with the code `changes-moved`.
  *
  * #2363: commit and push are the Station operator's act; the server refuses
  * any other caller with 403. They run in the Project's own folder, which the
@@ -325,9 +329,13 @@ export function useGitCommitMutation(
 ) {
   const refresh = useRefreshGitReads(location, 'commit');
   return useMutation({
-    mutationFn: ({ message }: { message: string }) =>
-      postGitWrite<GitCommitResult>('commit', location, { message }),
-    onSuccess: refresh,
+    mutationFn: (commit: {
+      message: string;
+      revision: string;
+      paths: readonly string[];
+    }) => postGitWrite<GitCommitResult>('commit', location, commit),
+    // A refusal can mean the folder changed: show what it holds now.
+    onSettled: refresh,
   });
 }
 
