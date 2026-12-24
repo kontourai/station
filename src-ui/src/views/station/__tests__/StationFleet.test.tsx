@@ -780,9 +780,10 @@ test('Other Stations hides cached setup and peers after losing owner access', as
 
 test('Fleet separates model access from reported activity and drops stale readings for offline hosts', async () => {
   const view = renderRoute('/station');
-  const fleetLink = within(
+  // Fleet is listed once the paired Stations have been read.
+  const fleetLink = await within(
     screen.getByRole('navigation', { name: 'Station' }),
-  ).getByRole('link', { name: 'Fleet' });
+  ).findByRole('link', { name: 'Fleet' });
   fireEvent.click(fleetLink);
   expect(state.navigate).toHaveBeenCalledWith('/station/fleet');
   view.go(fleetLink.getAttribute('href')!);
@@ -1385,9 +1386,8 @@ test.skipIf(!browserAvailable)(
   async () => {
     state.phone = true;
     const view = renderRoute('/station');
-    const fleetLink = screen.getByRole('link', {
-      name: 'Fleet',
-    });
+    // Fleet is listed once the paired Stations have been read.
+    const fleetLink = await screen.findByRole('link', { name: 'Fleet' });
     expect(
       screen.getByRole('link', { name: /Devices with access/ }),
     ).toBeTruthy();

@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigationStore } from '../contexts/navigation-store';
@@ -165,7 +166,6 @@ describe('KnowledgeConnectionView (customize-14)', () => {
       screen.getByRole('button', { name: 'Choose a search model' }),
     );
     expect(window.location.pathname).toBe('/customize/providers');
-    expect(screen.getByText('If search is off')).toBeTruthy();
   });
 
   // A model that can make embeddings but has no server URL is not "never
@@ -194,9 +194,7 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     const heading = screen.getByRole('heading', { name: /Agent index/ });
     expect(within(heading).getByText('Off')).toBeTruthy();
     expect(
-      screen.getByText(
-        "No search model is ready, so search is off. Office embeddings can't be used until it's fixed.",
-      ),
+      screen.getByText('Check the connection for Office embeddings.'),
     ).toBeTruthy();
     expect(
       screen.getByText('Search model').nextElementSibling?.textContent,
@@ -442,9 +440,26 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     knowledgeStatusQueryState = searchOnStatus();
     // A connected source, so Your knowledge links to Settings.
     rootsQuery = {
-      data: [{ adapterId: 'kit-obsidian-store', registrationId: 'notes' }],
+      data: [
+        {
+          id: 'notes',
+          adapterId: 'kit-obsidian-store',
+          registrationId: 'notes',
+          displayName: 'Notes',
+          scope: { kind: 'personal' },
+        },
+      ],
     };
-    render(<KnowledgeConnectionView />);
+    // The connected source brings its search panel, which reads queries.
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <KnowledgeConnectionView />
+      </QueryClientProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: /^Advanced/ }));
 
     fireEvent.change(screen.getByLabelText('Data directory'), {

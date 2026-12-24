@@ -1,6 +1,5 @@
 import { usePeerCredentialsQuery } from '@kontourai/station-sdk';
 import { useStationConnectionsOptional } from '../connections/StationConnectionsContext';
-import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { taskConnectionAccess } from './useTaskConnectionAccess';
 
@@ -16,14 +15,12 @@ export function useSecondStation(
 ): boolean {
   const context = useStationConnectionsOptional()?.savedStationCount ?? 0;
   const saved = options.savedStations ?? context;
+  // The Fleet page's own check: only a device that may list the paired
+  // Stations asks (a non-owner's device is refused the read).
   const { observation } = useAuthorityPersistence();
-  const scope = useHostRequestAuthorityScope();
-  const canRead = Boolean(
-    scope?.isCurrent() && taskConnectionAccess(observation).canRead,
-  );
+  const canRead = taskConnectionAccess(observation).canRead;
   const peers = usePeerCredentialsQuery({
     enabled: (options.ask ?? true) && saved <= 1 && canRead,
-    requestScope: scope ?? undefined,
   });
   return saved > 1 || (peers.data?.length ?? 0) > 0;
 }
