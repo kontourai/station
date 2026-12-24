@@ -12,14 +12,23 @@ const fixture = `
   import {useState} from 'react';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {ChatInspectorPanel} from './src-ui/src/components/coding-layout/ChatCodingInspectorPanel';
+  import {ChatDetailsCustomize, ChatDetailsNow, ChatDetailsOverview} from './src-ui/src/components/coding-layout/ChatDetailsInspectorBlocks';
   import {DialogHistoryHostBoundary} from './src-ui/src/components/DialogHistoryHost';
   const client = new QueryClient({defaultOptions:{queries:{retry:false,enabled:false}}});
   function Inspector({desktop=false}){
     const [tab, setTab] = useState('details');
     const [open, setOpen] = useState(true);
-    return open && <ChatInspectorPanel id="inspect" tab={tab} chatWorkspace canOpenWork
-      onSelect={setTab} details={{workspace:{projectName:'Station'},gitStatus:{isRepo:true,branch:'feature/phone',changes:[]}}}
-      data={{conversationId:desktop?'demo':'',accountScope:desktop?{}:undefined,apiBase:'',engine:'codex',provider:'codex',agent:'Codex',model:'GPT-5',where:'Studio',effort:'High',since:'2026-12-01T12:00:00Z'}}
+    // The inspector's Details is the chat's one Details, built from the same
+    // blocks ChatDock gives it; Work is opened as a route to it would.
+    const data = {conversationId:desktop?'demo':'',accountScope:desktop?{}:undefined,apiBase:'',engine:'codex',provider:'codex',agent:'Codex',model:'GPT-5',where:'Studio',effort:'High'};
+    const card = {workspace:{projectName:'Station'},gitStatus:{isRepo:true,branch:'feature/phone',changes:[]},backgroundTasksRunning:0,conversationId:desktop?'demo':null};
+    const none = () => {};
+    const details = {...card, details:{redesigned:true, target:{intent:{section:'work'},revision:1},
+      now:<ChatDetailsNow data={data} details={card} onOpenChanges={none} onOpenFiles={none}/>,
+      overview:<ChatDetailsOverview data={data} details={card} onOpenUsage={none} onOpenChanges={none} onOpenFiles={none}/>,
+      customize:<ChatDetailsCustomize/>}};
+    return open && <ChatInspectorPanel id="inspect" tab={tab} chatWorkspace
+      onSelect={setTab} details={details}
       onClearPatch={()=>{}} project={desktop?{slug:'station',workingDir:'/src/station'}:null} inline={desktop===true} anchorRef={{current:null}} onClose={()=>setOpen(false)} />;
   }
   function mount(content) {
@@ -48,7 +57,7 @@ test('the phone inspector keeps its picker and close target clear of system bars
       document.documentElement.style.cssText =
         '--safe-top:56px;--safe-bottom:32px;--safe-right:12px;--safe-left:12px;--st-font-scale:1.25';
     });
-    const dialog = page.getByRole('dialog', { name: 'This chat' });
+    const dialog = page.getByRole('dialog', { name: 'Details' });
     const picker = dialog.getByRole('button', { name: /^Chat inspector, / });
     const close = dialog.getByRole('button', { name: 'Close inspector' });
     await picker.waitFor();
@@ -56,12 +65,9 @@ test('the phone inspector keeps its picker and close target clear of system bars
     await picker.press('Enter');
     const options = page.getByRole('menuitemradio');
     await options.first().waitFor();
+    // Setup, Usage and Work are sections of Details, not views of their own.
     expect(await options.allTextContents()).toEqual([
       'Details',
-      'Work',
-      'Setup',
-      'Usage',
-      'Delegated',
       'Files',
       'Changes',
       'Terminal',
@@ -91,7 +97,7 @@ test('the phone inspector keeps its picker and close target clear of system bars
       initial.y + initial.height / 2,
       0,
     );
-    for (const label of ['Details', 'Usage', 'Terminal', 'Details']) {
+    for (const label of ['Details', 'Files', 'Terminal', 'Details']) {
       await choose(label);
       const panel = dialog
         .getByRole('region', { name: label, exact: true })
@@ -108,11 +114,6 @@ test('the phone inspector keeps its picker and close target clear of system bars
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
     }
-    const usage = dialog.getByRole('button', { name: 'View usage' });
-    expect((await usage.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await usage.tap();
-    expect(await picker.textContent()).toBe('Usage');
-    await choose('Details');
     const customize = dialog.getByRole('button', { name: 'Customize' });
     expect((await customize.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await customize.tap();
@@ -162,17 +163,15 @@ test('the phone inspector keeps its picker and close target clear of system bars
     await move.tap();
     await group.getByRole('button', { name: 'Move to position 3' }).tap();
     expect(await checks.isChecked()).toBe(false);
-    await choose('Usage');
+    // The hidden block stays hidden once the view is left and reopened.
+    await choose('Files');
     await choose('Details');
     expect(await dialog.getByRole('region', { name: 'Checks' }).count()).toBe(
       0,
     );
     expect(
-      await dialog.getByRole('heading', { level: 3 }).allTextContents(),
-    ).toEqual(['Now running', 'Usage']);
-    expect(await dialog.getByRole('region', { name: 'Where it came from' }).count()).toBe(
-      0,
-    );
+      await dialog.getByRole('region', { name: 'Where it came from' }).count(),
+    ).toBe(0);
     await close.tap();
     await dialog.waitFor({ state: 'hidden' });
     expect(errors).toEqual([]);

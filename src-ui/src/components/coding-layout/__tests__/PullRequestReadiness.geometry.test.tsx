@@ -21,8 +21,8 @@ const REPO_ROOT = resolve(HERE, '../../../../../');
 const page = (css: string) => `<!doctype html><html><head>
 <style>${css} html,body{margin:0}</style>
 </head><body>
-<div id="scroller" style="block-size:400px;overflow:auto">
-  <div class="pull-request-review">
+<div style="block-size:400px">
+  <div id="scroller" class="pull-request-review">
     <div class="pull-request-review__readiness">
       <span class="pull-request-review__readiness-alert">Failed · Unit tests</span>
       <button type="button">View checks</button>
