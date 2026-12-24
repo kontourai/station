@@ -582,7 +582,7 @@ release delivery.
 | What runs an agent, in UI copy | **engine** (Claude Code, Codex, OpenCode, **Station's engine**); never "AI app", "agent app", "built-in assistant", "default assistant" or "harness" |
 | When to say **Session** | only where the execution record is the subject (Activity, session detail); a chat in general copy is a **chat** |
 | Casing in running text | **Task** and **Project**, capital first letter; **Station** with an article ("a Station", "this Station"); **Station Assistant**, **Station Control** and **Orbit** keep their names |
-| The person who runs a Station | **Station operator** on first use, then "operator"; never "Station owner" or "administrator". Project roles keep their names: Viewer, Contributor, Admin, Owner |
+| The person who runs a Station | In what people read, "you" or "whoever runs the Station". **Station operator**, then "operator", is for references and code. Never "Station owner" or "administrator". Project roles keep their names: Viewer, Contributor, Admin, Owner |
 | The computer running Station | **Station**, or "computer" when the physical machine is meant; not "host", "server" or "machine" where Station or the computer is meant |
 | The phone and device control helper | **device helper**; never "device hub" |
 | An engine's sign-in credentials | **account**; never "credential entry" or "credential profile" |

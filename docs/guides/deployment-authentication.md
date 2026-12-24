@@ -915,7 +915,7 @@ sign-in follow the provider's own steps.
 
 If this browser needs approval, choose **Set up browser** if shown. Check
 the browser name and choose **Request access**. Share the six-digit number
-only with the Station owner. Opening the form sends no request. Once
+only with the person who runs the Station. Opening the form sends no request. Once
 approved, a Project link opens that Project. A Task link opens its Brief.
 Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
