@@ -1879,7 +1879,14 @@ test('a device stays with the chat that used it for five minutes after its last 
     ['device_input', text(id)],
     ['device_screenshot', { deviceSessionId: id }],
     ['device_snapshot', { deviceSessionId: id }],
-    ['device_open_url', { deviceSessionId: id, url: 'https://example.com' }],
+    [
+      'device_open_url',
+      {
+        deviceSessionId: id,
+        appId: 'com.example.app',
+        url: 'example://page',
+      },
+    ],
   ] as const) {
     const answer = parsed(await h.run(tool, { ...args }));
     expect(answer, tool).toMatchObject({
@@ -1976,14 +1983,22 @@ test('two agents of one chat share its device', async () => {
 
 test('of two chats that open a device in the same moment, one has it', async () => {
   const h = harness();
-  const first = h.run('device_open', h.device);
+  // Each keeps its own caller: the harness's current one is for one at a time.
+  const opens = (caller: ReturnType<typeof h.access.resolveCaller>) => {
+    const access = { ...h.access, resolveCaller: () => caller };
+    return async () => {
+      const decided = await authorizeDeviceAgentCaller(access);
+      if (!decided.ok) throw new Error(decided.code);
+      return h.automation.open(access, decided.authority, h.device);
+    };
+  };
+  const first = opens(h.access.resolveCaller());
   h.asAnotherChat('second');
-  const second = h.run('device_open', h.device);
-  const answers = [parsed(await first), parsed(await second)];
-  expect(answers.map((answer) => answer.code ?? 'open').sort()).toEqual([
-    'device-in-use',
-    'open',
-  ]);
+  const second = opens(h.access.resolveCaller());
+  const answers = await Promise.all([first(), second()]);
+  expect(
+    answers.map((answer) => ('code' in answer ? answer.code : 'open')).sort(),
+  ).toEqual(['device-in-use', 'open']);
 });
 
 test('a refused agent is told which other devices are free', async () => {
