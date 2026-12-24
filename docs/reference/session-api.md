@@ -866,7 +866,7 @@ protocol.
 
 The browser hands eligible busy sends and IndexedDB replay to the server inbox
 with `whenBusy: 'queue'`; a definitive unqueued refusal of a composer send
-restores the draft. A replay neither clears nor restores the composer.
+puts the text back in front of what was typed since. A replay neither clears nor restores the composer.
 Legacy sessionStorage records lack a Station/authority identity and remain
 review-only, without automatic drain or reassignment to the current account.
 New hosts expose `steerHead` in the inbox snapshot. Pass it as the steer’s
@@ -1794,7 +1794,7 @@ server. The
 local operator owns every attached transcript whatever its attribution, so the
 operator's paired devices with `orchestration:read` can read it through
 `personalConversationAccess`. Imported turns enter the owner-scoped message
-search projection. `AppConfig.attachedSessionsOutsideProjects: false` stops
+search projection. `AppConfig.attachedSessionsOutsideProjects` other than `true` stops
 following unattributed transcripts from the next poll, already listed ones
 included; it deletes no imported event, search entry or read grant. A hosted runtime
 (`STATION_HOSTED_TENANT_REGISTRY_FILE` set) never follows unattributed

@@ -16,6 +16,15 @@ server can deduplicate a request that landed immediately before disconnect.
 The queue survives restart and is projected back into the chat dock before a
 reconnect flush begins.
 
+Enter takes the text out of the composer at once
+([`composer-outgoing.ts`](../../src-ui/src/hooks/composer-outgoing.ts)), so what
+is typed next is a message of its own. Nothing later clears or replaces it.
+Messages sent quickly go one at a time: the next waits for Station's answer to
+the one before, because a chat starts one turn at a time. Until a message is
+stored elsewhere, the saved draft holds it, followed by what was typed since. A
+refused message comes back in front of the later ones, which are held back with
+it. A slash command keeps its line until it has run.
+
 The same queue keeps a text send from the composer durable while it is in
 flight. The send is written as `invoking` before its request goes out (a write
 bounded to three seconds; past it the send goes without the row and the
@@ -25,7 +34,8 @@ no second copy to send under a new key. A saved draft is put back only into an
 empty composer (on opening a chat or switching to it): text the composer already
 holds is newer, and can be longer than the saved copy, which is capped at
 20,000 characters. Station's own answer settles the row:
-a refusal removes it and hands the text back to the composer; Station's
+a refusal removes it and hands the text back to the composer, before anything
+typed since; Station's
 "may have started" answer keeps it as unconfirmed (never resent, and it no
 longer holds back later messages in the chat); anything else, including a
 proxy's or tunnel's 502/503/504, an answer that could not be read, or no answer

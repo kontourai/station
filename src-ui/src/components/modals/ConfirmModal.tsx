@@ -177,20 +177,15 @@ export function ConfirmModal({
               onBlur={() => {
                 confirmHeldFocus.current = false;
               }}
-              className={pending ? 'is-pending' : undefined}
-              aria-busy={pending || undefined}
-              aria-disabled={pending || undefined}
+              pending={pending}
+              pendingLabel={`${confirmLabel}…`}
               onClick={(event) => {
                 event.stopPropagation();
-                if (pending) return;
                 triggerHaptic(variant === 'danger' ? 'error' : 'medium');
                 onConfirm();
               }}
             >
-              {pending && (
-                <span className="button__spinner" aria-hidden="true" />
-              )}
-              {pending ? `${confirmLabel}…` : confirmLabel}
+              {confirmLabel}
             </Button>
           </>
         }

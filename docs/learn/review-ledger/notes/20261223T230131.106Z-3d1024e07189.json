@@ -1,0 +1,7 @@
+{
+  "revision": "51d87da671ae4c6d3dd349c19549f45fa46dc198",
+
+  "notes": [
+    {"path":"docs/guides/commands.md","note":"A command that runs takes its own line out of the box and leaves what was typed after it, on external engines too; one that cannot run still stays to be corrected. The commands and arguments the page lists are unchanged.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useSlashCommandHandler.ts","src-ui/src/slashCommands/dispatch.ts"]}
+  ]
+}
