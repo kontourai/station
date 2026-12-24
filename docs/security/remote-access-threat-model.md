@@ -857,6 +857,8 @@ rejected `413` before any body read. A lying or absent `Content-Length` is
 caught by a streaming byte counter that aborts past the ceiling and re-buffers
 the bounded body for ordinary handlers. The two media upload paths below
 retain a lazy bounded stream — `Content-Length` alone is not trusted.
+A body that breaks off, as when a connection is lost, is refused with `400`
+`request_incomplete` and never handled as an empty one.
 
 **Rate budget.** The budget key is the **server-derived principal**, never a
 caller-supplied header, body field, or query parameter. A budget keyed on

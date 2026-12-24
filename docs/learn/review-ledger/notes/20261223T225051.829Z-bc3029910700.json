@@ -1,0 +1,15 @@
+{
+  "revision": "3ac900296b5a899a1d606498b92aa1d8e0b633f6",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine.md","note":"Only the default (off) and the description of attachedSessionsOutsideProjects changed. No other setting, scope or key changed.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the default (off) and the description of attachedSessionsOutsideProjects changed. No other setting, scope or key changed.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Only the default (off) and the description of attachedSessionsOutsideProjects changed. No other setting, scope or key changed.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Only the default (off) and the description of attachedSessionsOutsideProjects changed. No other setting, scope or key changed.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the default (off) and the description of attachedSessionsOutsideProjects changed. No other setting, scope or key changed.","inputs":["packages/contracts/src/settings-registry.ts"]}
+  ]
+}
