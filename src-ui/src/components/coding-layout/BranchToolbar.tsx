@@ -28,7 +28,10 @@ import { resolveActiveRepo } from './activeRepo';
 import './BranchToolbar.css';
 import { Button } from '../Button';
 import { SkeletonList } from '../state';
-import { AttachedNotice } from '../state/AttachedNotice';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from '../state/AttachedNotice';
 import { CommitChooser, type CommitResult } from './CommitChooser';
 import { CommitResultNotice } from './CommitResultNotice';
 
@@ -312,10 +315,7 @@ export function BranchToolbar({
     checkout.error.code === 'branch-open-elsewhere'
       ? checkout.error
       : null;
-  const error =
-    (heldElsewhere ? null : checkout.error) ||
-    push.error ||
-    branchesQuery.error;
+  const error = (heldElsewhere ? null : checkout.error) || branchesQuery.error;
   /** The other folder this one already shares its branch with. */
   const sharedWith = branches.find(
     ({ name }) => name === currentBranch,
@@ -386,6 +386,19 @@ export function BranchToolbar({
       </div>
     );
   }
+
+  /** Why a push was refused, at the button that asked for it. */
+  const notPushed: AttachedNoticeMessage | null = push.error && {
+    tone: 'warning',
+    text: 'Not pushed',
+    detail:
+      push.error instanceof StationHttpError && push.error.code
+        ? push.error.message.replace(/^Not pushed: /, '')
+        : behind > 0
+          ? `The remote has ${commits(behind)} this folder doesn’t. Pull in Terminal, then push again.`
+          : errorMessage(push.error),
+    onDismiss: () => push.reset(),
+  };
 
   const hasActions = !!repoRoot;
   const pushName = noRemote
@@ -710,14 +723,18 @@ export function BranchToolbar({
           place="over"
           className="branch-toolbar__refused"
           notice={
-            heldElsewhere && {
-              tone: 'warning',
-              text: currentBranch
-                ? `Still on ${currentBranch}`
-                : 'Not switched',
-              detail: heldElsewhere.message,
-              onDismiss: () => checkout.reset(),
-            }
+            heldElsewhere
+              ? {
+                  tone: 'warning',
+                  text: currentBranch
+                    ? `Still on ${currentBranch}`
+                    : 'Not switched',
+                  detail: heldElsewhere.message,
+                  onDismiss: () => checkout.reset(),
+                }
+              : showPushRow
+                ? null
+                : notPushed
           }
         />
       </div>
@@ -752,6 +769,11 @@ export function BranchToolbar({
           >
             Push
           </Button>
+          <AttachedNotice
+            place="over"
+            className="branch-toolbar__refused"
+            notice={notPushed}
+          />
         </div>
       )}
 

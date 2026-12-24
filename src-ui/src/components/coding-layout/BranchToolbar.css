@@ -58,7 +58,8 @@
 }
 
 /* A branch that was not opened says so over what follows, moving nothing. */
-.branch-toolbar__row > .branch-toolbar__refused {
+.branch-toolbar__row > .branch-toolbar__refused,
+.branch-toolbar__unpushed > .branch-toolbar__refused {
   z-index: var(--layer-sticky);
   margin-block-start: var(--k-space-1);
 }
@@ -360,6 +361,7 @@
 }
 
 .branch-toolbar__unpushed {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
