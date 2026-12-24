@@ -53,7 +53,7 @@ requests still cite the old numbers:
 | Belief 3, public contracts; non-negotiable 4, same primitives for plugins | Rule 7 |
 | Beliefs 2, 6 and 7, portable primitives, products of their own, standards; non-negotiable 1, no privileged access | Rule 8 |
 | Non-negotiable 5, CLI, API and UI | Rule 9, with two exceptions |
-| Non-negotiable 6, CI gates | No longer a rule here. [AGENTS.md](../../AGENTS.md) and [Contributing](../../CONTRIBUTING.md) say which checks a change needs |
+| Non-negotiable 6, CI gates | No longer a rule here, because it says how Station is built and not what it is. [Contributing](../../CONTRIBUTING.md#make-a-change) says which checks a change needs |
 
 ## For AI Agents: Quick Start
 
