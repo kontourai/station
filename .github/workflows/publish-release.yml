@@ -335,7 +335,7 @@ jobs:
       - name: Authenticate the protected Play promotion authority
         if: needs.resolve.outputs.mode == 'promote' && !inputs.allow_published_pointer_repair && !inputs.repair_app_store_feed_only
         id: promotion_google_auth
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ vars.GCP_PLAY_PROMOTION_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_PLAY_PROMOTION_SERVICE_ACCOUNT }}
@@ -783,7 +783,7 @@ jobs:
       - name: Mint the ledger push token
         if: ${{ needs.resolve.outputs.mode != 'rc' && needs.resolve.outputs.pointer_repair_only != 'true' && steps.promotion.outputs.repair_only != 'true' }}
         id: ledger_token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
