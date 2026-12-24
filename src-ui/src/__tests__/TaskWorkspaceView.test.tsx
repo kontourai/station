@@ -5,6 +5,7 @@
 import { createHash, webcrypto } from 'node:crypto';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type { TaskCodeReviewView } from '@kontourai/station-contracts/task-review';
+import type { TaskRoomWorkList } from '@kontourai/station-contracts/task-room-work';
 import type {
   OrchestrationSessionSummary,
   TaskListRecord,
@@ -215,6 +216,7 @@ const completed: OrchestrationSessionSummary = {
   updatedAt: '2026-07-19T00:04:00.000Z',
 };
 let projectTasks: TaskListRecord[] | undefined;
+let roomRequests: TaskRoomWorkList | undefined;
 let taskSessionSummaries: OrchestrationSessionSummary[] | undefined = [];
 let taskExecutionEvents: CanonicalRuntimeEvent[] = [];
 vi.mock('../hooks/orchestration/useSessionTranscriptEvents', () => ({
@@ -311,6 +313,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useQueryClient: () => starterQueryClient,
   useTaskGraphQuery: () => queryResult,
   useOrchestrationSessionsQuery: () => ({ data: taskSessionSummaries }),
+  useTasksQuery: () => ({ data: projectTasks }),
+  useTaskRoomAgentRequestsQuery: () => ({ data: roomRequests }),
   useTaskPullRequestFactsQuery: () => ({ data: undefined }),
   useTaskWorkItemQuery: (taskId: string) => useTaskWorkItemQuery(taskId),
   // The Task memory panel's own behavior is TaskMemoryPanel.test.tsx.
@@ -399,7 +403,6 @@ vi.mock(
       isLoading: false,
       isError: false,
     }),
-    useTasksQuery: () => ({ data: projectTasks }),
     useTaskRoomAgentRequestsQuery: () => ({
       data: { records: [] },
       isError: false,
@@ -717,6 +720,7 @@ describe('TaskWorkspaceView', () => {
     chatHold.reads = [];
     taskSessionSummaries = [];
     projectTasks = undefined;
+    roomRequests = undefined;
     taskExecutionEvents = [];
     featurePreviews = [];
     flowPreview = false;

@@ -291,7 +291,7 @@ test('projects five lanes from sessions, durable Tasks and SSH environments', as
         { id: 'idle', status: 'Idle' },
         {
           id: 'task',
-          status: 'Task · Not started',
+          status: 'Task · In progress',
           title: 'Durable Task',
           repository: 'kontourai/alpha',
         },
@@ -427,7 +427,7 @@ test.each([routes.tasks, routes.remote])(
         lanes: {
           idle: [
             { id: 'idle', status: 'Last known: Idle' },
-            { id: 'task', status: 'Last known: Task · Not started' },
+            { id: 'task', status: 'Last known: Task · In progress' },
           ],
           running: [
             { id: 'remote:build:thread-remote', status: 'Last known: Working' },

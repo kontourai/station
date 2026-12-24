@@ -982,7 +982,7 @@ describe('status facts for chat, task and merged rows', () => {
         'todo',
         [run({ lifecycleState: 'running', hasActiveTurn: true })],
         'run-a',
-        'Task · To do · An agent is working',
+        'Task · To do · Claude Code is working',
         'running',
         'running',
       ],
@@ -998,7 +998,7 @@ describe('status facts for chat, task and merged rows', () => {
           }),
         ],
         'run-a',
-        'Task · In progress · An agent is working',
+        'Task · In progress · Claude Code is working',
         'running',
         'running',
       ],
@@ -1016,7 +1016,7 @@ describe('status facts for chat, task and merged rows', () => {
         'todo',
         [run({ lifecycleState: 'blocked' })],
         'run-a',
-        'Task · To do · An agent is blocked',
+        'Task · To do · Claude Code is blocked',
         'needsYou',
         'blocked',
       ],
@@ -1025,7 +1025,7 @@ describe('status facts for chat, task and merged rows', () => {
         'blocked',
         [run({ lifecycleState: 'needs_input' })],
         'run-a',
-        'Task · Blocked · An agent needs your answer',
+        'Task · Blocked · Claude Code needs your answer',
         'needsYou',
         'answer',
       ],
@@ -1042,7 +1042,9 @@ describe('status facts for chat, task and merged rows', () => {
           session: currentExecution(sessionsById, sessionId),
           pullRequests: undefined,
         });
-        expect(line).toBe(`Task · ${taskStateLine(status, board)}`);
+        expect(line).toBe(
+          `Task · ${taskStateLine(status, board, 'Claude Code')}`,
+        );
         const items = buildHomeWorkItems({
           chats: {},
           sessions: [...sessions],

@@ -986,7 +986,7 @@ describe('who is working on a Task now', () => {
       'In progress \u00b7 nobody working',
     );
     // Not told who works, a reader sees the status alone.
-    expect(line({ chatWork: { runs: [] } })).toBe('In progress');
+    expect(line({ task: task(), chatWork: { runs: [] } })).toBe('In progress');
     // The Task's own question says more than nobody working.
     expect(
       line({
