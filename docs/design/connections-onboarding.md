@@ -35,7 +35,7 @@ local-service recovery readable when the Station is offline;
 work-blocking restrictions also appear in the workspace. Routine reconnects use
 the connection indicator, which says **Can't connect** on every page; no toast
 repeats it. After three failed checks, a toast adds only what the indicator does
-not say: that the Station is busy or limits sign-in checks, or that a paused
+not say: that the Station limits sign-in checks, or that a paused
 reconnect needs attention. It leaves as soon as the Station answers, and the
 notice that the connection is restored waits for any active event stream to
 catch up. If the stream is terminally closed, no recovery is claimed. Decisions shown in Station details take

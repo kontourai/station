@@ -826,16 +826,14 @@ it('announces sustained loss once, waits for SSE catch-up, and keeps blips quiet
   );
   const view = render(tree());
   connectionStatus.status = 'error';
-  connectionStatus.reason = 'busy';
+  connectionStatus.reason = 'authentication-rate-limited';
   connectionStatus.failureStreak = 2;
   view.rerender(tree());
   expect(toastStore.getSnapshot()).toHaveLength(0);
   connectionStatus.failureStreak = 3;
   view.rerender(tree());
   expect(toastStore.getSnapshot()).toHaveLength(1);
-  expect(toastStore.getSnapshot()[0].message).toBe(
-    'Studio is busy. Reconnecting…',
-  );
+  expect(toastStore.getSnapshot()[0].message).toMatch(/Reconnecting…$/);
   expect(toastStore.getSnapshot()[0].duration).toBe(0);
   expect(toastStore.getSnapshot()[0].dedupeKey).toBe(
     'connection:studio:https://station.example.test',
@@ -859,7 +857,7 @@ it('announces sustained loss once, waits for SSE catch-up, and keeps blips quiet
   );
 });
 
-it.each(['unreachable', 'timeout'] as const)(
+it.each(['unreachable', 'timeout', 'busy'] as const)(
   'leaves a Station that cannot be reached (%s) to its button, before and after',
   (reason) => {
     activeConnection = {
@@ -921,7 +919,7 @@ it('announces a sustained sign-in limit without offering to pair again', async (
 });
 
 it('does not announce recovery on initial connection or carry an outage across Station selections', () => {
-  connectionStatus.reason = 'busy';
+  connectionStatus.reason = 'authentication-rate-limited';
   connectionStatus.status = 'connected';
   const client = new QueryClient();
   const tree = () => (
@@ -980,7 +978,7 @@ it('updates reconnect copy when blocked changes and clears loss on terminal stre
   );
   const view = render(tree());
   connectionStatus.status = 'error';
-  connectionStatus.reason = 'busy';
+  connectionStatus.reason = 'authentication-rate-limited';
   connectionStatus.failureStreak = 3;
   view.rerender(tree());
   expect(toastStore.getSnapshot()[0].message).toContain('Reconnecting');
@@ -1015,7 +1013,7 @@ it('removes an existing lost toast when a decision takes ownership', () => {
   );
   const view = render(tree());
   connectionStatus.status = 'error';
-  connectionStatus.reason = 'busy';
+  connectionStatus.reason = 'authentication-rate-limited';
   connectionStatus.failureStreak = 3;
   view.rerender(tree());
   expect(toastStore.getSnapshot()).toHaveLength(1);

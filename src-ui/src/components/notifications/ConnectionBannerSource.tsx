@@ -248,13 +248,9 @@ export function ConnectionBannerSource() {
       failureStreak >= 3 &&
       notice.connected
     ) {
-      // A Station that cannot be reached is said by its button, on every page.
-      // A toast adds only what the button does not say.
-      if (
-        !blocked &&
-        reason !== 'busy' &&
-        reason !== 'authentication-rate-limited'
-      ) {
+      // A Station that cannot be reached, or is busy, is said by its button on
+      // every page. A toast adds only what the button does not say.
+      if (!blocked && reason !== 'authentication-rate-limited') {
         if (notice.lost) toastStore.dismiss(notice.toast);
         notice.lost = false;
         notice.message = '';
@@ -264,9 +260,7 @@ export function ConnectionBannerSource() {
       const explanation =
         reason === 'authentication-rate-limited' || reason === 'timeout'
           ? connectionFailureCopy(reason, name).summary
-          : reason === 'busy'
-            ? `${name} is busy.`
-            : `Connection to ${name} lost.`;
+          : `Connection to ${name} lost.`;
       const message = blocked
         ? `${explanation} Reconnect needs attention.`
         : `${explanation} Reconnecting…`;
