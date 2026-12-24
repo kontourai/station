@@ -11,7 +11,7 @@ import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { ArchiveGlyph } from '../icons/Glyph';
 
 const CanceledGlyph = /* @__PURE__ */ glyph('M4 4h8v8H4z');
-const NeedsYouGlyph = /* @__PURE__ */ glyph('M8 3v6m0 3v1');
+export const NeedsYouGlyph = /* @__PURE__ */ glyph('M8 3v6m0 3v1');
 
 const WORK_GLYPHS = {
   [WORK_STATUS_WORDS.working]: 'working',

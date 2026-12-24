@@ -8,20 +8,14 @@ import type { AttentionKindFacts } from '../../utils/notificationLabels';
 import { BrandIcon, hasBundledEngineMark } from '../icons/BrandIcon';
 import {
   BellGlyph,
-  CheckGlyph,
-  DiffGlyph,
+  CloseGlyph,
   LockGlyph,
-  MessageGlyph,
   PhoneGlyph,
-  PlugGlyph,
-  PullRequestGlyph,
   ReturnGlyph,
-  SettingsGlyph,
   ShieldGlyph,
-  TargetGlyph,
-  TimeGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { NeedsYouGlyph } from '../status/LiveStatusGlyph';
 import './inboxPresentation.css';
 
 /**
@@ -31,7 +25,7 @@ import './inboxPresentation.css';
  * always neutral: a stored notification's category names where it came from,
  * not whether anything went wrong, and its tone must not claim otherwise.
  */
-export type InboxTone = 'caution' | 'negative' | 'active' | 'neutral';
+export type InboxTone = 'negative' | 'active' | 'neutral';
 
 export interface InboxMark {
   Glyph: ComponentType<{ className?: string }>;
@@ -52,42 +46,21 @@ export function withEngineMark(mark: InboxMark, engine?: string): InboxMark {
     : mark;
 }
 
+/** The chat list's sign for what needs the person: “!” in the accent. */
+const NEEDS_YOU: InboxMark = { Glyph: NeedsYouGlyph, tone: 'active' };
+
 export function attentionKindMark(item: AttentionKindFacts): InboxMark {
-  if (item.interrupted) return { Glyph: WarningGlyph, tone: 'caution' };
+  if (item.interrupted) return { Glyph: WarningGlyph, tone: 'active' };
   switch (item.kind) {
-    case 'approval':
-      return { Glyph: ShieldGlyph, tone: 'caution' };
-    case 'device-pairing':
-      return { Glyph: PhoneGlyph, tone: 'caution' };
-    case 'follow-up-due':
-      return { Glyph: TimeGlyph, tone: 'caution' };
-    case 'notice':
-      return { Glyph: BellGlyph, tone: 'caution' };
-    case 'task-waiting':
-      return { Glyph: TargetGlyph, tone: 'caution' };
-    case 'tool-request':
-      return { Glyph: PlugGlyph, tone: 'caution' };
-    case 'setup-incomplete':
-      return { Glyph: SettingsGlyph, tone: 'caution' };
-    case 'pull-request-feedback':
-      return { Glyph: PullRequestGlyph, tone: 'caution' };
-    case 'gate-route-back':
-      return { Glyph: ReturnGlyph, tone: 'caution' };
-    case 'gate-exception':
-      return { Glyph: TargetGlyph, tone: 'caution' };
     case 'session-failed':
-      return { Glyph: WarningGlyph, tone: 'negative' };
+      return { Glyph: CloseGlyph, tone: 'negative' };
     case 'gate-blocked':
       return { Glyph: LockGlyph, tone: 'negative' };
-    case 'needs_input':
-      return { Glyph: MessageGlyph, tone: 'active' };
-    case 'review_pending':
-    case 'gate-review':
-      return { Glyph: CheckGlyph, tone: 'active' };
-    case 'proposed-change':
-      return { Glyph: DiffGlyph, tone: 'active' };
-    case 'plugin-lifecycle-proposal':
-      return { Glyph: PlugGlyph, tone: 'active' };
+    // It says what happened; nobody has to do anything.
+    case 'gate-route-back':
+      return { Glyph: ReturnGlyph, tone: 'neutral' };
+    default:
+      return NEEDS_YOU;
   }
 }
 

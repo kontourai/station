@@ -80,6 +80,7 @@ import { DecisionError } from '../notifications/DecisionError';
 import {
   InboxContextLine,
   type InboxContextPart,
+  requestHeading,
 } from '../notifications/inboxContext';
 import {
   attentionKindMark,
@@ -133,6 +134,7 @@ export function AttentionCard({
   onOpen,
   confirmedDecision,
   onDecisionConfirmed,
+  compactContext,
   markDoneAvailable = true,
 }: {
   item: AttentionItem;
@@ -160,7 +162,10 @@ export function AttentionCard({
     hadFocus: boolean,
   ) => void;
   markDoneAvailable?: boolean;
+  /** The bell's narrow panel: only the facts that tell work apart. */
+  compactContext?: boolean;
 }) {
+  const heading = requestHeading(item, context);
   const cardRef = useRef<HTMLElement>(null);
   const openOnly =
     item.kind === 'approval'
@@ -223,7 +228,10 @@ export function AttentionCard({
               ) : null}
             </span>
           </div>
-          <div className="attention-item__message">{item.title}</div>
+          <div className="attention-item__message">{heading.title}</div>
+          {heading.ask && (
+            <div className="attention-item__detail">{heading.ask}</div>
+          )}
           {item.kind === 'session-failed' ? (
             <SessionFailedDetail
               item={item}
@@ -240,7 +248,7 @@ export function AttentionCard({
           {item.kind === 'gate-route-back' && (
             <GateRouteBackDetail item={item} />
           )}
-          <InboxContextLine parts={context} />
+          <InboxContextLine parts={heading.context} compact={compactContext} />
         </div>
       </header>
       <div className="attention-item__footer">

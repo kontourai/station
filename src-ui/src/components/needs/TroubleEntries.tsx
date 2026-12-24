@@ -19,6 +19,7 @@ import {
   taskNeedRows,
 } from './needs-model';
 import { groupTrouble } from './trouble-groups';
+import { UndoneRow } from './UndoneRow';
 import { useOpenNeed } from './useOpenNeed';
 
 const NOBODY = new Set<string>();
@@ -59,6 +60,7 @@ export function TroubleEntries({
   selected,
   onSelect,
   onOpen,
+  inlineUndo = false,
 }: {
   rows: readonly InboxUpdate[];
   jobs: readonly SchedulerJob[];
@@ -73,6 +75,8 @@ export function TroubleEntries({
   onSelect?: (key: string) => void;
   /** Told when a row leads away, so a panel can close behind it. */
   onOpen?: () => void;
+  /** Offers Undo in the row's place, where a pop-up would be covered. */
+  inlineUndo?: boolean;
 }) {
   const leaveTo = useOpenNeed(() => {});
   const openNeed = (need: Need) => {
@@ -100,6 +104,16 @@ export function TroubleEntries({
   const needOf = (item: AttentionItem): Need | undefined =>
     attentionNeeds([item], NOBODY, projectNames, now)[0];
   const single = (row: InboxUpdate) => {
+    const phase = inlineUndo ? completion.phase(row) : undefined;
+    if (phase)
+      return (
+        <UndoneRow
+          key={`${row.kind}:${row.id}`}
+          of="need-row"
+          phase={phase}
+          undoKeys={[completion.key(row)]}
+        />
+      );
     const need =
       row.kind === 'attention' && fitsOneRow(row)
         ? needOf(row.item)
@@ -162,6 +176,17 @@ export function TroubleEntries({
       ))}
       {groupTrouble(rows.filter((row) => !isTask(row))).map((group) => {
         if (group.kind === 'one') return single(group.row);
+        // Marked done together, so they come back together.
+        const phases = group.rows.map(completion.phase);
+        if (phases.every((phase) => phase !== undefined))
+          return (
+            <UndoneRow
+              key={group.key}
+              of="need-row"
+              phase={phases.includes('pending') ? 'pending' : 'committing'}
+              undoKeys={group.rows.map(completion.key)}
+            />
+          );
         const expanded = open === group.key;
         const eligible = group.rows.filter(completion.eligible);
         return (

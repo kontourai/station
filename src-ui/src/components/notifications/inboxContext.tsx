@@ -166,6 +166,28 @@ export function inboxContextParts(facts: ContextFacts): InboxContextPart[] {
   return parts;
 }
 
+/**
+ * What a request is headed with: the chat it comes from, by the name the chat
+ * list and Home use, and then what it asks. A chat this page does not know
+ * leaves the request's own words as the heading.
+ */
+export function requestHeading(
+  item: AttentionItem,
+  context: readonly InboxContextPart[],
+): { title: string; ask?: string; context: readonly InboxContextPart[] } {
+  const chat =
+    item.kind === 'approval' || item.kind === 'review_pending'
+      ? context.find((part) => part.kind === 'chat')
+      : undefined;
+  return chat
+    ? {
+        title: chat.value,
+        ask: item.title,
+        context: context.filter((part) => part !== chat),
+      }
+    : { title: item.title, context };
+}
+
 /** The session an attention item is about, by the ids its contract carries. */
 function attentionThreadId(item: AttentionItem): string | undefined {
   if ('requestReference' in item && item.requestReference)

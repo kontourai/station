@@ -12,19 +12,14 @@
   font-size: var(--st-heading);
 }
 
-.inbox-mark--caution {
-  background: var(--k-caution-soft);
-  color: var(--k-caution);
-}
-
 .inbox-mark--negative {
   background: var(--k-negative-soft);
   color: var(--k-negative);
 }
 
 .inbox-mark--active {
-  background: var(--k-active-soft);
-  color: var(--k-active);
+  background: color-mix(in oklab, var(--st-accent) 12%, transparent);
+  color: var(--st-accent);
 }
 
 /* An engine-led tile: the engine's own mark, with the row kind's glyph as a

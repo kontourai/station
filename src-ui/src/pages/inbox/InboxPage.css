@@ -181,7 +181,7 @@
 }
 
 .inbox-page__card--needs {
-  border-color: color-mix(in srgb, var(--k-caution) 40%, var(--k-line));
+  border-color: color-mix(in srgb, var(--st-accent) 40%, var(--k-line));
 }
 
 :is(.inbox-page__card--needs, .inbox-page__card--updates) > * {
@@ -209,14 +209,14 @@
 /* Something waits: a notice, in the space that was already there. */
 .inbox-page__calm[data-waiting],
 .button.inbox-page__show-new {
-  border-color: var(--k-caution);
-  background: var(--k-caution-soft);
+  border-color: var(--st-accent);
+  background: color-mix(in oklab, var(--st-accent) 12%, var(--k-panel));
   color: var(--k-text);
 }
 
 .inbox-page__calm[data-waiting] > .finished-row__mark,
 .inbox-page__show-new > svg {
-  color: var(--k-caution);
+  color: var(--st-accent);
 }
 
 .inbox-page__empty,

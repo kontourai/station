@@ -242,18 +242,6 @@
   display: none;
 }
 
-/* In the tray the context line is one line; the page shows it in full. */
-.notification-history .inbox-context {
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-
-/* Keep the machine legible when a long project or agent shares the tray. */
-.notification-history .inbox-context__part--station {
-  flex: none;
-  max-inline-size: 40%;
-}
-
 .notification-history__actions {
   display: flex;
   flex-wrap: wrap;

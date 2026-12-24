@@ -127,9 +127,7 @@ function NotificationHistoryPanel({
   const rest = lists.needsYou.filter(({ item }) => item.kind !== 'request');
   const shownRest = firstRows(rest, TROUBLE_LIMIT);
   const trouble = shownRest.flatMap(({ item }) =>
-    item.kind === 'update' && !completion.phase(item.update)
-      ? [item.update]
-      : [],
+    item.kind === 'update' ? [item.update] : [],
   );
   const failingJobs = shownRest.flatMap(({ item }) =>
     item.kind === 'automation' ? [item.job] : [],
@@ -235,6 +233,7 @@ function NotificationHistoryPanel({
                 item={item}
                 pendingPairingCount={pendingPairingCount}
                 context={contextFor.forAttention(item)}
+                compactContext
                 onOpen={onClose}
                 confirmedDecision={receipt}
                 onDecisionConfirmed={(decision, hadFocus) => {
@@ -266,6 +265,7 @@ function NotificationHistoryPanel({
                 snooze={snooze}
                 projectNames={projectNames}
                 onOpen={onClose}
+                inlineUndo
               />
             )}
             {total > shown && (

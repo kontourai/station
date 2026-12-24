@@ -205,8 +205,6 @@ function ExactRequestDecisionRow({
         }
       />
     );
-  } else if (query.isLoading) {
-    state = <SkeletonBlock label="Loading request" />;
   } else if (result && result.state !== 'open') {
     state = (
       <p className="exact-request__note" role="status">
@@ -267,6 +265,16 @@ function ExactRequestDecisionRow({
         decision.decide(choice);
       }}
     />
+  ) : query.isLoading && !conversationRow ? (
+    // The same box and bar as the request, so its arrival moves nothing.
+    <>
+      <div className="exact-request__box">
+        <SkeletonBlock count={1} label="Loading request" />
+      </div>
+      <div className="exact-request__bar">
+        <div className="exact-request__links">{openLink}</div>
+      </div>
+    </>
   ) : (
     <>
       {state}
@@ -291,7 +299,7 @@ function ExactRequestDecisionRow({
     return null;
   return (
     <div
-      className={`exact-request${conversationRow ? ' exact-request--row inbox-row__approval' : ''}`}
+      className={`exact-request${conversationRow ? ' exact-request--row inbox-row__approval' : ' exact-request--card'}`}
       data-testid="exact-request-inline"
       data-expanded={(summary && reviewing) || undefined}
       tabIndex={-1}
@@ -432,13 +440,15 @@ function ExactDecisionControls({
   return (
     <>
       {command ? (
-        <pre
-          className={`exact-request__command${expanded ? '' : ' exact-request__command--clamped'}`}
-          id={commandId}
-          ref={commandRef}
-        >
-          {command}
-        </pre>
+        <div className="exact-request__box">
+          <pre
+            className={`exact-request__command${expanded ? '' : ' exact-request__command--clamped'}`}
+            id={commandId}
+            ref={commandRef}
+          >
+            {command}
+          </pre>
+        </div>
       ) : detail.body ? (
         <p className="exact-request__body">{detail.body}</p>
       ) : null}
@@ -457,6 +467,8 @@ function ExactDecisionControls({
       )}
       <div className="exact-request__bar">
         <div className="exact-request__links">
+          {/* First, where it already stood while the request loaded. */}
+          {openLink}
           <button
             className="exact-request__toggle"
             type="button"
@@ -477,7 +489,6 @@ function ExactDecisionControls({
               {expanded ? 'Show less' : 'Show all'}
             </button>
           )}
-          {openLink}
         </div>
         {canShowDecision && !state && (
           <div className="exact-request__actions">

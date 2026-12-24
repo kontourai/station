@@ -1,35 +1,34 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { relativeTime } from '../../utils/relativeTime';
 import type { WorkFacts } from '../../views/home/work-facts';
 import { Button } from '../Button';
-import {
-  LockGlyph,
-  QuestionGlyph,
-  ShieldGlyph,
-  TargetGlyph,
-  WarningGlyph,
-} from '../icons/Glyph';
+import { LockGlyph, WarningGlyph } from '../icons/Glyph';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
+import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import { ListRow } from './ListRow';
-import type { Need, NeedKind } from './needs-model';
+import type { Need } from './needs-model';
 import { WorkEntry } from './WorkEntry';
 import './needs.css';
 
-const GLYPHS: Record<NeedKind, () => ReactNode> = {
-  approval: () => <ShieldGlyph />,
-  answer: () => <QuestionGlyph />,
-  waiting: () => <QuestionGlyph />,
-  failed: () => <WarningGlyph />,
-  blocked: () => <LockGlyph />,
-  review: () => <TargetGlyph />,
-};
-
-/** The mark of what a waiting thing asks for; its words say the same. */
-export function NeedMark({ kind }: { kind: NeedKind }) {
+/** The chat list's signs; the row's words say the same. */
+export function NeedMark({
+  kind,
+  interrupted,
+}: Pick<Need, 'kind' | 'interrupted'>) {
   return (
-    <span className="need-row__mark" data-kind={kind} aria-hidden="true">
-      {GLYPHS[kind]()}
+    <span
+      className="need-row__mark"
+      data-kind={interrupted ? 'interrupted' : kind}
+      aria-hidden="true"
+    >
+      {interrupted ? (
+        <WarningGlyph />
+      ) : kind === 'blocked' ? (
+        <LockGlyph />
+      ) : (
+        <LiveStatusGlyph kind={kind === 'failed' ? 'failed' : 'needs-you'} />
+      )}
     </span>
   );
 }
@@ -103,7 +102,7 @@ export function NeedRow({
       onSnoozeMenu={() => setMenuOpen(true)}
       gesture={gesture}
     >
-      <NeedMark kind={need.kind} />
+      <NeedMark kind={need.kind} interrupted={need.interrupted} />
       {'work' in target ? (
         <WorkEntry
           item={target.work}

@@ -80,14 +80,84 @@
 .exact-request__command {
   min-width: 0;
   margin: 0;
-  padding: var(--k-space-2) var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  background: var(--k-bg);
   color: var(--k-text);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* The box grows, never the text in it: whether all of it is shown is measured
+   on the text itself. */
+/* The padding is the box's: inside the text it would show half a fifth line. */
+.exact-request__box {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--k-space-2) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-bg);
+}
+
+/* On a card the request has its room before it is read: four lines and the
+   bar, the most it takes until the person unfolds it. What stands below never
+   moves, not when it arrives and not when it is answered. */
+.exact-request--card {
+  --exact-request-line: calc(var(--k-text-sm) * 1.5);
+  --exact-request-button: max(
+    32px,
+    var(--st-control-h),
+    var(--touch-target-min, 0px)
+  );
+  --exact-request-bar: var(--exact-request-button);
+  min-block-size: calc(
+    4 *
+    var(--exact-request-line) +
+    3 *
+    var(--k-space-2) +
+    2px +
+    var(--exact-request-bar)
+  );
+}
+
+.exact-request--card > .exact-request__box {
+  flex: 1 0 auto;
+}
+
+/* One waiting line, where the request's first line will stand. */
+.exact-request__box > .skeleton-block {
+  padding: 0;
+}
+.exact-request__box > .skeleton-block > .skeleton {
+  inline-size: 60%;
+  block-size: var(--exact-request-line);
+  min-block-size: 0;
+}
+
+.exact-request--card .exact-request__command {
+  line-height: var(--exact-request-line);
+}
+
+.exact-request--card > .exact-request__bar {
+  min-block-size: var(--exact-request-bar);
+  margin-block-start: auto;
+}
+
+/* A narrow card: the ways to look above the ways to answer. */
+@container (inline-size < 34rem) {
+  .exact-request--card {
+    --exact-request-bar: calc(
+      2 *
+      var(--exact-request-button) +
+      var(--k-space-2)
+    );
+  }
+  .exact-request--card > .exact-request__bar {
+    align-content: start;
+  }
+  .exact-request--card > .exact-request__bar > * {
+    flex: 1 0 100%;
+    min-block-size: var(--exact-request-button);
+  }
 }
 
 .exact-request__command--clamped {

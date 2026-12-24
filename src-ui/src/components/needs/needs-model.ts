@@ -9,6 +9,7 @@ import {
 import { explainSessionFailure } from '../../utils/attention';
 import { messageTime } from '../../utils/relativeTime';
 import { sessionFailureFacts } from '../../utils/sessionFailureFacts';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   foldWaitingTasks,
   type HomeLaneItem,
@@ -34,6 +35,8 @@ export type NeedKind =
 export interface Need {
   key: string;
   kind: NeedKind;
+  /** Cut off, not broken: it can go on from where it was. */
+  interrupted?: boolean;
   title: string;
   /** After the title, never cut: how many things this row stands for. */
   count?: string;
@@ -104,10 +107,13 @@ function workNeed(
         ? attentionWord('approval')
         : kind === 'answer'
           ? 'Needs an answer'
-          : (status.detail ?? 'Waits for you');
+          : kind === 'failed'
+            ? [status.word, status.detail].filter(Boolean).join(' · ')
+            : (status.detail ?? 'Waits for you');
   return {
     key: item.stableId,
     kind,
+    interrupted: status.rung === 'interrupted',
     title: item.title,
     place: workPlace(item),
     by: item.kind === 'task' ? 'Task' : item.agentLabel,
@@ -217,6 +223,7 @@ export function attentionNeeds(
       : item.kind === 'session-failed'
         ? // When a limit resets and how often it failed come before the cause.
           [
+            ...(item.earlierFailureCount ? [] : [WORK_STATUS_WORDS.failed]),
             ...sessionFailureFacts(item, now),
             explainSessionFailure(item).cause,
           ].join(' · ')
@@ -229,6 +236,7 @@ export function attentionNeeds(
       {
         key: `attention:${item.id}`,
         kind,
+        interrupted: Boolean(cutOff),
         title: item.title,
         place: place || what,
         ...(item.kind === 'task-waiting' ? { by: 'Task' } : {}),

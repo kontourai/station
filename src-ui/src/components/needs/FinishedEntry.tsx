@@ -1,7 +1,6 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
-import { Button } from '../Button';
 import { InboxDeliveryFlag } from '../notifications/InboxDeliveryFlag';
 import type {
   InboxUpdate,
@@ -10,8 +9,8 @@ import type {
 import type { InboxContextPart } from '../notifications/inboxContext';
 import { useNotificationMuteActions } from '../notifications/NotificationEnvelopeControls';
 import { snoozeMenuItems, type useInboxSnooze } from '../notifications/snooze';
-import { undoPendingAction } from '../undo/undoable-actions';
 import { FinishedRow } from './FinishedRow';
+import { UndoneRow } from './UndoneRow';
 
 export const finishedUpdate = (item: Notification): InboxUpdate => ({
   kind: 'notification',
@@ -52,21 +51,11 @@ export function FinishedEntry({
   const phase = completion.phase(update);
   if (phase)
     return inlineUndo ? (
-      <li className="finished-row finished-row__undone">
-        <span role="status">
-          {phase === 'pending' ? 'Marked done' : 'Saving…'}
-        </span>
-        {phase === 'pending' && (
-          <Button
-            variant="ghost"
-            tone="link"
-            size="sm"
-            onClick={() => undoPendingAction(completion.key(update))}
-          >
-            Undo
-          </Button>
-        )}
-      </li>
+      <UndoneRow
+        of="finished-row"
+        phase={phase}
+        undoKeys={[completion.key(update)]}
+      />
     ) : null;
   return (
     <FinishedRow

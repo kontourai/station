@@ -29,7 +29,7 @@ import type {
 } from '../../types';
 import { ChatInputArea } from '../chat/ChatInputArea';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
-import { ErrorState, SkeletonBlock } from '../state';
+import { ErrorState } from '../state';
 import './NeedsInputReply.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -251,7 +251,10 @@ export function NeedsInputReply({
         </p>
       ) : null}
       {query.isFetching ? (
-        <SkeletonBlock count={1} label="Checking input request" />
+        // Said, not drawn: a line here would push the box under the pointer.
+        <span className="sr-only" role="status">
+          Checking input request
+        </span>
       ) : !context && !changed ? (
         <ErrorState
           title={

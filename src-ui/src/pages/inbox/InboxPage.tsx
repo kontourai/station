@@ -36,7 +36,10 @@ import {
   linkedRequest,
 } from '../../components/notifications/inbox-lists';
 import { useInboxUpdateCompletion } from '../../components/notifications/inbox-updates';
-import { useInboxContext } from '../../components/notifications/inboxContext';
+import {
+  requestHeading,
+  useInboxContext,
+} from '../../components/notifications/inboxContext';
 import {
   snoozeMenuItems,
   useInboxSnooze,
@@ -380,7 +383,13 @@ function Inbox({
                     (need) => (
                       <NeedRow
                         key={need.key}
-                        need={need}
+                        need={{
+                          ...need,
+                          title: requestHeading(
+                            item,
+                            contextFor.forAttention(item),
+                          ).title,
+                        }}
                         now={now}
                         selected
                         onSelect={() => {}}

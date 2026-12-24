@@ -120,11 +120,15 @@ const writes = (page: Page) =>
 const reopen = (page: Page) =>
   page.evaluate(() => (window as unknown as { openBell(): void }).openBell());
 /** The collapsed rows, in the bell's list. */
-const collapsed = (page: Page) => page.locator('.notification-history__done');
+const collapsed = (page: Page) => page.locator('.need-row__undone');
 const rowCount = (page: Page, title: string) => page.getByText(title).count();
-/** Mark done is housekeeping: it lives in the first row's ⋯ menu. */
+/** Mark done is housekeeping: it lives in the first row's menu. */
 const markFirstDone = async (page: Page) => {
-  await page.getByRole('button', { name: 'More actions' }).first().click();
+  const row = page.locator('.need-row:not(.need-row__undone)').first();
+  // A held finger opens the menu on a phone, which shows no button for it.
+  if (page.viewportSize()!.width < 600)
+    await row.dispatchEvent('contextmenu', { button: 2 });
+  else await row.getByRole('button', { name: /^Actions for / }).click();
   await page.getByRole('menuitem', { name: 'Mark done' }).click();
 };
 
@@ -194,19 +198,16 @@ for (const [label, width, height] of [
         // A collapsed row's label starts where a normal row's content starts,
         // so the text does not jump sideways when a row collapses.
         const insets = await page.evaluate((title) => {
-          const label = document.querySelector(
-            '.notification-history__done-label',
-          );
+          const label = document.querySelector('.need-row__undone > span');
           const titleNode = [
-            ...document.querySelectorAll('.notification-history__item *'),
+            ...document.querySelectorAll('.need-row__title'),
           ].find((node) => node.textContent?.trim() === title);
-          const item = titleNode?.closest('.notification-history__item');
-          const firstChild = item?.firstElementChild;
+          const item = titleNode?.closest('.need-row');
+          const firstChild = titleNode;
           const left = (node: Element | null | undefined) =>
             node?.getBoundingClientRect().left ?? Number.NaN;
           return {
-            collapsed:
-              left(label) - left(label?.closest('.notification-history__done')),
+            collapsed: left(label) - left(label?.closest('.need-row__undone')),
             normal: left(firstChild) - left(item),
           };
         }, FIRST);

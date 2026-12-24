@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { groupByDay, inboxDayLabel } from '../inboxPresentation';
+import { NeedsYouGlyph } from '../../status/LiveStatusGlyph';
+import {
+  attentionKindMark,
+  groupByDay,
+  inboxDayLabel,
+} from '../inboxPresentation';
 
 // Local-time construction, so "yesterday" is the reader's calendar day.
 const now = new Date(2026, 9, 28, 0, 30);
@@ -28,5 +33,21 @@ describe('groupByDay', () => {
       'Today',
       'Yesterday',
     ]);
+  });
+});
+
+describe('attentionKindMark', () => {
+  test.each(['approval', 'needs_input', 'device-pairing', 'notice'] as const)(
+    '%s has the chat list’s sign for what needs the person',
+    (kind) => {
+      expect(attentionKindMark({ kind })).toEqual({
+        Glyph: NeedsYouGlyph,
+        tone: 'active',
+      });
+    },
+  );
+
+  test('a failed chat is the only one of them in red', () => {
+    expect(attentionKindMark({ kind: 'session-failed' }).tone).toBe('negative');
   });
 });

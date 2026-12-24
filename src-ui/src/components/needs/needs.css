@@ -10,12 +10,18 @@
   padding-inline: var(--k-space-4);
 }
 /* Every row's words start at the same place, whatever mark is before them. */
-.need-row > :is(.need-row__mark, .live-status-glyph) {
+.need-row > :is(.need-row__mark, .need-row__state) {
+  display: grid;
   flex: none;
+  place-items: center;
   inline-size: 2rem;
 }
-.need-row > .live-status-glyph {
-  justify-content: center;
+.need-row__state[data-tone="active"] {
+  color: var(--k-active);
+}
+/* Amber is for what might be stuck, and for nothing else. */
+.need-row__state[data-tone="caution"] {
+  color: var(--k-caution);
 }
 .need-row + .need-row {
   border-block-start: var(--k-border-thin) solid var(--k-line);
@@ -25,18 +31,14 @@
   background: var(--k-active-soft);
 }
 .need-row__mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 2rem;
   block-size: 2rem;
   border-radius: var(--k-radius-sm);
-  background: color-mix(in oklab, var(--k-caution) 16%, transparent);
-  color: var(--k-caution);
-}
-.need-row__mark[data-kind="calm"] {
   background: color-mix(in oklab, var(--st-accent) 12%, transparent);
   color: var(--st-accent);
+}
+.need-row__mark[data-kind="failed"] {
+  background: var(--k-negative-soft);
+  color: var(--k-negative);
 }
 .need-row__text {
   display: flex;
@@ -151,6 +153,19 @@
   width: var(--k-space-1);
   background: var(--k-brand);
   content: "";
+}
+
+/* Marked done, as tall as the row it stands for, words where they stood. */
+.need-row__undone {
+  justify-content: space-between;
+  padding-inline-start: calc(var(--k-space-4) + 2rem + var(--k-space-3));
+  color: var(--k-text-muted);
+}
+
+/* It leaves in seconds, so it is never a small target. */
+:is(.need-row__undone, .finished-row__undone) > .button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
 }
 
 .needs-list,
