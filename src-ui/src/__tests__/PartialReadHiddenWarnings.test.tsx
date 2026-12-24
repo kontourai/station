@@ -202,10 +202,11 @@ describe('Home remote work', () => {
   });
 
   it('a refusal keeps its way to access and cannot be hidden', () => {
-    render(
-      home({ error: { description: 'Sign in to this Station to see it.' } }),
-    );
+    render(home({ error: { refused: 'signed-out' } }));
     expect(screen.getByText('Remote work unavailable')).toBeTruthy();
+    expect(
+      screen.getByText('Sign in to this Station to see remote work.'),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', hide)).toBeNull();
   });
 

@@ -40,11 +40,7 @@ import { AgentIcon } from '../icons/AgentIcon';
 import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
-import { Skeleton } from '../state';
-import {
-  AttachedNotice,
-  type AttachedNoticeMessage,
-} from '../state/AttachedNotice';
+import { AttachedNotice, type AttachedNoticeMessage, Skeleton } from '../state';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import './StartComposer.css';

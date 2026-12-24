@@ -1,4 +1,3 @@
-import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   findPrimaryChatLayout,
   type LayoutMetadataReadView,
@@ -48,7 +47,6 @@ import {
   useDockSlotDevice,
 } from '../../hooks/useIsMobile';
 import { useOwnFailure } from '../../hooks/useOwnFailure';
-import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { pagePresses } from '../../lib/page-presses';
 import {
   isRemoteInventoryUnavailable,
@@ -56,7 +54,6 @@ import {
   optionalRemoteInventoryRefetch,
   stationViewReadQueryOptions,
 } from '../../lib/queryDefaults';
-import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { withConversationInventory } from './conversation-inventory-facts';
@@ -155,24 +152,16 @@ function useHomeWorkData(): HomeWorkData {
   const ownRemoteFailure = useOwnFailure(
     remoteSessions.isError && !remoteAccessRefused,
   );
-  // Advice the reader can follow: a browser on the Station's own computer. A
-  // phone, or a browser reaching it over the network, is on another one.
-  const { isMobile } = usePlatformProfile();
-  const canOpenHere =
-    !isMobile &&
-    isLoopbackOrigin(new URL(apiBase, window.location.href).origin);
   const remoteReadError =
     remoteSessions.isError &&
     (remoteAccessRefused ? refusalMatters : ownRemoteFailure) &&
     !(remoteError instanceof StationHttpError && remoteError.status === 404)
       ? {
-          description: remoteAccessRefused
-            ? remoteError.status === 401
-              ? 'Sign in to this Station to see remote work.'
-              : canOpenHere
-                ? `Run “station open” on ${currentDeviceNoun().stationComputer} to see work on your other Stations.`
-                : "This sign-in can't show work on other computers."
-            : undefined,
+          refused: !remoteAccessRefused
+            ? undefined
+            : remoteError.status === 401
+              ? 'signed-out'
+              : 'scope',
           retry: remoteAccessRefused
             ? undefined
             : () => void remoteSessions.refetch(),
