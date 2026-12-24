@@ -870,7 +870,8 @@ function createProjectTaskRoomHistoryInternal(
     input: Parameters<ProjectTaskRoomHistory['sealSource']>[0],
   ): ReturnType<ProjectTaskRoomHistory['sealSource']> {
     const result = await writeTransfer(input);
-    return result.kind === 'activated' ||
+    return result.kind === 'unavailable' ||
+      result.kind === 'activated' ||
       result.kind === 'ready' ||
       result.kind === 'imported' ||
       result.kind === 'exported'
@@ -1006,6 +1007,12 @@ function createProjectTaskRoomHistoryInternal(
       stored.rolledBack === true
     )
       return deniedBeforeTaskCommit;
+    if (
+      isPlainOwn(stored, ['kind', 'reason']) &&
+      stored.kind === 'unavailable' &&
+      stored.reason === 'unanswered'
+    )
+      return { kind: 'unavailable', reason: 'unanswered' };
     if (
       isPlainOwn(stored, ['kind']) &&
       [

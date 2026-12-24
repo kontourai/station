@@ -1382,7 +1382,7 @@ test('a busy folder names its Task, keeps the text and sends again as a new requ
   });
   expect(link.getAttribute('href')).toBe('/tasks/task%2F2');
   expect(link.closest('[role="status"]')?.textContent).toBe(
-    'Another agent is working in this Project’s folder: Fix the checkout total. Nothing was sent. Send again when it has finished.',
+    'Another agent is working in this Project’s folder: Fix the checkout total. Nothing was sent.',
   );
   expect(document.body.textContent).not.toMatch(/unknown outcome|confirm/i);
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toContain(

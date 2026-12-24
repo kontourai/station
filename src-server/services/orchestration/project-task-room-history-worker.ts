@@ -1061,6 +1061,7 @@ async function sealSource(
   return (
     (await retryUnanswered(() => sealSourceOnce(request, requestId))) ?? {
       kind: 'unavailable',
+      reason: 'unanswered',
     }
   );
 }

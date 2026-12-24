@@ -24,11 +24,13 @@ import {
   LiveWorkSession,
 } from '../../../domain/live-work-session.js';
 import { SharedWorkingState } from '../../../domain/shared-working-state.js';
+import type { Logger } from '../../../utils/logger.js';
 import { TaskGraphService } from '../../projects/task-graph-service.js';
 import { TaskRoomWorkModule } from '../../projects/task-room-work-module.js';
 import { EventStore } from '../event-store.js';
 import { projectTaskRoomDocumentId } from '../project-task-room-document-id.js';
 import { projectTaskRoomChannelId } from '../project-task-room-history.js';
+import type { ReplicaOutcome } from '../project-task-room-replica.js';
 import {
   canCollectLiveActivityRoom,
   LIVE_ACTIVITY_MAX_ROOM_SCAN,
@@ -37,6 +39,11 @@ import {
   ProjectTaskRoomRuntime,
 } from '../project-task-room-runtime.js';
 import type { SharedTaskRoomTurn } from '../shared-task-room-turn.js';
+
+const { warnings } = vi.hoisted(() => ({ warnings: vi.fn<Logger['warn']>() }));
+vi.mock('../../../utils/logger.js', () => ({
+  createLogger: (): Pick<Logger, 'warn'> => ({ warn: warnings }),
+}));
 
 const task = {
   id: 'task-1',
@@ -272,6 +279,8 @@ function runtimeComposition(
         }
       | undefined
     >;
+    /** What moving this Task's room answers, instead of moving it. */
+    transferOutcome?: ReplicaOutcome;
   } = {},
 ) {
   const taskRecord = options.taskRecord ?? task;
@@ -291,6 +300,12 @@ function runtimeComposition(
   const runtime = new ProjectTaskRoomRuntime({
     taskGraph: {
       readTaskView: (id) => (id === taskRecord.id ? taskRecord : null),
+      ...(options.transferOutcome
+        ? {
+            transferRoom: (_input, transfer) =>
+              transfer({ taskCreatedAt: '', taskDigest: '' }),
+          }
+        : {}),
     },
     projectForId: (id) =>
       id === task.projectId || (options.sharedTurns && id === 'project')
@@ -325,6 +340,9 @@ function runtimeComposition(
       });
       return {
         ...history,
+        ...(options.transferOutcome
+          ? { transferReplica: async () => options.transferOutcome! }
+          : {}),
         findByProposal: async (
           input: Parameters<typeof history.findByProposal>[0],
         ) => {
@@ -584,6 +602,50 @@ function fixture(
 }
 
 describe('ProjectTaskRoomRuntime', () => {
+  test.each([
+    [
+      { kind: 'unavailable', reason: 'unanswered' } as const,
+      'Station was too busy to confirm the permission in time',
+    ],
+    [{ kind: 'unavailable' } as const, 'the room could not be read or written'],
+  ])(
+    'a move that gives up logs the Task and why: %j',
+    async (transferOutcome, reason) => {
+      warnings.mockClear();
+      const store = new EventStore(
+        join(makeTempDir('station-room-move-log-'), 'orchestration.sqlite'),
+      );
+      const { runtime } = runtimeComposition(store, { transferOutcome });
+      try {
+        await expect(
+          runtime.transferRoomReplica({
+            taskId: task.id,
+            channelId: projectTaskRoomChannelId({
+              projectId: task.projectId,
+              projectSlug: 'project',
+              taskId: task.id,
+            }),
+            request: new Request('http://station'),
+            replica: { action: 'check' },
+            controllerDeviceId: 'device-1',
+            environmentId: 'environment-1',
+            operationId: 'operation-1',
+            sourceHomeRef: 'home-a',
+            targetHomeRef: 'home-b',
+            current: () => true,
+          }),
+        ).resolves.toEqual({ kind: 'unavailable' });
+        expect(warnings).toHaveBeenCalledWith(
+          'A Task could not be moved and stays where it is',
+          { taskId: task.id, task: task.title, step: 'check', reason },
+        );
+      } finally {
+        await runtime.close();
+        store.close();
+      }
+    },
+  );
+
   test('a human message bound to an earlier Task incarnation never appends to its replacement', async () => {
     const directory = makeTempDir('station-room-message-incarnation-');
     const path = join(directory, 'orchestration.sqlite');

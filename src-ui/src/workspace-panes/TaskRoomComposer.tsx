@@ -122,18 +122,18 @@ function AgentRequestNotSent({ refusal }: { refusal: AgentRequestRefusal }) {
               </a>
             </>
           ) : null}
-          . Nothing was sent. Send again when it has finished.
+          . Nothing was sent.
         </>
       );
     }
     case 'own-copy':
-      return 'This Project gives each agent its own copy of the folder, and an agent asked in a Task can’t use one yet. Nothing was sent. Start a chat in the Project instead.';
+      return 'An agent asked in a Task can’t work in its own copy of the folder yet. Nothing was sent, so start a chat in the Project instead.';
     case 'capacity':
       return 'This Station holds as many agent requests as it can. Nothing was sent.';
     case 'context':
-      return 'The Task brief changed. Nothing was sent. Refresh the brief, then send again.';
+      return 'The Task brief changed, so nothing was sent. Refresh the brief, then send again.';
     default:
-      return 'The agent couldn’t be started. Nothing was sent. You can send again.';
+      return 'The agent couldn’t be started, so nothing was sent. You can send again.';
   }
 }
 

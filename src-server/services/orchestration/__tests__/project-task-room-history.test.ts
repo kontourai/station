@@ -1795,6 +1795,37 @@ describe('ProjectTaskRoomHistory v2', () => {
     15_000,
   );
 
+  it('a move that is never answered in time says so and leaves the Task here', async () => {
+    let answers = true;
+    const room = history(databasePath(), {
+      capabilities: {
+        async resolve(input) {
+          // Later than the worker keeps its lock for, every time.
+          if (input.required === 'home-transfer' && !answers)
+            await new Promise((resolve) => setTimeout(resolve, 300));
+          return capabilities.resolve(input);
+        },
+      },
+    });
+    try {
+      await room.open({ grant: grant('discover') });
+      answers = false;
+      await expect(
+        room.transferReplica({
+          grant: grant('home-transfer'),
+          ...sealIntent,
+          replica: { action: 'check' },
+          current: () => true,
+        }),
+      ).resolves.toEqual({ kind: 'unavailable', reason: 'unanswered' });
+      await expect(room.append(message('still-here'))).resolves.toMatchObject({
+        kind: 'committed',
+      });
+    } finally {
+      await room.close();
+    }
+  }, 15_000);
+
   it('settles an exited real worker and lazily reopens durable history on the next request', async () => {
     let clock: ReturnType<typeof vi.spyOn> | undefined;
     const room = history();

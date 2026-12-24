@@ -113,11 +113,7 @@ function editor() {
 
 /** Offered only once Station's own quiet tries did not help. */
 function manualRetry() {
-  return screen.findByRole(
-    'button',
-    { name: 'Retry edit' },
-    { timeout: 10_000 },
-  );
+  return screen.findByRole('button', { name: 'Retry' }, { timeout: 10_000 });
 }
 
 function changeDraft(value = 'local draft') {
@@ -711,7 +707,7 @@ describe('TaskRoomEditorPane', () => {
       expect(
         screen.getByText(kind === 'committed' ? 'Saved' : 'Saved'),
       ).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Retry edit' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
       expect(mocks.refetchAuthoritative).toHaveBeenCalledTimes(
         kind === 'duplicate' ? 1 : 0,
       );
@@ -922,7 +918,7 @@ describe('TaskRoomEditorPane', () => {
             'task two document',
           ),
         );
-        expect(screen.queryByText(/may already be saved/i)).toBeNull();
+        expect(screen.queryByText(/isn’t saved yet/)).toBeNull();
       }
     },
   );
@@ -972,8 +968,18 @@ describe('TaskRoomEditorPane', () => {
     changeDraft('possibly saved');
     fireEvent.blur(editor());
     const retry = await manualRetry();
-    expect(screen.getByText(/may already be saved/i)).toBeTruthy();
+    expect(screen.getByText(/isn’t saved yet/).textContent).toBe(
+      'Your last change isn’t saved yet. Keep this page open, Station keeps trying.',
+    );
+    // The line above the brief stays, so nothing moves when the note comes.
+    expect(screen.getByText('Saving brief…')).toBeTruthy();
     expect((editor() as HTMLTextAreaElement).value).toBe('possibly saved');
+    // It goes on trying without a press.
+    const tries = mocks.batch.mock.calls.length;
+    await waitFor(
+      () => expect(mocks.batch.mock.calls.length).toBeGreaterThan(tries),
+      { timeout: 10_000 },
+    );
     mocks.batch.mockResolvedValue({
       kind: 'committed',
       revision: 'revision-2',
@@ -983,7 +989,79 @@ describe('TaskRoomEditorPane', () => {
     await waitFor(() =>
       expect((editor() as HTMLTextAreaElement).value).toBe('server settled'),
     );
+    expect(screen.queryByText(/isn’t saved yet/)).toBeNull();
+  }, 25_000);
+
+  test('typing on while an edit is repeated loses nothing and is saved after it', async () => {
+    mocks.plan.mockResolvedValue(planned());
+    mocks.batch
+      .mockResolvedValueOnce({ kind: 'unavailable' })
+      .mockResolvedValueOnce({
+        kind: 'committed',
+        revision: 'revision-2',
+        text: 'first words',
+      })
+      .mockResolvedValueOnce({
+        kind: 'committed',
+        revision: 'revision-3',
+        text: 'first words, and more',
+      });
+    mocks.adoptCommitted.mockImplementation(
+      (_client, _task, _observed, settled) => {
+        const next = { ...settled, kind: 'snapshot' };
+        mocks.document.data = next;
+        return next;
+      },
+    );
+    render(<TaskRoomEditorPane taskId="task-1" />);
+    changeDraft('first words');
+    fireEvent.blur(editor());
+    await waitFor(() => expect(mocks.batch).toHaveBeenCalledTimes(1));
+    changeDraft('first words, and more');
+    await waitFor(() => expect(mocks.batch).toHaveBeenCalledTimes(3), {
+      timeout: 10_000,
+    });
+    await screen.findByText('Saved');
+    expect((editor() as HTMLTextAreaElement).value).toBe(
+      'first words, and more',
+    );
+    expect(mocks.plan.mock.calls.map(([input]) => input.desiredText)).toEqual([
+      'first words',
+      'first words, and more',
+    ]);
   }, 15_000);
+
+  test('leaving while an edit cannot be saved waits for it, and closing the window asks first', async () => {
+    navigationStore.navigate('/brief-unsaved-editor');
+    mocks.plan.mockResolvedValue(planned());
+    mocks.batch.mockResolvedValue({ kind: 'unavailable' });
+    mocks.adoptCommitted.mockReturnValue({
+      kind: 'snapshot',
+      revision: 'revision-2',
+      text: 'words not saved yet',
+    });
+    render(<TaskRoomEditorPane taskId="task-1" />);
+    changeDraft('words not saved yet');
+    fireEvent.blur(editor());
+    await manualRetry();
+
+    navigationStore.navigate('/brief-unsaved-destination');
+    expect(window.location.pathname).toBe('/brief-unsaved-editor');
+    expect((editor() as HTMLTextAreaElement).value).toBe('words not saved yet');
+    const unload = new Event('beforeunload', { cancelable: true });
+    fireEvent(window, unload);
+    expect(unload.defaultPrevented).toBe(true);
+
+    mocks.batch.mockResolvedValue({
+      kind: 'committed',
+      revision: 'revision-2',
+      text: 'words not saved yet',
+    });
+    await waitFor(
+      () => expect(window.location.pathname).toBe('/brief-unsaved-destination'),
+      { timeout: 15_000 },
+    );
+  }, 30_000);
 
   test('reconciles an identical retry when document recovery begins during submission', async () => {
     let finishRetry!: (value: unknown) => void;
@@ -1019,7 +1097,7 @@ describe('TaskRoomEditorPane', () => {
       'task-1',
     );
     expect((editor() as HTMLTextAreaElement).value).toBe('concurrent truth');
-    expect(screen.queryByRole('button', { name: 'Retry edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     // A readable response does not itself restore query/stream write authority.
     expect((editor() as HTMLTextAreaElement).readOnly).toBe(true);
   });
@@ -1098,9 +1176,7 @@ describe('TaskRoomEditorPane', () => {
 
     mocks.stream = 'terminal';
     rendered.rerender(<TaskRoomEditorPane taskId="task-1" />);
-    expect(
-      screen.getByRole('button', { name: 'Retry edit' }).matches(':disabled'),
-    ).toBe(true);
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
     // Longer than the first pause: nothing is sent without authorization.
     await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
     expect(mocks.batch).toHaveBeenCalledTimes(1);
@@ -1160,10 +1236,8 @@ describe('TaskRoomEditorPane', () => {
     expect((editor() as HTMLTextAreaElement).value).toBe(
       'terminal batch draft',
     );
-    expect(
-      screen.getByRole('button', { name: 'Retry edit' }).matches(':disabled'),
-    ).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry edit' }));
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
     expect(mocks.batch).toHaveBeenCalledTimes(1);
   });
 
@@ -1180,7 +1254,7 @@ describe('TaskRoomEditorPane', () => {
       'Stale edit plan',
     );
     expect((editor() as HTMLTextAreaElement).value).toBe('stale draft');
-    expect(screen.queryByRole('button', { name: 'Retry edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Retry autosave' })).toBeTruthy();
   });
 
