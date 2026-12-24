@@ -390,7 +390,9 @@ for the supported behavior and run the sync check and documentation review.
 
 `npm run docs:feature-previews:check` then fails while source still reads a
 retired preview: a `featurePreviews.<selector>` access, a `setEnabled` or
-`bind` of its id (a test's `expect(…).rejects` of the refusal is fine), or a
+`bind` of its id (a test's `expect(…).rejects` of the refusal is fine, and so
+is a test registry that binds and sets the id itself to save an older build's
+choice), or a
 read of an id no catalog entry still lists, which silently reads as off. It
 follows literals and exported string constants, and ignores the same words
 used as an agent slug or pane id. A catalog entry that lists a retired

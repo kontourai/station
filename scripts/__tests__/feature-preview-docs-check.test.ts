@@ -662,6 +662,54 @@ export const refusal = (registry: { setEnabled(id: string, on: boolean): Promise
     expect(refused.status, refused.output).toBe(0);
   });
 
+  it('fails on binding a retired preview with the registry entry shape', () => {
+    const result = withRetired({
+      'src-server/runtime/bind.ts': `export function wire(registry: { bind(entry: object): void }) {
+  registry.bind({ id: 'old-preview', label: 'Old', description: 'Bound again.' });
+}`,
+    });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      "src-server/runtime/bind.ts:2 changes the retired preview 'old-preview' (bind({ id }))",
+    );
+  });
+
+  it("passes a test's older build that binds and saves a retired choice, but not either alone", () => {
+    const olderBuild = `export async function savedHome(older: {
+  bind(entry: object): void;
+  setEnabled(id: string, on: boolean): Promise<unknown>;
+}) {
+  older.bind({ id: 'old-preview', label: 'Old', description: 'Before it retired.' });
+  await older.setEnabled('old-preview', true);
+}`;
+    const saved = withRetired({
+      'src-server/services/__tests__/saved-home.test.ts': olderBuild,
+    });
+    expect(saved.status, saved.output).toBe(0);
+    // The same pair outside a test binds the real registry.
+    const source = withRetired({
+      'src-server/services/saved-home.ts': olderBuild,
+    });
+    expect(source.status).toBe(1);
+    expect(source.output).toContain(
+      "src-server/services/saved-home.ts:5 changes the retired preview 'old-preview' (bind({ id }))",
+    );
+    // A set on a registry the test did not bind is still a change.
+    const unbound = withRetired({
+      'src-server/services/__tests__/unbound.test.ts': `export async function savedHome(
+  older: { bind(entry: object): void },
+  real: { setEnabled(id: string, on: boolean): Promise<unknown> },
+) {
+  older.bind({ id: 'old-preview', label: 'Old', description: 'Before it retired.' });
+  await real.setEnabled('old-preview', true);
+}`,
+    });
+    expect(unbound.status).toBe(1);
+    expect(unbound.output).toContain(
+      "src-server/services/__tests__/unbound.test.ts:6 changes the retired preview 'old-preview' (setEnabled(…))",
+    );
+  });
+
   it('fails on a catalog entry that lists a retired preview as on everywhere', () => {
     const result = withRetired({
       'src-server/routes/system/feature-previews.ts': `const GRADUATED_PREVIEWS = [

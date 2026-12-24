@@ -940,6 +940,16 @@ function previewUseKind(node) {
     parent.name.text === 'id' &&
     ts.isObjectLiteralExpression(parent.parent)
   ) {
+    const call = parent.parent.parent;
+    // `registry.bind({ id, label, description })`, the registry's own shape.
+    if (
+      ts.isCallExpression(call) &&
+      call.arguments.includes(parent.parent) &&
+      previewWriteCalls.has(calleeName(call) ?? '')
+    )
+      return insideExpect(call)
+        ? undefined
+        : { write: true, kind: `${calleeName(call)}({ id })` };
     const keys = parent.parent.properties
       .map((property) => property.name && propertyName(property.name))
       .filter(Boolean);
@@ -967,6 +977,60 @@ function previewUseKind(node) {
     return { kind: 'flag set' };
   return undefined;
 }
+
+/**
+ * In a test, the id nodes of an older build's saved choice: one registry
+ * variable that both binds a retired id and sets it within one function, as
+ * the owner-home tests do to write `<home>/config/feature-previews.json` the
+ * way a build from before the retirement did. That registry binds the id, so
+ * the write is coherent; the real registry is never touched.
+ */
+function olderBuildFixtureIds(source, scope, retiredIds) {
+  const calls = new Map();
+  const visit = (node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      previewWriteCalls.has(node.expression.name.text)
+    ) {
+      const method = node.expression.name.text;
+      const first = node.arguments[0] && unwrap(node.arguments[0]);
+      const idNode =
+        method === 'bind' && first && ts.isObjectLiteralExpression(first)
+          ? first.properties.find(
+              (property) =>
+                ts.isPropertyAssignment(property) &&
+                property.name &&
+                propertyName(property.name) === 'id',
+            )?.initializer
+          : method === 'setEnabled'
+            ? first
+            : undefined;
+      const id = idNode && resolveIdExpression(idNode, scope).id;
+      if (id !== undefined && retiredIds.has(id)) {
+        let owner = node.parent;
+        while (owner && !ts.isFunctionLike(owner) && !ts.isSourceFile(owner))
+          owner = owner.parent;
+        const key = `${owner?.pos}:${node.expression.expression.text}:${id}`;
+        const entry = calls.get(key) ?? { methods: new Set(), nodes: [] };
+        entry.methods.add(method);
+        entry.nodes.push(idNode);
+        calls.set(key, entry);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  const exempt = new Set();
+  for (const { methods, nodes } of calls.values())
+    if (methods.has('bind') && methods.has('setEnabled'))
+      for (const node of nodes) exempt.add(node.getStart(source));
+  return exempt;
+}
+
+const testFilePattern =
+  /(?:^|\/)(?:__tests__|tests)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/;
 
 /**
  * Source that still reads a retired preview (2026-12-24), the class of the
@@ -1013,6 +1077,9 @@ function retiredPreviewReads(root) {
         ...constants,
         ...topLevelConstants(source, { exportedOnly: false }),
       ]);
+      const olderBuild = testFilePattern.test(file)
+        ? olderBuildFixtureIds(source, scope, retired.ids)
+        : new Set();
       const at = (node) =>
         `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
       const visit = (node) => {
@@ -1027,7 +1094,11 @@ function retiredPreviewReads(root) {
           const id = resolveIdExpression(node, scope).id;
           const use =
             id !== undefined && retired.ids.has(id) && previewUseKind(node);
-          if (use && (use.write || served.get(id) !== 'served'))
+          if (
+            use &&
+            (use.write || served.get(id) !== 'served') &&
+            !(use.write && olderBuild.has(node.getStart(source)))
+          )
             problems.push(
               use.write
                 ? `${at(node)} changes the retired preview '${id}' (${use.kind}); the registry no longer binds it`
