@@ -566,6 +566,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #3406: spawns the attached-session path probe's helper child (a FIFO
   // stands in for a hung mount) and a short-lived Node process that must exit.
   'src-server/services/orchestration/__tests__/attached-session-path-probe.test.ts',
+  'src-server/routes/projects/__tests__/project-delete-hung-folder.test.ts',
   // #3406: every poll reads folders through the shared path probe, which
   // spawns one helper child; no direct child_process import.
   'src-server/services/orchestration/__tests__/codex-rollout-follow.test.ts',

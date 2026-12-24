@@ -45,7 +45,7 @@ export interface ProjectDeletionSources {
   sessions?: Count;
   checkout?: () => Promise<'repository' | 'folder' | false>;
   /** Folders of something else inside this Project's own. */
-  guests?: () => string[];
+  guests?: () => Promise<string[]>;
   /** Absent when this Station has no channels. */
   channels?: () => ProjectDeletionChannels;
   automations?: Count;

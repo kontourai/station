@@ -7,13 +7,20 @@ import {
   ProjectBindingsStore,
   projectBindingStorePath,
 } from '../project-binding-store.js';
-import { projectCheckout } from '../project-folder-guests.js';
+import {
+  type FolderReader,
+  projectCheckout,
+} from '../project-folder-guests.js';
 
 const tempDir = trackTempDirs();
 let home: string;
 let folder: string;
 const project = () => ({ id: 'id-atlas', workingDirectory: folder });
-const never = () => new Promise<undefined>(() => {});
+const folders = (repository: FolderReader['repository']): FolderReader => ({
+  realPath: async (path) => path,
+  repository,
+});
+const never = folders(() => new Promise<undefined>(() => {}));
 
 beforeEach(() => {
   home = tempDir('station-project-checkout-');
@@ -56,7 +63,7 @@ test('a drive that never answers holds the question for two seconds', async () =
 });
 
 test('a folder that cannot be read is still a folder', async () => {
-  const failing = () => Promise.reject(new Error('EIO'));
+  const failing = folders(() => Promise.reject(new Error('EIO')));
   expect(await projectCheckout(home, project(), failing)).toBe('folder');
 });
 
@@ -77,7 +84,7 @@ test('unreadable bindings leave it open only when there is no folder', async () 
   const path = projectBindingStorePath(home);
   mkdirSync(join(path, '..'), { recursive: true });
   writeFileSync(path, '{');
-  const none = async () => undefined;
+  const none = folders(async () => undefined);
   expect(await projectCheckout(home, project(), none)).toBe('folder');
   await expect(
     projectCheckout(home, { id: 'id-atlas', workingDirectory: undefined }),

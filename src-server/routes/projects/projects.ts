@@ -135,6 +135,7 @@ import type { ProjectDeletionCleanup } from '../../services/projects/project-del
 import { readProjectDeletion } from '../../services/projects/project-deletion-preview.js';
 import { hasWorkRecords } from '../../services/projects/project-deletion-stores.js';
 import {
+  type FolderReader,
   guestsInProjectFolder,
   projectCheckout,
 } from '../../services/projects/project-folder-guests.js';
@@ -407,6 +408,8 @@ interface ProjectRouteDeps {
   countProjectSessions?: (slug: string) => number;
   /** Where the Tasks of any Project work. */
   workspaceRoots?: () => readonly string[];
+  /** Overridden in tests; otherwise Station's one helper process. */
+  folders?: FolderReader;
   /** Channels and people, for the question before Delete and its refusal. */
   projectChannels?: (
     project: Pick<ProjectConfig, 'id'>,
@@ -1823,11 +1826,15 @@ export function createProjectRoutes(
   );
 
   const guests = (project: Pick<ProjectConfig, 'id' | 'slug'>) =>
-    guestsInProjectFolder(project, {
-      homeDir: projectHomeDir,
-      storage: storageAdapter,
-      workspaceRoots: deps.workspaceRoots?.() ?? [],
-    });
+    guestsInProjectFolder(
+      project,
+      {
+        homeDir: projectHomeDir,
+        storage: storageAdapter,
+        workspaceRoots: deps.workspaceRoots?.() ?? [],
+      },
+      deps.folders,
+    );
 
   /** #5069: the counts Delete's confirmation states, from the records it acts on. */
   app.get('/:slug/deletion-preview', async (c) => {
@@ -1859,7 +1866,7 @@ export function createProjectRoutes(
           deps.hasProjectTerminalHistory &&
           (() => deps.hasProjectTerminalHistory!(project)),
         workRecords: () => hasWorkRecords(projectHomeDir, project),
-        checkout: () => projectCheckout(projectHomeDir, project),
+        checkout: () => projectCheckout(projectHomeDir, project, deps.folders),
         guests: () => guests(project),
         tasks: bound(deps.countProjectTasks, project),
         sessions: bound(deps.countProjectSessions, slug),
@@ -1916,9 +1923,12 @@ export function createProjectRoutes(
         );
       // Before the hold: a refused Delete leaves the Project as it was.
       await deps.deletionCleanup?.ready();
-      const unlessUnreadable = <T>(what: string, read: () => T): T | null => {
+      const unlessUnreadable = async <T>(
+        what: string,
+        read: () => T | Promise<T>,
+      ): Promise<T | null> => {
         try {
-          return read();
+          return await read();
         } catch (error) {
           logger.warn(`Whether a Project can be deleted is unknown: ${what}`, {
             error: errorMessage(error),
@@ -1927,9 +1937,9 @@ export function createProjectRoutes(
         }
       };
       const refusal = projectDeletionRefusal({
-        guests: unlessUnreadable('folders', () => guests(project)),
+        guests: await unlessUnreadable('folders', () => guests(project)),
         ...(deps.projectChannels && {
-          channels: unlessUnreadable('channels', () =>
+          channels: await unlessUnreadable('channels', () =>
             deps.projectChannels!(project, c.req.raw),
           ),
         }),

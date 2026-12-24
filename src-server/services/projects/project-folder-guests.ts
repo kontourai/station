@@ -7,10 +7,18 @@ import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { withinDeadline } from '../../utils/bounded-async.js';
 import { isCanonicalPathWithin } from '../../utils/path-containment.js';
 import { expandTilde } from '../../utils/paths.js';
-import { sharedAttachedPathProbe } from '../orchestration/attached-session-path-probe.js';
-import type { RepositoryLookup } from '../orchestration/attached-session-repository.js';
+import {
+  type AttachedPathProbe,
+  sharedAttachedPathProbe,
+} from '../orchestration/attached-session-path-probe.js';
 import { ProjectBindingsStore } from './project-binding-store.js';
 import { PROJECT_FOLDER_ENTRIES } from './project-deletion-preview.js';
+
+/**
+ * Reads folders in the helper process: one on a drive that no longer answers
+ * would block Station itself.
+ */
+export type FolderReader = Pick<AttachedPathProbe, 'realPath' | 'repository'>;
 
 /** The question before Delete doesn't wait longer than this for a slow drive. */
 const REPOSITORY_LIMIT_MS = 2_000;
@@ -22,10 +30,7 @@ const REPOSITORY_LIMIT_MS = 2_000;
 export async function projectCheckout(
   homeDir: string,
   project: Pick<ProjectConfig, 'id' | 'workingDirectory'>,
-  // In the helper process: a folder on a drive that no longer answers would
-  // block Station itself.
-  locate: RepositoryLookup = (path) =>
-    sharedAttachedPathProbe().repository(path),
+  folders: FolderReader = sharedAttachedPathProbe(),
   limitMs = REPOSITORY_LIMIT_MS,
 ): Promise<'repository' | 'folder' | false> {
   const folder = project.workingDirectory;
@@ -40,7 +45,7 @@ export async function projectCheckout(
   if (bound.some(({ kind }) => kind === 'git-checkout')) return 'repository';
   if (!folder) return bound.length > 0 ? 'folder' : false;
   const located = await withinDeadline(
-    locate(folder),
+    folders.repository(folder),
     limitMs,
     () => undefined,
   ).catch(() => undefined);
@@ -51,9 +56,9 @@ export async function projectCheckout(
  * Folders a person chose that lie inside the folder Station keeps for this
  * Project: a checkout, another Project's documents, a library that isn't this
  * Project's. Delete removes that folder as a whole, so it can't go while one
- * of them is there.
+ * of them is there. Throws while any of them can't be read.
  */
-export function guestsInProjectFolder(
+export async function guestsInProjectFolder(
   project: Pick<ProjectConfig, 'id' | 'slug'>,
   sources: {
     homeDir: string;
@@ -61,7 +66,8 @@ export function guestsInProjectFolder(
     /** Where the Tasks of any Project work. */
     workspaceRoots: readonly string[];
   },
-): string[] {
+  folders: FolderReader = sharedAttachedPathProbe(),
+): Promise<string[]> {
   const { homeDir, storage } = sources;
   const folder = join(homeDir, 'projects', project.slug);
   if (!existsSync(folder)) return [];
@@ -100,12 +106,17 @@ export function guestsInProjectFolder(
       if (unknown) throw error;
     }
   const real = realpathSync.native(folder);
-  const inside = chosen.flatMap((path) => {
-    if (!path) return [];
-    const full = resolve(expandTilde(path));
+  const paths = [
+    ...new Set(chosen.filter((path): path is string => Boolean(path))),
+  ];
+  // At once: the reader gives up on all of them when one doesn't answer.
+  const found = await Promise.all(paths.map((path) => folders.realPath(path)));
+  if (found.includes(undefined))
+    throw new Error('A folder that Station works in did not answer');
+  const inside = paths.filter((_, index) => {
+    const at = found[index];
     // What isn't there can't be lost.
-    if (!existsSync(full)) return [];
-    return isCanonicalPathWithin(real, realpathSync.native(full)) ? [full] : [];
+    return typeof at === 'string' && isCanonicalPathWithin(real, at);
   });
-  return [...new Set(inside)].sort();
+  return [...new Set(inside.map((path) => resolve(expandTilde(path))))].sort();
 }
