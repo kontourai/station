@@ -100,6 +100,7 @@ const projectSchema = z
     taskProviderId: optionalString,
     taskEffort: z.enum(PROJECT_EFFORTS).optional(),
     workingDirectory: optionalString,
+    copyEngineChats: z.boolean().optional(),
     repositorySource: z
       .object({
         acquisitionId: z.string().uuid(),

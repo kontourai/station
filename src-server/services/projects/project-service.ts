@@ -593,6 +593,7 @@ export class ProjectService {
     // Rebound, not reassigned: a reassigned parameter keeps its declared
     // (nullable) type, and every read below must see the narrowed one.
     if (config.defaultAgent === null) delete normalized.defaultAgent;
+    if (normalized.copyEngineChats === true) delete normalized.copyEngineChats;
     const input = normalized;
 
     // Derive name from working directory basename if not provided
@@ -727,6 +728,7 @@ export class ProjectService {
       updated.legacyRulesResolution = 'dismissed';
     }
     if (updates.defaultAgent === null) delete updated.defaultAgent;
+    if (updated.copyEngineChats === true) delete updated.copyEngineChats;
     if (updated.defaultEnvironment?.kind === 'current') {
       delete updated.defaultEnvironment;
     }

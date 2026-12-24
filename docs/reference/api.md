@@ -546,6 +546,18 @@ is separate work.
 - Readiness, health, catalog discovery, and a completed model turn are distinct
   observations. Response fields and receipts state which one was observed.
 
+## Copying chats from other tools
+
+`copyEngineChats` (boolean) on `POST /api/projects` and
+`PUT /api/projects/:slug` decides whether Station copies the conversations
+Claude Code, Codex, Grok, OpenCode and listed ACP engines have in the Project's
+folder, or in any worktree of its repository. Only `false` keeps them out and is
+stored; `true` is the absent value. `false` applies from the next poll, before
+a transcript is read; what was copied stays, and an explicit import from
+third-party history still works. Changing `false` to `true` needs the authority
+that choosing `workingDirectory` needs; without it the write is 403
+(`copy-engine-chats-not-granted`) and nothing is saved.
+
 ## Project new-chat defaults
 
 A Project chooses how a person's new chat in it starts. `PUT /api/projects/:slug`

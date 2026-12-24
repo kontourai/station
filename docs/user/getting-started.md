@@ -146,6 +146,9 @@ without adding a model API key:
    **Cancel clone** stops the clone and cleans up the partial checkout. If setup
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.
+   For a folder or a clone, **Copy chats from other tools** says that Station
+   copies the full text of chats you have there with Claude Code, Codex and
+   other tools. Turn it off before you create the Project to keep them out.
    The new Project opens with its message box ready to type in. Add documents
    or connected tools in **Files**. See
    [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
@@ -2360,7 +2363,9 @@ If a conversation ran in a folder on a network drive that has stopped
 responding, Station can't tell which Project it belongs to. A conversation
 Station has already filed keeps its Project. A new one is listed under
 **No project**, and Station tries the folder again about once a minute. Once
-the drive responds, the conversation moves to its Project.
+the drive responds, the conversation moves to its Project. While any Project
+has **Copy chats from other tools** off, Station waits for the drive before
+it reads a new one.
 
 Station copies what it reads into its own history and search index, so a
 conversation stays in history and in search after the original transcript is
@@ -2373,7 +2378,16 @@ To stop reading conversations from folders outside your Projects, turn off
 next check, including for conversations it already lists: new messages in
 them no longer arrive. What it already read stays in history, in search and
 readable from your paired devices; turning the setting off removes nothing.
-Conversations inside a Project are read either way.
+
+Conversations inside a Project are read whatever that setting says. To keep
+them out, turn off **Copy chats from other tools** in **Project settings →
+Chat defaults**, then **Save**. It covers the Project's folder and every worktree of
+its repository. Where one Project's folder lies inside another's, the inner
+Project decides; where two Projects share a folder, one that has it off is
+enough. What Station already copied stays. Turning it on again also brings in
+what was written meanwhile. You can still import a single conversation
+yourself under **Third-party history**. Turning it on takes the same permission
+as choosing the Project's folder.
 
 A hosted Station never reads conversations outside your Projects. It reads the
 ones inside a Project, but no account can open them there.

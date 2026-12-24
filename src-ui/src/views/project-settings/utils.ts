@@ -53,6 +53,7 @@ export function buildProjectSavePayload(
     defaultModelSelection,
     defaultApprovalModeSelection,
     defaultApprovalMode,
+    copyEngineChats,
     icon,
     iconDisabled,
     ...rest
@@ -69,6 +70,11 @@ export function buildProjectSavePayload(
     iconDisabled === savedForm.iconDisabled
       ? {}
       : { icon, iconDisabled: iconDisabled ?? false }),
+    // Sent only when it changed, so a form opened before somebody turned the
+    // copying off never turns it on again with an unrelated save.
+    ...(savedForm && copyEngineChats === savedForm.copyEngineChats
+      ? {}
+      : { copyEngineChats }),
     // `'inherit'` is the form's spelling of "this project makes no choice";
     // `null` is the route's, which drops the override rather than storing it
     // (#2144 slice 2). Sent explicitly rather than omitted: `JSON.stringify`
@@ -141,6 +147,7 @@ export function buildProjectForm(project: ProjectConfig): ProjectForm {
       : 'inherit',
     defaultEnvironment: project.defaultEnvironment ?? { kind: 'current' },
     workingDirectory: project.workingDirectory ?? '',
+    copyEngineChats: project.copyEngineChats !== false,
     agents: project.agents,
     toolDefaults: project.toolDefaults,
     pullRequestWatch: project.pullRequestWatch,

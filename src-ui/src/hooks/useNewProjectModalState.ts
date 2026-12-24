@@ -211,6 +211,7 @@ export function useNewProjectModalState(
     draft.setDefaultEnvironment(
       pending.draft.defaultEnvironment ?? { kind: 'current' },
     );
+    draft.setCopyEngineChats(pending.draft.copyEngineChats !== false);
   }, [isOpen, pending, partition, draft]);
 
   return {

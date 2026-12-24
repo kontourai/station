@@ -49,6 +49,10 @@ export function useNewProjectFormSubmit(state: NewProjectModalState) {
       ...(draft.defaultEnvironment.kind === 'saved'
         ? { defaultEnvironment: draft.defaultEnvironment }
         : {}),
+      // Start empty offers no such choice, so none made earlier is sent.
+      ...(draft.source !== 'empty' && !draft.copyEngineChats
+        ? { copyEngineChats: false }
+        : {}),
     });
   }
 

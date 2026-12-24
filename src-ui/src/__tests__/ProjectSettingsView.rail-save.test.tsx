@@ -620,6 +620,38 @@ test('Chat defaults keeps both last-used choices and the offered agent list in t
   );
 });
 
+test("Chat defaults shows whether other tools' chats are copied, and a no is saved", async () => {
+  settings('chat-defaults');
+  const copyChats = await screen.findByRole('switch', {
+    name: 'Copy chats from other tools',
+  });
+  // A Project from before the switch copies them, and says so.
+  expect(copyChats.getAttribute('aria-checked')).toBe('true');
+  expect(
+    screen.getByText(/If you turn this off, chats already copied stay\./),
+  ).toBeTruthy();
+  fireEvent.click(copyChats);
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    copyEngineChats: false,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved')).toBeTruthy();
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({ copyEngineChats: false }),
+  );
+});
+
+test('a Project without a folder has no chats of other tools to copy', async () => {
+  fixture.project = { ...fixture.project, workingDirectory: undefined };
+  settings('chat-defaults');
+  await screen.findByRole('option', { name: 'Full access' });
+  expect(
+    screen.queryByRole('switch', { name: 'Copy chats from other tools' }),
+  ).toBeNull();
+});
+
 test('Chat defaults offers Full access and keeps the selected draft when Station refuses it', async () => {
   settings('chat-defaults');
   const approvals = await screen.findByRole<HTMLSelectElement>('combobox', {

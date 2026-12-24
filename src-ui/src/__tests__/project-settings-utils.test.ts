@@ -40,6 +40,7 @@ describe('project-settings utils', () => {
       defaultApprovalMode: 'inherit',
       defaultEnvironment: { kind: 'current' },
       workingDirectory: '',
+      copyEngineChats: true,
       agents: undefined,
       toolDefaults: undefined,
       goal: '',
@@ -184,6 +185,24 @@ describe('project-settings utils', () => {
     const payload = buildProjectSavePayload({ ...form, name: 'Renamed' });
     expect(payload.name).toBe('Renamed');
     expect(payload.defaultWorkspaceIsolation).toBeNull();
+  });
+
+  test("copying other tools' chats is sent only when it changed", () => {
+    const saved = buildProjectForm({ name: 'Demo' } as never);
+    expect(
+      buildProjectSavePayload({ ...saved, name: 'Renamed' }, undefined, saved),
+    ).not.toHaveProperty('copyEngineChats');
+    expect(
+      buildProjectSavePayload(
+        { ...saved, copyEngineChats: false },
+        undefined,
+        saved,
+      ).copyEngineChats,
+    ).toBe(false);
+    expect(
+      buildProjectForm({ name: 'Demo', copyEngineChats: false } as never)
+        .copyEngineChats,
+    ).toBe(false);
   });
 
   test('an explicit choice is sent verbatim', () => {

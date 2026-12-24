@@ -166,6 +166,8 @@ export interface AttachedProjectRoot {
   workingDirectory?: string;
   /** `ProjectConfig.id`, when the source lists it (Station #90 lane D, D5). */
   id?: string;
+  /** `ProjectConfig.copyEngineChats`: only `false` keeps this Project's chats out. */
+  copyEngineChats?: boolean;
 }
 
 /**
@@ -256,6 +258,7 @@ export async function resolveAttachedProjectRoots(
       slug: project.slug,
       workingDirectory:
         (await resolvePath(project.slug)) ?? project.workingDirectory,
+      ...(project.copyEngineChats === false ? { copyEngineChats: false } : {}),
     }),
   );
 }
@@ -553,7 +556,12 @@ export class AttachedSessionFollowService {
       ? createPollRepositoryLookup(this.options.locateRepository)
       : paths.repository;
     const projectSlugs = new Set(projectRoots.map((project) => project.slug));
-    return { projectRoots, paths, repositories, projectSlugs };
+    const keptOutSlugs = new Set(
+      projectRoots
+        .filter((project) => project.copyEngineChats === false)
+        .map((project) => project.slug),
+    );
+    return { projectRoots, paths, repositories, projectSlugs, keptOutSlugs };
   }
 
   private async discover(
@@ -647,7 +655,8 @@ export class AttachedSessionFollowService {
         continue;
       }
       context ??= await this.preparePollProjects();
-      const { projectRoots, paths, repositories, projectSlugs } = context;
+      const { projectRoots, paths, repositories, projectSlugs, keptOutSlugs } =
+        context;
       await prepareSessionFolders(paths, repositories, batch, projectRoots);
       let followedSessions = 0;
       let position = pending.next;
@@ -688,6 +697,17 @@ export class AttachedSessionFollowService {
           source: sourceLabel(source),
           state: attribution.state,
         });
+        // The Project this chat belongs to keeps such chats out. Asked before
+        // anything is read, so not one message of it is copied.
+        if (
+          projectKeepsChatOut(
+            session.cwd,
+            attribution,
+            projectRoots,
+            paths.canonical,
+          )
+        )
+          continue;
         // An ambiguous attribution is still followed: the session is real and
         // dropping it would hide a live external session entirely. What it
         // does NOT get is a slug it hasn't earned (archive#1462). The same
@@ -698,13 +718,16 @@ export class AttachedSessionFollowService {
         // names its project it is still followed, and `follow()` keeps that
         // project; anything else outside every project is skipped as before.
         let onlyWithStoredProject = false;
-        if (
-          attribution.state === 'unattributed' &&
-          !(await followOutsideProjects())
-        ) {
-          if (!session.cwd || paths.canonical(session.cwd) !== undefined)
-            continue;
-          onlyWithStoredProject = true;
+        if (attribution.state === 'unattributed') {
+          const unread =
+            Boolean(session.cwd) && paths.canonical(session.cwd) === undefined;
+          // While a Project keeps its chats out, a folder nobody could read
+          // is not shown to be outside it, so it is not followed as such.
+          if (unread && keptOutSlugs.size > 0) onlyWithStoredProject = true;
+          else if (!(await followOutsideProjects())) {
+            if (!unread) continue;
+            onlyWithStoredProject = true;
+          }
         }
         const changed = await this.follow(
           source,
@@ -713,6 +736,7 @@ export class AttachedSessionFollowService {
           sessions(),
           projectSlugs,
           onlyWithStoredProject,
+          keptOutSlugs,
         );
         progressed ||= changed === true;
         followedSessions += 1;
@@ -995,6 +1019,9 @@ export class AttachedSessionFollowService {
               snapshot,
               projectSlugs,
               false,
+              // A person chose this conversation; the Project's switch is
+              // about what Station copies by itself.
+              undefined,
               { assertCurrent, signal },
             )) === true;
           if (!more) break;
@@ -1201,6 +1228,7 @@ export class AttachedSessionFollowService {
     snapshot: PollSessionSnapshot,
     projectSlugs: ReadonlySet<string>,
     onlyWithStoredProject = false,
+    keptOutSlugs?: ReadonlySet<string>,
     manual?: { assertCurrent: () => void; signal: AbortSignal },
   ): Promise<boolean | undefined> {
     manual?.assertCurrent();
@@ -1268,6 +1296,15 @@ export class AttachedSessionFollowService {
     if (
       onlyWithStoredProject &&
       !(keepsStoredAttribution && state.storedAttribution !== 'unattributed')
+    )
+      return;
+    // The folder no longer leads to the Project (a removed worktree), but the
+    // log still names it, and that Project keeps its chats out.
+    if (
+      keepsStoredAttribution &&
+      storedProjectSlugs(state.storedAttribution).some((slug) =>
+        keptOutSlugs?.has(slug),
+      )
     )
       return;
     let publicationAttempted = false;
@@ -2725,6 +2762,39 @@ export async function resolveAttachedSessionProject(
 }
 
 /**
+ * Whether the Project a chat belongs to keeps the chats of other tools out
+ * (`ProjectConfig.copyEngineChats`). Of several Projects on one folder, one
+ * "no" is enough. "Conversations outside projects" never brings such a chat
+ * back: it belongs to a Project.
+ *
+ * A folder that could not be read this poll takes no part in the matching, so
+ * its chats would look as if they were outside the Project or in one around
+ * it. Until it answers, the paths decide as they are written.
+ */
+export function projectKeepsChatOut(
+  cwd: string,
+  attribution: AttachedProjectAttribution,
+  projects: readonly AttachedProjectRoot[],
+  canonicalize: CanonicalizePath = canonicalPath,
+): boolean {
+  const owners =
+    attribution.state === 'attributed'
+      ? [attribution.slug]
+      : attribution.state === 'ambiguous'
+        ? attribution.candidates
+        : [];
+  return projects.some((project) => {
+    if (project.copyEngineChats !== false) return false;
+    if (owners.includes(project.slug)) return true;
+    const root = project.workingDirectory;
+    if (!cwd || !root) return false;
+    if (canonicalize(cwd) !== undefined && canonicalize(root) !== undefined)
+      return false;
+    return isContainedBy(resolve(expandTilde(cwd)), resolve(expandTilde(root)));
+  });
+}
+
+/**
  * #3406: read every folder a source's sessions will be matched by before
  * matching them one at a time: each session's real path, then the
  * repository of each session no project folder contains and of every
@@ -3083,9 +3153,13 @@ function storedProjectsStillExist(
   stored: string,
   projectSlugs: ReadonlySet<string>,
 ): boolean {
-  const [state, ...slugs] = stored.split('\u0000');
-  if (state !== 'attributed' && state !== 'ambiguous') return true;
-  return slugs.every((slug) => projectSlugs.has(slug));
+  return storedProjectSlugs(stored).every((slug) => projectSlugs.has(slug));
+}
+
+/** The Projects an {@link attributionFingerprint} names. */
+function storedProjectSlugs(stored: string | undefined): string[] {
+  const [state, ...slugs] = stored?.split('\u0000') ?? [];
+  return state === 'attributed' || state === 'ambiguous' ? slugs : [];
 }
 
 function attributionFingerprint(

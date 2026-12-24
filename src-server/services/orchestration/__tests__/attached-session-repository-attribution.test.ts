@@ -25,6 +25,7 @@ import {
   type AttachedProjectRoot,
   AttachedSessionFollowService,
   attachedSessionsOutsideProjectsEnabled,
+  resolveAttachedProjectRoots,
   resolveAttachedSessionProject,
 } from '../attached-session-follow-service.js';
 import {
@@ -677,6 +678,144 @@ describe('a session no project claims is followed under No project (#3386)', () 
 
     expect(summarize().projectSlug).toBe('station');
     expect(store.listEvents(session.threadId)).toHaveLength(attributed);
+  });
+
+  describe("a Project that keeps other tools' chats out (copyEngineChats: false)", () => {
+    const keepsOut = (
+      slug: string,
+      workingDirectory: string,
+    ): AttachedProjectRoot => ({
+      slug,
+      workingDirectory,
+      copyEngineChats: false,
+    });
+    const copies = (
+      slug: string,
+      workingDirectory: string,
+    ): AttachedProjectRoot => ({ slug, workingDirectory });
+
+    /** Polls once and answers whether the chat was read or stored at all. */
+    async function copied(
+      projects: AttachedProjectRoot[],
+      options: Partial<
+        ConstructorParameters<typeof AttachedSessionFollowService>[0]
+      > = {},
+    ): Promise<boolean> {
+      const from = source();
+      await new AttachedSessionFollowService({
+        sources: [from],
+        eventStore: store,
+        eventBus: new EventBus(),
+        listProjects: () => projects,
+        // The widest setting: only the Project itself says no.
+        outsideProjectsEnabled: () => true,
+        ...options,
+      }).pollNow();
+      const read = vi.mocked(from.read).mock.calls.length > 0;
+      const stored = store.listEvents(session.threadId).length > 0;
+      expect(stored).toBe(read);
+      return read;
+    }
+
+    test('not one message is read, also with Conversations outside projects on', async () => {
+      expect(await copied([keepsOut('quiet', session.cwd)])).toBe(false);
+      expect(store.readSessions()).toEqual([]);
+      // The control: the same chat in a Project that says nothing.
+      expect(await copied([copies('quiet', session.cwd)])).toBe(true);
+      expect(summarize().projectSlug).toBe('quiet');
+    });
+
+    test('it holds for a worktree outside the Project folder', async () => {
+      const main = repository(join(dir, 'station'));
+      const lane = worktree(main, join(dir, 'lanes', 'one'), 'one');
+      session = { ...session, cwd: lane };
+      expect(await copied([keepsOut('station', main)])).toBe(false);
+      expect(await copied([copies('station', main)])).toBe(true);
+    });
+
+    test('with one Project inside another, the inner one decides', async () => {
+      const inner = join(session.cwd, 'inner');
+      mkdirSync(inner);
+      const outer = session.cwd;
+      session = { ...session, cwd: inner };
+      expect(
+        await copied([copies('outer', outer), keepsOut('inner', inner)]),
+      ).toBe(false);
+      expect(
+        await copied([keepsOut('outer', outer), copies('inner', inner)]),
+      ).toBe(true);
+      expect(summarize().projectSlug).toBe('inner');
+    });
+
+    test('of two Projects on one folder, one no is enough', async () => {
+      expect(
+        await copied([
+          copies('first', session.cwd),
+          keepsOut('second', session.cwd),
+        ]),
+      ).toBe(false);
+    });
+
+    test('turned off later, nothing new arrives and what was copied stays; turned on again, it goes on', async () => {
+      expect(await copied([copies('scratch', session.cwd)])).toBe(true);
+      const before = store.listEvents(session.threadId).length;
+
+      const off = source();
+      await follow(() => [keepsOut('scratch', session.cwd)], off).pollNow();
+      expect(off.read).not.toHaveBeenCalled();
+      expect(store.listEvents(session.threadId)).toHaveLength(before);
+      expect(summarize().projectSlug).toBe('scratch');
+
+      const on = source();
+      await follow(() => [copies('scratch', session.cwd)], on).pollNow();
+      expect(on.read).toHaveBeenCalled();
+    });
+
+    test('it holds after a worktree the log names was removed', async () => {
+      const main = repository(join(dir, 'station'));
+      const lane = worktree(main, join(dir, 'lanes', 'one'), 'one');
+      session = { ...session, cwd: lane };
+      await follow(() => [copies('station', main)]).pollNow();
+      expect(summarize().projectSlug).toBe('station');
+      git(main, 'worktree', 'remove', '--force', lane);
+
+      const off = source();
+      await follow(() => [keepsOut('station', main)], off).pollNow();
+      expect(off.read).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ['the Project folder', (cwd: string) => cwd],
+      ["the chat's folder", (cwd: string) => join(cwd, 'src')],
+    ])('it holds while %s cannot be read', async (_name, unreadable) => {
+      const root = session.cwd;
+      const inside = join(root, 'src');
+      mkdirSync(inside);
+      session = { ...session, cwd: inside };
+      const hung = unreadable(root);
+      const pathProbe = {
+        forPoll: () => ({
+          prepare: async () => {},
+          canonical: (path: string) => (path === hung ? undefined : path),
+          repository: async () => undefined,
+        }),
+      } as never;
+      expect(await copied([keepsOut('quiet', root)], { pathProbe })).toBe(
+        false,
+      );
+    });
+
+    test('the choice survives the resolver that finds the real folder', async () => {
+      expect(
+        await resolveAttachedProjectRoots(
+          [keepsOut('quiet', '/stored'), copies('open', '/open')],
+          () => '/real',
+        ),
+      ).toEqual([
+        { slug: 'quiet', workingDirectory: '/real', copyEngineChats: false },
+        { slug: 'open', workingDirectory: '/real' },
+      ]);
+    });
   });
 
   // #3386 review F1 (a): the operator's setting, read through the real

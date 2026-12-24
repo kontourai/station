@@ -691,6 +691,7 @@ interface ProjectConfig {
   repositoryDisplay?: string; // full canonical remote of primary resource
   description?: string;
   workingDirectory?: string;
+  copyEngineChats?: boolean; // only false keeps other tools' chats out
   defaultProviderId?: string;
   defaultModel?: string;
   defaultAgent?: AgentId;
@@ -743,6 +744,7 @@ interface ProjectMetadata {
   description?: string;
   hasWorkingDirectory: boolean;
   workingDirectory?: string;
+  copyEngineChats?: boolean; // see ProjectConfig
   layoutCount: number;
   hasKnowledge: boolean;
   defaultApprovalMode?: ProjectChatApprovalPosture;

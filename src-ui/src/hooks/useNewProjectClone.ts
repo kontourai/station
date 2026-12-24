@@ -121,6 +121,7 @@ export function useNewProjectClone({
     setIcon,
     setIconDisabled,
     setDefaultEnvironment,
+    setCopyEngineChats,
     setSource,
     setStartIntent,
   } = draft;
@@ -140,6 +141,7 @@ export function useNewProjectClone({
     setIcon(setup.icon);
     setIconDisabled(setup.iconDisabled);
     setDefaultEnvironment(setup.defaultEnvironment);
+    setCopyEngineChats(setup.copyEngineChats !== false);
     setSource('clone');
     setStartIntent('workspace');
   }, [
@@ -150,6 +152,7 @@ export function useNewProjectClone({
     setIcon,
     setIconDisabled,
     setDefaultEnvironment,
+    setCopyEngineChats,
     setSource,
     setStartIntent,
     state.submission.hasRecoveryIntent,
@@ -376,6 +379,7 @@ export function useNewProjectClone({
           icon: draft.icon,
           iconDisabled: draft.iconDisabled,
           defaultEnvironment: draft.defaultEnvironment,
+          copyEngineChats: draft.copyEngineChats,
         },
       ),
     );

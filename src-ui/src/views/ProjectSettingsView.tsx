@@ -26,11 +26,13 @@ import {
   isAccountIdentityConflict,
 } from '../components/AccountIdentityConflict';
 import { Button } from '../components/Button';
+import { CopyEngineChatsRow } from '../components/CopyEngineChatsRow';
 import { DraftSaveBar } from '../components/DraftSaveBar';
 import { InlineLink } from '../components/InlineLink';
 import { SettingsGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { normalizeWorkingDirectory } from '../components/modals/project-form-utils';
+import { PageSection } from '../components/PageSection';
 import { projectIconInputProblem } from '../components/project-icon/ProjectIconPicker';
 import { SectionNavigation } from '../components/SectionNavigation';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
@@ -681,6 +683,17 @@ function ProjectSettingsEditor({
               componentProps={{ ...fields, coordinationOn }}
               pending={pending}
             />
+            {fields.form.workingDirectory && (
+              <PageSection title="Chats from other tools">
+                <CopyEngineChatsRow
+                  id="project-copy-engine-chats"
+                  checked={fields.form.copyEngineChats}
+                  onChange={(checked) =>
+                    fields.setField('copyEngineChats', checked)
+                  }
+                />
+              </PageSection>
+            )}
             {flags.has('shared-task-agents') && (
               <LazyBoundary
                 load={loadSharedTaskAgent}

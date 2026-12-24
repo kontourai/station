@@ -61,8 +61,14 @@ function useProjectDraftValues(partition?: string, livePartition?: string) {
   );
   const [defaultEnvironment, setDefaultEnvironment] =
     useProjectDraftState<EnvironmentRef>({ kind: 'current' }, partition);
+  const [copyEngineChats, setCopyEngineChats] = useProjectDraftState(
+    true,
+    partition,
+  );
 
   return {
+    copyEngineChats,
+    setCopyEngineChats,
     cloneRef,
     cloneSubdirectory,
     cloneUrl,
@@ -159,6 +165,7 @@ export function useNewProjectDraft(
     draft.setIconDisabled(false);
     draft.setDescription('');
     draft.setDefaultEnvironment({ kind: 'current' });
+    draft.setCopyEngineChats(true);
     draft.setDirectory('');
     draft.setFolderPath('');
     draft.setStartIntent('blank');

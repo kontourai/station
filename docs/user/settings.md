@@ -238,7 +238,10 @@ how chats use the folder. The folder path belongs to that Station. Open
 **Chat defaults** lets you pick the starting agent, model and approval mode.
 The composer can override these. For an outside engine, the provider and
 account appear beside a link to that engine in **Customize**. The
-**Agents offered** row limits which agents appear in the composer.
+**Agents offered** row limits which agents appear in the composer. For a Project
+with a folder, **Copy chats from other tools** decides whether Station copies
+the chats you have there with Claude Code, Codex and other tools
+([details](getting-started.md#see-conversations-started-outside-station)).
 
 **Views** orders and hides tabs. Hiding a view keeps it installed.
 **Overview** and **Files** always appear. Use **Add one of your apps** to add

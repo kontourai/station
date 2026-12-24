@@ -272,6 +272,9 @@ export const projectCreateSchema = z
     taskProviderId: z.string().max(128).nullable().optional(),
     taskEffort: z.enum(PROJECT_EFFORTS).nullable().optional(),
     defaultEnvironment: projectEnvironmentRefSchema.optional(),
+    // `true` is the absent stored value: Station copies the chats other tools
+    // have in the Project's folder unless this is `false`.
+    copyEngineChats: z.boolean().optional(),
     toolDefaults: z
       .object({
         mcpServers: z
