@@ -606,6 +606,7 @@ describe('ensureOrchestrationEventStream reconnect-fallback snapshot gating (sta
 
   test('an epoch change clears stale activity and admits new low sequence events', () => {
     mocks.clearConversationActivity.mockClear();
+    handleOrchestrationEvent.mockClear();
     const apiBase = 'http://api-epoch-change';
     ensureOrchestrationEventStream(apiBase);
     capturedOnMessage()({
