@@ -641,8 +641,8 @@ export class ProjectMembershipStore {
     role: ProjectMemberRole,
     status: MemberRecord['status'],
     grantedBy: PrincipalRef,
-    /** Where the channels stand, for somebody who joins with this change. */
-    joining?: 'beginning' | readonly ChannelHead[],
+    /** Where the channels stand, for somebody who joins or leaves with this. */
+    channels?: 'beginning' | readonly ChannelHead[],
   ): MemberRecord {
     const before = this.member(scope, principal.id);
     const record = memberSchema.parse({
@@ -659,21 +659,21 @@ export class ProjectMembershipStore {
       )
       .run(scope.localProjectId, principal.id, JSON.stringify(record));
     // A change of role is neither joining nor leaving.
+    const now = {
+      at: record.updatedAt,
+      ...(channels && channels !== 'beginning' ? { channels } : {}),
+    };
     if (status === 'active' && before?.status !== 'active')
       recordJoined(
         this.db,
         scope.localProjectId,
         principal.id,
-        joining === 'beginning'
-          ? { kind: 'beginning' }
-          : {
-              kind: 'known',
-              at: record.updatedAt,
-              ...(joining ? { channels: joining } : {}),
-            },
+        channels === 'beginning'
+          ? { kind: channels }
+          : { kind: 'known', ...now },
       );
     if (status === 'revoked' && before?.status === 'active')
-      recordLeft(this.db, scope.localProjectId, principal.id, record.updatedAt);
+      recordLeft(this.db, scope.localProjectId, principal.id, now);
     return record;
   }
   private actions(role: ProjectMemberRole): ProjectMemberAction[] {

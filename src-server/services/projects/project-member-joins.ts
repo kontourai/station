@@ -5,7 +5,8 @@
  * and no route returns it; who sees what is decided as before.
  *
  * One row for each time somebody joins, so being invited again keeps the
- * earlier row. The table sits beside the versioned ones: an older Station
+ * earlier row. Leaving stores the same two facts, or what was said while
+ * somebody was away couldn't be told from what they had read. The table sits beside the versioned ones: an older Station
  * ignores it and still opens the file.
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -30,10 +31,10 @@ export type MemberJoined =
 interface MemberJoinRecord {
   version: 1;
   joined: MemberJoined;
-  leftAt?: string;
+  left?: { at: string; channels?: readonly ChannelHead[] };
 }
 
-const OPEN = "json_extract(record,'$.leftAt') IS NULL";
+const OPEN = "json_extract(record,'$.left') IS NULL";
 
 export function recordJoined(
   db: DatabaseSync,
@@ -51,11 +52,11 @@ export function recordLeft(
   db: DatabaseSync,
   projectId: string,
   principalId: string,
-  at: string,
+  left: NonNullable<MemberJoinRecord['left']>,
 ) {
   db.prepare(
-    `UPDATE project_member_joins SET record=json_set(record,'$.leftAt',?) WHERE project_id=? AND principal_id=? AND ${OPEN}`,
-  ).run(at, projectId, principalId);
+    `UPDATE project_member_joins SET record=json_set(record,'$.left',json(?)) WHERE project_id=? AND principal_id=? AND ${OPEN}`,
+  ).run(JSON.stringify(left), projectId, principalId);
 }
 
 /** Members an older Station admitted, or who joined before this was recorded. */
@@ -68,6 +69,6 @@ export function recordUnknownJoins(db: DatabaseSync) {
     `INSERT INTO project_member_joins(project_id,principal_id,record)
      SELECT m.project_id, m.principal_id, ? FROM project_members m
      WHERE json_valid(m.record) AND json_extract(m.record,'$.status')='active'
-       AND NOT EXISTS (SELECT 1 FROM project_member_joins j WHERE j.project_id=m.project_id AND j.principal_id=m.principal_id AND json_extract(j.record,'$.leftAt') IS NULL)`,
+       AND NOT EXISTS (SELECT 1 FROM project_member_joins j WHERE j.project_id=m.project_id AND j.principal_id=m.principal_id AND json_extract(j.record,'$.left') IS NULL)`,
   ).run(JSON.stringify(unknown));
 }

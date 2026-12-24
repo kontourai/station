@@ -687,10 +687,14 @@ test('joining records where every channel stands, and still works when they are 
       [quiet.channelId, 0],
     ]),
   );
+  expect(first.left).toEqual({
+    at: expect.any(String),
+    channels: first.joined.channels,
+  });
   expect(second.joined).toEqual({ kind: 'known', at: expect.any(String) });
   // Nobody is shown it.
   const view = await h.service.administration('example', h.access);
-  expect(JSON.stringify(view)).not.toMatch(/joined|lastSeq|leftAt/);
+  expect(JSON.stringify(view)).not.toMatch(/"joined"|lastSeq|"left"/);
 });
 test('accept notifies without a post-commit membership read', async () => {
   const h = await harness();

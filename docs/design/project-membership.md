@@ -167,8 +167,8 @@ Joining also records its time and the number of the last message in each
 channel, in the
 [membership store](../../src-server/services/projects/project-member-joins.ts)
 on the Station. No route returns it and it changes nobody's access: members
-read a channel from its beginning. A change of role leaves it alone; somebody
-who leaves and joins again gets a second record. Members from before this
+read a channel from its beginning. Leaving stores the same. A change of role
+leaves it alone; somebody who leaves and joins again gets a second record. Members from before this
 existed are recorded as unknown.
 
 The initial action model distinguishes viewing shared work, discussion,

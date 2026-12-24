@@ -116,14 +116,20 @@ describe('from when a member may have read along', () => {
       const h = harness();
       h.joinWith(channels);
       h.at(LATER);
-      h.store.changeMember(scope, owner, member.id, 1, {
-        role: 'viewer',
-        status: 'revoked',
-      });
+      const gone = [{ roomId: 'general', lastSeq: 50 }];
+      h.store.changeMember(
+        scope,
+        owner,
+        member.id,
+        1,
+        { role: 'viewer', status: 'revoked' },
+        gone,
+      );
+      // What was said while they were away starts after 50.
       const first = {
         version: 1,
         joined: { kind: 'known', at: NOON, channels },
-        leftAt: LATER,
+        left: { at: LATER, channels: gone },
       };
       expect(h.recorded(member.id)).toEqual([first]);
       h.at(LATEST);
