@@ -126,7 +126,7 @@ export function NotificationHistoryItem({
       {
         onSuccess: () => {
           if (!scheduler || !authority.isCurrent()) return;
-          navigateToAttentionTarget(automationHref);
+          navigateToAttentionTarget('/automations');
           onOpen?.();
         },
       },
@@ -134,16 +134,23 @@ export function NotificationHistoryItem({
   };
   // Named only for a reader who may open it, with the link to that run.
   const automation = scheduler && rawLink !== '/automations' ? link : undefined;
-  const automationHref = automation ?? '/automations';
-  const automationLabel = automation ? 'View automation' : 'View automations';
   let next: ReactNode;
-  if (scheduler) {
+  if (automation) {
+    next = (
+      <UpdateLink
+        href={automation}
+        label="View automation"
+        authority={authority}
+        onOpen={onOpen}
+      />
+    );
+  } else if (scheduler) {
     next =
       notification.status !== 'pending' &&
       notification.status !== 'delivered' ? (
         <UpdateLink
-          href={automationHref}
-          label={automationLabel}
+          href="/automations"
+          label="View automations"
           authority={authority}
           onOpen={onOpen}
         />
@@ -153,7 +160,7 @@ export function NotificationHistoryItem({
           onClick={execute}
           disabled={action.isPending}
         >
-          {automationLabel}
+          View automations
         </NoticeAction>
       );
   } else if (target) {

@@ -268,6 +268,12 @@ export function useResolveIndeterminateJobMonitor() {
   });
 }
 
+/** A changed job can also settle what the Inbox asks about it. */
+function settleScheduledJob(queryClient: ReturnType<typeof useQueryClient>) {
+  void queryClient.invalidateQueries({ queryKey: ['attention'] });
+  return queryClient.invalidateQueries({ queryKey: ['scheduler'] });
+}
+
 export function useToggleJob() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -291,7 +297,7 @@ export function useToggleJob() {
         jobId,
       );
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scheduler'] }),
+    onSuccess: () => settleScheduledJob(queryClient),
   });
 }
 
@@ -302,7 +308,7 @@ export function useDeleteJob() {
       typeof input === 'string'
         ? deleteJob(await _getApiBase(), input)
         : deleteJob(await _getApiBase(), input.target, undefined, input.jobId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scheduler'] }),
+    onSuccess: () => settleScheduledJob(queryClient),
   });
 }
 
@@ -334,7 +340,7 @@ export function useEditJob() {
         requestScope ? { requestScope } : undefined,
         jobId,
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scheduler'] }),
+    onSuccess: () => settleScheduledJob(queryClient),
   });
 }
 

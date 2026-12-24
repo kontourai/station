@@ -2257,21 +2257,46 @@ test('the explained failure and the redacted scheduler notice offer their own st
   );
 });
 
+test('an automation that needs a decision is under Needs you, with its reason and its page', () => {
+  attention.items = [
+    {
+      id: 'automation-stopped:job-1',
+      kind: 'automation-stopped',
+      title: 'Opening hours note',
+      body: 'Stopped: it wanted to run a command, and nobody was there to allow it.',
+      createdAt: time,
+      updatedAt: time,
+      source: { jobName: 'opening-hours', jobId: 'job-1' },
+      openHref: '/automations?job=opening-hours&run=run-1',
+    },
+  ];
+  mount();
+  const needsYou = within(screen.getByRole('region', { name: /^Needs you/ }));
+  expect(needsYou.getByText('Opening hours note')).toBeTruthy();
+  expect(needsYou.getByText(/wanted to run a command/)).toBeTruthy();
+  expect(
+    needsYou
+      .getByRole('link', { name: 'View automation' })
+      .getAttribute('href'),
+  ).toBe('/automations?job=opening-hours&run=run-1');
+  expect(needsYou.queryByRole('button', { name: /Mark done/ })).toBeNull();
+});
+
 test('a failure Station names for this reader opens its own automation', () => {
   notifications = [
     stored({
       source: 'scheduler',
       category: 'job-failure',
       status: 'actioned',
-      title: '“Opening hours” failed',
-      body: 'Stopped: it wanted to run a command, and nobody was there to allow it.',
+      title: 'Opening hours note',
+      body: 'The model is overloaded.',
       actions: [{ id: 'view-scheduler', label: 'View automation' }],
       metadata: { link: '/automations?job=opening-hours&run=run-1' },
     }),
   ];
   mount();
-  expect(screen.getByText('“Opening hours” failed')).toBeTruthy();
-  expect(screen.getByText(/wanted to run a command/)).toBeTruthy();
+  expect(screen.getByText('Opening hours note')).toBeTruthy();
+  expect(screen.getByText('The model is overloaded.')).toBeTruthy();
   expect(
     screen.getByRole('link', { name: 'View automation' }).getAttribute('href'),
   ).toBe('/automations?job=opening-hours&run=run-1');

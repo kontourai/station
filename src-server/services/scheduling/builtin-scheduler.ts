@@ -894,6 +894,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     jobName: string;
     /** The occurrence it followed, for a reader who may open its run. */
     occurrenceId?: string;
+    failureCode?: SchedulerLogEntry['failureCode'];
     category: 'external-monitor' | 'job-failure';
     title: string;
     body: string;
@@ -929,6 +930,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
                 metadata: {
                   jobName: input.jobName,
                   ...(input.occurrenceId ? { runId: input.occurrenceId } : {}),
+                  ...(input.failureCode
+                    ? { failureCode: input.failureCode }
+                    : {}),
                   link: `/automations?job=${encodeURIComponent(input.jobName)}`,
                 },
               },
@@ -1297,10 +1301,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
         // The announcement's id is the job's and that occurrence's.
         occurrenceId: announcement.id.slice(announcement.jobId.length + 1),
         category: 'job-failure',
-        title: `“${labels.get(announcement.jobName) ?? announcement.jobName}” paused itself`,
+        title: labels.get(announcement.jobName) ?? announcement.jobName,
+        failureCode: announcement.reasonCode,
         // The count includes runs whose outcome is unknown, so it says what
         // is true of every counted run: none of them worked.
-        body: `Its last ${announcement.failures} runs didn't work. Fix it, then resume it.`,
+        body: `Paused itself: its last ${announcement.failures} runs didn't work. Fix it, then resume it.`,
         dedupeTag: fatigueDedupeTag(announcement.id),
         outbox: this.fatigueOutbox,
       }),
@@ -2448,6 +2453,12 @@ export class BuiltinScheduler implements ISchedulerProvider {
       if (result.kind === 'busy') throw new Error(monitorBusyMessage(target));
       return `Job '${target}' updated`;
     }
+    if (
+      ['prompt', 'agent', 'target', 'monitor'].some((key) =>
+        Object.hasOwn(durableUpdate, key),
+      )
+    )
+      durableUpdate.workChangedAt = new Date().toISOString();
     const result = this.ledger.update(target, durableUpdate, expectedJobId);
     if (result.kind === 'unavailable') throw storageError(result);
     if (result.kind === 'not-found')

@@ -463,6 +463,14 @@ function AttentionAction({
     // the item resolves by configuring a connection, not by answering here.
     case 'setup-incomplete':
       return <OpenModelConnectionsLink href={item.openHref} />;
+    case 'automation-stopped':
+      return (
+        <InboxOpenChat
+          href={item.openHref}
+          label="View automation"
+          onOpen={onOpen}
+        />
+      );
     case 'pull-request-feedback':
       return <PullRequestFeedbackActions item={item} />;
   }

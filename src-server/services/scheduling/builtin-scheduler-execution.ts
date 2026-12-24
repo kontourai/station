@@ -420,6 +420,10 @@ export async function executeSchedulerJobAttempt({
       label: job.displayName ?? job.name,
       id,
       error: errorMessage,
+      failureCode:
+        error instanceof SchedulerTurnFailedError
+          ? error.failureCode
+          : undefined,
       broadcast,
       notificationService,
       outbox: announcementOutbox,
@@ -461,6 +465,7 @@ export async function announceSchedulerJobFailure({
   label,
   id,
   error,
+  failureCode,
   broadcast,
   notificationService,
   outbox,
@@ -474,6 +479,7 @@ export async function announceSchedulerJobFailure({
   id: string;
   /** Why it failed. Never empty — every caller derives a specific reason. */
   error: string;
+  failureCode?: SchedulerLogEntry['failureCode'];
   broadcast: (event: SchedulerEvent) => void;
   notificationService: NotificationService | null;
   /**
@@ -531,6 +537,7 @@ export async function announceSchedulerJobFailure({
     label: label ?? job,
     id,
     error,
+    failureCode,
     notificationService,
   });
   if (!delivered) {
@@ -573,12 +580,14 @@ function persistFailureNotification({
   label,
   id,
   error,
+  failureCode,
   notificationService,
 }: {
   job: string;
   label: string;
   id: string;
   error: string;
+  failureCode?: SchedulerLogEntry['failureCode'];
   notificationService: NotificationService | null;
 }): Promise<boolean> {
   // No notification service means no durable channel exists at all, so
@@ -593,7 +602,7 @@ function persistFailureNotification({
             'scheduler',
             {
               category: 'job-failure',
-              title: `“${label}” failed`,
+              title: label,
               body: error,
               priority: 'high',
               dedupeTag: `scheduler:fail:${job}:${id}`,
@@ -601,6 +610,7 @@ function persistFailureNotification({
               metadata: {
                 jobName: job,
                 runId: id,
+                ...(failureCode ? { failureCode } : {}),
                 link: `/automations?job=${encodeURIComponent(job)}&run=${encodeURIComponent(id)}`,
               },
             },

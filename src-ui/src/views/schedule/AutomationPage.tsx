@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageCallout } from '../../components/PageCallout';
 import { PageSection } from '../../components/PageSection';
@@ -19,6 +19,7 @@ import {
 import { AutomationActionBar, AutomationDialogs } from './AutomationActions';
 import {
   AutomationWhen,
+  MovedToOwnChatNotice,
   PausedNotice,
   ToolNotAllowedNotice,
   WhoRunsIt,
@@ -117,12 +118,10 @@ function AutomationDetail({
   const destinations = useRunDestinations(actions.setNotice);
   const { query, rows } = useAutomationRunRows(job);
 
-  // Only a run whose result goes into a file has nobody to ask.
-  const newest = rows.find((row) => row.outcome !== 'running');
-  const stoppedAtTool =
-    !job.target && !job.projectId && newest?.toolNotAllowed && newest.reason;
   const chatsRun = useScheduledConversationTargetCapability().data === true;
   const authority = useHostRequestAuthorityScope();
+  const stoppedNotice = useRef<HTMLDivElement>(null);
+  const [stoppedHeight, setStoppedHeight] = useState<number>();
 
   // Sign-in is read only when it could explain a stop: Station paused the
   // automation, or its agent cannot run.
@@ -180,15 +179,34 @@ function AutomationDetail({
           {actions.notice}
         </PageCallout>
       )}
-      {stoppedAtTool ? (
-        <ToolNotAllowedNotice
-          reason={stoppedAtTool}
-          paused={job.pausedItself}
-          onUseOwnChat={chatsRun ? actions.openOwnChat : undefined}
-          onEdit={
-            authority && job.projectHold !== 'unavailable'
-              ? () => schedulerJobDialogStore.open({ authority, job })
-              : undefined
+      {job.stoppedAtTool ? (
+        <div ref={stoppedNotice}>
+          <ToolNotAllowedNotice
+            reason={job.stoppedAtTool.reason}
+            paused={job.pausedItself}
+            onUseOwnChat={
+              chatsRun
+                ? () => {
+                    setStoppedHeight(stoppedNotice.current?.offsetHeight);
+                    actions.openOwnChat();
+                  }
+                : undefined
+            }
+            onEdit={
+              authority && job.projectHold !== 'unavailable'
+                ? () => schedulerJobDialogStore.open({ authority, job })
+                : undefined
+            }
+          />
+        </div>
+      ) : actions.movedToOwnChat ? (
+        <MovedToOwnChatNotice
+          paused={!job.enabled}
+          minHeight={stoppedHeight}
+          onRunNow={
+            job.projectHold || running || actions.runPending
+              ? undefined
+              : actions.runNow.start
           }
         />
       ) : (

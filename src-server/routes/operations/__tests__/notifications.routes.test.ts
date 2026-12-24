@@ -1049,8 +1049,8 @@ describe('Notification Routes', () => {
     const link = '/automations?job=opening-hours&run=run-1';
     await svc.schedule('scheduler', {
       category: 'job-failure',
-      title: '“Opening hours” failed',
-      body: 'Stopped: it wanted to use “Write” from notes.',
+      title: 'Opening hours',
+      body: 'The model is overloaded.',
       actions: [{ id: 'view-scheduler', label: 'View automation' }],
       metadata: { jobName: 'opening-hours', runId: 'run-1', link },
     });
@@ -1066,12 +1066,25 @@ describe('Notification Routes', () => {
         .data as Notification[];
     expect(await read('/?inbox=1', 'ada')).toEqual([
       expect.objectContaining({
-        title: '“Opening hours” failed',
-        body: 'Stopped: it wanted to use “Write” from notes.',
+        title: 'Opening hours',
+        body: 'The model is overloaded.',
         metadata: { link },
         completionRevision: expect.any(Number),
       }),
     ]);
+    // One that waits for its owner's decision is under Needs you instead.
+    await svc.schedule('scheduler', {
+      category: 'job-failure',
+      title: 'Opening hours',
+      body: 'Stopped: it wanted to run a command.',
+      metadata: {
+        jobName: 'opening-hours',
+        runId: 'run-1',
+        failureCode: 'tool_not_allowed',
+        link,
+      },
+    });
+    expect(await read('/?inbox=1', 'ada')).toHaveLength(1);
     // Neither what Ben reads nor what is delivered to everybody names it.
     for (const rows of [
       await read('/?inbox=1', 'ben'),
@@ -1080,8 +1093,9 @@ describe('Notification Routes', () => {
     ]) {
       expect(rows).toEqual([
         expect.objectContaining({ title: 'An automation failed' }),
+        expect.objectContaining({ title: 'An automation failed' }),
       ]);
-      expect(JSON.stringify(rows)).not.toMatch(/opening|notes|run-1/i);
+      expect(JSON.stringify(rows)).not.toMatch(/opening|overloaded|run-1/i);
     }
   });
 

@@ -41,6 +41,7 @@ export function useAutomationActions(job: SchedulerJob, running: boolean) {
     action: 'pause' | 'delete' | 'own-chat';
     job: SchedulerJob;
   } | null>(null);
+  const [movedToOwnChat, setMovedToOwnChat] = useState(false);
   const jobId = job.unattendedPrincipal?.jobId;
   const action =
     confirmation?.job.name === job.name &&
@@ -95,8 +96,15 @@ export function useAutomationActions(job: SchedulerJob, running: boolean) {
             target: { kind: 'dedicated', agent: scheduledAgentSlug(job) },
           },
         },
-        { onSuccess: dismiss },
+        {
+          onSuccess: () => {
+            dismiss();
+            setMovedToOwnChat(true);
+          },
+        },
       ),
+    /** Until the page is left: the answer to moving it. */
+    movedToOwnChat,
     confirmPause: action === 'pause',
     dismissPause: dismiss,
     deleting: action === 'delete',

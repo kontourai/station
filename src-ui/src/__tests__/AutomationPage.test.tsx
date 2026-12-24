@@ -1411,32 +1411,22 @@ describe('the log and the strip', () => {
   });
 });
 
-describe('when the last run stopped at a tool nobody could allow', () => {
+describe('when its runs stop at a tool nobody could allow', () => {
   const why =
     'Stopped: it wanted to use “Write” from notes, and nobody was there to allow it.';
-  const refused = (id: string, startedAt: string) =>
-    logRun(
-      id,
-      startedAt,
-      { status: 'failed', failureMessage: why },
-      {
-        failureCode: 'tool_not_allowed',
-        schedulerState: 'failed',
-        runTarget: null,
-      },
-    );
+  const stoppedAtTool = {
+    at: '2026-11-20T15:00:00.000Z',
+    reason: why,
+    runId: 'r1-1',
+  };
   beforeEach(() => {
-    state.jobs = [job({ target: undefined })];
-    state.runs = [refused('r1', '2026-11-20T15:00:00.000Z')];
+    state.jobs = [job({ target: undefined, stoppedAtTool })];
   });
   const notice = () => screen.queryByLabelText('Why it stopped');
 
   test('says so and offers its own chat, which changes only the place', () => {
     render(<AutomationPage name="digest" />);
     expect(notice()!.textContent).toContain(why);
-    expect(notice()!.textContent).toContain(
-      'You can’t allow this for every run in the app yet.',
-    );
     fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
     const dialog = within(
       screen.getByRole('dialog', { name: 'Let it run in its own chat?' }),
@@ -1488,6 +1478,7 @@ describe('when the last run stopped at a tool nobody could allow', () => {
     state.jobs = [
       job({
         target: undefined,
+        stoppedAtTool,
         enabled: false,
         pausedItself: {
           failures: 5,
@@ -1504,23 +1495,29 @@ describe('when the last run stopped at a tool nobody could allow', () => {
     expect(screen.getByText(/stays paused until you resume it/)).toBeTruthy();
   });
 
-  test.each([
-    [
-      'a later run worked',
-      () => {
-        state.runs.push(logRun('r2', '2026-11-21T09:00:00.000Z'));
-      },
-    ],
-    [
-      'it runs in its own chat now',
-      () => {
-        state.jobs = [job()];
-      },
-    ],
-  ])('is gone once %s', (_what, change) => {
-    change();
-    render(<AutomationPage name="digest" />);
+  test('says what the move changed, in the same place, and offers a run', () => {
+    edit.mutate.mockImplementation((_input, { onSuccess }) => onSuccess());
+    const view = render(<AutomationPage name="digest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Use its own chat',
+      }),
+    );
+    // The list as Station answers it once the move is saved.
+    state.jobs = [job()];
+    view.rerender(<AutomationPage name="digest" />);
     expect(notice()).toBeNull();
+    const moved = screen.getByLabelText('It runs in its own chat now');
+    expect(moved.textContent).toContain(
+      'From the next run, it asks in its own chat.',
+    );
+    fireEvent.click(within(moved).getByRole('button', { name: 'Run now' }));
+    expect(run.mutate).toHaveBeenCalledTimes(1);
+    // It was the answer to the move, so another visit doesn't repeat it.
+    view.unmount();
+    render(<AutomationPage name="digest" />);
+    expect(screen.queryByLabelText('It runs in its own chat now')).toBeNull();
   });
 });
 

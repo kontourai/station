@@ -408,6 +408,13 @@ export interface SchedulerJob {
     more: boolean;
   }>;
   /**
+   * Its latest runs stopped at a tool nobody was there to allow, since `at`,
+   * and so will the next one until its owner decides. Absent once they moved
+   * or changed it, paused it, or a run worked. `reason` and `runId` are the
+   * newest run's. Read-only.
+   */
+  stoppedAtTool?: Readonly<{ at: string; reason: string; runId: string }>;
+  /**
    * Present while Station keeps the job turned off because its last
    * `failures` runs failed (`AUTOMATION_RUN_POLICY.fatigueFailureThreshold`),
    * from `at` until a person turns it back on. Absent on a job a person

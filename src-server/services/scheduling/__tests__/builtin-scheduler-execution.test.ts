@@ -474,7 +474,7 @@ describe('executeSchedulerJobAttempt', () => {
       'scheduler',
       expect.objectContaining({
         category: 'job-failure',
-        title: '“Never invoked check” failed',
+        title: 'Never invoked check',
         body: reason,
       }),
       { endsEarlierWithSame: 'jobName' },

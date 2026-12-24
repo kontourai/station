@@ -18,6 +18,7 @@ import {
   TURN_COMPLETION_NOTIFICATION_SOURCE,
 } from '@kontourai/station-contracts/notification';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
 import {
   acquireFileMutationLockAsync,
   type FileMutationLock,
@@ -1440,16 +1441,25 @@ export class NotificationService {
       automationRunReader && rows.some(automationRunOf)
         ? await automationRunReader()
         : () => false;
-    return rows.map((row) => {
+    return rows.flatMap((row) => {
       const run = automationRunOf(row);
-      return {
-        ...(run && mayOpen(run)
-          ? toNamedAutomationFailure(row)
-          : toPublicNotification(row)),
-        ...(isInboxCompletableUpdate(row)
-          ? { completionRevision: row.revision }
-          : {}),
-      };
+      const named = run !== undefined && mayOpen(run);
+      // Its automation itself is under Needs you until its owner decides.
+      if (
+        named &&
+        row.metadata?.failureCode === SCHEDULER_TOOL_NOT_ALLOWED_CODE
+      )
+        return [];
+      return [
+        {
+          ...(named
+            ? toNamedAutomationFailure(row)
+            : toPublicNotification(row)),
+          ...(isInboxCompletableUpdate(row)
+            ? { completionRevision: row.revision }
+            : {}),
+        },
+      ];
     });
   }
 

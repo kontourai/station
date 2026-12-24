@@ -245,6 +245,7 @@ export function createSchedulerReadProjection(
         consecutiveFailures,
         recentOutcomes,
         pausedItself,
+        stoppedAtTool,
         ...redacted
       } = job;
       return redacted;

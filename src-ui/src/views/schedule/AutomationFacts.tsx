@@ -117,10 +117,36 @@ export function ToolNotAllowedNotice({
       <p>
         {onUseOwnChat
           ? 'Let it run in its own chat, where it can ask you, or change what it should do.'
-          : 'Change what it should do, so that it can work without this.'}{' '}
-        You can’t allow this for every run in the app yet.
+          : 'Change what it should do, so that it can work without this.'}
       </p>
     </PageCallout>
+  );
+}
+
+/** In the place of the notice above, once it was moved into its own chat. */
+export function MovedToOwnChatNotice({
+  paused,
+  onRunNow,
+  minHeight,
+}: {
+  paused: boolean;
+  onRunNow?: () => void;
+  /** As tall as what it replaces, so the page below stays where it is. */
+  minHeight?: number;
+}) {
+  return (
+    <div style={{ minHeight }} className="automation-page__callout">
+      <PageCallout
+        calloutId="automation-moved-to-own-chat"
+        tone="positive"
+        role="status"
+        ariaLabel="It runs in its own chat now"
+        title="From the next run, it asks in its own chat."
+        action={onRunNow && <Button onClick={onRunNow}>Run now</Button>}
+      >
+        {paused && 'It stays paused until you resume it.'}
+      </PageCallout>
+    </div>
   );
 }
 

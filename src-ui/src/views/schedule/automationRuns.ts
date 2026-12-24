@@ -1,7 +1,6 @@
 import type { RunSummary } from '@kontourai/station-contracts/runs';
 import {
   AUTOMATION_RUN_POLICY,
-  SCHEDULER_TOOL_NOT_ALLOWED_CODE,
   type SchedulerJob,
   type SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
@@ -20,8 +19,6 @@ export interface AutomationRun {
   durationSecs?: number;
   /** The recorded reason, for a run that did not work. */
   reason?: string;
-  /** It stopped at a tool that nobody was there to allow. */
-  toolNotAllowed?: true;
   /** The chat this run's turn is in, when it ran in one. */
   conversationId?: string;
   /** The run, for the output it recorded. */
@@ -121,9 +118,6 @@ export function automationRuns(
         ? run.failureMessage
           ? { reason: run.failureMessage }
           : {}
-        : {}),
-      ...(run.metadata?.failureCode === SCHEDULER_TOOL_NOT_ALLOWED_CODE
-        ? { toolNotAllowed: true as const }
         : {}),
       ...(runConversationId(run)
         ? { conversationId: runConversationId(run) }
