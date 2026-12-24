@@ -221,6 +221,8 @@ function requesterDisplayId(taskId: string, ownerId: string): string {
 }
 
 export class TaskRoomWorkModule {
+  /** What was starting before this Station began is not starting any more. */
+  private readonly openedAt = Date.now();
   constructor(private readonly file: string) {}
 
   async readPublicationRequests(input: {
@@ -393,7 +395,14 @@ export class TaskRoomWorkModule {
             r.projectId === scope.projectId &&
             r.taskCreatedAt === scope.taskCreatedAt,
         )
-        .map(publishedRecord),
+        .map((r) => {
+          const record = publishedRecord(r);
+          // Station stopped before the start was answered. It may have begun.
+          return record.state === 'starting' &&
+            Date.parse(record.createdAt) < this.openedAt
+            ? { ...record, state: 'indeterminate' as const }
+            : record;
+        }),
     };
   }
 

@@ -188,6 +188,37 @@ test('permission loss after reservation prevents execution and cannot expose a r
   });
 });
 
+test('a start that Station never saw answered is not still starting after a restart', async () => {
+  const path = await file();
+  const authorize = async () => scope;
+  const states = async (module: TaskRoomWorkModule) => {
+    const list = await module.list('task', authorize);
+    if (list.kind !== 'available') throw new Error('list refused');
+    return list.records.map((record) => record.state);
+  };
+  const module = new TaskRoomWorkModule(path);
+  let answer: () => void = () => {};
+  const submitted = module.submit(
+    'task',
+    'alice',
+    input,
+    authorize,
+    (sessionId) =>
+      new Promise((resolve) => {
+        answer = () => resolve({ sessionId });
+      }),
+  );
+  await vi.waitFor(async () =>
+    expect(await states(module)).toEqual(['starting']),
+  );
+  // Station stopped here and began again.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(await states(new TaskRoomWorkModule(path))).toEqual(['indeterminate']);
+  answer();
+  await submitted;
+  expect(await states(module)).toEqual(['dispatched']);
+});
+
 test('corrupt history fails closed before the provider is invoked', async () => {
   const path = await file();
   await writeFile(path, '{broken');
