@@ -39,6 +39,11 @@
   margin: 0;
   border: 0;
 }
+.task-room-brief {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
 .task-room-brief-choice {
   display: inline-flex;
   align-items: center;

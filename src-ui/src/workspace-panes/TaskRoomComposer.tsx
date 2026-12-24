@@ -1281,55 +1281,75 @@ export function TaskRoomComposer({
                 />
               </Suspense>
             )}
-            <label className="task-room-brief-choice">
-              <input
-                type="checkbox"
-                aria-label="Brief attached to agent requests"
-                checked={includeBrief}
-                disabled={locked}
-                onChange={(event) =>
-                  event.currentTarget.checked
-                    ? setIncludeBrief(true)
-                    : removeBrief()
-                }
-              />
-              {recipient ? (
-                showReferences ? (
-                  'Brief'
-                ) : (
-                  'Include brief'
-                )
-              ) : (
-                <>
-                  <span className="task-room-brief-long">
-                    Brief attached to agent requests
-                  </span>
-                  <span className="task-room-brief-short">Brief attached</span>
-                </>
-              )}
-            </label>
-            {canReviewBrief &&
-              (showReferences && compact ? (
-                <IconButton
-                  className="room-composer__tool"
-                  aria-label={previewLabel}
-                  aria-haspopup="dialog"
+          </>
+        }
+        edge={
+          <>
+            <div className="task-room-brief">
+              <label className="task-room-brief-choice">
+                <input
+                  type="checkbox"
+                  aria-label="Brief attached to agent requests"
+                  checked={includeBrief}
                   disabled={locked}
-                  onClick={() => void previewBrief()}
-                >
-                  {briefChanged ? <WarningGlyph /> : <DocumentGlyph />}
-                </IconButton>
-              ) : (
+                  onChange={(event) =>
+                    event.currentTarget.checked
+                      ? setIncludeBrief(true)
+                      : removeBrief()
+                  }
+                />
+                {recipient ? (
+                  showReferences ? (
+                    'Brief'
+                  ) : (
+                    'Include brief'
+                  )
+                ) : (
+                  <>
+                    <span className="task-room-brief-long">
+                      Brief attached to agent requests
+                    </span>
+                    <span className="task-room-brief-short">
+                      Brief attached
+                    </span>
+                  </>
+                )}
+              </label>
+              {canReviewBrief &&
+                (showReferences && compact ? (
+                  <IconButton
+                    className="room-composer__tool"
+                    aria-label={previewLabel}
+                    aria-haspopup="dialog"
+                    disabled={locked}
+                    onClick={() => void previewBrief()}
+                  >
+                    {briefChanged ? <WarningGlyph /> : <DocumentGlyph />}
+                  </IconButton>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-haspopup="dialog"
+                    disabled={locked}
+                    onClick={() => void previewBrief()}
+                  >
+                    {previewLabel}
+                  </Button>
+                ))}
+            </div>
+            {!showReferences &&
+              (draft || recipient || unconfirmed || unconfirmedMessage) &&
+              !recoveryHeld && (
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-haspopup="dialog"
-                  disabled={locked}
-                  onClick={() => void previewBrief()}
+                  disabled={pending || connectionChanged}
+                  onClick={() => setShowDiscardRecovery(true)}
                 >
-                  {previewLabel}
+                  Discard draft
                 </Button>
-              ))}
+              )}
           </>
         }
         below={
@@ -1390,17 +1410,6 @@ export function TaskRoomComposer({
           Task to resolve it.
         </p>
       ) : null}
-      {!showReferences &&
-        (draft || recipient || unconfirmed || unconfirmedMessage) &&
-        !recoveryHeld && (
-          <Button
-            variant="secondary"
-            disabled={pending || connectionChanged}
-            onClick={() => setShowDiscardRecovery(true)}
-          >
-            Discard draft
-          </Button>
-        )}
       {preview && visibleBrief && (
         <TaskRoomBriefPreview
           brief={preview}

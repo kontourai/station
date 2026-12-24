@@ -132,33 +132,37 @@
   color: var(--k-text-faint);
 }
 
-/* A notice stands on the frame's last line: beside the send button, instead
-   of the tools, or on a phone below them. One or two lines of text take the
-   same height, and nothing moves. */
-.room-composer__bar--notice {
+/* The frame's last line. A notice takes it over: one or two lines of text
+   have the same height, nothing moves, and the tools above stay in reach. */
+.room-composer__edge {
   position: relative;
+  border-top: var(--k-border-thin) solid var(--k-line);
 }
-.room-composer:not(.room-composer--compact)
-  .room-composer__bar--notice
-  > :not(.room-composer__notice, .room-composer__send) {
+.room-composer__edge-rest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  min-height: calc(var(--k-space-6) + var(--k-space-2));
+  padding-inline: var(--k-space-2);
+}
+.room-composer__edge-rest[inert] {
   visibility: hidden;
 }
-.room-composer__bar--notice .room-composer__send {
-  position: relative;
-  z-index: 1;
+.room-composer--compact .room-composer__edge-rest {
+  min-height: 44px;
 }
 .room-composer__notice {
   position: absolute;
-  inset: auto 0 0;
+  z-index: 1;
+  inset: 0 0 auto;
+  min-height: 100%;
+  display: grid;
 }
 .room-composer__notice > .warning-note {
-  box-sizing: border-box;
   flex-wrap: nowrap;
-  min-height: calc(var(--room-send-size) + var(--k-space-2) * 2);
-  padding-block: var(--k-space-1);
-  padding-inline: var(--k-space-3)
-    calc(var(--room-send-size) + var(--k-space-4));
-  border-width: var(--k-border-thin) 0 0;
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 0;
   border-radius: 0 0 calc(var(--composer-frame-radius) - var(--k-border-thin))
     calc(var(--composer-frame-radius) - var(--k-border-thin));
   background: color-mix(in oklab, var(--k-caution) 14%, var(--k-panel));
