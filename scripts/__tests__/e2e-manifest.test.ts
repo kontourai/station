@@ -236,6 +236,8 @@ describe('e2e manifest', () => {
     expect(new Set(classified).size).toBe(classified.length);
     expect(new Set(classified)).toEqual(new Set(productSpecs));
     expect(PRODUCT_E2E_EXECUTION_PROFILE.sharedInstanceExclusive).toEqual([
+      // Starts two real chats, and measures pages that other specs' data would move.
+      'tests/appearing-messages.spec.ts',
       // Writes the held automation chat captures to disk.
       'tests/automation-chat-held-visual.spec.ts',
       // Own paired Stations, peer grants and source preview state.
