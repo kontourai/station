@@ -23,6 +23,7 @@ const { DatabaseSync } = require('node:sqlite') as {
       run(...values: unknown[]): unknown;
       all(...values: unknown[]): unknown[];
     };
+    exec(sql: string): void;
     close(): void;
   };
 };
@@ -433,6 +434,8 @@ describe('ProjectTaskRoomRevisionEvidenceBridge production composition', () => {
         revisionEvidence: { kind: 'unavailable' },
       });
       expect(await freezeCurrent(composed.runtime)).toBe(false);
+      // Freeze gave up at once; the writer still had to get its turn.
+      await vi.waitFor(() => expect(approvalDelayMs).toBeLessThan(Infinity));
       expect.soft(approvalDelayMs).toBeLessThan(livenessBoundMs);
 
       // There is still an un-frozen outbox row. The next person save must

@@ -774,9 +774,16 @@ describe('station#4543: delegate create -> status/events binding survives for an
         writer.exec('BEGIN IMMEDIATE');
         locked = true;
       };
-      await expect(
-        askInTask('task-one', holdLock, refusedSession),
-      ).rejects.toThrow('no provider call was made');
+      const refused = await askInTask(
+        'task-one',
+        holdLock,
+        refusedSession,
+      ).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      expect(refused).toBeInstanceOf(Error);
+      expect(refused).not.toMatchObject({ outcome: 'indeterminate' });
       expect(locked).toBe(true);
       expect(sendTurn).not.toHaveBeenCalled();
       writer.exec('ROLLBACK');

@@ -120,6 +120,7 @@ import type { SkillExperienceStartInputV1 } from '@kontourai/station-contracts/s
 import {
   TASK_ROOM_CONTEXT_VERSION,
   type TaskRoomContextSnapshot,
+  type TaskRoomWorkOutcome,
 } from '@kontourai/station-contracts/task-room-work';
 import {
   type HostedTenantRegistry,

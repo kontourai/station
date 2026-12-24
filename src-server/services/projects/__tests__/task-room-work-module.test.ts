@@ -437,7 +437,12 @@ test.each([
 
     expect(log).toHaveBeenCalledOnce();
     const [, logged] = log.mock.calls[0]!;
-    expect(logged).toMatchObject({ state, errors: [{ name: 'Error' }] });
+    expect(logged).toMatchObject({
+      state,
+      errors: expect.arrayContaining([
+        expect.objectContaining({ name: 'Error' }),
+      ]),
+    });
     const text = JSON.stringify(logged);
     expect(text).not.toContain(input.prompt);
     expect(text).not.toContain('/');

@@ -24,7 +24,6 @@ import {
   LiveWorkSession,
 } from '../../../domain/live-work-session.js';
 import { SharedWorkingState } from '../../../domain/shared-working-state.js';
-import { isSqliteContentionError } from '../../../utils/sqlite-wal.js';
 import { TaskGraphService } from '../../projects/task-graph-service.js';
 import { TaskRoomWorkModule } from '../../projects/task-room-work-module.js';
 import { EventStore } from '../event-store.js';
@@ -253,6 +252,7 @@ function runtimeComposition(
       typeof ProjectTaskRoomRuntime
     >[0]['outputFeedbackTargets'];
     afterAppend?: () => void;
+    appending?: (active: boolean) => void;
     beforeAdmission?: () => void;
     revalidating?: (active: boolean) => void;
     afterLookup?: () => void;
@@ -334,6 +334,7 @@ function runtimeComposition(
         },
         append: async (input: Parameters<typeof history.append>[0]) => {
           const admit = input.admitNewWrite;
+          options.appending?.(true);
           const outcome = await history.append(
             admit && options.beforeAdmission
               ? {
@@ -345,6 +346,7 @@ function runtimeComposition(
                 }
               : input,
           );
+          options.appending?.(false);
           appendOutcomes.push(outcome.kind);
           options.afterAppend?.();
           return outcome;
@@ -586,24 +588,23 @@ describe('ProjectTaskRoomRuntime', () => {
     const directory = makeTempDir('station-room-message-incarnation-');
     const path = join(directory, 'orchestration.sqlite');
     const store = new EventStore(path);
-    const probe = new DatabaseSync(path);
-    probe.exec('PRAGMA busy_timeout = 0');
-    let replaceAtCommit = false;
+    // An append asks for permission several times; the last one decides the
+    // commit. The first message shows how many there are.
+    let appending = false;
+    let checks = 0;
+    let checksPerAppend = 0;
     let replacementObserved = false;
     const currentTask: TaskRecord = { ...task, createdBy: 'operator-1' };
     const { runtime } = runtimeComposition(store, {
       taskRecord: currentTask,
+      appending: (active) => {
+        appending = active;
+      },
       requestAuthority: {
         resolve: async () => {
-          if (replaceAtCommit) {
-            try {
-              probe.exec('BEGIN IMMEDIATE');
-              probe.exec('ROLLBACK');
-            } catch (error) {
-              if (!isSqliteContentionError(error)) throw error;
-              replacementObserved = true;
-              currentTask.createdAt = '2026-09-30T00:00:00.000Z';
-            }
+          if (appending && ++checks === checksPerAppend) {
+            replacementObserved = true;
+            currentTask.createdAt = '2026-09-30T00:00:00.000Z';
           }
           return {
             kind: 'granted',
@@ -627,7 +628,9 @@ describe('ProjectTaskRoomRuntime', () => {
         expectedTaskCreatedAt: task.createdAt,
       });
       expect(first.kind).toBe('committed');
-      replaceAtCommit = true;
+      expect(checks).toBeGreaterThan(2);
+      checksPerAppend = checks;
+      checks = 0;
       const stale = await runtime.message({
         taskId: task.id,
         request,
@@ -636,7 +639,6 @@ describe('ProjectTaskRoomRuntime', () => {
         expectedTaskCreatedAt: task.createdAt,
       });
       expect(replacementObserved).toBe(true);
-      replaceAtCommit = false;
       expect(stale.kind).toBe('not-found');
       const history = await runtime.history({ taskId: task.id, request });
       expect(history.kind).toBe('available');
@@ -649,7 +651,6 @@ describe('ProjectTaskRoomRuntime', () => {
       });
     } finally {
       await runtime.close();
-      probe.close();
       store.close();
     }
   });

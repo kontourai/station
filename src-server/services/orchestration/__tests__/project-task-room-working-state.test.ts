@@ -48,6 +48,7 @@ const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: new (
     path: string,
+    options?: { timeout?: number },
   ) => {
     prepare(sql: string): {
       run(...values: unknown[]): unknown;

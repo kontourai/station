@@ -20143,7 +20143,6 @@ export class OrchestrationService {
     };
   }
 
-  /** Read-only quiescence seam for derived projections that must not race a turn. */
   /**
    * False only when this Session's engine cannot have received a message: no
    * start of one is open or unclear, and no turn was ever recorded.
@@ -20156,6 +20155,7 @@ export class OrchestrationService {
     );
   }
 
+  /** Read-only quiescence seam for derived projections that must not race a turn. */
   hasActiveTurn(threadId: string): boolean {
     return this.sessionExecutionCoordinator.hasActiveTurn(threadId);
   }

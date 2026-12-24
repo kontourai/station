@@ -42,7 +42,10 @@ import {
 import { SkeletonBlock } from '../components/state';
 import { WarningNote } from '../components/state/WarningNote';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import { isPlainLeftClick, useNavigation } from '../contexts/NavigationContext';
+import {
+  isPlainLeftClick,
+  useNavigationOptional,
+} from '../contexts/NavigationContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
@@ -95,7 +98,7 @@ function wasNotSent({ reason }: AgentRequestRefusal): boolean {
 }
 
 function AgentRequestNotSent({ refusal }: { refusal: AgentRequestRefusal }) {
-  const { navigate } = useNavigation();
+  const navigation = useNavigationOptional();
   switch (refusal.reason) {
     case 'folder-busy': {
       const { task } = refusal;
@@ -110,9 +113,9 @@ function AgentRequestNotSent({ refusal }: { refusal: AgentRequestRefusal }) {
                 className="inline-link"
                 href={href}
                 onClick={(event) => {
-                  if (!isPlainLeftClick(event)) return;
+                  if (!navigation || !isPlainLeftClick(event)) return;
                   event.preventDefault();
-                  navigate(href);
+                  navigation.navigate(href);
                 }}
               >
                 {task.title}
