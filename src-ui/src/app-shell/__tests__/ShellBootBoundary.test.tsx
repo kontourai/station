@@ -231,12 +231,14 @@ test('a Station that goes on failing is named, and opens by itself once it answe
   expect(admission.shellAdmitsPluginBundles()).toBe(true);
 });
 
-test('Retry asks at once instead of after the pause', async () => {
+test('Try now asks at once instead of after the pause', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   mocks.fetchRecovery.mockImplementation(failure);
   renderShell();
   await pass(9_000);
-  const retry = await screen.findByRole('button', { name: 'Retry' });
+  const retry = await screen.findByRole('button', { name: 'Try now' });
+  // Station asks by itself: neither button calls for a press.
+  expect(document.querySelector('.button--primary')).toBeNull();
 
   mocks.fetchRecovery.mockImplementation(() => recoveryResponse(false));
   fireEvent.click(retry);

@@ -273,7 +273,7 @@ operator leaves Safe mode or the server starts without it.
 
 Station can't open before it knows whether to start in Safe mode. If that check
 fails, it asks again by itself and opens as soon as it has an answer. After a
-few seconds without one it says so and offers **Retry**, which asks at once.
+few seconds without one it says so and offers **Try now**, which asks at once.
 
 The recovery screen uses normal sign-in and Station access checks. The
 operator can see installed packages and choose **Disable browser code**
