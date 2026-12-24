@@ -1,5 +1,4 @@
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { expect, test } from 'vitest';
@@ -226,10 +225,10 @@ test('a shared Project is attached under the suggested name when its own is in u
   const f = await projectAuthorityFixture();
   file(f, 'workspaces/pier/notes.md', 'Of a deleted one');
   const repo = 'git.example/acme/pier';
-  execFileSync('git', ['remote', 'add', 'origin', `https://${repo}.git`], {
-    cwd: f.checkout,
-    windowsHide: true,
-  });
+  appendFileSync(
+    join(f.checkout, '.git', 'config'),
+    `[remote "origin"]\n\turl = https://${repo}.git\n`,
+  );
   const attach = (name: string, slug: string) =>
     f.operatorRequest('/api/projects/attach', {
       method: 'POST',
