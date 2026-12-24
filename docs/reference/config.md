@@ -576,7 +576,8 @@ removal. With that limit set, a batch that would add unique bytes beyond it
 returns 409; a batch that adds no new bytes still fits. An almost full disk
 refuses a batch the same way. The number of days does not apply to this store. Project channel uploads use another store under
 `<STATION_HOME>/project-room-attachments` that neither variable
-applies to: it never evicts by age or size, deletes only bytes no file names,
+applies to: it never evicts by age or size, refuses new files on an almost full
+disk like the others, deletes only bytes no file names,
 and stops deleting and pauses new uploads while any file record or store
 directory cannot be read (a linked store directory counts) or an old
 `repair/` directory holds anything, re-checked on every upload; a failed

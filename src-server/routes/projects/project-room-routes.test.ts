@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import {
+  PROJECT_ROOM_DISK_LOW_CODE,
   PROJECT_ROOM_FILES_UNAVAILABLE_CODE,
   PROJECT_ROOM_FORBIDDEN_CODE,
   PROJECT_ROOM_LIMITS,
@@ -26,6 +27,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { FileStorageUnavailableError } from '../../domain/project-file-transactions.js';
+import {
+  AttachmentBlobStore,
+  AttachmentRefusedError,
+} from '../../services/orchestration/attachment-blob-store.js';
 import {
   PROJECT_ACCESS_RECHECK,
   ProjectAccessUnansweredError,
@@ -1525,6 +1530,29 @@ test('message files: a standing message keeps its file past the age the byte sto
   const read = await h.request('bob', `/attachments/${file!.id}`);
   expect(read.status).toBe(200);
   expect(Buffer.from(await read.arrayBuffer())).toEqual(PNG);
+});
+
+test('message files: on an almost full computer a channel takes no new file, and keeps those it has', async () => {
+  const h = await harness();
+  const f = await aliceFiles(h);
+  const [file] = (await f.upload(png('kept.png'))) as { id: string }[];
+  await f.send([file]);
+  const refusal = vi
+    .spyOn(AttachmentBlobStore.prototype, 'diskRefusal')
+    .mockReturnValue(new AttachmentRefusedError('attachment_disk_low', 'full'));
+  try {
+    expect(await f.upload(pngVariant('new.png', 'new'))).toMatchObject({
+      error: { code: PROJECT_ROOM_DISK_LOW_CODE },
+    });
+    expect((await h.request('bob', `/attachments/${file!.id}`)).status).toBe(
+      200,
+    );
+  } finally {
+    refusal.mockRestore();
+  }
+  expect(Array.isArray(await f.upload(pngVariant('new.png', 'new')))).toBe(
+    true,
+  );
 });
 
 test('message files: a standing message keeps its file past a byte cap the store would once have enforced (#4852)', async () => {

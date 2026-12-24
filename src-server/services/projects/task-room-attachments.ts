@@ -174,11 +174,9 @@ export class RoomAttachments {
       metadata,
       bytes: Buffer.from(parseChatAttachmentDataUrl(dataUrl)!.base64, 'base64'),
     }));
-    const refusal =
-      this.options.referenceBoundBudget &&
-      this.blobs.diskRefusal(
-        uploads.reduce((sum, { bytes }) => sum + bytes.length, 0),
-      );
+    const refusal = this.blobs.diskRefusal(
+      uploads.reduce((sum, { bytes }) => sum + bytes.length, 0),
+    );
     if (refusal) throw refusal;
     if (
       this.options.referenceBoundBudget &&

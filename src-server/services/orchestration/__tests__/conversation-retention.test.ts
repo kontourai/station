@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, statSync, utimesSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,7 @@ import { createLogger } from '../../../utils/logger.js';
 import { BoardStore } from '../../board/board-store.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { createStorageReport } from '../../infra/storage-report.js';
+import { attachmentBlobRefFor } from '../attachment-blob-store.js';
 import { startConversationRetention } from '../conversation-retention-job.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -339,6 +340,70 @@ describe('conversation database retention', () => {
     } finally {
       stop();
       vi.useRealTimers();
+      db.close();
+      store.close();
+    }
+  });
+
+  test('an archived chat keeps its picture through the daily check, and shows it when opened again', () => {
+    const { path, store, db } = fixture();
+    const picture = Buffer.alloc(2048, 7);
+    const ref = attachmentBlobRefFor(picture);
+    const digest = ref.slice('sha256-'.length);
+    const file = join(dirname(path), 'attachments', digest.slice(0, 2), digest);
+    try {
+      seed(store, 'with-picture');
+      store.appendEvent({
+        ...eventBase('with-picture', 'picture'),
+        method: 'turn.started',
+        turnId: 'turn-picture',
+        prompt: 'what is this?',
+        attachments: [
+          {
+            kind: 'image',
+            name: 'screenshot.png',
+            mimeType: 'image/png',
+            size: picture.length,
+            dataUrl: `data:image/png;base64,${picture.toString('base64')}`,
+          },
+        ],
+      });
+      store.appendEvent({
+        ...eventBase('with-picture', 'picture-done'),
+        method: 'turn.completed',
+        turnId: 'turn-picture',
+        outputText: 'A screenshot.',
+      });
+      // Sixty days on: nobody opened it, and it went to the archive.
+      const later = Date.now() + 60 * 86_400_000;
+      expect(run(store, later).moved).toHaveLength(1);
+      expect(hotCount(db, 'with-picture')).toBe(0);
+      const long = new Date(Date.now() - 60 * 86_400_000);
+      utimesSync(file, long, long);
+
+      store.removeUnusedAttachments(later);
+      expect(existsSync(file)).toBe(true);
+      expect(store.listAttachmentThreads(ref)).toEqual(['with-picture']);
+
+      store.restoreArchivedConversation('with-picture');
+      expect(hotCount(db, 'with-picture')).toBeGreaterThan(0);
+      store.removeUnusedAttachments(later + 86_400_000);
+      expect(store.readAttachmentBlob(ref)).toEqual(picture);
+
+      // The check did run: what nothing uses goes.
+      store.storeQueuedAttachmentBlob(Buffer.from('left behind'));
+      const left = attachmentBlobRefFor(Buffer.from('left behind')).slice(7);
+      const leftFile = join(
+        dirname(path),
+        'attachments',
+        left.slice(0, 2),
+        left,
+      );
+      utimesSync(leftFile, long, long);
+      store.removeUnusedAttachments(later + 2 * 86_400_000);
+      expect(existsSync(leftFile)).toBe(false);
+      expect(existsSync(file)).toBe(true);
+    } finally {
       db.close();
       store.close();
     }
