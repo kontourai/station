@@ -33,7 +33,7 @@ const fixture = `
   const ITEMS = {
     approval: { ...base, kind: 'approval', title: 'Tool call awaiting approval: Bash', openHref: '/?chat=t', requestReference: reference, source: { notificationId: 'n', notificationSource: 'approval-inbox' }, actions: [] },
     question: { ...base, kind: 'needs_input', title: 'Which regions should the table cover?', openHref: '/?chat=t', requestType: 'input', inputReference: reference, source: { threadId: 't' } },
-    'tool request': { ...base, kind: 'tool-request', title: 'Linear for Docs site', body: 'Maya requested this tool.', openHref: '/inbox?toolRequest=q', source: { requestId: 'q' } },
+    'tool request': { ...base, kind: 'tool-request', title: 'Linear for Docs site', body: 'Maximiliane Hohenstein requested this tool.', openHref: '/inbox?toolRequest=q', source: { requestId: 'q' } },
     'app change': { ...base, kind: 'plugin-lifecycle-proposal', title: 'An agent asks to add an app', openHref: '/apps', proposalKind: 'install', pluginSource: 'https://github.com/example/release-notes', rationale: 'It would draft the release notes from the merged work.', author: { principal: 'agent', agentSlug: 'docs' }, source: { proposalId: 'p' } },
   };
   window.scope = { apiBase: location.origin, authorityKey: 'a', isCurrent: () => true };
@@ -149,7 +149,7 @@ const answers = (body: string): [RegExp, unknown][] => [
         projectSlug: 'docs-site',
         projectName: 'Docs site',
         requesterId: 'u',
-        requesterName: 'Maya',
+        requesterName: 'Maximiliane Hohenstein',
         sourceId: 'linear',
         sourceKind: 'integration',
         sourceName: 'Linear',
@@ -249,7 +249,7 @@ const READY = {
   // Its field is locked until the Station says that the question is open.
   question: (page: Page) => page.locator('textarea:enabled'),
   'tool request': (page: Page) =>
-    page.getByRole('button', { name: 'Let Maya add it' }),
+    page.getByRole('button', { name: 'Let them add it' }),
   'app change': (page: Page) => page.getByRole('button', { name: 'Dismiss' }),
 } as const;
 
@@ -257,7 +257,7 @@ const READY = {
 const RECEIPT = {
   approval: 'Allowed once.',
   question: 'Answer sent.',
-  'tool request': 'Maya can add it now.',
+  'tool request': 'Maximiliane Hohenstein can add it now.',
   'app change': 'Dismissed.',
 } as const;
 

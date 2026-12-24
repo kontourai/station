@@ -9,7 +9,7 @@ import {
   useToolLibraryChange,
   useToolRequests,
 } from '@kontourai/station-sdk/tool-library';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, type MouseEvent, Suspense, useState } from 'react';
 import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import {
@@ -65,6 +65,7 @@ function requestedToolState(
   return {
     text: 'On this Station already. Every Project may use it, unless its owner limits tools.',
     ready: true,
+    review: page,
   };
 }
 
@@ -131,6 +132,12 @@ function ToolRequest({
     (row) => row.id === request.sourceId && row.kind === request.sourceKind,
   );
   const state = library.data && requestedToolState(request, source);
+  const follow = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!state?.review || !isPlainLeftClick(event)) return;
+    event.preventDefault();
+    navigateToAttentionTarget(state.review);
+    onLeave?.();
+  };
   async function act(action: 'complete' | 'decline') {
     const record = recordDecision(
       toolRequestInstance(request.id),
@@ -180,7 +187,18 @@ function ToolRequest({
         >
           {details ? 'Hide details' : 'Details'}
         </Button>
-        {!state?.ready && (
+        {state?.ready ? (
+          // Declining would leave the tool open, so the other answer is to
+          // turn it off, where that is done.
+          <a
+            className="button button--link"
+            href={state.review}
+            aria-label="Turn it off… in Tools"
+            onClick={follow}
+          >
+            Turn it off…
+          </a>
+        ) : (
           <Button
             disabled={change.isPending}
             onClick={() => void act('decline').catch(() => {})}
@@ -194,7 +212,8 @@ function ToolRequest({
             pending={change.isPending}
             onClick={() => void act('complete').catch(() => {})}
           >
-            Let {request.requesterName} add it
+            {/* Named above; a long name here would need a second row. */}
+            Let them add it
           </Button>
         ) : state?.review === 'dialog' ? (
           <Button variant="primary" onClick={() => setReviewing(true)}>
@@ -205,12 +224,7 @@ function ToolRequest({
             <a
               className="button button--primary"
               href={state.review}
-              onClick={(event) => {
-                if (!isPlainLeftClick(event)) return;
-                event.preventDefault();
-                navigateToAttentionTarget(state.review!);
-                onLeave?.();
-              }}
+              onClick={follow}
             >
               {source?.installed ? 'Open its settings' : 'Review and add…'}
             </a>

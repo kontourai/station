@@ -147,9 +147,16 @@ test('a tool that is here says who may use it, and lets the person who asked add
       'On this Station already. Every Project may use it, unless its owner limits tools.',
     ),
   ).toBeTruthy();
-  // Declining would not take it away from anyone.
-  expect(actions()).toEqual(['Details', 'Let Maya add it']);
-  fireEvent.click(screen.getByRole('button', { name: 'Let Maya add it' }));
+  // Declining would not take it away from anyone; turning it off does.
+  expect(actions()).toEqual(['Details', 'Let them add it', 'Turn it off…']);
+  const off = screen.getByRole('link', { name: 'Turn it off… in Tools' });
+  expect(off.getAttribute('href')).toBe('/customize/tools/linear');
+  fireEvent.click(off);
+  expect(station.navigate).toHaveBeenCalledExactlyOnceWith(
+    '/customize/tools/linear',
+  );
+  expect(station.change).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Let them add it' }));
   await waitFor(() =>
     expect(station.record).toHaveBeenCalledExactlyOnceWith(
       'Maya can add it now.',

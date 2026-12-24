@@ -17,7 +17,11 @@
   flex-wrap: wrap;
 }
 .tool-requests-panel__details {
+  flex: none;
   margin-inline-end: auto;
+}
+.tool-requests-panel__actions > a.button--link {
+  text-decoration: none;
 }
 .tool-requests-panel__actions .button {
   min-height: 44px;
