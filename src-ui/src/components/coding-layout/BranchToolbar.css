@@ -361,6 +361,7 @@
 
 .branch-toolbar__commit-btn {
   flex: none;
+  align-self: stretch;
   white-space: nowrap;
 }
 
