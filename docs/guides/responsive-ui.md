@@ -704,7 +704,8 @@ cannot add a scroll row below a dock that fills the viewport.
 
 ### Phone app toolbar
 
-On a phone the Station chip shows its dot and a chevron in every state; its
+On a phone the Station chip shows its dot and a chevron, and in words only
+**Can't connect** and a **Busy** that lasts three failed checks; its
 accessible name carries the Station's name and any state word. The app wordmark
 wraps away whole before the chip yields space, and the home logo stays.
 Holding the Station chip reveals the full name. The Inbox badge shows `9+`
