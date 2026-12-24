@@ -918,7 +918,7 @@ export const attachmentBlobBytesStored = meter.createCounter(
 export const attachmentBlobBytesReclaimed = meter.createCounter(
   'station.chat.attachment_blob_bytes_reclaimed',
   {
-    description: 'Attachment blob bytes removed',
+    description: 'Attachment blob bytes removed by retention',
     unit: 'By',
   },
 );
