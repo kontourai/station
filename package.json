@@ -474,7 +474,7 @@
   },
   "devDependencies": {
     "fake-indexeddb": "6.2.9",
-    "mermaid": "12.4.1",
+    "mermaid": "13.0.0",
     "@ai-sdk/provider": "^3.0.19",
     "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.10",
