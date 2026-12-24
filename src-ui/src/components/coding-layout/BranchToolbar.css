@@ -362,7 +362,7 @@
 .branch-toolbar__copy {
   margin: 0;
   padding-bottom: var(--k-space-2);
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
 }
