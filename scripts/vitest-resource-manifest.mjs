@@ -331,6 +331,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Repository acquisition drives real hardened Git clone and checkout processes.
   'src-server/services/projects/__tests__/repository-acquisition-service.test.ts',
   'src-server/services/projects/__tests__/repository-acquisition-service.cancel.test.ts',
+  // A second process links an outside file in and out of the Library while reads race it.
+  'src-server/services/projects/__tests__/project-library-uploads.link-race.process.test.ts',
   'src-server/utils/__tests__/git-exec.cancellable.test.ts',
   // The Windows stop assertion spies on execFile without launching a child.
   'src-server/utils/__tests__/process-group-exec.test.ts',
