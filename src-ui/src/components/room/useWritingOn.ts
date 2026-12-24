@@ -69,6 +69,8 @@ export function useWritingOn<Along = undefined>({
     next,
     setNext,
     since,
+    /** How many texts wait in line behind the one being sent. */
+    waiting: line.length,
     clear,
     putInLine: (along: Along) => {
       if (!next.trim()) return;

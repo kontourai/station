@@ -39,6 +39,33 @@
   margin: 0;
   border: 0;
 }
+/* Above the box, so neither the box nor Send moves when it appears. */
+.task-room-send-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: 0 var(--k-space-4) var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-1) var(--k-space-1) var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-panel);
+  color: var(--k-text);
+  font: var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui);
+}
+.task-room-send-notice p {
+  flex: 1 1 auto;
+  margin: 0;
+}
+.task-room-send-notice .button {
+  flex: 0 0 auto;
+}
+.task-room-composer--compact .task-room-send-notice {
+  margin-inline: var(--k-space-3);
+}
+.task-room-composer--compact .task-room-send-notice .button {
+  min-height: 44px;
+  min-width: 44px;
+}
 .task-room-brief-choice {
   display: inline-flex;
   align-items: center;

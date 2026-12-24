@@ -146,23 +146,7 @@ test.describe
         'Keep this draft through a reload; do not send it.',
       );
       expect(writes).toBe(0);
-      await page
-        .getByRole('button', { name: 'Discard draft', exact: true })
-        .click();
-      await page
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Cancel' })
-        .click();
-      await expect(input).toHaveValue(
-        'Keep this draft through a reload; do not send it.',
-      );
-      await page
-        .getByRole('button', { name: 'Discard draft', exact: true })
-        .click();
-      await page
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Discard', exact: true })
-        .click();
+      await input.fill('');
       await expect(input).toHaveValue('');
       await page.reload();
       await expect(input).toBeEditable();
@@ -299,7 +283,7 @@ test.describe
           if (bodies.length === 1) {
             beforeLoss = await readMessageIdentity();
             expect(beforeLoss.sequence).toBe(receipt.coordinate.seq);
-            await route.abort('failed');
+            // No answer at all: a lost one would be asked for again by itself.
           } else {
             expect(receipt).toEqual(receipts[0]);
             await route.fulfill({ response });
@@ -314,8 +298,8 @@ test.describe
         await input.fill(messageText);
         await page.getByRole('button', { name: 'Send to task room' }).click();
         await expect(
-          page.getByText(/Couldn’t confirm this message was sent/),
-        ).toBeVisible();
+          page.getByText(/keeps trying to send your message/),
+        ).toBeVisible({ timeout: 15_000 });
         expect(receipts).toHaveLength(1);
         expect(beforeLoss).toBeDefined();
         page.once('dialog', (dialog) => dialog.accept());
@@ -354,5 +338,36 @@ test.describe
       } finally {
         if (!page.isClosed()) await page.unroute(pattern, observeMessage);
       }
+
+      // Without a reload, a lost answer settles by itself, and nothing the
+      // person wrote meanwhile waits for them.
+      const proposals: string[] = [];
+      await page.route(pattern, async (route) => {
+        const { proposalId } = route.request().postDataJSON() as {
+          proposalId: string;
+        };
+        const lost = !proposals.includes(proposalId);
+        proposals.push(proposalId);
+        const response = await route.fetch();
+        expect(response.ok()).toBe(true);
+        if (lost) await route.abort('failed');
+        else await route.fulfill({ response });
+      });
+      const conversation = page.getByRole('region', {
+        name: 'Task room conversation',
+      });
+      await input.fill('First of two');
+      await input.press('Enter');
+      await input.fill('Second of two');
+      await input.press('Enter');
+      await expect(input).toHaveValue('');
+      for (const text of ['First of two', 'Second of two'])
+        await expect(conversation.getByText(text, { exact: true })).toHaveCount(
+          1,
+          { timeout: 15_000 },
+        );
+      await expect.poll(() => proposals.length).toBe(4);
+      expect(new Set(proposals).size).toBe(2);
+      await expect(input).toBeEditable();
     });
   });

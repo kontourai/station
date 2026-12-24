@@ -39,6 +39,8 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => previews,
 }));
 const mocks = vi.hoisted(() => ({
+  /** Off: one try and no answer is the end of it, as after ten minutes. */
+  keepsTrying: false,
   brief: {
     version: 'station.task-room-context/v1' as const,
     digest: 'a'.repeat(64),
@@ -62,6 +64,21 @@ const mocks = vi.hoisted(() => ({
     isCurrent: (): boolean => true,
   },
 }));
+vi.mock('../workspace-panes/until-answered', async (original) => {
+  const real =
+    await original<typeof import('../workspace-panes/until-answered')>();
+  const once: typeof real.untilAnswered = (options) => {
+    if (mocks.keepsTrying) return real.untilAnswered(options);
+    return options.send().then(
+      (value) => ({ kind: 'answered', value, first: true }),
+      (error: unknown) =>
+        options.isRefusal(error, true)
+          ? { kind: 'refused', error, first: true }
+          : { kind: 'unanswered' },
+    );
+  };
+  return { untilAnswered: once };
+});
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => mocks.scope,
 }));
@@ -182,6 +199,7 @@ beforeEach(() => {
     isError: false,
   });
   mocks.messagePending = false;
+  mocks.keepsTrying = false;
   mocks.message.mockReset().mockResolvedValue({ kind: 'committed' });
 });
 
@@ -323,7 +341,7 @@ test('lost acknowledgement freezes intent and an explicit retry reuses the opera
     target: { value: 'Explore this', selectionStart: 12 },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
-  await screen.findByText(/Request acknowledgement is unavailable/);
+  await screen.findByText(/Station hasn’t confirmed this request/);
   expect(textbox.matches(':disabled')).toBe(true);
   fireEvent.click(
     screen.getByRole('button', { name: 'Retry same agent request' }),
@@ -694,7 +712,9 @@ describe('writing on while a message is sent', () => {
     await sends[0]!.lose();
     expect(messageBox().value).toBe('Alpha note');
     expect(messageBox().disabled).toBe(true);
-    expect(screen.getByText(/What you typed since comes back/)).toBeTruthy();
+    expect(
+      screen.getByText(/Station hasn’t confirmed this message/),
+    ).toBeTruthy();
     expect(sends).toHaveLength(1);
     fireEvent.click(
       screen.getByRole('button', { name: 'Retry same room message' }),
@@ -717,18 +737,22 @@ describe('writing on while a message is sent', () => {
     write('Alpha note');
     enter();
     await waitFor(() => expect(sends).toHaveLength(1));
-    expect(screen.queryByText(/Couldn’t confirm this message/)).toBeNull();
+    expect(
+      screen.queryByText(/Station hasn’t confirmed this message/),
+    ).toBeNull();
     await sends[0]!.lose();
-    expect(screen.getByText(/Couldn’t confirm this message/)).toBeTruthy();
-    // A retry of it is still in doubt until it is answered.
+    expect(
+      screen.getByText(/Station hasn’t confirmed this message/),
+    ).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Retry same room message' }),
     );
     await waitFor(() => expect(sends).toHaveLength(2));
-    expect(screen.getByText(/Couldn’t confirm this message/)).toBeTruthy();
     await sends[1]!.lose(Object.assign(new Error('No.'), { status: 403 }));
     // The refusal is about the retry; the first try may have arrived.
-    expect(screen.getByText(/Couldn’t confirm this message/)).toBeTruthy();
+    expect(
+      screen.getByText(/Station hasn’t confirmed this message/),
+    ).toBeTruthy();
     expect(messageBox().disabled).toBe(true);
   });
 
@@ -752,7 +776,9 @@ describe('writing on while a message is sent', () => {
       );
       expect(messageBox().value).toBe('Alpha note\nBravo half');
       expect(messageBox().disabled).toBe(false);
-      expect(screen.queryByText(/Couldn’t confirm this message/)).toBeNull();
+      expect(
+        screen.queryByText(/Station hasn’t confirmed this message/),
+      ).toBeNull();
       expect(screen.getByText(why)).toBeTruthy();
       expect(sends).toHaveLength(1);
     },
@@ -767,7 +793,9 @@ describe('writing on while a message is sent', () => {
       enter();
       await waitFor(() => expect(sends).toHaveLength(1));
       await sends[0]!.lose(Object.assign(new Error('Unavailable'), { status }));
-      expect(screen.getByText(/Couldn’t confirm this message/)).toBeTruthy();
+      expect(
+        screen.getByText(/Station hasn’t confirmed this message/),
+      ).toBeTruthy();
       expect(messageBox().disabled).toBe(true);
     },
   );
@@ -798,6 +826,105 @@ describe('writing on while a message is sent', () => {
     expect(brief()).toBeNull();
   });
 
+  describe('without an answer', () => {
+    beforeEach(() => {
+      mocks.keepsTrying = true;
+      vi.useFakeTimers();
+    });
+    afterEach(() => vi.useRealTimers());
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    test('the same message goes again by itself, and the later one after it', async () => {
+      const sends = heldMessages();
+      render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      write('Bravo note');
+      enter();
+      write('Charlie half');
+      await sends[0]!.lose();
+      expect(messageBox().disabled).toBe(false);
+      await pass(1_000);
+      await sends[1]!.lose(Object.assign(new Error('down'), { status: 503 }));
+      expect(screen.queryByText(/isn’t answering yet/)).toBeNull();
+      await pass(5_000);
+      expect(
+        screen.getByText(/keeps trying to send your message; the later ones/),
+      ).toBeTruthy();
+      expect(messageBox().value).toBe('Charlie half');
+      await sends[2]!.finish({ kind: 'duplicate' } as typeof committed);
+      await pass(0);
+      expect(sends.map(({ text }) => text)).toEqual([
+        'Alpha note',
+        'Alpha note',
+        'Alpha note',
+        'Bravo note',
+      ]);
+      const numbers = mocks.message.mock.calls.map(
+        ([input]) => (input as { proposalId: string }).proposalId,
+      );
+      expect(new Set(numbers.slice(0, 3)).size).toBe(1);
+      expect(numbers[3]).not.toBe(numbers[0]);
+      expect(screen.queryByText(/isn’t answering yet/)).toBeNull();
+      expect(messageBox().value).toBe('Charlie half');
+    });
+
+    test('a no to a later try leaves the first one in doubt', async () => {
+      const sends = heldMessages();
+      render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      await sends[0]!.lose();
+      await pass(1_000);
+      await sends[1]!.lose(Object.assign(new Error('No.'), { status: 403 }));
+      await pass(60_000);
+      expect(sends).toHaveLength(2);
+      expect(
+        screen.getByText(/Station hasn’t confirmed this message/),
+      ).toBeTruthy();
+      expect(messageBox().value).toBe('Alpha note');
+    });
+
+    test('Discard ends it at once and keeps what was written since', async () => {
+      const sends = heldMessages();
+      render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      write('Bravo half');
+      await pass(6_000);
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Discard',
+        }),
+      );
+      await pass(120_000);
+      expect(sends).toHaveLength(1);
+      expect(messageBox().value).toBe('Bravo half');
+      expect(messageBox().disabled).toBe(false);
+      expect(screen.queryByText(/isn’t answering yet/)).toBeNull();
+    });
+
+    test('leaving the Task ends it, and the message is offered again', async () => {
+      const sends = heldMessages();
+      const first = render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      await sends[0]!.lose();
+      first.unmount();
+      await pass(120_000);
+      expect(sends).toHaveLength(1);
+      render(<TaskRoomComposer {...props} />);
+      expect(
+        screen.getByRole('button', { name: 'Restore saved draft' }),
+      ).toBeTruthy();
+    });
+  });
+
   test('discarding an unknown message keeps what was written since', async () => {
     const sends = heldMessages();
     render(<TaskRoomComposer {...props} />);
@@ -806,7 +933,7 @@ describe('writing on while a message is sent', () => {
     await waitFor(() => expect(sends).toHaveLength(1));
     write('Bravo half');
     await sends[0]!.lose();
-    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: 'Discard',
@@ -881,7 +1008,7 @@ test.each(['committed', 'duplicate'] as const)(
   },
 );
 
-test('waits until the human mutation releases its pending lock before restoring focus', async () => {
+test('returns lost focus once the message was taken in, without waiting for the mutation flag', async () => {
   let acknowledge!: (value: { kind: 'committed' }) => void;
   mocks.message.mockImplementationOnce(
     () =>
@@ -899,11 +1026,8 @@ test('waits until the human mutation releases its pending lock before restoring 
   act(() => moveFocusToBody(textbox));
   mocks.messagePending = true;
   view.rerender(<TaskRoomComposer {...props} />);
-  await act(async () => acknowledge({ kind: 'committed' }));
-  expect(textbox.matches(':disabled')).toBe(false);
   expect(document.activeElement).toBe(document.body);
-  mocks.messagePending = false;
-  view.rerender(<TaskRoomComposer {...props} />);
+  await act(async () => acknowledge({ kind: 'committed' }));
   expect(textbox.matches(':disabled')).toBe(false);
   expect(document.activeElement).toBe(textbox);
 });
@@ -1154,7 +1278,7 @@ test('a revoked captured authority cannot restore focus after acknowledgement', 
   }
 });
 
-test('a pending restoration is canceled after an authority round trip before unlock', async () => {
+test('focus does not return after an authority round trip during the send', async () => {
   let acknowledge!: (value: { kind: 'committed' }) => void;
   mocks.message.mockImplementationOnce(
     () =>
@@ -1170,15 +1294,11 @@ test('a pending restoration is canceled after an authority round trip before unl
   fireEvent.keyDown(textbox, { key: 'Enter' });
   await waitFor(() => expect(mocks.message).toHaveBeenCalledOnce());
   act(() => moveFocusToBody(textbox));
-  mocks.messagePending = true;
-  view.rerender(<TaskRoomComposer {...props} />);
-  await act(async () => acknowledge({ kind: 'committed' }));
   mocks.scope.authorityKey = 'home-b';
   view.rerender(<TaskRoomComposer {...props} />);
   mocks.scope.authorityKey = 'home-a';
   view.rerender(<TaskRoomComposer {...props} />);
-  mocks.messagePending = false;
-  view.rerender(<TaskRoomComposer {...props} />);
+  await act(async () => acknowledge({ kind: 'committed' }));
   expect(document.activeElement).toBe(document.body);
 });
 
@@ -1451,7 +1571,7 @@ test('an uncertain room message reuses its exact proposal after reload and Cance
     target: { value: 'Hello exactly once' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
-  await screen.findByText(/Couldn’t confirm this message was sent/);
+  await screen.findByText(/Station hasn’t confirmed this message/);
   const original = mocks.message.mock.calls[0][0];
   first.unmount();
   const second = render(<TaskRoomComposer {...props} />);
@@ -1511,7 +1631,7 @@ test('a saved agent cannot be silently replaced by a newly available recipient',
     target: { value: '@researcher Exact request' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
-  await screen.findByText(/Request acknowledgement is unavailable/);
+  await screen.findByText(/Station hasn’t confirmed this request/);
   first.unmount();
   mocks.researcherAvailable = false;
   render(<TaskRoomComposer {...props} />);
@@ -1529,7 +1649,7 @@ test('confirmed discard removes reload recovery without claiming an uncertain re
     target: { value: '@researcher Exact request' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
-  await screen.findByText(/Request acknowledgement is unavailable/);
+  await screen.findByText(/Station hasn’t confirmed this request/);
   first.unmount();
   const next = render(<TaskRoomComposer {...props} />);
   fireEvent.click(screen.getByRole('button', { name: 'Discard saved draft' }));
@@ -1584,7 +1704,7 @@ test('a second mounted room composer cannot overwrite another view’s uncertain
     within(first.container).getByRole('button', { name: 'Send to task room' }),
   );
   await within(first.container).findByText(
-    /Request acknowledgement is unavailable/,
+    /Station hasn’t confirmed this request/,
   );
   const original = mocks.agent.mock.calls[0][0];
   fireEvent.change(within(second.container).getByRole('textbox'), {
@@ -1609,7 +1729,7 @@ test('a refused retry does not erase the original unknown operation or unlock a 
     target: { value: '@researcher Keep original intent' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
-  await screen.findByText(/Request acknowledgement is unavailable/);
+  await screen.findByText(/Station hasn’t confirmed this request/);
   const original = mocks.agent.mock.calls[0][0];
   first.unmount();
   const next = render(<TaskRoomComposer {...props} />);
@@ -1644,7 +1764,7 @@ test.each([
       target: { value: '@researcher Exact request' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
-    await screen.findByText(/Request acknowledgement is unavailable/);
+    await screen.findByText(/Station hasn’t confirmed this request/);
     first.unmount();
     const key = 'station-task-room-draft-recovery-v1';
     const saved = JSON.parse(window.sessionStorage.getItem(key)!);
@@ -1738,7 +1858,7 @@ test('an image-only agent request survives lost acknowledgement and reload with 
     ).toBe(false),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
-  await screen.findByText(/Request acknowledgement is unavailable/);
+  await screen.findByText(/Station hasn’t confirmed this request/);
   const original = mocks.agent.mock.calls[0][0];
   expect(original).toMatchObject({
     prompt: 'See attached files.',
