@@ -58,12 +58,21 @@ const EMPTY: IntegrationViewModel = {
   displayName: '',
 };
 
+const isBlocked = (item: RegistryItem) =>
+  item.mcpServer?.qualification.state === 'blocked' ||
+  Boolean(item.mcpServer?.unavailable.length);
+const canReview = (item: RegistryItem) =>
+  !isBlocked(item) && Boolean(item.toolOrigin?.registryId) && !item.installed;
+
 export function AddToolServerDialog({
   initialTab,
+  initialEntry,
   onClose,
   onOpen,
 }: {
   initialTab: 'list' | 'own';
+  /** The listed tool server a link asks for, shown for review at once. */
+  initialEntry?: string;
   onClose: () => void;
   onOpen: (id: string) => void;
 }) {
@@ -91,6 +100,14 @@ export function AddToolServerDialog({
   const registry = useRegistryItemsQuery<RegistryItem>('integrations', {
     enabled: tab === 'list',
   });
+  const [asked, setAsked] = useState(initialEntry);
+  if (asked && registry.data) {
+    const item = registry.data.find(({ id }) => id === asked);
+    setAsked(undefined);
+    if (item && canReview(item)) setEntry(item);
+    // It can't be added from here; the list says why.
+    else setSearch(item?.displayName || asked);
+  }
   const review = useReviewedRegistryToolServerQuery(
     entry?.id,
     entry?.toolOrigin?.registryId,
@@ -864,9 +881,7 @@ export function AddToolServerDialog({
                             .includes(search.toLowerCase()),
                       )
                       .map((item) => {
-                        const blocked =
-                          item.mcpServer?.qualification.state === 'blocked' ||
-                          Boolean(item.mcpServer?.unavailable.length);
+                        const blocked = isBlocked(item);
                         return (
                           <PageRow
                             key={item.id}
@@ -888,11 +903,7 @@ export function AddToolServerDialog({
                                 : item.description
                             }
                             onSelect={
-                              blocked ||
-                              !item.toolOrigin?.registryId ||
-                              item.installed
-                                ? undefined
-                                : () => setEntry(item)
+                              canReview(item) ? () => setEntry(item) : undefined
                             }
                           />
                         );

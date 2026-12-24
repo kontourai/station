@@ -1,142 +1,230 @@
 import { toolRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
-import type { ToolAccessRequest } from '@kontourai/station-contracts/tool-library';
+import type {
+  ToolAccessRequest,
+  ToolLibrarySource,
+} from '@kontourai/station-contracts/tool-library';
 import {
   useOwnToolAccess,
+  useToolLibrary,
   useToolLibraryChange,
   useToolRequests,
 } from '@kontourai/station-sdk/tool-library';
 import { lazy, Suspense, useState } from 'react';
 import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import {
+  isPlainLeftClick,
+  navigateToAttentionTarget,
+} from '../../utils/attentionOpen';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { AgentToolConnection } from '../../views/agent-editor/AgentToolDiscovery';
 import { useToolLibraryClient } from '../../views/agent-editor/ToolLibraryContext';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { PageHeaderScope } from '../page-frame';
 import { SkeletonList } from '../state';
 import './ToolRequestsPanel.css';
-import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 const Registry = lazy(() =>
   import('../../views/RegistryView').then((module) => ({
     default: module.RegistryView,
   })),
 );
-export function ToolRequestsPanel({ requestId }: { requestId?: string }) {
+
+const isOpen = ({ status }: ToolAccessRequest) =>
+  status === 'pending' || status === 'setting-up' || status === 'failed';
+
+/**
+ * What stands between a request and its tool. Nothing is fetched, turned on
+ * or started from here: that happens on the tool's own page, which shows what
+ * it runs first.
+ */
+function requestedToolState(
+  request: ToolAccessRequest,
+  source: ToolLibrarySource | undefined,
+): { text: string; ready?: true; review?: 'dialog' | string } {
+  const page = `/customize/tools/${encodeURIComponent(request.sourceId)}`;
+  if (!source) return { text: 'Its catalog no longer lists it.' };
+  if (!source.installed)
+    return {
+      text: 'Not on this Station yet. You see what it runs before it is added.',
+      review:
+        source.kind === 'plugin'
+          ? 'dialog'
+          : `/customize/tools/new?${new URLSearchParams({ from: 'list', add: source.id })}`,
+    };
+  if (!source.enabled)
+    return {
+      text: 'On this Station, but turned off or not set up.',
+      review: source.kind === 'plugin' ? 'dialog' : page,
+    };
+  if (!source.permitted)
+    return {
+      text: `On this Station, but not open to ${request.projectName}.`,
+      review: page,
+    };
+  return {
+    text: 'On this Station already. Every Project may use it, unless its owner limits tools.',
+    ready: true,
+  };
+}
+
+/** What the tool brings, for the person who wants to know before answering. */
+function ToolFacts({ source }: { source: ToolLibrarySource }) {
+  const names = source.tools.filter((tool) => !tool.disabled);
+  const reading = names.filter((tool) => tool.readOnly === true).length;
+  const changing = names.filter((tool) => tool.readOnly === false).length;
+  const unknown = names.length - reading - changing;
+  return (
+    <dl className="tool-requests-panel__facts">
+      <dt>From</dt>
+      <dd>{source.from}</dd>
+      <dt>Tools</dt>
+      <dd>
+        {names.length === 0
+          ? 'Known once it is added and checked'
+          : [
+              reading && `${reading} only read`,
+              changing && `${changing} can change things`,
+              unknown && `${unknown} without a word on that`,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+        {names.length > 0 && (
+          <ul>
+            {names.map((tool) => (
+              <li key={tool.name}>{tool.title || tool.name}</li>
+            ))}
+          </ul>
+        )}
+      </dd>
+      {source.personalAccount && (
+        <>
+          <dt>Account</dt>
+          <dd>Each person signs in with their own</dd>
+        </>
+      )}
+      <dt>For how long</dt>
+      <dd>Until you turn it off</dd>
+    </dl>
+  );
+}
+
+function ToolRequest({
+  request,
+  principalId,
+  heading,
+  onLeave,
+}: {
+  request: ToolAccessRequest;
+  principalId: string;
+  /** Says whose request it is, where no card around it does. */
+  heading: boolean;
+  onLeave?: () => void;
+}) {
   const recordDecision = useRecordInboxDecision();
   const client = useToolLibraryClient();
-  const access = useOwnToolAccess(client);
-  const requests = useToolRequests(
-    client,
-    undefined,
-    access.data?.station.operator === true,
-  );
+  const library = useToolLibrary(client, request.projectSlug);
   const change = useToolLibraryChange(client);
-  const [plugin, setPlugin] = useState<ToolAccessRequest>();
-  const [connection, setConnection] = useState<ToolAccessRequest>();
-  const [dirty, setDirty] = useState(false);
-  useDecisionSurface(
-    'tool-requests-panel',
-    access.data?.station.operator === true &&
-      (requests.data?.some((request) =>
-        ['pending', 'setting-up', 'failed'].includes(request.status),
-      ) ??
-        false),
+  const [details, setDetails] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const source = library.data?.sources.find(
+    (row) => row.id === request.sourceId && row.kind === request.sourceKind,
   );
-  if (access.data?.station.operator !== true) return null;
-  const pending =
-    requests.data?.filter(
-      (request) =>
-        ['pending', 'setting-up', 'failed'].includes(request.status) &&
-        (!requestId || request.id === requestId),
-    ) ?? [];
-  async function act(request: ToolAccessRequest, action: string) {
-    if (!access.data) return;
+  const state = library.data && requestedToolState(request, source);
+  async function act(action: 'complete' | 'decline') {
     const record = recordDecision(
       toolRequestInstance(request.id),
-      action === 'decline' ? 'Declined.' : 'Tool available.',
+      action === 'decline'
+        ? 'Declined.'
+        : `${request.requesterName} can add it now.`,
     );
     const result = await change.mutateAsync({
       path: `/requests/${encodeURIComponent(request.id)}/${action}`,
-      body: { expectedActor: access.data.principalId },
+      body: { expectedActor: principalId },
     });
-    const complete =
-      result &&
-      typeof result === 'object' &&
-      'status' in result &&
-      result.status === 'available';
-    if (action === 'decline' || complete) record();
-    else {
-      if (request.sourceKind === 'plugin') setPlugin(request);
-      else setConnection(request);
-    }
+    if (
+      action === 'decline' ||
+      (result &&
+        typeof result === 'object' &&
+        'status' in result &&
+        result.status === 'available')
+    )
+      record();
   }
   return (
-    <section aria-label="Tool requests" className="tool-requests-panel">
-      {requests.isError && <p role="alert">Tool requests unavailable.</p>}
-      {!requestId && pending.length > 0 && <h2>Tool requests</h2>}
-      {pending.map((request) => (
-        <div className="tool-requests-panel__request" key={request.id}>
-          {!requestId && (
-            <>
-              <strong>{request.sourceName}</strong>
-              <small>
-                {request.requesterName} · {request.projectName}
-              </small>
-            </>
-          )}
-          <div className="tool-requests-panel__actions">
-            <Button
-              variant="primary"
-              pending={change.isPending}
-              onClick={() =>
-                void act(
-                  request,
-                  request.status === 'setting-up' ? 'complete' : 'approve',
-                ).catch(() => {})
-              }
+    <div className="tool-requests-panel__request">
+      {heading && (
+        <>
+          <strong>{request.sourceName}</strong>
+          <small>
+            {request.requesterName} · {request.projectName}
+          </small>
+        </>
+      )}
+      <p className="tool-requests-panel__state" role="status">
+        {state?.text ??
+          (library.isError
+            ? describeStationFailure(library.error).body
+            : 'Looking it up…')}
+      </p>
+      {details && source && <ToolFacts source={source} />}
+      <div className="tool-requests-panel__actions">
+        <Button
+          variant="ghost"
+          tone="link"
+          size="sm"
+          className="tool-requests-panel__details"
+          aria-expanded={details}
+          disabled={!source}
+          onClick={() => setDetails(!details)}
+        >
+          {details ? 'Hide details' : 'Details'}
+        </Button>
+        {!state?.ready && (
+          <Button
+            disabled={change.isPending}
+            onClick={() => void act('decline').catch(() => {})}
+          >
+            Decline
+          </Button>
+        )}
+        {state?.ready ? (
+          <Button
+            variant="primary"
+            pending={change.isPending}
+            onClick={() => void act('complete').catch(() => {})}
+          >
+            Let {request.requesterName} add it
+          </Button>
+        ) : state?.review === 'dialog' ? (
+          <Button variant="primary" onClick={() => setReviewing(true)}>
+            Review and add…
+          </Button>
+        ) : (
+          state?.review && (
+            <a
+              className="button button--primary"
+              href={state.review}
+              onClick={(event) => {
+                if (!isPlainLeftClick(event)) return;
+                event.preventDefault();
+                navigateToAttentionTarget(state.review!);
+                onLeave?.();
+              }}
             >
-              {request.status === 'setting-up' ? 'Finish setup' : 'Approve'}
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={change.isPending}
-              onClick={() => void act(request, 'decline').catch(() => {})}
-            >
-              Decline
-            </Button>
-          </div>
-          {request.error && <p role="status">{request.error}</p>}
-        </div>
-      ))}
+              {source?.installed ? 'Open its settings' : 'Review and add…'}
+            </a>
+          )
+        )}
+      </div>
       {change.isError && (
         <p role="alert">{describeStationFailure(change.error).body}</p>
       )}
-      {connection && (
+      {reviewing && (
         <Dialog
-          title={`Set up ${connection.sourceName}`}
+          title={`Add ${request.sourceName}`}
           closeLabel="Close tool setup"
-          dismissible={!dirty}
-          onClose={() => {
-            if (!dirty) setConnection(undefined);
-          }}
-          size="lg"
-        >
-          <AgentToolConnection
-            id={connection.sourceId}
-            onDirtyChange={setDirty}
-            onBack={() => {
-              setConnection(undefined);
-              void act(connection, 'complete').catch(() => {});
-            }}
-          />
-        </Dialog>
-      )}
-      {plugin && (
-        <Dialog
-          title={`Add ${plugin.sourceName}`}
-          closeLabel="Close tool setup"
-          onClose={() => setPlugin(undefined)}
+          onClose={() => setReviewing(false)}
           size="lg"
         >
           <PageHeaderScope>
@@ -144,17 +232,54 @@ export function ToolRequestsPanel({ requestId }: { requestId?: string }) {
               <Registry
                 initialTab="plugins"
                 toolPicker
-                installTarget={plugin.sourceId}
+                installTarget={request.sourceId}
                 onInstalled={() => {
-                  void act(plugin, 'complete').finally(() =>
-                    setPlugin(undefined),
-                  );
+                  void act('complete')
+                    .catch(() => {})
+                    .finally(() => setReviewing(false));
                 }}
               />
             </Suspense>
           </PageHeaderScope>
         </Dialog>
       )}
+    </div>
+  );
+}
+
+export function ToolRequestsPanel({
+  requestId,
+  onLeave,
+}: {
+  requestId?: string;
+  onLeave?: () => void;
+}) {
+  const client = useToolLibraryClient();
+  const access = useOwnToolAccess(client);
+  const operator = access.data?.station.operator === true;
+  const requests = useToolRequests(client, undefined, operator);
+  useDecisionSurface(
+    'tool-requests-panel',
+    operator && (requests.data?.some(isOpen) ?? false),
+  );
+  if (!access.data || !operator) return null;
+  const pending =
+    requests.data?.filter(
+      (request) => isOpen(request) && (!requestId || request.id === requestId),
+    ) ?? [];
+  return (
+    <section aria-label="Tool requests" className="tool-requests-panel">
+      {requests.isError && <p role="alert">Tool requests unavailable.</p>}
+      {!requestId && pending.length > 0 && <h2>Tool requests</h2>}
+      {pending.map((request) => (
+        <ToolRequest
+          key={request.id}
+          request={request}
+          principalId={access.data.principalId}
+          heading={!requestId}
+          onLeave={onLeave}
+        />
+      ))}
     </section>
   );
 }

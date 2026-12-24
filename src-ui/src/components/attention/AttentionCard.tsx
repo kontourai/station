@@ -424,11 +424,14 @@ function AttentionAction({
     case 'tool-request':
       return (
         <StationToolLibraryProvider>
-          {/* One row of buttons, in room that is there before they are. */}
+          {/* A sentence and its buttons, in room that is there before them. */}
           <div className="attention-item__buttons">
             <LazyBoundary
               load={loadToolRequestPanel}
-              componentProps={{ requestId: item.source.requestId }}
+              componentProps={{
+                requestId: item.source.requestId,
+                onLeave: onOpen,
+              }}
               pending={
                 <span className="sr-only" role="status">
                   Loading tool request

@@ -33,14 +33,14 @@ const fixture = `
   const ITEMS = {
     approval: { ...base, kind: 'approval', title: 'Tool call awaiting approval: Bash', openHref: '/?chat=t', requestReference: reference, source: { notificationId: 'n', notificationSource: 'approval-inbox' }, actions: [] },
     question: { ...base, kind: 'needs_input', title: 'Which regions should the table cover?', openHref: '/?chat=t', requestType: 'input', inputReference: reference, source: { threadId: 't' } },
-    'tool request': { ...base, kind: 'tool-request', title: 'Docs agent asks for Linear', openHref: '/inbox?toolRequest=q', source: { requestId: 'q' } },
+    'tool request': { ...base, kind: 'tool-request', title: 'Linear for Docs site', body: 'Maya requested this tool.', openHref: '/inbox?toolRequest=q', source: { requestId: 'q' } },
     'app change': { ...base, kind: 'plugin-lifecycle-proposal', title: 'An agent asks to add an app', openHref: '/apps', proposalKind: 'install', pluginSource: 'https://github.com/example/release-notes', rationale: 'It would draft the release notes from the merged work.', author: { principal: 'agent', agentSlug: 'docs' }, source: { proposalId: 'p' } },
   };
   window.scope = { apiBase: location.origin, authorityKey: 'a', isCurrent: () => true };
   setClientCredentialResolver(() => ({ origin: location.origin, credential: 'fixture', requestAuthority: window.scope }));
   function Card({ kind }) {
     const [receipt, setReceipt] = React.useState();
-    window.answer = () => setReceipt('Done here.');
+    window.answer = setReceipt;
     return <AttentionCard item={ITEMS[kind]} context={[{ kind: 'chat', label: 'Chat', value: 'Check the invoices' }, { kind: 'project', label: 'Project', value: 'Docs site' }]} pendingPairingCount={0} menuItems={[]} confirmedDecision={receipt} proposalActions={PluginProposalAttentionActions} />;
   }
   window.mount = (kind) => createRoot(document.getElementById('root')).render(
@@ -123,6 +123,24 @@ const answers = (body: string): [RegExp, unknown][] => [
     },
   ],
   [
+    /\/catalog$/,
+    {
+      sources: [
+        {
+          id: 'linear',
+          kind: 'integration',
+          name: 'Linear',
+          from: 'MCP Registry',
+          installed: true,
+          enabled: true,
+          permitted: true,
+          operatorOnly: false,
+          tools: [{ name: 'list_issues', readOnly: true }],
+        },
+      ],
+    },
+  ],
+  [
     /\/requests$/,
     [
       {
@@ -131,7 +149,7 @@ const answers = (body: string): [RegExp, unknown][] => [
         projectSlug: 'docs-site',
         projectName: 'Docs site',
         requesterId: 'u',
-        requesterName: 'Docs agent',
+        requesterName: 'Maya',
         sourceId: 'linear',
         sourceKind: 'integration',
         sourceName: 'Linear',
@@ -230,8 +248,17 @@ const READY = {
   approval: (page: Page) => page.getByRole('button', { name: 'Deny' }),
   // Its field is locked until the Station says that the question is open.
   question: (page: Page) => page.locator('textarea:enabled'),
-  'tool request': (page: Page) => page.getByRole('button', { name: 'Approve' }),
+  'tool request': (page: Page) =>
+    page.getByRole('button', { name: 'Let Maya add it' }),
   'app change': (page: Page) => page.getByRole('button', { name: 'Dismiss' }),
+} as const;
+
+/** What the app says once each kind was decided. */
+const RECEIPT = {
+  approval: 'Allowed once.',
+  question: 'Answer sent.',
+  'tool request': 'Maya can add it now.',
+  'app change': 'Dismissed.',
 } as const;
 
 for (const [label, width] of [...WIDTHS, ['tablet', 834]] as const) {
@@ -267,10 +294,12 @@ for (const [label, width] of [...WIDTHS, ['tablet', 834]] as const) {
           await page.waitForTimeout(250);
           seen.answer = await nextEntry(page);
           await picture(page, `${name}2-ready`);
-          await page.evaluate(() =>
-            (window as unknown as { answer(): void }).answer(),
+          await page.evaluate(
+            (words) =>
+              (window as unknown as { answer(w: string): void }).answer(words),
+            RECEIPT[kind],
           );
-          await page.getByText('Done here.').waitFor();
+          await page.getByText(RECEIPT[kind]).waitFor();
           seen.receipt = await nextEntry(page);
           await picture(page, `${name}3-answered`);
           expect(seen).toEqual({

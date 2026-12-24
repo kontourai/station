@@ -271,8 +271,26 @@
   align-items: flex-start;
 }
 
+/* A sentence above a row of buttons; both take more lines as the card narrows. */
 .attention-item__buttons {
-  min-block-size: 44px;
+  min-block-size: calc(
+    var(--tool-request-lines, 1) *
+    1.5 *
+    var(--k-text-sm) +
+    var(--k-space-2) +
+    var(--tool-request-actions, 44px)
+  );
+}
+@container (inline-size < 40rem) {
+  .attention-item__buttons {
+    --tool-request-lines: 2;
+  }
+}
+@container (inline-size < 20rem) {
+  .attention-item__buttons {
+    --tool-request-lines: 3;
+    --tool-request-actions: calc(88px + var(--k-space-2));
+  }
 }
 
 .attention-item__quiet {
