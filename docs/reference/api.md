@@ -4859,6 +4859,9 @@ The [route](../../src-server/routes/system/config.ts) applies the settings
 sanitizer and serialized config mutation. The response contains the public
 updated `data`, optional `ignoredKeys`, and an activation receipt when relevant.
 Ordinary success is 200; persisted changes awaiting activation can return 202.
+If the stored file is edited outside Station during the save, the edit is kept
+and the request is refused with 409, `code: "settings_file_changed"` and
+`persisted: false`. Nothing from it was saved, so it is safe to send again.
 A field being present in `AppConfig` does not mean this generic endpoint may
 write it: first-run decisions, the default for new chats and revisioned
 log-level changes have separate routes, and contribution/full-access choices have additional checks. A
@@ -10376,7 +10379,12 @@ path yet. Station has no other terminal listener; see the
 `GET /api/system/voice-port` returns the analogous configured base plus 2. To a
 page on an added allowed address (which holds no voice socket) it answers
 `{ success: true, voice: false }` and no port, and the SDK's `fetchVoicePort`
-rejects with the fixed sentence the voice control shows.
+rejects with the fixed sentence the voice control shows. When the port could
+not be opened, the answer also has `unavailable: { port, portInUse }`
+(`portInUse` is true when another program has it), and `fetchVoicePort` rejects
+with the code `voice_port_unavailable`. Station starts without voice then,
+tries the port again every ten seconds, and answers with the port once it has
+it.
 Provider/device capability and WebSocket admission are separate from this
 number. Both handlers are in the [status owner](../../src-server/routes/system/system-status-routes.ts).
 

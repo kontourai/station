@@ -124,6 +124,49 @@ function producer(
   };
 }
 
+describe('a watched page stays awake', () => {
+  const PARAMS = { maxFps: 10, quality: 50, maxWidth: 640, maxHeight: 640 };
+
+  test('it is woken before the first frame is asked for, and let go when nobody watches', async () => {
+    const order: string[] = [];
+    const release = vi.fn();
+    const { producer: p } = producer(
+      fakeCdp((call) => {
+        order.push(call.method);
+        return {};
+      }),
+      {
+        keepAwake: async () => {
+          order.push('awake');
+          return release;
+        },
+      },
+    );
+    await p.start(PARAMS, () => {});
+    expect(order).toEqual(['awake', 'Page.startScreencast']);
+    expect(release).not.toHaveBeenCalled();
+    await p.stop();
+    expect(release).toHaveBeenCalledOnce();
+    p.dispose();
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  test('it is let go when the stream cannot start, and when its page ends', async () => {
+    const failed = vi.fn();
+    const broken = producer(
+      fakeCdp(() => Promise.reject(new Error('gone'))),
+      { keepAwake: async () => failed },
+    );
+    await expect(broken.producer.start(PARAMS, () => {})).rejects.toThrow();
+    expect(failed).toHaveBeenCalledOnce();
+    const ended = vi.fn();
+    const watched = producer(fakeCdp(), { keepAwake: async () => ended });
+    await watched.producer.start(PARAMS, () => {});
+    watched.producer.dispose();
+    expect(ended).toHaveBeenCalledOnce();
+  });
+});
+
 describe('device scale factor', () => {
   test('image px per CSS px, bounded to the wire range', () => {
     expect(screencastDeviceScaleFactor(640, 1280)).toBe(0.5);
@@ -299,7 +342,7 @@ describe('ChromiumScreencastProducer input', () => {
           type: 'mouseMoved',
           x: 11,
           y: 21,
-          button: 'none',
+          button: 'left',
           buttons: 1,
           clickCount: 0,
           modifiers: 0,

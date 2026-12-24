@@ -19,6 +19,8 @@ import {
   type FirstRunTransitionRequest,
   firstRunStateForTransition,
   type NewChatDefault,
+  SETTINGS_FILE_CHANGED_CODE,
+  SETTINGS_FILE_CHANGED_MESSAGE,
 } from '@kontourai/station-contracts/config';
 import {
   FLEET_CONTRIBUTION_SCOPE_KEY,
@@ -42,7 +44,10 @@ import { routeWrittenKeyRefusal } from '@kontourai/station-contracts/settings-re
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { ConfigLoader } from '../../domain/config-loader.js';
-import { mergeAppConfigUpdate } from '../../domain/config-loader-app.js';
+import {
+  AppConfigConflictError,
+  mergeAppConfigUpdate,
+} from '../../domain/config-loader-app.js';
 import {
   installedManagedAppSettings,
   ManagedSettingLockedError,
@@ -1799,6 +1804,18 @@ export function createConfigRoutes(
             persisted: false,
           },
           403,
+        );
+      }
+      if (error instanceof AppConfigConflictError) {
+        logRefusal(SETTINGS_FILE_CHANGED_CODE);
+        return c.json(
+          {
+            success: false,
+            error: SETTINGS_FILE_CHANGED_MESSAGE,
+            code: SETTINGS_FILE_CHANGED_CODE,
+            persisted: false,
+          },
+          409,
         );
       }
       if (error instanceof EngineLaunchWriteRefused) return error.response;
