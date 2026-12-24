@@ -191,6 +191,7 @@ interface RuntimeInitializationContext {
     selectedPackageFingerprint?: string;
   }) => void;
   guardDefaultAgentTools?: (tools: any[]) => any[];
+  agentLeftOut?: (slug: string, error: unknown) => void;
   replaceTemplateVariables: (text: string, agentName?: string) => string;
   checkBedrockCredentials: () => Promise<boolean>;
   createDefaultSkillRegistryProvider: () => Promise<unknown>;
@@ -291,6 +292,7 @@ export function createRuntimeInitializationDeps(
     registryTrustPolicyAuthority: context.registryTrustPolicyAuthority,
     onAgentConfigurationReady: context.onAgentConfigurationReady,
     guardDefaultAgentTools: context.guardDefaultAgentTools,
+    agentLeftOut: context.agentLeftOut,
     replaceTemplateVariables: context.replaceTemplateVariables,
     checkBedrockCredentials: context.checkBedrockCredentials,
     createDefaultSkillRegistryProvider:

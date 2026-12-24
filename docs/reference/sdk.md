@@ -1705,9 +1705,28 @@ access.
 ### Coding tree and text preview bounds
 
 `GET /api/coding/files` accepts integer `depth` from 0 to 10 and
-`maxEntries` from 1 to 5000; defaults are 3 and 500. Invalid values receive
+`maxEntries` from 1 to 50000; defaults are 3 and 500. Invalid values receive
 400 rather than being clamped. Listings exclude symlinks and preserve workspace
 containment while traversing asynchronously.
+
+A listing goes level by level. The folder asked for comes first and whole, up to
+5000 entries or `maxEntries`. `total` counts all of its entries, and
+`truncated: true` says when it holds more than the answer. Folders in it are
+then listed whole or not at all, until the answer holds `maxEntries`. One that
+was not listed has no children and says why in `contents`: `not-loaded`, or
+`unreadable` when Station may not read it. Asking for an unreadable folder itself
+returns 409 with code `folder-unreadable`.
+
+`useCodingFolderQuery(location, folder)` reads one folder, `''` for the
+workspace. `useCodingFileSearchQuery(location, query)` searches the whole
+workspace for names that hold the query, or paths once it has a `/`: best
+matches first, up to 200, without files that Git ignores. Both resolve to `CodingFolder` (`{ entries, truncated, total? }`) with
+paths relative to `workingDir`. Pass `limit` in the folder query's config, up to
+`CODING_FOLDER_MAX`, to read more of a folder with over 5000 entries. An older
+Station gives no `total`; there, `truncated` means the folder may hold more.
+Creating, renaming or deleting a file refreshes them. `useCodingFilesQuery`
+returns the workspace listing alone, so check `contents` before calling a folder
+empty.
 
 `createCodingFile` and `renameCodingFile` reject a name already in use by a
 file or folder with a `StationHttpError` carrying status 409 and code
@@ -3431,7 +3450,8 @@ becomes `[]`, which does not establish an empty repository history.
 
 Accepts the same `{ projectSlug, workingDir }` location and reads
 `/api/coding/git/branches`, returning `GitBranch[]` (`name`, `sha`, a relative
-committer `date`, `current`). Disabled unless both fields are nonempty. A
+committer `date`, `current`, and `openIn`, another folder that has the branch
+open). Disabled unless both fields are nonempty. A
 `success: false` envelope currently becomes `[]`, which does not establish a
 repository without branches.
 
@@ -3490,6 +3510,9 @@ Takes the same `{ projectSlug, workingDir }` location as the git reads.
 `mutate({ branch, create? })` posts to `/api/coding/git/checkout` and resolves
 to `GitCheckoutResult` (`{ branch }`, the branch HEAD now names). `create`
 creates the branch from HEAD.
+
+A branch that another folder has open returns `409 branch-open-elsewhere`, and
+the message names the folder. Nothing is switched.
 
 ### `useGitCommitMutation(location)`
 

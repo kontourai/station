@@ -132,54 +132,6 @@
   color: var(--k-text-faint);
 }
 
-/* The frame's last line. A notice takes it over: one or two lines of text
-   have the same height, nothing moves, and the tools above stay in reach. */
-.room-composer__edge {
-  position: relative;
-  border-top: var(--k-border-thin) solid var(--k-line);
-}
-.room-composer__edge-rest {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--k-space-2);
-  min-height: calc(var(--k-space-6) + var(--k-space-2));
-  padding-inline: var(--k-space-2);
-}
-.room-composer__edge-rest[inert] {
-  visibility: hidden;
-}
-.room-composer--compact .room-composer__edge-rest {
-  min-height: 44px;
-}
-.room-composer__notice {
-  position: absolute;
-  z-index: 1;
-  inset: 0 0 auto;
-  min-height: 100%;
-  display: grid;
-}
-.room-composer__notice > .warning-note {
-  flex-wrap: nowrap;
-  padding: var(--k-space-1) var(--k-space-3);
-  border: 0;
-  border-radius: 0 0 calc(var(--composer-frame-radius) - var(--k-border-thin))
-    calc(var(--composer-frame-radius) - var(--k-border-thin));
-  background: color-mix(in oklab, var(--k-caution) 14%, var(--k-panel));
-  line-height: 1.35;
-  animation: room-composer-notice 160ms ease-out;
-}
-@keyframes room-composer-notice {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .room-composer__notice > .warning-note {
-    animation: none;
-  }
-}
-
 .room-composer__chip {
   display: inline-flex;
   align-items: center;

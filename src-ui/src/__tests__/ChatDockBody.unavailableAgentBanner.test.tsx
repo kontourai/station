@@ -335,6 +335,27 @@ describe('ChatDockBody unavailable-agent banner (station#3136)', () => {
     );
   });
 
+  test("Station's Assistant says what keeps it away and opens the provider settings", () => {
+    const reason =
+      "Station can't reach Amazon Bedrock. It tries again by itself.";
+    renderDock({
+      agent: modelProblemAgent({
+        slug: agentId('station'),
+        name: 'Station',
+        unavailableFix: { kind: 'model-connection' },
+        unavailableReason: reason,
+      }),
+      session: buildSession({ agentSlug: agentId('station') }),
+    });
+    expect(document.body.textContent).toContain(reason);
+    // It has no page of its own on which to choose another model.
+    expect(document.body.textContent).not.toContain('Select a model');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open provider settings' }),
+    );
+    expect(navigateSpy).toHaveBeenCalledWith('/customize/providers');
+  });
+
   /**
    * The two halves of "keyed on the signal, not on the prose". Either one
    * alone would pass against a `unavailableReason.includes('authored Agent')`

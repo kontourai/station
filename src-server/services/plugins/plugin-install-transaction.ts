@@ -9,7 +9,7 @@ import { assertPluginTelemetryAdmission } from './plugin-telemetry-admission.js'
 export { assertPluginNameSegment } from './plugin-name.js';
 
 import { execFile as execFileCb } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   cpSync,
   existsSync,
@@ -44,6 +44,7 @@ import {
   createStationTempDirSync,
   retainStationTempRecovery,
 } from '@kontourai/station-shared/temp-dir';
+import { SET_ASIDE_AGENT_CHATS_DIR } from '../../adapters/file/memory-adapter-paths.js';
 import {
   acquireAgentIdentityMutationLockAtHome,
   DefaultAgentMutationError,
@@ -62,6 +63,9 @@ import {
   writePluginAgentEngineOverride,
 } from '../../domain/plugin-agent-operator-overrides.js';
 import {
+  AGENT_CHATS_DIR,
+  KEPT_AGENT_CHATS_FILE,
+  keptPluginAgentChats,
   PLUGIN_AGENT_OWNER_FILE,
   pluginAgentInstallationBinding,
   pluginAgentOwner,
@@ -2009,6 +2013,99 @@ function assertPluginAgentOwned(agentDir: string, pluginName: string): void {
   }
 }
 
+/**
+ * Takes an Agent's definition away and leaves the person's chats with it where
+ * they are: the plugin brought the Agent, not the chats. The definition goes
+ * first and the owner marker last, so an attempt that ends partway leaves
+ * something the next one recognises as this plugin's. The chats' own folder is
+ * never touched, because a chat may be writing in it right now.
+ */
+function removePluginAgentDefinition(
+  agentDir: string,
+  pluginName: string,
+): void {
+  writeFileSync(
+    join(agentDir, KEPT_AGENT_CHATS_FILE),
+    JSON.stringify({ plugin: pluginName }, null, 2),
+    { encoding: 'utf-8', mode: 0o600 },
+  );
+  rmSync(join(agentDir, 'agent.json'), { force: true });
+  for (const entry of readdirSync(agentDir, { withFileTypes: true }))
+    if (
+      !(entry.name === AGENT_CHATS_DIR && entry.isDirectory()) &&
+      entry.name !== KEPT_AGENT_CHATS_FILE &&
+      entry.name !== PLUGIN_AGENT_OWNER_FILE
+    )
+      rmSync(join(agentDir, entry.name), { recursive: true, force: true });
+  rmSync(join(agentDir, PLUGIN_AGENT_OWNER_FILE), { force: true });
+}
+
+/**
+ * Whether an Agent folder may take this plugin's definition although it is
+ * there: it holds chats kept from this plugin, or a publication of this plugin
+ * that ended before its `agent.json` arrived. Another plugin that brings an
+ * Agent with the same id must not get to read those chats.
+ *
+ * `unowned` is for chats nobody can be named for: they are put aside.
+ */
+function admitAgentFolder(
+  targetDir: string,
+  slug: string,
+  pluginName: string,
+): 'own' | 'unowned' {
+  const unfinished =
+    !existsSync(join(targetDir, 'agent.json')) &&
+    pluginAgentOwner(targetDir) === pluginName;
+  if (unfinished) return 'own';
+  const kept = keptPluginAgentChats(targetDir);
+  if (!kept)
+    throw new Error(
+      `Agent '${slug}' already exists; plugin '${pluginName}' must contribute a globally unique clean Agent ID.`,
+    );
+  if (!kept.chats || kept.plugin === pluginName) return 'own';
+  if (kept.plugin)
+    throw new Error(
+      `'${pluginName}' brings an Agent with the ID '${slug}'. Chats with that Agent of the plugin '${kept.plugin}' are still on this Station, and '${pluginName}' must not read them. Install it without this Agent, or ask its author for another Agent ID.`,
+    );
+  return 'unowned';
+}
+
+/**
+ * Moves chats without a known owner out of every Agent's reach, unchanged. A
+ * Station from before `KEPT_AGENT_CHATS_FILE` could leave such chats, and no
+ * one can delete a chat, so refusing here would refuse for good.
+ */
+function setUnownedChatsAside(
+  agentsDir: string,
+  targetDir: string,
+  slug: string,
+  logger?: Logger,
+): void {
+  const aside = join(agentsDir, SET_ASIDE_AGENT_CHATS_DIR);
+  mkdirSync(aside, { recursive: true, mode: 0o700 });
+  const name = `${slug}-${randomUUID()}`;
+  renameSync(targetDir, join(aside, name));
+  logger?.warn('Chats without a known plugin were put aside for a new Agent', {
+    agent: slug,
+    aside: name,
+  });
+}
+
+/** Puts a prepared definition beside the chats that are already there. */
+function publishBesideKeptChats(stagedDir: string, targetDir: string): void {
+  for (const name of readdirSync(targetDir))
+    if (name !== AGENT_CHATS_DIR && name !== KEPT_AGENT_CHATS_FILE)
+      rmSync(join(targetDir, name), { recursive: true, force: true });
+  const move = (name: string) =>
+    renameSync(join(stagedDir, name), join(targetDir, name));
+  // Whose folder this is first, and what makes it an Agent last.
+  move(PLUGIN_AGENT_OWNER_FILE);
+  rmSync(join(targetDir, KEPT_AGENT_CHATS_FILE), { force: true });
+  for (const name of readdirSync(stagedDir))
+    if (name !== AGENT_CHATS_DIR && name !== 'agent.json') move(name);
+  move('agent.json');
+}
+
 async function removePluginAgentDefinitions(
   agentsDir: string,
   projectHomeDir: string,
@@ -2039,8 +2136,10 @@ async function removePluginAgentDefinitions(
           )
             continue;
         }
+        // Removed before, by an attempt that did not finish the rest.
+        if (keptPluginAgentChats(agentDir)) continue;
         assertPluginAgentOwned(agentDir, pluginName);
-        rmSync(agentDir, { recursive: true, force: true });
+        removePluginAgentDefinition(agentDir, pluginName);
       }
     } finally {
       await releaseIdentity();
@@ -2353,11 +2452,8 @@ export async function synchronizePluginAgentDefinitions(options: {
         if (registryOwnsAgentAtHomeSync(options.projectHomeDir, slug)) {
           throw new DefaultAgentMutationError(slug);
         }
-        if (existsSync(targetDir)) {
-          throw new Error(
-            `Agent '${slug}' already exists; plugin '${options.pluginName}' must contribute a globally unique clean Agent ID.`,
-          );
-        }
+        if (existsSync(targetDir))
+          admitAgentFolder(targetDir, slug, options.pluginName);
         mkdirSync(options.agentsDir, { recursive: true });
         const stagedDir = mkdtempSync(
           join(options.agentsDir, `.plugin-agent-${slug}-`),
@@ -2405,9 +2501,19 @@ export async function synchronizePluginAgentDefinitions(options: {
           // Publish the definition and its ownership marker together. A crash
           // before rename leaves an ignored staging directory, never an
           // apparently foreign half-copied Agent at its canonical identity.
+          if (
+            existsSync(targetDir) &&
+            admitAgentFolder(targetDir, slug, options.pluginName) === 'unowned'
+          )
+            setUnownedChatsAside(
+              options.agentsDir,
+              targetDir,
+              slug,
+              options.logger,
+            );
           if (existsSync(targetDir))
-            throw new Error(`Agent '${slug}' changed during publication`);
-          renameSync(stagedDir, targetDir);
+            publishBesideKeptChats(stagedDir, targetDir);
+          else renameSync(stagedDir, targetDir);
         } finally {
           if (existsSync(stagedDir))
             rmSync(stagedDir, { recursive: true, force: true });

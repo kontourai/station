@@ -1,5 +1,6 @@
 import {
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type Ref,
   type TextareaHTMLAttributes,
@@ -53,6 +54,7 @@ export function RoomComposer({
   onSend,
   canSend,
   pending = false,
+  queuesWhilePending = false,
   sendLabel,
   sendOnEnter = true,
   readOnly = false,
@@ -62,8 +64,6 @@ export function RoomComposer({
   above,
   tools,
   below,
-  edge,
-  notice,
   sendGlyph,
   attachments,
   className,
@@ -77,6 +77,8 @@ export function RoomComposer({
   onSend(): void;
   canSend: boolean;
   pending?: boolean;
+  /** The box holds a next message, which `onSend` puts in line meanwhile. */
+  queuesWhilePending?: boolean;
   /** Accessible name of the send button, such as "Send to task room". */
   sendLabel: string;
   /** Set false for requests that require the explicit send control. */
@@ -93,13 +95,6 @@ export function RoomComposer({
   tools?: ReactNode;
   /** Below the frame: a picker, notices. */
   below?: ReactNode;
-  /**
-   * The frame's last line, below the tools: always there, so that a notice
-   * can take it over without moving anything or taking a tool away.
-   */
-  edge?: ReactNode;
-  /** What became of the last send, instead of the `edge` line. */
-  notice?: ReactNode;
   /** Replaces the send arrow, such as a check for saving an edit. */
   sendGlyph?: ReactNode;
   attachments?: {
@@ -169,8 +164,14 @@ export function RoomComposer({
     onMessage: (message) => port?.setError(message),
   });
 
+  const busy = pending && !queuesWhilePending;
   const send = () => {
-    if (canSend && !pending) onSend();
+    if (canSend && !busy) onSend();
+  };
+  // Pressing Send leaves the focus where the person writes: on a phone the
+  // keyboard stays open, and the next letters are not lost.
+  const keepWriting = (event: MouseEvent) => {
+    if (document.activeElement === field.current) event.preventDefault();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // A key that belongs to an IME composition is the IME's: neither the @
@@ -311,11 +312,13 @@ export function RoomComposer({
             type="button"
             variant="primary"
             className="room-composer__send"
-            aria-label={pending ? 'Sending…' : sendLabel}
+            aria-label={busy ? 'Sending…' : sendLabel}
             title={sendLabel}
-            pending={pending}
-            pendingLabel="Sending…"
+            pending={busy}
+            pendingLabel={<span className="sr-only">Sending…</span>}
             disabled={!canSend}
+            onPointerDown={keepWriting}
+            onMouseDown={keepWriting}
             onClick={send}
           >
             {sendGlyph ?? (
@@ -334,14 +337,6 @@ export function RoomComposer({
             )}
           </Button>
         </div>
-        {edge && (
-          <div className="room-composer__edge">
-            <div className="room-composer__edge-rest" inert={!!notice}>
-              {edge}
-            </div>
-            {notice && <div className="room-composer__notice">{notice}</div>}
-          </div>
-        )}
       </div>
       {port?.error && (
         <p className="room-composer__status" role="alert">
