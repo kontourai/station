@@ -887,9 +887,10 @@ describe.skipIf(process.platform === 'win32')(
       expect(plain(copy, ['show', '--name-only', '--format=%s', 'HEAD'])).toBe(
         'round the tide\n\ntide.txt',
       );
-      // Its branch follows none yet, and still says what is to be pushed.
+      // Its branch follows none yet, and still says what is to be pushed: this
+      // remote has nothing, so the repository's first commit counts too.
       const waiting = async () => (await status(copy)).json.data.unpushed;
-      expect(await waiting()).toBe(1);
+      expect(await waiting()).toBe(2);
       const pushed = await post('/git/push', {
         projectSlug: 'acme',
         path: copy,
