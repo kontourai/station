@@ -1,7 +1,7 @@
 /* The height of the line it replaces. */
 .changed-elsewhere {
   align-items: center;
-  color: var(--warning-text);
+  color: var(--st-warning-ink);
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--k-space-1);

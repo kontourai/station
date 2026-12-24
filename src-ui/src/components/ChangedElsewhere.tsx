@@ -12,9 +12,9 @@ export function ChangedElsewhereLine({
   onCompare: () => void;
 }) {
   return (
-    <span className="changed-elsewhere" role="alert">
+    <span className="changed-elsewhere" role="status">
       <WarningGlyph /> {thing} was changed elsewhere.{' '}
-      <Button variant="link" onClick={onCompare}>
+      <Button variant="ghost" tone="link" onClick={onCompare}>
         Compare
       </Button>
     </span>

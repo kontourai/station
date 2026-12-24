@@ -42,7 +42,7 @@
 }
 
 .replace-newer mark {
-  background: var(--warning-bg);
+  background: var(--st-warning-soft);
   border-radius: 3px;
   color: inherit;
 }

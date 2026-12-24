@@ -410,9 +410,11 @@ describe('SkillsView', () => {
       saveElsewhere({ body: 'Theirs.' });
 
       expect(field('Body').value).toBe('Mine.');
-      expect(screen.getByRole('alert').textContent).toContain(
-        'This skill was changed elsewhere.',
-      );
+      expect(
+        screen
+          .getByText(/This skill was changed elsewhere/)
+          .getAttribute('role'),
+      ).toBe('status');
 
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(updateLocalSkillMock).not.toHaveBeenCalled();
