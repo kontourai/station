@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import type { ProjectSlugConflict } from '@kontourai/station-contracts/project';
 import { listProjectSlugs } from '../../domain/file-storage-helpers.js';
 import { projectsNamedByDelegationGrants } from '../../security/confinement/delegation-grants.js';
 import { errorMessage } from '../../utils/error-message.js';
@@ -51,9 +52,9 @@ export type ShortNameRemains = Readonly<Record<ShortNameUse, number>>;
 
 export class ShortNameInUseError extends Error {
   constructor(
-    readonly takenSlug: string,
-    readonly suggestedSlug: string,
-    known = true,
+    private readonly takenSlug: string,
+    private readonly suggestedSlug: string,
+    private readonly known = true,
   ) {
     // Not by what: the caller may not be the one whose things they are.
     super(
@@ -62,6 +63,22 @@ export class ShortNameInUseError extends Error {
         : `Station can’t tell now whether the short name “${takenSlug}” is free. “${suggestedSlug}” is.`,
     );
     this.name = 'ShortNameInUseError';
+  }
+
+  /** What a route answers, with 409. */
+  answer() {
+    return {
+      success: false as const,
+      error: this.message,
+      ...(this.known
+        ? {
+            data: {
+              takenSlug: this.takenSlug,
+              suggestedSlug: this.suggestedSlug,
+            } satisfies ProjectSlugConflict,
+          }
+        : { code: 'project_short_name_unknown' }),
+    };
   }
 }
 

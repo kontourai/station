@@ -89,7 +89,7 @@ export function createProjectIdentityRoutes(
           400,
         );
       if (error instanceof ShortNameInUseError)
-        return c.json({ success: false, error: error.message }, 409);
+        return c.json(error.answer(), 409);
       if (error instanceof FileStorageConflictError)
         return c.json(
           {

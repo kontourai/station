@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_GRANT_PAIRING_SCOPE } from '@kontourai/station-contracts';
@@ -45,6 +45,7 @@ describe('createRuntimeServiceBundle', () => {
     const bundle = createRuntimeServiceBundle(
       {
         projectHomeDir: '/tmp/project',
+        tasks: () => [],
         port: 4123,
         host: '127.0.0.1',
         logger: { info: vi.fn() },
@@ -290,6 +291,7 @@ describe('createRuntimeServiceBundle', () => {
     const bundle = createRuntimeServiceBundle(
       {
         projectHomeDir: '/tmp/project',
+        tasks: () => [],
         port: 4123,
         logger: { info: vi.fn() },
         configLoader: {
@@ -360,6 +362,7 @@ describe('createRuntimeServiceBundle', () => {
     const bundle = createRuntimeServiceBundle(
       {
         projectHomeDir: '/tmp/project',
+        tasks: () => [],
         port: 4123,
         logger: { info: vi.fn() },
         configLoader: {
@@ -408,5 +411,59 @@ describe('createRuntimeServiceBundle', () => {
     expect(
       (bundle.projectService as unknown as { manifests?: unknown }).manifests,
     ).toBeInstanceOf(ProjectManifestStore);
+  });
+
+  test('gives the Project service what it needs to know which short names are used', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'station-runtime-bootstrap-'));
+    createdTempRoots.push(home);
+    const nothing = () => ({});
+    const { projectService } = createRuntimeServiceBundle(
+      {
+        projectHomeDir: home,
+        tasks: () => [{ projectId: 'pier' }],
+        port: 4123,
+        host: '127.0.0.1',
+        logger: { info: vi.fn(), warn: vi.fn() },
+        configLoader: {
+          getProjectHomeDir: () => home,
+          loadACPConfig: async () => ({ connections: [] }),
+          loadAppConfig: async () => ({}),
+        },
+        eventBus: new EventBus(),
+        orchestrationEventStore: {
+          chatProjects: async () => [{ chatId: 'c1', projectSlug: 'pier-2' }],
+          createCredentialApplicationFactory: nothing,
+          voiceTurnRunAuthority: nothing,
+          sharedComputeGenerations: nothing,
+        },
+        environmentSecurityService: {},
+        memoryAdapters: new Map(),
+        agentMetadataMap: new Map(),
+        mcpCustody: new MCPLocalConnectionCustody(),
+        resolveVectorDbProvider: nothing,
+        resolveEmbeddingProvider: nothing,
+      } as any,
+      {
+        createAgentService: nothing,
+        createSkillService: nothing,
+        createMcpService: nothing,
+        createLayoutService: nothing,
+        createProviderService: nothing,
+        createKnowledgeService: nothing,
+        createFileTreeService: nothing,
+        createPtyAdapter: nothing,
+        createVoiceService: nothing,
+        createMonitoringEmitter: nothing,
+        createACPManager: () => ({ getStatus: nothing }),
+        createConnectionService: nothing,
+        createFeedbackService: nothing,
+      },
+    );
+    expect(
+      await projectService.createProject({
+        name: 'Pier',
+        workingDirectory: home,
+      }),
+    ).toMatchObject({ name: 'Pier', slug: 'pier-3' });
   });
 });

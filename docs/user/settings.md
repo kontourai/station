@@ -391,7 +391,8 @@ always offered:
     - An agent still says which Project it came from. If it was suspended, it
       stays suspended, so that it doesn't start working again by itself.
     - A copy of the channels on another Station stays there.
-  - Stops: running chats, and other people's access to the Project.
+  - Stops: running chats, automations and schedules that work in it, and other
+    people's access to the Project.
 
   If a chat is still running after 10 seconds, Station keeps the Project and
   its schedules on hold. Try **Delete** again when the chat stops. A Project
@@ -408,7 +409,8 @@ always offered:
   A new Project with the name of a deleted one starts empty. While something of
   the old one is still there, such as a Task or a chat, the new one gets another
   short name, for example `pier-2`. You see it only in addresses and on the
-  command line.
+  command line. If Station can't read one of its files, the short name ends in
+  random letters instead; Station's log says which file.
 
 **Schedules** (the `project-schedules` Feature Preview) lists the Project's
 own automations. See

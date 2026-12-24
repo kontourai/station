@@ -130,9 +130,7 @@ test('reads everything once, however many names are taken', async () => {
     chats: [{ chatId: 'c1', projectSlug: 'pier' }],
     tasks: ['pier-2', 'pier-3', 'pier-4', 'PIER-5'],
   });
-  await expect(f.names.assertFree('pier')).rejects.toMatchObject({
-    suggestedSlug: 'pier-6',
-  });
+  await expect(f.names.assertFree('pier')).rejects.toThrow('“pier-6” is free');
   expect(f.chatProjects).toHaveBeenCalledOnce();
 });
 

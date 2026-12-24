@@ -169,6 +169,16 @@ test('says why Delete is refused, and only then', () => {
   expect(refused('unconfirmed')).toContain('haven’t reached the copy');
 });
 
+test('names schedules that work in the Project without belonging to it', () => {
+  const { stops } = describeProjectDeletion({
+    ...empty,
+    keeps: { ...empty.keeps, schedules: 2 },
+  });
+  expect(stops).toEqual([
+    { count: 2, label: 'schedules', note: 'Can’t start work here' },
+  ]);
+});
+
 test('names a checkout only when there is one', () => {
   const stays = (checkout?: boolean) =>
     describeProjectDeletion({ ...empty, keeps: { ...empty.keeps, checkout } })

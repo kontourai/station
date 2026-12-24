@@ -172,6 +172,31 @@ test('a slug collision never imports files or overwrites a Project', {
   expect(f.fetch).toHaveBeenCalledTimes(1);
 });
 
+test('says that a deleted Project still uses the short name, and which one is free', {
+  timeout: 30000,
+}, async () => {
+  const f = fixture();
+  f.fetch.mockResolvedValueOnce(reply(null, 404)).mockResolvedValueOnce(
+    Response.json(
+      {
+        success: false,
+        error: 'sensitive upstream body',
+        data: { takenSlug: 'acme', suggestedSlug: 'acme-2' },
+      },
+      { status: 409 },
+    ),
+  );
+  const refused = await runCloudCommand(f.args).catch((error) => error);
+  expect(refused.message).toContain(
+    "No Project was made: the target already uses 'acme'",
+  );
+  expect(refused.message).toContain("'acme-2' is free");
+  expect(refused.message).not.toContain('sensitive');
+  expect(
+    readFileSync(join(f.destination, 'workspace', 'file.txt'), 'utf8'),
+  ).toBe('working\n');
+});
+
 test.each(['lost-reply', 'race', 'wrong-readback', 'rewritten-remote-path'])(
   'preserves bytes and intent after %s with no retry or success receipt',
   { timeout: 30000 },

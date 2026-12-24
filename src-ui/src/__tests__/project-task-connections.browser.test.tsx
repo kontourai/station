@@ -112,7 +112,17 @@ test('prepare, transfer setup, attach and review an exact folder before offering
             primary: { named: true, resourceId: repoId },
           });
         if (url.pathname === '/api/projects/attach')
-          return success({ ...view, outcome: 'created' });
+          return request.postDataJSON().slug === 'local'
+            ? // Something of a deleted Project still names it.
+              route.fulfill({
+                status: 409,
+                json: {
+                  success: false,
+                  error: 'The short name “local” is already used.',
+                  data: { takenSlug: 'local', suggestedSlug: 'local-2' },
+                },
+              })
+            : success({ ...view, outcome: 'created' });
         if (url.pathname === '/api/fs/browse')
           return success({ path: '/receiver/repo', entries: [] });
         return route.abort();
@@ -223,13 +233,19 @@ test('prepare, transfer setup, attach and review an exact folder before offering
     await capture('attach');
     expect(writes).toHaveLength(3);
     await button('Attach project').click();
+    await expectBrowser(page.getByText('Name taken')).toBeVisible();
+    await expectBrowser(dialog).not.toContainText("Couldn't attach");
+    await capture('attach-name-taken');
+    await button('Use Local 2').click();
+    await expectBrowser(page.getByText('Name taken')).toHaveCount(0);
+    await button('Attach project').click();
     await expectBrowser(button('Review folders')).toBeVisible();
-    expect(writes[3]).toEqual([
+    expect(writes[4]).toEqual([
       'POST',
       '/api/projects/attach',
       {
-        name: 'Local',
-        slug: 'local',
+        name: 'Local 2',
+        slug: 'local-2',
         identity,
         workingDirectory: '/receiver/repo',
       },

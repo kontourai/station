@@ -419,6 +419,10 @@ interface ProjectRouteDeps {
   hasProjectTerminalHistory?: (
     project: Pick<ProjectConfig, 'id'>,
   ) => Promise<boolean>;
+  /** Schedules that work in the Project and don't belong to it. */
+  countSchedulesIn?: (
+    project: Pick<ProjectConfig, 'id' | 'slug'>,
+  ) => Promise<number>;
   countProjectAutomations?: (
     project: Pick<ProjectConfig, 'id' | 'slug'>,
   ) => number;
@@ -1473,17 +1477,7 @@ export function createProjectRoutes(
         );
       }
       if (error instanceof ShortNameInUseError)
-        return c.json(
-          {
-            success: false,
-            error: error.message,
-            data: {
-              takenSlug: error.takenSlug,
-              suggestedSlug: error.suggestedSlug,
-            } satisfies ProjectSlugConflict,
-          },
-          409,
-        );
+        return c.json(error.answer(), 409);
       // 4-HOME-007: a name collision and a lost CAS race are both 409s from
       // the storage layer, and reporting both as "Project storage changed
       // before the operation could commit" told a user creating a second
@@ -1873,6 +1867,8 @@ export function createProjectRoutes(
           deps.projectChannels &&
           (() => deps.projectChannels!(project, c.req.raw)),
         automations: bound(deps.countProjectAutomations, project),
+        schedulesHere:
+          deps.countSchedulesIn && (() => deps.countSchedulesIn!(project)),
         agents:
           deps.listAgents &&
           (async () =>

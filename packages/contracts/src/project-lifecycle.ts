@@ -170,6 +170,8 @@ export interface ProjectDeletionPreview {
     readonly sessions: ProjectDeletionCount;
     /** Automations that start work in the Project. They no longer start. */
     readonly automations?: ProjectDeletionCount;
+    /** Schedules that work in the Project and don't belong to it. */
+    readonly schedules?: ProjectDeletionCount;
     /** Agents that belong to the Project. */
     readonly agents?: ProjectDeletionCount;
     /** Whether the Project has a checkout. */
@@ -329,6 +331,12 @@ export function describeProjectDeletion(
         keeps.automations,
         'automation',
         'automations',
+        'Can’t start work here',
+      ),
+      ...line(
+        keeps.schedules,
+        'schedule',
+        'schedules',
         'Can’t start work here',
       ),
     ],

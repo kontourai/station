@@ -687,7 +687,8 @@ many of them other people wrote, the chats that began when an agent was asked
 in a channel (they stay, and are part of the chat count), and the people who
 lose access. It names copies on other Stations, which can't be deleted from
 here. `workRecords` says whether there are reviews, proposed changes or Factory
-runs, `keeps.checkout` whether there is a checkout, and `guests` lists folders of
+runs, `keeps.checkout` whether there is a checkout, `keeps.schedules` how many
+schedules work in the Project without belonging to it, and `guests` lists folders of
 something else inside the Project's own. Documents of a category kept in a
 repository or a chosen folder stay and are not counted, unless their only text is
 in the search index, which goes. A count that can't be
@@ -938,9 +939,15 @@ except that a living Project with it still answers 409. Otherwise a `slug` that 
 used answers 409 with `{ takenSlug, suggestedSlug }`.
 
 A short name is used while a Project has it, or while something that stayed after
-a Project's deletion names it: Tasks, chats, agents, automations, webhooks, or
-files in the work folder Station made for it. Upper and lower case are the same. A
-place that can't be read counts as used. The refusal doesn't say what uses it.
+a Project's deletion names it: Tasks, chats, agents, automations, webhooks,
+schedules that work in it, rules, proposed changes, reviews, or files in the work
+folder Station made for it. Upper and lower case are the same. The refusal doesn't
+say what uses it.
+
+If one of these places can't be read, no name is known to be free. A name made
+from the Project's name then ends in random letters, and a given `slug` answers
+409 with the code `project_short_name_unknown`. Station's log says what can't be
+read.
 
 ## Durable Project creation
 

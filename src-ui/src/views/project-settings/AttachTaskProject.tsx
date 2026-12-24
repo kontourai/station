@@ -2,7 +2,10 @@ import {
   type ProjectPortableIdentity,
   selectPrimaryResource,
 } from '@kontourai/station-contracts/project-identity';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import {
+  type ApiRequestScope,
+  StationHttpError,
+} from '@kontourai/station-sdk/client';
 import { parseProjectPortableIdentity } from '@kontourai/station-sdk/project-identity';
 import {
   useAttachTaskProject,
@@ -17,12 +20,17 @@ import {
   looksLikeWorkspacePath,
   normalizeWorkingDirectory,
 } from '../../components/modals/project-form-utils';
+import { NameTaken } from '../../components/NameTaken';
 import { PageRow } from '../../components/PageRow';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { ErrorState } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import {
+  suggestedProjectName,
+  takenNameRefusal,
+} from '../../lib/project-name-conflict';
 
 const maxBytes = 512 * 1024;
 
@@ -87,6 +95,11 @@ function AttachmentDialog({
     !attach.isSuccess && Boolean(text || identity || name || path),
   );
   const slug = deriveProjectSlug(name);
+  const taken = takenNameRefusal(attach.error);
+  function rename(next: string) {
+    setName(next);
+    if (attach.isError) attach.reset();
+  }
   function review(value: string) {
     try {
       if (value.length > maxBytes) throw new Error();
@@ -147,9 +160,17 @@ function AttachmentDialog({
                   className="editor-input"
                   id={`${id}-name`}
                   value={name}
-                  onChange={(event) => setName(event.target.value)}
+                  aria-describedby={taken ? `${id}-name-taken` : undefined}
+                  onChange={(event) => rename(event.target.value)}
                   disabled={attach.isPending}
                 />
+                {taken && (
+                  <NameTaken
+                    id={`${id}-name-taken`}
+                    suggestedName={suggestedProjectName(name.trim(), taken)}
+                    onUse={rename}
+                  />
+                )}
               </div>
               <div>
                 <label className="editor-label" htmlFor={`${id}-path`}>
@@ -173,11 +194,16 @@ function AttachmentDialog({
                 Creates a Project for this copy. Offering the folder for tasks
                 is a separate step.
               </p>
-              {attach.isError && (
+              {attach.isError && !taken && (
                 <ErrorState
                   variant="compact"
                   title="Couldn't attach this project"
-                  description="Check the local name and folder. The repository must match the setup."
+                  description={
+                    attach.error instanceof StationHttpError &&
+                    attach.error.code === 'project_short_name_unknown'
+                      ? 'Station can’t read one of its files, so it can’t tell whether this name is free. Its log says which file.'
+                      : 'Check the local name and folder. The repository must match the setup.'
+                  }
                   action={
                     <Button onClick={() => attach.reset()}>
                       Review details

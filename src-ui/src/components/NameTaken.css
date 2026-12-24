@@ -1,0 +1,7 @@
+.name-taken {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: var(--k-space-1) 0 0;
+}

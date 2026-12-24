@@ -1208,6 +1208,7 @@ import {
   readStoredScheduledTurnTerminal,
   ScheduledConversationRuns,
 } from '../../services/scheduling/scheduled-conversation-runs.js';
+import { workspaceOfSchedule } from '../../services/scheduling/scheduler-ledger.js';
 import type { SchedulerService } from '../../services/scheduling/scheduler-service.js';
 import type {
   IntegrationSecretResolver,
@@ -13839,6 +13840,10 @@ export function configureRuntimeRoutes(
           if (!person) throw new Error('The person asking is unknown');
           return projectDeletion.describe(id, person.id);
         },
+        countSchedulesIn: async ({ id, slug }) =>
+          ((await projectScheduler?.listBuiltinJobs()) ?? []).filter(
+            (job) => job.projectId !== id && workspaceOfSchedule(job) === slug,
+          ).length,
         countProjectAutomations: ({ id, slug }) => {
           if (!projectAutomations)
             throw new Error('Automations are not ready yet');

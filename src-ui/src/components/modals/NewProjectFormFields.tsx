@@ -1,11 +1,10 @@
 import type { ProjectIconCandidate } from '@kontourai/station-contracts/project';
 import { type ReactNode, type RefObject, useId } from 'react';
 import type { ProjectNameConflict } from '../../hooks/useNewProjectSubmit';
-import { Button } from '../Button';
 import { ProjectIcon } from '../icons/ProjectIcon';
+import { NameTaken } from '../NameTaken';
 import { PathAutocomplete } from '../PathAutocomplete';
 import { ProjectIconPicker } from '../project-icon/ProjectIconPicker';
-import { StatusChip } from '../StatusChip';
 
 export { EnvironmentPicker as NewProjectEnvironmentPicker } from '../EnvironmentPicker';
 
@@ -162,21 +161,11 @@ export function NewProjectIdentityField({
         />
       </div>
       {nameConflict ? (
-        <div
-          className="new-project-modal__name-taken"
+        <NameTaken
           id="new-project-name-error"
-        >
-          <span role="alert">
-            <StatusChip tone="negative">Name taken</StatusChip>
-          </span>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => onNameChange(nameConflict.suggestedName)}
-          >
-            Use {nameConflict.suggestedName}
-          </Button>
-        </div>
+          suggestedName={nameConflict.suggestedName}
+          onUse={onNameChange}
+        />
       ) : (
         nameAdvisory && (
           <p

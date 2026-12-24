@@ -11,11 +11,11 @@ import {
 } from '../contexts/ApiBaseContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
+import { suggestedProjectName } from '../lib/project-name-conflict';
 import { forgetOpener } from './sectionFocusIntent';
 import { useNewProjectDraft } from './useNewProjectDraft';
 import {
   type ProjectNameConflict,
-  suggestedProjectName,
   useNewProjectSubmit,
 } from './useNewProjectSubmit';
 
