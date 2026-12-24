@@ -324,6 +324,7 @@ import {
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
 import './ChatWorkspaceHeader.css';
+import { giveTypingTo } from '../../lib/typing-ahead';
 import { AnswerDetailsContext } from './answerDetails';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 import { ConversationPickerRecovery } from './ConversationPickerRecovery';
@@ -6767,6 +6768,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   const finishStartedDraft = (sessionId: string) => {
     requestComposerFocus(sessionId, { whileBusy: true });
+    giveTypingTo((typed) => {
+      const input = `${activeChatsStore.getSnapshot()[sessionId]?.input ?? ''}${typed}`;
+      updateChat(sessionId, { input });
+      chatDraftsStore.set(sessionId, input);
+    });
     // Settle before navigation dismisses the draft's Back entry.
     settleDockForStartedDraft();
     setShowNewChatModal(false, undefined, 'started');

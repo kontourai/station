@@ -46,7 +46,6 @@ import {
   CHAT_ATTACHMENT_MAX_DATA_URL_LENGTH,
   CHAT_ATTACHMENT_MAX_NAME_LENGTH,
   CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
-  CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES,
   CHAT_ATTACHMENT_MAX_TOTAL_BYTES,
   type PersistedChatAttachment,
   parseChatAttachmentDataUrl,
@@ -81,6 +80,8 @@ import {
   type SteerTurnResult,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  ATTACHMENT_DISK_LOW_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   type ProviderSession,
   SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
   SESSION_AGENT_DISPLAY_NAME_METADATA_KEY,
@@ -295,6 +296,7 @@ import {
 import { publishApprovalDecisions } from './approval-choices.js';
 import {
   AttachmentBlobStore,
+  AttachmentRefusedError,
   attachmentBlobRefFor,
   isAttachmentBlobRef,
 } from './attachment-blob-store.js';
@@ -547,6 +549,7 @@ import {
 import {
   createSqliteThreadInboxStore,
   type ThreadInboxStore,
+  threadInboxFiles,
 } from './thread-inbox.js';
 import {
   MAX_TOOL_RESULT_DESCRIPTOR_ID_BYTES,
@@ -2933,6 +2936,9 @@ interface NativeForkNoticeCapture {
   notices: NativeForkNotice[];
 }
 
+/** How many bytes a base64 text of this length holds. */
+const decodedBytes = (encoded: number) => Math.ceil((encoded * 3) / 4);
+
 export class EventStore extends SessionListingReader {
   private nativeForkNoticeCapture?: NativeForkNoticeCapture;
   /** The Session inventory listing currently executing, for its SQL filter. */
@@ -4807,29 +4813,32 @@ export class EventStore extends SessionListingReader {
   }
 
   /**
-   * Whether `encodedBytes` more would still fit the per-chat and per-Station
-   * attachment budget user uploads draw on. Read-only: projection decides with
-   * it, and the append writes the charge.
+   * Why `encodedBytes` more of a tool's images are not kept: this chat's
+   * budget, which user uploads draw on too, the disk, or a limit somebody set.
+   * Read-only: projection decides with it, and the append writes the charge.
    */
-  private toolImageCapacityAllows(
+  private toolImageRefusal(
     threadId: string,
     encodedBytes: number,
-  ): boolean {
+  ): string | undefined {
     const row = this.db
       .prepare(
-        `SELECT
-           COALESCE((SELECT encoded_bytes FROM orchestration_attachment_quota
-                      WHERE thread_id = ?), 0) AS thread_bytes,
-           (SELECT COALESCE(SUM(encoded_bytes), 0)
-              FROM orchestration_attachment_quota) AS store_bytes`,
+        'SELECT encoded_bytes FROM orchestration_attachment_quota WHERE thread_id = ?',
       )
-      .get(threadId) as { thread_bytes: number; store_bytes: number };
-    return (
-      Number(row.thread_bytes) + encodedBytes <=
-        CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES &&
-      Number(row.store_bytes) + encodedBytes <=
-        CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES
-    );
+      .get(threadId) as { encoded_bytes: number } | undefined;
+    if (
+      Number(row?.encoded_bytes ?? 0) + encodedBytes >
+      CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES
+    )
+      return "could not be stored: this chat's attachment storage is full";
+    switch (this.attachmentBlobs.refusal(decodedBytes(encodedBytes))?.code) {
+      case ATTACHMENT_DISK_LOW_CODE:
+        return 'could not be stored: the computer Station runs on is almost full';
+      case ATTACHMENT_LIMIT_REACHED_CODE:
+        return "could not be stored: this Station's limit for files is reached";
+      default:
+        return undefined;
+    }
   }
 
   /**
@@ -5007,17 +5016,12 @@ export class EventStore extends SessionListingReader {
       if (!pending.charges.has(ref)) {
         let planned = 0;
         for (const bytes of pending.charges.values()) planned += bytes;
-        if (
-          !this.toolImageCapacityAllows(
-            event.threadId,
-            planned + dataUrl.length,
-          )
-        ) {
-          notKept.push({
-            name: attachment.name,
-            reason:
-              "could not be stored: this chat's attachment storage is full",
-          });
+        const reason = this.toolImageRefusal(
+          event.threadId,
+          planned + dataUrl.length,
+        );
+        if (reason) {
+          notKept.push({ name: attachment.name, reason });
           return descriptor;
         }
         pending.charges.set(ref, dataUrl.length);
@@ -5626,7 +5630,7 @@ export class EventStore extends SessionListingReader {
     // A rollback below — or `appendEventIfAbsent` skipping a duplicate — can
     // therefore leave bytes on disk that no binding references. They are
     // unreachable (the route authorizes through bindings, and there are none)
-    // and bounded by retention, so they are wasted space rather than exposure.
+    // and removed after a week, so they are wasted space rather than exposure.
     let workItemAdmission: SessionWorkItemTerminalAdmission | undefined;
     // An opening failure is intentionally outside the try: no candidate has
     // been taken yet, so there is no process-local claim to settle.
@@ -7869,6 +7873,10 @@ export class EventStore extends SessionListingReader {
     incomingEncodedBytes: number,
   ): void {
     if (incomingEncodedBytes <= 0) return;
+    const refusal = this.attachmentBlobs.refusal(
+      decodedBytes(incomingEncodedBytes),
+    );
+    if (refusal) throw refusal;
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const session = this.db
@@ -7878,28 +7886,14 @@ export class EventStore extends SessionListingReader {
            WHERE thread_id = ?`,
         )
         .get(threadId) as { bytes?: number } | undefined;
-      const total = this.db
-        .prepare(
-          `SELECT COALESCE(SUM(encoded_bytes), 0) AS bytes
-           FROM orchestration_attachment_quota`,
-        )
-        .get() as { bytes?: number } | undefined;
       const sessionBytes = Number(session?.bytes ?? 0);
-      const storeBytes = Number(total?.bytes ?? 0);
       if (
         sessionBytes + incomingEncodedBytes >
         CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES
       ) {
-        throw new Error(
+        throw new AttachmentRefusedError(
+          ATTACHMENT_LIMIT_REACHED_CODE,
           'This chat has reached its attachment history limit. Start a new chat to attach more files.',
-        );
-      }
-      if (
-        storeBytes + incomingEncodedBytes >
-        CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES
-      ) {
-        throw new Error(
-          'Station attachment storage is full. Remove old chat history before attaching more files.',
         );
       }
       this.db
@@ -18273,17 +18267,22 @@ export class EventStore extends SessionListingReader {
     // Captured before the deletes, resolved after the commit: deleting a file
     // is not transactional, so unlinking before COMMIT would destroy bytes a
     // rollback then restores reachability to. Dying between the two leaves
-    // unreferenced bytes that retention reclaims — the recoverable direction.
-    const boundRefs = (
-      this.db
-        .prepare(
-          'SELECT blob_ref FROM orchestration_attachment_refs WHERE thread_id = ?',
-        )
-        .all(threadId) as Array<{ blob_ref: string }>
-    ).map((row) => row.blob_ref);
+    // unreferenced bytes that `removeUnusedAttachments` takes — the
+    // recoverable direction.
     // #3568: opened before the transaction, because opening it migrates the
     // inbox's tables in a transaction of its own.
     const threadInbox = this.threadInboxStore();
+    const files = new Set([
+      ...(
+        this.db
+          .prepare(
+            'SELECT blob_ref FROM orchestration_attachment_refs WHERE thread_id = ?',
+          )
+          .all(threadId) as Array<{ blob_ref: string }>
+      ).map((row) => row.blob_ref),
+      // Those of messages still waiting to be sent have no row there.
+      ...threadInboxFiles(threadInbox.list(threadId)),
+    ]);
     // #3628: opened here for the same reason (its schema is created on open).
     const coordinator = this.coordinatorStore();
     this.db.exec('BEGIN IMMEDIATE');
@@ -18602,17 +18601,48 @@ export class EventStore extends SessionListingReader {
       );
     // Deleting a conversation must delete the pasted screenshot, not merely
     // make it unreachable. Content addressing means the bytes may still belong
-    // to another thread, so only a blob with no bindings left is reclaimed —
-    // and because reads and re-attachments re-date a blob, one shared with any
-    // live thread would otherwise never age out at all.
-    for (const ref of boundRefs) {
-      const stillBound = this.db
-        .prepare(
-          'SELECT 1 FROM orchestration_attachment_refs WHERE blob_ref = ? LIMIT 1',
-        )
-        .get(ref);
-      if (!stillBound) this.attachmentBlobs.removeByRef(ref);
+    // to another thread, so only a blob nothing names any more goes.
+    if (!files.size) return;
+    try {
+      const used = this.attachmentsInUse();
+      for (const ref of files)
+        if (!used(ref)) this.attachmentBlobs.removeByRef(ref);
+    } catch (error) {
+      // The conversation is gone already; the daily check takes its files.
+      logger.warn('Files of a deleted conversation are removed later', {
+        threadId,
+        error: errorMessage(error),
+      });
     }
+  }
+
+  /**
+   * Whether a chat still uses a file: by an event, or by a message that waits
+   * to be sent. The second has no event yet, so the table does not know it.
+   */
+  private attachmentsInUse(): (ref: string) => boolean {
+    const bound = this.db.prepare(
+      'SELECT 1 FROM orchestration_attachment_refs WHERE blob_ref = ? LIMIT 1',
+    );
+    const waiting = new Set(
+      threadInboxFiles(this.threadInboxStore().listOpen()),
+    );
+    return (ref) => waiting.has(ref) || !!bound.get(ref);
+  }
+
+  private unusedAttachmentsRemovedOn?: number;
+
+  /**
+   * Once a day: the files no chat uses. A message taken back before it was
+   * sent leaves its files behind, and so does a stop between storing a file
+   * and recording its event, or between deleting a chat and deleting its files.
+   */
+  removeUnusedAttachments(now: number): void {
+    const today = Math.floor(now / 86_400_000);
+    if (this.unusedAttachmentsRemovedOn === today) return;
+    const removed = this.attachmentBlobs.removeUnused(this.attachmentsInUse());
+    this.unusedAttachmentsRemovedOn = today;
+    if (removed) logger.info('Removed files no chat uses', { removed });
   }
 
   /**

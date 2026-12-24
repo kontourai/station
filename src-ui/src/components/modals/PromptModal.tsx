@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { AttachedNotice } from '../state/AttachedNotice';
 import './PromptModal.css';
 
 interface PromptModalProps {
@@ -18,6 +19,10 @@ interface PromptModalProps {
   paneHost?: { requester?: string };
   /** Inline validation. Return an error string to block submit, or null. */
   validate?: (value: string) => string | null;
+  /** The confirmed name is being tried; the dialog stays until it worked. */
+  pending?: boolean;
+  /** Why the last confirmed value was refused. Gone once it is changed. */
+  refused?: string | null;
   onConfirm: (value: string) => void;
   onCancel: () => void;
 }
@@ -37,12 +42,15 @@ export default function PromptModal({
   returnFocusTarget,
   paneHost,
   validate,
+  pending = false,
+  refused = null,
   onConfirm,
   onCancel,
 }: PromptModalProps) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(initialValue);
+  const [tried, setTried] = useState<{ value: string; attempt: number }>();
 
   useEffect(() => {
     // ResponsiveDialogSurface owns focus. Preserve the rename-friendly range.
@@ -54,10 +62,15 @@ export default function PromptModal({
   }, []);
 
   const error = validate ? validate(value) : null;
+  const answer = !pending && tried?.value === value ? refused : null;
   const submit = () => {
-    if (error) return;
+    if (error || pending) return;
     const trimmed = value.trim();
     if (!trimmed) return;
+    setTried((last) => ({
+      value,
+      attempt: last?.value === value ? last.attempt + 1 : 1,
+    }));
     onConfirm(trimmed);
   };
 
@@ -82,6 +95,7 @@ export default function PromptModal({
           <Button
             variant="primary"
             onClick={submit}
+            pending={pending}
             disabled={!value.trim() || !!error}
           >
             {confirmLabel}
@@ -110,7 +124,19 @@ export default function PromptModal({
           }
         }}
       />
-      {error && <p className="dialog-prompt__error">{error}</p>}
+      {/* A line that is always there, so an answer moves nothing. */}
+      <AttachedNotice
+        className="dialog-prompt__answer"
+        notice={
+          (error ?? answer)
+            ? {
+                tone: 'warning',
+                text: (error ?? answer)!,
+                attempt: error ? undefined : tried?.attempt,
+              }
+            : null
+        }
+      />
     </Dialog>
   );
 }

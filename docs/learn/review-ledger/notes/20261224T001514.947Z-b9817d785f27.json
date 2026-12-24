@@ -1,0 +1,7 @@
+{
+  "revision": "ef4e27f4d57b73a624912e225fc87e4821859e9b",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. The testing guide's Gallery part changed: a screen's cleanup runs on an empty page, a step there that needs the app fails at once and names the screen, a failed cleanup fails only its own screen, a screen still busy after three minutes stops the capture, and an incomplete capture is reported as not compared with main. Checked it against gallery-leave-page.ts, gallery-screen-attempt.ts, gallery-main-attribution.mjs and their tests, and removed the claim that a second capture throws because of its cleanup. The per-screen route cleanup passage still holds.","inputs":["docs/guides/testing.md","tests/helpers/gallery-screen-attempt.ts"]}
+  ]
+}

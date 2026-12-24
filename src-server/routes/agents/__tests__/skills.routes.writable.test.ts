@@ -875,52 +875,46 @@ describe('writable iff the write lands in that package and nowhere else', () => 
 });
 
 /**
- * The window review reproduced: `discoverSkills` clears the registry
- * SYNCHRONOUSLY and then awaits its scans, so anything landing in between
- * decides against an empty registry — where no name resolves to a package and
- * every name therefore reads writable. That transient answer is correct-ish and
- * harmless as long as it is transient; the first cut of #1655 memoised it for
- * the whole registry generation and had the write gate read the same memo, so
- * one question asked inside the window became a durable grant on a read-only
- * package.
+ * `discoverSkills` awaits its scans, so requests land while it runs. Two
+ * promises hold for them:
  *
- * Which question, exactly, matters for this test's power: NOT a listing. With
- * the registry empty a listing emits no row for the name and never asks. It is
- * a call to the write-gate predicate itself that arms it — see the comments in
- * the body, which name the one load-bearing line.
+ * - They get the last whole list. The registry used to be emptied first, and
+ *   with no package to resolve every name read as writable for that moment.
+ * - What they decide ends with them. A first cut of #1655 memoised the answer
+ *   for the whole registry generation, and the write gate read the same memo,
+ *   so one question asked at the wrong moment became a durable grant on a
+ *   read-only package.
+ *
+ * The second needs an answer that really changes: a package whose files are
+ * there but that discovery hasn't reached yet. Its name is still free, so the
+ * predicate says writable, and must say otherwise once discovery is done.
  */
 describe('a decision made while discovery is in flight does not outlive it', () => {
-  test('a canonical package is refused after a read landed mid-rediscovery', async () => {
+  test('a read-only package stays read-only while the skills are read again', async () => {
     const canonicalRoot = join(home, 'canonical');
     writePackage(join(canonicalRoot, 'shipped'), 'shipped');
     const { app, service } = await setup({ canonicalRoot });
-    expect((await listing(app)).get('shipped')?.writable).toBe(false);
 
-    // Not awaited: the registry is empty from here until the scans finish.
     const discovery = service.discoverSkills(home);
+    expect(service.isSkillWritable('shipped', home)).toBe(false);
+    expect((await listing(app)).get('shipped')?.writable).toBe(false);
+    expect((await app.request('/shipped')).status).toBe(200);
+    await discovery;
+    expect((await listing(app)).get('shipped')?.writable).toBe(false);
+  });
 
-    // THIS IS THE ARMING READ, and the only one — do not delete it, and do not
-    // read it as merely describing the window. Under the round-one memo it is
-    // the single call that stores the wrong answer; removing it leaves this
-    // test GREEN with the grant fully reintroduced, while removing the two
-    // read-model calls below leaves it red. Measured that way, one line at a
-    // time, against a faithful reproduction (the memo CLEARED at discovery, not
-    // a never-cleared one — the never-cleared shape is a different bug).
-    //
-    // The transient `true` is not the defect; outliving the window is. It is
-    // asserted because a window that had silently stopped existing would make
-    // everything after this vacuous.
+  test('a canonical package is refused after a read landed mid-rediscovery', async () => {
+    const canonicalRoot = join(home, 'canonical');
+    writePackage(join(canonicalRoot, 'first'), 'first');
+    const { app, service } = await setup({ canonicalRoot });
+    writePackage(join(canonicalRoot, 'shipped'), 'shipped');
+
+    const discovery = service.discoverSkills(home);
+    // THIS IS THE ARMING READ: under the memo it is the call that stores the
+    // wrong answer. The transient `true` is not the defect; outliving the
+    // discovery is. It is asserted because without it everything after this
+    // would be vacuous.
     expect(service.isSkillWritable('shipped', home)).toBe(true);
-
-    // And NEITHER read model can arm it, which is why the predicate above has
-    // to. Mid-window the registry is empty, so the listing emits no row for the
-    // name and never asks the question, and the detail read rejects before
-    // writability is evaluated. Asserted rather than assumed: an earlier
-    // version of this test performed a bare listing here and credited it with
-    // arming the grant, and it was inert.
-    const midWindow = await listing(app);
-    expect(midWindow.has('shipped')).toBe(false);
-    expect((await app.request('/shipped')).status).toBe(404);
     await discovery;
 
     // THE DAMAGE IS ASSERTED FIRST, so a regression's failure text names the
@@ -951,5 +945,61 @@ describe('a decision made while discovery is in flight does not outlive it', () 
     >;
     expect(detail.writable).toBe(false);
     expect(refusalOf(detail).reason).toBe('canonical-package');
+  });
+});
+
+describe('two editors of one skill', () => {
+  const put = (
+    app: Awaited<ReturnType<typeof setup>>['app'],
+    body: Record<string, unknown>,
+  ) =>
+    app.request('/bought-in', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const open = async (app: Awaited<ReturnType<typeof setup>>['app']) =>
+    (await json(await app.request('/bought-in'))).data as {
+      revision: string;
+      body: string;
+      description: string;
+    };
+
+  test('the second save is refused, and the first one stays', async () => {
+    const { app } = await setup();
+    const { revision } = await open(app);
+
+    const first = await put(app, { body: 'Mine', expectedRevision: revision });
+    expect(first.status).toBe(200);
+    const second = await put(app, {
+      body: 'Theirs',
+      expectedRevision: revision,
+    });
+    expect(second.status).toBe(409);
+    expect(await json(second)).toMatchObject({
+      success: false,
+      code: 'skill-changed',
+    });
+
+    const now = await open(app);
+    expect(now.body).toBe('Mine');
+    expect(now.revision).not.toBe(revision);
+    expect(
+      (await put(app, { body: 'Theirs', expectedRevision: now.revision }))
+        .status,
+    ).toBe(200);
+  });
+
+  test('counting a run does not make an open draft out of date', async () => {
+    const { app } = await setup();
+    const { revision } = await open(app);
+    await app.request('/bought-in/run', { method: 'POST' });
+    expect((await open(app)).revision).toBe(revision);
+  });
+
+  test('a caller that does not say what it read saves as before', async () => {
+    const { app } = await setup();
+    expect((await put(app, { body: 'Agent' })).status).toBe(200);
+    expect((await put(app, { expectedRevision: 'x' })).status).toBe(400);
   });
 });

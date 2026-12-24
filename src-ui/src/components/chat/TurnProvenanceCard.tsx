@@ -24,6 +24,7 @@ import {
 import { displayModelIdentifier } from '../../utils/modelDisplay';
 import { LazyBoundary } from '../LazyBoundary';
 import './TurnProvenanceCard.css';
+import { listNames } from '../../utils/phrases';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 
 const loadContextInjectionDisclosure = () =>
@@ -137,14 +138,7 @@ interface ProvenanceRow {
  * one shared predicate is accurate for all of them.
  */
 function notYetCapturedSentence(labels: readonly string[]): string {
-  const names = labels.map((label, index) =>
-    index === 0 ? label : label.toLowerCase(),
-  );
-  const listed =
-    names.length > 1
-      ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-      : names[0];
-  return `${listed} ${names.length > 1 ? 'are' : 'is'} not captured by Station yet.`;
+  return `Not captured by Station yet: ${listNames(labels)}.`;
 }
 
 function slotRow<TValue>(

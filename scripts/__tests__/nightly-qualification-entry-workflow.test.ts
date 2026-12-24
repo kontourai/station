@@ -264,7 +264,7 @@ describe('Nightly publication admission', () => {
         },
         'native-reservation': {
           result: 'success',
-          outputs: { build: 'true', version_code: '123' },
+          outputs: { build: 'true', version_code: '123', published: 'false' },
         },
       };
       expect(evaluate(job.if ?? '', needs, sha)).toBe(true);

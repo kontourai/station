@@ -1,0 +1,33 @@
+{
+  "revision": "f7312b4f5d568d79c7f190d15cab3b013e41a923",
+
+  "notes": [
+    {"path":"README.md","note":"The entry point links the Nightly guide for channel facts only; its verifier and retry sections changed, not channel or install statements. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["README.md","docs/guides/nightly.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Nightly terms here do not describe its job graph or retries; definitions still hold. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["docs/contexts/operations/CONTEXT.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Nightly rerun scans again and binds a decision to its attempt; the exception environment exists. Checked against nightly.yml and the advisory window test. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["docs/guides/dependency-security.md",".github/workflows/nightly.yml","scripts/__tests__/scheduled-failure-reporting.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Corrected the iOS queue retry: a blocked retry now waits up to two hours instead of being skipped. Attempts, exclusions and opt-out still match merge-queue-dequeue.mjs. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["docs/guides/development.md","scripts/__tests__/merge-queue-dequeue.test.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Upload job described as Linux without signing material, with its failure summary and way back; requeue section describes the two-hour wait and the pause variable. The secrets table still matches the build job. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["docs/guides/mobile-release.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Verifier section now names hosted Linux, bundle-plist.mjs and the recorded operating system. Checked the runner-loss, manual rerun, fence and TestFlight statements against both workflows; they still hold. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["docs/guides/native-releases.md",".github/workflows/nightly.yml","scripts/verify-release-cohort.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Retry section now also says that a run whose source gate did not pass makes no decision; checked against the retry job's condition in nightly.yml.","inputs":["docs/guides/nightly.md",".github/workflows/nightly.yml","scripts/verify-release-cohort.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Ring, pointer and version statements checked: the cohort moved three publishing jobs to Linux and gained one retry; which channels publish what is unchanged. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["docs/guides/release-rings.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Corrected the dequeue paragraph (blocked retry waits) and named the one automatic Nightly retry for lost native builds. One hosted Mac at a time while staging still holds. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["docs/guides/releasing.md",".github/workflows/nightly.yml","scripts/__tests__/actionlint-gate.test.ts","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/__tests__/native-release-promotion.test.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"The upload still needs the App Store Connect key and group variables listed here; signing secrets are still needed by the build job of the same environments. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["docs/guides/store-entry.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Listing and store route statements do not depend on the runner or the retry of the Nightly jobs that changed. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["docs/guides/store-listing.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the workflow table, Main: Health and scheduled-failure statements: the new retry job writes only actions, checks out nothing and is part of the own-failure report. The corpus manifest gained one test entry. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["docs/guides/testing.md","scripts/__tests__/scheduled-failure-reporting.test.ts"]},
+
+    {"path":"docs/reference/station-weight.md","note":"The weight measurement job in nightly.yml is unchanged. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["docs/reference/station-weight.md",".github/workflows/nightly.yml"]},
+
+    {"path":"scripts/README.md","note":"The two new scripts follow the documented naming groups; no listed file was moved or removed. Read again after the retry decision was made to wait for a passed source gate and binary version files were handled: no further statement is affected.","inputs":["scripts/README.md",".github/workflows/nightly.yml"]}
+  ]
+}

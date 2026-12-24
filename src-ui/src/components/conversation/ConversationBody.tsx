@@ -3273,6 +3273,14 @@ function LiveConversationBody({
                   >
                     Open engine settings
                   </button>
+                ) : agent.slug === 'station' ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/customize/providers')}
+                    style={BANNER_LINK_BUTTON_STYLE}
+                  >
+                    Open provider settings
+                  </button>
                 ) : (
                   <>
                     Select a model from the picker to start chatting, or{' '}

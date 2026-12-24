@@ -29,6 +29,8 @@ interface RuntimeAgentRegistryContext {
   logger: RuntimeAgentRegistryLogger;
   bootstrapDefaultAgent(): Promise<Record<string, Agent>>;
   createVoltAgentInstance(slug: string): Promise<Agent>;
+  /** An Agent could not be built. */
+  agentLeftOut?(slug: string, error: unknown): void;
   activeAgents: Map<string, Agent>;
   agentMetadataMap: Map<string, RuntimeAgentMetadata | unknown>;
 }
@@ -76,6 +78,7 @@ export async function initializeRuntimeAgents(
         agent: metadata.slug,
         error,
       });
+      context.agentLeftOut?.(metadata.slug, error);
     }
   }
 

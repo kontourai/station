@@ -171,10 +171,25 @@ function effectsOfCaller(job: Job): string[] {
 }
 
 describe('two-phase native Nightly', () => {
-  test('routes TestFlight uploads to the reviewed iOS build runner pool', () => {
+  test('builds iOS on the reviewed Mac pool, and publishes without a Mac or signing material', () => {
     const delivery = workflow('testflight-delivery.yml');
     expect(delivery.jobs?.deliver?.['runs-on']).toBe('xcode-27');
-    expect(delivery.jobs?.upload?.['runs-on']).toBe('xcode-27');
+    const cohort = workflow('nightly-native-cohort.yml');
+    const publishers = [
+      delivery.jobs?.upload,
+      cohort.jobs?.['promote-macos'],
+      cohort.jobs?.['protected-finalize'],
+    ];
+    for (const job of publishers) {
+      expect(job?.['runs-on']).toMatch(/ubuntu-22\.04/);
+      expect(job?.['runs-on']).not.toMatch(/macos|xcode/);
+      expect(JSON.stringify(job?.steps)).not.toMatch(
+        /plutil|PlistBuddy|sw_vers|xcrun|codesign|\/usr\/bin\/security/,
+      );
+    }
+    expect(JSON.stringify(delivery.jobs?.upload)).not.toMatch(
+      /secrets\.APPLE_(IOS_|DEVELOPMENT_|PROVISIONING_)/,
+    );
   });
 
   test('the guard model reads the real delivery workflow: upload is unreachable in build mode and reachable in upload mode', () => {

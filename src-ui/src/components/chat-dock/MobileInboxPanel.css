@@ -112,6 +112,18 @@
 }
 .mobile-inbox {
   position: relative;
+  /* New chat's height, its offset and a gap above it. The selection bar that
+     takes its place takes this room too, so the list ends where it did. */
+  --mobile-inbox-foot: calc(
+    var(--touch-target-min) +
+    var(--k-space-2) +
+    var(--k-space-6) +
+    var(--safe-bottom, 0px)
+  );
+}
+/* Its room stays while choosing, so the end of the list does not drop. */
+.mobile-inbox:has(> .mobile-inbox-selection) .mobile-inbox__browse {
+  visibility: hidden;
 }
 .mobile-inbox__new-chat {
   position: absolute;
@@ -124,39 +136,11 @@
   box-shadow: var(--k-shadow);
 }
 /* The list ends above New chat, so no row scrolls under it to be pressed
-   through it: the action's height, its offset and a gap above it. */
+   through it. */
 .mobile-inbox:has(.mobile-inbox__new-chat) .mobile-inbox__list {
-  margin-bottom: calc(
-    var(--touch-target-min) +
-    var(--k-space-2) +
-    var(--k-space-6) +
-    var(--safe-bottom, 0px)
-  );
+  margin-bottom: var(--mobile-inbox-foot);
 }
-.mobile-inbox__filter-glyph {
-  width: 14px;
-  height: 2px;
-  background: currentColor;
-  position: relative;
-}
-.mobile-inbox__filter-glyph::before,
-.mobile-inbox__filter-glyph::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
-  height: 2px;
-  background: currentColor;
-}
-.mobile-inbox__filter-glyph::before {
-  width: 20px;
-  top: -5px;
-}
-.mobile-inbox__filter-glyph::after {
-  width: 7px;
-  top: 5px;
-}
-.mobile-inbox__direct-tool[data-filtered] {
+.app-toolbar__icon-btn.mobile-inbox__direct-tool[data-filtered] {
   color: var(--k-action);
 }
 .mobile-inbox__filter-summary,
@@ -169,6 +153,8 @@
   font-size: var(--k-text-sm);
 }
 .mobile-inbox-selection {
+  box-sizing: border-box;
+  min-height: var(--mobile-inbox-foot);
   padding: var(--k-space-2) var(--k-space-3)
     max(var(--k-space-2), var(--safe-bottom, 0px));
   background: var(--k-panel-raised);

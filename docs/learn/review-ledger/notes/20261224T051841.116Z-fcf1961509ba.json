@@ -1,0 +1,7 @@
+{
+  "revision": "f25a786a302afa24770583a1b3cc648c54c6270d",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated topics after one sentence was added to the workspace surfaces architecture page; no manual topic changed.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-docs-content.ts"]}
+  ]
+}

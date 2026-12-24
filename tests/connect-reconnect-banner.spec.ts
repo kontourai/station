@@ -1840,22 +1840,38 @@ test.describe('compatibility-aware reconnect', () => {
             });
             await week.tap();
             await expect(week).toHaveAttribute('aria-pressed', 'true');
-            const activity = activitySection.getByRole('combobox', {
-              name: 'Activity for',
-              exact: true,
-            });
-            await activity.selectOption('account');
-            await expect(
-              activitySection.getByText(
-                'This Station · selected account · attributed runs',
-              ),
-            ).toBeVisible();
-            await activity.selectOption('engine');
-            await expect(
-              activitySection.getByText(
-                'This Station · this engine · all accounts',
-              ),
-            ).toBeVisible();
+            // Station's own menu: its button names the choice in force.
+            const activityFor = (choice: string) =>
+              activitySection.getByRole('button', {
+                name: `Activity for, ${choice}`,
+                exact: true,
+              });
+            const chooseActivity = async (from: string, to: string) => {
+              await activityFor(from).tap();
+              const menu = page.getByRole('menu', { name: 'Activity for' });
+              await expect(
+                menu.getByRole('menuitemradio', { name: from, exact: true }),
+              ).toBeChecked();
+              await menu
+                .getByRole('menuitemradio', { name: to, exact: true })
+                .tap();
+              await expect(menu).toHaveCount(0);
+              await expect(activityFor(to)).toBeVisible();
+              await expect(activityFor(from)).toHaveCount(0);
+            };
+            const accountScope = activitySection.getByText(
+              'This Station · selected account · attributed runs',
+            );
+            const engineScope = activitySection.getByText(
+              'This Station · this engine · all accounts',
+            );
+            await expect(engineScope).toBeVisible();
+            await chooseActivity('All engine accounts', 'Selected account');
+            await expect(accountScope).toBeVisible();
+            await expect(engineScope).toHaveCount(0);
+            await chooseActivity('Selected account', 'All engine accounts');
+            await expect(engineScope).toBeVisible();
+            await expect(accountScope).toHaveCount(0);
             await page
               .getByRole('link', {
                 name: 'Manage proxies in Providers',

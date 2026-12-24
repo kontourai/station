@@ -29,7 +29,9 @@ export class ProjectRoomRefusal extends Error {
       /** Only a message's own person author may edit or delete it. */
       | 'forbidden'
       /** The room's file store cannot prove its references (#4852). */
-      | 'files_unavailable',
+      | 'files_unavailable'
+      /** The computer Station runs on is almost full. */
+      | 'disk_low',
   ) {
     super(`Project room ${code}`);
   }
