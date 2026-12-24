@@ -2420,6 +2420,26 @@ async function withSessionLocalProjectId(
 }
 
 /**
+ * What an engine's event says once Station is stopping. Its process was ended
+ * by the same signal, so an error is no failure of the engine, and its exit is
+ * Station's own: the open turn stays for the next start, which closes it as
+ * interrupted and offers to continue it.
+ */
+function endedWithStation(
+  event: CanonicalRuntimeEvent,
+): CanonicalRuntimeEvent | undefined {
+  if (event.method === 'runtime.error') return undefined;
+  // An adapter that ended the session itself, such as for a person's Stop, said why.
+  if (
+    event.method === 'session.exited' &&
+    event.reason !== 'stopped' &&
+    event.reason !== 'superseded'
+  )
+    return { ...event, reason: ORCHESTRATION_SHUTDOWN_EXIT_REASON };
+  return event;
+}
+
+/**
  * #3800: stamps `SESSION_CONFINEMENT_ROOT_METADATA_KEY`
  * (`sessionConfinementRoot`) from this Station's own Project list and the
  * resolved start cwd, replacing whatever the caller sent.
@@ -5842,7 +5862,20 @@ export class OrchestrationService {
     this.cascadeDeliveryAbort.abort();
   }
 
+  private stationStopping = false;
+
+  /**
+   * The stop signal reaches the engines at the same moment as Station, long
+   * before {@link shutdown} runs: a supervised Station drains its connections
+   * first. Called at the signal, so that an engine it ends is not recorded as
+   * one that failed.
+   */
+  stationIsStopping(): void {
+    this.stationStopping = true;
+  }
+
   async shutdown(): Promise<void> {
+    this.stationStopping = true;
     // Revoke reattachment now; existing consumers still observe the room-parking exits below.
     this.eventConsumptionStopped = true;
     this.revokeServerLogReads();
@@ -16791,6 +16824,17 @@ export class OrchestrationService {
             : undefined;
         try {
           if (!this.isAdapterCurrent(adapter)) continue;
+          if (this.stationStopping) {
+            const kept = endedWithStation(event);
+            if (!kept) {
+              this.options.logger.debug('Engine ended with Station', {
+                provider: adapter.provider,
+                threadId: event.threadId,
+              });
+              continue;
+            }
+            event = kept;
+          }
           this.observeStartedSessionEvent(adapter, event);
           if (event.method === ('content.host-images' as string)) {
             // Station derives this from files it read itself; an engine's

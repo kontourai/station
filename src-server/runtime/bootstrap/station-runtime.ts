@@ -7703,11 +7703,17 @@ export class StationRuntime {
     return Array.from(this.activeAgents.keys());
   }
 
+  /** From now on, an engine that ends does so because Station ends. */
+  stationIsStopping(): void {
+    this.orchestrationService?.stationIsStopping();
+  }
+
   /**
    * Shutdown the runtime
    */
   shutdown(): Promise<void> {
     if (this.shutdownPromise) return this.shutdownPromise;
+    this.stationIsStopping();
 
     // Reserve the shutdown before stopping producers or waiting for boot.
     let resolveAttempt!: (shutdown: Promise<void>) => void;

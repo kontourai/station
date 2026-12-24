@@ -8,6 +8,10 @@ import type {
   CanonicalRuntimeEvent,
   TurnDispatchOrigin,
 } from '@kontourai/station-contracts/runtime-events';
+import {
+  orchestrationLifecycleLabel,
+  sessionAttentionKind,
+} from '@kontourai/station-contracts/session-attention';
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import {
   INTERNAL_SESSION_READ_SCOPE,
@@ -791,6 +795,54 @@ describe('continue unattended work after a restart (#4512)', () => {
           .listEvents('task:other')
           .some(({ payload }) => payload.method === 'session.stop-settled'),
       ).toBe(false);
+    },
+  );
+
+  test.each([true, false])(
+    'an engine that dies is interrupted with a stopping Station, and failed otherwise (stopping=%s)',
+    async (stopping) => {
+      const path = join(makeTempDir('station-stop-signal-'), 'o.sqlite');
+      const first = bootAt(path);
+      first.service.initialize();
+      await first.service.whenInterruptedTurnsRecovered();
+      await startWork(first, 'chat', 'person');
+      // `station stop` signals the whole process group at once.
+      if (stopping) first.service.stationIsStopping();
+      const base = {
+        provider: first.adapter.provider,
+        threadId: 'chat',
+        createdAt: new Date().toISOString(),
+      };
+      first.adapter.events.push({
+        ...base,
+        eventId: randomUUID(),
+        method: 'runtime.error',
+        severity: 'error',
+        message: 'Claude Code process terminated by signal SIGTERM',
+      } as CanonicalRuntimeEvent);
+      first.adapter.events.push({
+        ...base,
+        eventId: randomUUID(),
+        method: 'session.exited',
+        sessionId: 'chat',
+        reason: 'process-exit',
+      } as CanonicalRuntimeEvent);
+      const recorded = (boot: Boot, method: CanonicalRuntimeEvent['method']) =>
+        boot.store.listEventsByMethods('chat', [method]);
+      await vi.waitFor(() =>
+        expect(recorded(first, 'session.exited')).toHaveLength(1),
+      );
+      await first.restart();
+
+      const { boot } = await nextBoot(path);
+      const session = (
+        await boot.service.readSession('chat', INTERNAL_SESSION_READ_SCOPE)
+      )?.session;
+      expect(recorded(boot, 'runtime.error')).toHaveLength(stopping ? 0 : 1);
+      expect(orchestrationLifecycleLabel(session!)).toBe(
+        stopping ? 'Needs attention' : 'Failed',
+      );
+      if (stopping) expect(sessionAttentionKind(session!)).toBe('interrupted');
     },
   );
 

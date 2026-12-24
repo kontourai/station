@@ -420,7 +420,10 @@ and principal, which is no more than `send_to_session` allows the same caller.
 Child settlement is read from the persisted lifecycle fold
 after the event bus publishes it, and again at startup. Each transition is one
 durable row in `EventStore`, holding the text composed from the child's stored
-output. A dispatched child turn that a Station restart interrupted settles nothing, so
+output. An engine that ends once Station is stopping did not fail: `station stop`
+signals the whole process group. From that moment its errors are not recorded, and
+its exit counts as Station's own, which leaves the turn for the next start.
+A dispatched child turn that a Station restart interrupted settles nothing, so
 it gets its own row instead, keyed by the recovery abort's event id: it tells
 the parent the task was cut off and quotes no output, since that turn's text
 cannot be attributed to the run without inferring an invocation from a turn
