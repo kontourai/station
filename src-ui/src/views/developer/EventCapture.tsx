@@ -59,7 +59,10 @@ export function EventCapture() {
         fieldId={id}
         value={selectedId}
         placeholder="Choose an open chat"
-        options={sources.map(({ id, title }) => ({ id, label: title }))}
+        options={sources.map(({ id, title }) => ({
+          id,
+          label: title ?? 'Untitled chat',
+        }))}
         onChange={(value) => {
           if (scope?.isCurrent())
             setSelection({ id: value, authorityKey: scope.authorityKey });
