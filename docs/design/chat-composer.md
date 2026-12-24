@@ -712,8 +712,9 @@ Editing the task message updates the originating draft, so Cancel retains
 those edits. A successful launch clears only the text submitted; newly typed
 text stays. Remote task submission and Escape do not submit or dismiss the
 underlying foreground composer. Before the Station reads answer, the
-control is plain text. The chooser opens even with only the current
-Station. **Manage fleet** opens
+control is plain text. With only the current Station it stays plain text
+too: the chooser and **Manage fleet** appear once a second Station exists
+(2026-12-23). **Manage fleet** opens
 **Fleet** with a **Return to New Chat** action that restores the draft.
 The Station menu uses the same handoff for a visible Home draft once its
 Project is known. If an open chat hides Home, Station keeps the draft text
