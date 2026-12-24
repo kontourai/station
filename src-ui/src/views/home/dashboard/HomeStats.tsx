@@ -3,7 +3,12 @@ import {
   fetchUsageRollup,
   useUsageRollupQuery,
 } from '@kontourai/station-sdk/usage-rollup-query';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useState,
+} from 'react';
 import { Button } from '../../../components/Button';
 import { InlineLink } from '../../../components/InlineLink';
 import { TimeGlyph, WarningGlyph } from '../../../components/icons/Glyph';
@@ -15,6 +20,16 @@ import {
   useRetainedReadFailure,
 } from '../../../components/state';
 import type { RetainedReadFailure } from '../../../components/state/useRetainedReadFailure';
+import { TokensByDay } from '../../../components/usage-chart/TokensByDay';
+import {
+  byEngine,
+  coverageNote,
+  dayLabel,
+  MAX_ENGINE_SERIES,
+  observedEngines,
+  tokenDays,
+  usageTokens,
+} from '../../../components/usage-chart/usage-days';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
 import { schedulerJobDialogStore } from '../../../contexts/scheduler-job-dialog-store';
 import { useActiveStationName } from '../../../hooks/useActiveStationName';
@@ -22,12 +37,7 @@ import { useKeepTrying } from '../../../hooks/useKeepTrying';
 import { useOnline } from '../../../hooks/useOnline';
 import { useShowEstimatedCosts } from '../../../lib/cost-formatting';
 import { listRead } from '../../../lib/list-read';
-import {
-  aboutCost,
-  engineName,
-  type UsageCost,
-  usageCost,
-} from '../../../lib/usage-cost';
+import { aboutCost, type UsageCost, usageCost } from '../../../lib/usage-cost';
 import { formatTokenCount } from '../../../utils/formatTokenCount';
 import { outcomesSummary } from '../../schedule/automationRow';
 import { OutcomeCells, OutcomeLegend } from '../../schedule/OutcomeStrip';
@@ -36,20 +46,10 @@ import {
   type HomeChart,
   writeCardSizes,
 } from '../home-card-sizes';
-import { type DayColumn, DayColumns } from './DayColumns';
 import {
   automationsWithRuns,
-  axisCeiling,
-  coverageNote,
   DASHBOARD_DAYS,
-  engineSeries,
   latestRuns,
-  MAX_ENGINE_SERIES,
-  observedEngines,
-  type TokenDay,
-  tokenDays,
-  UNSPLIT_SERIES,
-  usageTokens,
 } from './home-dashboard-model';
 import './HomeStats.css';
 
@@ -63,19 +63,6 @@ export const USAGE_READ = {
   refetchInterval: 300_000,
   retry: false,
 } as const;
-
-const utcDay = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
-const dayLabel = (date: string) => utcDay.format(new Date(date));
-const seriesLabel = (series: string) =>
-  series === UNSPLIT_SERIES
-    ? 'Other engines'
-    : series === 'station'
-      ? 'Station'
-      : engineName(series);
 
 function useHomeUsage() {
   const scope = useHostRequestAuthorityScope();
@@ -246,6 +233,7 @@ function TokensPane({
   tables: boolean;
 }) {
   const showEstimates = useShowEstimatedCosts();
+  const Tokens = tables ? TokensTable : TokensByDay;
   const tokens = usageTokens(data?.rows ?? []);
   const cost =
     data &&
@@ -289,9 +277,7 @@ function TokensPane({
         ) : null
       }
     >
-      {tokens && data ? (
-        <TokensChart usage={data} split={split.data} tables={tables} />
-      ) : null}
+      {tokens && data ? <Tokens usage={data} split={split.data} /> : null}
     </Pane>
   );
 }
@@ -519,107 +505,33 @@ export function CardNotice({
   );
 }
 
-const byEngine = (parts: TokenDay['parts']) =>
-  parts
-    .map(
-      ({ series, tokens }) =>
-        `${seriesLabel(series)} ${formatTokenCount(tokens)}`,
-    )
-    .join(', ');
-
-function dayFigure(day: TokenDay): string {
-  if (!day.recorded) return 'no usage recorded';
-  if (day.tokens === undefined) return 'tokens not reported';
-  return `${formatTokenCount(day.tokens)} tokens`;
-}
-
-function TokensChart({
-  usage,
-  split,
-  tables,
-}: {
-  usage: NonNullable<ReturnType<typeof useUsageRollupQuery>['data']>;
-  split?: Parameters<typeof tokenDays>[1];
-  tables: boolean;
-}) {
-  const days = useMemo(() => tokenDays(usage, split ?? []), [usage, split]);
-  const peak = Math.max(0, ...days.map((day) => day.tokens ?? 0));
-  // In the order the reads returned (most turns first), so a stack and its
-  // legend agree; the unsplit remainder is always last.
-  const present = new Set(
-    days.flatMap((day) => day.parts.map(({ series }) => series)),
-  );
-  const series = [
-    ...new Set((split ?? []).map(({ provider }) => engineSeries(provider))),
-    UNSPLIT_SERIES,
-  ].filter((name) => present.has(name));
-  const columns: DayColumn[] = days.map((day) => {
-    const parts = byEngine(day.parts);
-    return {
-      key: day.date,
-      label: dayLabel(day.date),
-      detail: `${dayLabel(day.date)}: ${dayFigure(day)}${split && parts ? ` (${parts})` : ''}`,
-      recorded: day.recorded,
-      total: day.tokens ?? 0,
-      parts: day.parts.map((part) => ({
-        series: part.series,
-        value: part.tokens,
-      })),
-    };
-  });
+function TokensTable({ usage, split }: ComponentProps<typeof TokensByDay>) {
   return (
-    <>
-      {tables ? (
-        <div className="home-stats__table">
-          <table aria-label="Tokens by engine">
-            <thead>
-              <tr>
-                <th scope="col">Day (UTC)</th>
-                <th scope="col">Tokens</th>
-                <th scope="col">By engine</th>
-              </tr>
-            </thead>
-            <tbody>
-              {days.map((day) => (
-                <tr key={day.date}>
-                  <th scope="row">{dayLabel(day.date)}</th>
-                  <td>
-                    {day.tokens === undefined
-                      ? day.recorded
-                        ? 'Not reported'
-                        : 'No record'
-                      : day.tokens.toLocaleString()}
-                  </td>
-                  <td>{split ? byEngine(day.parts) : ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <>
-          <DayColumns
-            name="Tokens on a day"
-            days={columns}
-            ceiling={axisCeiling(peak)}
-            formatTick={formatTokenCount}
-          />
-          {/* Its line is there before the engines are, so the plot keeps its
-              height when they arrive. */}
-          <ul className="home-stats__legend" aria-label="Engines">
-            {(split ? series : []).map((name) => (
-              <li key={name}>
-                <span
-                  className="home-stats__swatch"
-                  data-series={name}
-                  aria-hidden="true"
-                />
-                {seriesLabel(name)}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </>
+    <div className="home-stats__table">
+      <table aria-label="Tokens by engine">
+        <thead>
+          <tr>
+            <th scope="col">Day (UTC)</th>
+            <th scope="col">Tokens</th>
+            <th scope="col">By engine</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tokenDays(usage, split ?? []).map((day) => (
+            <tr key={day.date}>
+              <th scope="row">{dayLabel(day.date)}</th>
+              <td>
+                {day.tokens === undefined
+                  ? day.recorded
+                    ? 'Not reported'
+                    : 'No record'
+                  : day.tokens.toLocaleString()}
+              </td>
+              <td>{split ? byEngine(day.parts) : ''}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

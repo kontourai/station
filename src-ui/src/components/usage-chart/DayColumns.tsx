@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, useState } from 'react';
+import './usage-chart.css';
 
 export interface DayColumn {
   key: string;
@@ -15,7 +16,7 @@ export interface DayColumn {
 /**
  * Columns over days, stacked by series. The plot is one control: a pointer,
  * a finger or the arrow keys choose a day and the line above says its
- * figures, so fourteen narrow columns need no target of their own.
+ * figures, so narrow columns need no target of their own.
  */
 export function DayColumns({
   name,
