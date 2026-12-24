@@ -4126,6 +4126,10 @@ The [routes](../../src-server/routes/me/personal-layouts.ts) return 400 with
 `principal_unresolved` when no principal can be resolved. A Board outside the
 resolved owner's store has the same 404 as an absent Board. Operations use the
 [personal-layout service](../../src-server/services/layouts/personal-layout-service.ts).
+Every write under `/api/me/layouts` (add, add from a plugin, reorder, update,
+clone, promote, remove) refuses a request that may be an agent's, including
+Station's internal token, with 403 `agent_proposes_only` before anything is
+read. Agents read and propose Boards instead.
 
 ### List My Boards
 
@@ -7482,7 +7486,10 @@ retained generations and recovery.
 ### List Installed Plugins
 
 `GET /api/plugins` returns `{plugins}` after projecting the installed inventory
-for the calling principal. The instance operator sees the installed set;
+for the calling principal. Each ready row carries `installAttribution`:
+`{scope: {kind: 'station', id: 'station'}, installedBy, installedAt}`, where
+`installedBy` is the installing principal's id, or `null` for an installation
+that predates the record. The instance operator sees the installed set;
 other principals see its intersection with their visibility grants. An unresolved
 principal returns 400; unreadable visibility, grants, or installation inventory
 returns 503 instead of an empty success.
@@ -7842,6 +7849,15 @@ cover preserve/reset and the observed installed generation. Do not construct
 fake revisions or reuse a preview after its source changes; use the
 [SDK install flow](sdk.md).
 
+Preview, install, recovery, update, removal, settings, overrides, permission
+grants and withdrawals, and Turn off (`PUT /api/plugins/safe-mode`) are the
+Station operator's: the operator in person or one of their own devices, never
+an agent. Any other caller gets 403 before the plugin is read:
+`plugin-operator-required` for another person's device (with or without
+`coding:exec`), `person-approval-required` for Station's agent tools, its
+internal token and delegated Stations. See the
+[plugins guide](../guides/plugins.md) for "Ask to add".
+
 Optional `agentEngines` maps a contributed Agent's slug to the engine
 connection it runs on (`null`: Station's own engine). It applies while the
 `plugin-agent-engine-choice` Feature Preview is on, and only to an Agent the
@@ -7939,7 +7955,8 @@ can return 409. Refresh before deciding again. See
 While the preview is active, an enrolled app rejects ordinary updates with
 409. Use its publisher controls or remove the policy first.
 
-`POST /api/plugins/:name/update` uses the person-approval predicate and resolves
+`POST /api/plugins/:name/update` is the operator's (see
+[Install Plugin](#install-plugin)) and resolves
 the installed identity/current generation. A managed installation selects new
 retained code with `dataPolicy: "preserve"`; this is not an in-place `git pull`
 of its selected bytes. Its update path supplies no new operator consent, so
@@ -7971,7 +7988,8 @@ contains the current identity, compensation, and activation branches.
 
 ### Remove Plugin
 
-`DELETE /api/plugins/:name` also requires person approval. It resolves the
+`DELETE /api/plugins/:name` is the operator's too, refused before any lookup,
+so another caller learns nothing about which plugins exist. It resolves the
 installed manifest identity, withdraws owned contributions/grants, and reconciles
 runtime state while preserving conversation memory. Managed package removal
 retains code/data for its lifecycle owner; it is not immediate disk reclamation.
@@ -7984,13 +8002,25 @@ complete.
 
 `GET /api/plugins/:name/bundle.js` returns JavaScript with `Cache-Control: no-cache`
 when the [bundle reader](../../src-server/routes/plugins/plugin-bundles.ts) can
-capture current, contained bytes. Unavailable/missing bytes return 404.
+capture current, contained bytes. Unavailable/missing bytes return 404. A
+plugin outside the caller's projection (see
+[List Installed Plugins](#list-installed-plugins)) returns the same 404 as a
+missing one, before the disabled marker or the tree is read.
 
 ### Serve Plugin Bundle (CSS)
 
+Every other per-plugin read (`/settings`, `/changelog`, `/providers`,
+`/overrides`, `/permissions`, `POST /fetch` and the plugin's server routes
+under `/api/plugins/:name/*`) answers a plugin outside the caller's projection
+exactly as one nobody installed. `/retained-generations` is operator-only.
+`POST /api/plugins/validate` takes `source` (a host folder: the operator or a
+`coding:exec` device only, else `403 plugin-validate-host-path`) or `manifest`
+(uploaded `plugin.json` text, which reads nothing from the host).
+
 `GET /api/plugins/:name/bundle.css` returns text/css for present bytes. The current
 handler returns an empty 200 when its reader returns no CSS, including unavailable
-reads. That result is not proof of a complete CSS-free installation.
+reads, and for a plugin outside the caller's projection. That result is not
+proof of a complete CSS-free installation.
 
 ### Get Plugin Permissions
 
@@ -8047,6 +8077,9 @@ The default identities `builtin:workspace-home` and `builtin:workspace-chat`
 refuse plugin removal and disabling with HTTP 400. The overrides endpoint
 refuses `requiredSlots` writes: Home assignment still uses its consent channel.
 Manifest slot erasure is also refused with HTTP 400 by the install route.
+`DELETE /api/plugins/home-role` withdraws the Home role Station-wide, so it is
+the operator's: another person's device gets `403 plugin-operator-required`,
+and Station's agent tools and internal token get `403 person-approval-required`.
 
 ### Get Plugin Overrides
 
@@ -8088,6 +8121,10 @@ and requires the instance operator.
 ### Install Agent from Registry
 
 `POST /api/registry/agents/install` accepts `{id, ...pluginInstallFields}`.
+Either path can put code under `plugins/`, so it is the operator's, like any
+plugin install: before any catalog is read, another person's device gets `403
+plugin-operator-required`, and Station's agent tools, internal token and
+delegated Stations get `403 person-approval-required`.
 A plain ID that more than one registered Agent catalog offers is refused with
 409 (`agent-catalog-ambiguous`), and one that cannot be matched because a
 catalog could not be read is refused with 503 (`agent-catalog-unavailable`,
@@ -8099,8 +8136,8 @@ refuses only an ID that a readable catalog offers as an agent. A source-qualifie
 installs through the plugin path, because a manifest agent entry is a package.
 When the ID resolves to a plugin, it uses the plugin install/consent path below.
 Otherwise it calls the Agent registry provider (which copies a plugin tree into
-the plugins directory, so a paired device needs the `coding:exec` grant here
-too) and returns its result. Before that copy it runs the install trust
+the plugins directory; the `coding:exec` command gate applies here too) and
+returns its result. Before that copy it runs the install trust
 migration; when that cannot read or update the trust records it returns 503
 with `code: "plugin-trust-records-unavailable"` (the same causes as install).
 The copied tree gets no install trust
@@ -8117,6 +8154,10 @@ and when the policy refuses the registry, that registry is not contacted and
 the recorded registry install decides. Plugin lifecycle pending
 results retain their activation semantics; a plain provider result is not the
 same receipt.
+Removing an installed Agent is the operator's: before the registry is read,
+another person's device gets `403 plugin-operator-required`, and Station's agent
+tools and internal token get `403 person-approval-required`, so the refusal says
+nothing about what is installed.
 
 ### List Available Integrations (Registry)
 

@@ -1,0 +1,7 @@
+{
+  "revision": "9ce2793cbac18a2fea92e17a1cded935413e8335",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated station-docs-content.ts after the plugins module doc gained the hidden-plugin read, sweep and validate paragraph. The reference's description of the shipped topics, the validate_plugin guidance and the generator is unchanged and accurate.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}
