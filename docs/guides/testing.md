@@ -1516,6 +1516,14 @@ npm run test:e2e:product -- --spec=tests/foo.spec.ts --grep='delegated work'  # 
 npm run test:connected-agents         # focused connected-agents server suite
 ```
 
+A browser spec in a suite is not yet a spec that runs. Every spec needs a
+workflow that starts by itself; one started only by hand does not count.
+`e2e-runner-callers.scan.test.ts` refuses any other spec unless
+[`e2e-not-run-by-a-workflow.json`](../../tests/e2e-not-run-by-a-workflow.json)
+lists it with a reason and an owner. Its `before` list holds the specs nothing
+ran when the check was added and may only become shorter. The runner refuses an
+argument it does not know, so `tests/foo.spec.ts` without `--spec=` runs nothing.
+
 The bounded [CI browser installer](../../scripts/install-playwright-browsers.mjs)
 uses the installed Playwright package. Windows runs its advertised CLI binary
 with Node; other platforms use `npx --no`. Neither path fetches a new Playwright
