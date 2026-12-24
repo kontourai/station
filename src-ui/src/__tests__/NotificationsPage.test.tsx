@@ -33,6 +33,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { foregroundMessageReceiptEnvelope } from '../../../tests/helpers/execution-receipt';
 import { getLegacyPathRedirect } from '../app-shell/routing';
+import { inboxUpdates } from '../components/notifications/inbox-updates';
 import NotificationHistory from '../components/notifications/NotificationHistory';
 import {
   resetUndoableActionsForTest,
@@ -2274,6 +2275,26 @@ test('a failure Station names for this reader opens its own automation', () => {
   expect(
     screen.getByRole('link', { name: 'View automation' }).getAttribute('href'),
   ).toBe('/automations?job=opening-hours&run=run-1');
+});
+
+test('a named automation failure stands where its time puts it, an unnamed one last', () => {
+  const at = (id: string, minute: string, link?: string) =>
+    stored({
+      id,
+      updatedAt: `2026-12-24T00:${minute}:00Z`,
+      ...(link ? { source: 'scheduler', metadata: { link } } : {}),
+    });
+  expect(
+    inboxUpdates(
+      [],
+      [
+        at('older-chat', '01'),
+        at('unnamed', '03', '/automations'),
+        at('named', '02', '/automations?job=opening-hours&run=run-1'),
+      ],
+      new Set(),
+    ).map(({ id }) => id),
+  ).toEqual(['named', 'older-chat', 'unnamed']);
 });
 
 test('Mark done includes the earlier failed sessions but leaves another chat alone', async () => {
