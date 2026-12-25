@@ -536,7 +536,9 @@ non-retried `runtime.error` within a 30-minute deadline. Station's
 `session.stop-settled` closes the attempt as failed even when the engine
 acknowledges Stop without emitting a separate abort. When Station could not store
 the turn's ending (`turnObservationLost`) and no terminal follows it, the attempt
-settles `indeterminate` at once instead of waiting out the deadline. It holds a permit
+settles `indeterminate` at once instead of waiting out the deadline. When the
+engine exits after the turn started and nothing ended that turn, the attempt
+fails with the engine's last Session error as its reason. It holds a permit
 from its own pool (`maxConcurrentConversationHandoffs`) only until the turn is
 queued, never while it waits. A dedicated target's first run starts its
 conversation through the foreground execution seam; the ledger records the id
@@ -559,8 +561,9 @@ shared (`reason`, each occurrence's newest attempt compared as recorded; none
 when they differed), and a pause stored before the column existed has none.
 The row also stores whether the paused runs each recorded a reason and the reasons differed (`reasons_differed`, null on an older pause). The list read derives `pausedItself` (with that `reason` and `reasonsDiffered`) from that record
 (newer than the job's last re-enable, so turning the job back on clears it) and `recentOutcomes`, the last 12
-finished occurrences counted the same way; the route withholds both with the
-other run-derived fields. Without an inbox (hosted) no runner is composed and a
+finished occurrences counted the same way. For a reader who may not open all of
+the job's runs, the route withholds `pausedItself` and gives the unreadable
+outcomes as `unknown`. Without an inbox (hosted) no runner is composed and a
 targeted run fails before invocation. See the
 [dispatch test](../../../src-server/services/scheduling/__tests__/scheduled-conversation-run-dispatch.test.ts)
 and [automation rule tests](../../../src-server/services/scheduling/__tests__/automation-targets.test.ts).

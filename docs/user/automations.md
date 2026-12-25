@@ -84,8 +84,8 @@ would start another run.
 ## An automation's page
 
 Each automation has a page at `/automations/<name>`. Its name carries the
-status (**Active**, **Needs a decision**, **Held**, **Paused**, **Running**,
-**Done** or **Missed**), and
+status (**Active**, **Waiting for you**, **Needs a decision**, **Held**,
+**Paused**, **Running**, **Done** or **Missed**), and
 **Run now** and **Pause** or **Resume** sit beside it, with **Edit**,
 **Duplicate** and **Delete** behind **⋯**.
 

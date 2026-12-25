@@ -2351,7 +2351,7 @@ git -C "/path/to/repository" worktree remove --force --force "/path/to/worktree"
 ```
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
-see which chats have kept folders. Turn on **Kept worktree sizes** in
+see which chats have kept folders. The list appears once there is one. Turn on **Kept worktree sizes** in
 **Settings → Advanced → Feature previews** to see the size of each folder
 Station can check. Station measures one folder in the background at a time.
 It rotates across Projects and starts with the least recently active chat in

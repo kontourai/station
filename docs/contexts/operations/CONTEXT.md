@@ -34,7 +34,7 @@ A one-time follow-up an agent schedules into its own conversation, at most a day
 _Avoid_: wake-up in user-facing copy
 
 **Scheduled run**:
-A run produced by an automation. A targeted run settles from its turn's terminal event; a late targeted occurrence is recorded missed instead of run.
+A run produced by an automation. A targeted run settles from its turn's terminal event, or fails when its engine exits without one; a late targeted occurrence is recorded missed instead of run.
 _Avoid_: interactive session
 
 **Job log**:

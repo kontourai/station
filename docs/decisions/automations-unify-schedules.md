@@ -111,6 +111,7 @@ that proposed it, so an approved job runs on that chat's own engine.
   failure; still running at the deadline is indeterminate, and the turn
   continues in the conversation. An ending Station could not store
   (`turnObservationLost`), with no terminal after it, is indeterminate at once.
+  An engine that exits without ending the turn makes the run a failure.
 - **Capacity.** A targeted run takes a permit from its own pool
   (`SCHEDULER_EXECUTION_LIMITS.maxConcurrentConversationHandoffs`, 4) and
   gives it back once its turn is queued on the conversation, or its dedicated
