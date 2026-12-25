@@ -1464,6 +1464,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Executes the Station three-state readiness boundary as a real child so
   // its JSON and 0/1/2 process contract cannot be mistaken for a unit mock.
   'scripts/__tests__/veritas-readiness-evidence.test.ts',
+  'scripts/__tests__/veritas-repo-map.test.ts',
   'scripts/__tests__/verification-stress.test.ts',
   'scripts/__tests__/verify-desktop-clean-checkout.test.ts',
   // Vite's real page/worker fixture owns an esbuild service child.

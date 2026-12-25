@@ -537,6 +537,11 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
     reason: 'Veritas claims are governed as repository data',
   }),
   Object.freeze({
+    pattern: 'biome.json',
+    tests: Object.freeze(['scripts/__tests__/veritas-repo-map.test.ts']),
+    reason: 'the attested Veritas files must stay out of the formatter',
+  }),
+  Object.freeze({
     pattern: 'scripts/dependency-advisory-exceptions.json',
     tests: Object.freeze([
       'scripts/__tests__/dependency-advisory-policy.test.ts',

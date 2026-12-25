@@ -1945,9 +1945,15 @@ Missing credentials, missing artifacts, invalid output, incomplete responses,
 and unexercised journeys are `NOT_VERIFIED`. Exit 0 means all reported checks
 passed; 1 means a failure or candidate visual finding; 2 means incomplete
 coverage. `DISABLED` is the one exception to exit 2 (next section): it is
-listed, never counted as a pass, and does not move the exit code. Local
-callers must provide `UI_SWEEP_RESULT=success` only after actually running the
-UI sweep.
+listed, never counted as a pass, and does not move the exit code.
+
+This suite does not run the interface tests again: main's full test run
+(`main-qualification.yml`) runs every one of them. The report names its newest
+finished run, with commit and age, from `main-full-runs.json` in the input
+folder, which the workflow downloads. A run older than a day, or none, is
+`NOT_VERIFIED`. The walkthrough switches on the previews that are part of the
+coming release (`RELEASE_PREVIEWS` in `tests/live/helpers/station-instance.mjs`),
+so it opens the pages people will get.
 
 #### Engines installed on the computer that runs a suite
 
