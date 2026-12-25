@@ -7,9 +7,11 @@ import { Command } from 'commander';
 import {
   getChatOperationFailure,
   getResolvedApiBase,
+  LOCAL_FILES_HOME_ADVICE,
   parseAllowedOriginFlag,
   parseCoreArgs,
   parseRequestTimeoutEnv,
+  refuseRuntimeSelectors,
 } from './commands/cli-runtime-state.js';
 import type {
   EnvironmentSecurityServiceFactory,
@@ -880,6 +882,10 @@ function buildProgram(
       await runPlaybookMigrationReport(rawArgs, dependencies);
       return;
     }
+    refuseRuntimeSelectors(
+      parseCoreArgs(rawArgs).flags,
+      LOCAL_FILES_HOME_ADVICE,
+    );
     const [confinementMod, doctorMod] = await Promise.all([
       import('./commands/doctor-confinement-reader.js'),
       import('./commands/lifecycle-doctor.js'),
@@ -1503,6 +1509,7 @@ function buildProgram(
   });
 
   register('export', async (args) => {
+    refuseRuntimeSelectors(parseCoreArgs(args).flags, LOCAL_FILES_HOME_ADVICE);
     const formatArg = args.find((arg) => arg.startsWith('--format='));
     const outputArg = args.find((arg) => arg.startsWith('--output='));
     const format = formatArg?.slice(formatArg.indexOf('=') + 1);

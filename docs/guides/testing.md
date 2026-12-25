@@ -4273,7 +4273,12 @@ Without that handshake, a new planner retains four shards for the old base
 workflow. Older candidates that emit no adaptive outputs also retain four shards.
 Each allocated slice runs inside its twenty-minute completion budget and
 writes a receipt (an empty slice passes explicitly with an `empty`
-receipt); `fast-checks-statics` runs `ci:fast` with
+receipt). A failing test does not end the slice: the resource groups after it
+still run, so one run names every failure. A killed or unstarted Vitest child
+and the budget do end it. The receipt's `files` is the plan; `filesRun` counts
+the files of groups with a complete result, and `groupsNotRun` and the summary
+line name the others. (`npm run test:changed` on a developer's machine still
+stops at the first failing group.) Meanwhile, `fast-checks-statics` runs `ci:fast` with
 `STATION_CI_FAST_SCOPE=statics` plus the browser smoke, performance smoke and
 entry CSS budget, enforced by the fresh browser startup build. The separate
 [Cold Home first paint](development.md#cold-home-first-paint) job measures

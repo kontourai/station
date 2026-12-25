@@ -66,6 +66,10 @@ import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { writeJsonDurably } from '@kontourai/station-shared/durable-json-file';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import {
+  LOCAL_FILES_HOME_ADVICE,
+  refuseRuntimeSelectors,
+} from './cli-runtime-state.js';
+import {
   configureApiCredential,
   type ParsedCoreArgs,
   resolveApiBaseDetailed,
@@ -472,6 +476,7 @@ export async function configSet(
   }
 
   if (parsed.flags.offline) {
+    refuseRuntimeSelectors(parsed.flags, LOCAL_FILES_HOME_ADVICE);
     writeConfigOffline(key, value);
     return;
   }
@@ -608,6 +613,7 @@ export async function configGet(
   parsed: ParsedCoreArgs = NO_FLAGS,
 ): Promise<void> {
   if (parsed.flags.offline) {
+    refuseRuntimeSelectors(parsed.flags, LOCAL_FILES_HOME_ADVICE);
     printConfigFromFile(key);
     return;
   }
