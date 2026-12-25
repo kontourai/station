@@ -346,6 +346,45 @@ describe.skipIf(!chromiumAvailable)(
     // Forced colours hand a native select back to the system: its own arrow
     // shows, so neither of the shell's drawn chevrons (the dark SVG, nor the
     // light one under `:root[data-theme="light"]`) may remain beside it.
+    // The sheet every page loads, without a page's own: a chat has no
+    // page-layout.css, and the reset used to live there.
+    test.each(['light', 'dark'] as const)(
+      'a plain select is the system one in forced colours with the start-up styles alone (%s)',
+      async (theme) => {
+        const css = resolveCssImports(
+          resolve(import.meta.dirname, '../index.css'),
+        );
+        assertNoImportsSurvive(css);
+        const browser = await chromium.launch();
+        try {
+          const page = await browser.newPage();
+          await page.setContent(
+            `<!doctype html><html data-theme="${theme}"><head><style>${css}</style></head><body><select id="plain"><option>One</option></select></body></html>`,
+          );
+          const read = () =>
+            page.$eval('#plain', (select) => {
+              const style = getComputedStyle(select);
+              return {
+                appearance: style.appearance,
+                drawnArrow: style.backgroundImage !== 'none',
+              };
+            });
+          expect(await read()).toEqual({
+            appearance: 'none',
+            drawnArrow: true,
+          });
+          await page.emulateMedia({ forcedColors: 'active' });
+          expect(await read()).toEqual({
+            appearance: 'auto',
+            drawnArrow: false,
+          });
+        } finally {
+          await browser.close();
+        }
+      },
+      60_000,
+    );
+
     test.each(['light', 'dark'] as const)(
       'under forced colours a native select is the system control with no drawn chevron (%s)',
       async (theme) => {

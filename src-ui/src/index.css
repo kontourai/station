@@ -4719,8 +4719,8 @@ textarea.start-composer__input {
    a caller's `background` shorthand cannot clear it. It is an inline SVG, not
    two gradients: the slop ratchet refuses a new gradient, and an SVG in the
    mode's own ink (the dark default, the light mode below) follows light and
-   dark. Forced colours hand the control back to the system (the reset in
-   views/page-layout.css wins in both schemes, so only the native arrow shows).
+   dark. Forced colours hand the control back to the system, arrow and all
+   (`--st-select-control` and `--st-select-arrow` in tokens.css).
    Known limits, accepted by the design owner: the SVG keeps the default faint
    ink, so under a colour theme (Tokyo Night, Nord, ...) the caret is a few steps
    off that theme's --st-text-faint; and the light ink is keyed on
@@ -4728,13 +4728,16 @@ textarea.start-composer__input {
    the dark caret. The kit Select's caret is drawn with borders and does follow
    the theme (styles/control-recipes.css). */
 select:not([multiple]):not([size]):not(.control--select) {
-  appearance: none;
+  appearance: var(--st-select-control, none);
   padding-inline-end: calc(
     var(--k-space-3) +
     var(--st-icon-sm) +
     var(--k-space-1)
   );
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%2375889d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: var(
+    --st-select-arrow,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%2375889d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+  );
   background-position: right var(--k-space-3) center;
   background-size: var(--st-icon-sm) var(--st-icon-sm);
   background-repeat: no-repeat;
@@ -4742,7 +4745,10 @@ select:not([multiple]):not([size]):not(.control--select) {
 
 :root[data-theme="light"]
   select:not([multiple]):not([size]):not(.control--select) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%236a707b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: var(
+    --st-select-arrow,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%236a707b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+  );
 }
 
 :where(select option, select optgroup) {
