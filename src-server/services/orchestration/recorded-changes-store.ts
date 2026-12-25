@@ -28,6 +28,8 @@ export interface ChangeText {
   readonly field: string;
   readonly before?: string;
   readonly after?: string;
+  /** Somebody took it away. The line of the change stays. */
+  readonly removed?: true;
 }
 
 export interface ChangeDraft {
@@ -63,7 +65,13 @@ export interface TaskChangeMark {
 export interface RecordedChange {
   readonly seq: number;
   readonly id: string;
-  readonly event: 'begun' | 'done' | 'not_done' | 'restored' | 'gap';
+  readonly event:
+    | 'begun'
+    | 'done'
+    | 'not_done'
+    | 'restored'
+    | 'gap'
+    | 'text_removed';
   readonly projectId: string;
   readonly task?: ChangedTask;
   readonly at: string;
@@ -104,6 +112,12 @@ export interface RecordedChangesStore {
   /** Only the changes of the Task's state, oldest first. */
   states(task: ChangedTask): RecordedChange[];
   texts(id: string): ChangeText[];
+  /**
+   * Takes the old and new text of one change away for good, and the same text
+   * wherever else it stands in this Task's history: what one change wrote is
+   * what the next one replaced. `false` when that change is not this Task's.
+   */
+  removeTexts(id: string, task: ChangedTask, author: ChangeAuthor): boolean;
   names(id: string): Readonly<Record<string, string>>;
 }
 
@@ -156,7 +170,8 @@ export function createSqliteRecordedChangesStore(
     return number;
   };
 
-  const describe = (id: string, author: ChangeAuthor): Row => {
+  /** Without an `id` no names are saved: the change has its own already. */
+  const describe = (id: string | null, author: ChangeAuthor): Row => {
     const names: [string, string | undefined][] = [];
     const person = (role: string, who: ChangePerson | undefined) => {
       if (!who) return null;
@@ -182,7 +197,7 @@ export function createSqliteRecordedChangesStore(
         owner: person('owner', author.owner),
       };
     } else row = { reason: author.reason };
-    saveNames(id, names);
+    if (id) saveNames(id, names);
     return { author_kind: author.kind, ...row };
   };
   const saveNames = (
@@ -418,6 +433,63 @@ export function createSqliteRecordedChangesStore(
           )
           .all(taskChain(task)) as Row[]
       ).map(parse),
+    removeTexts(id, task, author) {
+      // SQLite otherwise leaves the bytes in the file until something else
+      // needs the space.
+      db.exec('PRAGMA secure_delete = ON');
+      const removed = inOneSave(() => {
+        const inTask = `change_id IN (SELECT change_id FROM recorded_changes WHERE chain = ?)`;
+        const chosen = db
+          .prepare(
+            `SELECT field, before, after FROM recorded_change_texts WHERE change_id = ? AND ${inTask}`,
+          )
+          .all(id, taskChain(task)) as {
+          field: string;
+          before: string | null;
+          after: string | null;
+        }[];
+        if (chosen.length === 0) return false;
+        const affected = new Set([id]);
+        for (const { field, before, after } of chosen)
+          for (const text of [before, after])
+            if (text)
+              for (const { change_id } of db
+                .prepare(
+                  `SELECT change_id FROM recorded_change_texts WHERE field = ? AND (before = ? OR after = ?) AND ${inTask}`,
+                )
+                .all(field, text, text, taskChain(task)) as {
+                change_id: string;
+              }[])
+                affected.add(change_id);
+        const fields = chosen.map(({ field }) => field);
+        for (const change of affected) {
+          const taken = db
+            .prepare(
+              `UPDATE recorded_change_texts SET before = NULL, after = NULL, removed = 1
+                WHERE change_id = ? AND removed = 0 AND field IN (${fields.map(() => '?').join(', ')})`,
+            )
+            .run(change, ...fields) as { changes: number | bigint };
+          if (Number(taken.changes) === 0) continue;
+          const at = instant();
+          const { author_kind, ...who } = describe(null, author);
+          db.prepare(
+            `INSERT OR IGNORE INTO recorded_changes
+               (change_id, event, chain, station_id, project_id, task_id, task_created_at, at, recorded_at, author_kind, ${Object.keys(who).join(', ')})
+             SELECT change_id, 'text_removed', chain, station_id, project_id, task_id, task_created_at, ?, ?, ?, ${Object.keys(
+               who,
+             )
+               .map(() => '?')
+               .join(', ')}
+               FROM recorded_changes WHERE change_id = ? AND author_kind IS NOT NULL ORDER BY seq LIMIT 1`,
+          ).run(at, at, author_kind, ...Object.values(who), change);
+        }
+        return true;
+      });
+      // The write-ahead file holds them too, until it is emptied. Another
+      // reader can hold that up; then the next checkpoint does it.
+      if (removed) db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').all();
+      return removed;
+    },
     names: (id) =>
       Object.fromEntries(
         (
@@ -432,15 +504,17 @@ export function createSqliteRecordedChangesStore(
       (
         db
           .prepare(
-            'SELECT field, before, after FROM recorded_change_texts WHERE change_id = ? ORDER BY rowid',
+            'SELECT field, before, after, removed FROM recorded_change_texts WHERE change_id = ? ORDER BY rowid',
           )
           .all(id) as {
           field: string;
           before: string | null;
           after: string | null;
+          removed: number;
         }[]
-      ).map(({ field, before, after }) => ({
+      ).map(({ field, before, after, removed }) => ({
         field,
+        ...(removed ? { removed: true as const } : {}),
         ...(before === null ? {} : { before }),
         ...(after === null ? {} : { after }),
       })),

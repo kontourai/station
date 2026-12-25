@@ -8,6 +8,7 @@
  *   the Task then stood at. A chain is one Task, or one Project.
  *   The state before and after, and the agent the Task then has, stand in the
  *   row itself: how long a Task was where is known without any text.
+ *   `text_removed` says who took the old and new text of a change away.
  * - `recorded_change_texts` and `recorded_change_names`: the old and new
  *   values, and what people were called then. They stand beside the row, so
  *   they can go without changing it.
@@ -27,7 +28,7 @@ CREATE TABLE IF NOT EXISTS recorded_people (
 CREATE TABLE IF NOT EXISTS recorded_changes (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   change_id TEXT NOT NULL CHECK (length(change_id) BETWEEN 1 AND 128),
-  event TEXT NOT NULL CHECK (event IN ('begun', 'done', 'not_done', 'restored', 'gap')),
+  event TEXT NOT NULL CHECK (event IN ('begun', 'done', 'not_done', 'restored', 'gap', 'text_removed')),
   chain TEXT NOT NULL,
   station_id TEXT NOT NULL CHECK (length(station_id) BETWEEN 1 AND 256),
   project_id TEXT NOT NULL,
@@ -79,6 +80,8 @@ CREATE TABLE IF NOT EXISTS recorded_change_texts (
   field TEXT NOT NULL,
   before TEXT,
   after TEXT,
+  removed INTEGER NOT NULL DEFAULT 0 CHECK (removed IN (0, 1)),
+  CHECK (removed = 0 OR (before IS NULL AND after IS NULL)),
   PRIMARY KEY (change_id, field)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS recorded_change_names (

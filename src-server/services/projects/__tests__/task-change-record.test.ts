@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -253,6 +259,67 @@ test('clearing a chat leaves the record of what its agent did', async () => {
   } finally {
     events.close();
   }
+});
+
+describe('a text that should not have been written', () => {
+  test('goes for good, also where the next change replaced it; the lines stay', async () => {
+    db = new DatabaseSync(join(home, 'e.sqlite'));
+    db.exec('PRAGMA journal_mode = WAL');
+    db.exec(RECORDED_CHANGES_MIGRATION);
+    const { store, graph } = open();
+    const task = await graph.by(MAYA).createTask({
+      projectId: 'harbor',
+      title: 'Berth plan',
+      description: 'The gate code is 4711',
+    });
+    expect(readFileSync(join(home, 'e.sqlite-wal')).includes('4711')).toBe(
+      true,
+    );
+    // Nothing in the product changes a description after the Task is made.
+    const later = store.begin('station-1', [
+      {
+        projectId: 'harbor',
+        task: { id: task.id, createdAt: task.createdAt },
+        texts: [
+          {
+            field: 'description',
+            before: 'The gate code is 4711',
+            after: 'By length',
+          },
+        ],
+        author: MAYA,
+      },
+    ]);
+    store.finish(later);
+    const made = chainOf(store, task)[0]!.id;
+    const TOM: ChangeAuthor = {
+      kind: 'person',
+      person: { id: 'human:deployment:tom', name: 'Tom' },
+    };
+
+    expect(store.removeTexts(made, task, TOM)).toBe(true);
+    const everything = () =>
+      JSON.stringify(db.prepare('SELECT * FROM recorded_change_texts').all());
+    expect(everything()).not.toContain('4711');
+    // Not left behind in the files either.
+    for (const name of readdirSync(home).filter((n) => n.startsWith('e.')))
+      expect(readFileSync(join(home, name)).includes('4711')).toBe(false);
+    expect(store.texts(later[0]!)).toEqual([
+      { field: 'description', removed: true },
+    ]);
+    const chain = chainOf(store, task);
+    expect(chain.filter(({ event }) => event === 'begun')).toHaveLength(2);
+    const removals = chain.filter(({ event }) => event === 'text_removed');
+    expect(removals.map(({ id }) => id).sort()).toEqual(
+      [made, later[0]!].sort(),
+    );
+    // Tom took it away; Maya's change stays Maya's.
+    expect(removals[0]!.person).not.toBe(chain[0]!.person);
+    expect(store.names(made)).toEqual({ person: 'Maya' });
+    expect(store.removeTexts(made, { ...task, id: 'another' }, TOM)).toBe(
+      false,
+    );
+  });
 });
 
 describe('after a stop', () => {
