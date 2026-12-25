@@ -6,9 +6,14 @@ import type {
 } from '@kontourai/station-contracts/task-graph';
 import type {
   ChangedTask,
+  ChangeText,
+  HistoryRow,
   RecordedChange,
   RecordedChangesStore,
 } from '../orchestration/recorded-changes-store.js';
+
+/** Old and new texts in one answer. A client reads no more than 2 MiB. */
+const TEXT_BYTES = 1024 * 1024;
 
 /**
  * A Task's history as one reader sees it. People come out as names and "you",
@@ -99,7 +104,16 @@ export function readTaskHistory(input: {
     limit: input.limit,
     before: input.before,
   });
-  const oldest = page.rows.at(-1);
+  // Very long texts make a page shorter, never too large to read.
+  let bytes = 0;
+  const rows: { row: HistoryRow; texts: ChangeText[] }[] = [];
+  for (const row of page.rows) {
+    const texts = store.texts(row.id);
+    bytes += Buffer.byteLength(JSON.stringify(texts));
+    if (bytes > TEXT_BYTES && rows.length > 0) break;
+    rows.push({ row, texts });
+  }
+  const oldest = rows.at(-1)?.row;
   const more =
     oldest !== undefined &&
     store.history(task, { limit: 1, before: oldest.seq }).rows.length > 0;
@@ -110,12 +124,12 @@ export function readTaskHistory(input: {
     states: store.states(task).map(common),
     complete: page.begins,
     canRemoveTexts: input.canRemoveTexts,
-    entries: page.rows.map((row) => ({
+    entries: rows.map(({ row, texts }) => ({
       id: row.id,
       kind:
         row.event === 'restored' || row.event === 'gap' ? row.event : 'change',
       ...common(row),
-      texts: store.texts(row.id),
+      texts,
       ...(row.open ? { unconfirmed: true as const } : {}),
       ...(row.textsRemoved
         ? { textsRemovedBy: actor(row.textsRemoved, false) }

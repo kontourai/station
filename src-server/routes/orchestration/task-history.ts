@@ -7,9 +7,11 @@ import { readTaskHistory } from '../../services/projects/task-history.js';
 import type { TaskRelationshipRouteAdapters } from './task-relationships.js';
 
 const PAGE = 100;
+/** What `Show all` asks for. More is read page by page. */
+const MOST = 500;
 const readInput = z.object({
   taskCreatedAt: z.string().datetime(),
-  limit: z.coerce.number().int().min(1).max(PAGE).default(PAGE),
+  limit: z.coerce.number().int().min(1).max(MOST).default(PAGE),
   before: z.coerce.number().int().positive().optional(),
 });
 const removeInput = z.object({ taskCreatedAt: z.string().datetime() }).strict();

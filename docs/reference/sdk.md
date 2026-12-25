@@ -1039,11 +1039,11 @@ unrelated domains remain unchanged; a failed mutation does not invalidate them.
 
 `@kontourai/station-sdk/task-relationships` exports
 `useTaskChildrenQuery`, `useTaskWorkChatsQuery`,
-`useCreateTaskChildMutation`, `useSetTaskParentMutation`, and
-`useSetTaskWorkChatMutation`. The React-free client subpath
+`useTaskHistoryQuery`, `useCreateTaskChildMutation`, `useSetTaskParentMutation`,
+`useSetTaskWorkChatMutation` and `useRemoveTaskHistoryTextsMutation`. The React-free client subpath
 `@kontourai/station-sdk/client/task-relationships` exports
-`fetchTaskChildren`, `fetchTaskWorkChats`, `fetchTaskWorkChat`, `createTaskChild`, `setTaskParent`,
-and `setTaskWorkChat`. Clients require explicit `requestScope`; hooks additionally
+`fetchTaskChildren`, `fetchTaskWorkChats`, `fetchTaskWorkChat`, `fetchTaskHistory`,
+`createTaskChild`, `setTaskParent`, `setTaskWorkChat` and `removeTaskHistoryTexts`. Clients require explicit `requestScope`; hooks additionally
 require a current-authority predicate. Query keys include host, authority, Task
 ID and creation timestamp. Late responses after authority retirement reject the
 waiting caller and do not update relationship caches.

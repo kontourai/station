@@ -2125,7 +2125,7 @@ it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
 with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
 Clear **Include brief** to leave it out of the request. Saved answers appear under **Ready to review** on Overview. Open
-**Answer details** in Details for their source and evidence. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
+**Answer details** in Details for their source and evidence. **Details › History** shows where the Task was and for how long, who had it, and who changed what; everybody who can read the Task sees it, with the texts from before. If something was written there that should not be, open the **⋯** of that line and choose **Remove this text…**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.
 Existing guided starter links keep their focused title entry and dispatch receipt. If the Agent is unavailable, Station

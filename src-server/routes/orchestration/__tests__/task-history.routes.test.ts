@@ -9,6 +9,9 @@ import {
 import type { ChangeAuthor } from '../../../services/projects/task-change-author.js';
 import { createTaskHistoryRoutes } from '../task-history.js';
 
+/** `ALL` in TaskHistorySection.tsx. */
+const ALL = 500;
+
 const task = {
   id: 'task-1',
   projectId: 'harbor',
@@ -124,6 +127,20 @@ test('goes on where the last page ended', async () => {
   const second = await read(`&limit=1&before=${first.data?.before}`);
   expect(second.data?.entries[0]?.by.kind).toBe('person');
   expect(second.data?.before).toBeUndefined();
+});
+
+test('takes what the page asks for, and stays small enough to read', async () => {
+  for (let i = 0; i < 120; i += 1)
+    change(maya, [
+      { field: 'description', after: `${i} ${'x'.repeat(12_000)}` },
+    ]);
+  const { status, text, data } = await read(`&limit=${ALL}`);
+  expect(status).toBe(200);
+  expect(Buffer.byteLength(text)).toBeLessThan(2 * 1024 * 1024);
+  expect(data!.entries.length).toBeGreaterThan(50);
+  expect(data!.total).toBe(122);
+  const rest = await read(`&limit=${ALL}&before=${data!.before}`);
+  expect(data!.entries.length + rest.data!.entries.length).toBe(122);
 });
 
 test('whoever may not read the Task gets nothing, and it looks like no Task', async () => {

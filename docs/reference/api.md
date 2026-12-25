@@ -2607,6 +2607,35 @@ pass `includeContextSync=1` to inspect a receipt. Older clients can continue
 reading the original group view. A receipt identifies observed completion
 and does not grant native, portable, or financial authority.
 
+## Who changed a Task
+
+`GET /api/tasks/:taskId/history?taskCreatedAt=<ISO>` answers whoever may read
+the Task; anybody else gets the `404` of a Task that is not there. `entries`
+are newest first, 100 unless `limit` (at most 500) says otherwise, and fewer
+when their texts are very long; pass `before` from the answer for the
+ones before them, until it is absent. `total` counts all.
+
+An entry is one save: `at`, `by`, `texts` (the fields that changed, with `before`
+and `after`), `status` when the state changed, and `agent`, the agent that then
+had the Task. `by.kind` is `person`, `agent`, `automation`, `station` or
+`unknown`. A person is a `name`, with `you` for the reader and `owner` for the
+Station's operator; `former` has left and cleared their name. An agent's `for`
+is the person its Session acts for, which does not say who asked. A person's
+sign-in is never part of an answer. `unconfirmed` means that Station stopped
+while saving. `kind` is `restored` or `gap` when a backup of the Task or of this
+history came back.
+
+`states` has every change of state, oldest first, whatever page was asked for.
+`complete` is false for a Task older than its history.
+
+`POST /api/tasks/:taskId/history/:changeId/remove-texts` with `{ taskCreatedAt }`
+takes the old and new text of a change away for good, and the same text
+wherever else it stands in this Task's history. It takes the right to edit the
+Task (`canRemoveTexts`). The entry stays and carries `textsRemovedBy`. The Task
+itself, and backups made earlier, keep what they have.
+
+Station refuses both routes to agents' tools.
+
 ## Shared Task agent requests
 
 The [Shared Task agents preview](../design/task-room-agent-requests.md#shared-work-negotiation)
