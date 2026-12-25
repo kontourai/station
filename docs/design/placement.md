@@ -244,7 +244,8 @@ C2a, below). This layer is user-facing chrome: the region toolbar
 (`src-ui/src/components/header/RegionToolbarControls.tsx`) is one toggle per
 dock region — pressed while the region is visible, from the model — and it
 only shows and hides (#2143, #2155); what goes in a region is that region's
-own chooser, which a hold on the toggle also opens (#2154). A pane's own
+own chooser, which a hold on the toggle also opens (#2154). A page without
+panels (Chats, a Chat layout) draws no toggles. A pane's own
 placement is its tab's move menu (`RegionChromeBar`), and the region bar's
 grab moves the whole region. No surface reads its own placement (pinned by
 `region-surface-boundary.test.ts`).
@@ -1959,15 +1960,18 @@ goes in this region" standing beside the region's own chooser.
   one region two appliers whose unmount order decided which survived.
 - **D4 — three states, because "hidden" was two.** The toggles get room for
   them: a 32px box, a 1.75 stroke, a 4px gap. `is-pressed` is visible (the
-  region's edge filled); `is-holding` is hidden WITH panes (the same edge in
-  outline, one step down, and the primary text colour — the region is not on
-  screen, but it is not nothing either); the default is hidden and empty (the
-  frame alone). #2143 drew the last two identically. There is no `aria-*` for
+  region's edge filled); `is-holding` is hidden WITH panes (the same edge
+  filled faintly, one step down, and the primary text colour — the region is
+  not on screen, but it is not nothing either); the default is hidden and
+  empty (the edge as a line). The edge is drawn in every state, so an empty
+  Right and an empty Bottom never share one picture. #2143 drew the last two
+  identically. There is no `aria-*` for
   "hidden and holding": `aria-pressed` reports the visibility a press changes,
-  and what the region holds is the tooltip's first line — `Hide Right region:
-  Chat, Activity`, `Show Right region: Chat, Activity`, `Show Right region
-  (empty)` — over a second line that names the hold. The accessible name stays
-  the region's.
+  and what the region holds is the tooltip's first line — `Hide right panel:
+  Chat, Activity`, `Show right panel: Chat, Activity`, `Show right panel,
+  empty` — with the shortcut when there is one, over a line that names the
+  hold. A dot, and `Needs you` in the tooltip, say that something in a panel
+  waits for the person. The accessible name stays the region's.
 - **D5 — retired, not flagged off.** `RegionOfferMenu`, `RegionToggleOffer`,
   `RegionToggle.offers` and the inert branch are deleted.
   `ToolbarMenuSurface`'s one remaining caller is the folded device's flat

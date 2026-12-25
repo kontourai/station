@@ -127,6 +127,22 @@ describe('PanelHeader', () => {
     expect(on.close).toHaveBeenCalledWith('coding:terminal');
   });
 
+  test('Tab passes the open tab and its close, not the close of every other tab', () => {
+    show();
+    const stops = [
+      ...document.querySelectorAll<HTMLElement>('.panel-header__tabs button'),
+    ].filter((button) => button.tabIndex >= 0);
+    expect(stops.map((button) => button.ariaLabel)).toEqual([
+      'Terminal',
+      'Close Terminal',
+    ]);
+    // The keyboard closes any other tab from the tab itself.
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Changes' }), {
+      key: 'Delete',
+    });
+    expect(on.close).toHaveBeenCalledWith('coding:diff');
+  });
+
   test('a tab says when its work needs the person', () => {
     show({ marks: new Map([['chat', 'needs-you']]) });
     const chat = screen.getByRole('tab', { name: 'Chat' });

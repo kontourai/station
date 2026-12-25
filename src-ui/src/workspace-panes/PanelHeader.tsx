@@ -321,6 +321,9 @@ export function PanelHeader({
                   type="button"
                   className="panel-tab__close"
                   aria-label={`Close ${tab.title}`}
+                  // Another tab's is for the pointer. From the keyboard, Delete
+                  // and the menu close that tab, without a stop for each.
+                  tabIndex={selected ? undefined : -1}
                   onClick={() => closeTab(tab.surfaceId)}
                 >
                   <CloseGlyph />
