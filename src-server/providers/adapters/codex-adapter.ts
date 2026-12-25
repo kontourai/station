@@ -1404,7 +1404,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     // resolved profile home, same precedence as the session spawn.
     const quotaLaunch = await this.resolveConnectionLaunch();
     const connectionEnvForQuota = account?.profileRef
-      ? { ...savedAccountEnv('codex'), ...quotaLaunch.env }
+      ? savedAccountEnv('codex', quotaLaunch.env, process.env)
       : quotaLaunch.env;
     let processHandle: ReturnType<typeof createCodexProcess> | undefined;
     const pending = new Map<
@@ -2111,7 +2111,14 @@ export class CodexAdapter implements ProviderAdapterShape {
       externalThreadId,
       process: this.createConnectionProcess(
         { ...launch, args: [] },
-        { ...launch.env, ...sourceHomeEnv, CODEX_HOME: sourceHome },
+        {
+          // Only a saved account's home has an environment of its own.
+          ...(sourceHomeEnv
+            ? savedAccountEnv('codex', launch.env, process.env)
+            : launch.env),
+          ...sourceHomeEnv,
+          CODEX_HOME: sourceHome,
+        },
       ),
       provider: this.provider,
       threadId: externalThreadId,
@@ -2455,7 +2462,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     );
     const connectionEnv =
       resolvedHome?.profileRef || sourceIsSavedAccount
-        ? { ...savedAccountEnv('codex'), ...connectionLaunch.env }
+        ? savedAccountEnv('codex', connectionLaunch.env, process.env)
         : connectionLaunch.env;
     const spawnEnv =
       connectionEnv && appHomeEnv

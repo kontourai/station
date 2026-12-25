@@ -198,7 +198,7 @@ export function enrolmentChildEnv(
       base,
       {
         ...(savedAccount && engine !== 'muse'
-          ? savedAccountEnv(engine, base)
+          ? savedAccountEnv(engine, undefined, base, platform)
           : {}),
         ...enrolmentLauncherEnv(engine),
         ...homeEnv,

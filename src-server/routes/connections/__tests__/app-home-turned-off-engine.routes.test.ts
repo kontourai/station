@@ -38,7 +38,7 @@ describe('App home account reads for a turned-off engine', () => {
     },
   };
 
-  function routesFor(enabled: boolean) {
+  function routesFor(enabled: boolean, id: 'codex' | 'claude' = 'codex') {
     const loginCapabilities = vi.fn(async () => ({
       engine: 'codex' as const,
       evidence: [],
@@ -48,7 +48,7 @@ describe('App home account reads for a turned-off engine', () => {
       state: 'authenticated' as const,
     }));
     const getConnection = vi.fn(async () =>
-      agentConnectionFixture({ id: 'codex', type: 'codex', enabled }),
+      agentConnectionFixture({ id, type: id, enabled }),
     );
     const app = createAppHomeRoutes({
       connectionService: {
@@ -131,6 +131,30 @@ describe('App home account reads for a turned-off engine', () => {
     expect(body.data.authState).toBe('unauthenticated');
     expect(body.data.login.mechanisms).toEqual([]);
     expect(body.data.login.unavailableReason).toMatch(/turned off/);
+  });
+
+  test("#6857 a saved Claude account is not signed in by Station's own API key", async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'inherited');
+    mkdirSync(credentialProfileAppHomeDir('claude', 'profile-a'), {
+      recursive: true,
+    });
+    const { app } = routesFor(false, 'claude');
+    const states = [];
+    for (const path of ['accounts', 'device-code-profiles']) {
+      const res = await app.request(`/agent/claude/${path}`);
+      const { data } = (await res.json()) as {
+        data: Record<string, Array<{ ref: string | null; authState: string }>>;
+      };
+      states.push(
+        ...(data.accounts ?? data.profiles)!.map((a) => [a.ref, a.authState]),
+      );
+    }
+    const mounted = await app.request('/agent/claude/enrolment/profile-a');
+    states.push(['mounted', (await mounted.json()).data.authState]);
+    expect(states).toHaveLength(4);
+    for (const [ref, state] of states)
+      if (ref === null) expect(state).toBe('authenticated');
+      else expect(state).not.toBe('authenticated');
   });
 
   test('the connection is read without inspecting any engine', async () => {

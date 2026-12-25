@@ -11077,20 +11077,31 @@ describe('ClaudeAdapter', () => {
     });
   });
 
-  test('#6858 at shutdown a later stop still gets a second to exit', async () => {
+  test('#6858 a stopped Claude gets its full grace, and at shutdown a share of one', async () => {
     const adapter = new ClaudeAdapter();
-    const grace = () =>
-      (
-        adapter as unknown as { stopGraceMs(): number | undefined }
-      ).stopGraceMs();
-    expect(grace()).toBeUndefined();
+    const stopped = async (threadId: string) => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      await adapter.startSession({ provider: 'claude', threadId });
+      const { sessions } = adapter as unknown as {
+        sessions: Map<
+          string,
+          { engineProcess: claudeEngine.ClaudeEngineProcess }
+        >;
+      };
+      const terminate = vi
+        .spyOn(sessions.get(threadId)!.engineProcess, 'terminate')
+        .mockResolvedValue();
+      await adapter.stopSession(threadId);
+      return terminate.mock.calls[0];
+    };
+    expect(await stopped('before')).toEqual([]);
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     try {
       adapter.beginShutdown();
-      expect(grace()).toBe(2_500);
+      expect(await stopped('first')).toEqual([2_000, 500]);
       now.mockReturnValue(1_002_500);
       adapter.beginShutdown();
-      expect(grace()).toBe(1_000);
+      expect(await stopped('later')).toEqual([1_000, 500]);
     } finally {
       now.mockRestore();
     }

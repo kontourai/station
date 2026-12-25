@@ -261,6 +261,7 @@ import {
   claudeExitDetailWithStderr,
   createClaudeEngineProcess,
   SHUTDOWN_GRACE_MS,
+  SHUTDOWN_KILL_CONFIRM_MS,
   SHUTDOWN_LATE_GRACE_MS,
 } from './claude-code-spawn.js';
 import { claudeInstructionFilesSettings } from './claude-instruction-files.js';
@@ -2085,10 +2086,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           : await this.resolveConnectionEnv(),
         !sourceCursor,
       );
-      const connectionEnv = resolvedHome?.profileRef
-        ? { ...savedAccountEnv('claude'), ...configuredEnv }
-        : configuredEnv;
       const augmentedEnv = await this.resolveAugmentedSpawnEnv();
+      const connectionEnv = resolvedHome?.profileRef
+        ? savedAccountEnv('claude', configuredEnv, augmentedEnv ?? process.env)
+        : configuredEnv;
       const artifactsEnv = await this.resolveArtifactsEnv();
       const preToolPolicy = await this.resolvePreToolPolicy(input);
       const oauthTokens = await this.options.resolveMcpOAuth?.(input);
@@ -4237,7 +4238,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     if (!record) {
       const pending = this.restrictedStartingProcesses.get(threadId);
       if (pending) {
-        await pending.terminate(this.stopGraceMs());
+        await this.terminateEngine(pending);
         this.restrictedStartingProcesses.delete(threadId);
       }
       return;
@@ -4253,7 +4254,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     } finally {
       if (record.stationDocs) await record.stationDocs.close();
     }
-    await record.engineProcess?.terminate(this.stopGraceMs());
+    await this.terminateEngine(record.engineProcess);
     record.confinementCleanup?.();
     this.options.nativeSessionOwnership?.retired(threadId);
     if (this.sessions.get(threadId) === record) this.sessions.delete(threadId);
@@ -4484,11 +4485,16 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     this.shutdownGraceEndsAt ??= Date.now() + SHUTDOWN_GRACE_MS;
   }
 
-  /** What is left of the shutdown's grace, never too little to exit in. */
-  private stopGraceMs(): number | undefined {
-    return this.shutdownGraceEndsAt === undefined
-      ? undefined
-      : Math.max(SHUTDOWN_LATE_GRACE_MS, this.shutdownGraceEndsAt - Date.now());
+  /** At shutdown: what is left of its grace, never too little to exit in. */
+  private async terminateEngine(
+    engine: ClaudeEngineProcess | undefined,
+  ): Promise<void> {
+    if (this.shutdownGraceEndsAt === undefined) await engine?.terminate();
+    else
+      await engine?.terminate(
+        Math.max(SHUTDOWN_LATE_GRACE_MS, this.shutdownGraceEndsAt - Date.now()),
+        SHUTDOWN_KILL_CONFIRM_MS,
+      );
   }
 
   async stopAll(): Promise<void> {
@@ -6328,7 +6334,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     record: ClaudeSessionRecord,
   ): Promise<void> {
     try {
-      await record.engineProcess?.terminate(this.stopGraceMs());
+      await this.terminateEngine(record.engineProcess);
     } catch {
       // Reported below by the exit that did not happen.
     }

@@ -23,27 +23,46 @@ const CLAUDE_CLOUD_ENV = [
 ];
 
 /**
- * #6857: what a run on a saved account puts over Station's own environment, so
- * that it uses the account the person picked and not a login Station happened
- * to inherit. An empty value reads as "not set" to both engines.
+ * #6857: what a run on a saved account puts over the environment it inherits,
+ * so that it uses the account the person picked and not a login Station
+ * happened to be started with. An empty value reads as "not set" to both
+ * engines. `configured` is the connection's own environment, which still
+ * counts: a credential somebody saved there is meant.
  *
- * Belongs under the connection's and the profile's settings: a credential
- * somebody saved there on purpose still counts. The default account gets none
- * of this, because it is whatever the engine uses on this computer. Neither
- * does an environment an administrator locked, which is theirs to decide.
+ * The default account gets none of this, because it is whatever the engine
+ * uses on this computer. Neither does an environment an administrator locked,
+ * which is theirs to decide.
  */
 export function savedAccountEnv(
   engine: keyof typeof ENGINE_LOGIN_ENV,
-  inherited: NodeJS.ProcessEnv = process.env,
+  configured: Record<string, string> | undefined,
+  inherited: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
 ): Record<string, string> {
-  if (managedEngineEnvironmentLocked(engine)) return {};
+  if (managedEngineEnvironmentLocked(engine)) return { ...configured };
+  // Windows ignores the case of a name and a child gets only one spelling, so
+  // there every spelling in use gets the same value.
+  const spellings = (env: NodeJS.ProcessEnv, name: string) =>
+    platform === 'win32'
+      ? Object.keys(env).filter((key) => key.toUpperCase() === name)
+      : [name];
+  const inherits = (name: string) =>
+    spellings(inherited, name).some((key) => inherited[key]);
   const names: string[] = [...ENGINE_LOGIN_ENV[engine]];
   if (engine === 'claude') {
     names.push(...CLAUDE_CLOUD_ENV);
     // A gateway inherited with its own key is where that key belongs. The
     // saved login must not be sent there in its place.
-    if (inherited.ANTHROPIC_API_KEY || inherited.ANTHROPIC_AUTH_TOKEN)
+    if (inherits('ANTHROPIC_API_KEY') || inherits('ANTHROPIC_AUTH_TOKEN'))
       names.push('ANTHROPIC_BASE_URL');
   }
-  return Object.fromEntries(names.map((name) => [name, '']));
+  const env = { ...configured };
+  for (const name of names) {
+    const own = spellings(env, name);
+    const value =
+      own.map((key) => env[key]).find((entry) => entry !== undefined) ?? '';
+    for (const key of [name, ...own, ...spellings(inherited, name)])
+      env[key] = value;
+  }
+  return env;
 }

@@ -94,7 +94,9 @@ describe('createClaudeEngineProcess', () => {
     });
     child.kill = kill;
     const retirement = engine.terminate(200);
-    await vi.advanceTimersByTimeAsync(400);
+    await vi.advanceTimersByTimeAsync(180);
+    expect(kill.mock.calls).toEqual([['SIGTERM']]);
+    await vi.advanceTimersByTimeAsync(220);
     await retirement;
     expect(kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
   });

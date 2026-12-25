@@ -61,6 +61,7 @@ import {
   museCredentialState,
   withoutAmbientMuseApiKey,
 } from '../../providers/auth/muse-auth.js';
+import { savedAccountEnv } from '../../providers/auth/saved-account-env.js';
 import {
   maySignInEngines,
   maySignInSavedProfile,
@@ -155,7 +156,11 @@ interface AppHomeEngine {
     profileDir: string;
     includeCredentials: boolean;
   }) => Promise<ImportClaudeGlobalSnapshotResult>;
-  detectAuthState: (profileDir: string) => Promise<CliAuthState>;
+  /** `savedAccount`: read without the logins Station itself inherited. */
+  detectAuthState: (
+    profileDir: string,
+    savedAccount?: boolean,
+  ) => Promise<CliAuthState>;
   keychainAuthPossible: boolean;
 }
 
@@ -178,8 +183,14 @@ const APP_HOME_ENGINES: Record<string, AppHomeEngine> = {
       defaultClaudeGlobalConfigDirs()[0] ?? join(homedir(), '.claude'),
     connectionEnvEngine: 'claude',
     importSnapshot: importClaudeGlobalSnapshot,
-    detectAuthState: (dir) =>
-      detectClaudeAuthState({ ...process.env, CLAUDE_CONFIG_DIR: dir }),
+    detectAuthState: (dir, savedAccount) =>
+      detectClaudeAuthState({
+        ...process.env,
+        ...(savedAccount
+          ? savedAccountEnv('claude', undefined, process.env)
+          : {}),
+        CLAUDE_CONFIG_DIR: dir,
+      }),
     // macOS auth lives in the Keychain, config-dir-independent — an
     // 'unauthenticated' profile authState there does not mean sign-in will
     // actually prompt (docs/design/connections-onboarding.md §1.1).
@@ -420,8 +431,9 @@ function sameEnv(
 async function authStateFromFiles(
   engine: AppHomeEngine,
   dir: string,
+  savedAccount = false,
 ): Promise<CliAuthState> {
-  const state = await engine.detectAuthState(dir);
+  const state = await engine.detectAuthState(dir, savedAccount);
   return state === 'unauthenticated' && engine.keychainAuthPossible
     ? 'unknown'
     : state;
@@ -850,7 +862,7 @@ export function createAppHomeRoutes(deps?: {
               ? 'unauthenticated'
               : mayStart
                 ? (await readAccountAuth(base.engine.provider, item.dir)).state
-                : await authStateFromFiles(base.engine, item.dir);
+                : await authStateFromFiles(base.engine, item.dir, true);
         const binding = allowanceBinding(
           base.engine.provider,
           param(c, 'id'),
@@ -1535,7 +1547,7 @@ export function createAppHomeRoutes(deps?: {
           ? 'unauthenticated'
           : mayStart
             ? (await verifyEnrolment(engine.provider, dir)).state
-            : await authStateFromFiles(engine, dir);
+            : await authStateFromFiles(engine, dir, true);
         profiles.push({
           ref: profile.ref,
           ...(profile.label ? { label: profile.label } : {}),
@@ -1946,7 +1958,7 @@ export function createAppHomeRoutes(deps?: {
             readLoginCapabilities(engine.provider),
           ])
         : [
-            { state: await authStateFromFiles(engine, dir) } as Awaited<
+            { state: await authStateFromFiles(engine, dir, true) } as Awaited<
               ReturnType<typeof verifyEnrolment>
             >,
             {

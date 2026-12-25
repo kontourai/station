@@ -81,8 +81,9 @@ export async function claudeConfinedCredentialPreflight(
     appHomeEnv,
     env: {
       ...baseEnv,
-      ...(appHome?.profileRef ? savedAccountEnv('claude') : {}),
-      ...connectionEnv,
+      ...(appHome?.profileRef
+        ? savedAccountEnv('claude', connectionEnv, baseEnv ?? process.env)
+        : connectionEnv),
       ...appHomeEnv,
     },
     stationHome: input.stationHome,

@@ -14,7 +14,6 @@ import { canonicalPath } from '../../security/confinement/seatbelt.js';
 import { claudeConfinedCredentialPreflight } from '../adapters/claude-confinement-preflight.js';
 import { confinedClaudeDecision } from '../adapters/claude-seatbelt.js';
 import { CredentialProfileEnvironmentError } from '../app-home/app-home-profiles.js';
-import { withoutAmbientClaudeLogin } from '../auth/claude-auth.js';
 
 type Env = Record<string, string>;
 
@@ -130,9 +129,14 @@ describe('#4774: the confinement preflight answers what a Claude start decides',
       cwd: workspace,
       appHomeEnv,
       env: {
+        ...c.baseEnv,
         ...(appHomeEnv
-          ? withoutAmbientClaudeLogin(c.baseEnv ?? {})
-          : c.baseEnv),
+          ? {
+              ANTHROPIC_API_KEY: '',
+              ANTHROPIC_AUTH_TOKEN: '',
+              CLAUDE_CODE_OAUTH_TOKEN: '',
+            }
+          : {}),
         ...c.connectionEnv,
         ...appHomeEnv,
       },

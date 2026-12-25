@@ -5840,7 +5840,12 @@ export class OrchestrationService {
     // Revoke reattachment now; existing consumers still observe the room-parking exits below.
     this.eventConsumptionStopped = true;
     // Room parking and the adapter stops below run one after the other.
-    for (const adapter of this.options.adapterRegistry.list())
+    // A replaced adapter can still own a Session.
+    for (const adapter of new Set([
+      ...this.options.adapterRegistry.list(),
+      ...this.sessionAdapters.values(),
+      ...this.adapterRetirement.retiringAdapters(),
+    ]))
       adapter.beginShutdown?.();
     this.revokeServerLogReads();
     this.adapterRegistryUnsubscribe?.();

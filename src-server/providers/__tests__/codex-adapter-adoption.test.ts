@@ -953,6 +953,8 @@ describe('Codex native attached-session adoption', () => {
     respond(maintenance, await waitForCall(maintenance, 'thread/delete'), {});
     await discard;
     expect(maintenanceFactory).toHaveBeenCalledWith({
+      // #6857: a saved account's home, so no login Station inherited.
+      CODEX_ACCESS_TOKEN: '',
       ...overlay,
       CODEX_HOME: '/profile-home',
     });
