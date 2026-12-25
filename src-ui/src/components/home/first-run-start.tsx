@@ -300,6 +300,18 @@ export function FirstRunStartProvider({
     [signing, refetch],
   );
 
+  // An engine that was just added goes on by itself: its sign-in opens when it
+  // needs one, and the message waiting in the composer goes to it.
+  const [added, setAdded] = useState<string>();
+  const addedRow = found.rows.find(
+    (entry) => entry.id === added && entry.step !== 'add',
+  );
+  useEffect(() => {
+    if (!addedRow) return;
+    setAdded(undefined);
+    chooseEngine(addedRow);
+    if (addedRow.step === 'sign-in-needed' && addedRow.signIn) signIn(addedRow);
+  }, [addedRow, chooseEngine, signIn]);
   const value = useMemo<FirstRunStart | null>(
     () =>
       enabled
@@ -338,18 +350,6 @@ export function FirstRunStartProvider({
       chooseEngine,
     ],
   );
-  // An engine that was just added goes on by itself: its sign-in opens when it
-  // needs one, and the message waiting in the composer goes to it.
-  const [added, setAdded] = useState<string>();
-  const addedRow = found.rows.find(
-    (entry) => entry.id === added && entry.step !== 'add',
-  );
-  useEffect(() => {
-    if (!addedRow) return;
-    setAdded(undefined);
-    chooseEngine(addedRow);
-    if (addedRow.step === 'sign-in-needed' && addedRow.signIn) signIn(addedRow);
-  }, [addedRow, chooseEngine, signIn]);
   // A switch during the import must never start a login on the new Station.
   const switched = signing !== null && signing.stationKey !== stationKey;
   useEffect(() => {
