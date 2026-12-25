@@ -148,11 +148,7 @@ describe('readCheckoutRemotes', () => {
       } as const;
       for (const [name, [path, script, cause]] of Object.entries(git)) {
         const read = (dir: string) =>
-          readCheckoutRemotes(dir, {
-            env: path(script),
-            timeoutMs: name === 'git takes too long' ? 150 : 5_000,
-            checkFolderAfterTimeout: true,
-          });
+          readCheckoutRemotes(dir, { env: path(script) });
 
         test(`${name}: a plain folder still has no remotes`, async () => {
           expect(await read(tempDir())).toEqual({ ok: true, remotes: [] });
