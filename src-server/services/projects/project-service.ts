@@ -511,10 +511,7 @@ export class ProjectService {
       reservedId,
     );
     await this.publishNewProject(project);
-    projectOps.add(1, {
-      operation: 'create',
-      project: project.slug || project.id,
-    });
+    projectOps.add(1, { operation: 'create' });
     // Readers never see a field a lock hides, the create response included,
     // and every response names the same repository a later read would.
     return this.withRepositoryDisplay(withoutLockedProjectOverrides(project));
@@ -613,10 +610,7 @@ export class ProjectService {
       );
     const project = await this.prepareProjectConfig(config);
     await create(project, identity);
-    projectOps.add(1, {
-      operation: 'create',
-      project: project.slug || project.id,
-    });
+    projectOps.add(1, { operation: 'create' });
     // Readers never see a field a lock hides, the create response included.
     // Its only caller keeps the id and slug, so no repository label here.
     return withoutLockedProjectOverrides(project);
@@ -806,7 +800,7 @@ export class ProjectService {
       await assertProjectWorktreeDirectory(slug, updated.workingDirectory);
     }
     await revision.replace(updated);
-    projectOps.add(1, { operation: 'update', project: slug });
+    projectOps.add(1, { operation: 'update' });
     // The response is a read: it hides what `getProject` hides (#4517).
     return this.withRepositoryDisplay(withoutLockedProjectOverrides(updated));
   }
@@ -827,7 +821,7 @@ export class ProjectService {
     if (lifecycle) updated.lifecycle = lifecycle;
     else delete updated.lifecycle;
     await revision.replace(updated);
-    projectOps.add(1, { operation: 'lifecycle', project: slug });
+    projectOps.add(1, { operation: 'lifecycle' });
     return updated;
   }
 
@@ -839,8 +833,7 @@ export class ProjectService {
         ? this.storageAdapter.projectRevision(project)
         : project;
     await revision.remove();
-    const slug = revision.value.slug;
-    projectOps.add(1, { operation: 'delete', project: slug });
+    projectOps.add(1, { operation: 'delete' });
   }
 
   /**

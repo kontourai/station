@@ -6906,7 +6906,6 @@ export class OrchestrationService {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
     uiSessionBoardLoadDuration.record(performance.now() - startedAt, {
-      project_scope: projectSlug,
       result_count_bucket: bucketCount(items.length),
     });
     return items;

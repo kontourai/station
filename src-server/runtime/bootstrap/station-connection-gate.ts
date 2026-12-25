@@ -16,13 +16,13 @@ import {
   STATION_CONNECTION_REFUSED_CODE,
 } from '@kontourai/station-contracts/environment-security';
 import type { Context, MiddlewareHandler } from 'hono';
-import { matchedRoutes } from 'hono/route';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
   markRequestOfStation,
   parseStrictBearer,
 } from '../../security/runtime-request-security.js';
 import { stationMayCall } from '../../security/station-connection-calls.js';
+import { matchedRoute } from './request-record-route.js';
 
 interface ConnectedDevice {
   readonly id: string;
@@ -77,9 +77,7 @@ const refusal = (c: Context) =>
  * file path.
  */
 export function addressPattern(c: Context): string {
-  const route = matchedRoutes(c)
-    .filter(({ method, path }) => method === c.req.method && path !== '*')
-    .at(-1);
+  const route = matchedRoute(c);
   return route
     ? `${route.method} ${route.path.slice(1)}`
     : 'an address this Station does not have';
