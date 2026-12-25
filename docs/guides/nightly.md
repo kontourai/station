@@ -165,6 +165,13 @@ or for a second attempt. A run whose source gate did not pass started no build,
 so it makes no decision either. A lost server or publishing job alone is not retried
 either; dispatch Nightly or wait for the next one.
 
+**Decide on a retry** runs after every other Nightly on `main`, and a quiet one
+reads `Not retried: no job was lost.` It decides from each job's own conclusion
+in the jobs API, not from what the jobs that call other workflows report. For a
+build GitHub never started, those can report neither a failure nor a
+cancellation, as they did on 2026-12-25, so the summary records what they
+concluded above the decision.
+
 To pause these retries together with the
 [merge queue's iOS retries](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow), set the
 repository variable `STATION_RETRY_PAUSED` to any value, and delete it to
