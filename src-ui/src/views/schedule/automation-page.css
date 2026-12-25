@@ -369,18 +369,12 @@ p.automation-page__muted.automation-page__notice {
   margin-top: var(--k-space-1);
 }
 
-/* The steps stand beside each other in the notice's own row. */
-.automation-page__steps {
-  display: contents;
-}
-
 /* The notice sits above the cards with the page's own gap. */
 .automation-page .automation-page__callout {
   margin-bottom: var(--k-space-4);
 }
 
 /* Keeps its place, and is there for nobody, until Station knows what to offer. */
-/* Only the step that isn't known yet: the other one stands from the start. */
 .automation-page__finding {
   visibility: hidden;
 }

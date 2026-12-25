@@ -116,7 +116,7 @@ const data: Plugin = {
   },
 };
 
-test('Automations: Next 7 days and the list fit phone and desktop in both themes', async () => {
+test('Automations: Next 7 days and the list fit a phone, a desktop and a page beside a panel in both themes', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     `
     import React from 'react';
@@ -134,8 +134,9 @@ test('Automations: Next 7 days and the list fit phone and desktop in both themes
     const noop = () => {};
     function App() {
       return <main className="schedule" style={{padding:16}}>
-        <h2 className="page-section__title" data-testid="next-title"><NextDaysTitle /></h2>
-        <ScheduleNextDays onOpen={noop} />
+        <PageSection title={<span data-testid="next-title"><NextDaysTitle /></span>} className="automations-section">
+          <ScheduleNextDays onOpen={noop} />
+        </PageSection>
         <PageSection title="All automations" className="automations-section" actions={<OutcomeLegend jobs={jobs} />}>
         <ScheduleAutomationList jobs={jobs}
           agents={[{slug:'helper',name:'Release helper',engineDisplayName:'Codex'}]}
@@ -164,8 +165,20 @@ test('Automations: Next 7 days and the list fit phone and desktop in both themes
     });
     const out = resolve('.kontourai/automations-list-5466');
     mkdirSync(out, { recursive: true });
-    for (const width of [390, 1440]) {
+    for (const [width, room] of [
+      [390, 390],
+      [1440, 1440],
+      // A sidebar and an open panel leave the page this much of the window.
+      [834, 560],
+      [1440, 560],
+      // The least room the columns stand side by side in.
+      [1440, 966],
+    ] as const) {
+      const narrow = room < 966;
       await page.setViewportSize({ width, height: 900 });
+      await page.evaluate((value) => {
+        document.getElementById('root')!.style.width = `${value}px`;
+      }, room);
       for (const theme of ['light', 'dark']) {
         await page.evaluate(
           (value) => document.documentElement.setAttribute('data-theme', value),
@@ -178,14 +191,17 @@ test('Automations: Next 7 days and the list fit phone and desktop in both themes
               document.documentElement.scrollWidth <=
               document.documentElement.clientWidth,
           ),
-          `no sideways scroll at ${width}px ${theme}`,
+          `no sideways scroll at ${room} of ${width}px ${theme}`,
         ).toBe(true);
         const week = page.getByRole('list', { name: 'Next 7 days' });
         const nextUp = page.locator('.automations-next-up__list');
         const triggers = page.getByRole('button', { name: /^Actions for / });
         expect(await triggers.count()).toBe(4);
         const title = await page.getByTestId('next-title').innerText();
-        expect(title.trim()).toBe(width === 390 ? 'Next up' : 'Next 7 days');
+        expect(title.trim()).toBe(narrow ? 'Next up' : 'Next 7 days');
+        // A name has room for its words, never a letter to a line.
+        for (const main of await page.locator('.automations-row__main').all())
+          expect((await main.boundingBox())!.width).toBeGreaterThan(200);
         await expect
           .poll(() =>
             page
@@ -194,7 +210,7 @@ test('Automations: Next 7 days and the list fit phone and desktop in both themes
               .innerText(),
           )
           .toBe('Done');
-        if (width === 390) {
+        if (narrow) {
           // The ⋯ sits in the middle of its row, whatever the row holds.
           for (const row of await page.locator('.automations-row').all()) {
             const rowBox = (await row.boundingBox())!;
@@ -220,7 +236,7 @@ test('Automations: Next 7 days and the list fit phone and desktop in both themes
           expect(
             await nextUp.locator('.automations-next-up__row').count(),
           ).toBe(3);
-          for (const trigger of await triggers.all()) {
+          for (const trigger of width === 390 ? await triggers.all() : []) {
             const box = await trigger.boundingBox();
             expect(box!.width).toBeGreaterThanOrEqual(44);
             expect(box!.height).toBeGreaterThanOrEqual(44);
@@ -246,7 +262,7 @@ test('Automations: Next 7 days and the list fit phone and desktop in both themes
           );
         }
         await page.screenshot({
-          path: `${out}/automations-${width}-${theme}.png`,
+          path: `${out}/automations-${room}-of-${width}-${theme}.png`,
         });
       }
     }

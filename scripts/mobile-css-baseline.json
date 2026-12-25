@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 92,
+  "pageLocalMediaQueryCeiling": 93,
   "pageLocal": {
     "src-ui/src/app-shell/view-transitions.css": {
       "count": 1,
@@ -205,9 +205,13 @@
       "count": 1,
       "reason": "The editor family's shared mobile geometry \u2014 grids to one column, field and control floors, label rows wrapping. This is where the agent editor's forked `agent-editor-mobile.css` was folded back to, and it applies to every editor rather than one page."
     },
+    "src-ui/src/views/schedule/automation-page.css": {
+      "count": 1,
+      "reason": "A run puts its length and its link beside the date and the outcome, and its reason under both, once its own list is too narrow for four columns: a decision about these columns that no primitive can hold."
+    },
     "src-ui/src/views/schedule/automations-list.css": {
       "count": 1,
-      "reason": "On a phone the Next 7 days grid becomes the Next up list and each automation row stacks its columns: a decision about this list's own columns that no primitive can hold."
+      "reason": "Where the page is narrow (a phone, or beside a panel) the Next 7 days grid becomes the Next up list and each automation row stacks its columns: a decision about this list's own columns that no primitive can hold."
     },
     "src-ui/src/views/settings/KeyboardShortcutsSection.css": {
       "count": 1,
