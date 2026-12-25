@@ -97,6 +97,8 @@ const state = vi.hoisted(() => {
       authorityKey: 'parity-authority',
       isCurrent: () => requestAuthority.epoch === 0,
     },
+    /** `POST /config/new-chat-default`. */
+    recordDefault: vi.fn(),
     agents: [] as unknown[],
     projects: [] as unknown[],
     projectsLoading: false,
@@ -132,9 +134,9 @@ const sdk = await vi.importActual<typeof import('@kontourai/station-sdk')>(
 );
 
 vi.mock('@kontourai/station-sdk', () => ({
-  // #5401: no host records a default here; the fixed-order pick applies.
+  // #5401: no host records a default here by itself.
   useNewChatDefaultCapability: () => ({ data: false }),
-  useRecordNewChatDefaultMutation: () => ({ mutate: () => undefined }),
+  useRecordNewChatDefaultMutation: () => ({ mutate: state.recordDefault }),
   useEngineConnectionsQuery: () => ({ data: undefined, isFetching: false }),
   useFeaturePreviewsQuery: () => ({ data: state.featurePreviews }),
   useSshEnvironmentsQuery: () => ({
@@ -1616,6 +1618,45 @@ describe('Home and the dock start the same way', () => {
     );
     expect(ui.dockSelect).toHaveBeenCalledTimes(1);
     expect(ui.dockSelect.mock.calls[0][0].slug).toBe('codex');
+    ui.cleanupListener();
+  });
+
+  test('with several ready and no default, Start asks, keeps the message, and saves the answer once it is in', async () => {
+    state.config = {};
+    state.recordDefault.mockReset();
+    const ui = renderBoth(undefined, { only: 'home' });
+    const home = screen.getByTestId('home');
+    const field = () =>
+      within(formOf(home)).getByRole('textbox', {
+        name: 'What would you like done?',
+      }) as HTMLTextAreaElement;
+    const start = () =>
+      within(formOf(home)).getByRole('button', { name: 'Start' });
+    fireEvent.change(field(), { target: { value: 'Ship it' } });
+    fireEvent.click(start());
+    const menu = await screen.findByRole(
+      'dialog',
+      { name: 'Choose agent' },
+      { timeout: 15_000 },
+    );
+    expect(ui.starts).toHaveLength(0);
+    expect(field().value).toBe('Ship it');
+    expect(screen.getByText(/Choose who should do this/)).toBeTruthy();
+
+    fireEvent.click(
+      menu.querySelector<HTMLButtonElement>('button[data-agent-slug="codex"]')!,
+    );
+    fireEvent.click(start());
+    expect(ui.starts).toHaveLength(1);
+    const { detail } = ui.starts[0]!;
+    expect(detail.selection.agentSlug).toBe('codex');
+    act(() => detail.onClosed('started'));
+    expect(state.recordDefault).not.toHaveBeenCalled();
+    act(() => detail.onBoundStart('verified'));
+    expect(state.recordDefault).toHaveBeenCalledExactlyOnceWith({
+      agent: 'codex',
+      reason: 'chosen',
+    });
     ui.cleanupListener();
   });
 
