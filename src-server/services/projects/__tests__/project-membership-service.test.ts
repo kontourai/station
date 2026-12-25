@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -7,7 +7,10 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { createProjectMembershipRoutes } from '../../../routes/projects/project-membership-routes.js';
-import { ProjectManifestStore } from '../project-manifest-store.js';
+import {
+  ProjectManifestStore,
+  projectManifestPath,
+} from '../project-manifest-store.js';
 import {
   type ProjectMembershipAuthority,
   ProjectMembershipService,
@@ -64,6 +67,7 @@ async function harness() {
     createProjectMembershipRoutes(service, () => access),
   );
   return {
+    home,
     db,
     storage,
     projects,
@@ -222,6 +226,26 @@ describe('Project membership through revision and administration routes', () => 
       (await post(h.app, '/enable', { localProjectId: 'x'.repeat(20 * 1024) }))
         .status,
     ).toBe(413);
+  });
+
+  test('sharing a Project without an identity says what is in the way, and shares nothing', async () => {
+    const h = await harness();
+    rmSync(projectManifestPath(h.home, 'example'));
+    const revision = h.storage.projectRevision('example');
+    await revision.replace({
+      ...revision.value,
+      workingDirectory: join(h.home, 'away'),
+    });
+    const refused = await post(h.app, '/enable', {
+      localProjectId: h.project.id,
+    });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: { code: 'project_setup_unfinished' },
+      details: { obstacle: 'folder_missing' },
+    });
+    expect(existsSync(projectManifestPath(h.home, 'example'))).toBe(false);
+    expect(h.service.isSharedForCatalogue('example')).toBe(false);
   });
 
   test('operator enables a real Project and administers invitation and member permissions through HTTP', async () => {

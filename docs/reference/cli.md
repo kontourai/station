@@ -5548,7 +5548,8 @@ station projects execution-root website-server --repo-id=github.com/example/webs
 ```
 
 `prepare-identity` explicitly prepares a missing identity and prints its portable
-snapshot. Use `station projects identity website --station=laptop` for a read-only
+snapshot. It refuses, and writes nothing, when the Project's folder is not there
+or its repository can't be told; the message says what to do. Use `station projects identity website --station=laptop` for a read-only
 export of an already prepared identity. Output contains the portable identity;
 local paths, local Project IDs and access grants are not exported. Mutating
 commands disclose their selected Station on stderr so JSON stdout stays usable.

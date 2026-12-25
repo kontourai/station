@@ -229,6 +229,22 @@ export function ProjectConversationList({
             variant="compact"
             label="This Project isn't on this Station."
           />
+        ) : index.channels.setupUnfinished ? (
+          <ErrorState
+            variant="compact"
+            mark={failureMark}
+            title="Setup isn’t finished"
+            action={
+              <Button
+                variant="ghost"
+                tone="link"
+                size="sm"
+                onClick={() => onOpenChannel(undefined)}
+              >
+                Finish setup…
+              </Button>
+            }
+          />
         ) : index.channels.isError ? (
           <ErrorState
             variant="compact"

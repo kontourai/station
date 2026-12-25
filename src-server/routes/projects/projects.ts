@@ -958,22 +958,14 @@ export function createProjectRoutes(
    * The declared set comes from the manifest RECORD. When there is none, the
    * shape checks still run and the declared-id check is skipped.
    *
-   * **That skip rests on a coincidence of two facts, not on a rule** — say so
-   * rather than stating the conclusion (archive#1503 delta review, R3). It is
-   * safe only while BOTH hold:
-   *
-   *   1. Nothing backfills a manifest sidecar for an EXISTING project.
-   *      `ensureProjectManifest` has exactly one caller today, inside
-   *      `ProjectService.createProject`.
-   *   2. That caller cannot carry an anchor — `createProject` overwrites
-   *      `knowledgeNamespaces` with the built-ins (see R2 at the call site).
-   *
-   * The resolver's own docblock notes that essentially every project on disk
-   * predates manifests, so the population under this skip is large. **The day
-   * any write path backfills a sidecar for an existing project, every
-   * compat-era project that accepted an anchor here becomes `unreadable` at
-   * once.** Whoever adds that backfill owes this branch a re-validation pass
-   * over existing `knowledgeNamespaces`, not just a new call site.
+   * That skip is safe because an identity is never written over an anchor it
+   * does not name: `createProject` sets the built-in namespaces, which have no
+   * anchor, and `ProjectManifestStore.completeProjectManifest`, the one way an
+   * existing Project gets its identity, compares the stored anchors with the
+   * repository it found and refuses if one is missing (archive#1503). A new
+   * way to write an identity owes the same check: essentially every Project on
+   * disk predates manifests, and one that carries an unnamed anchor would
+   * become `unreadable` at once.
    */
   function refuseInvalidRepoAnchors(
     slug: string,

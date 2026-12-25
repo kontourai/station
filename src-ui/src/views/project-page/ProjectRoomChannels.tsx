@@ -29,6 +29,7 @@ import {
   ResponsiveDialogSurface,
 } from '../../components/ResponsiveDialogSurface';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { isUnfinishedProject } from '../../lib/unfinished-project';
 import './ProjectRoomChannels.css';
 import { StatusChip } from '../../components/StatusChip';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
@@ -343,17 +344,19 @@ export function ProjectRoomChannelHeader({
           The channel was not updated. Try again.
         </p>
       )}
-      {channels.list.isError && !channels.unsupported && (
-        <ErrorState
-          variant="compact"
-          title="Channels unavailable"
-          action={
-            <Button size="sm" onClick={() => void channels.list.refetch()}>
-              Retry
-            </Button>
-          }
-        />
-      )}
+      {channels.list.isError &&
+        !channels.unsupported &&
+        !isUnfinishedProject(channels.list.error) && (
+          <ErrorState
+            variant="compact"
+            title="Channels unavailable"
+            action={
+              <Button size="sm" onClick={() => void channels.list.refetch()}>
+                Retry
+              </Button>
+            }
+          />
+        )}
       {panel?.kind === 'switch' && list && (
         <ChannelSwitcher
           channels={list}
