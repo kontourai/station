@@ -23,7 +23,7 @@ import type { NavigationView } from '../types';
 export function useUnsavedGuard(
   dirty: boolean,
   onDiscard?: () => boolean,
-  keeps?: (destination: NavigationView) => boolean,
+  keeps?: (destination?: NavigationView) => boolean,
 ) {
   const keepsRef = useRef(keeps);
   keepsRef.current = keeps;

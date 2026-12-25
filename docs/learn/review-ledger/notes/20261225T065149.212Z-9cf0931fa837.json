@@ -1,0 +1,11 @@
+{
+  "revision": "df781239735b72583de28c636d8dbd4857aeb52e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the order of the import lines changed after main and the channel records met in this file; compared line by line, nothing was added or removed, so what the page says about the channel store holds.","inputs":["src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Only the order of the import lines changed after main and the channel records met in this file; compared line by line, nothing was added or removed, so what the page says about the channel store holds.","inputs":["src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the order of the import lines changed after main and the channel records met in this file; compared line by line, nothing was added or removed, so what the page says about the channel store holds.","inputs":["src-server/services/projects/project-room-store.ts"]}
+  ]
+}

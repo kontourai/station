@@ -66,6 +66,7 @@ import {
 } from '../../domain/shared-working-state-editing.js';
 import { taskRoomDocumentSeedRefusal } from '../../domain/task-room-document-capacity.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { createLogger } from '../../utils/logger.js';
 import type { TaskGraphService } from '../projects/task-graph-service.js';
 import type { TaskRoomAttachments } from '../projects/task-room-attachments.js';
 import { ProjectTaskLiveWorkHistoryAdapter } from './project-task-live-work-history-adapter.js';
@@ -103,6 +104,10 @@ import type {
   TaskSummaryUpdateOutcome,
   TaskSummaryUpdateResult,
 } from './task-memory-store.js';
+
+const logger = createLogger({ name: 'project-task-room' });
+/** Long enough for a room worker that was ended to be started again. */
+const BRIEF_SEED_PAUSES_MS = [300, 1_200] as const;
 
 type RecoverableRoomHistory = Omit<ProjectTaskRoomAuthority, 'append'> &
   Pick<ProjectTaskRoomHistory, 'append'> &
@@ -1918,7 +1923,7 @@ export class ProjectTaskRoomRuntime {
     );
     if (!grant) return { kind: 'denied' };
     try {
-      return await this.#deps.taskGraph.transferRoom(
+      const outcome = await this.#deps.taskGraph.transferRoom(
         {
           taskId: input.taskId,
           current,
@@ -1955,6 +1960,18 @@ export class ProjectTaskRoomRuntime {
             targetHomeRef: input.targetHomeRef,
           }),
       );
+      if (outcome.kind !== 'unavailable') return outcome;
+      // The other Station only learns "unavailable"; this one keeps why.
+      logger.warn('A Task could not be moved and stays where it is', {
+        taskId: input.taskId,
+        task: this.#deps.taskGraph.readTaskView(input.taskId)?.title,
+        step: replica.action,
+        reason:
+          'reason' in outcome
+            ? 'Station was too busy to confirm the permission in time'
+            : 'the room could not be read or written',
+      });
+      return { kind: 'unavailable' };
     } finally {
       this.#issued.delete(grant.opaqueToken);
     }
@@ -2835,12 +2852,21 @@ export class ProjectTaskRoomRuntime {
     });
     if (plan.kind === 'unchanged') return true;
     if (plan.kind !== 'planned') return false;
-    const result = await this.submitBatch({
-      taskId: input.taskId,
-      request: input.request,
-      intentId: plan.intentId,
-      intentDigest: plan.digest,
-    });
+    const submit = () =>
+      this.submitBatch({
+        taskId: input.taskId,
+        request: input.request,
+        intentId: plan.intentId,
+        intentDigest: plan.digest,
+      });
+    let result = await submit();
+    // The same edit under the same id is stored once, so a Task made while
+    // Station was busy still gets its brief without the person's help.
+    for (const pause of BRIEF_SEED_PAUSES_MS) {
+      if (result.kind !== 'unavailable') break;
+      await new Promise<void>((resolve) => setTimeout(resolve, pause));
+      result = await submit();
+    }
     if (result.kind === 'committed' || result.kind === 'duplicate') return true;
     if (
       result.kind === 'rejected' &&

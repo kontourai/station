@@ -1,5 +1,6 @@
 import type { EngineId } from '@kontourai/station-contracts/provider';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { usageCredentialAccountKey } from '../../providers/app-home/app-home-profiles.js';
 import { PROVIDER_PROVEN_FINISH_REASONS } from '../../providers/finish-reason-authority.js';
 import { createLogger } from '../../utils/logger.js';
 import { JsonFileStore } from '../infra/json-store.js';
@@ -15,7 +16,22 @@ const MAX_AUTH_FAILURE_PROVIDERS = 64;
 export interface RuntimeAuthenticationFailure {
   observedAt: string;
   expiresAt: string;
+  /**
+   * The person signed in through Station after the refusal. Work is admitted
+   * again; the refusal itself stands until a message was answered.
+   */
+  signedInAgainAt?: string;
 }
+
+/** One account of an engine; `null` is the engine's own default account. */
+type AccountKey = EngineId;
+const accountKey = (
+  provider: EngineId,
+  accountRef: string | null | undefined,
+): AccountKey =>
+  accountRef
+    ? `${provider}#${usageCredentialAccountKey(provider, accountRef)}`
+    : provider;
 
 interface RuntimeAuthenticationFailureEntry {
   failure: RuntimeAuthenticationFailure;
@@ -23,7 +39,9 @@ interface RuntimeAuthenticationFailureEntry {
 }
 
 interface RuntimeAuthHealthDocument {
-  providers: Record<string, { observedAt: string }>;
+  /** When a refused sign-in last worked again, by account. */
+  workingSince?: Record<string, string>;
+  providers: Record<string, { observedAt: string; signedInAgainAt?: string }>;
 }
 
 interface RuntimeAuthHealthMonitorOptions {
@@ -38,6 +56,8 @@ interface RuntimeAuthHealthMonitorOptions {
    * in-memory recheck window; only a proven successful turn clears it.
    */
   persistPath?: string;
+  /** The account key a chat recorded when it started (`usageAccountKey`). */
+  accountKeyOf?: (threadId: string) => string | undefined;
 }
 
 class RuntimeAuthHealthTimingError extends Error {
@@ -86,7 +106,7 @@ function requireProviderCapacity(value: number): number {
 }
 
 const AUTH_CODE_PATTERN =
-  /(?:^|_)(?:401|invalid_grant|unauthenticated|unauthorized|authentication_(?:error|failed|required)|invalid_(?:api_key|token|credentials?))(?:$|_)/;
+  /(?:^|_)(?:401|invalid_grant|unauthenticated|unauthorized|authentication_(?:error|failed|required)|sign_in_required|invalid_(?:api_key|token|credentials?))(?:$|_)/;
 const RATE_LIMIT_CODE_PATTERN =
   /(?:^|_)(?:429|rate_limit(?:ed|_error)?|too_many_requests)(?:$|_)/;
 const RATE_LIMIT_MESSAGE_PATTERN =
@@ -98,6 +118,8 @@ const AUTH_MESSAGE_PATTERNS = [
   /\b(?:authentication|credentials?)\b.{0,80}\b(?:failed|invalid|expired|required|missing|rejected|revoked)\b/i,
   /\b(?:failed|invalid|expired|required|missing|rejected|revoked)\b.{0,80}\b(?:authentication|credentials?)\b/i,
   /\b(?:invalid|expired|revoked|missing)\b.{0,40}\b(?:(?:x-)?api[\s-]*key|(?:oauth|access|refresh)\s+token)\b/i,
+  // Claude Code and Codex say a lapsed login this way.
+  /\b(?:oauth\s+session|login|sign-?in)\b.{0,60}\b(?:expired|has\s+ended|reached\s+its\s+time\s+limit|cannot\s+be\s+renewed|could\s+not\s+be\s+refreshed)\b/i,
   /\b(?:oauth|refresh|access)\s+token\b.{0,100}\b(?:already\s+used|expired|invalid|revoked|could\s+not\s+be\s+refreshed|failed)\b/i,
 ];
 const INTERRUPTION_CODE_PATTERN =
@@ -400,6 +422,7 @@ export class RuntimeAuthHealthMonitor {
     EngineId,
     RuntimeAuthenticationFailure
   >();
+  private readonly workingSince = new Map<AccountKey, string>();
   /** Persisted across an expired window; only proven recovery resets it. */
   private readonly failureStreaks = new Map<EngineId, number>();
   private readonly expiryTimers = new Map<
@@ -418,7 +441,7 @@ export class RuntimeAuthHealthMonitor {
 
   constructor(
     private readonly eventBus: EventBus,
-    options: RuntimeAuthHealthMonitorOptions = {},
+    private readonly options: RuntimeAuthHealthMonitorOptions = {},
   ) {
     this.ttlMs = requirePositiveDuration(
       options.ttlMs ?? DEFAULT_AUTH_FAILURE_TTL_MS,
@@ -448,7 +471,11 @@ export class RuntimeAuthHealthMonitor {
     this.unsubscribe = eventBus.subscribe((event) => this.onServerEvent(event));
   }
 
-  getFailure(provider: EngineId): RuntimeAuthenticationFailure | null {
+  getFailure(
+    engine: EngineId,
+    accountRef?: string | null,
+  ): RuntimeAuthenticationFailure | null {
+    const provider = accountKey(engine, accountRef);
     const entry = this.failures.get(provider);
     if (entry) {
       if (this.readMonotonicNow() >= entry.freshUntilMonotonicMs) {
@@ -459,6 +486,53 @@ export class RuntimeAuthHealthMonitor {
     }
     const durable = this.durableFailures.get(provider);
     return durable ? { ...durable } : null;
+  }
+
+  /** Whether anything is known about the sign-in of any account of this engine. */
+  knows(engine: EngineId): boolean {
+    return [
+      ...this.failures.keys(),
+      ...this.durableFailures.keys(),
+      ...this.workingSince.keys(),
+    ].some((key) => key === engine || key.startsWith(`${engine}#`));
+  }
+
+  /**
+   * When the sign-in was last made good after a refusal: signed in through
+   * Station, or a message answered. A refusal before that is over.
+   */
+  signInWorkingSince(
+    engine: EngineId,
+    accountRef?: string | null,
+  ): string | undefined {
+    return this.workingSince.get(accountKey(engine, accountRef));
+  }
+
+  /**
+   * A sign-in Station ran ended well. The engine's status can't prove it (it
+   * said "signed in" through the refusal too), so only an answered message
+   * clears the refusal; until then a new one starts it over.
+   */
+  noteSignedInAgain(engine: EngineId, accountRef?: string | null): void {
+    const provider = accountKey(engine, accountRef);
+    const known = this.getFailure(engine, accountRef);
+    if (!known) return;
+    const failure = {
+      ...known,
+      signedInAgainAt: this.readWallClockNow().toISOString(),
+    };
+    this.failureStreaks.delete(provider);
+    this.workingSince.set(provider, failure.signedInAgainAt);
+    const entry = this.failures.get(provider);
+    if (entry) this.failures.set(provider, { ...entry, failure });
+    if (this.persistStore) {
+      this.durableFailures.set(provider, failure);
+      this.persistDurableFailures();
+    }
+    this.eventBus.emit(SERVER_EVENTS.RUNTIME_HEALTH_CHANGED, {
+      provider: engine,
+      status: 'recheck_due',
+    });
   }
 
   dispose(): void {
@@ -507,12 +581,13 @@ export class RuntimeAuthHealthMonitor {
       // branch is now REACHED for `'other'` instead of `onServerEvent`
       // throwing before it ever got here.
       if (clearsRuntimeAuthHealth(event.finishReason)) {
-        this.clear(event.provider, { notify: true, resetStreak: true });
+        this.clear(this.accountOf(event), { notify: true, resetStreak: true });
       }
       return;
     }
-    const failure = authenticationRuntimeErrorFrom(event);
-    if (!failure) return;
+    const refused = authenticationRuntimeErrorFrom(event);
+    if (!refused) return;
+    const failure = { provider: this.accountOf(event) };
 
     if (
       !this.failureStreaks.has(failure.provider) &&
@@ -538,6 +613,7 @@ export class RuntimeAuthHealthMonitor {
       },
       freshUntilMonotonicMs,
     };
+    this.workingSince.delete(failure.provider);
     this.failureStreaks.set(failure.provider, streak);
     this.failures.set(failure.provider, entry);
     if (this.persistStore) {
@@ -546,9 +622,30 @@ export class RuntimeAuthHealthMonitor {
     }
     this.scheduleExpiry(failure.provider, entry, observedMonotonicMs);
     this.eventBus.emit(SERVER_EVENTS.RUNTIME_HEALTH_CHANGED, {
-      provider: failure.provider,
+      provider: event.provider,
       status: 'authentication_failed',
     });
+  }
+
+  /** The same as {@link signInWorkingSince} for the account a chat runs on. */
+  chatSignInWorkingSince(chat: {
+    provider: EngineId;
+    threadId: string;
+  }): string | undefined {
+    return this.workingSince.get(this.accountOf(chat));
+  }
+
+  private accountOf({
+    provider,
+    threadId,
+  }: {
+    provider: EngineId;
+    threadId: string;
+  }): AccountKey {
+    const key = this.options.accountKeyOf?.(threadId);
+    return !key || key === usageCredentialAccountKey(provider, null)
+      ? provider
+      : `${provider}#${key}`;
   }
 
   private failureTtlFor(streak: number): number {
@@ -616,7 +713,7 @@ export class RuntimeAuthHealthMonitor {
     this.expiryTimers.delete(provider);
     if (!notify) return;
     this.eventBus.emit(SERVER_EVENTS.RUNTIME_HEALTH_CHANGED, {
-      provider,
+      provider: provider.split('#')[0]!,
       status: 'recheck_due',
     });
   }
@@ -632,11 +729,13 @@ export class RuntimeAuthHealthMonitor {
     const didClearDurable = this.persistStore
       ? this.durableFailures.delete(provider)
       : false;
+    if (didClearLive || didClearDurable)
+      this.workingSince.set(provider, this.readWallClockNow().toISOString());
     if (didClearDurable) this.persistDurableFailures();
     if (options.resetStreak) this.failureStreaks.delete(provider);
     if ((!didClearLive && !didClearDurable) || !options.notify) return;
     this.eventBus.emit(SERVER_EVENTS.RUNTIME_HEALTH_CHANGED, {
-      provider,
+      provider: provider.split('#')[0]!,
       status: 'healthy',
     });
   }
@@ -650,6 +749,14 @@ export class RuntimeAuthHealthMonitor {
       logger.warn('Failed to read persisted runtime auth health', { error });
       return;
     }
+    if (isPlainRecord(document.workingSince))
+      for (const [account, since] of Object.entries(document.workingSince))
+        if (
+          this.workingSince.size < this.maxProviders &&
+          isCanonicalProviderId(account) &&
+          isCanonicalUtcTimestamp(since)
+        )
+          this.workingSince.set(account, since);
     const providers = document.providers;
     if (!providers || typeof providers !== 'object' || Array.isArray(providers))
       return;
@@ -665,6 +772,9 @@ export class RuntimeAuthHealthMonitor {
       this.durableFailures.set(provider, {
         observedAt: value.observedAt,
         expiresAt: value.observedAt,
+        ...(isCanonicalUtcTimestamp(value.signedInAgainAt)
+          ? { signedInAgainAt: value.signedInAgainAt }
+          : {}),
       });
     }
   }
@@ -673,10 +783,20 @@ export class RuntimeAuthHealthMonitor {
     if (!this.persistStore) return;
     const providers: RuntimeAuthHealthDocument['providers'] = {};
     for (const [provider, failure] of this.durableFailures) {
-      providers[provider] = { observedAt: failure.observedAt };
+      providers[provider] = {
+        observedAt: failure.observedAt,
+        ...(failure.signedInAgainAt
+          ? { signedInAgainAt: failure.signedInAgainAt }
+          : {}),
+      };
     }
     try {
-      this.persistStore.write({ providers });
+      this.persistStore.write({
+        providers,
+        ...(this.workingSince.size > 0
+          ? { workingSince: Object.fromEntries(this.workingSince) }
+          : {}),
+      });
     } catch (error) {
       logger.warn('Failed to persist runtime auth health', { error });
     }

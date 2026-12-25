@@ -152,6 +152,10 @@ export const GOES: Readonly<
     step: 'members',
     place: 'security/project-membership.sqlite#project_invitations',
   },
+  'services/projects/project-member-joins.ts': {
+    step: 'members',
+    place: 'security/project-membership.sqlite#project_member_joins',
+  },
   'services/projects/project-shared-task-store.ts': {
     step: 'members',
     test: 'services/projects/project-membership-deletion.test.ts',

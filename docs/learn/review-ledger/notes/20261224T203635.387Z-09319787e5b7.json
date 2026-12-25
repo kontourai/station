@@ -1,0 +1,7 @@
+{
+  "revision": "807318827b25c72f7bc5e3f8251cd8de61487fa0",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"The shipped copy was regenerated for the corrected paragraph in workspace-surfaces.md; how the copy is built and read is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

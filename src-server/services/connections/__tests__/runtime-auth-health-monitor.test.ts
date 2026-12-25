@@ -10,6 +10,7 @@ import {
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { BedrockAdapter } from '../../../providers/adapters/bedrock-adapter.js';
 import { OllamaAdapter } from '../../../providers/adapters/ollama-adapter.js';
+import { usageCredentialAccountKey } from '../../../providers/app-home/app-home-profiles.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import {
   clearsRuntimeAuthHealth,
@@ -57,13 +58,23 @@ describe('runtime auth health monitor', () => {
     stopLoggerCaptures();
   });
 
-  test.each([
+  test.each<[message: string, code: string | undefined]>([
     [
       'Refresh token was already used and access token could not be refreshed',
       undefined,
     ],
     ['Unauthorized', undefined],
     ['Please log in again', undefined],
+    ...[
+      'Failed to authenticate: OAuth session expired and could not be refreshed',
+      'Failed to authenticate: your claude.ai login expired',
+      'Failed to authenticate: this login reached its time limit',
+      'Failed to authenticate: OAuth token revoked',
+      'Login expired · Please run /login',
+      'Not logged in · Please run /login',
+      'Your access token could not be refreshed. Please log out and sign in again.',
+    ].map((message): [string, string] => [message, 'engine-turn-failed']),
+    ['Failed', 'engine-sign-in-required'],
     ['Request failed', 'invalid_grant'],
     ['Invalid API key provided', undefined],
     ['OAuth token has expired', undefined],
@@ -87,6 +98,7 @@ describe('runtime auth health monitor', () => {
       'Request rejected: credentials are cooling down due to rate limiting',
       undefined,
     ],
+    ['MCP session expired during tool call', undefined],
     ['The model does not exist', undefined],
     ['Permission denied for this tool', undefined],
     ['Network connection failed', 'ECONNRESET'],
@@ -179,6 +191,70 @@ describe('runtime auth health monitor', () => {
       }
     } finally {
       monitor.dispose();
+    }
+  });
+
+  test('a refusal counts for the account it happened on, until a message is answered', () => {
+    const persistPath = join(
+      makeTempDir('station-auth-health-'),
+      'health.json',
+    );
+    const bus = new EventBus();
+    const work = usageCredentialAccountKey('claude', 'work');
+    const keys: Record<string, string | undefined> = {
+      'on-work': work,
+      'on-default': usageCredentialAccountKey('claude', null),
+    };
+    const options = { persistPath, accountKeyOf: (id: string) => keys[id] };
+    const emit = (threadId: string, event: Record<string, unknown>) =>
+      bus.emit(
+        SERVER_EVENTS.ORCHESTRATION_EVENT,
+        runtimeEvent('claude', { threadId, ...event }),
+      );
+    const refuse = (threadId: string) =>
+      emit(threadId, {
+        method: 'runtime.error',
+        severity: 'error',
+        code: 'engine-sign-in-required',
+        message: 'Failed to authenticate: OAuth session expired',
+      });
+    const answer = (threadId: string) =>
+      emit(threadId, {
+        method: 'turn.completed',
+        turnId: 'turn-1',
+        finishReason: 'stop',
+      });
+    const monitor = new RuntimeAuthHealthMonitor(bus, options);
+    refuse('on-work');
+    expect(monitor.knows('claude')).toBe(true);
+    expect(monitor.knows('codex')).toBe(false);
+    expect(monitor.signInWorkingSince('claude', 'work')).toBeUndefined();
+    expect(monitor.getFailure('claude')).toBeNull();
+    expect(monitor.getFailure('claude', 'work')).not.toBeNull();
+    // Another account's answer proves nothing about this one.
+    answer('on-default');
+    expect(monitor.getFailure('claude', 'work')).not.toBeNull();
+
+    monitor.noteSignedInAgain('claude', 'work');
+    monitor.dispose();
+    const restarted = new RuntimeAuthHealthMonitor(bus, options);
+    try {
+      expect(restarted.getFailure('claude', 'work')).toMatchObject({
+        signedInAgainAt: expect.any(String),
+      });
+      expect(restarted.signInWorkingSince('claude', 'work')).toBeDefined();
+      expect(restarted.signInWorkingSince('claude')).toBeUndefined();
+      // Refused once more: that sign-in didn't help.
+      refuse('on-work');
+      expect(restarted.signInWorkingSince('claude', 'work')).toBeUndefined();
+      expect(
+        restarted.getFailure('claude', 'work')?.signedInAgainAt,
+      ).toBeUndefined();
+      answer('on-work');
+      expect(restarted.getFailure('claude', 'work')).toBeNull();
+      expect(restarted.signInWorkingSince('claude', 'work')).toBeDefined();
+    } finally {
+      restarted.dispose();
     }
   });
 

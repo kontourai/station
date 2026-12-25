@@ -352,6 +352,48 @@ test('context support is negotiated, the selected reference survives newer brief
   ).rejects.toThrow('acknowledgement');
 });
 
+test.each([
+  [
+    { reason: 'folder-busy', task: { id: 'task-2', title: 'Fix the total' } },
+    { reason: 'folder-busy', task: { id: 'task-2', title: 'Fix the total' } },
+  ],
+  // A Task the requester may not see is not named.
+  [{ reason: 'folder-busy' }, { reason: 'folder-busy' }],
+  [{ reason: 'not-started' }, { reason: 'not-started' }],
+  [{ reason: 'own-copy' }, { reason: 'own-copy' }],
+])(
+  'a request that never reached its agent is a refusal: %j',
+  async (sent, read) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async (url) =>
+        String(url).endsWith('/agent-requests')
+          ? response({
+              version: TASK_ROOM_WORK_VERSION,
+              kind: 'available',
+              records: [],
+            })
+          : new Response(
+              JSON.stringify({
+                success: false,
+                data: { kind: 'refused', ...sent },
+              }),
+              { status: 409 },
+            ),
+      ),
+    );
+    await expect(
+      submitTaskRoomAgentRequest(
+        'http://station.test',
+        'task-1',
+        'demo',
+        incarnation,
+        input,
+      ),
+    ).resolves.toEqual({ kind: 'refused', ...read });
+  },
+);
+
 test('an explicit context refusal is not sent while a lost acknowledgement stays uncertain', async () => {
   const context = {
     version: TASK_ROOM_CONTEXT_VERSION,

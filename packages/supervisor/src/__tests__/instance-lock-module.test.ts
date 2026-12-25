@@ -2,7 +2,14 @@
  * The lock module in-process: epochs never go backwards, and garbage
  * collection never touches the current top.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
@@ -28,6 +35,74 @@ function setup() {
     });
   return { runDir, acquire };
 }
+
+/** A lock as an earlier start left it when it was killed. */
+function leftBehind(
+  runDir: string,
+  content: { pid: number; control: string; startFingerprint?: string },
+) {
+  writeFileSync(
+    join(runDir, 'instance-t.lock.1'),
+    JSON.stringify({
+      nonce: 'ab'.repeat(16),
+      startFingerprint: 'an earlier start',
+      createdAt: Date.now() - 60_000,
+      ...content,
+    }),
+    { mode: 0o600 },
+  );
+}
+
+describe('after a hard stop where every start has the same pid (a container)', () => {
+  it.each([
+    ['a recorded start time', 'an earlier start'],
+    ['no recorded start time', ''],
+  ])('starts again, with %s', async (_what, startFingerprint) => {
+    const { runDir, acquire } = setup();
+    leftBehind(runDir, {
+      pid: process.pid,
+      control: '/nowhere/gone.sock',
+      startFingerprint,
+    });
+    expect((await acquire('/a.sock')).epoch).toBe(2);
+  });
+
+  it.runIf(process.platform !== 'win32').each([
+    ['the same pid', process.pid],
+    // Another container's pids are not in this one's process table.
+    ['a pid that is not here', 999_999_999],
+  ])(
+    'refuses while another Station answers on the same data folder, under %s',
+    async (_what, pid) => {
+      const { runDir, acquire } = setup();
+      // Its own short folder: macOS allows a socket path 104 bytes.
+      const control = join(makeTempDir('s-'), 'c');
+      const server = createServer((socket) => socket.destroy());
+      await new Promise<void>((resolve) => server.listen(control, resolve));
+      try {
+        leftBehind(runDir, { pid, control });
+        await expect(acquire('/b.sock')).rejects.toThrow(
+          /maybe in another container/,
+        );
+        // Taking an epoch would make the running one step down.
+        expect(existsSync(join(runDir, 'instance-t.lock.2'))).toBe(false);
+        // Nor may the way out of a stuck lock end it.
+        const broken = await breakInstanceLock({
+          runDir,
+          instance: 't',
+          force: true,
+          reason: 'test',
+          breakLockCommand: 'x',
+        });
+        expect(broken.code).toBe(1);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+      // It ended: the next start goes ahead.
+      expect((await acquire('/b.sock')).epoch).toBe(2);
+    },
+  );
+});
 
 describe('lock epochs (in-process)', () => {
   it('never reuses a released top epoch, so epochs cannot go backwards', async () => {

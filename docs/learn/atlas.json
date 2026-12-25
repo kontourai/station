@@ -48,6 +48,7 @@
         "docs/design/terminal.md"
       ],
       "modules": [
+        "Follow one execution",
         "Durable Station Agent",
         "NativeModelStdioChannel",
         "StationOrchestrationInstructions",
@@ -94,6 +95,8 @@
         "docs/user/personal-boards.md"
       ],
       "modules": [
+        "Regions, Panes and hosts",
+        "Coding, File Preview and Changes",
         "DestinationRegistry",
         "Keyboard shortcuts",
         "ColorThemes",
@@ -154,7 +157,7 @@
     {
       "id": "collaboration",
       "title": "Shared work and remote execution",
-      "summary": "How shared documents, presence, execution placement, and machine-local state fit together\u2014and which proofs remain separate.",
+      "summary": "How shared documents, presence, execution placement, and machine-local state fit together—and which proofs remain separate.",
       "docs": [
         "docs/design/shared-working-state.md",
         "docs/design/live-work-session.md",
@@ -215,6 +218,7 @@
         "docs/guides/distribution-profiles.md"
       ],
       "modules": [
+        "Follow an extension through Station",
         "RegistrySourceManager",
         "Registry trust policy decisions",
         "AgentPluginLoader",
@@ -246,6 +250,7 @@
         "docs/learn/walkthroughs.md#inspect-an-approval"
       ],
       "modules": [
+        "Find the owner of background work",
         "OperationalEventOutbox",
         "OperationalEventDelivery",
         "OperationalEventSubscriptions",
@@ -306,6 +311,7 @@
         "docs/plans/documentation-code-audit.md"
       ],
       "modules": [
+        "Evidence, reviews and gates",
         "RevisionEvidenceModule",
         "ActionOperationModule",
         "ReviewEvidenceModule",

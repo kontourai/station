@@ -14,6 +14,45 @@
 | [PluginCommandEffects](#plugincommandeffects) | Admit plugin palette effects for browser documents, one per request, and report withdrawals honestly until each captured effect settles. | `src-server/services/plugins/plugin-command-effects.ts` |
 | [RegistrySupplyChainPolicy](#registrysupplychainpolicy) | Verify registry package signatures and prepare exact pins and rollback sources. | `src-server/services/plugins/registry-supply-chain.ts` |
 
+## Follow an extension through Station
+
+Which owner handles a package from the first read to its removal. The
+[glossary](../../glossary.md#extension-packages-and-catalogues) defines the words.
+
+| Step | Current owner and boundary |
+| --- | --- |
+| Read the package | [Manifest loader](../../../src-server/services/plugins/plugin-manifest-loader.ts) recognizes legacy and Agent Plugins formats. Portable [component loading](../../../src-server/services/plugins/agent-plugin-loader.ts) isolates Skill/MCP component failures. |
+| Review and install | [Install consent](../../../src-server/services/plugins/plugin-install-consent.ts) and [installation service](../../../src-server/services/plugins/plugin-installation-service.ts) bind reviewed bytes, permissions and dependencies. Installed, consented to and runtime-ready are separate states. |
+| Select executable bytes | [Runtime artifact capture](../../../src-server/services/plugins/plugin-runtime-artifact.ts) requires a ready selected generation and current digest. [Catalog discovery](../../../src-server/services/plugins/plugin-catalog-installation.ts) may show an inert pending declaration. |
+| Load a provider or server module | The [provider loader](../../../src-server/providers/plugin-provider-loader.ts) and existing server-module owner enforce their grants and generation fences. Trusted server JavaScript runs in process; this is not an OS sandbox. |
+| Change permission or retire | [Grant reconciliation](../../../src-server/services/plugins/plugin-grant-reconciliation.ts) coordinates module, subscription, provider and connection cleanup. A `winding-down` response means work is still owned, not complete. |
+| Render an MCP App | [MCPToolUIFrame](../../../src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx) uses a distinct-origin proxy for interactive Apps and mediates their bridge calls. The inner App stays sandboxed without same-origin authority. |
+
+[PackageMcpAdmissionJournal](#packagemcpadmissionjournal) follows installation
+custody in detail. [PluginCompositionModule](#plugincompositionmodule) is a
+separate mechanism that only tests call today; it is not the production plugin
+registration or host-action path.
+
+- A plugin can contribute portable Skills/MCP and Station declarations for providers, panes, Agents, settings and knowledge namespaces. Knowledge namespaces configure the existing RAG path; they do not register a `KnowledgeStoreAdapter`. Plugin-contributed record stores remain a [proposal](../../design/plugin-knowledge-store-contributions.md).
+- Registry discovery, validated installation, consent, ready artifact selection and runtime activation are separate observations. A visible pending Pane is not permission to fetch its bundle or invoke its server module. Installing or disabling a package does not by itself prove that earlier external effects have ended.
+- station-control exposes platform operations through their existing authorization and execution owners. Whether an operation creates a receipt comes from that owner; the presence of a callable tool is not receipt evidence.
+- MCP App resource and tool requests go through the host's current occurrence and request authority. Read-only policy blocks ordinary tool calls, `require` leaves the decision to the server, and the ordinary prompt policy asks locally. Exact owner-bound read continuations such as Basis have a separate narrow protocol; a frame cannot use that as general tool-call authority.
+- Portable package Skills and MCP definitions remain package-owned rather than copied into ordinary editable Skill or integration records. Local Skill mutation and setup import use their own directory locks and durable item receipts; editing those records is not permission to rewrite installed package content.
+
+**Provider seams.** Use a documented plugin provider seam (for example Model, notification,
+embedding, or vector database) when possible. `ISchedulerProvider` is a
+server-internal composition interface today, not a plugin registration seam;
+scheduled work is created and managed through the authenticated scheduler
+HTTP/SDK projection.
+
+Read [plugin authoring](../../guides/plugins.md) for supported contributions.
+Trace a package through the [manifest reader](../../../src-server/services/plugins/plugin-manifest-loader.ts),
+[portable component loader](../../../src-server/services/plugins/agent-plugin-loader.ts),
+[install consent](../../../src-server/services/plugins/plugin-install-consent.ts),
+and [provider loader](../../../src-server/providers/plugin-provider-loader.ts).
+Installing bytes, granting permission, and publishing a provider are different
+operations. Their failure and revocation paths must be reviewed together.
+
 ## RegistrySourceManager
 
 When Station uses its bundled catalog, [registration](../../../src-server/providers/registries/register-manifest-registry.ts)
