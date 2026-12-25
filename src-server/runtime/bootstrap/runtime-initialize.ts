@@ -43,7 +43,10 @@ import {
   StationAgentAdapter,
 } from '../../providers/adapters/station-agent-adapter.js';
 import { BedrockLLMProvider } from '../../providers/llm/bedrock-llm-provider.js';
-import { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
+import {
+  BedrockModelCatalog,
+  PROVIDER_SILENT_AFTER_MS,
+} from '../../providers/llm/bedrock-models.js';
 import {
   isBedrockRegionId,
   resolveBedrockRegion,
@@ -202,6 +205,7 @@ export interface InitializeRuntimeDeps {
     import('../../services/projects/repository-acquisition-service.js').RepositoryAcquisitionService,
     'reconcileInterrupted'
   >;
+  finishProjectCreations?: () => Promise<void>;
   getReviewedTariffConfiguration?: () =>
     | ReviewedTariffConfigurationService
     | undefined;
@@ -387,6 +391,8 @@ export interface InitializeRuntimeDeps {
     selectedPackageFingerprint?: string;
   }) => void;
   guardDefaultAgentTools?: (tools: any[]) => any[];
+  /** An Agent (`default` is the Assistant) could not be built. */
+  agentLeftOut?: (slug: string, error: unknown) => void;
   replaceTemplateVariables: (text: string, agentName?: string) => string;
   checkBedrockCredentials: () => Promise<boolean>;
   createDefaultSkillRegistryProvider: () => Promise<unknown>;
@@ -1213,6 +1219,7 @@ export async function initializeRuntime(
     orchestrationUsageRef,
     runStartupMigrations,
     repositoryAcquisitions: deps.repositoryAcquisitions,
+    finishProjectCreations: deps.finishProjectCreations,
     checkBedrockCredentials:
       process.env.STATION_E2E_FIRST_RUN === '1'
         ? async () => false
@@ -1257,6 +1264,10 @@ export async function initializeRuntime(
   // VoltAgent's remote-exporting default for itself.
   const managedVoltAgentObservability = installManagedVoltAgentObservability();
   await deps.beginToolServers?.(appConfig);
+  // The start waits only briefly for a provider that does not answer. The
+  // request goes on, and Agents left out are built when it is answered.
+  const usualWait = modelCatalog.answerWithinMs;
+  modelCatalog.answerWithinMs = PROVIDER_SILENT_AFTER_MS;
   const agents = await initializeRuntimeAgents({
     configLoader: deps.configLoader as any,
     logger,
@@ -1332,11 +1343,19 @@ export async function initializeRuntime(
             orchestrationEventStore,
           ),
         }),
+      }).catch((error: unknown) => {
+        // Chats and every other Agent work without it, so Station starts.
+        if (!deps.agentLeftOut) throw error;
+        logger.error('Failed to load agent', { agent: 'station', error });
+        deps.agentLeftOut('default', error);
+        return {};
       })) as Record<string, Agent>,
     createVoltAgentInstance,
+    agentLeftOut: deps.agentLeftOut,
     activeAgents: activeAgents as any,
     agentMetadataMap: agentMetadataMap as any,
   });
+  modelCatalog.answerWithinMs = usualWait;
   const configurationAfter = deps.captureAgentConfigurationRevisions?.();
   if (
     configurationBefore &&

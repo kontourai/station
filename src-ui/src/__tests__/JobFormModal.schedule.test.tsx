@@ -60,6 +60,8 @@ const mutationState = vi.hoisted(() => ({
 /** The host's `scheduledConversationTarget` answer; `undefined` is unanswered. */
 const hostCapability = vi.hoisted(() => ({
   conversationTarget: false as boolean | null | undefined,
+  /** The answer is still on its way. */
+  conversationTargetPending: false,
   /** `schedulerJobDisplayName`; `undefined` is unanswered. */
   displayName: true as boolean | null | undefined,
 }));
@@ -68,6 +70,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useScheduledConversationTargetCapability: () => ({
     data: hostCapability.conversationTarget,
+    isPending: hostCapability.conversationTargetPending,
   }),
   useSchedulerJobDisplayNameCapability: () => ({
     data: hostCapability.displayName,
@@ -141,6 +144,7 @@ describe('JobFormModal schedule compatibility', () => {
     agentCatalog.retry = () => {};
     agentCatalog.useRealPicker = false;
     hostCapability.conversationTarget = false;
+    hostCapability.conversationTargetPending = false;
     hostCapability.displayName = true;
   });
 
@@ -736,16 +740,16 @@ describe('JobFormModal schedule compatibility', () => {
     expect(document.activeElement).toBe(create);
     fireEvent.click(create);
 
-    // The button goes off while the write is pending. Focus must not rest on
-    // it (a disabled control takes no keys, so Escape would do nothing): it is
-    // still inside the dialog, on something that can take a key.
-    await waitFor(() => expect(create.disabled).toBe(true));
-    const dialog = screen.getByRole('dialog');
-    await waitFor(() => {
-      const active = document.activeElement as HTMLElement;
-      expect(dialog.contains(active)).toBe(true);
-      expect(active.matches(':disabled')).toBe(false);
-    });
+    // The button is unavailable while the write is pending, and keeps the
+    // focus: natively disabled, it would take no keys and Escape would do
+    // nothing.
+    await waitFor(() =>
+      expect(create.getAttribute('aria-disabled')).toBe('true'),
+    );
+    expect(document.activeElement).toBe(create);
+    expect(create.disabled).toBe(false);
+    fireEvent.click(create);
+    expect(addMutate).toHaveBeenCalledTimes(1);
 
     act(() => refuse?.());
     const field = (await screen.findByLabelText('Name')) as HTMLInputElement;
@@ -1219,7 +1223,7 @@ describe('JobFormModal schedule compatibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Weekdays' }));
     expect(screen.getByLabelText('Time in America/Denver')).toHaveProperty(
       'value',
-      '08:00',
+      '8:00 AM',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(editMutate.mock.calls[0]?.[0].schedule).toEqual({
@@ -1799,8 +1803,9 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
           />,
         );
         const time = screen.getByLabelText(`Time in ${timezone ?? 'UTC'}`);
-        expect(time).toHaveProperty('value', '08:00');
-        fireEvent.change(time, { target: { value: '09:30' } });
+        expect(time).toHaveProperty('value', '8:00 AM');
+        fireEvent.change(time, { target: { value: '9:30' } });
+        fireEvent.blur(time);
         fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
         expect(editMutate.mock.calls[0]?.[0].schedule).toEqual({
           kind: 'cron',
@@ -1953,6 +1958,29 @@ describe('Run in: external engines only where the host runs chat automations', (
       expect((submit as HTMLButtonElement).disabled).toBe(true);
     },
   );
+
+  test('names no destination or Agent fault until the host has answered', () => {
+    hostCapability.conversationTarget = undefined;
+    hostCapability.conversationTargetPending = true;
+    const { rerender } = render(<JobFormModal onClose={vi.fn()} />);
+    fill();
+    const guesses = /An output file|Its own chat|^Automations need an agent/;
+    expect(screen.queryByText(guesses)).toBeNull();
+    expect(
+      screen.getByRole('status', { name: 'Loading where results go' }),
+    ).toBeTruthy();
+    const submit = () =>
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Create automation',
+      });
+    expect(submit().disabled).toBe(true);
+
+    hostCapability.conversationTarget = true;
+    hostCapability.conversationTargetPending = false;
+    rerender(<JobFormModal onClose={vi.fn()} />);
+    expect(screen.getByText('Its own chat')).toBeTruthy();
+    expect(submit().disabled).toBe(false);
+  });
 
   test('a capable host defaults to its own chat and runs the external Agent there', () => {
     hostCapability.conversationTarget = true;

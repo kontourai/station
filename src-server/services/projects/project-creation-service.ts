@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { opendir, rmdir } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { LayoutConfig } from '@kontourai/station-contracts/layout';
 import type {
@@ -11,7 +12,24 @@ import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycl
 import { z } from 'zod/v3';
 import { FileStorageNotFoundError } from '../../domain/project-file-transactions.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import { createLogger } from '../../utils/logger.js';
+import { expandTilde } from '../../utils/paths.js';
 import { JsonFileStore } from '../infra/json-store.js';
+import {
+  defaultedProjectWorkingDirectory,
+  type ProjectService,
+} from './project-service.js';
+import type { RepositoryAcquisitionService } from './repository-acquisition-service.js';
+
+const logger = createLogger({ name: 'project-creation' });
+/** Startup leaves an attempt alone that another process still works on. */
+const STARTUP_LOCK_WAIT_MS = 25;
+
+const warnUnfinished = (error: unknown, requestId?: string) =>
+  logger.warn('An interrupted Project creation could not be finished', {
+    ...(requestId ? { requestId } : {}),
+    error: error instanceof Error ? error.message : String(error),
+  });
 
 const recordSchema = z
   .object({
@@ -31,9 +49,67 @@ const recordSchema = z
   .strict();
 type CreationRecord = z.infer<typeof recordSchema>;
 
-export class ProjectCreationConflict extends Error {}
+/**
+ * Kept beside the request from before the Project is made until it exists.
+ * While it is there, the Project was never made. A request that says `creating`
+ * without it may name a Project that was made and deleted since, so that one is
+ * never made again. An older Station ignores this file.
+ */
+const attemptSchema = z
+  .object({
+    /** The workspace folder this attempt makes; absent when it was there. */
+    makesFolder: z.string().min(1).optional(),
+  })
+  .strict();
+type CreationAttempt = z.infer<typeof attemptSchema>;
 
-/** A creation intent is durable before publication; unknown outcomes are never replayed. */
+/** Makes the Project under its reserved identity. */
+export type PublishProject = (
+  projectId: string,
+  request: Record<string, unknown>,
+) => Promise<ProjectConfig>;
+
+export class ProjectCreationConflict extends Error {}
+/** The same request is being worked on right now. */
+export class ProjectCreationRunning extends Error {}
+
+/** Makes a requested Project, for the create route and for startup alike. */
+export function requestedProjectPublisher(
+  projects: Pick<ProjectService, 'createProject'>,
+  acquisitions: Pick<RepositoryAcquisitionService, 'projectSource'>,
+) {
+  return async (
+    reservedId: string | undefined,
+    request: Record<string, unknown>,
+  ): Promise<ProjectConfig> => {
+    const {
+      repositoryAcquisitionId,
+      starterLayoutId: _starterLayoutId,
+      ...input
+    } = request;
+    const acquired = repositoryAcquisitionId
+      ? await acquisitions.projectSource(
+          String(repositoryAcquisitionId),
+          typeof input.workingDirectory === 'string' && input.workingDirectory
+            ? resolve(expandTilde(input.workingDirectory))
+            : undefined,
+        )
+      : {};
+    // The create route's schema admitted this request before it was saved.
+    const config = { ...input, ...acquired } as Parameters<
+      ProjectService['createProject']
+    >[0];
+    return reservedId
+      ? projects.createProject(config, reservedId)
+      : projects.createProject(config);
+  };
+}
+
+/**
+ * A creation intent is durable before publication. An attempt that ended before
+ * the Project existed is finished at the next start, or cleaned up when that is
+ * not possible. Unknown outcomes are never replayed.
+ */
 export class ProjectCreationService {
   private readonly root: string;
   constructor(
@@ -57,6 +133,123 @@ export class ProjectCreationService {
       },
     );
   }
+  private attempt(id: string) {
+    return new JsonFileStore<CreationAttempt | null>(
+      this.attemptPath(id),
+      null,
+      { onCorruption: 'throw', durableAtomicWrite: true, maxReadBytes: 8192 },
+    );
+  }
+  private attemptPath(id: string) {
+    return join(this.root, z.string().uuid().parse(id), 'attempt.json');
+  }
+
+  /** The attempt first: a request without it is never finished by itself. */
+  private begin(record: CreationRecord) {
+    const { slug, workingDirectory } = record.request;
+    const folder =
+      typeof workingDirectory === 'string' && workingDirectory.trim()
+        ? undefined
+        : defaultedProjectWorkingDirectory(String(slug));
+    this.attempt(record.requestId).write(
+      folder && !existsSync(folder) ? { makesFolder: folder } : {},
+    );
+    this.store(record.requestId).write(record);
+  }
+
+  /** Makes the Project of a saved request. Callers hold its operation lock. */
+  private async publish(
+    record: CreationRecord,
+    publish: PublishProject,
+  ): Promise<ProjectConfig> {
+    let project: ProjectConfig;
+    try {
+      project = await publish(
+        record.projectId,
+        JSON.parse(JSON.stringify(record.request)),
+      );
+      if (project.id !== record.projectId)
+        throw new Error(
+          'Project publication did not retain the reserved identity.',
+        );
+    } catch (error) {
+      let made: boolean;
+      try {
+        made = this.observe(record).phase === 'created';
+      } catch {
+        // Projects can't be read now. The next start finds out and finishes.
+        throw error;
+      }
+      if (made) this.finish(record);
+      else await this.discard(record);
+      throw error;
+    }
+    this.finish(record);
+    return project;
+  }
+
+  /** The Project exists. From here on nothing may make it again. */
+  private finish(record: CreationRecord) {
+    rmSync(this.attemptPath(record.requestId), { force: true });
+    this.store(record.requestId).write({ ...record, phase: 'created' });
+  }
+
+  /**
+   * The Project was not made. Takes back the folder this attempt made, only
+   * while it is empty, and then the request, which reads as absent from then on.
+   */
+  private async discard(record: CreationRecord) {
+    const id = record.requestId;
+    const made = attemptSchema.safeParse(this.attempt(id).read());
+    if (made.success && made.data.makesFolder)
+      await rmdir(made.data.makesFolder).catch(() => {});
+    rmSync(join(this.root, id, 'operation.json'), { force: true });
+    rmSync(this.attemptPath(id), { force: true });
+  }
+
+  /**
+   * At startup, before anyone can delete a Project: finish what was cut off.
+   * Whatever is wrong with the files here, Station still starts.
+   */
+  async finishInterrupted(publish: PublishProject): Promise<void> {
+    if (!existsSync(this.root)) return;
+    try {
+      for await (const entry of await opendir(this.root)) {
+        const id = entry.name;
+        if (
+          !entry.isDirectory() ||
+          !z.string().uuid().safeParse(id).success ||
+          !existsSync(this.attemptPath(id))
+        )
+          continue;
+        const release = await acquireFileMutationLockAsync(
+          join(this.root, id, 'operation.mutation'),
+          { timeoutMs: STARTUP_LOCK_WAIT_MS },
+        ).catch(() => undefined);
+        if (!release) continue;
+        try {
+          await this.finishOne(id, publish);
+        } catch (error) {
+          warnUnfinished(error, id);
+        }
+        await release().catch((error: unknown) => warnUnfinished(error, id));
+      }
+    } catch (error) {
+      warnUnfinished(error);
+    }
+  }
+
+  private async finishOne(id: string, publish: PublishProject) {
+    const record = this.read(id);
+    if (!record) rmSync(this.attemptPath(id), { force: true });
+    else if (
+      record.phase === 'created' ||
+      this.observe(record).phase === 'created'
+    )
+      this.finish(record);
+    else await this.publish(record, publish);
+  }
+
   private read(id: string): CreationRecord | null {
     const value = this.store(id).read();
     if (value === null) return null;
@@ -216,10 +409,7 @@ export class ProjectCreationService {
   async create(
     id: string,
     raw: Record<string, unknown>,
-    publish: (
-      projectId: string,
-      request: Record<string, unknown>,
-    ) => Promise<ProjectConfig>,
+    publish: PublishProject,
   ): Promise<ProjectCreationRequest> {
     z.string().uuid().parse(id);
     const serialized = JSON.stringify(raw);
@@ -237,7 +427,13 @@ export class ProjectCreationService {
     mkdirSync(directory, { recursive: true });
     const release = await acquireFileMutationLockAsync(
       join(directory, 'operation.mutation'),
-    );
+    ).catch((error: unknown) => {
+      if (error instanceof Error && / is held\b/.test(error.message))
+        throw new ProjectCreationRunning(
+          'This Project is still being created.',
+        );
+      throw error;
+    });
     try {
       const prior = this.read(id);
       if (prior) {
@@ -248,9 +444,17 @@ export class ProjectCreationService {
         }
         const observed = this.observe(prior);
         if (observed.phase === 'created' && prior.phase !== 'created') {
-          this.store(id).write({ ...prior, phase: 'created' });
+          this.finish(prior);
         }
-        return observed;
+        if (observed.phase !== 'uncertain' || !existsSync(this.attemptPath(id)))
+          return observed;
+        const project = await this.publish(prior, publish);
+        return {
+          requestId: id,
+          projectId: project.id,
+          phase: 'created',
+          project,
+        };
       }
       const record: CreationRecord = {
         requestId: id,
@@ -258,16 +462,8 @@ export class ProjectCreationService {
         request,
         phase: 'creating',
       };
-      this.store(id).write(record);
-      const project = await publish(
-        record.projectId,
-        JSON.parse(JSON.stringify(record.request)),
-      );
-      if (project.id !== record.projectId)
-        throw new Error(
-          'Project publication did not retain the reserved identity.',
-        );
-      this.store(id).write({ ...record, phase: 'created' });
+      this.begin(record);
+      const project = await this.publish(record, publish);
       return {
         requestId: id,
         projectId: project.id,
