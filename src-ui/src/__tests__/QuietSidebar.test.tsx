@@ -497,6 +497,10 @@ describe('the quiet sidebar', () => {
       // A rail row is named by its tooltip, since its label is hidden.
       if (name !== 'Home') expect(row.getAttribute('title')).toBe(name);
     }
+    // Discover wears the mark of Apps, not a second plus under New Project's.
+    expect(
+      screen.getByRole('button', { name: 'Discover' }).querySelectorAll('rect'),
+    ).toHaveLength(4);
     expect(
       screen.getByRole('button', { name: /^Notes API views/ }),
     ).toBeTruthy();
