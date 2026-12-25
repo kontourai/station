@@ -257,7 +257,7 @@ export function describeProjectDeletion(
               label: 'Copies of older data from a failed update',
               note:
                 olderCopies === 'in-updates'
-                  ? 'They can still contain this Project. Updates shows where they are'
+                  ? 'They can still contain this Project (see Updates)'
                   : 'They can still contain this Project',
             },
           ]

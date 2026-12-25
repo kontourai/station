@@ -216,7 +216,9 @@ it('promises nothing for good while an older copy can still contain the Project'
   expect(dialog.textContent).toContain(
     'Copies of older data from a failed update',
   );
-  expect(dialog.textContent).toContain('Updates shows where they are');
+  expect(dialog.textContent).toContain(
+    'They can still contain this Project (see Updates)',
+  );
   expect(dialog.textContent).toContain('Gone from Station');
   expect(dialog.textContent).toContain('Delete all of this from Station');
   expect(dialog.textContent).not.toContain('for good');

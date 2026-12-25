@@ -923,7 +923,9 @@ export function createSystemUpdateRoutes(
     const serverIdentity: SystemRuntimeIdentity | null =
       readSystemRuntimeIdentity();
     // However this Station was installed: somebody has to be told.
-    const keptHomeData = keptHomeDataSummary(c.req.raw, resolveHomeDir());
+    const keptHomeData = keptHomeDataSummary(c.req.raw, resolveHomeDir()).catch(
+      () => undefined,
+    );
     const provenance = provenanceOfThisServer();
     const provenanceIssue: UpdateProvenanceIssue | null =
       provenance.installKind === 'unknown' ? provenance.reason : null;

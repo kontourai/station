@@ -203,7 +203,7 @@ test('says that an older copy can still contain it, and then promises nothing fo
     stays: [
       {
         label,
-        note: 'They can still contain this Project. Updates shows where they are',
+        note: 'They can still contain this Project (see Updates)',
       },
     ],
   });
