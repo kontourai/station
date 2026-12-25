@@ -133,7 +133,7 @@ import {
 } from './UnconfirmedDiscardConfirm';
 import './chat.css';
 import '../control-surfaces.css';
-import { latePart, pressedPartNotice } from '../latePart';
+import { latePart, pressedPartNotice } from '../LazyBoundary';
 import { AttachedNotice, SkeletonBlock, SkeletonList } from '../state';
 
 type ModelPickerFrame = Pick<

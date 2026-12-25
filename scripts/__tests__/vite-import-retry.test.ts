@@ -41,7 +41,6 @@ async function entryOf(main: string): Promise<string> {
 
 describe('the pieces of a late part', () => {
   const url = 'http://station.test/assets/page.js';
-  const window = new EventTarget();
   type Answer = 'ok' | 'cut' | 404;
   /**
    * A browser that answers each request, by link or by `fetch`, in turn; the
@@ -56,7 +55,6 @@ describe('the pieces of a late part', () => {
       return answers.length > 1 ? answers.shift() : answers[0];
     };
     const failed = new Set<string>();
-    vi.stubGlobal('window', window);
     vi.stubGlobal('document', {
       querySelectorAll: () => [],
       createElement: () => {
@@ -137,15 +135,6 @@ describe('the pieces of a late part', () => {
     await lost;
     expect(asked).toHaveLength(tries * 2);
     await expect(pieces.piece(url)).resolves.toBeUndefined();
-  });
-
-  it('does not wait out a pause once the network is back', async () => {
-    const { pieces } = parts(['cut', 'cut', 'ok']);
-    const asked = pieces.piece(url);
-    await vi.advanceTimersByTimeAsync(1);
-    window.dispatchEvent(new Event('online'));
-    await vi.advanceTimersByTimeAsync(1);
-    await expect(asked).resolves.toBeUndefined();
   });
 });
 

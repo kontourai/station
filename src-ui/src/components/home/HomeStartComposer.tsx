@@ -60,7 +60,11 @@ import {
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import { storedProjectIcon } from '../icons/ProjectIcon';
-import { latePart, PressedPartMissing, PressedPartPending } from '../latePart';
+import {
+  latePart,
+  PressedPartMissing,
+  PressedPartPending,
+} from '../LazyBoundary';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,

@@ -151,8 +151,10 @@ export function measureEntryBundle(outputDir) {
   const stylesheetTags = linkTags.filter((tag) =>
     /\brel="stylesheet"/.test(tag),
   );
-  const modulepreloadTags = linkTags.filter((tag) =>
-    /\brel="modulepreload"/.test(tag),
+  const modulepreloadTags = linkTags.filter(
+    (tag) =>
+      /\brel="modulepreload"/.test(tag) ||
+      (/\brel="preload"/.test(tag) && /\bas="script"/.test(tag)),
   );
 
   if (scriptTags.length === 0 || stylesheetTags.length === 0) {

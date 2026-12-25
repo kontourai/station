@@ -14,8 +14,7 @@ import { type RefObject, useId, useRef, useState } from 'react';
 import { useOptionalVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import { Dialog } from '../Dialog';
 import { CloseGlyph, MicGlyph, TalkGlyph } from '../icons/Glyph';
-import { LazyBoundary } from '../LazyBoundary';
-import { pressedPartNotice } from '../latePart';
+import { LazyBoundary, pressedPartNotice } from '../LazyBoundary';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,

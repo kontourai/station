@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { restoreStartupStyles } from '../lib/startup-styles';
 
 function startLink(href: string, arrived: boolean) {
@@ -15,9 +15,7 @@ const links = () => [
 ];
 
 describe("the document's own stylesheets", () => {
-  beforeEach(() => void vi.useFakeTimers());
   afterEach(() => {
-    vi.useRealTimers();
     for (const link of links()) link.remove();
   });
 
@@ -26,29 +24,19 @@ describe("the document's own stylesheets", () => {
     expect(restoreStartupStyles()).toBeUndefined();
   });
 
-  test('one that was lost is asked for again in its own place', async () => {
+  test('one that was lost is asked for again in its own place, once a try', async () => {
     startLink('/assets/index-a.css', false);
     startLink('/assets/later.css', true);
-    const restored = restoreStartupStyles();
-    await vi.advanceTimersByTimeAsync(250);
+    const first = restoreStartupStyles();
     links()[0]!.dispatchEvent(new Event('error'));
-    await vi.advanceTimersByTimeAsync(1_000);
+    await expect(first).rejects.toMatchObject({ lost: true });
+
+    const second = restoreStartupStyles();
     links()[0]!.dispatchEvent(new Event('load'));
-    await expect(restored).resolves.toBeDefined();
+    await expect(second).resolves.toBeDefined();
     expect(links().map((link) => link.getAttribute('href'))).toEqual([
       '/assets/index-a.css',
       '/assets/later.css',
     ]);
-  });
-
-  test('one that stays away ends the wait, so the page can say so', async () => {
-    startLink('/assets/index-a.css', false);
-    const restored = restoreStartupStyles();
-    const ended = expect(restored).rejects.toThrow("Couldn't load");
-    for (const pause of [250, 1_000, 3_000]) {
-      await vi.advanceTimersByTimeAsync(pause);
-      links()[0]!.dispatchEvent(new Event('error'));
-    }
-    await ended;
   });
 });

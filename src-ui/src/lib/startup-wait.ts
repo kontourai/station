@@ -1,5 +1,5 @@
 /** How long to wait before each try for the start; the last repeats. */
-const WAITS_MS = [2_000, 5_000, 15_000, 30_000] as const;
+const WAITS_MS = [500, 2_000, 5_000, 15_000, 30_000] as const;
 
 /** What every start screen says while a file it needs has not arrived. */
 export const WAITING_FOR_FILES =
@@ -78,7 +78,8 @@ export async function untilStartFilesAreHere<T>(
       } catch (error) {
         if (await reloadForStart(error)) return new Promise(() => {});
         if (!(error as { lost?: boolean }).lost) throw error;
-        arrived ??= sayWaiting();
+        // A single lost file is usually here again before this is read.
+        if (tries) arrived ??= sayWaiting();
         await nextTry(WAITS_MS[Math.min(tries, WAITS_MS.length - 1)]!);
       }
     }

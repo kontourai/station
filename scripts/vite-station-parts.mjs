@@ -26,28 +26,14 @@ export function stationParts(pauses) {
   /** @type {Map<string, Promise<void>>} */
   const arriving = new Map();
 
-  /** The next try, sooner if the browser gets its network back. */
-  const pause = (ms) =>
-    new Promise((resolve) => {
-      const done = () => {
-        clearTimeout(timer);
-        window.removeEventListener('online', done);
-        resolve(undefined);
-      };
-      const timer = setTimeout(done, ms);
-      window.addEventListener('online', done);
-    });
-
+  /** Tries again only for a file that did not arrive. */
   const repeated = async (ask) => {
     for (const ms of pauses) {
       try {
         return await ask();
       } catch (error) {
-        const arrives =
-          error.lost ||
-          /fetch|importing a module script|load failed/i.test(error);
-        if (error.gone || !arrives) throw error;
-        await pause(ms);
+        if (!error.lost) throw error;
+        await new Promise((resolve) => setTimeout(resolve, ms));
       }
     }
     return ask();
@@ -63,7 +49,7 @@ export function stationParts(pauses) {
   const reason = async (url) => {
     let answered = false;
     try {
-      const response = await fetch(url, { credentials: 'same-origin' });
+      const response = await fetch(url);
       answered = response.status === 404 || response.status === 410;
       if (!response.ok) throw response;
       // Read to the end: a connection can break inside a file.
@@ -97,9 +83,10 @@ export function stationParts(pauses) {
     piece(url, nonce) {
       const known = arriving.get(url);
       if (known) return known;
-      const here = [...document.querySelectorAll('link[rel=stylesheet]')].some(
-        (element) => element.href === url,
-      );
+      // The page's own entry script and styles; the entry is running this.
+      const here = [
+        ...document.querySelectorAll('script[src], link[rel=stylesheet]'),
+      ].some((element) => (element.src || element.href) === url);
       const asked = here
         ? Promise.resolve()
         : repeated(() =>
@@ -124,12 +111,14 @@ export function stationParts(pauses) {
      * a module loader that keeps the failure then needs a new document.
      */
     module: (base, alone) =>
-      repeated(base).catch((error) => {
-        // The loader's own words for a file that did not arrive; an error of
-        // the file's code stays what it is.
-        if (/fetch|importing a module script|load failed/i.test(error))
-          Object.assign(error, { lost: true, stuck: !alone });
-        throw error;
-      }),
+      repeated(() =>
+        base().catch((error) => {
+          // The loader's own words for a file that did not arrive; an error
+          // of the file's code stays what it is.
+          if (/dynamically imported|module script/i.test(error))
+            Object.assign(error, { lost: true, stuck: !alone });
+          throw error;
+        }),
+      ),
   };
 }

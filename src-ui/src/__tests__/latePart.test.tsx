@@ -9,9 +9,10 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   failedLazyBoundaries,
+  latePart,
+  PressedPartMissing,
   RECOVERY_WAITS_MS,
 } from '../components/LazyBoundary';
-import { latePart, PressedPartMissing } from '../components/latePart';
 
 type MenuProps = { name: string; onClose: () => void };
 

@@ -69,7 +69,7 @@ describe.each([
   test('are waited for with one sentence, which goes when they are here', async () => {
     const { state, load } = late();
     const opened = wait(load);
-    await pass(0);
+    await pass(600);
     expect(splash()).toBe(SENTENCE);
     await pass(boundary.RECOVERY_WAITS_MS[0] + 100);
     expect(load.mock.calls.length).toBeGreaterThan(1);
