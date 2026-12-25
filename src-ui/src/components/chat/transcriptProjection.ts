@@ -1,4 +1,5 @@
 import type { ChatMessage } from '../../types';
+import { oncePerMessage } from './oncePerMessage';
 
 type TranscriptRowKind =
   | 'message:user'
@@ -14,14 +15,18 @@ interface TranscriptMessageRow {
 
 export type TranscriptRow = TranscriptMessageRow;
 
+const isSystemEvent = oncePerMessage(
+  (message: ChatMessage) =>
+    message.content?.startsWith('[SYSTEM_EVENT]') === true,
+);
+
 /**
  * What tells a turn's rows without an id apart. A failed turn's card is stored
  * as a user row beside the person's own message, and two rows under one key
  * leave a stale copy of the first on screen.
  */
 export function turnRowPart(message: ChatMessage): string {
-  return message.role === 'user' &&
-    message.content?.startsWith('[SYSTEM_EVENT]')
+  return message.role === 'user' && isSystemEvent(message)
     ? 'event'
     : message.role;
 }

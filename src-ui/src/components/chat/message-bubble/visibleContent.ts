@@ -10,6 +10,7 @@ import {
 } from '@kontourai/station-shared/runtime-event-projection';
 import type { ChatMessage } from '../../../types';
 import { WORK_STATUS_WORDS } from '../../../utils/work-status-words';
+import { oncePerMessage } from '../oncePerMessage';
 import {
   isToolCallPart,
   type RunBlock,
@@ -200,6 +201,12 @@ function interruptedContinuationNote(
   };
 }
 
+/** The prompt Continue sends after a sign-in; only its text tells it. */
+const continuesAfterSignIn = oncePerMessage(
+  (msg: Pick<ChatMessage, 'content'>) =>
+    msg.content?.trim() === SIGNED_IN_AGAIN_CONTINUE_PROMPT,
+);
+
 /**
  * The marker for a message Station sent into the chat itself, or undefined
  * for any other row: the prompt Continue sends, a check-back the agent
@@ -223,7 +230,7 @@ export function stationSentNote(
   const continued = interruptedContinuationNote(msg);
   if (continued) return { kind: 'continued', ...continued };
   if (msg.role !== 'user') return;
-  if (msg.content?.trim() === SIGNED_IN_AGAIN_CONTINUE_PROMPT)
+  if (continuesAfterSignIn(msg))
     return {
       kind: 'continued',
       label: 'Continued after signing in',
