@@ -28,18 +28,23 @@ import { TaskOutputRow } from '../TaskOutputsSection';
 
 afterEach(cleanup);
 
-const output = {
+const output: TaskOutputRecord = {
+  schemaVersion: 1,
   id: 'output-1',
+  taskId: 'tides',
+  projectId: 'harbour',
   title: 'January tide table',
   createdAt: '2026-12-20T09:00:00.000Z',
   source: { kind: 'workspace-file', relativePath: 'tides/january.csv' },
   materialization: {
+    kind: 'snapshot',
+    contentAvailable: true,
     mediaType: 'text/csv',
     byteLength: 2048,
     digest: 'sha256:0',
     fileName: 'january.csv',
   },
-} as TaskOutputRecord;
+};
 
 test('a right-click on an output starts with View and ends with Delete', () => {
   const onDelete = vi.fn();

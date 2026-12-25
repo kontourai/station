@@ -11,19 +11,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const write = (state: WriteState, check = vi.fn(async () => undefined)) => ({
-  state,
-  pending: false,
-  run: vi.fn(async () => undefined),
-  retry: vi.fn(async () => undefined),
-  reset: vi.fn(),
-  check,
-});
-
 test('a move without an answer is looked up by Station, with growing pauses', () => {
   const check = vi.fn(async () => undefined);
   const show = (state: WriteState) => (
-    <TaskMoveNotice write={write(state, check)} />
+    <TaskMoveNotice write={{ state, check, retry: vi.fn() }} />
   );
   const { rerender } = render(show({ kind: 'unconfirmed' }));
   expect(screen.getByRole('status').textContent).toBe('Still moving…');

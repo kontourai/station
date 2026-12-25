@@ -18,6 +18,7 @@ import {
   useState,
 } from 'react';
 import { AttachedNotice } from '../../components/state/AttachedNotice';
+import type { WriteState } from '../../hooks/useConfirmedWrite';
 import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
 
@@ -71,7 +72,11 @@ export function useTaskStatusMove(task: TaskRecord) {
 export function TaskMoveNotice({
   write: { state, check, retry },
 }: {
-  write: ReturnType<typeof useTaskStatusWrite>;
+  write: {
+    state: WriteState;
+    check: () => Promise<unknown>;
+    retry: () => Promise<unknown>;
+  };
 }) {
   const [attempt, setAttempt] = useState(0);
   const looks = useRef(0);
