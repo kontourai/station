@@ -1,7 +1,8 @@
 import type { TaskIdentity } from '@kontourai/station-contracts/task-graph';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
-import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
+import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
 import {
   type TaskRelationshipAuthority,
   TaskRelationshipError,
@@ -63,7 +64,8 @@ export interface TaskRelationshipRouteAdapters {
 }
 
 export function createTaskRelationshipRoutes(
-  graph: TaskGraphService,
+  graph: AuthoredTaskGraph,
+  authorOf: (request: Request) => ChangeAuthor,
   adapters: TaskRelationshipRouteAdapters,
 ) {
   const app = new Hono();
@@ -144,7 +146,9 @@ export function createTaskRelationshipRoutes(
     if (!input.success || input.data.parent.taskId !== c.req.param('taskId'))
       throw new TaskRelationshipError('invalid');
     const access = await authority(c.req.raw);
-    const result = await graph.createChildTask(input.data, access);
+    const result = await graph
+      .by(authorOf(c.req.raw))
+      .createChildTask(input.data, access);
     delivery(c.req.raw);
     readableTask(input.data.parent, access, true);
     readableTask(
@@ -160,7 +164,9 @@ export function createTaskRelationshipRoutes(
     if (!input.success || input.data.child.taskId !== c.req.param('taskId'))
       throw new TaskRelationshipError('invalid');
     const access = await authority(c.req.raw);
-    const result = await graph.setTaskParent(input.data, access);
+    const result = await graph
+      .by(authorOf(c.req.raw))
+      .setTaskParent(input.data, access);
     delivery(c.req.raw);
     for (const task of [result.child, result.parent, result.previousParent])
       if (task) readableTask(task, access, true);
@@ -203,10 +209,9 @@ export function createTaskRelationshipRoutes(
     if (!input.success || input.data.task.taskId !== c.req.param('taskId'))
       throw new TaskRelationshipError('invalid');
     const access = await authority(c.req.raw, input.data.conversationId);
-    const result = await graph.setTaskWorkChat(
-      { ...input.data, linked },
-      access,
-    );
+    const result = await graph
+      .by(authorOf(c.req.raw))
+      .setTaskWorkChat({ ...input.data, linked }, access);
     delivery(c.req.raw);
     // Repeat the current reader check after the awaited mutation, before delivery.
     const task = graph.readTask(result.task.taskId);

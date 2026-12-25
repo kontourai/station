@@ -22,6 +22,7 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture.js';
 import type {
@@ -276,6 +277,7 @@ async function fixture(observe = true) {
 
   const conversation = new TaskRoomConversationModule({
     graph,
+    authorOf: () => TEST_AUTHOR,
     work,
     room: () => room,
     authorize,

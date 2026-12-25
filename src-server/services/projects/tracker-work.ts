@@ -18,8 +18,9 @@ import { z } from 'zod/v3';
 import type { ProjectTaskRoomRuntime } from '../orchestration/project-task-room-runtime.js';
 import type { TaskWriteBackStore } from '../orchestration/task-write-back-store.js';
 import { readMergedPullRequestByIdentity } from '../pull-requests/pull-request-identity-read.js';
+import type { ChangeAuthor } from './task-change-author.js';
 import { sameKeptPullRequest } from './task-close-out.js';
-import type { TaskGraphService } from './task-graph-service.js';
+import type { AuthoredTaskGraph } from './task-graph-service.js';
 import { openTracker, TrackerError, trackerKey } from './tracker-account.js';
 
 type Connection = NonNullable<Awaited<ReturnType<typeof openTracker>>>;
@@ -30,8 +31,8 @@ type Deps = {
   canRead: (request: Request, sessionId: string) => boolean;
   project: (slug: string) => { id: string; createdAt?: string } | undefined;
   tasks: Pick<
-    TaskGraphService,
-    'readTask' | 'createTaskForWorkItem' | 'listKeptDeclaredPullRequests'
+    AuthoredTaskGraph,
+    'readTask' | 'by' | 'listKeptDeclaredPullRequests'
   >;
   room: Pick<
     ProjectTaskRoomRuntime,
@@ -41,6 +42,7 @@ type Deps = {
   summary: (task: TaskRecord) => string | undefined;
   providers: () => IPullRequestProvider[];
   origin: (request: Request) => ClientOrigin | undefined;
+  author: (request: Request) => ChangeAuthor;
   key?: typeof trackerKey;
   send?: typeof fetch;
 };
@@ -455,19 +457,21 @@ export function createTrackerWork(deps: Deps) {
       if (command.op === 'import') {
         if (command.review !== review || !current())
           throw new TrackerError(stale);
-        const created = await deps.tasks.createTaskForWorkItem(
-          {
-            projectId: slug,
-            title: issue.title,
-            createdBy: 'user',
-            sourceProvider: command.provider,
-            workItemRef: issue.ref,
-          },
-          new Date().toISOString(),
-          deps.origin(request),
-          current,
-          observed.target.native_id,
-        );
+        const created = await deps.tasks
+          .by(deps.author(request))
+          .createTaskForWorkItem(
+            {
+              projectId: slug,
+              title: issue.title,
+              createdBy: 'user',
+              sourceProvider: command.provider,
+              workItemRef: issue.ref,
+            },
+            new Date().toISOString(),
+            deps.origin(request),
+            current,
+            observed.target.native_id,
+          );
         if (created.task.workItemNativeId !== observed.target.native_id)
           throw new TrackerError(
             'Another Task has an unverified or different issue with this key.',

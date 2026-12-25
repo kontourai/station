@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import crypto from 'node:crypto';
 import {
   copyFileSync,
@@ -104,6 +105,10 @@ import { AgentCatalogRefreshingError } from '../execution-target/execution-targe
 import { JsonFileStore } from '../infra/json-store.js';
 import { captureExecutionWorkspaceBinding } from '../orchestration/execution-workspace-binding.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
+import type {
+  RecordedChangesStore,
+  TaskChangeMark,
+} from '../orchestration/recorded-changes-store.js';
 import type { SessionOwnerStamp } from '../orchestration/session-owner-attribution.js';
 import { createIsolatedTaskSearch } from '../search/isolated-task-search.js';
 import { taskBelongsToProject } from './project-local-id.js';
@@ -115,6 +120,8 @@ import {
 } from './project-workspace-path.js';
 import { TaskContextAdmissionError } from './task-brief.js';
 import type { TaskBriefSource } from './task-brief-source.js';
+import type { ChangeAuthor } from './task-change-author.js';
+import { type TaskChange, taskChanges } from './task-change-diff.js';
 import type {
   TaskDispatchAgentStart,
   TaskDispatchExecutionAuthority,
@@ -174,6 +181,12 @@ interface TaskGraphStoreData {
   /** Private mutation receipts for identity-only declared PR curation. */
   declaredPullRequestKeeps: PersistedDeclaredPullRequestKeep[];
   declaredPullRequestKeepTombstones: PersistedDeclaredPullRequestKeepTombstone[];
+  /**
+   * The number of each Task's last recorded change, saved with the change
+   * itself. After a stop it tells whether that change reached this file. Kept
+   * beside the Tasks, so no reader of a Task ever sees it.
+   */
+  lastChanges?: { taskId: string; taskCreatedAt: string; changeId: string }[];
 }
 
 type PersistedDeclaredPullRequestKeep = TaskKeptDeclaredPullRequest & {
@@ -219,6 +232,13 @@ export interface TaskReferenceCommitAuthorization {
 }
 
 export class TaskStatusNotFoundError extends Error {}
+
+/** A save that changes a Task without saying who does it. Nothing was saved. */
+export class TaskChangeAuthorMissingError extends Error {
+  constructor() {
+    super('A change to a Task must say who makes it.');
+  }
+}
 
 export class TaskStatusLockedError extends Error {
   constructor() {
@@ -385,6 +405,14 @@ interface TaskGraphServiceDeps {
    */
   isWorkspaceBusy?: (path: string) => boolean;
   logger?: TaskGraphServiceLogger;
+  /**
+   * Where every change is recorded with its author. With it, a change that
+   * names no author is refused. Absent only in tests of this service alone.
+   */
+  recordedChanges?: {
+    readonly store: RecordedChangesStore;
+    stationId(): string;
+  };
   /** Injectable only to make cross-instance contention deterministic in tests. */
   acquireMutationLock?: FileMutationLock;
 }
@@ -760,6 +788,7 @@ const TASK_GRAPH_ROOT_ALLOWED_KEYS = [
   'answerNarrativePins',
   'declaredPullRequestKeeps',
   'declaredPullRequestKeepTombstones',
+  'lastChanges',
 ] as const;
 const TASK_RECORD_KEYS = [
   'parent',
@@ -2076,6 +2105,33 @@ function taskWorktreeProjection(
   };
 }
 
+type TaskChangeFunction =
+  | 'createTask'
+  | 'createTaskForWorkItem'
+  | 'createTaskIdempotent'
+  | 'createChildTask'
+  | 'setTaskParent'
+  | 'setTaskWorkChat'
+  | 'startTaskRoomWork'
+  | 'updateTaskTitle'
+  | 'updateTaskStatus'
+  | 'setCloseOnMerge'
+  | 'reopenOnOverview'
+  | 'setPullRequestWatch'
+  | 'holdTaskForPullRequestWatch'
+  | 'completeTaskOnMerge'
+  | 'resumeTask'
+  | 'completeProposalAcceptance'
+  | 'createLink'
+  | 'createTaskReference'
+  | 'recordAutomationTaskRun'
+  | 'keepDeclaredPullRequest'
+  | 'deleteKeptDeclaredPullRequest'
+  | 'transferRoom';
+export type TaskChanges = Pick<TaskGraphService, TaskChangeFunction>;
+/** The Task store as the product sees it: to change a Task, say who does it. */
+export type AuthoredTaskGraph = Omit<TaskGraphService, TaskChangeFunction>;
+
 export class TaskGraphService {
   private readCache?: {
     text: string;
@@ -2125,6 +2181,9 @@ export class TaskGraphService {
   private readonly acquireMutationLock: FileMutationLock;
   private readonly projectService?: Pick<ProjectService, 'getProject'>;
   private readonly localProjectIdFor?: (identity: string) => string | undefined;
+  private readonly recordedChanges: TaskGraphServiceDeps['recordedChanges'];
+  /** Set only while a function reached through `by` runs. */
+  private readonly author = new AsyncLocalStorage<ChangeAuthor>();
   /**
    * archive#1501, seam S4. Captured with `projectService` at this
    * Module's construction seam, so the two can never answer differently about
@@ -2180,6 +2239,7 @@ export class TaskGraphService {
     this.resolveProjectWorkspace = deps.resolveProjectWorkspace;
     this.workflowSidecarReader = deps.workflowSidecarReader;
     this.logger = deps.logger;
+    this.recordedChanges = deps.recordedChanges;
     this.storePath = join(projectHomeDir, 'task-graph.json');
     this.factoryStorePath = join(projectHomeDir, 'open-factory', 'runs.json');
     this.store = createTaskGraphStore(this.storePath);
@@ -2370,17 +2430,147 @@ export class TaskGraphService {
     );
     try {
       this.readCache = undefined;
-      const data = this.reconcileExpiredDispatchReservations(this.loadStore());
+      const loaded = this.loadStore();
+      const data = this.reconcileExpiredDispatchReservations(loaded);
       const next = transition(structuredClone(data));
       assertTransferFences(data, next.data);
-      validateTaskGraphStoreData(next.data, this.storePath);
-      if (!hasTaskResumeFormat(data) && hasTaskResumeFormat(next.data))
-        this.retainPreResumeSnapshot();
-      this.store.write(next.data);
+      this.saveRecorded(
+        next.data,
+        [
+          // Somebody else's save put these back. It is not that person's change.
+          [
+            taskChanges(loaded, data),
+            { kind: 'station', reason: 'expired_start' },
+          ],
+          [taskChanges(data, next.data), this.author.getStore()],
+        ],
+        () => {
+          validateTaskGraphStoreData(next.data, this.storePath);
+          if (!hasTaskResumeFormat(data) && hasTaskResumeFormat(next.data))
+            this.retainPreResumeSnapshot();
+          this.store.write(next.data);
+        },
+      );
       return next.result;
     } finally {
       await release();
     }
+  }
+
+  /**
+   * Saves the Task file together with who changed what
+   * (`recorded-changes-store.ts` has the order). Runs under the store's lock.
+   */
+  private saveRecorded(
+    data: TaskGraphStoreData,
+    changes: readonly (readonly [TaskChange[], ChangeAuthor | undefined])[],
+    write: () => void,
+  ): void {
+    if (!this.recordedChanges) {
+      write();
+      return;
+    }
+    const { store, stationId } = this.recordedChanges;
+    const drafts = changes.flatMap(([list, author]) =>
+      list.map((change) => {
+        if (!author) throw new TaskChangeAuthorMissingError();
+        return {
+          ...change,
+          projectId: this.recordedProjectId(change.projectId),
+          author,
+        };
+      }),
+    );
+    if (drafts.length === 0) {
+      write();
+      return;
+    }
+    const station = stationId();
+    // The file on disk still carries the numbers of the last save.
+    store.settle(station, this.changeMarks(data));
+    const ids = store.begin(station, drafts);
+    const last = new Map(
+      (data.lastChanges ?? []).map((entry) => [entry.taskId, entry]),
+    );
+    for (const [index, { task }] of drafts.entries())
+      last.set(task.id, {
+        taskId: task.id,
+        taskCreatedAt: task.createdAt,
+        changeId: ids[index]!,
+      });
+    data.lastChanges = [...last.values()];
+    try {
+      write();
+    } catch (error) {
+      store.abandon(ids);
+      throw error;
+    }
+    try {
+      store.finish(ids);
+    } catch (error) {
+      // The change is saved and carries its number: the next save ends it.
+      this.logger?.warn('A recorded Task change is not marked done yet', {
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  private recordedProjectId(identity: string): string {
+    return this.localProjectIdFor?.(identity) ?? identity;
+  }
+
+  private changeMarks(data: TaskGraphStoreData): TaskChangeMark[] {
+    const numbers = new Map(
+      (data.lastChanges ?? []).map((entry) => [
+        `${entry.taskCreatedAt}:${entry.taskId}`,
+        entry.changeId,
+      ]),
+    );
+    return data.tasks.map((task) => ({
+      task: { id: task.id, createdAt: task.createdAt },
+      projectId: this.recordedProjectId(task.projectId),
+      changeId: numbers.get(`${task.createdAt}:${task.id}`),
+    }));
+  }
+
+  /** At the start: ends what a stop left open, and notices a restored backup. */
+  async settleRecordedChanges(): Promise<void> {
+    const recorded = this.recordedChanges;
+    if (!recorded) return;
+    const release = await this.acquireMutationLock(
+      `${this.storePath}.mutation`,
+    );
+    try {
+      recorded.store.settle(
+        recorded.stationId(),
+        this.changeMarks(this.loadStore()),
+      );
+    } finally {
+      await release();
+    }
+  }
+
+  /**
+   * The functions that change Tasks, done by `author`. The product only gets
+   * them here (`AuthoredTaskGraph`), so a caller that does not say who it is does not
+   * compile. The author holds for that one call and what it awaits. `undefined`
+   * is for a composition without sign-ins, in tests: a store that records
+   * refuses it.
+   */
+  by(author: ChangeAuthor | undefined): TaskChanges {
+    return new Proxy<TaskChanges>(this, {
+      get: (_graph, name) => {
+        const change: unknown = Reflect.get(this, name);
+        return typeof change === 'function'
+          ? (...input: unknown[]) =>
+              this.asAuthor(author, () => Reflect.apply(change, this, input))
+          : change;
+      },
+    });
+  }
+
+  private asAuthor<T>(author: ChangeAuthor | undefined, change: () => T): T {
+    return author ? this.author.run(author, change) : change();
   }
 
   /**
@@ -4888,10 +5078,8 @@ export class TaskGraphService {
         try {
           return {
             kind: 'reserved',
-            reservation: await this.reserveTaskDispatch(
-              taskId,
-              input,
-              agentStart,
+            reservation: await this.asAuthor(input.author, () =>
+              this.reserveTaskDispatch(taskId, input, agentStart),
             ),
           };
         } catch (error) {
@@ -4906,10 +5094,12 @@ export class TaskGraphService {
           reservation as TaskDispatchReservation,
         ),
       associate: (reservation, input, association) =>
-        this.associateTaskDispatch(
-          reservation as TaskDispatchReservation,
-          input,
-          association,
+        this.asAuthor(input.author, () =>
+          this.associateTaskDispatch(
+            reservation as TaskDispatchReservation,
+            input,
+            association,
+          ),
         ),
       markIndeterminate: (reservation) =>
         this.markDispatchReservationIndeterminate(
@@ -4917,7 +5107,11 @@ export class TaskGraphService {
         ),
       releaseReservation: async (reservation) => {
         const retained = reservation as TaskDispatchReservation;
-        const outcome = await this.releaseTaskDispatchReservation(retained);
+        // The start did not work out, and Station puts the Task back.
+        const outcome = await this.asAuthor(
+          { kind: 'station', reason: 'failed_start' },
+          () => this.releaseTaskDispatchReservation(retained),
+        );
         if (
           outcome.kind === 'released' &&
           retained.persisted.priorStatus === 'done'

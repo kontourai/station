@@ -16,7 +16,8 @@ import {
   TaskRoomAnswerUnavailableError,
 } from '../orchestration/project-task-room-runtime.js';
 import { ReceiverExecutionRefusal } from './project-contribution-service.js';
-import type { TaskGraphService } from './task-graph-service.js';
+import type { ChangeAuthor } from './task-change-author.js';
+import type { AuthoredTaskGraph } from './task-graph-service.js';
 import type {
   TaskRoomInvocationAdmission,
   TaskRoomWorkModule,
@@ -24,7 +25,8 @@ import type {
 } from './task-room-work-module.js';
 
 interface Dependencies {
-  graph: Pick<TaskGraphService, 'startTaskRoomWork'>;
+  graph: Pick<AuthoredTaskGraph, 'by'>;
+  authorOf(request: Request): ChangeAuthor;
   readAgentLabel?(agentId: string): Promise<string | undefined>;
   work: TaskRoomWorkModule;
   room(): ProjectTaskRoomRuntime | undefined;
@@ -168,10 +170,9 @@ export class TaskRoomConversationModule {
       current.requesterId !== scope.requesterId
     )
       return;
-    const started = await this.deps.graph.startTaskRoomWork(
-      record.taskId,
-      record.taskCreatedAt,
-    );
+    const started = await this.deps.graph
+      .by(this.deps.authorOf(request))
+      .startTaskRoomWork(record.taskId, record.taskCreatedAt);
     if (started.changed)
       await room.message({
         taskId: record.taskId,

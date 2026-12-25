@@ -392,6 +392,7 @@ import {
 } from './project-room-setup.js';
 import { createProjectRoomTaskContext } from './project-room-task-context.js';
 import { createProjectSharingStepUp } from './project-sharing-step-up.js';
+import { createRequestChangeAuthor } from './request-change-author.js';
 import { bindWorkFollowUp } from './runtime-work-follow-up.js';
 import { createTaskInboxProjection } from './task-inbox-projection.js';
 import { runtimeToolLibraryDependencies } from './tool-library-runtime.js';
@@ -1170,8 +1171,8 @@ import type { StationBasisCompositionInvariantError } from '../../services/proje
 import { createTaskBasisRuntimeComposition } from '../../services/projects/task-basis-runtime-composition.js';
 import { composeTaskBriefSource } from '../../services/projects/task-brief-source.js';
 import { createTaskCloseOut } from '../../services/projects/task-close-out.js';
-import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
-import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { AuthoredTaskDispatcher } from '../../services/projects/task-dispatcher.js';
+import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
 import { verifyTaskReviewEvidence } from '../../services/projects/task-review-evidence.js';
 import { TaskReviewModule } from '../../services/projects/task-review-module.js';
 import { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
@@ -1690,8 +1691,8 @@ export interface ConfigureRuntimeRoutesContext {
   secretBindingAdministration: SecretBindingAdministration &
     IntegrationSecretResolver;
   secretBindingIntegrationAdministration: SecretBindingIntegrationAdministration;
-  taskGraphService: TaskGraphService;
-  taskDispatcher: TaskDispatcher;
+  taskGraphService: AuthoredTaskGraph;
+  taskDispatcher: AuthoredTaskDispatcher;
   /**
    * Exact-identity tracker reads (#4003): the runtime's one observer, shared
    * by Start Task, the Task's linked-item header, `get_task_brief` and (wired
@@ -2281,6 +2282,7 @@ export function configureRuntimeRoutes(
   };
   const roomConversation = new TaskRoomConversationModule({
     graph: context.taskGraphService,
+    authorOf: (request) => changeAuthorOf(request),
     work: taskRoomWork,
     readAgentLabel: async (id) => {
       try {
@@ -2907,6 +2909,7 @@ export function configureRuntimeRoutes(
       isOwnerDevice: readMarkerOwnerDevice,
     });
   };
+  const signedInAs = new WeakMap<Request, PrincipalRef>();
   const conversationReadAuthorityForRequest = (request: Request) => {
     const authority = conversationRequestAuthorities.get(request);
     if (!authority) {
@@ -2964,6 +2967,7 @@ export function configureRuntimeRoutes(
       throw error;
     }
     conversationRequestAuthorities.set(c.req.raw, authority);
+    signedInAs.set(c.req.raw, resolveOrchestrationRequestPrincipal(c));
     await next();
   };
   /**
@@ -4141,6 +4145,23 @@ export function configureRuntimeRoutes(
   // acting for no one.
   const sessionOwnerForRequest = (principalId: string, request: Request) =>
     sessionOwnerStampFor(principalId, resolveAgentDispatchActor(request));
+  // Who a change made by a request is recorded for.
+  const changeAuthorOf = createRequestChangeAuthor({
+    principalOf: (request) => {
+      const principal = signedInAs.get(request);
+      if (!principal) throw new Error('The request has no resolved sign-in');
+      return principal;
+    },
+    resolveCaller: (request) =>
+      resolveStationControlCallerForRequest(
+        request,
+        resolveStationControlCallerRecord,
+      ),
+    startedMetadata: (sessionId) =>
+      context.orchestrationService.firstStartedMetadataOfThread(sessionId),
+    recordedOwner: (sessionId) =>
+      context.orchestrationService.sessionRecordedOwnerId(sessionId),
+  });
   if (context.pluginGatewaySource)
     context.app.route('', createPluginToolGatewayRoutes());
   context.app.route('', createEngineOAuthProxyRoutes());
@@ -7085,6 +7106,7 @@ export function configureRuntimeRoutes(
     createTaskOutputRoutes(taskOutputs, {
       resolveHtmlReply: resolveKeptVisualReply,
       taskGraph: context.taskGraphService,
+      authorOf: changeAuthorOf,
       sessionOutputs: context.orchestrationService.sessionOutputs,
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       canReadSession: (sessionId, authority) =>
@@ -7269,6 +7291,7 @@ export function configureRuntimeRoutes(
     '/api/tasks',
     createTaskRelationshipRoutes(
       context.taskGraphService,
+      changeAuthorOf,
       taskRelationshipAuthority,
     ),
   );
@@ -7484,6 +7507,7 @@ export function configureRuntimeRoutes(
           conversationReadAuthorityForRequest(request).userId,
           request,
         ),
+      authorForRequest: changeAuthorOf,
       canReadSession: (sessionId, authority) =>
         context.orchestrationService.canUserReadSession(sessionId, authority),
       sessionInventory,
@@ -7955,6 +7979,7 @@ export function configureRuntimeRoutes(
           taskOutputs.validateFeedbackTarget(scope, target),
       },
       taskGraph: context.taskGraphService,
+      authorOf: changeAuthorOf,
       projectForId: (id) => {
         const project = context.projectService
           .listProjects()
@@ -14345,7 +14370,9 @@ export function configureRuntimeRoutes(
       listKeptDeclaredPullRequests: (taskId) =>
         context.taskGraphService.listKeptDeclaredPullRequests(taskId),
       holdTaskForPullRequestWatch: (input) =>
-        context.taskGraphService.holdTaskForPullRequestWatch(input),
+        context.taskGraphService
+          .by({ kind: 'station', reason: 'pull_request_watch' })
+          .holdTaskForPullRequestWatch(input),
       // A Task names its Project by id or, for Tasks created against a
       // slug, by slug.
       project: (projectId) => {
@@ -15416,6 +15443,7 @@ export function configureRuntimeRoutes(
                   ),
                 project: (slug) => context.projectService.getProject(slug),
                 tasks: context.taskGraphService,
+                author: changeAuthorOf,
                 room: projectTaskRoomRuntime,
                 history: context.orchestrationEventStore.taskWriteBackStore(),
                 summary: (task) =>
@@ -15493,6 +15521,7 @@ export function configureRuntimeRoutes(
           conversationReadAuthorityForRequest(request).userId,
           request,
         ),
+      changeAuthorForRequest: changeAuthorOf,
       intentBindingDeps: {
         taskGraphService: context.taskGraphService,
         taskDispatcher: context.taskDispatcher,
@@ -17283,6 +17312,13 @@ export function configureRuntimeRoutes(
                 c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
               ).id,
               c.req.raw,
+            ),
+          authorForRequest: (c) =>
+            changeAuthorOf(
+              c.req.raw,
+              resolveOrchestrationRequestPrincipal(
+                c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
+              ),
             ),
           projectFolder: resolveWorkspacePath,
         },

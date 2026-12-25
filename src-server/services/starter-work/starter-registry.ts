@@ -28,8 +28,9 @@ import type {
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import type { FullAccessGrant } from '../../security/coding-authority.js';
 import type { SessionOwnerStamp } from '../orchestration/session-owner-attribution.js';
-import type { TaskDispatcher } from '../projects/task-dispatcher.js';
-import type { TaskGraphService } from '../projects/task-graph-service.js';
+import type { ChangeAuthor } from '../projects/task-change-author.js';
+import type { AuthoredTaskDispatcher } from '../projects/task-dispatcher.js';
+import type { AuthoredTaskGraph } from '../projects/task-graph-service.js';
 import type {
   StarterOwnerAdapter,
   StarterOwnerResolution,
@@ -231,10 +232,10 @@ export class StarterRegistry {
   constructor(
     private readonly module: StarterWorkModule,
     private readonly tasks: Pick<
-      TaskGraphService,
-      'createTaskIdempotent' | 'readTaskForOpen' | 'readTaskGraph'
+      AuthoredTaskGraph,
+      'by' | 'readTaskForOpen' | 'readTaskGraph'
     >,
-    private readonly dispatcher: TaskDispatcher,
+    private readonly dispatcher: AuthoredTaskDispatcher,
     private readonly readiness: StarterLaunchReadiness,
     private readonly sessions: StarterSessionOwner,
     private readonly owners?: StarterOwnerAdapter,
@@ -478,6 +479,7 @@ export class StarterRegistry {
     fullAccessGrant: FullAccessGrant | null,
     /** The launching request's owner stamp for the dispatched session. */
     owner: SessionOwnerStamp,
+    author: ChangeAuthor,
     /** #1796: the launching request's server-derived origin, for receipts. */
     clientOrigin?: ClientOrigin,
   ): Promise<StartTaskStarterLaunchResult> {
@@ -489,7 +491,7 @@ export class StarterRegistry {
         reason: readiness.reason,
         retrySafe: true,
       };
-    const task = await this.tasks.createTaskIdempotent(
+    const task = await this.tasks.by(author).createTaskIdempotent(
       {
         ...input.task,
         agentId: input.task.agentId ?? readiness.agentId,
@@ -581,6 +583,7 @@ export class StarterRegistry {
       agentId: input.dispatch?.agentId ?? task.agentId ?? readiness.agentId,
       skillName: input.dispatch?.skillName ?? task.skillName,
       sourceSurface: 'starter-work',
+      author,
       fullAccessGrant,
       // #1796: the server-derived origin, never one the body carried.
       clientOrigin,

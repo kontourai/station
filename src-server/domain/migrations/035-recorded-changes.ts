@@ -1,0 +1,83 @@
+/**
+ * Who changed a Task or a Project, what and when.
+ *
+ * - `recorded_changes`: one row per event of a change, only ever added. A
+ *   change begins as `begun`, before the Task file is written, and ends with a
+ *   row of its own: `done`, or `not_done` when the file never got it.
+ *   `restored` and `gap` say that a backup came back: `state_of` is the change
+ *   the Task then stood at. A chain is one Task, or one Project.
+ * - `recorded_change_texts` and `recorded_change_names`: the old and new
+ *   values, and what people were called then. They stand beside the row, so
+ *   they can go without changing it.
+ * - `recorded_people`: which signed-in id a number stands for. A row above
+ *   holds only the number: an id can be a person's login, and the row stays.
+ *   This table never leaves the Station.
+ */
+export const RECORDED_CHANGES_MIGRATION = `
+CREATE TABLE IF NOT EXISTS recorded_people (
+  number TEXT PRIMARY KEY,
+  principal_id TEXT NOT NULL UNIQUE,
+  -- For a device whose person Station knew when it first appeared.
+  belongs_to TEXT,
+  first_seen TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS recorded_changes (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  change_id TEXT NOT NULL CHECK (length(change_id) BETWEEN 1 AND 128),
+  event TEXT NOT NULL CHECK (event IN ('begun', 'done', 'not_done', 'restored', 'gap')),
+  chain TEXT NOT NULL,
+  station_id TEXT NOT NULL CHECK (length(station_id) BETWEEN 1 AND 256),
+  project_id TEXT NOT NULL,
+  task_id TEXT,
+  task_created_at TEXT,
+  -- When it happened, and when it reached this table.
+  at TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  what TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(what)),
+  state_of TEXT,
+  author_kind TEXT CHECK (author_kind IN ('person', 'agent', 'automation', 'station', 'not_recorded')),
+  person TEXT,
+  agent TEXT,
+  session_id TEXT,
+  turn_id TEXT,
+  owner TEXT,
+  acting_for TEXT,
+  automation TEXT,
+  reason TEXT,
+  about_person TEXT,
+  about_invitation TEXT,
+  approval TEXT CHECK (approval IS NULL OR json_valid(approval)),
+  UNIQUE (change_id, event),
+  CHECK ((task_id IS NULL) = (task_created_at IS NULL)),
+  CHECK (event NOT IN ('restored', 'gap') OR author_kind = 'station'),
+  -- A change that began says who. Its ending points to it by the same number.
+  CHECK (event <> 'begun' OR author_kind IS NOT NULL)
+) STRICT;
+CREATE INDEX IF NOT EXISTS idx_recorded_changes_chain
+  ON recorded_changes(chain, seq);
+CREATE TRIGGER IF NOT EXISTS recorded_changes_no_update
+BEFORE UPDATE ON recorded_changes
+BEGIN
+  SELECT RAISE(ABORT, 'recorded changes are only ever added');
+END;
+CREATE TRIGGER IF NOT EXISTS recorded_changes_no_delete
+BEFORE DELETE ON recorded_changes
+BEGIN
+  SELECT RAISE(ABORT, 'recorded changes are only ever added');
+END;
+
+CREATE TABLE IF NOT EXISTS recorded_change_texts (
+  change_id TEXT NOT NULL,
+  field TEXT NOT NULL,
+  before TEXT,
+  after TEXT,
+  PRIMARY KEY (change_id, field)
+) STRICT;
+CREATE TABLE IF NOT EXISTS recorded_change_names (
+  change_id TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('person', 'agent', 'owner', 'acting_for', 'automation', 'about')),
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 512),
+  PRIMARY KEY (change_id, role)
+) STRICT;
+`;

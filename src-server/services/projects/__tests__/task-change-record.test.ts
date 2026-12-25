@@ -1,0 +1,329 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RECORDED_CHANGES_MIGRATION } from '../../../domain/migrations/035-recorded-changes.js';
+import { createSqliteRecordedChangesStore } from '../../orchestration/recorded-changes-store.js';
+import type { ChangeAuthor } from '../task-change-author.js';
+import {
+  TaskChangeAuthorMissingError,
+  TaskGraphService,
+} from '../task-graph-service.js';
+
+const MAYA: ChangeAuthor = {
+  kind: 'person',
+  person: { id: 'human:tailscale-serve:maya@example.test', name: 'Maya' },
+};
+
+let home: string;
+let db: DatabaseSync;
+const open = (database = db) => {
+  const store = createSqliteRecordedChangesStore(database);
+  const graph = new TaskGraphService(home, {
+    resolveProjectWorkspace: () => home,
+    recordedChanges: { store, stationId: () => 'station-1' },
+  });
+  return { store, graph };
+};
+const file = () => join(home, 'task-graph.json');
+const chainOf = (
+  store: ReturnType<typeof open>['store'],
+  task: { id: string; createdAt: string },
+) => store.chain({ task });
+
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'station-task-record-'));
+  db = new DatabaseSync(':memory:');
+  db.exec(RECORDED_CHANGES_MIGRATION);
+});
+
+afterEach(() => rmSync(home, { recursive: true, force: true }));
+
+describe('who changed a Task', () => {
+  test('records what changed, by whom, and keeps the sign-in out of it', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    await graph.by(MAYA).updateTaskTitle(task.id, 'Berths', task.createdAt);
+
+    const chain = chainOf(store, task);
+    expect(chain.map(({ event }) => event)).toEqual([
+      'begun',
+      'done',
+      'begun',
+      'done',
+    ]);
+    expect(chain[0]!.what).toContain('created');
+    expect(chain[2]!.what).toEqual(['title']);
+    expect(store.texts(chain[2]!.id)).toEqual([
+      { field: 'title', before: 'Berth plan', after: 'Berths' },
+    ]);
+    // One number for one person, and it says nothing about the sign-in.
+    expect(chain[2]!.person).toBe(chain[0]!.person);
+    expect(JSON.stringify(chain)).not.toMatch(/maya|tailscale/i);
+  });
+
+  test('refuses a change that names no author, and saves nothing', async () => {
+    const { store, graph } = open();
+    await expect(
+      graph.createTask({ projectId: 'harbor', title: 'Nobody' }),
+    ).rejects.toBeInstanceOf(TaskChangeAuthorMissingError);
+    expect(graph.listTasks()).toEqual([]);
+    expect(store.chain({ projectId: 'harbor' })).toEqual([]);
+  });
+
+  test('when the record cannot be saved, the change does not happen', async () => {
+    const { graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    db.exec(
+      `CREATE TRIGGER full BEFORE INSERT ON recorded_changes BEGIN SELECT RAISE(ABORT, 'disk full'); END`,
+    );
+    await expect(
+      graph.by(MAYA).updateTaskTitle(task.id, 'Berths', task.createdAt),
+    ).rejects.toThrow('disk full');
+    expect(graph.readTask(task.id)?.title).toBe('Berth plan');
+  });
+
+  test('a save that fails is recorded as not done', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    const inner = graph as unknown as { store: { write(data: unknown): void } };
+    const write = vi.spyOn(inner.store, 'write').mockImplementationOnce(() => {
+      throw new Error('no space');
+    });
+    await expect(
+      graph.by(MAYA).updateTaskTitle(task.id, 'Berths', task.createdAt),
+    ).rejects.toThrow('no space');
+    write.mockRestore();
+    expect(chainOf(store, task).map(({ event }) => event)).toEqual([
+      'begun',
+      'done',
+      'begun',
+      'not_done',
+    ]);
+  });
+
+  test('a start that ran out is put back by Station, not by the next person', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    const other = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Other' });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const start = graph.createTaskDispatchAdapters().graph;
+      await expect(
+        start.reserve(task.id, {
+          author: MAYA,
+          fullAccessGrant: null,
+          ownerUserId: 'human:local:operator',
+        }),
+      ).resolves.toMatchObject({ kind: 'reserved' });
+      vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
+      await graph
+        .by(MAYA)
+        .updateTaskTitle(other.id, 'Renamed', other.createdAt);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // Maya's start, which moved it to In progress, stays hers.
+    expect(chainOf(store, task).at(-4)).toMatchObject({
+      what: ['status'],
+      authorKind: 'person',
+    });
+    const put = chainOf(store, task).at(-2)!;
+    expect(put).toMatchObject({
+      event: 'begun',
+      what: ['status'],
+      authorKind: 'station',
+      reason: 'expired_start',
+    });
+    expect(put.person).toBeUndefined();
+    expect(chainOf(store, other).at(-2)).toMatchObject({
+      what: ['title'],
+      authorKind: 'person',
+    });
+  });
+
+  test('Station bookkeeping that nobody sees leaves no entry', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    const before = chainOf(store, task).length;
+    await graph.by(MAYA).updateTaskTitle(task.id, 'Berth plan', task.createdAt);
+    expect(chainOf(store, task)).toHaveLength(before);
+  });
+});
+
+describe('after a stop', () => {
+  const cutOff = async (written: boolean) => {
+    const first = open();
+    const task = await first.graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    const store = first.store as {
+      finish(ids: readonly string[]): void;
+      abandon(ids: readonly string[]): void;
+    };
+    store.finish = () => {
+      throw new Error('stopped');
+    };
+    store.abandon = () => undefined;
+    if (!written) {
+      const inner = first.graph as unknown as {
+        store: { write(data: unknown): void };
+      };
+      inner.store.write = () => {
+        throw new Error('stopped');
+      };
+    }
+    await first.graph
+      .by(MAYA)
+      .updateTaskTitle(task.id, 'Berths', task.createdAt)
+      .catch(() => undefined);
+    const next = open();
+    await next.graph.settleRecordedChanges();
+    return { ...next, task };
+  };
+
+  test('a change that reached the Task is done', async () => {
+    const { store, graph, task } = await cutOff(true);
+    expect(graph.readTask(task.id)?.title).toBe('Berths');
+    expect(chainOf(store, task).at(-1)).toMatchObject({ event: 'done' });
+  });
+
+  test('a change that never reached the Task did not happen', async () => {
+    const { store, graph, task } = await cutOff(false);
+    expect(graph.readTask(task.id)?.title).toBe('Berth plan');
+    const chain = chainOf(store, task);
+    expect(chain.at(-1)).toMatchObject({ event: 'not_done' });
+    // A new entry, pointing to the old one. The old one stays as it was.
+    expect(chain.at(-1)!.id).toBe(chain.at(-2)!.id);
+    expect(chain.at(-2)!.event).toBe('begun');
+  });
+});
+
+describe('a backup that came back', () => {
+  test('an older Task file is "restored", once, and a done change stays done', async () => {
+    const first = open();
+    const task = await first.graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    const backup = readFileSync(file(), 'utf8');
+    await first.graph
+      .by(MAYA)
+      .updateTaskTitle(task.id, 'Berths', task.createdAt);
+    writeFileSync(file(), backup);
+
+    const next = open();
+    await next.graph.settleRecordedChanges();
+    const chain = chainOf(next.store, task);
+    expect(chain.at(-1)).toMatchObject({
+      event: 'restored',
+      stateOf: chain[0]!.id,
+      authorKind: 'station',
+    });
+    expect(chain.some(({ event }) => event === 'not_done')).toBe(false);
+
+    const again = open();
+    await again.graph.settleRecordedChanges();
+    expect(chainOf(again.store, task)).toHaveLength(chain.length);
+  });
+
+  test('an older record says that earlier changes are missing', async () => {
+    const first = open();
+    const task = await first.graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    db = new DatabaseSync(':memory:');
+    db.exec(RECORDED_CHANGES_MIGRATION);
+
+    const next = open();
+    await next.graph.settleRecordedChanges();
+    expect(chainOf(next.store, task)).toMatchObject([
+      { event: 'gap', authorKind: 'station', reason: 'backup' },
+    ]);
+  });
+
+  test('Tasks from before the record stay as they are: nothing is invented', async () => {
+    const plain = new TaskGraphService(home, {
+      resolveProjectWorkspace: () => home,
+    });
+    const task = await plain.createTask({
+      projectId: 'harbor',
+      title: 'From before',
+    });
+    const { store, graph } = open();
+    await graph.settleRecordedChanges();
+    expect(chainOf(store, task)).toEqual([]);
+  });
+});
+
+describe('a finished change from another store', () => {
+  const invited = {
+    id: 'invite-1',
+    projectId: 'harbor',
+    at: '2026-12-24T10:00:00.000Z',
+    texts: [{ field: 'invited', after: 'editor' }],
+    author: MAYA,
+    aboutInvitation: 'invitation-9',
+  };
+
+  test('stands in the Project once, with the time of the change', () => {
+    const { store } = open();
+    expect(store.add('station-1', invited)).toBe('recorded');
+    expect(store.add('station-1', invited)).toBe('already_there');
+    expect(store.chain({ projectId: 'harbor' })).toMatchObject([
+      {
+        id: 'invite-1',
+        event: 'done',
+        at: invited.at,
+        aboutInvitation: 'invitation-9',
+        authorKind: 'person',
+      },
+    ]);
+  });
+
+  test('about a Task it does not look like a restored backup', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    store.add('station-1', {
+      ...invited,
+      id: 'share-1',
+      task: { id: task.id, createdAt: task.createdAt },
+    });
+    const next = open();
+    await next.graph.settleRecordedChanges();
+    expect(chainOf(next.store, task).map(({ event }) => event)).toEqual([
+      'begun',
+      'done',
+      'done',
+    ]);
+  });
+});
+
+test('an entry can neither be changed nor removed', async () => {
+  const { graph } = open();
+  await graph.by(MAYA).createTask({ projectId: 'harbor', title: 'Berth plan' });
+  expect(() =>
+    db.exec(`UPDATE recorded_changes SET person = 'somebody else'`),
+  ).toThrow('only ever added');
+  expect(() => db.exec('DELETE FROM recorded_changes')).toThrow(
+    'only ever added',
+  );
+  // What stands beside it can go, when somebody leaves or a Task is deleted.
+  db.exec('DELETE FROM recorded_change_names');
+  db.exec('DELETE FROM recorded_change_texts');
+});

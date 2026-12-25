@@ -1,0 +1,439 @@
+/**
+ * The record of who changed a Task or a Project (migration 035). Rows are only
+ * ever added; this module owns their order and what a restart makes of a change
+ * that was cut off.
+ *
+ * A Task lives in a file and its record here, so one save cannot cover both:
+ *
+ *  1. `begin` saves what is about to change, and by whom.
+ *  2. The file is written, with the number of each Task's last change.
+ *  3. `finish` adds `done`; `abandon` adds `not_done` when step 2 failed.
+ *
+ * `settle` compares the numbers in the file with the record, and ends whatever
+ * a stop of Station left open. All of it runs under the Task file's lock.
+ */
+import { randomUUID } from 'node:crypto';
+import type {
+  ChangeAuthor,
+  ChangePerson,
+} from '../projects/task-change-author.js';
+import type { SqliteDatabase } from './sqlite-database.js';
+
+export interface ChangedTask {
+  readonly id: string;
+  readonly createdAt: string;
+}
+
+export interface ChangeText {
+  readonly field: string;
+  readonly before?: string;
+  readonly after?: string;
+}
+
+export interface ChangeDraft {
+  readonly projectId: string;
+  /** Left out for a change to the Project itself. */
+  readonly task?: ChangedTask;
+  readonly texts: readonly ChangeText[];
+  readonly author: ChangeAuthor;
+}
+
+/** A change another store saved together with this entry (Project access). */
+export interface FinishedChange extends ChangeDraft {
+  /** Its own number. Sent a second time, it is already there. */
+  readonly id: string;
+  /** When it changed, not when it is handed over. */
+  readonly at: string;
+  readonly aboutPerson?: ChangePerson;
+  /** An invitation nobody has accepted names no person yet. */
+  readonly aboutInvitation?: string;
+}
+
+/** Which change each Task stood at when its file was last saved. */
+export interface TaskChangeMark {
+  readonly task: ChangedTask;
+  readonly projectId: string;
+  readonly changeId?: string;
+}
+
+export interface RecordedChange {
+  readonly seq: number;
+  readonly id: string;
+  readonly event: 'begun' | 'done' | 'not_done' | 'restored' | 'gap';
+  readonly projectId: string;
+  readonly task?: ChangedTask;
+  readonly at: string;
+  readonly recordedAt: string;
+  readonly what: readonly string[];
+  readonly stateOf?: string;
+  readonly authorKind?: ChangeAuthor['kind'];
+  /** Numbers from the list of people, never a sign-in id. */
+  readonly person?: string;
+  readonly agent?: string;
+  readonly sessionId?: string;
+  readonly turnId?: string;
+  readonly owner?: string;
+  readonly actingFor?: string;
+  readonly automation?: string;
+  readonly reason?: string;
+  readonly aboutPerson?: string;
+  readonly aboutInvitation?: string;
+}
+
+export interface RecordedChangesStore {
+  begin(stationId: string, drafts: readonly ChangeDraft[]): readonly string[];
+  finish(ids: readonly string[]): void;
+  abandon(ids: readonly string[]): void;
+  add(stationId: string, change: FinishedChange): 'recorded' | 'already_there';
+  settle(stationId: string, marks: readonly TaskChangeMark[]): void;
+  /** Oldest first, in the order they arrived. */
+  chain(of: { task: ChangedTask } | { projectId: string }): RecordedChange[];
+  texts(id: string): ChangeText[];
+}
+
+type Row = Record<string, string | number | null>;
+
+const taskChain = (task: ChangedTask) => `task:${task.createdAt}:${task.id}`;
+const projectChain = (projectId: string) => `project:${projectId}`;
+
+export function createSqliteRecordedChangesStore(
+  db: SqliteDatabase,
+  now: () => number = Date.now,
+): RecordedChangesStore {
+  const instant = () => new Date(now()).toISOString();
+  const inOneSave = <T>(write: () => T): T => {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = write();
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  };
+  const insert = (row: Row) => {
+    const columns = Object.keys(row).filter((key) => row[key] !== undefined);
+    db.prepare(
+      `INSERT INTO recorded_changes (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
+    ).run(...columns.map((key) => row[key]));
+  };
+
+  /** Random, so that nobody can work out an id from it. */
+  const numberOf = (principalId: string, belongsTo?: string): string => {
+    const known = db
+      .prepare('SELECT number FROM recorded_people WHERE principal_id = ?')
+      .get(principalId) as { number: string } | undefined;
+    if (known) return known.number;
+    const number = randomUUID();
+    db.prepare(
+      'INSERT INTO recorded_people (number, principal_id, belongs_to, first_seen) VALUES (?, ?, ?, ?)',
+    ).run(
+      number,
+      principalId,
+      belongsTo && belongsTo !== principalId ? numberOf(belongsTo) : null,
+      instant(),
+    );
+    return number;
+  };
+
+  const describe = (id: string, author: ChangeAuthor): Row => {
+    const names: [string, string | undefined][] = [];
+    const person = (role: string, who: ChangePerson | undefined) => {
+      if (!who) return null;
+      names.push([role, who.name]);
+      return numberOf(who.id, who.belongsTo);
+    };
+    let row: Row = {};
+    if (author.kind === 'person')
+      row = { person: person('person', author.person) };
+    else if (author.kind === 'agent') {
+      names.push(['agent', author.name]);
+      row = {
+        agent: author.agent ?? null,
+        session_id: author.sessionId,
+        turn_id: author.turnId ?? null,
+        owner: person('owner', author.owner),
+        acting_for: person('acting_for', author.actingFor),
+      };
+    } else if (author.kind === 'automation') {
+      names.push(['automation', author.name]);
+      row = {
+        automation: author.automation,
+        owner: person('owner', author.owner),
+      };
+    } else row = { reason: author.reason };
+    saveNames(id, names);
+    return { author_kind: author.kind, ...row };
+  };
+  const saveNames = (
+    id: string,
+    names: readonly (readonly [string, string | undefined])[],
+  ) => {
+    for (const [role, name] of names)
+      if (name?.trim())
+        db.prepare(
+          'INSERT INTO recorded_change_names (change_id, role, name) VALUES (?, ?, ?)',
+        ).run(id, role, name.trim().slice(0, 512));
+  };
+  const saveTexts = (id: string, texts: readonly ChangeText[]) => {
+    for (const { field, before, after } of texts)
+      db.prepare(
+        'INSERT INTO recorded_change_texts (change_id, field, before, after) VALUES (?, ?, ?, ?)',
+      ).run(id, field, before ?? null, after ?? null);
+  };
+  const place = (
+    stationId: string,
+    { projectId, task }: Pick<ChangeDraft, 'projectId' | 'task'>,
+  ): Row => ({
+    chain: task ? taskChain(task) : projectChain(projectId),
+    station_id: stationId,
+    project_id: projectId,
+    task_id: task?.id ?? null,
+    task_created_at: task?.createdAt ?? null,
+  });
+
+  /** The ending repeats where it belongs, so a chain is read in one go. */
+  const end = (id: string, event: 'done' | 'not_done') => {
+    db.prepare(
+      `INSERT OR IGNORE INTO recorded_changes
+         (change_id, event, chain, station_id, project_id, task_id, task_created_at, at, recorded_at)
+       SELECT change_id, ?, chain, station_id, project_id, task_id, task_created_at, ?, ?
+         FROM recorded_changes WHERE change_id = ? AND event = 'begun'`,
+    ).run(event, instant(), instant(), id);
+  };
+
+  // Every change up to here has an ending. A new process looks at all of them.
+  let endedThrough = 0;
+  let compared = false;
+
+  const endOpenChanges = (marks: ReadonlyMap<string, TaskChangeMark>) => {
+    const open = db
+      .prepare(
+        `SELECT seq, change_id, chain, state_of FROM recorded_changes AS b
+          WHERE event = 'begun' AND seq > ?
+            AND NOT EXISTS (SELECT 1 FROM recorded_changes AS e
+              WHERE e.change_id = b.change_id AND e.event IN ('done', 'not_done'))
+          ORDER BY seq`,
+      )
+      .all(endedThrough) as {
+      seq: number;
+      change_id: string;
+      chain: string;
+      state_of: string;
+    }[];
+    for (const change of open)
+      end(
+        change.change_id,
+        marks.get(change.chain)?.changeId === change.state_of
+          ? 'done'
+          : 'not_done',
+      );
+  };
+
+  /** A backup of the file or of this table came back: say so, invent nothing. */
+  const compareStates = (
+    stationId: string,
+    marks: ReadonlyMap<string, TaskChangeMark>,
+  ) => {
+    const last = db
+      .prepare(
+        // A finished change from another store says nothing about the file.
+        `SELECT chain, event, change_id, state_of, project_id, task_id, task_created_at
+           FROM recorded_changes WHERE seq IN (
+             SELECT MAX(seq) FROM recorded_changes
+              WHERE task_id IS NOT NULL
+                AND (event IN ('restored', 'gap') OR (event = 'done' AND author_kind IS NULL))
+              GROUP BY chain)`,
+      )
+      .all() as {
+      chain: string;
+      event: string;
+      change_id: string;
+      state_of: string | null;
+      project_id: string;
+      task_id: string;
+      task_created_at: string;
+    }[];
+    const note = (
+      event: 'restored' | 'gap',
+      where: Pick<ChangeDraft, 'projectId' | 'task'>,
+      changeId: string | undefined,
+    ) =>
+      insert({
+        change_id: randomUUID(),
+        event,
+        ...place(stationId, where),
+        at: instant(),
+        recorded_at: instant(),
+        state_of: changeId ?? null,
+        author_kind: 'station',
+        reason: 'backup',
+      });
+    const recorded = (id: string) =>
+      db
+        .prepare('SELECT 1 FROM recorded_changes WHERE change_id = ? LIMIT 1')
+        .get(id) !== undefined;
+    const seen = new Set<string>();
+    for (const row of last) {
+      seen.add(row.chain);
+      const mark = marks.get(row.chain);
+      const stoodAt = row.event === 'done' ? row.change_id : row.state_of;
+      const standsAt = mark?.changeId;
+      if ((standsAt ?? null) === stoodAt) continue;
+      note(
+        standsAt && !recorded(standsAt) ? 'gap' : 'restored',
+        {
+          projectId: mark?.projectId ?? row.project_id,
+          task: { id: row.task_id, createdAt: row.task_created_at },
+        },
+        standsAt,
+      );
+    }
+    for (const [chain, mark] of marks)
+      if (mark.changeId && !seen.has(chain))
+        note(recorded(mark.changeId) ? 'restored' : 'gap', mark, mark.changeId);
+  };
+
+  return {
+    begin(stationId, drafts) {
+      const ids = drafts.map(() => randomUUID());
+      const lastOf = new Map(
+        drafts.map((draft, index) => [
+          draft.task ? taskChain(draft.task) : '',
+          ids[index]!,
+        ]),
+      );
+      inOneSave(() => {
+        const at = instant();
+        for (const [index, draft] of drafts.entries()) {
+          const id = ids[index]!;
+          insert({
+            change_id: id,
+            event: 'begun',
+            ...place(stationId, draft),
+            at,
+            recorded_at: at,
+            what: JSON.stringify(draft.texts.map(({ field }) => field)),
+            // The number the Task carries once this is saved.
+            state_of: draft.task ? lastOf.get(taskChain(draft.task))! : id,
+            ...describe(id, draft.author),
+          });
+          saveTexts(id, draft.texts);
+        }
+      });
+      return ids;
+    },
+    finish(ids) {
+      inOneSave(() => {
+        for (const id of ids) end(id, 'done');
+      });
+    },
+    abandon(ids) {
+      inOneSave(() => {
+        for (const id of ids) end(id, 'not_done');
+      });
+    },
+    add(stationId, change) {
+      return inOneSave(() => {
+        if (
+          db
+            .prepare(
+              'SELECT 1 FROM recorded_changes WHERE change_id = ? LIMIT 1',
+            )
+            .get(change.id)
+        )
+          return 'already_there';
+        insert({
+          change_id: change.id,
+          event: 'done',
+          ...place(stationId, change),
+          at: change.at,
+          recorded_at: instant(),
+          what: JSON.stringify(change.texts.map(({ field }) => field)),
+          about_invitation: change.aboutInvitation ?? null,
+          about_person: change.aboutPerson
+            ? numberOf(change.aboutPerson.id, change.aboutPerson.belongsTo)
+            : null,
+          ...describe(change.id, change.author),
+        });
+        saveNames(change.id, [['about', change.aboutPerson?.name]]);
+        saveTexts(change.id, change.texts);
+        return 'recorded';
+      });
+    },
+    settle(stationId, marks) {
+      const byChain = new Map(
+        marks.map((mark) => [taskChain(mark.task), mark]),
+      );
+      inOneSave(() => {
+        endOpenChanges(byChain);
+        if (!compared) compareStates(stationId, byChain);
+        const { seq } = db
+          .prepare('SELECT COALESCE(MAX(seq), 0) AS seq FROM recorded_changes')
+          .get() as { seq: number };
+        endedThrough = seq;
+      });
+      compared = true;
+    },
+    chain(of) {
+      const rows = db
+        .prepare('SELECT * FROM recorded_changes WHERE chain = ? ORDER BY seq')
+        .all(
+          'task' in of ? taskChain(of.task) : projectChain(of.projectId),
+        ) as Record<string, string | number | null>[];
+      return rows.map(parse);
+    },
+    texts: (id) =>
+      (
+        db
+          .prepare(
+            'SELECT field, before, after FROM recorded_change_texts WHERE change_id = ? ORDER BY rowid',
+          )
+          .all(id) as {
+          field: string;
+          before: string | null;
+          after: string | null;
+        }[]
+      ).map(({ field, before, after }) => ({
+        field,
+        ...(before === null ? {} : { before }),
+        ...(after === null ? {} : { after }),
+      })),
+  };
+}
+
+const OPTIONAL = {
+  state_of: 'stateOf',
+  author_kind: 'authorKind',
+  person: 'person',
+  agent: 'agent',
+  session_id: 'sessionId',
+  turn_id: 'turnId',
+  owner: 'owner',
+  acting_for: 'actingFor',
+  automation: 'automation',
+  reason: 'reason',
+  about_person: 'aboutPerson',
+  about_invitation: 'aboutInvitation',
+} as const;
+
+function parse(row: Record<string, string | number | null>): RecordedChange {
+  return {
+    seq: row.seq,
+    id: row.change_id,
+    event: row.event,
+    projectId: row.project_id,
+    ...(row.task_id === null
+      ? {}
+      : { task: { id: row.task_id, createdAt: row.task_created_at } }),
+    at: row.at,
+    recordedAt: row.recorded_at,
+    what: JSON.parse(String(row.what)),
+    ...Object.fromEntries(
+      Object.entries(OPTIONAL)
+        .filter(([column]) => row[column] !== null)
+        .map(([column, name]) => [name, row[column]]),
+    ),
+  } as RecordedChange;
+}

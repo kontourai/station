@@ -1,11 +1,11 @@
-import type { TaskGraphService } from '../projects/task-graph-service.js';
+import type { AuthoredTaskGraph } from '../projects/task-graph-service.js';
 import type { EventStore } from './event-store.js';
 import type { ProjectTaskRoomRuntime } from './project-task-room-runtime.js';
 
 /** Boot-only completion repair. Never invokes a provider or an assignment service. */
 export async function recoverCompletedTaskDispatches(input: {
   eventStore: EventStore;
-  taskGraph: TaskGraphService;
+  taskGraph: AuthoredTaskGraph;
   room: Pick<
     ProjectTaskRoomRuntime,
     'prepareAgentStarted' | 'publishAgentStarted'
