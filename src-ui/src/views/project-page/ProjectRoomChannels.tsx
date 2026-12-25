@@ -242,14 +242,17 @@ export function ProjectRoomChannelHeader({
             </div>
           ) : (
             <div className="room-channel__bar-title">
-              <h2 className="room-channel__name">
-                <span className="room-channel__label" title={name}>
-                  <span className="room-channel__hash" aria-hidden="true">
-                    #
+              {/* No made-up name while it is unknown, or there is none yet. */}
+              {name && (
+                <h2 className="room-channel__name">
+                  <span className="room-channel__label" title={name}>
+                    <span className="room-channel__hash" aria-hidden="true">
+                      #
+                    </span>
+                    {name}
                   </span>
-                  {name ?? 'Room'}
-                </span>
-              </h2>
+                </h2>
+              )}
               {current?.topic ? (
                 <p className="room-channel__topic" title={current.topic}>
                   {current.topic}

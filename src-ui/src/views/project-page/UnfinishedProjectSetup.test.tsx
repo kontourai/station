@@ -32,7 +32,7 @@ test('a Project whose setup was cut off is tried once by itself, says what is in
       <UnfinishedProjectSetup
         scope={scope as never}
         slug="trail-notes"
-        folder="/code/trail"
+        folder="/home/casey/code/trail"
         onFinished={onFinished}
       />
     </QueryClientProvider>,
@@ -51,9 +51,17 @@ test('a Project whose setup was cut off is tried once by itself, says what is in
 
   await press(refusal('folder_missing'));
   await screen.findByText(/Its folder isn’t there\. Put it back, or choose/);
-  expect(screen.getByTitle('This Station: /code/trail')).toBeTruthy();
+  expect(
+    screen.getByTitle('This Station: /home/casey/code/trail'),
+  ).toBeTruthy();
+  const path = screen.getByRole('button', { name: '/home/casey/code/trail' });
+  expect(path.textContent).toBe('…/code/trail');
+  // The person is on this Station; naming it says nothing new.
+  expect(screen.queryByText('This Station')).toBeNull();
+  fireEvent.click(path);
+  expect(path.textContent).toBe('/home/casey/code/trail');
   fireEvent.click(screen.getByRole('button', { name: 'Open settings' }));
-  expect(mocks.navigate).toHaveBeenCalledWith('trail-notes');
+  expect(mocks.navigate).toHaveBeenCalledWith('trail-notes', 'workspace');
 
   await press(refusal('source_repository_missing'));
   await screen.findByText(/a repository that isn’t the one in its folder/);

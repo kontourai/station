@@ -20,3 +20,13 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.station-path__more {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}

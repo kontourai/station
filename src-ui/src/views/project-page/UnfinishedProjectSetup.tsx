@@ -66,11 +66,11 @@ export function UnfinishedProjectSetup({
     return {
       tone: 'warning',
       text: setup.text,
-      detail: folder && <StationPath path={folder} />,
+      detail: folder && <StationPath path={folder} short />,
       action: inSettings
         ? {
             label: 'Open settings',
-            onClick: () => openProjectSettings(slug),
+            onClick: () => openProjectSettings(slug, 'workspace'),
           }
         : undefined,
       attempt: attempt || undefined,
