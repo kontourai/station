@@ -882,6 +882,16 @@ which model produced them, and a matching width is not proof. Each migrated
 root is rebuilt from its records with the current embedder, so a migration
 costs one embedding pass over the migrated documents.
 
+A folder under `projects/` without its `project.json` isn't a Project, so its
+documents aren't moved and stay as they are. The command names it, and moves the
+others:
+
+```
+Failed to migrate namespace acme-old/default: Knowledge namespace migration failed.
+```
+
+Put the `project.json` back from a backup and run the command again.
+
 ### The non-destructive guarantee
 
 Migration copies records into a project Knowledge store and builds its index.
@@ -1087,10 +1097,11 @@ even under the same clock and path. Legacy registrations can omit it. This is no
 a record-content version or an execution grant; restoring metadata can retain
 its identifier.
 
-Deleting a Project removes its knowledge documents and their search index. Its
-registered libraries stay, with their files. **Customize > Knowledge** lists
-them under **Libraries of deleted Projects**, where the operator can disconnect
-them.
+Deleting a Project removes its knowledge documents and their search index. A
+document that is still being uploaded at that moment isn't kept, and Station
+answers `Project not found`. Its registered libraries stay, with their files.
+**Customize > Knowledge** lists them under **Libraries of deleted Projects**,
+where the operator can disconnect them.
 
 Files in a repository or a folder you chose stay there. With **Write files** off,
 the only text of a document is in the search index, so it goes with the Project,

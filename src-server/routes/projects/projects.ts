@@ -30,9 +30,10 @@ import {
 import type { PluginManifest } from '@kontourai/station-contracts/plugin';
 import {
   describeProjectSlugConflict,
-  findProjectSlugConflict,
+  nextAvailableProjectSlug,
   type ProjectConfig,
   type ProjectRunLocations,
+  type ProjectSlugConflict,
 } from '@kontourai/station-contracts/project';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import {
@@ -136,8 +137,9 @@ import type { ProjectDeletionCleanup } from '../../services/projects/project-del
 import { readProjectDeletion } from '../../services/projects/project-deletion-preview.js';
 import { hasWorkRecords } from '../../services/projects/project-deletion-stores.js';
 import {
+  type FolderReader,
   guestsInProjectFolder,
-  hasCheckout,
+  projectCheckout,
 } from '../../services/projects/project-folder-guests.js';
 import {
   discoverProjectIconCandidates,
@@ -168,6 +170,7 @@ import {
   ProjectFullAccessDefaultRefusal,
   type ProjectService,
 } from '../../services/projects/project-service.js';
+import { ShortNameInUseError } from '../../services/projects/project-short-names.js';
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
 import {
   RepositoryAcquisitionConflict,
@@ -201,6 +204,7 @@ import {
   projectUpdateSchema,
   validate,
 } from '../schemas/schemas.js';
+import { keptHomeDataFor } from '../system/kept-home-data.js';
 import {
   layoutRepositoryId,
   withDerivedWorkingDirectory,
@@ -407,6 +411,8 @@ interface ProjectRouteDeps {
   countProjectSessions?: (slug: string) => number;
   /** Where the Tasks of any Project work. */
   workspaceRoots?: () => readonly string[];
+  /** Overridden in tests; otherwise Station's one helper process. */
+  folders?: FolderReader;
   /** Channels and people, for the question before Delete and its refusal. */
   projectChannels?: (
     project: Pick<ProjectConfig, 'id'>,
@@ -419,6 +425,10 @@ interface ProjectRouteDeps {
   hasProjectTerminalHistory?: (
     project: Pick<ProjectConfig, 'id'>,
   ) => Promise<boolean>;
+  /** Schedules that work in the Project and don't belong to it. */
+  countSchedulesIn?: (
+    project: Pick<ProjectConfig, 'id' | 'slug'>,
+  ) => Promise<number>;
   countProjectAutomations?: (
     project: Pick<ProjectConfig, 'id' | 'slug'>,
   ) => number;
@@ -1462,6 +1472,8 @@ export function createProjectRoutes(
           409,
         );
       }
+      if (error instanceof ShortNameInUseError)
+        return c.json(error.answer(), 409);
       // 4-HOME-007: a name collision and a lost CAS race are both 409s from
       // the storage layer, and reporting both as "Project storage changed
       // before the operation could commit" told a user creating a second
@@ -1469,10 +1481,16 @@ export function createProjectRoutes(
       // computed from the store that just refused the write, through the same
       // contracts helper the modal's pre-POST check uses.
       if (error instanceof FileStorageAlreadyExistsError) {
-        const conflict = findProjectSlugConflict(
-          error.takenSlug,
-          storageAdapter.listProjects().map((project) => project.slug),
-        ) ?? { takenSlug: error.takenSlug, suggestedSlug: error.takenSlug };
+        const suggestedSlug = projectService.shortNames
+          ? await projectService.shortNames.free(error.takenSlug)
+          : nextAvailableProjectSlug(
+              error.takenSlug,
+              storageAdapter.listProjects().map((project) => project.slug),
+            );
+        const conflict: ProjectSlugConflict = {
+          takenSlug: error.takenSlug,
+          suggestedSlug,
+        };
         const name =
           typeof body.name === 'string' && body.name.trim()
             ? body.name.trim()
@@ -1656,9 +1674,13 @@ export function createProjectRoutes(
     async (c) => {
       try {
         const slug = param(c, 'slug');
-        const { rulesAdopted, rulesDismissed, ...body } = normalizeProjectBody(
-          getBody(c),
-        );
+        const {
+          rulesAdopted,
+          rulesDismissed,
+          // Says something about a new Project only.
+          slugFromName: _slugFromName,
+          ...body
+        } = normalizeProjectBody(getBody(c));
         if (
           Object.hasOwn(body, 'instructionsMigratedAt') ||
           Object.hasOwn(body, 'legacyRulesResolution') ||
@@ -1797,11 +1819,15 @@ export function createProjectRoutes(
   );
 
   const guests = (project: Pick<ProjectConfig, 'id' | 'slug'>) =>
-    guestsInProjectFolder(project, {
-      homeDir: projectHomeDir,
-      storage: storageAdapter,
-      workspaceRoots: deps.workspaceRoots?.() ?? [],
-    });
+    guestsInProjectFolder(
+      project,
+      {
+        homeDir: projectHomeDir,
+        storage: storageAdapter,
+        workspaceRoots: deps.workspaceRoots?.() ?? [],
+      },
+      deps.folders,
+    );
 
   /** #5069: the counts Delete's confirmation states, from the records it acts on. */
   app.get('/:slug/deletion-preview', async (c) => {
@@ -1833,7 +1859,8 @@ export function createProjectRoutes(
           deps.hasProjectTerminalHistory &&
           (() => deps.hasProjectTerminalHistory!(project)),
         workRecords: () => hasWorkRecords(projectHomeDir, project),
-        checkout: () => hasCheckout(projectHomeDir, project),
+        checkout: () => projectCheckout(projectHomeDir, project, deps.folders),
+        olderCopies: () => keptHomeDataFor(c.req.raw, projectHomeDir),
         guests: () => guests(project),
         tasks: bound(deps.countProjectTasks, project),
         sessions: bound(deps.countProjectSessions, slug),
@@ -1841,6 +1868,8 @@ export function createProjectRoutes(
           deps.projectChannels &&
           (() => deps.projectChannels!(project, c.req.raw)),
         automations: bound(deps.countProjectAutomations, project),
+        schedulesHere:
+          deps.countSchedulesIn && (() => deps.countSchedulesIn!(project)),
         agents:
           deps.listAgents &&
           (async () =>
@@ -1888,9 +1917,12 @@ export function createProjectRoutes(
         );
       // Before the hold: a refused Delete leaves the Project as it was.
       await deps.deletionCleanup?.ready();
-      const unlessUnreadable = <T>(what: string, read: () => T): T | null => {
+      const unlessUnreadable = async <T>(
+        what: string,
+        read: () => T | Promise<T>,
+      ): Promise<T | null> => {
         try {
-          return read();
+          return await read();
         } catch (error) {
           logger.warn(`Whether a Project can be deleted is unknown: ${what}`, {
             error: errorMessage(error),
@@ -1899,9 +1931,9 @@ export function createProjectRoutes(
         }
       };
       const refusal = projectDeletionRefusal({
-        guests: unlessUnreadable('folders', () => guests(project)),
+        guests: await unlessUnreadable('folders', () => guests(project)),
         ...(deps.projectChannels && {
-          channels: unlessUnreadable('channels', () =>
+          channels: await unlessUnreadable('channels', () =>
             deps.projectChannels!(project, c.req.raw),
           ),
         }),

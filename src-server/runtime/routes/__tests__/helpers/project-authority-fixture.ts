@@ -21,6 +21,7 @@ import { FileTreeService } from '../../../../services/projects/file-tree-service
 import { ProjectManifestStore } from '../../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../../services/projects/project-service.js';
+import { stationShortNames } from '../../../../services/projects/project-short-names.js';
 import { TaskGraphService } from '../../../../services/projects/task-graph-service.js';
 import { EnvironmentSecurityService } from '../../../../services/ssh/environment-security-service.js';
 import * as gitProcess from '../../../../utils/git-exec.js';
@@ -101,7 +102,21 @@ export async function projectAuthorityFixture() {
   await git('init', '-b', 'main');
   const storage = new FileStorageAdapter(home);
   const manifests = new ProjectManifestStore(home, storage);
-  const projects = new ProjectService(storage, manifests);
+  /** What the choice of a short name put into the log. */
+  const reports: { message: string; meta: object }[] = [];
+  const projects = new ProjectService(
+    storage,
+    manifests,
+    undefined,
+    stationShortNames({
+      homeDir: home,
+      events: {
+        chatProjects: () => store.chatProjects(),
+      },
+      tasks: () => graph.listTasks(),
+      report: (message, meta) => reports.push({ message, meta }),
+    }),
+  );
   const membership = createProjectMembershipRuntime(home, stationId, storage);
   closers.push(() => membership.close());
   const accounts = await loadLocalAccounts(
@@ -345,5 +360,7 @@ export async function projectAuthorityFixture() {
     featurePreviews,
     checkout,
     graph,
+    reports,
+    events: store,
   };
 }

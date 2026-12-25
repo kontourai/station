@@ -49,7 +49,8 @@ membership, execution consent, a room locator or a history-merge instruction.
 
 A requested creation keeps a mark until its Project exists. After a stop in
 between, startup finishes that Project under its reserved ID, following the
-repair of interrupted clones, or takes back the empty folder it made
+repair of interrupted clones, or takes back the empty folder it made. It doesn't
+finish one whose deletion has begun
 ([service](../../../src-server/services/projects/project-creation-service.ts),
 [answers](../../reference/api.md#durable-project-creation)).
 
@@ -194,6 +195,11 @@ lists the steps.
   stays there until the removal is noted, so a stop in between is no question.
   Without that proof a missing folder isn't enough: with no readable Project at
   all, it waits.
+- **Its short name isn't given away while something names it.** Tasks, chats
+  and others that stay know their Project by short name.
+  [ProjectShortNames](../../../src-server/services/projects/project-short-names.ts)
+  asks each of them before a new Project gets one. If one can't be read, no name
+  counts as free.
 - **One Delete at a time.** A second one for the same Project gets 409 and
   undoes nothing. Delete is also refused while the last channel messages haven't
   reached a safety copy, or while a checkout or somebody else's folder lies

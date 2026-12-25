@@ -1450,6 +1450,23 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       localStorage.removeItem(savedSetupKey);
     });
 
+    test('offers the free name when the Station has the taken one under a numbered address', async () => {
+      // No Project in the list has the address this name makes.
+      projectsRefetchMock.mockResolvedValue({ data: [] });
+      createProjectMock.mockRejectedValueOnce(takenName());
+      await create();
+
+      expect((await screen.findByRole('alert')).textContent).toBe('Name taken');
+      expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+        slug: 'audit-alpha',
+        slugFromName: true,
+      });
+      expect(localStorage.getItem(savedSetupKey)).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Use Audit Alpha 3' }),
+      ).toBeTruthy();
+    });
+
     test('a taken-name 409 settles the saved setup, so Use name can be clicked and creates under the suggestion', async () => {
       // The pre-check list was stale; the durable POST then lost the race.
       projectsRefetchMock

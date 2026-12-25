@@ -2732,6 +2732,7 @@ export class StationRuntime {
       });
       const services = createRuntimeServiceBundle({
         projectHomeDir,
+        tasks: () => this.taskGraphService.listTasks(),
         port: this.port,
         host: this.host,
         logger: this.logger,

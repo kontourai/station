@@ -869,6 +869,17 @@ export class PullRequestFeedbackStore {
       ).length;
   }
 
+  /** The short name of its Project, for each review. */
+  reviewedProjects(): string[] {
+    return (
+      this.db
+        .prepare(
+          'SELECT project_slug FROM head_reviews WHERE project_slug IS NOT NULL',
+        )
+        .all() as { project_slug: string }[]
+    ).map((row) => row.project_slug);
+  }
+
   hasReviews(projectSlug: string): boolean {
     return (
       this.db

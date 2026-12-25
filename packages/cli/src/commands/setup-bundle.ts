@@ -118,6 +118,7 @@ export async function runSetupBundleCommand(args: string[]): Promise<void> {
     bundle: await readBundle(path),
     conflictPolicy,
     expectedPlanDigest,
+    ...(parsed.flags['take-back'] === true ? { takeBack: true } : {}),
   });
   printJson(plan);
   if (action === 'import' && (!('complete' in plan) || !plan.complete))
