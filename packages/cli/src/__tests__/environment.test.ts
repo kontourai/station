@@ -1,4 +1,3 @@
-import type { ChildProcess } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import {
@@ -172,7 +171,7 @@ describe('environment CLI commands', () => {
 
   describe('while a Station is starting on this home', () => {
     const makeTempDir = trackTempDirs();
-    const children: ChildProcess[] = [];
+    const children: Awaited<ReturnType<typeof holdStationHome>>[] = [];
     afterEach(() => {
       for (const child of children.splice(0)) child.kill('SIGKILL');
     });

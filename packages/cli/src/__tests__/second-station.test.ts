@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
@@ -55,7 +54,6 @@ describe.skipIf(process.platform === 'win32')(
     test('what a hard stop left behind gives no address', () => {
       const home = makeTempDir('second-station-gone-');
       ensureStationHomeSchemaSync(home);
-      const { pid } = spawnSync(process.execPath, ['-e', '']);
       upsertInstance(
         'default',
         {
@@ -63,7 +61,8 @@ describe.skipIf(process.platform === 'win32')(
           uiPort: 40_411,
           type: 'inline',
           status: 'running',
-          pid,
+          // Nobody has this number.
+          pid: 999_999_999,
         },
         home,
       );
