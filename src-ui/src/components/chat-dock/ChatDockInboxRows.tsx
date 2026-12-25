@@ -42,7 +42,6 @@ import { type WorkStatus, workStatusText } from '../../views/home/work-status';
 import {
   type AnchoredMenuAction,
   AnchoredMenuActions,
-  contextMenuActions,
 } from '../AnchoredMenuActions';
 import { Button } from '../Button';
 import {
@@ -410,7 +409,17 @@ export function inboxContextActions(
   actions: readonly InboxRowAction[],
   trigger: HTMLButtonElement,
 ): ContextMenuAction[] {
-  return contextMenuActions(inboxRowMenuItems(actions), () => trigger);
+  return inboxRowMenuItems(actions).flatMap((action) => {
+    if (action.id === 'open' || action.disabled) return [];
+    return [
+      {
+        key: action.id,
+        label: action.label,
+        tone: action.danger ? 'danger' : undefined,
+        onSelect: () => action.onSelect(trigger),
+      },
+    ];
+  });
 }
 
 export function isContextMenuKey(event: React.KeyboardEvent) {
@@ -469,8 +478,6 @@ export interface InboxRowProps {
     pending?: boolean;
     onSelect: (action: HTMLButtonElement) => void;
   };
-  /** Rename in the row's menu. Home's finished chats offer it. */
-  onRename?: (item: HomeWorkItem, action: HTMLButtonElement) => void;
   swipeActions?: boolean;
   swipeOpen?: boolean;
   onSwipeOpenChange?: (open: boolean) => void;
@@ -830,7 +837,6 @@ export function InboxRow({
   selectedIds,
   onSnoozeWake,
   done,
-  onRename,
   swipeActions = false,
   swipeOpen,
   onSwipeOpenChange,
@@ -951,14 +957,9 @@ export function InboxRow({
     element: HTMLElement,
     point: ContextMenuPoint | null,
   ) => {
-    if (
-      (!rowActionsEnabled && !hasActions) ||
-      chatList ||
-      detailsOpen ||
-      !rowButtonRef.current
-    )
+    if (chatList || !rowActionsEnabled || detailsOpen || !rowButtonRef.current)
       return false;
-    rowButtonRef.current.focus({ preventScroll: true });
+    rowButtonRef.current.focus();
     hoverQuiet.current = true;
     hover.close();
     setContext(contextMenuAnchor(element, point));
@@ -980,7 +981,7 @@ export function InboxRow({
     onActivate(item);
   };
   const actions = inboxRowActions({
-    task: peerTask || item.kind === 'task',
+    task: peerTask,
     title: item.title,
     now,
     open: activate,
@@ -997,7 +998,6 @@ export function InboxRow({
           },
         }
       : undefined,
-    rename: onRename && ((trigger) => onRename(item, trigger)),
     snooze: onSnoozeWake
       ? {
           isSnoozed,
@@ -1073,7 +1073,7 @@ export function InboxRow({
     />
   );
   const gesture = useContextMenuGesture({
-    enabled: chrome === 'hover' || details || !!onHoldRow,
+    enabled: chrome === 'hover' ? rowActionsEnabled : details || !!onHoldRow,
     touchHold: chrome !== 'hover',
     onOpen: (element, point) => {
       if (chrome === 'hover') return openContext(element, point);
@@ -1196,16 +1196,15 @@ export function InboxRow({
       onClickCapture={swipe.onClickCapture}
       onKeyDown={(event) => {
         if (
-          (chrome === 'hover' || actionsOnHold) &&
+          ((chrome === 'hover' && rowActionsEnabled) || actionsOnHold) &&
           event.target === rowButtonRef.current &&
           isContextMenuKey(event)
         ) {
-          if (chrome === 'hover') {
-            if (!openContext(rowButtonRef.current, null)) return;
-          } else if (onHoldRow) onHoldRow(item);
-          else openDetails();
           event.preventDefault();
           event.stopPropagation();
+          if (chrome === 'hover') openContext(rowButtonRef.current, null);
+          else if (onHoldRow) onHoldRow(item);
+          else openDetails();
           return;
         }
         if (
@@ -1584,16 +1583,14 @@ export function InboxRow({
             componentProps={{ threadId: item.orchestrationThreadId }}
           />
         )}
-      {context && rowButtonRef.current && (
+      {rowActionsEnabled && context && rowButtonRef.current && (
         <ContextMenu
           at={context}
           origin={rowButtonRef.current}
           label={`Actions for ${item.title}`}
-          // The preview adds Pin, the details, the IDs and Close chat. Without
-          // it the menu is the row's `⋯` and its Discard, nothing more.
           actions={[
-            ...(rowActionsEnabled ? [pinAction] : []),
-            ...(rowActionsEnabled && hoverCard
+            pinAction,
+            ...(hoverCard
               ? [
                   {
                     key: 'details',
@@ -1604,7 +1601,7 @@ export function InboxRow({
               : []),
             ...copyActions,
             ...inboxContextActions(actions, rowButtonRef.current),
-            ...(rowActionsEnabled && onCloseChat
+            ...(onCloseChat
               ? [
                   {
                     key: 'close-chat',

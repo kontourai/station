@@ -10,8 +10,14 @@ import {
   TASK_BOARD_SHELVES,
   taskBoardPlacement,
 } from '@kontourai/station-contracts/task-lane';
-import { type Ref, useImperativeHandle } from 'react';
-import { WriteOutcome } from '../../components/WriteOutcome';
+import {
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+import { AttachedNotice } from '../../components/state/AttachedNotice';
 import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
 
@@ -57,18 +63,57 @@ export function useTaskStatusMove(task: TaskRecord) {
   };
 }
 
+/**
+ * What came of a card's move, hung over the card so that no other card shifts.
+ * A move that worked says so by changing lanes. Without an answer Station goes
+ * on looking by itself, with growing pauses.
+ */
+export function TaskMoveNotice({
+  write: { state, check, retry },
+}: {
+  write: ReturnType<typeof useTaskStatusWrite>;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const looks = useRef(0);
+  const { kind } = state;
+  useEffect(() => {
+    if (kind === 'refused') setAttempt((count) => count + 1);
+    if (kind === 'saving' || kind === 'saved') looks.current = 0;
+    if (kind !== 'unconfirmed') return;
+    looks.current += 1;
+    const timer = setTimeout(
+      () => void check(),
+      Math.min(2 ** looks.current, 30) * 1000,
+    );
+    return () => clearTimeout(timer);
+  }, [kind, check]);
+  const looking = kind === 'unconfirmed' || kind === 'checking';
+  return (
+    <AttachedNotice
+      place="over"
+      notice={
+        state.kind === 'refused'
+          ? {
+              tone: 'warning',
+              text: 'Not moved',
+              detail: state.said,
+              action: state.retryable
+                ? { label: 'Move again', onClick: () => void retry() }
+                : undefined,
+              attempt,
+            }
+          : looking
+            ? { tone: 'info', text: 'Still moving…' }
+            : null
+      }
+    />
+  );
+}
+
 export interface TaskStatusMoverHandle {
   disabled: boolean;
   move: (to: TaskStatus) => void;
 }
-
-const MOVE_WORDS = {
-  done: 'Moved',
-  pending: 'Moving…',
-  notDone: 'Not moved',
-  whether: 'whether it moved',
-  notFound: 'The Task has not moved.',
-};
 
 /** A card's Move to: the write, its outcome and its confirmation. */
 export function TaskStatusMover({
@@ -82,12 +127,7 @@ export function TaskStatusMover({
   useImperativeHandle(handleRef, () => ({ disabled, move }));
   return (
     <>
-      <WriteOutcome
-        state={write.state}
-        words={MOVE_WORDS}
-        onCheck={() => void write.check()}
-        onRetry={() => void write.retry()}
-      />
+      <TaskMoveNotice write={write} />
       {modal}
     </>
   );

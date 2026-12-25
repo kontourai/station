@@ -155,12 +155,6 @@ export interface WorkFacts {
    * Completed label; the ladder then words the row Cut off, not Done.
    */
   cutOff?: true;
-  /**
-   * The Station takes a new name for this conversation from this person
-   * (`canRename`); absent means it does not. `named`: a person named it, so an
-   * empty name brings the automatic title back.
-   */
-  rename?: { named: boolean };
 }
 
 export function taskSessionDeliveryTurns(
@@ -394,8 +388,6 @@ export function buildWorkFacts({
     }
     if (item.lifecycleLabel === 'Completed' && session?.lastTurnCutOff)
       entry.cutOff = true;
-    if (entry.hostDetails && session?.canRename)
-      entry.rename = { named: session.titleSource === 'user' };
     const task = item.kind === 'task' ? taskById.get(item.id) : undefined;
     if (task?.createdAt) entry.taskCreatedAt = task.createdAt;
     if (task?.openQuestionCountUnavailable)

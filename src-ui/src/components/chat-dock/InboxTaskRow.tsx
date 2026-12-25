@@ -89,15 +89,14 @@ export function InboxTaskRow({
     element: HTMLElement,
     point: ContextMenuPoint | null,
   ) => {
-    if (!rowActionsEnabled && (!menu || attention)) return false;
-    rowButtonRef.current?.focus({ preventScroll: true });
+    rowButtonRef.current?.focus();
     setContext(contextMenuAnchor(element, point));
     return true;
   };
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const gesture = useContextMenuGesture({
-    enabled: chrome === 'hover' || (rowActionsEnabled && Boolean(onHoldRow)),
+    enabled: rowActionsEnabled && (chrome === 'hover' || Boolean(onHoldRow)),
     touchHold: chrome !== 'hover',
     onOpen: (element, point) => {
       if (chrome === 'hover') return openContext(element, point);
@@ -139,15 +138,15 @@ export function InboxTaskRow({
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         onKeyDown={(event) => {
           if (
+            !rowActionsEnabled ||
             !isContextMenuKey(event) ||
-            (chrome === 'hover'
-              ? !openContext(event.currentTarget, null)
-              : !rowActionsEnabled || !onHoldRow)
+            (chrome !== 'hover' && !onHoldRow)
           )
             return;
           event.preventDefault();
           event.stopPropagation();
-          if (chrome !== 'hover') onHoldRow?.(item);
+          if (chrome === 'hover') openContext(event.currentTarget, null);
+          else onHoldRow?.(item);
         }}
         aria-describedby={attention ? `${id}-reason` : undefined}
         onClick={() =>
@@ -181,13 +180,13 @@ export function InboxTaskRow({
         )}
         {pinned && <span className="sr-only">, Pinned</span>}
       </button>
-      {context && rowButtonRef.current && (
+      {rowActionsEnabled && context && rowButtonRef.current && (
         <ContextMenu
           at={context}
           origin={rowButtonRef.current}
           label={`Actions for task ${item.title}`}
           actions={[
-            ...(rowActionsEnabled ? [pinAction] : []),
+            pinAction,
             ...copyActions,
             ...inboxContextActions(actions, rowButtonRef.current),
           ]}

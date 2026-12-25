@@ -1183,10 +1183,7 @@ terminal shows that notice when it starts. If saving fails, Station puts back wh
 to import your Codex prompts as skills when Station finds a Codex prompts folder
 on the computer it runs on (**Import…**, or × to leave it), then a tip about apps
 with **Discover apps**. Each card shows once. Recent work shows this
-Station's saved conversations under **Earlier in Station**. With a mouse or
-keyboard, a finished chat's **⋯** or right-click menu offers **Mark done**,
-**Rename** and **Snooze**. Marking it done files it in Chats; the row stays on Home and then
-offers **Reopen**. Read-only
+Station's saved conversations under **Earlier in Station**. Read-only
 conversations discovered from other tools appear under **From other apps**.
 
 Once you connect to a new Station, you start on Home. Under the message
@@ -1430,10 +1427,10 @@ Each row's **⋯** menu holds its actions in one order: **Open chat**, **Mark
 done** (or **Reopen** once it is done), **Snooze** with its choices (In 1 hour,
 This evening, Tomorrow morning, Next week, each with the time it ends; **Wake
 now** once snoozed), and **Discard draft** when the row has a draft. On a phone
-the same actions are in the row's Details sheet. With a mouse or keyboard,
-right-click a row or press Shift+F10 on a focused row to open the same menu
-where you are. Enable **Inbox row actions preview** under Settings → Advanced →
-Developer tools to also pin a row from that menu, see its details,
+the same actions are in the row's Details sheet. Enable **Inbox row actions
+preview** under Settings → Advanced → Developer tools to try pinning and
+copying IDs. Right-click a row or press Shift+F10 on a focused row to open
+its menu. You can pin it, see its details,
 copy its chat, session, or task ID, or close its open chat. The Pinned section
 stays at the top of Chats. Pins are saved on this browser, and pinning a snoozed
 row wakes it.

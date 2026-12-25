@@ -39,7 +39,6 @@ import {
 import { type UpdatingSource, useUpdating } from '../refresh/updatingSource';
 import { Empty, ErrorState, SkeletonList } from '../state';
 import { type HomeRowContext, renderHomeWorkRow } from './HomeWorkRow';
-import { useFinishedChatActions } from './useFinishedChatActions';
 
 const loadHomeRepeatedTasks = () =>
   import('./HomeRepeatedTasks').then((module) => ({
@@ -381,12 +380,6 @@ function HomeWorkContent({
   const projectAccentBySlug = useProjectAccents();
   const projectNames = useProjectNames();
   const projectIconBySlug = useProjectIcons();
-  const finishedChats = useFinishedChatActions({
-    lanes: controller.lanes,
-    workItems,
-    workFacts,
-    enabled: !coarsePointer,
-  });
   if (workLoading && !workDegraded) {
     return (
       <SkeletonList count={3} withIcon={false} label="Loading recent work" />
@@ -406,32 +399,28 @@ function HomeWorkContent({
     return remoteIncomplete ? null : <RecentWorkEmpty />;
   }
   return (
-    <>
-      <HomeWorkLanesContent
-        controller={controller}
-        agents={agents}
-        // The lanes' own clock (it already ticks), never a `Date.now()` per
-        // row render.
-        context={{
-          now: controller.lanes.now,
-          workFacts,
-          childrenById: controller.lanes.childrenById,
-          isWoken: controller.lanes.isWoken,
-          expandedFamilies: controller.expandedFamilies,
-          setExpandedFamilies: controller.setExpandedFamilies,
-          detailsFor: controller.detailsFor,
-          setDetailsFor: controller.setDetailsFor,
-          chrome: coarsePointer ? 'touch' : 'hover',
-          gitLocationByThreadId,
-          projectAccentBySlug,
-          projectIconBySlug,
-          projectNames,
-          finishedChatActions: finishedChats.actionsFor,
-        }}
-        onOpen={onOpen}
-      />
-      {finishedChats.surfaces}
-    </>
+    <HomeWorkLanesContent
+      controller={controller}
+      agents={agents}
+      // The lanes' own clock (it already ticks), never a `Date.now()` per
+      // row render.
+      context={{
+        now: controller.lanes.now,
+        workFacts,
+        childrenById: controller.lanes.childrenById,
+        isWoken: controller.lanes.isWoken,
+        expandedFamilies: controller.expandedFamilies,
+        setExpandedFamilies: controller.setExpandedFamilies,
+        detailsFor: controller.detailsFor,
+        setDetailsFor: controller.setDetailsFor,
+        chrome: coarsePointer ? 'touch' : 'hover',
+        gitLocationByThreadId,
+        projectAccentBySlug,
+        projectIconBySlug,
+        projectNames,
+      }}
+      onOpen={onOpen}
+    />
   );
 }
 

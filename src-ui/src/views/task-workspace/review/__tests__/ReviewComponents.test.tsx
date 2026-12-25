@@ -15,6 +15,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { rightClickItems } from '../../../../__tests__/helpers/overflow-menu';
 import { navigationStore } from '../../../../contexts/navigation-store';
 import { ReviewCommentsRail } from '../ReviewCommentsRail';
 import { ReviewDocumentView } from '../ReviewDocumentView';
@@ -95,6 +96,16 @@ describe('review components', () => {
       'value',
       '',
     );
+  });
+  it('a right-click on a thread starts with Reply and lists its own ⋯', () => {
+    const { container } = render(
+      <ReviewThreadCard thread={threads[0]} {...actions()} />,
+    );
+    const names = rightClickItems(
+      container.querySelector('.review-thread__body')!,
+    ).map(({ name }) => name);
+    expect(names.slice(0, 2)).toEqual(['Reply', 'Resolve thread 1']);
+    expect(names).toContain('Copy link');
   });
   it('selects a Screen from the item list without losing a filtered reply draft', () => {
     render(<ReviewGallery />);

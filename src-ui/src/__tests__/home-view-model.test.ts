@@ -1036,32 +1036,6 @@ describe('orchestration Running is gated on an in-flight turn (#1069)', () => {
     expect(item.lifecycleLabel).toBe('Stopped');
   });
 
-  test('carries whether a chat can be renamed beside the item, never on it', () => {
-    const base: OrchestrationSessionSummary = {
-      ...attachedButIdle,
-      controlMode: 'station-owned',
-      answerability: { answerable: true },
-    };
-    const fact = (session: OrchestrationSessionSummary) => {
-      const items = buildHomeWorkItems({
-        chats: {},
-        agents: [],
-        sessions: [session],
-      });
-      // Not a projected item field: the Home role projection is unchanged.
-      expect(items[0]).not.toHaveProperty('canRename');
-      return buildWorkFacts({ items, sessions: [session] }).get(items[0]!.id)
-        ?.rename;
-    };
-    expect(fact({ ...base, canRename: true })).toEqual({ named: false });
-    expect(fact({ ...base, canRename: true, titleSource: 'user' })).toEqual({
-      named: true,
-    });
-    expect(fact({ ...base, canRename: false })).toBeUndefined();
-    // An older Station does not say.
-    expect(fact(base)).toBeUndefined();
-  });
-
   test('marks a conversation whose open or latest turn the engine opened itself, as a work fact', () => {
     const base: OrchestrationSessionSummary = {
       ...attachedButIdle,

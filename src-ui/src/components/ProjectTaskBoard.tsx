@@ -31,6 +31,7 @@ import { TaskPullRequestChip } from '../views/project-page/TaskPullRequestChip';
 import type { TaskStatusPresentation } from '../views/project-page/taskStatusPresentation';
 import type { TaskBoardModel } from '../views/project-page/useTaskBoardModel';
 import {
+  TaskMoveNotice,
   TaskStatusMover,
   type TaskStatusMoverHandle,
   taskStatusMoves,
@@ -45,7 +46,6 @@ import './InlineLink.css';
 import { Empty } from './state';
 import { Tag } from './Tag';
 import { TaskPlanProgressLine, useTaskPlanProgress } from './TaskPlanProgress';
-import { WriteOutcome } from './WriteOutcome';
 import './ProjectTaskBoard.css';
 
 /** A focused element's place on a card, so focus returns to the same one. */
@@ -635,11 +635,7 @@ function MarkTaskDone({
       >
         Mark done
       </Button>
-      <WriteOutcome
-        state={status.state}
-        onCheck={() => void status.check()}
-        onRetry={() => void status.retry()}
-      />
+      <TaskMoveNotice write={status} />
       {modal}
     </span>
   );

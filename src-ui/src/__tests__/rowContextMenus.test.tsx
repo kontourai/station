@@ -60,12 +60,9 @@ vi.mock('../views/schedule/useRunNow', () => ({
   useRunNow: () => ({ ...run, state: { kind: 'idle' }, ranFailed: null }),
 }));
 
-import { InboxRow } from '../components/chat-dock/ChatDockInboxRows';
-import { InboxTaskRow } from '../components/chat-dock/InboxTaskRow';
 import { NotificationHistoryRow } from '../components/notifications/NotificationHistoryRow';
 import { PageFrame } from '../components/page-frame';
 import { AgentsListPage } from '../views/agent-editor/AgentsListPage';
-import type { HomeWorkItem } from '../views/home/home-view-model';
 import { ScheduleAutomationList } from '../views/schedule/ScheduleAutomationList';
 
 const NOW = Date.parse('2026-12-22T12:00:00.000Z');
@@ -95,117 +92,12 @@ const rows = (name: string) =>
     .getAllByRole('menuitem')
     .map((row) => row.firstChild?.textContent);
 
-const chat: HomeWorkItem = {
-  id: 'chat:one',
-  kind: 'chat',
-  kindLabel: 'Direct chat',
-  title: 'Fix the dock',
-  projectLabel: 'Station',
-  agentLabel: 'Claude Code',
-  modelLabel: 'Sonnet',
-  updatedAt: NOW - 60_000,
-  lifecycleLabel: 'Completed',
-  chatSessionId: 'one',
-};
-
 beforeEach(() => {
   vi.clearAllMocks();
   run.pending = false;
   agents.list = [];
 });
 afterEach(cleanup);
-
-describe('a chat row, with no preview on', () => {
-  const row = (props: Partial<React.ComponentProps<typeof InboxRow>> = {}) =>
-    render(
-      <InboxRow
-        item={chat}
-        now={NOW}
-        isCurrent={false}
-        isSnoozed={false}
-        hoverCard={false}
-        onActivate={vi.fn()}
-        {...props}
-      />,
-    );
-
-  test('a right-click lists what its ⋯ lists, and does not open the chat', () => {
-    const onActivate = vi.fn();
-    const done = vi.fn();
-    row({
-      onActivate,
-      onSnoozeWake: vi.fn(),
-      done: { done: false, onSelect: done } as never,
-    });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Actions for Fix the dock' }),
-    );
-    const listed = within(screen.getByRole('menu'))
-      .getAllByRole('menuitem')
-      .map((item) => item.querySelector('.row-menu__label')?.textContent);
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-
-    const open = screen.getByRole('button', { name: /^Fix the dock/ });
-    expect(rightClick(open)).toBe(true);
-    expect(rows('Actions for Fix the dock')).toEqual(listed);
-    expect(listed).toContain('Mark done');
-    expect(screen.getByText('Snooze until')).toBeTruthy();
-    expect(onActivate).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark done' }));
-    expect(done).toHaveBeenCalledTimes(1);
-  });
-
-  test('Shift+F10 opens it and Escape returns focus to the row', () => {
-    row({ onSnoozeWake: vi.fn() });
-    const open = screen.getByRole('button', { name: /^Fix the dock/ });
-    open.focus();
-    fireEvent.keyDown(open, { key: 'F10', shiftKey: true });
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(screen.queryByRole('menu')).toBeNull();
-    expect(document.activeElement).toBe(open);
-  });
-
-  test('a row that can only be opened keeps the browser’s menu', () => {
-    row();
-    const open = screen.getByRole('button', { name: /^Fix the dock/ });
-    expect(rightClick(open)).toBe(false);
-    expect(fireEvent.keyDown(open, { key: 'ContextMenu' })).toBe(true);
-    expect(screen.queryByRole('menu')).toBeNull();
-  });
-
-  test('a Task shown as a work row, as on Home, says it opens a Task', () => {
-    row({
-      item: { ...chat, id: 'task-1', kind: 'task' },
-      onSnoozeWake: vi.fn(),
-    });
-    rightClick(screen.getByRole('button', { name: /^Fix the dock/ }));
-    expect(rows('Actions for Fix the dock')[0]).toBe('Open task');
-  });
-
-  test('a finger’s long-press on a hover row still opens nothing', () => {
-    row({ onSnoozeWake: vi.fn() });
-    const open = screen.getByRole('button', { name: /^Fix the dock/ });
-    fireEvent.pointerDown(open, { pointerType: 'touch', button: 0 });
-    expect(rightClick(open)).toBe(false);
-    expect(screen.queryByRole('menu')).toBeNull();
-  });
-});
-
-test('a Task row opens its ⋯ rows', () => {
-  render(
-    <InboxTaskRow
-      item={{ ...chat, id: 'task-1', kind: 'task', title: 'Ship it' }}
-      now={NOW}
-      isSnoozed={false}
-      onActivate={vi.fn()}
-      onSnoozeWake={vi.fn()}
-    />,
-  );
-  expect(
-    rightClick(screen.getByRole('button', { name: /^Open task Ship it/ })),
-  ).toBe(true);
-  expect(rows('Actions for task Ship it')).toContain('Open task');
-});
 
 describe('an automation row', () => {
   const job: SchedulerJob = {

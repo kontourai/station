@@ -473,7 +473,14 @@ describe('a card’s right-click', () => {
     rightClick('Work todo');
     choose('Blocked');
     const card = screen.getByRole('article');
-    await vi.waitFor(() => expect(card.textContent).toContain('Not saved'));
+    await vi.waitFor(() => expect(card.textContent).toContain('Not moved'));
+    expect(card.textContent).toContain(
+      "Status can't change while this Task starts.",
+    );
+    writeStatus.mockResolvedValue({});
+    fireEvent.click(within(card).getByRole('button', { name: 'Move again' }));
+    await vi.waitFor(() => expect(card.textContent).not.toContain('Not moved'));
+    expect(writeStatus).toHaveBeenCalledTimes(2);
   });
 
   test.each([

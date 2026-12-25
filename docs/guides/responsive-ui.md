@@ -848,7 +848,7 @@ not reachable another way. There are four ways to wire it:
 - **The item has a `⋯`.** Give
   [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx) a
   `handleRef` and call its `open(point)` from the gesture: automations, pull
-  request rows, the Task title, the chat's name in the dock. The keyboard has no
+  request rows and the Task title. The keyboard has no
   point, so the menu opens at the `⋯`; closing returns focus there. Chat
   messages open their own `⋯` menus
   ([`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
@@ -875,9 +875,7 @@ An item's menu may repeat an action from the item's own page. Your own agent
 offers its page's Chat, Duplicate and Delete, and a Task card offers the Task
 header's moves and Copy link. Reuse the action's owner, so its limits and its
 confirmation come with it: Task moves are `taskStatusMoves` and
-`useTaskStatusMove`. A finished chat on Home takes Mark done, Snooze and, where
-the Station says `canRename`, Rename from `useFinishedChatActions`, on
-mouse-sized rows only. A phone inbox row's hold opens its Details sheet; in the
+`useTaskStatusMove`. A phone inbox row's hold opens its Details sheet; in the
 phone Chats list it selects the row.
 
 A menu opened at a point closes on Escape, an outside press or scrolling. A
