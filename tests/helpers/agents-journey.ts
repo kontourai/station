@@ -364,7 +364,7 @@ export function createButton(page: Page): Locator {
 /** Open the desktop region or mobile dock without matching the inbox toggle. */
 export async function ensureChatDockOpen(page: Page): Promise<void> {
   const expand = page.getByRole('button', {
-    name: /^(?:Expand chat(?: dock)?|Full screen chat|Show Chat)$/,
+    name: /^(?:Expand chat(?: dock)?|Full screen chat|Show Chat|Show Chats(?: \d.*)?)$/,
   });
   const openControl = page
     .getByRole('button', {
