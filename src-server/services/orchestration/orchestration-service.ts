@@ -9037,6 +9037,11 @@ export class OrchestrationService {
     return this.transcriptReads.searchSessionMessages(query, authority, limit);
   }
 
+  /** The message search is still adding what older answers say. */
+  olderRepliesPending(): boolean {
+    return this.transcriptReadEventStore?.olderRepliesPending() === true;
+  }
+
   /**
    * Compose once after runtime initialization, never as request-time bootstrap.
    * Runtime search routes use this owner. Branded authority remains with this same

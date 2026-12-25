@@ -465,6 +465,38 @@ describe('codex-adapter-notifications', () => {
     });
   });
 
+  test('a login Codex can no longer refresh is a sign-in to repeat', () => {
+    const events: any[] = [];
+    const error = {
+      message:
+        'Your access token could not be refreshed. Please log out and sign in again.',
+      codexErrorInfo: 'unauthorized',
+    };
+    for (const notification of [
+      {
+        method: 'turn/completed',
+        params: { turn: { id: 'turn-1', status: 'failed', error } },
+      },
+      { method: 'error', params: { error, willRetry: false } },
+      { method: 'error', params: { error, willRetry: true } },
+    ])
+      handleCodexNotification({
+        record: buildRecord({
+          activeTurnId: 'turn-1',
+          activeTurnStartedAt: Date.now() - 10,
+          turnOutput: new Map([['turn-1', '']]),
+        }),
+        notification: notification as any,
+        nowIso: () => '2026-01-02T00:00:02.000Z',
+        publish: (event) => events.push(event),
+      });
+    expect(events).toMatchObject([
+      { kind: 'auth', code: 'engine-sign-in-required' },
+      { kind: 'auth', code: 'engine-sign-in-required' },
+      { kind: 'provider_error', retriable: true },
+    ]);
+  });
+
   // Negative control: a failure with no codexErrorInfo does not fabricate a
   // code — retriable: false is still set (a real fact from turn.status).
   test('a failed turn with no codexErrorInfo sets retriable: false and no code', () => {

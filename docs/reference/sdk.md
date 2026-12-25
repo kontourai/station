@@ -2646,6 +2646,11 @@ exposes the same scoped key for explicit invalidation. The default sources are
 personal Tasks and authorized indexed messages. Hosted Task reads are restricted
 until a tenant-owned Task store is composed.
 
+`station.messages` finds what a person asked and everything the agent wrote in
+its answer. After an update, Station adds the missing parts of older answers in the
+background. Until then this source answers `partial` with the reason
+`source-partial`, beside its results.
+
 Include `session` in `filters.kinds` to search for chats by linked pull request.
 The `station.linked-pull-requests` source requires **Pull request agent feedback**
 on a personal Station. It checks up to 500 recent history rows and returns up

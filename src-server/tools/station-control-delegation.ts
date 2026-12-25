@@ -95,6 +95,7 @@ import {
 import {
   type AgentConnectionView,
   type ConnectionConfig,
+  connectionMayTryAgain,
   describeConnectionBlockers,
   type ModelOption,
 } from '@kontourai/station-contracts/tool';
@@ -3336,7 +3337,8 @@ async function readConnection(
     throw new Error(`Engine connection '${id}' is disabled`);
   }
   if (
-    connection.status === 'missing_prerequisites' ||
+    (connection.status === 'missing_prerequisites' &&
+      !connectionMayTryAgain(connection)) ||
     connection.status === 'error' ||
     !connection.capabilities.includes('agent-runtime')
   ) {

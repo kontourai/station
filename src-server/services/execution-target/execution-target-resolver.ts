@@ -34,6 +34,7 @@ import {
 } from '@kontourai/station-contracts/provider';
 import {
   type ConnectionConfig,
+  connectionMayTryAgain,
   describeConnectionBlockers,
 } from '@kontourai/station-contracts/tool';
 import {
@@ -254,7 +255,7 @@ export function assertConnectionReady(connection: ConnectionConfig): void {
   }
   // #355: name the failed predicate and its remedy. The status is the same
   // ConnectionConfig.status `station connections list` shows, read now.
-  if (connection.status !== 'ready') {
+  if (connection.status !== 'ready' && !connectionMayTryAgain(connection)) {
     const blockers = describeConnectionBlockers(connection);
     if (
       !blockers &&

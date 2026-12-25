@@ -855,6 +855,33 @@ describe('a login starts only when it can be bounded and believed', () => {
     expect(manager.status(PROFILE_DIR)).toBeUndefined();
   });
 
+  test.each([
+    [0, 'completed'],
+    [1, 'failed'],
+  ])(
+    'a profile the engine refused signs in again; exit %s means %s',
+    async (exit, phase) => {
+      const { manager, children } = harness({ preAuthState: 'authenticated' });
+      const onSignedIn = vi.fn();
+      const result = await manager.start(
+        'codex',
+        PROFILE_DIR,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { onSignedIn },
+      );
+      expect(result.kind).toBe('started');
+      children[0]!.stdout.write(CODEX_DEVICE_CODE_STDOUT);
+      children[0]!.emitExit(exit);
+      await vi.waitFor(() =>
+        expect(manager.status(PROFILE_DIR)?.phase).toBe(phase),
+      );
+      expect(onSignedIn).toHaveBeenCalledTimes(exit === 0 ? 1 : 0);
+    },
+  );
+
   test('a profile whose sign-in state the engine cannot report is refused', async () => {
     const { manager, spawnLogin } = harness({ preAuthState: 'unknown' });
 

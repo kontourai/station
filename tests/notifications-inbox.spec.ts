@@ -672,7 +672,7 @@ for (const width of [1440, 390]) {
         });
         await seedUnconfirmedDelivery(page);
         await page.route(
-          '**/api/connections/agent/codex/accounts?fields=sign-in',
+          '**/api/connections/agent/codex/accounts?fields=sign-in&expired',
           (route) =>
             route.fulfill({
               json: {
