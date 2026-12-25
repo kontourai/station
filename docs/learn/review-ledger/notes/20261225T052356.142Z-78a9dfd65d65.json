@@ -1,0 +1,11 @@
+{
+  "revision": "fef559d268bdc79dba6c328a2d2b4efc26da910b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The owners of command processes and the Windows guard are unchanged; only when an exit is reported and how long the guard may take changed.","inputs":["docs/architecture/module-map.md","scripts/windows-owned-guard.cs","src-server/services/terminal/__tests__/command-process.process.test.ts","src-server/services/terminal/command-process.ts","src-server/services/terminal/windows-command-guard.ts"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"The decision is about the terminal socket's origin; the linked page changed only on how a Windows command ends.","inputs":["docs/decisions/terminal-same-origin-only.md","docs/design/terminal.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Updated: when a Windows command's exit is reported, what the one second is for, and the limits for a guard that stands still.","inputs":["docs/design/terminal.md","scripts/windows-owned-guard.cs","src-server/services/terminal/__tests__/command-process.process.test.ts","src-server/services/terminal/command-process.ts","src-server/services/terminal/windows-command-guard.ts"]}
+  ]
+}
