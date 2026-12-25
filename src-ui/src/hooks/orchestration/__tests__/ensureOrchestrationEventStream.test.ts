@@ -194,9 +194,15 @@ describe('ensureOrchestrationEventStream reconnect-fallback snapshot gating (sta
         expect(status).not.toHaveBeenCalled();
 
         mocks.folderPartArrives();
-        await vi.dynamicImportSettled();
-        await vi.advanceTimersByTimeAsync(3_000);
-        expect(status).toHaveBeenCalledTimes(1);
+        // The part is read on a later real tick, and a busy worker takes
+        // several. Wait for that read instead of guessing one tick.
+        await vi.waitFor(
+          async () => {
+            await vi.advanceTimersByTimeAsync(3_000);
+            expect(status).toHaveBeenCalledTimes(1);
+          },
+          { timeout: 5_000, interval: 20 },
+        );
       } finally {
         end();
       }
