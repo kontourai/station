@@ -314,6 +314,17 @@ class ToastStore {
     this.schedule(id);
   }
 
+  /** A "Started" toast whose chat already says how its turn ended. */
+  private alreadyEnded({ id, startsChat, sessionId }: ToastOptions): boolean {
+    const ended =
+      startsChat === true &&
+      this.toasts.some(
+        (item) => item.type === 'turn-activity' && item.chatKey === sessionId,
+      );
+    if (ended && id) this.dismiss(id);
+    return ended;
+  }
+
   upsert(
     options: ToastOptions,
     metadata?: Record<string, unknown>,
@@ -321,16 +332,7 @@ class ToastStore {
   ) {
     const scope = options.stationScope ?? this.stationScope;
     if (scope !== this.stationScope) return options.id ?? '';
-    if (
-      options.startsChat &&
-      this.toasts.some(
-        (item) =>
-          item.type === 'turn-activity' && item.chatKey === options.sessionId,
-      )
-    ) {
-      if (options.id) this.dismiss(options.id);
-      return options.id ?? '';
-    }
+    if (this.alreadyEnded(options)) return options.id ?? '';
     const existing = this.toasts.find(
       (item) =>
         ordinary(item) &&
