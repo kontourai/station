@@ -204,7 +204,7 @@ export function TaskRoomEditorPane({
   // Only a clear no counts: a reading that merely failed says nothing.
   const accessEnded =
     refused !== undefined &&
-    Math.max(room.dataUpdatedAt, room.errorUpdatedAt) > refused.at &&
+    Math.max(room.dataUpdatedAt, room.errorUpdatedAt) >= refused.at &&
     (room.isError
       ? refusesAccess(room.error)
       : roomCapabilities?.documentWrite !== true);

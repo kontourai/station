@@ -298,6 +298,24 @@ test('a room that cannot be read is no second no', async () => {
   expect(editor().value).toBe('my words');
 }, 15_000);
 
+test('a no from the room counts in the same millisecond as the refusal', async () => {
+  await mountRoom();
+  stationAnswers(() => GONE);
+  mocks.discover.mockImplementation(async () => room(false));
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+  try {
+    save('my words');
+    await waitFor(() => expect(mocks.discover).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByText(/can’t change this Task any more/)).toBeTruthy(),
+    );
+    // At the first look, not at one of the later ones.
+    expect(mocks.discover).toHaveBeenCalledTimes(2);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test('a 404 that the room confirms stops the saving, and it goes on once access is back', async () => {
   await mountRoom();
   let gone = true;
