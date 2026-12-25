@@ -204,10 +204,10 @@ export function ChatSettingsPanel({
             size="sm"
             describedBy="chat-settings-autohide-hint"
           />
-          <span>Auto-hide dock</span>
+          <span>Auto-hide the chat panel</span>
         </label>
         <p id="chat-settings-autohide-hint" className="chat-settings__hint">
-          Collapse dock after 5 seconds of inactivity
+          Closes it after five seconds without use
         </p>
       </div>
 

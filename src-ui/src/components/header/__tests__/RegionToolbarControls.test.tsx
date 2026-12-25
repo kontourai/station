@@ -1600,7 +1600,8 @@ describe('the bottom button of a closed panel without a bar', () => {
     expect(screen.queryByText(/The bottom panel opens here/)).toBeNull();
     act(() => announcePanelBarHidden());
     expect(await screen.findByText('The bottom panel opens here')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^Dismiss/ }));
+    // It covers part of the page, so any press takes it away.
+    fireEvent.pointerDown(document.body);
     expect(screen.queryByText('The bottom panel opens here')).toBeNull();
   });
 });

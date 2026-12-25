@@ -1056,9 +1056,16 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'chat-dock-position',
-    title: 'Dock position',
+    title: 'Chat panel position',
     section: 'chat',
-    keywords: ['chat layout', 'layout and panes', 'left', 'right', 'bottom'],
+    keywords: [
+      'chat layout',
+      'layout and panes',
+      'dock position',
+      'left',
+      'right',
+      'bottom',
+    ],
     configKeys: ['dockSlotPlacement'],
   },
   {
@@ -1071,9 +1078,9 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'chat-dock-auto-hide',
-    title: 'Auto-hide chat dock',
+    title: 'Auto-hide the chat panel',
     section: 'chat',
-    keywords: ['collapse idle dock'],
+    keywords: ['collapse idle dock', 'chat dock', 'close panel'],
     configKeys: ['chatDockAutoHide'],
   },
   // #90 D9: the float-over-chat's auto-show preference, also in the in-chat

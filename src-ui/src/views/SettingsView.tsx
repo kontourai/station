@@ -1957,9 +1957,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               />
               <PageRow
                 {...settingsRow('chat-dock-position')}
+                description="The side of the window where chats open. The tabs beside the chat move with it."
                 control={
                   <Select
-                    aria-label="Dock position"
+                    aria-label={settingsRow('chat-dock-position').title}
                     value={chatDockRegion ?? dockSlotPlacement}
                     disabled={isMobile || !regionModel}
                     onChange={(event) => {
@@ -1993,7 +1994,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               )}
               <PageRow
                 {...settingsRow('chat-dock-auto-hide')}
-                description="Collapse the idle chat dock after five seconds."
+                description="Closes the chat panel after five seconds without use."
                 control={
                   <Toggle
                     checked={chatDockAutoHide}

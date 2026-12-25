@@ -312,7 +312,7 @@ describe('ChatSettingsPanel accessibility', () => {
     // A label that says it all carries no hint restating it.
     const cases = [
       {
-        name: 'Auto-hide dock',
+        name: 'Auto-hide the chat panel',
         hint: 'chat-settings-autohide-hint',
         setter: panelProps.setAutoHideEnabled,
       },

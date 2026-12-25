@@ -4,7 +4,7 @@ import {
   type AttachedNoticeMessage,
 } from '../state/AttachedNotice';
 
-const SHOWN_MS = 8000;
+const SHOWN_MS = 5000;
 
 /** Under the bottom panel's button, once its closed bar is gone: it opens here. */
 export function PanelBarNotice({
@@ -23,8 +23,13 @@ export function PanelBarNotice({
       text,
       onDismiss: onDone,
     });
+    // It lies over the page, so it goes by itself, or with the next press.
     const timer = window.setTimeout(onDone, SHOWN_MS);
-    return () => window.clearTimeout(timer);
+    document.addEventListener('pointerdown', onDone, true);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('pointerdown', onDone, true);
+    };
   }, [onDone, text]);
   return (
     <AttachedNotice
