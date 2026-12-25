@@ -17,7 +17,7 @@ jobs:
   part:
     name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 25
     container:
       image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
       options: --ipc=host --init
@@ -34,46 +34,31 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - name: product-1
+          - name: product-fixed-1
             suite: product
-            specs: --spec=tests/boot-stability.spec.ts --spec=tests/first-run-zero-provider.spec.ts --spec=tests/first-run-boot-presentation.spec.ts --spec=tests/knowledge-onboarding.spec.ts --spec=tests/root-route-restore.spec.ts --spec=tests/task-first-home.spec.ts --spec=tests/answer-quoting.spec.ts --spec=tests/composer-file-mentions.spec.ts --spec=tests/composer-pull-request-references.spec.ts --spec=tests/child-transcript-chat.spec.ts --spec=tests/chat-history-reopen.spec.ts
-          - name: product-2
+            specs: --spec=tests/command-palette.spec.ts --spec=tests/keyboard-shortcuts.spec.ts --spec=tests/registry.spec.ts --spec=tests/server-older-banner.spec.ts --spec=tests/child-transcript-chat.spec.ts --spec=tests/answer-quoting.spec.ts
+          - name: product-fixed-2
             suite: product
-            specs: --spec=tests/transcript-load-stability.spec.ts
-          - name: product-3
+            specs: --spec=tests/project-architecture.spec.ts --spec=tests/project-layout-render-storm.spec.ts --spec=tests/project-icons.spec.ts --spec=tests/default-agent-workflow.spec.ts
+          - name: product-queue-1
             suite: product
-            specs: --spec=tests/mobile-chat-composer.spec.ts
-          - name: product-4
+            specs: --spec=tests/pending-message-queue.spec.ts --spec=tests/chat-settings-and-task-notices.spec.ts
+          - name: product-queue-2
             suite: product
-            specs: --spec=tests/automation-chat-held-visual.spec.ts --spec=tests/chat-dock-row-menu.spec.ts --spec=tests/chat-dock-inbox-open.spec.ts --spec=tests/chat-rename-engine.spec.ts --spec=tests/pending-message-queue.spec.ts --spec=tests/chat-dock-open-helper.spec.ts --spec=tests/orchestration-provider-picker.spec.ts --spec=tests/buffered-answer-delivery.spec.ts --spec=tests/subagent-transcript-cards.spec.ts --spec=tests/acp-orchestration-plan.spec.ts --spec=tests/orchestration-recovery.spec.ts --spec=tests/new-chat-provider-managed.spec.ts --spec=tests/new-chat-mobile-context-sheet.spec.ts --spec=tests/chat-settings-and-task-notices.spec.ts --spec=tests/cross-runtime-chat-switching.spec.ts
-          - name: product-5
+            specs: --spec=tests/pending-message-queue.spec.ts --spec=tests/chat-settings-and-task-notices.spec.ts
+          - name: product-timeline
             suite: product
-            specs: --spec=tests/notification-deep-link-opening.spec.ts --spec=tests/project-lifecycle.spec.ts --spec=tests/new-project-choices.spec.ts --spec=tests/project-icons.spec.ts --spec=tests/project-forms.spec.ts --spec=tests/project-architecture.spec.ts --spec=tests/project-channel-navigation.spec.ts --spec=tests/project-layout-render-storm.spec.ts --spec=tests/monitoring-and-chrome.spec.ts --spec=tests/schedule-runs.spec.ts --spec=tests/schedule.spec.ts --spec=tests/monitoring.spec.ts --spec=tests/agents-readiness-board.spec.ts --spec=tests/model-visibility.spec.ts --spec=tests/agent-editor-geometry.spec.ts
-          - name: product-6
-            suite: product
-            specs: --spec=tests/skills-command-surface.spec.ts --spec=tests/default-agent-workflow.spec.ts --spec=tests/skills.spec.ts --spec=tests/agents-editor-gates.spec.ts --spec=tests/skills-command-routes.spec.ts --spec=tests/agents-pane.spec.ts --spec=tests/code-block-actions.spec.ts --spec=tests/image-preview-inspection.spec.ts --spec=tests/pdf-canvas-preview.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --spec=tests/branding-theme-boot.spec.ts --spec=tests/command-palette.spec.ts --spec=tests/workspace-search-exact-message.spec.ts --spec=tests/component-style.spec.ts --spec=tests/dialog-return-focus.spec.ts --spec=tests/diagnostics-bundle.spec.ts --spec=tests/keyboard-shortcuts.spec.ts --spec=tests/sidebar-geometry.spec.ts
-          - name: product-7
-            suite: product
-            specs: --spec=tests/conversation-timeline.spec.ts --spec=tests/toolbar-reachability.spec.ts --spec=tests/mobile-dock-clearance.spec.ts --spec=tests/accessibility-core.spec.ts
-          - name: product-8
-            suite: product
-            specs: --spec=tests/status-token-contrast.spec.ts --spec=tests/text-ramp-contrast.spec.ts --spec=tests/overlay-elevation-tokens.spec.ts --spec=tests/registry.spec.ts --spec=tests/toggle-contrast.spec.ts --spec=tests/server-older-banner.spec.ts --spec=tests/plugin-preview.spec.ts --spec=tests/plugin-dev-hot-reload.spec.ts
-          - name: product-9
-            suite: product
-            specs: --spec=tests/browser-pane-standalone.spec.ts --spec=tests/external-session-follow.spec.ts --spec=tests/flow-gate-verdicts.spec.ts --spec=tests/veritas-readiness-panel.spec.ts --spec=tests/flow-run-console.spec.ts --spec=tests/daily-driver-scenarios.spec.ts --spec=tests/daily-driver-switching.spec.ts --spec=tests/pull-request-review.spec.ts --spec=tests/conversation-pull-request-links.spec.ts --spec=tests/coding-git-toolbar.spec.ts --spec=tests/diff-review-annotations.spec.ts --spec=tests/work-board.spec.ts --spec=tests/personal-board-authoring.spec.ts --spec=tests/board-visibility.spec.ts --spec=tests/meeting-notes.spec.ts --spec=tests/knowledge-library.spec.ts
-          - name: extended-1
+            specs: --spec=tests/conversation-timeline.spec.ts
+          - name: extended-fixed
             suite: extended
-            specs: --spec=tests/onboarding-setup-banner.spec.ts --spec=tests/basis-answer-lifecycle.spec.ts --spec=tests/chat-dock-bounds.spec.ts --spec=tests/chat-inventory-layout.spec.ts --spec=tests/task-answer-support.spec.ts --spec=tests/orchestration-tool-activity-notifications.spec.ts --spec=tests/task-review.spec.ts --spec=tests/task-code-review.spec.ts --spec=tests/acp-project-context.spec.ts --spec=tests/project-context-path.spec.ts --spec=tests/related-panes.spec.ts --spec=tests/layout-stack-parity.spec.ts --spec=tests/basis-mcp-interop.spec.ts --spec=tests/session-inventory-mcp-interop.spec.ts --spec=tests/coding-stack-navigation.spec.ts --spec=tests/core-update.spec.ts --spec=tests/dock-mode-preference.spec.ts --spec=tests/route-view-transitions.spec.ts
-          - name: extended-2
-            suite: extended
-            specs: --spec=tests/home-font-swap.spec.ts --spec=tests/ui-blocks.spec.ts
-          - name: smoke-live-1
+            specs: --spec=tests/coding-stack-navigation.spec.ts --spec=tests/chat-dock-bounds.spec.ts --spec=tests/task-review.spec.ts
+          - name: smoke-live-2
             suite: smoke-live
-            specs: --spec=tests/knowledge-onboarding-smoke.spec.ts --spec=tests/pr-smoke-live-chat-send.spec.ts --spec=tests/chat-inventory-drilldown-mobile.spec.ts --spec=tests/chat-send-again-failed-turn.spec.ts --spec=tests/chat-multi-turn-context.spec.ts --spec=tests/task-workspace.spec.ts --spec=tests/agents-new-model-turn.spec.ts --spec=tests/terminal-mobile-keyboard.spec.ts --spec=tests/native-conversation-restart.spec.ts --spec=tests/message-delivery-recovery.spec.ts --spec=tests/coding-workspace-example.spec.ts --spec=tests/minimal-workspace-example.spec.ts --spec=tests/bundled-plugin-registry-lifecycle.spec.ts --spec=tests/ui-crud-smoke.spec.ts
-          - name: starter-clean-install-1
+            specs: --spec=tests/bundled-plugin-registry-lifecycle.spec.ts --spec=tests/chat-inventory-drilldown-mobile.spec.ts --spec=tests/chat-multi-turn-context.spec.ts --spec=tests/chat-send-again-failed-turn.spec.ts --spec=tests/knowledge-onboarding-smoke.spec.ts --spec=tests/message-delivery-recovery.spec.ts --spec=tests/terminal-mobile-keyboard.spec.ts --spec=tests/ui-crud-smoke.spec.ts --spec=tests/agents-new-model-turn.spec.ts --spec=tests/coding-workspace-example.spec.ts
+          - name: starter-clean-install
             suite: starter-clean-install
             specs: --spec=tests/starter-clean-install.spec.ts
-          - name: first-run-1
+          - name: first-run
             suite: first-run
             specs: --spec=tests/first-run-live.spec.ts
     steps:
