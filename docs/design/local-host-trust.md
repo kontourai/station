@@ -142,8 +142,9 @@ with these differences. Each keeps the property the proposal asked for.
 The desktop side of L10 works as follows.
 
 - **The offer.** The app offers a running Station only when the registry
-  names exactly one live service whose process is proven to be the one
-  that registered, and a handshake pinned to the home's key succeeds. The
+  names exactly one live Station, a service or one that `station start`
+  runs, whose process is proven to be the one that registered, and a
+  handshake pinned to the home's key succeeds. The
   registry's `pidAlive` stays fail-open because it fences a second writer;
   the offer reads a separate `identityVerified` that is false on any
   uncertainty (Finding 4). A managed app with no host installed has no

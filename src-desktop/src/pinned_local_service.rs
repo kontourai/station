@@ -4,9 +4,9 @@
 //! The app offers a running Station only when two things hold. The home's
 //! instance registry names exactly one running Station, a service or one that
 //! `station start` runs, whose process is proven to be the one that registered
-//! (the birth check fails closed here, unlike the writer fence). And a TLS handshake pinned to the home's identity key
-//! succeeds, so a stale or reused entry, or a listener that is not this
-//! Station, is never offered.
+//! (the birth check fails closed here, unlike the writer fence). And a TLS
+//! handshake pinned to the home's identity key succeeds, so a stale or reused
+//! entry, or a listener that is not this Station, is never offered.
 //!
 //! Connecting is a person's action. It enrolls through [`pinned_host::enroll`],
 //! keeps the credential in the keychain with its pin and home beside it, and
