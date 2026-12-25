@@ -19,7 +19,7 @@ import {
 } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { panelHasFocus } from '../../regions/leave-panel';
-import { usePanelNotice, usePanelWork } from '../../regions/panel-marks';
+import { usePanelChat, usePanelNotice } from '../../regions/panel-marks';
 import type { RegisteredSurface } from '../../regions/region-model';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { ChartGlyph, HomeGlyph, MessageGlyph } from '../icons/Glyph';
@@ -365,7 +365,7 @@ function ConnectedRegionToolbarControls() {
     anchor: { right: number; top: number; bottom: number };
   } | null>(null);
   const closeChooser = useCallback(() => setChooser(null), []);
-  const panelWork = usePanelWork();
+  const chat = usePanelChat();
   const notice = usePanelNotice();
   const withoutBar = useDeviceSettings().closedPanelBar === false;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the layout owners are this effect's trigger, not values it reads — it exists to fire when they change.
@@ -479,28 +479,29 @@ function ConnectedRegionToolbarControls() {
     <fieldset className="app-toolbar__regions">
       <legend>Regions</legend>
       {shortcuts}
-      {regionToggles.map((toggle) => (
-        <RegionToggleButton
-          key={toggle.region}
-          toggle={toggle}
-          // An open panel says it itself, on the tab and in the chat.
-          needsYou={
-            !toggle.visible && (panelWork.get(toggle.region)?.needsYou ?? false)
-          }
-          working={
-            toggle.region === 'bottom' && !toggle.visible && withoutBar
-              ? (panelWork.get('bottom')?.working ?? 0)
-              : 0
-          }
-          onOpenChooser={(trigger) => {
-            const box = trigger.getBoundingClientRect();
-            setChooser({
-              region: toggle.region,
-              anchor: { right: box.right, top: box.top, bottom: box.bottom },
-            });
-          }}
-        />
-      ))}
+      {regionToggles.map((toggle) => {
+        // An open panel says it itself, on the tab and in the chat.
+        const says = !toggle.visible && chat.region === toggle.region;
+        return (
+          <RegionToggleButton
+            key={toggle.region}
+            toggle={toggle}
+            needsYou={says && chat.needsYou}
+            working={
+              says && toggle.region === 'bottom' && withoutBar
+                ? chat.working
+                : 0
+            }
+            onOpenChooser={(trigger) => {
+              const box = trigger.getBoundingClientRect();
+              setChooser({
+                region: toggle.region,
+                anchor: { right: box.right, top: box.top, bottom: box.bottom },
+              });
+            }}
+          />
+        );
+      })}
       {notice}
       {chooser ? (
         // `pending={null}`: the chunk is small and the panel is the response

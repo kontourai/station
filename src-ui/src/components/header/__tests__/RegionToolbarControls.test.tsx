@@ -170,7 +170,7 @@ import {
   LayoutChatPlacementContext,
   subscribeCenterChatPageRequests,
 } from '../../../app-shell/chat-placement';
-import { reportPanelWork } from '../../../regions/panel-marks';
+import { reportPanelChat } from '../../../regions/panel-marks';
 import { REGION_SURFACE_REGISTRY } from '../../../regions/region-model';
 import { ArrowDownGlyph } from '../../icons/Glyph';
 import { announcePanelBarHidden } from '../PanelBarNotice';
@@ -1552,12 +1552,14 @@ describe('the bottom button of a closed panel without a bar', () => {
     harness.isMobile = false;
     harness.regions.bottom.visible = false;
     harness.closedPanelBar = false;
-    act(() => reportPanelWork('bottom', { needsYou: true, working: 2 }));
+    act(() =>
+      reportPanelChat({ region: 'bottom', needsYou: true, working: 2 }),
+    );
   });
   afterEach(() => {
     harness.regions.bottom.visible = true;
     harness.closedPanelBar = true;
-    act(() => reportPanelWork('bottom', null));
+    act(() => reportPanelChat(null));
   });
 
   test('says how many chats work and that one needs the person', () => {
@@ -1567,11 +1569,15 @@ describe('the bottom button of a closed panel without a bar', () => {
     expect(mark()?.textContent).toBe('');
     expect(button().title).toContain('Needs you');
     expect(button().title).toContain('2 chats working');
-    act(() => reportPanelWork('bottom', { needsYou: false, working: 1 }));
+    act(() =>
+      reportPanelChat({ region: 'bottom', needsYou: false, working: 1 }),
+    );
     expect(mark()).toBeNull();
     expect(count()).toBe('1');
     expect(button().title).toContain('1 chat working');
-    act(() => reportPanelWork('bottom', { needsYou: false, working: 0 }));
+    act(() =>
+      reportPanelChat({ region: 'bottom', needsYou: false, working: 0 }),
+    );
     expect(count()).toBeUndefined();
   });
 

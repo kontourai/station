@@ -27,7 +27,6 @@ import {
   describeStationFailure,
 } from '../../utils/stationFailure';
 import { setPageChat } from '../../workspace-panes/page-chat';
-import { panelTabMark } from '../../workspace-panes/RegionChromeSlots';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import {
   projectAgentScopeAllows,
@@ -7186,12 +7185,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     chatActions={chatActions}
                     actions={previewActions}
                     // A working chat already says so in the list and the row.
-                    mark={
+                    needsYou={
                       !showNewChatModal &&
                       !showOpeningIdentity &&
-                      panelTabMark(statusTone) === 'needs-you'
-                        ? 'needs-you'
-                        : null
+                      (statusTone === 'attention' || statusTone === 'broken')
                     }
                     notice={workspaceShown ? <WorkspaceStationState /> : null}
                   />

@@ -47,6 +47,7 @@ import {
 } from '../browserPreviewPaneStateStorage';
 import { writeFilePreviewPaneState } from '../filePreviewPaneStateStorage';
 import { setPageChat, setTerminalProject } from '../page-chat';
+import { TerminalStays } from '../TerminalStays';
 import {
   REGION_HOST_WARM_TIMEOUT_MS,
   warmRegionHostImports,
@@ -129,8 +130,21 @@ const CodingStub = vi.hoisted(
       );
     },
 );
+/** The real terminal's own line over its shell (`CodingTerminalPane`). */
+function TerminalStub({ instance }: { instance: WorkspacePaneInstance }) {
+  const project = Object.values(PROJECTS).find(
+    ({ id }) => id === instance.boundContext?.projectId,
+  );
+  return (
+    <>
+      <TerminalStays projectSlug={project?.slug ?? ''} />
+      <CodingStub instance={instance} />
+    </>
+  );
+}
 vi.mock('../builtinWorkspacePaneRegistry', () => ({
-  getBuiltinWorkspacePaneRenderer: () => CodingStub,
+  getBuiltinWorkspacePaneRenderer: (descriptorId: string) =>
+    descriptorId.includes('terminal') ? TerminalStub : CodingStub,
 }));
 
 const STORAGE_PREFIX = 'station:workspace-pane-host:v2:ambient:';

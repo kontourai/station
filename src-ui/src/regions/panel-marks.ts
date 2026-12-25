@@ -1,14 +1,26 @@
 import { type ReactNode, useSyncExternalStore } from 'react';
+import type { ContextMenuAction } from '../components/ContextMenu';
 import type { DockRegionId } from './region-model';
 
-/** What a panel says on its toolbar button while it is closed. */
-export interface PanelWork {
-  /** Something in it waits for the person. */
+/** What the chat says to the panel that holds it, and to that panel's button. */
+export interface PanelChat {
+  region: DockRegionId | null;
+  /** Its own title for its tab; null leaves the tab its plain name. */
+  title: string | null;
+  /** It has put its own menu in the row. */
+  menu: boolean;
   needsYou: boolean;
-  /** How many chats are working. */
+  /** How many chats work, once the panel is closed. */
   working: number;
 }
 
+const NO_CHAT: PanelChat = {
+  region: null,
+  title: null,
+  menu: false,
+  needsYou: false,
+  working: 0,
+};
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -18,28 +30,30 @@ const changed = () => {
   for (const listener of listeners) listener();
 };
 
-/** A mounted panel reports for itself and clears on the way out. */
-let work: ReadonlyMap<DockRegionId, PanelWork> = new Map();
+let chat = NO_CHAT;
 
-export function reportPanelWork(
-  region: DockRegionId,
-  next: PanelWork | null,
-): void {
-  const before = work.get(region);
-  if (
-    (before?.needsYou ?? false) === (next?.needsYou ?? false) &&
-    (before?.working ?? 0) === (next?.working ?? 0)
-  )
-    return;
-  const all = new Map(work);
-  if (next) all.set(region, next);
-  else all.delete(region);
-  work = all;
+/** For the chat on screen, or whoever speaks for it; null on the way out. */
+export function reportPanelChat(next: Partial<PanelChat> | null): void {
+  const all = { ...NO_CHAT, ...next };
+  if (JSON.stringify(all) === JSON.stringify(chat)) return;
+  chat = all;
   changed();
 }
 
-export function usePanelWork(): ReadonlyMap<DockRegionId, PanelWork> {
-  return useSyncExternalStore(subscribe, () => work);
+export function usePanelChat(): PanelChat {
+  return useSyncExternalStore(subscribe, () => chat);
+}
+
+let rows: readonly ContextMenuAction[] = [];
+
+/** The panel's own rows, for the chat's menu where that stands in the row. */
+export function reportPanelRows(next: readonly ContextMenuAction[]): void {
+  rows = next;
+  changed();
+}
+
+export function usePanelRows(): readonly ContextMenuAction[] {
+  return useSyncExternalStore(subscribe, () => rows);
 }
 
 let notice: ReactNode = null;

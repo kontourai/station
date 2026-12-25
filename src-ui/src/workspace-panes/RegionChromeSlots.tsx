@@ -1,6 +1,5 @@
 import { createContext, useContext } from 'react';
 import type { OverflowAction } from '../components/ActionOverflowMenu';
-import type { PanelWork } from '../regions/panel-marks';
 
 /**
  * The region's own commands (move the shown pane, add a pane, maximize), as
@@ -46,31 +45,11 @@ export interface RegionChromeSlots {
   /** Absent outside a region host (the Coding workbench's bar). */
   regionMenu?: RegionMenu;
   /**
-   * Present when the panel header owns the row (`PanelHeader`): the pane
-   * names itself inside its own tab and leaves size, hide and the title out
-   * of its toolbar. Absent, a pane renders its toolbar as it always has.
+   * The panel header owns the row (`PanelHeader`): the pane names itself in its
+   * own tab (`reportPanelChat`) and leaves size, hide and the title out of its
+   * toolbar. Absent, a pane renders its toolbar as it always has.
    */
-  panel?: PanelHeaderSlot;
-}
-
-/** What a tab says about work behind it. One mark, never two. */
-export type PanelTabMark = 'running' | 'needs-you';
-
-/** A chat's status tone as its tab's mark; a resting chat has none. */
-export function panelTabMark(tone: string | undefined): PanelTabMark | null {
-  if (tone === 'attention' || tone === 'broken') return 'needs-you';
-  return tone === 'active' ? 'running' : null;
-}
-
-export interface PanelHeaderSlot {
-  /** The pane's own title for its tab; null gives the tab its plain name. */
-  onTitle: (title: string | null) => void;
-  /** Whether the pane has put its own menu in the row. */
-  onMenu: (shown: boolean) => void;
-  /** The pane's state for its tab and the toolbar's panel toggle. */
-  onMark: (mark: PanelTabMark | null) => void;
-  /** The chats behind a closed panel, for the toolbar's panel toggle. */
-  onWork: (work: PanelWork | null) => void;
+  panel?: true;
 }
 
 export const RegionChromeSlotsContext = createContext<RegionChromeSlots | null>(

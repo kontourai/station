@@ -13,10 +13,8 @@ import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
-import {
-  type PanelTabMark,
-  useRegionChromeSlots,
-} from '../../workspace-panes/RegionChromeSlots';
+import { reportPanelChat, usePanelRows } from '../../regions/panel-marks';
+import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import {
   ArrowDownGlyph,
@@ -97,8 +95,8 @@ interface ChatWorkspaceHeaderProps {
   chatActions?: ChatActionsInput;
   actions: readonly ChatWorkspaceAction[];
   notice?: ReactNode;
-  /** What this chat's tab says while a panel header owns the row. */
-  mark?: PanelTabMark | null;
+  /** This chat waits for the person; its tab says so in a panel's row. */
+  needsYou?: boolean;
 }
 
 function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
@@ -114,6 +112,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
       ]
     : props.actions;
   const slots = useRegionChromeSlots();
+  const panelRows = usePanelRows();
   const detailsShortcut = useShortcutDisplay('dock.details');
   const header = useRef<HTMLDivElement>(null);
   useFoldSplit(props.paletteAnchor);
@@ -188,12 +187,11 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
     ...actions.map((action) =>
       action.group === 'show' ? { ...action, toggle: true } : action,
     ),
-    ...(
-      slots?.regionMenu?.actions.filter((action) =>
-        panel
-          ? /^region-(move-|closed-bar)/.test(action.key)
-          : action.key.startsWith('add-'),
-      ) ?? []
+    ...(panel
+      ? panelRows
+      : (slots?.regionMenu?.actions.filter(({ key }) =>
+          key.startsWith('add-'),
+        ) ?? [])
     ).map((action) => ({
       ...action,
       group: 'dock',
@@ -280,30 +278,11 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   // A hidden panel's row: its tabs, how many chats work, and New chat.
   const folded = model.panel !== undefined && !chrome.isDockOpen;
   const othersNeedYou = folded && (inbox?.needsYou ?? 0) > 0;
-  const mark = othersNeedYou ? 'needs-you' : (props.mark ?? null);
-  const onMark = model.panel?.onMark;
-  // Covered by another tab it can no longer speak, so it takes its mark along.
-  useLayoutEffect(() => {
-    onMark?.(mark);
-    return () => onMark?.(null);
-  }, [mark, onMark]);
-  // The toolbar's button says the same where the hidden panel has no bar.
-  const working = folded ? (inbox?.working ?? 0) : 0;
-  const onWork = model.panel?.onWork;
-  useLayoutEffect(() => {
-    onWork?.(folded ? { needsYou: othersNeedYou, working } : null);
-    return () => onWork?.(null);
-  }, [folded, onWork, othersNeedYou, working]);
   // The tab is plain Chat until there is a chat, or a list, to name.
   const named = compactInboxOpen
     ? !folded
     : !childTrail && (props.showing ?? 'chat') === 'chat';
   const tabTitle = named ? title : null;
-  const onTitle = model.panel?.onTitle;
-  useLayoutEffect(() => {
-    onTitle?.(tabTitle);
-    return () => onTitle?.(null);
-  }, [onTitle, tabTitle]);
   // Which of New chat, the size control and the menu, and in what order.
   const bar = dockChromeActions({
     dock: props.fullscreen || chrome.isDockOpen ? 'open' : 'collapsed',
@@ -314,12 +293,21 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
     menuHasRows: model.rows.length > 0,
     inboxBeside: props.inboxBeside || Boolean(inbox?.column && inbox.open),
   });
-  const onMenu = model.panel?.onMenu;
-  const menuShown = bar.order.includes('menu') && !folded;
+  const menu = bar.order.includes('menu') && !folded;
+  const region = model.panel ? chrome.effectiveDockSlotPlacement : null;
+  const needsYou = othersNeedYou || Boolean(props.needsYou);
+  // The button says how many work where the hidden panel has no bar.
+  const working = folded ? (inbox?.working ?? 0) : 0;
+  // For its tab, and for its panel's button. Covered by another tab it can no
+  // longer speak, so it takes its words along.
   useLayoutEffect(() => {
-    onMenu?.(menuShown);
-    return () => onMenu?.(false);
-  }, [menuShown, onMenu]);
+    if (region)
+      reportPanelChat({ region, title: tabTitle, menu, needsYou, working });
+  }, [menu, needsYou, region, tabTitle, working]);
+  useLayoutEffect(
+    () => (region ? () => reportPanelChat(null) : undefined),
+    [region],
+  );
   // Drawn in `bar.order`, which is also their order in the document.
   const controls = {
     menu: (

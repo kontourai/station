@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { loadBuiltinChat } from '../app-shell/builtinViewLoaders';
 import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { ContextMenu, contextMenuAnchor } from '../components/ContextMenu';
 import {
@@ -16,25 +17,44 @@ import {
   RestoreGlyph,
 } from '../components/icons/Glyph';
 import { RegionSurfaceGlyph } from '../components/icons/RegionSurfaceGlyph';
+import { LazyBoundary } from '../components/LazyBoundary';
+import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
 import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
+import { useProject } from '../contexts/ProjectsContext';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
+import { deviceSettingsStore } from '../lib/device-settings-store';
+import { reportPanelRows, usePanelChat } from '../regions/panel-marks';
 import { type RegionId, regionLabel } from '../regions/region-model';
 import { nextTabIndex } from '../utils/tab-navigation';
+import { useHeldTerminal } from './page-chat';
 import type { ClosedBarChoice } from './panel-words';
 import { panelTabActions } from './panelTabActions';
 import type { RegionChromeTab } from './RegionChromeBar';
-import type { PanelTabMark } from './RegionChromeSlots';
+import { useDockProject } from './useDockProject';
 import {
   workspacePaneHostPanelIdentity,
   workspacePaneHostTabIdentity,
 } from './workspacePaneHostIdentity';
 import './PanelHeader.css';
 
-const MARK_WORDS: Record<PanelTabMark, string> = {
-  running: 'Running',
-  'needs-you': 'Needs you',
-};
+const NEEDS_YOU = 'Needs you';
+
+/** Through the chat, whose code it counts with. */
+const loadCoveredChatWork = () =>
+  loadBuiltinChat().then((module) => module.loadCoveredChatWork());
+
+const isTerminal = (tab: RegionChromeTab) =>
+  tab.surfaceId === 'coding:terminal';
+
+function chooseClosedBar(shown: boolean): void {
+  deviceSettingsStore.set('closedPanelBar', shown);
+  if (!shown)
+    void import('../components/header/PanelBarNotice').then(
+      (module) => module.announcePanelBarHidden(),
+      () => undefined,
+    );
+}
 
 /** The open tab at its shortest, and any other tab as an icon (CSS below). */
 const TAB_ROOM = 88;
@@ -57,7 +77,6 @@ export function PanelHeader({
   groupId,
   tabs,
   selectedSurfaceId,
-  marks,
   onSelect,
   onClose,
   onReorder,
@@ -65,9 +84,6 @@ export function PanelHeader({
   moveTargets,
   onAdd,
   addOpen,
-  chatTitle,
-  chatHasMenu,
-  closedBar,
   startSlotRef,
   toolbarSlotRef,
   onDragPointerDown,
@@ -77,7 +93,6 @@ export function PanelHeader({
   groupId: string;
   tabs: readonly RegionChromeTab[];
   selectedSurfaceId: string | undefined;
-  marks?: ReadonlyMap<string, PanelTabMark>;
   onSelect: (surfaceId: string) => void;
   onClose?: (surfaceId: string) => void;
   onReorder: (surfaceId: string, toIndex: number) => void;
@@ -85,11 +100,6 @@ export function PanelHeader({
   moveTargets: (surfaceId: string) => RegionId[];
   onAdd?: (trigger: HTMLButtonElement) => void;
   addOpen: boolean;
-  /** The open chat's own title, for its tab while it is the selected one. */
-  chatTitle?: string | null;
-  /** Chat's own menu is in the row now; without it the tab's stands there. */
-  chatHasMenu: boolean;
-  closedBar?: ClosedBarChoice;
   /** Before the tabs: the way back to the open tab's list. */
   startSlotRef?: (element: HTMLElement | null) => void;
   toolbarSlotRef: (element: HTMLElement | null) => void;
@@ -101,6 +111,22 @@ export function PanelHeader({
   const panelName = `${regionLabel(placement)} panel`;
   const maximizeShortcut = useShortcutDisplay('dock.maximize');
   const chatShown = selectedSurfaceId === 'chat';
+  // What the chat in this panel says: its title, its menu, and its need.
+  const said = usePanelChat();
+  const chat = said.region === placement ? said : undefined;
+  const { closedPanelBar } = useDeviceSettings();
+  const closedBar: ClosedBarChoice | undefined =
+    placement === 'bottom'
+      ? { shown: closedPanelBar, onChange: chooseClosedBar }
+      : undefined;
+  // A terminal that runs in another Project than the open chat's says so.
+  const dock = useDockProject();
+  const held = useHeldTerminal(dock.projectId);
+  const elsewhere =
+    held && !dock.pending && tabs.some(isTerminal) ? held : null;
+  const there = useProject(elsewhere?.projectSlug ?? '').project?.name;
+  const nameOf = (tab: RegionChromeTab) =>
+    there && isTerminal(tab) ? `${tab.title} · ${there}` : tab.title;
   const [menu, setMenu] = useState<{
     /** Its own actions; absent, the list of every tab. */
     tab?: RegionChromeTab;
@@ -114,11 +140,9 @@ export function PanelHeader({
   // Every tab has its name while all names fit; then the others are icons.
   const [tight, setTight] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
-  const behindNeedsYou = tabs.some(
-    ({ surfaceId }) =>
-      surfaceId !== selectedSurfaceId && marks?.get(surfaceId) === 'needs-you',
-  );
-  const allTabs = `All ${tabs.length} tabs${behindNeedsYou ? `, ${MARK_WORDS['needs-you']}` : ''}`;
+  const holdsChat = tabs.some(({ surfaceId }) => surfaceId === 'chat');
+  const behindNeedsYou = holdsChat && !chatShown && Boolean(chat?.needsYou);
+  const allTabs = `All ${tabs.length} tabs${behindNeedsYou ? `, ${NEEDS_YOU}` : ''}`;
   const selectedTab = tabs.find((tab) => tab.surfaceId === selectedSurfaceId);
   // The tab that is closing takes focus down with it: the tab now shown gets
   // it. With no tab left, the empty panel's first tool does
@@ -143,6 +167,31 @@ export function PanelHeader({
       onClose: closeTab,
       closedBar,
     });
+  // Chat's own menu stands in the row in place of the tab's, so the rows about
+  // the panel are in it too. A press reads the newest; the list itself changes
+  // only with what it says.
+  const chatTab = chatShown ? selectedTab : undefined;
+  const panelRows = chatTab
+    ? actionsFor(chatTab).filter(({ key }) => /^(move-|region-)/.test(key))
+    : [];
+  const latestRows = useRef(panelRows);
+  useLayoutEffect(() => {
+    latestRows.current = panelRows;
+  });
+  const signature = panelRows.map(({ key, label }) => `${key} ${label}`).join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the signature stands for the rows; the presses read the newest ones.
+  useLayoutEffect(() => {
+    if (!signature) return;
+    reportPanelRows(
+      latestRows.current.map(({ key, label }) => ({
+        key,
+        label,
+        onSelect: () =>
+          latestRows.current.find((row) => row.key === key)?.onSelect?.(),
+      })),
+    );
+    return () => reportPanelRows([]);
+  }, [signature]);
   const choose = (surfaceId: string) => {
     onSelect(surfaceId);
     if (!open) chrome.setRegionOpen(true);
@@ -254,6 +303,14 @@ export function PanelHeader({
       onPointerDown={onDragPointerDown}
       onClickCapture={chrome.onHeaderDragClickCapture}
     >
+      {chrome.isClosedWithoutBar && holdsChat && !chatShown && (
+        <LazyBoundary
+          load={loadCoveredChatWork}
+          componentProps={{ region: placement }}
+          pending={null}
+          unavailable={() => null}
+        />
+      )}
       <span className="panel-header__start" ref={startSlotRef} />
       {tabs.length === 0 && (
         <span className="panel-header__name">{panelName}</span>
@@ -267,8 +324,10 @@ export function PanelHeader({
       >
         {tabs.map((tab, index) => {
           const selected = tab.surfaceId === selectedSurfaceId;
-          const mark = marks?.get(tab.surfaceId);
-          const own = selected && tab.surfaceId === 'chat' ? chatTitle : null;
+          const isChat = tab.surfaceId === 'chat';
+          const mark = isChat && chat?.needsYou;
+          const own = selected && isChat ? chat?.title : null;
+          const name = nameOf(tab);
           return (
             <div
               key={tab.surfaceId}
@@ -287,10 +346,8 @@ export function PanelHeader({
                 }
                 tabIndex={selected ? 0 : -1}
                 data-region-tab={tab.surfaceId}
-                title={own ?? tab.tooltip ?? tab.title}
-                aria-label={
-                  selected && tab.surfaceId === 'chat' ? undefined : tab.title
-                }
+                title={own ?? tab.tooltip ?? name}
+                aria-label={selected && isChat ? undefined : name}
                 className="panel-tab__main"
                 onClick={() => choose(tab.surfaceId)}
                 onKeyDown={(event) => onTabKeyDown(event, index, tab.surfaceId)}
@@ -323,10 +380,10 @@ export function PanelHeader({
                 {mark && (
                   <span
                     className="panel-tab__mark"
-                    data-mark={mark}
+                    data-mark="needs-you"
                     role="img"
-                    aria-label={MARK_WORDS[mark]}
-                    title={MARK_WORDS[mark]}
+                    aria-label={NEEDS_YOU}
+                    title={NEEDS_YOU}
                   />
                 )}
                 <span className="panel-tab__name">
@@ -336,7 +393,7 @@ export function PanelHeader({
                       <span>{own}</span>
                     </span>
                   ) : (
-                    tab.title
+                    name
                   )}
                 </span>
               </button>
@@ -344,7 +401,7 @@ export function PanelHeader({
                 <button
                   type="button"
                   className="panel-tab__close"
-                  aria-label={`Close ${tab.title}`}
+                  aria-label={`Close ${name}`}
                   // Another tab's is for the pointer. From the keyboard, Delete
                   // and the menu close that tab, without a stop for each.
                   tabIndex={selected ? undefined : -1}
@@ -391,7 +448,7 @@ export function PanelHeader({
       )}
       <span className="panel-header__space" />
       <span className="panel-header__item" ref={toolbarSlotRef} />
-      {selectedTab && !(chatShown && chatHasMenu) && open && (
+      {selectedTab && !(chatShown && chat?.menu) && open && (
         <ActionOverflowMenu
           label={`More for ${selectedTab.title}`}
           actions={actionsFor(selectedTab)}
@@ -417,13 +474,13 @@ export function PanelHeader({
         <ContextMenu
           at={menu.at}
           origin={menu.origin}
-          label={menu.tab ? `Actions for ${menu.tab.title}` : 'All tabs'}
+          label={menu.tab ? `Actions for ${nameOf(menu.tab)}` : 'All tabs'}
           actions={
             menu.tab
               ? actionsFor(menu.tab)
               : tabs.map((tab) => ({
                   key: tab.surfaceId,
-                  label: tab.title,
+                  label: nameOf(tab),
                   onSelect: () => choose(tab.surfaceId),
                 }))
           }

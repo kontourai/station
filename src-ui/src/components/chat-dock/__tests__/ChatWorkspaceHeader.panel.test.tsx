@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { DockShellChrome } from '../../../hooks/useDockShellChrome';
+import { reportPanelRows, usePanelChat } from '../../../regions/panel-marks';
 import { RegionChromeSlotsContext } from '../../../workspace-panes/RegionChromeSlots';
 
 vi.mock('../../../hooks/useKeyboardShortcut', () => ({
@@ -26,10 +33,6 @@ function showInPanel(rowWidth: number, props: object = {}, open = true) {
   row.className = PANEL;
   const start = document.createElement('span');
   row.append(start);
-  const onTitle = vi.fn();
-  const onMenu = vi.fn();
-  const onMark = vi.fn();
-  const onWork = vi.fn();
   document.body.append(row);
   const { unmount } = render(
     <RegionChromeSlotsContext.Provider
@@ -37,7 +40,7 @@ function showInPanel(rowWidth: number, props: object = {}, open = true) {
         start,
         leading: row,
         trailing: null,
-        panel: { onTitle, onMenu, onMark, onWork },
+        panel: true,
       }}
     >
       <ChatWorkspaceHeader
@@ -61,8 +64,11 @@ function showInPanel(rowWidth: number, props: object = {}, open = true) {
       />
     </RegionChromeSlotsContext.Provider>,
   );
-  return { start, onMark, onMenu, onTitle, onWork, unmount };
+  return { start, unmount };
 }
+
+/** What the chat has told its panel. */
+const said = () => renderHook(() => usePanelChat()).result.current;
 
 afterEach(() => {
   cleanup();
@@ -71,15 +77,19 @@ afterEach(() => {
 });
 
 test('a wide panel keeps the changed-file count in its header', () => {
-  const { onTitle, unmount } = showInPanel(1200);
+  const { unmount } = showInPanel(1200);
   expect(
     screen.getByRole('button', { name: 'Changes: 2 files' }).textContent,
   ).toBe('2 files');
   // The tab carries the chat's name, and gives it up with the chat.
-  expect(onTitle.mock.calls).toEqual([['A chat']]);
+  expect(said()).toMatchObject({
+    region: 'bottom',
+    title: 'A chat',
+    menu: true,
+  });
   expect(screen.queryByText('A chat')).toBeNull();
   unmount();
-  expect(onTitle).toHaveBeenLastCalledWith(null);
+  expect(said()).toMatchObject({ region: null, title: null, menu: false });
 });
 
 test('a side panel shortens the count, and only the narrowest folds it away', () => {
@@ -111,15 +121,14 @@ test('the way to the chats stands before the tabs', () => {
 });
 
 test('the list in place of a chat has its own menu, so the row keeps the tab’s', () => {
-  const { onMenu, onTitle } = showInPanel(420, {
+  showInPanel(420, {
     inbox: inbox({ column: false, open: true }),
   });
-  expect(onTitle).toHaveBeenLastCalledWith('Chats');
-  expect(onMenu).toHaveBeenLastCalledWith(false);
+  expect(said()).toMatchObject({ title: 'Chats', menu: false });
 });
 
 test('a hidden panel says how many chats work and offers New chat, once', () => {
-  const { onTitle } = showInPanel(
+  showInPanel(
     1200,
     { inbox: inbox(), showing: 'start', onNewChat: vi.fn(), title: 'New chat' },
     false,
@@ -129,7 +138,7 @@ test('a hidden panel says how many chats work and offers New chat, once', () => 
     screen.getAllByRole('button').map((button) => button.ariaLabel),
   ).toEqual(['New chat']);
   // No chat yet, so its tab is plain Chat.
-  expect(onTitle).toHaveBeenLastCalledWith(null);
+  expect(said().title).toBeNull();
 });
 
 test('what leaves this chat is in the menu, once each, and still works', () => {
@@ -152,23 +161,31 @@ test('what leaves this chat is in the menu, once each, and still works', () => {
 });
 
 test('a closed panel says what its button has to say without a bar', () => {
-  const { onMark, onWork, unmount } = showInPanel(
+  const { unmount } = showInPanel(
     1200,
     { inbox: inbox({ needsYou: 1 }) },
     false,
   );
-  expect(onWork).toHaveBeenLastCalledWith({ needsYou: true, working: 2 });
-  // Its bar says the same: another chat needs the person.
-  expect(onMark).toHaveBeenLastCalledWith('needs-you');
+  // Another chat needs the person, so its tab says that too.
+  expect(said()).toMatchObject({ needsYou: true, working: 2 });
   unmount();
-  expect(onWork).toHaveBeenLastCalledWith(null);
-  expect(onMark).toHaveBeenLastCalledWith(null);
+  expect(said()).toMatchObject({ needsYou: false, working: 0 });
 });
 
 test('an open panel speaks only for the chat it shows', () => {
-  const { onMark, onWork } = showInPanel(1200, {
-    inbox: inbox({ needsYou: 1 }),
-  });
-  expect(onWork.mock.calls.every(([work]) => work === null)).toBe(true);
-  expect(onMark).toHaveBeenLastCalledWith(null);
+  showInPanel(1200, { inbox: inbox({ needsYou: 1 }) });
+  expect(said()).toMatchObject({ needsYou: false, working: 0 });
+  cleanup();
+  showInPanel(1200, { inbox: inbox(), needsYou: true });
+  expect(said()).toMatchObject({ needsYou: true, working: 0 });
+});
+
+test('the rows about the panel are in the chat’s own menu there', () => {
+  const onSelect = vi.fn();
+  reportPanelRows([{ key: 'move-right', label: 'Move it', onSelect }]);
+  showInPanel(1200);
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move it' }));
+  expect(onSelect).toHaveBeenCalledOnce();
+  reportPanelRows([]);
 });

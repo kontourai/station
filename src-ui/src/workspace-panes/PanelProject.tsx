@@ -1,15 +1,8 @@
-import { Button } from '../components/Button';
-import { requestProjectShell } from '../components/coding-layout/terminalShellRequest';
 import { SearchableChoice } from '../components/SearchableChoice';
 import { Empty } from '../components/state';
 import { useDeviceSettingsActions } from '../contexts/DeviceSettingsContext';
-import { useProject, useProjects } from '../contexts/ProjectsContext';
-import {
-  type BoundProject,
-  chooseProjectFor,
-  setTerminalProject,
-  usePageChat,
-} from './page-chat';
+import { useProjects } from '../contexts/ProjectsContext';
+import { chooseProjectFor, usePageChat } from './page-chat';
 import './PanelProject.css';
 
 /** A tool that needs a Project's folder and has none: the choice, right here. */
@@ -58,38 +51,6 @@ export function ChoosePanelProject({ tool }: { tool: string }) {
           )
         }
       />
-    </div>
-  );
-}
-
-/** Over a terminal that stayed in its own folder when the chat changed. */
-export function TerminalStays({
-  held,
-  own,
-}: {
-  held: BoundProject;
-  /** The open chat's Project, when it has one. */
-  own: BoundProject | null;
-}) {
-  const there = useProject(held.projectSlug).project?.name ?? held.projectSlug;
-  const here = useProject(own?.projectSlug ?? '').project?.name;
-  return (
-    <div className="panel-project__stays">
-      <span>
-        This terminal runs in <strong>{there}</strong>.
-      </span>
-      {own && here && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            requestProjectShell(own.projectSlug);
-            setTerminalProject(own);
-          }}
-        >
-          Open one in {here}
-        </Button>
-      )}
     </div>
   );
 }

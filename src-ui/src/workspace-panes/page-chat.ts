@@ -98,3 +98,15 @@ export function releaseTerminalProject(projectSlug: string): void {
 export function useTerminalProject(): BoundProject | null {
   return useSyncExternalStore(subscribe, () => terminalProject);
 }
+
+/**
+ * The terminal's own Project, where it isn't the open chat's. Only a chat that
+ * is the page changes under the panels; every other page brings its Project,
+ * and the terminal with it.
+ */
+export function useHeldTerminal(projectId: string | null): BoundProject | null {
+  const terminal = useTerminalProject();
+  return usePageChat() && terminal && terminal.projectId !== projectId
+    ? terminal
+    : null;
+}

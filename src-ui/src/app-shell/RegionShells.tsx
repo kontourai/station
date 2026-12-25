@@ -152,13 +152,6 @@ const loadRegionPaneHost = () =>
     default: module.RegionPaneHost,
   }));
 
-/**
- * Through the chat, whose code it counts with: loaded beside it, that code
- * would become files of its own that every start fetches.
- */
-const loadCoveredChatWork = () =>
-  loadBuiltinChat().then((module) => module.loadCoveredChatWork());
-
 void loadRegionPaneHost().catch(() => {
   // The mounted boundary owns import failures and retry.
 });
@@ -177,7 +170,6 @@ function DockRegionHost({ regionId }: { regionId: DockRegionId }) {
       componentProps={{
         regionId,
         renderChatPane: renderAmbientChatPane,
-        loadCoveredChatWork,
         chatPaneFailureContext: ambientChatPaneFailureContext,
       }}
       pending={null}

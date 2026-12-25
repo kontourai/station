@@ -20,6 +20,7 @@ import { useProjectShellRequest } from './terminalShellRequest';
 import './CodingLayout.css';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { releaseTerminalProject } from '../../workspace-panes/page-chat';
+import { TerminalStays } from '../../workspace-panes/TerminalStays';
 import { NewTerminalModal } from './NewTerminalModal';
 import { useTerminalSessionStore } from './terminalSessionStore';
 import type { TerminalTab } from './types';
@@ -671,6 +672,7 @@ export function CodingTerminalPane({
 
   return (
     <>
+      <TerminalStays projectSlug={projectSlug} />
       <CodingTerminalPanel
         {...panelProps}
         presentation={placement}

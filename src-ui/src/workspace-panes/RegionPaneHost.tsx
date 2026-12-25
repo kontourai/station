@@ -8,7 +8,6 @@ import {
   type WorkspacePaneHostDocumentV1,
 } from '@kontourai/station-contracts/workspace-pane-host';
 import {
-  type ComponentType,
   type ReactNode,
   useCallback,
   useEffect,
@@ -23,12 +22,10 @@ import { SkeletonBlock } from '../components/Skeleton';
 import { Empty } from '../components/state';
 import { navigationStore } from '../contexts/navigation-store';
 import { usePaneRelations } from '../contexts/PaneRelationsContext';
-import { useProject } from '../contexts/ProjectsContext';
 import { useRegionModelOptional } from '../contexts/RegionModelContext';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
 import { promoteClosedDevicePane } from '../float-over-chat/floatStore';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
-import { type PanelWork, reportPanelWork } from '../regions/panel-marks';
 import { reportRegionClearance } from '../regions/region-clearance';
 import {
   type DockRegionId,
@@ -47,6 +44,7 @@ import type { DockMode } from '../types';
 import { LayoutPaneTitles } from './LayoutPaneTitles';
 import {
   setTerminalProject,
+  useHeldTerminal,
   usePageChat,
   useTerminalProject,
 } from './page-chat';
@@ -55,7 +53,6 @@ import {
   RegionChromeSlotsProvider,
   type RegionChromeTab,
 } from './RegionChromeBar';
-import type { PanelHeaderSlot, PanelTabMark } from './RegionChromeSlots';
 import { RegionEmptyChooser } from './RegionEmptyChooser';
 import { useDockProject } from './useDockProject';
 import type { WorkspacePaneFailureContext } from './WorkspacePaneFailure';
@@ -339,10 +336,6 @@ const loadRegionBuiltinPane = () =>
   }));
 
 const TERMINAL_SURFACE = 'coding:terminal';
-const loadTerminalStays = () =>
-  import('./PanelProject').then((module) => ({
-    default: module.TerminalStays,
-  }));
 const loadChoosePanelProject = () =>
   import('./PanelProject').then((module) => ({
     default: module.ChoosePanelProject,
@@ -444,7 +437,6 @@ export function RegionPaneHost({
   onRequestAuth,
   renderChatPane,
   chatPaneFailureContext,
-  loadCoveredChatWork,
 }: {
   regionId?: DockMode;
   onRequestAuth?: () => Promise<boolean> | undefined;
@@ -453,10 +445,6 @@ export function RegionPaneHost({
    * Chat's side of a crashed Chat pane (which conversation, and a way back
    * to the list) supplied with the renderer. The host owns dock visibility.
    */
-  /** Speaks for the chats while another tab covers Chat (`CoveredChatWork`). */
-  loadCoveredChatWork?: () => Promise<{
-    default: ComponentType<{ onWork: (work: PanelWork | null) => void }>;
-  }>;
   chatPaneFailureContext?: (
     onMinimize: () => void,
   ) => WorkspacePaneFailureContext | undefined;
@@ -503,18 +491,10 @@ export function RegionPaneHost({
   // A shell keeps its folder when the chat beside it changes, so the Terminal
   // tab keeps the Project it was opened in until somebody opens another.
   const terminal = useTerminalProject();
-  const holdsTerminal = panes.includes(TERMINAL_SURFACE);
-  // Only a chat that is the page changes under the panels; every other page
-  // brings its own Project, and the terminal with it.
   const besideChat = usePageChat() !== null;
-  const heldTerminal =
-    besideChat && holdsTerminal && terminal && terminal.projectId !== projectId
-      ? terminal
-      : null;
-  const terminalElsewhere = heldTerminal !== null && !projectPending;
-  const heldName = useProject(
-    terminalElsewhere ? (heldTerminal?.projectSlug ?? '') : '',
-  ).project?.name;
+  const holdsTerminal = panes.includes(TERMINAL_SURFACE);
+  const heldFor = useHeldTerminal(projectId);
+  const heldTerminal = holdsTerminal ? heldFor : null;
   const context = useMemo<RegionPaneContext>(
     () => ({
       projectId,
@@ -615,16 +595,14 @@ export function RegionPaneHost({
         // once its list resolves, #2157), else the surface's registered or
         // prefix-described title.
         title:
-          surfaceId === TERMINAL_SURFACE && heldName
-            ? `Terminal · ${heldName}`
-            : (title ??
-              layoutTitles.get(surfaceId) ??
-              resolveRegionSurface(surfaceId)?.title ??
-              surfaceId),
+          title ??
+          layoutTitles.get(surfaceId) ??
+          resolveRegionSurface(surfaceId)?.title ??
+          surfaceId,
         tooltip,
         icon: resolveRegionSurface(surfaceId)?.icon,
       })),
-    [heldName, layoutTitles, paneEntries],
+    [layoutTitles, paneEntries],
   );
   // The id the strip's tabs and the host's panel share: the REGION's, so the
   // pair is stable whatever tab-group id a persisted (adopted) document
@@ -731,48 +709,6 @@ export function RegionPaneHost({
       : undefined;
   const layerIsHere =
     regionId !== undefined && model?.phoneLayer?.region === regionId;
-  // What the shown pane tells the panel header: its own title, and whether
-  // something in it waits for the person. A tab that closes takes its mark along.
-  const [chatTitle, setChatTitle] = useState<string | null>(null);
-  const [chatHasMenu, setChatHasMenu] = useState(false);
-  const [marks, setMarks] = useState<ReadonlyMap<string, PanelTabMark>>(
-    () => new Map(),
-  );
-  const markSelected = useCallback(
-    (mark: PanelTabMark | null) => {
-      if (!selected) return;
-      setMarks((previous) => {
-        if ((previous.get(selected) ?? null) === mark) return previous;
-        const next = new Map(previous);
-        if (mark) next.set(selected, mark);
-        else next.delete(selected);
-        return next;
-      });
-    },
-    [selected],
-  );
-  const heldMarks = useMemo(
-    () => new Map([...marks].filter(([id]) => panes.includes(id))),
-    [marks, panes],
-  );
-  const [chatWork, setChatWork] = useState<PanelWork | null>(null);
-  const needsYou =
-    chatWork?.needsYou || [...heldMarks.values()].includes('needs-you');
-  const working = chatWork?.working ?? 0;
-  useEffect(() => {
-    if (!regionId) return;
-    reportPanelWork(regionId, { needsYou, working });
-    return () => reportPanelWork(regionId, null);
-  }, [needsYou, regionId, working]);
-  const panelSlot = useMemo<PanelHeaderSlot>(
-    () => ({
-      onTitle: setChatTitle,
-      onMenu: setChatHasMenu,
-      onMark: markSelected,
-      onWork: setChatWork,
-    }),
-    [markSelected],
-  );
   return (
     <DockShell
       regionId={regionId}
@@ -787,7 +723,6 @@ export function RegionPaneHost({
           onMoveTab={regionId && model ? moveTab : undefined}
           onAddPane={chooserRegion ? openChooser : undefined}
           absorb={absorbRegionActions}
-          panel={panelSlot}
           overChat={layerIsHere}
         >
           {layoutPaneIds.length > 0 ? (
@@ -803,9 +738,6 @@ export function RegionPaneHost({
             selectedSurfaceId={selected}
             onSelectTab={selectTab}
             onCloseTab={regionId && model ? closePane : undefined}
-            chatTitle={chatTitle}
-            chatHasMenu={chatHasMenu}
-            marks={heldMarks}
             onReorderTab={reorderTab}
             onMoveTab={regionId && model ? moveTab : undefined}
             onAddPane={chooserRegion ? openChooser : undefined}
@@ -823,17 +755,6 @@ export function RegionPaneHost({
             }
             backLabel={layerBackLabel}
           />
-          {loadCoveredChatWork &&
-          shellChrome.isClosedWithoutBar &&
-          selected !== 'chat' &&
-          panes.includes('chat') ? (
-            <LazyBoundary
-              load={loadCoveredChatWork}
-              componentProps={{ onWork: setChatWork }}
-              pending={null}
-              unavailable={() => null}
-            />
-          ) : null}
           {chooserAnchor && chooserRegion ? (
             <RegionEmptyChooser
               regionId={chooserRegion}
@@ -861,86 +782,69 @@ export function RegionPaneHost({
               pending={projectPending}
             />
           ) : document && document.activeInstanceId === selectedInstanceId ? (
-            <>
-              {heldTerminal &&
-                terminalElsewhere &&
-                selected === TERMINAL_SURFACE && (
-                  <LazyBoundary
-                    load={loadTerminalStays}
-                    componentProps={{
-                      held: heldTerminal,
-                      own:
-                        projectId && projectSlug
-                          ? { projectId, projectSlug }
-                          : null,
-                    }}
-                    pending={null}
-                  />
-                )}
-              <WorkspacePaneHost
-                document={document}
-                presentation="dock"
-                dockGroupId={groupId}
-                // The region model is the selection authority (the record
-                // persists it), so the host never writes `?pane=` — following
-                // the model is not a navigation — and never reads it.
-                navigationSelection={false}
-                admitRestoredInstance={(candidate) =>
-                  admitRegionPane(candidate, panes, context)
-                }
-                admitOpenInstance={(instance) =>
-                  isRegionPane(instance, panes, context)
-                }
-                onOpenActionChange={setOpenAction}
-                onDocumentChange={(live) =>
-                  setLiveActiveInstanceId(live.activeInstanceId)
-                }
-                paneFailureContext={(instance) =>
-                  regionSurfaceOfPane(instance) === 'chat'
-                    ? chatPaneFailureContext?.(() =>
-                        shellChrome.setRegionOpen(false),
-                      )
-                    : undefined
-                }
-                renderPane={(instance) => {
-                  // The same surface owns both the unsaved guard and removal.
-                  const surfaceId = regionSurfaceOfPane(instance);
-                  const owner = surfaceId ?? instance.instanceId;
-                  return (
-                    <UnsavedGuardOwnerContext.Provider value={owner}>
-                      {surfaceId === 'chat' ? (
-                        renderChatPane(instance, onRequestAuth, shellChrome)
-                      ) : (
-                        <LazyBoundary
-                          // A terminal's tabs and first shell are one Project's.
-                          key={
-                            surfaceId === TERMINAL_SURFACE
-                              ? instance.boundContext?.projectId
-                              : undefined
-                          }
-                          load={
-                            instance.instanceId.startsWith('plugin-pane:')
-                              ? loadRegionPluginPane
-                              : loadRegionBuiltinPane
-                          }
-                          componentProps={{ instance }}
-                          pending={
-                            <SkeletonBlock count={3} label="Loading pane" />
-                          }
-                          unavailable={(onRetry) => (
-                            <RegionPaneUnavailable
-                              label="This pane could not be shown"
-                              onRetry={onRetry}
-                              onRemove={() => closePane(owner, true)}
-                            />
-                          )}
-                        />
-                      )}
-                    </UnsavedGuardOwnerContext.Provider>
-                  );
-                }}
-              />
-            </>
+            <WorkspacePaneHost
+              document={document}
+              presentation="dock"
+              dockGroupId={groupId}
+              // The region model is the selection authority (the record
+              // persists it), so the host never writes `?pane=` — following
+              // the model is not a navigation — and never reads it.
+              navigationSelection={false}
+              admitRestoredInstance={(candidate) =>
+                admitRegionPane(candidate, panes, context)
+              }
+              admitOpenInstance={(instance) =>
+                isRegionPane(instance, panes, context)
+              }
+              onOpenActionChange={setOpenAction}
+              onDocumentChange={(live) =>
+                setLiveActiveInstanceId(live.activeInstanceId)
+              }
+              paneFailureContext={(instance) =>
+                regionSurfaceOfPane(instance) === 'chat'
+                  ? chatPaneFailureContext?.(() =>
+                      shellChrome.setRegionOpen(false),
+                    )
+                  : undefined
+              }
+              renderPane={(instance) => {
+                // The same surface owns both the unsaved guard and removal.
+                const surfaceId = regionSurfaceOfPane(instance);
+                const owner = surfaceId ?? instance.instanceId;
+                return (
+                  <UnsavedGuardOwnerContext.Provider value={owner}>
+                    {surfaceId === 'chat' ? (
+                      renderChatPane(instance, onRequestAuth, shellChrome)
+                    ) : (
+                      <LazyBoundary
+                        // A terminal's tabs and first shell are one Project's.
+                        key={
+                          surfaceId === TERMINAL_SURFACE
+                            ? instance.boundContext?.projectId
+                            : undefined
+                        }
+                        load={
+                          instance.instanceId.startsWith('plugin-pane:')
+                            ? loadRegionPluginPane
+                            : loadRegionBuiltinPane
+                        }
+                        componentProps={{ instance }}
+                        pending={
+                          <SkeletonBlock count={3} label="Loading pane" />
+                        }
+                        unavailable={(onRetry) => (
+                          <RegionPaneUnavailable
+                            label="This pane could not be shown"
+                            onRetry={onRetry}
+                            onRemove={() => closePane(owner, true)}
+                          />
+                        )}
+                      />
+                    )}
+                  </UnsavedGuardOwnerContext.Provider>
+                );
+              }}
+            />
           ) : projectPending ? (
             // The dock's project read is in flight: the pane is neither
             // rendered nor refused yet, so the region waits rather than

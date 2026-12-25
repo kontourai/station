@@ -4,19 +4,34 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   within,
 } from '@testing-library/react';
 import { createRef } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
+import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { reportPanelChat, usePanelRows } from '../../regions/panel-marks';
 import { PanelHeader } from '../PanelHeader';
-import type { ClosedBarChoice } from '../panel-words';
+import { setPageChat, setTerminalProject } from '../page-chat';
 import { panelTabActions } from '../panelTabActions';
 import type { RegionChromeTab } from '../RegionChromeBar';
 
 vi.mock('../../hooks/useKeyboardShortcut', () => ({
   useShortcutDisplay: () => '',
+}));
+
+vi.mock('../../contexts/ProjectsContext', () => ({
+  useProject: (slug: string) => ({
+    project: slug
+      ? { id: `${slug}-id`, slug, name: slug === 'alpha' ? 'Alpha' : 'Beta' }
+      : undefined,
+    isLoading: false,
+  }),
+}));
+vi.mock('../../hooks/useActiveProject', () => ({
+  useActiveProject: () => ({ projectSlug: null }),
 }));
 
 const TABS: readonly RegionChromeTab[] = [
@@ -60,19 +75,23 @@ function show({
   selected = 'coding:terminal',
   tabs = TABS,
   overrides = {},
-  marks,
-  chatTitle,
+  needsYou = false,
+  chatTitle = null,
   chatHasMenu = selected === 'chat',
-  closedBar,
 }: {
   selected?: string;
   tabs?: readonly RegionChromeTab[];
   overrides?: Partial<typeof chrome>;
-  marks?: ReadonlyMap<string, 'running' | 'needs-you'>;
+  needsYou?: boolean;
   chatTitle?: string | null;
   chatHasMenu?: boolean;
-  closedBar?: ClosedBarChoice;
 } = {}) {
+  reportPanelChat({
+    region: 'bottom',
+    title: chatTitle,
+    menu: chatHasMenu,
+    needsYou,
+  });
   render(
     <PanelHeader
       barRef={createRef()}
@@ -80,8 +99,6 @@ function show({
       groupId="region:bottom"
       tabs={tabs}
       selectedSurfaceId={selected}
-      marks={marks}
-      chatTitle={chatTitle}
       onSelect={on.select}
       onClose={on.close}
       onReorder={on.reorder}
@@ -89,8 +106,6 @@ function show({
       moveTargets={() => ['right']}
       onAdd={on.add}
       addOpen={false}
-      chatHasMenu={chatHasMenu}
-      closedBar={closedBar}
       toolbarSlotRef={() => {}}
       onDragPointerDown={() => {}}
     />,
@@ -148,7 +163,7 @@ describe('PanelHeader', () => {
   });
 
   test('a tab says when its work needs the person', () => {
-    show({ marks: new Map([['chat', 'needs-you']]) });
+    show({ needsYou: true });
     const chat = screen.getByRole('tab', { name: 'Chat' });
     expect(within(chat).getByRole('img', { name: 'Needs you' })).toBeTruthy();
     expect(screen.queryAllByRole('img')).toHaveLength(1);
@@ -159,7 +174,7 @@ describe('PanelHeader', () => {
     expect(screen.queryByRole('button', { name: /^All \d+ tabs$/ })).toBeNull();
     cleanup();
     vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(60);
-    show({ marks: new Map([['chat', 'needs-you']]) });
+    show({ needsYou: true });
     // A tab only the list still shows can be the one that is waiting.
     fireEvent.click(
       screen.getByRole('button', {
@@ -226,6 +241,7 @@ describe('PanelHeader', () => {
       'Close tab',
       'Close others',
       'Close to the right',
+      'Hide this bar when the panel is closed',
     ]);
   });
 });
@@ -243,9 +259,8 @@ test('closing others keeps the tab it was asked from', () => {
 });
 
 test('the row itself, a tab and the menu all offer to hide the closed bar', () => {
-  const onChange = vi.fn();
   const name = 'Hide this bar when the panel is closed';
-  show({ closedBar: { shown: true, onChange } });
+  show();
   const row = document.querySelector('.panel-header__space')!;
   for (const open of [
     () => fireEvent.contextMenu(row),
@@ -255,24 +270,54 @@ test('the row itself, a tab and the menu all offer to hide the closed bar', () =
         screen.getByRole('button', { name: 'More for Terminal' }),
       ),
   ]) {
+    deviceSettingsStore.set('closedPanelBar', true);
     open();
     fireEvent.click(screen.getByRole('menuitem', { name }));
+    expect(deviceSettingsStore.get('closedPanelBar')).toBe(false);
   }
-  expect(onChange.mock.calls).toEqual([[false], [false], [false]]);
 });
 
 test('the same place brings the bar back, and other panels have no such choice', () => {
-  const onChange = vi.fn();
-  show({ closedBar: { shown: false, onChange } });
+  deviceSettingsStore.set('closedPanelBar', false);
+  show();
   fireEvent.contextMenu(screen.getByRole('tab', { name: 'Terminal' }));
   fireEvent.click(
     screen.getByRole('menuitem', {
       name: 'Show this bar when the panel is closed',
     }),
   );
-  expect(onChange).toHaveBeenCalledWith(true);
+  expect(deviceSettingsStore.get('closedPanelBar')).toBe(true);
   cleanup();
-  show();
+  show({ overrides: { effectiveDockSlotPlacement: 'right' } });
   fireEvent.contextMenu(screen.getByRole('tab', { name: 'Terminal' }));
   expect(screen.queryByRole('menuitem', { name: /this bar/ })).toBeNull();
+});
+
+test('Chat’s menu is handed the rows about the panel, and no tab’s', () => {
+  const rows = () => renderHook(() => usePanelRows()).result.current;
+  show();
+  expect(rows()).toEqual([]);
+  cleanup();
+  show({ selected: 'chat' });
+  expect(rows().map(({ label }) => label)).toEqual([
+    'Move to the right panel',
+    'Hide this bar when the panel is closed',
+  ]);
+  rows()[0]?.onSelect();
+  expect(on.move).toHaveBeenCalledWith('chat', 'right');
+  cleanup();
+  expect(rows()).toEqual([]);
+});
+
+test('a terminal of another Project than the open chat’s names its own', () => {
+  setTerminalProject({ projectId: 'alpha-id', projectSlug: 'alpha' });
+  setPageChat({ id: 'one', projectSlug: 'beta' });
+  show();
+  expect(screen.getByRole('tab', { name: 'Terminal · Alpha' })).toBeTruthy();
+  cleanup();
+  setPageChat({ id: 'two', projectSlug: 'alpha' });
+  show();
+  expect(screen.getByRole('tab', { name: 'Terminal' })).toBeTruthy();
+  setTerminalProject(null);
+  setPageChat(null);
 });

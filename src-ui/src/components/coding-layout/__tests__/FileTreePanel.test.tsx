@@ -974,12 +974,7 @@ describe('FileTreePanel in a host that draws its head (#3046 round)', () => {
         value={{
           leading: null,
           trailing: null,
-          panel: {
-            onTitle: vi.fn(),
-            onMenu: vi.fn(),
-            onMark: vi.fn(),
-            onWork: vi.fn(),
-          },
+          panel: true,
         }}
       >
         <FileTreePanel
