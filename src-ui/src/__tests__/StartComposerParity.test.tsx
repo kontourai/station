@@ -46,6 +46,7 @@ import {
   buildLastChosenModelBindingKey,
   trackLastChosenModel,
 } from '../hooks/lastChosenModel';
+import { publishStationReachability } from '../hooks/useOwnFailure';
 import * as speech from '../hooks/useSTT';
 import {
   resetStartChoicesForTests,
@@ -1711,6 +1712,39 @@ describe('Home and the dock start the same way', () => {
     expect(ui.dockSelect).toHaveBeenCalledTimes(1);
     expect(ui.dockSelect.mock.calls[0][0].slug).toBe('codex');
     ui.cleanupListener();
+  });
+
+  test('while the Station is away Start keeps the message, and asks who should do it once it answers', async () => {
+    state.config = {};
+    const ui = renderBoth(undefined, { only: 'home' });
+    const home = screen.getByTestId('home');
+    act(() => publishStationReachability(false, vi.fn()));
+    try {
+      const field = within(formOf(home)).getByRole<HTMLTextAreaElement>(
+        'textbox',
+        { name: 'What would you like done?' },
+      );
+      fireEvent.change(field, { target: { value: 'Ship it' } });
+      fireEvent.click(
+        within(formOf(home)).getByRole('button', { name: 'Start' }),
+      );
+      expect(
+        screen.getByText('Station is offline. Your message is kept.'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('dialog', { name: 'Choose agent' })).toBeNull();
+      act(() => publishStationReachability(true));
+      const menu = await screen.findByRole(
+        'dialog',
+        { name: 'Choose agent' },
+        { timeout: 15_000 },
+      );
+      expect(within(menu).getByText('Who should do this?')).toBeTruthy();
+      expect(ui.starts).toHaveLength(0);
+      expect(field.value).toBe('Ship it');
+    } finally {
+      act(() => publishStationReachability(true));
+      ui.cleanupListener();
+    }
   });
 
   test('with several ready and no default, Start asks, keeps the message, and saves the answer once it is in', async () => {

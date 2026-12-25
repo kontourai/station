@@ -56,11 +56,16 @@ import {
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
 import {
+  MENU_UNAVAILABLE,
+  StartPickerMenusOnDemand,
+} from '../chat-start/StartPickerMenusOnDemand';
+import {
   StationChoiceTrigger,
   useStartStationChoice,
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import { storedProjectIcon } from '../icons/ProjectIcon';
+import { LazyBoundary } from '../LazyBoundary';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
@@ -78,13 +83,8 @@ import { publishHomeEngineAsk } from './homeEngineAsk';
 import { useKeptStart } from './useKeptStart';
 import { useSettlingEngine } from './useSettlingEngine';
 
-// The pickers and setup guidance load on first use, outside Home's bundle.
-const StartPickerMenus = React.lazy(() =>
-  import('../chat-start/StartPickerMenus').then((module) => ({
-    default: module.StartPickerMenus,
-  })),
-);
-const HomeChatSetupHelper = React.lazy(() => import('./HomeChatSetupHelper'));
+// The setup guidance loads on first use, outside Home's bundle.
+const loadHomeChatSetupHelper = () => import('./HomeChatSetupHelper');
 
 /**
  * Personal Home draft returns stay with their originating verified authority,
@@ -865,7 +865,18 @@ export function HomeStartComposer({
     });
   };
 
-  const kept = useKeptStart(() => startWith(agent));
+  const startButton = useRef<HTMLButtonElement | null>(null);
+  /** Start: with several engines ready and none chosen, ask first. */
+  const begin = () => {
+    // A Station that is away answers first; it cannot show the list either.
+    if (needsChoice && !kept.away) {
+      setAgentSearch('');
+      setMenu({ kind: 'agents', trigger: startButton.current, asking: true });
+      return;
+    }
+    startWith(agent);
+  };
+  const kept = useKeptStart(() => begin());
 
   // The sign-in sheet says "Your message is kept" while there is one to keep.
   const hasMessage = Boolean(prompt.trim());
@@ -1116,12 +1127,8 @@ export function HomeStartComposer({
             });
             return;
           }
-          if (needsChoice) {
-            setAgentSearch('');
-            setMenu({ kind: 'agents', trigger: button ?? null, asking: true });
-            return;
-          }
-          startWith(agent);
+          startButton.current = button ?? null;
+          begin();
         }}
         notice={
           kept.notice ??
@@ -1204,55 +1211,58 @@ export function HomeStartComposer({
           </p>
         )}
         {!loading && setupAgent && (
-          <React.Suspense
-            fallback={<SkeletonList count={1} label="Loading setup options" />}
-          >
-            <HomeChatSetupHelper
-              agent={setupAgent}
-              connections={agentConnections}
-              busy={enabler.inFlight || setupFetching}
-              onRepair={repair}
-              onConnect={() => handOff({ kind: 'connections' })}
+          <LazyBoundary
+            load={loadHomeChatSetupHelper}
+            surface={{ id: 'home-chat-setup', label: 'setup options' }}
+            pending={<SkeletonList count={1} label="Loading setup options" />}
+            componentProps={{
+              agent: setupAgent,
+              connections: agentConnections,
+              busy: enabler.inFlight || setupFetching,
+              onRepair: repair,
+              onConnect: () => handOff({ kind: 'connections' }),
               // A failed check leaves `setupError` saying so (with its own
               // retry); feedback here would outlive a later success.
-              onCheck={() => void refreshSetup().catch(() => undefined)}
-            />
-          </React.Suspense>
+              onCheck: () => void refreshSetup().catch(() => undefined),
+            }}
+          />
         )}
       </StartComposer>
       {menu && (
-        <React.Suspense fallback={null}>
-          <StartPickerMenus
-            menu={menu}
-            setMenu={setMenu}
-            layer="popover"
-            selection={selection}
-            start={start}
-            context={context}
-            search={agentSearch}
-            onSearch={setAgentSearch}
-            onFeedbackClear={() => {
-              setFeedback(null);
-              setNotice(null);
-            }}
-            onSetup={(kind) => handOff({ kind })}
-            onRepair={repair}
-            enablePending={enabler.inFlight}
-            onChooseProject={chooseProject}
-            canCreateProject={stationFor(agent) === 'current'}
-            icons={
-              new Map(
-                menu.kind === 'project'
-                  ? projects.flatMap((project) => {
-                      const icon = storedProjectIcon(project);
-                      return icon ? [[project.slug, icon] as const] : [];
-                    })
-                  : [],
-              )
-            }
-            accents={accents}
-          />
-        </React.Suspense>
+        <StartPickerMenusOnDemand
+          onUnavailable={() => {
+            setMenu(null);
+            setNotice({ tone: 'warning', text: MENU_UNAVAILABLE });
+          }}
+          menu={menu}
+          setMenu={setMenu}
+          layer="popover"
+          selection={selection}
+          start={start}
+          context={context}
+          search={agentSearch}
+          onSearch={setAgentSearch}
+          onFeedbackClear={() => {
+            setFeedback(null);
+            setNotice(null);
+          }}
+          onSetup={(kind) => handOff({ kind })}
+          onRepair={repair}
+          enablePending={enabler.inFlight}
+          onChooseProject={chooseProject}
+          canCreateProject={stationFor(agent) === 'current'}
+          icons={
+            new Map(
+              menu.kind === 'project'
+                ? projects.flatMap((project) => {
+                    const icon = storedProjectIcon(project);
+                    return icon ? [[project.slug, icon] as const] : [];
+                  })
+                : [],
+            )
+          }
+          accents={accents}
+        />
       )}
     </div>
   );

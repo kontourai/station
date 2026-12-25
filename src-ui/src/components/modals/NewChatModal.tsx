@@ -118,6 +118,10 @@ import {
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
 import {
+  MENU_UNAVAILABLE,
+  StartPickerMenusOnDemand,
+} from '../chat-start/StartPickerMenusOnDemand';
+import {
   StationChoiceTrigger,
   useStartStationChoice,
 } from '../chat-start/StartStationControl';
@@ -191,11 +195,6 @@ const DelegationLauncher = React.lazy(() =>
 const SessionModelPicker = React.lazy(() =>
   import('../session/SessionModelPicker').then((module) => ({
     default: module.SessionModelPicker,
-  })),
-);
-const StartPickerMenus = React.lazy(() =>
-  import('../chat-start/StartPickerMenus').then((module) => ({
-    default: module.StartPickerMenus,
   })),
 );
 
@@ -2060,59 +2059,61 @@ export function NewChatModal({
   const startPicker = showStart &&
     chipMenu &&
     (chipMenu.kind !== 'add-model' || addModelMenuAvailable) && (
-      <React.Suspense fallback={null}>
-        <StartPickerMenus
-          menu={chipMenu}
-          setMenu={setChipMenu}
-          layer="popover"
-          selection={selectionModel}
-          start={start}
-          context={selectedContext}
-          search={agentSearch}
-          onSearch={setAgentSearch}
-          onFeedbackClear={() => setSelectFeedback(null)}
-          onSetup={(kind) =>
-            beginSetup(kind === 'fleet' ? STATION_FLEET_PATH : '/customize')
-          }
-          onRepair={repairAgent}
-          enablePending={enableInFlight}
-          interactionDisabled={checkingSetup || setupReturn.pending}
-          onChooseProject={chooseContext}
-          addModel={chipMenu.kind === 'add-model' ? addModel : undefined}
-          projectOverride={
-            targetStart.active
-              ? {
-                  options: targetStart.options,
-                  context: targetStart.context ?? '',
-                  workspaceHint: targetStart.project?.workingDirectory
-                    ? {
-                        kind: 'unverified',
-                        path: targetStart.project.workingDirectory,
-                      }
-                    : {
-                        kind: 'unchecked',
-                        reason:
-                          'The selected Station chooses the folder when the chat starts.',
-                      },
-                  folderlessHint: {
-                    kind: 'unchecked',
-                    reason:
-                      'The selected Station chooses the folder when the chat starts.',
-                  },
-                  icons: new Map(
-                    (targetStart.projects.data ?? []).flatMap((project) =>
-                      project.icon ? [[project.slug, project.icon]] : [],
-                    ),
+      <StartPickerMenusOnDemand
+        onUnavailable={() => {
+          setChipMenu(null);
+          setSelectFeedback(MENU_UNAVAILABLE);
+        }}
+        menu={chipMenu}
+        setMenu={setChipMenu}
+        layer="popover"
+        selection={selectionModel}
+        start={start}
+        context={selectedContext}
+        search={agentSearch}
+        onSearch={setAgentSearch}
+        onFeedbackClear={() => setSelectFeedback(null)}
+        onSetup={(kind) =>
+          beginSetup(kind === 'fleet' ? STATION_FLEET_PATH : '/customize')
+        }
+        onRepair={repairAgent}
+        enablePending={enableInFlight}
+        interactionDisabled={checkingSetup || setupReturn.pending}
+        onChooseProject={chooseContext}
+        addModel={chipMenu.kind === 'add-model' ? addModel : undefined}
+        projectOverride={
+          targetStart.active
+            ? {
+                options: targetStart.options,
+                context: targetStart.context ?? '',
+                workspaceHint: targetStart.project?.workingDirectory
+                  ? {
+                      kind: 'unverified',
+                      path: targetStart.project.workingDirectory,
+                    }
+                  : {
+                      kind: 'unchecked',
+                      reason:
+                        'The selected Station chooses the folder when the chat starts.',
+                    },
+                folderlessHint: {
+                  kind: 'unchecked',
+                  reason:
+                    'The selected Station chooses the folder when the chat starts.',
+                },
+                icons: new Map(
+                  (targetStart.projects.data ?? []).flatMap((project) =>
+                    project.icon ? [[project.slug, project.icon]] : [],
                   ),
-                  accents: NO_PROJECT_ACCENTS,
-                  onChoose: targetStart.choose,
-                }
-              : undefined
-          }
-          icons={projectIconBySlug}
-          accents={accents}
-        />
-      </React.Suspense>
+                ),
+                accents: NO_PROJECT_ACCENTS,
+                onChoose: targetStart.choose,
+              }
+            : undefined
+        }
+        icons={projectIconBySlug}
+        accents={accents}
+      />
     );
 
   if (setupReturn.suspended) return null;
