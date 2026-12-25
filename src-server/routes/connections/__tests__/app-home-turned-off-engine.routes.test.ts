@@ -150,7 +150,8 @@ describe('App home account reads for a turned-off engine', () => {
       );
     }
     const mounted = await app.request('/agent/claude/enrolment/profile-a');
-    states.push(['mounted', (await mounted.json()).data.authState]);
+    const { data } = (await mounted.json()) as { data: { authState: string } };
+    states.push(['mounted', data.authState]);
     expect(states).toHaveLength(4);
     for (const [ref, state] of states)
       if (ref === null) expect(state).toBe('authenticated');

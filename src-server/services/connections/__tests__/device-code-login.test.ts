@@ -229,9 +229,13 @@ describe('starting a login', () => {
     expect(spawned).toHaveLength(1);
     expect(spawned[0].command).toBe('codex');
     expect(spawned[0].args).toEqual(['login', '--device-auth']);
-    // The child's environment is the base environment plus exactly one key.
-    expect(spawned[0].env).toEqual({ ...BASE_ENV, CODEX_HOME: PROFILE_DIR });
-    expect(JSON.stringify(spawned[0].env)).not.toMatch(
+    // The base environment, the home, and no login Station inherited (#6857).
+    expect(spawned[0].env).toEqual({
+      ...BASE_ENV,
+      CODEX_HOME: PROFILE_DIR,
+      CODEX_ACCESS_TOKEN: '',
+    });
+    expect(JSON.stringify(Object.values(spawned[0].env))).not.toMatch(
       /token|secret|password/i,
     );
   });

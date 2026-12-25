@@ -34,8 +34,8 @@ vi.mock('../../../providers/auth/cli-auth.js', () => ({
 
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ClaudeAdapter } from '../../../providers/adapters/claude-adapter.js';
-import { locateCredentialProfileAppHome } from '../../../providers/app-home/app-home-profiles.js';
 import { createCredentialProfileAppHomeEnvResolver } from '../../../providers/app-home/credential-profile-env.js';
+import { locateCredentialProfileAppHome } from '../../../providers/app-home/credential-profile-registry.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
 import { EventBus } from '../event-bus.js';
@@ -118,9 +118,12 @@ function startStation() {
   });
 }
 
-async function stopStation() {
-  await service.shutdown().catch(() => undefined);
+/** Stations that ended without a clean stop, which would end their chats. */
+const crashed: OrchestrationService[] = [];
+
+function crashStation() {
   store.close();
+  crashed.push(service);
 }
 
 beforeEach(() => {
@@ -131,7 +134,11 @@ beforeEach(() => {
   startStation();
 });
 afterEach(async () => {
-  await stopStation();
+  await service.shutdown();
+  store.close();
+  // Their store is gone, so only their engines can still be stopped.
+  for (const lost of crashed.splice(0))
+    await lost.shutdown().catch(() => undefined);
   mockQuery.mockReset();
   vi.unstubAllEnvs();
 });
@@ -139,6 +146,7 @@ afterEach(async () => {
 const start = (
   metadata: Record<string, unknown>,
   context?: Record<string, unknown>,
+  resumeCursor?: string,
 ) =>
   service.dispatch(
     {
@@ -148,6 +156,7 @@ const start = (
         provider: 'claude',
         cwd: dir,
         persistSession: true,
+        ...(resumeCursor ? { resumeCursor } : {}),
         metadata,
       },
     } as never,
@@ -191,8 +200,8 @@ describe('#6857 every way work starts uses the picked account', () => {
   });
 
   test('a follow-up after Station restarted', async () => {
-    await start(agent);
-    await stopStation();
+    await start(agent, undefined, 'native-chat');
+    crashStation();
     startStation();
     service.initialize();
     await send('after-restart');

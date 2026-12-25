@@ -11162,7 +11162,12 @@ describe('ClaudeAdapter', () => {
     );
 
     test('a saved login is not sent to the gateway of an inherited key', async () => {
-      const gateway = { ANTHROPIC_BASE_URL: 'https://gateway.example.test' };
+      const gateway = {
+        ANTHROPIC_BASE_URL: 'https://gateway.example.test',
+        // Whatever the shell that runs this test sets.
+        ANTHROPIC_API_KEY: '',
+        ANTHROPIC_AUTH_TOKEN: '',
+      };
       expect(
         (await launched('work', { ...gateway, ANTHROPIC_AUTH_TOKEN: 'key' }))
           .ANTHROPIC_BASE_URL,
