@@ -1589,6 +1589,12 @@ interface OrchestrationServiceOptions {
    * cannot re-bind, so the conversation's next turn starts a successor.
    */
   preToolPolicyReplaced?: (threadId: string) => Promise<boolean>;
+  /**
+   * Turns that a recovery sends again wait for `beginWaitingRecoveries()`: an
+   * engine started for one gets this Station's own tools by its address,
+   * which answers only once the startup is done.
+   */
+  recoveriesWaitForStation?: boolean;
   /** #3628: the `coordinator-session` preview; absent reads as off. */
   coordinatorEnabled?: () => boolean;
   /**
@@ -3458,6 +3464,7 @@ export class OrchestrationService {
   /** Flow run / policy hooks / workflow sidecar (epic archive#4024, archive#4218). */
   private readonly flowPolicy: FlowPolicySidecar;
   private readonly recoveryCoordinator?: SessionRecoveryCoordinator;
+  private recoveriesWait: boolean;
   private readonly credentialRecovery?: CredentialRecoveryModule;
   private readonly conversationHistoryReader?: ConversationHistoryReadService;
   private readonly turnDeduplicator?: TurnDeduplicator;
@@ -3628,6 +3635,7 @@ export class OrchestrationService {
   }
 
   constructor(private readonly options: OrchestrationServiceOptions) {
+    this.recoveriesWait = options.recoveriesWaitForStation === true;
     this.nativeForkStoredReadVerifier = options.nativeForkStoredReadVerifier;
     this.finishedSessionParking = new FinishedSessionParking({
       afterMs: finishedSessionParkAfterMs({
@@ -4880,18 +4888,7 @@ export class OrchestrationService {
         this.sessionAttachmentSettled = true;
         this.sessionAttachmentSettledSignal.settle();
         receiptBus.publish({ kind: 'session.attachment.settled' });
-        try {
-          this.recoveryCoordinator?.reconcile();
-        } catch (error) {
-          // Startup recovery is intentionally fire-and-forget. A store may
-          // have been retired while its final settlement microtask was still
-          // queued; never turn that teardown race into an unhandled process
-          // rejection after attachment state has already settled.
-          this.options.logger.warn(
-            'Recovery-intent reconciliation did not complete after session attachment settled',
-            { error: errorMessage(error) },
-          );
-        }
+        this.reconcileRecoveries();
         // archive#4080: after recovered sessions are tracked, so a
         // thread's provider/owner can resolve the same way any other
         // post-recovery read of it does. Fire-and-forget, like the
@@ -5771,6 +5768,30 @@ export class OrchestrationService {
    */
   async settleProviderAdapterRetirements(): Promise<void> {
     return this.adapterRetirement.settleRetirements();
+  }
+
+  /** This Station answers: what `recoveriesWaitForStation` held back begins. */
+  beginWaitingRecoveries(): void {
+    if (!this.recoveriesWait) return;
+    this.recoveriesWait = false;
+    this.reconcileRecoveries();
+  }
+
+  /** Once the sessions are attached and, where asked for, Station answers. */
+  private reconcileRecoveries(): void {
+    if (this.recoveriesWait || !this.sessionAttachmentSettled) return;
+    try {
+      this.recoveryCoordinator?.reconcile();
+    } catch (error) {
+      // Startup recovery is intentionally fire-and-forget. A store may have
+      // been retired while its final settlement microtask was still queued;
+      // never turn that teardown race into an unhandled process rejection
+      // after attachment state has already settled.
+      this.options.logger.warn(
+        'Recovery-intent reconciliation did not complete after session attachment settled',
+        { error: errorMessage(error) },
+      );
+    }
   }
 
   /**

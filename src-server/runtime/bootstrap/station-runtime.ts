@@ -1025,6 +1025,8 @@ export class StationRuntime {
   private readonly assignmentClaimUpdates = new Set<Promise<void>>();
   private schedulerService?: SchedulerService;
   private kitLifecycleReady: Promise<void> = Promise.resolve();
+  /** Due automations and what a restart left waiting; the last startup step. */
+  private beginWaitingWork?: () => void;
   private notificationService?: NotificationService;
   private projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
   private stopWorktreeSizes?: () => void;
@@ -5375,6 +5377,9 @@ export class StationRuntime {
           });
       }
       void this.usageTelemetry?.stationStarted();
+      // Last: this Station answers at its own address now, and nothing of the
+      // startup can still fail.
+      this.beginWaitingWork?.();
     } catch (error) {
       virtualApplication?.stop();
       const cleanupErrors: unknown[] = [];
@@ -6830,6 +6835,7 @@ export class StationRuntime {
       agentActivityPublisher,
       notificationDeliveryRouter,
       serverUpdate,
+      beginWaitingWork,
       analyticsMaintenance,
     } = configureRuntimeRoutes({
       externalSessionHistory,
@@ -7006,6 +7012,7 @@ export class StationRuntime {
     this.schedulerService = schedulerService;
     this.notificationService = notificationService;
     this.kitLifecycleReady = kitLifecycleReady;
+    this.beginWaitingWork = beginWaitingWork;
     this.projectTaskRoomRuntime = projectTaskRoomRuntime;
     this.stopWorktreeSizes = stopWorktreeSizes;
     this.projectRoomRuntime = projectRoomRuntime;

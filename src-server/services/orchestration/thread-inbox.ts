@@ -68,6 +68,7 @@ import {
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
 import { ClientTurnInputConflictError } from '../../providers/adapter-shape.js';
 import { errorMessage } from '../../utils/error-message.js';
+import { AGENT_CATALOG_REFRESHING_CODE } from '../execution-target/execution-target-resolver.js';
 import { WORKTREE_UNAVAILABLE_CODE } from '../projects/worktree-provisioning-service.js';
 import {
   type PostToolSteerInput,
@@ -130,7 +131,8 @@ const TRIGGER_METHODS: ReadonlySet<string> = new Set([
 
 /**
  * Refusals that say only "not now": nothing was sent, and the same send
- * succeeds once the Session is free. The entry goes back to the queue.
+ * succeeds once the Session is free or, just after a start, the Agents are
+ * loaded. The entry goes back to the queue.
  */
 const BUSY_REFUSAL_CODES: ReadonlySet<string> = new Set([
   PROVIDER_TURN_IN_PROGRESS_CODE,
@@ -138,6 +140,7 @@ const BUSY_REFUSAL_CODES: ReadonlySet<string> = new Set([
   MUSE_TURN_SLOT_RELEASING_CODE,
   'session_start_in_flight',
   'resource_engine_start_capacity',
+  AGENT_CATALOG_REFRESHING_CODE,
 ]);
 
 /** Delays of the bounded re-checks after a busy wait or a held key. */
@@ -1049,6 +1052,12 @@ export interface AutomationInboxPlacement {
 }
 
 export interface ThreadInboxDeliveryPorts {
+  /**
+   * Before `start()` a message is only stored, whoever hands it in, and
+   * `reconcile()` sends it afterwards. A send may ask this Station for
+   * something over its own address, and a refusal is final.
+   */
+  readonly waitsForStart?: true;
   /** Shared Task work has its own admission, dispatch and recovery rules. */
   readonly sharedTask?: {
     drive(head: InboxEntryRecord): Promise<'waiting' | 'advanced' | 'held'>;
@@ -2154,7 +2163,7 @@ export class ThreadInboxDelivery {
    * or a re-check after a drive failed) lets it re-drive a `placing` head.
    */
   private drive(conversationId: string, redrive: boolean): void {
-    if (this.stopped) return;
+    if (this.stopped || (this.ports.waitsForStart && !this.unsubscribe)) return;
     const running = this.drives.get(conversationId);
     if (running) {
       running.again = true;
@@ -2788,6 +2797,12 @@ export class ThreadInboxDelivery {
           this.scheduleRetry(conversationId);
           return;
         }
+        // The entry only says that it was refused; why is in Station's own log.
+        this.ports.logger.warn('thread inbox entry could not be sent', {
+          conversationId,
+          clientTurnId: entry.key,
+          error: errorText(error),
+        });
         settle(
           entry,
           'refused',

@@ -57,6 +57,7 @@ test('scheduler route requests and confirmed executions export separate populati
     logger,
     builtin: { ledger, turnAdapter: { invoke } },
   });
+  scheduler.start();
   const routes = createSchedulerRoutes(scheduler, logger);
   const request = (method: string, path: string, body?: object) =>
     routes.request(path, {

@@ -1850,6 +1850,11 @@ interface ConfigureRuntimeRoutesResult {
   analyticsMaintenance?: (assertRuntime: () => Promise<void>) => Promise<void>;
   /** #3851: the runtime stops it (and its timers) on shutdown. */
   serverUpdate: ServerUpdateCoordinator;
+  /**
+   * Begins due automations and what a restart left waiting. Called once, when
+   * this Station answers at its own address and its startup is done.
+   */
+  beginWaitingWork: () => void;
   schedulerService: SchedulerService;
   notificationService: NotificationService;
   attentionProjection: AttentionProjectionService;
@@ -9033,6 +9038,7 @@ export function configureRuntimeRoutes(
   ): ThreadInboxDelivery {
     const service = context.orchestrationService;
     return new ThreadInboxDelivery({
+      waitsForStart: true,
       ...conversationDeliveryPorts(eventStore),
       get sharedTask() {
         return sharedAgentHost?.delivery;
@@ -9393,7 +9399,6 @@ export function configureRuntimeRoutes(
       const delivery = createDelegationResultDelivery(
         context.orchestrationEventStore,
       );
-      delivery.start();
       // Stopped by the runtime's shutdown, before the service it starts
       // turns on shuts down.
       registerConversationDeliveryShutdown(context.orchestrationService, {
@@ -17147,9 +17152,7 @@ export function configureRuntimeRoutes(
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);
   durableTaskFollowUpWake = taskFollowUpWake;
-  threadInbox?.start();
   sharedAgentHost?.bridge();
-  contextEfficiency?.start();
   const nativeInvocationRunReader =
     runtimeContext.orchestrationEventStore.nativeInvocationRunReader();
   const voiceTurnRunReader =
@@ -18044,53 +18047,53 @@ export function configureRuntimeRoutes(
     // exact-once room/history/outbox startup replay.
     projectTaskRoomLifecycleReady,
   ]).then(() => undefined);
-  // #3158: results a restart left undelivered. Never part of readiness: a
-  // delivery that cannot run now is retried, not allowed to block startup.
-  if (delegationResults)
-    void kitLifecycleReady
-      .then(() => delegationResults.reconcile())
-      .catch((error: unknown) =>
-        context.logger.warn('delegation result reconcile failed', {
-          error: error instanceof Error ? error.message : String(error),
-        }),
-      );
-  if (peerDelegationRecovery)
-    void kitLifecycleReady
-      .then(() => peerDelegationRecovery.start())
-      .catch(() =>
-        context.logger.warn('peer delegation recovery could not start'),
-      );
-  // #3568: follow-ups a restart left queued or mid-send. Never part of
-  // readiness, like the delegated results above.
-  // Wake-ups a restart left pending: re-armed, and any now due handed over.
-  if (agentWakeUps)
-    void kitLifecycleReady
-      .then(() => agentWakeUps.reconcile())
-      .catch((error: unknown) =>
-        context.logger.warn('agent wake-up reconcile failed', {
-          error: error instanceof Error ? error.message : String(error),
-        }),
-      );
-  // #3628: coordinator wakes a restart cut short, and items still waiting.
-  if (coordinatorWakes)
-    void kitLifecycleReady
-      .then(() => coordinatorWakes.reconcile())
-      .catch((error: unknown) =>
-        context.logger.warn('coordinator wake reconcile failed', {
-          error: error instanceof Error ? error.message : String(error),
-        }),
-      );
-  if (threadInbox)
-    void kitLifecycleReady
-      .then(() => {
-        sharedAgentHost?.bridge();
-        return threadInbox.reconcile();
-      })
-      .catch((error: unknown) =>
-        context.logger.warn('thread inbox reconcile failed', {
-          error: error instanceof Error ? error.message : String(error),
-        }),
-      );
+  // Work that waits: due automations, and what a restart left undelivered.
+  // All of it may ask this Station for something over its own address, and a
+  // refusal is final for a run or a message, so none of it begins before
+  // Station answers. The deliveries listen for events only from here on too:
+  // the recovery of a cut-off turn would set one off, and what came earlier is
+  // found by the pass that follows. The runtime calls this once, as its last
+  // startup step; a startup that fails never does, and the work stays due.
+  // Nothing here is part of readiness: what cannot begin is reported and
+  // blocks no other.
+  const beginWaitingWork = () => {
+    const begin = (failure: string, start: () => unknown) =>
+      void Promise.resolve()
+        .then(start)
+        .catch((error: unknown) =>
+          context.logger.warn(failure, {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+    begin('scheduler could not start', () => schedulerService.start());
+    begin('turn recoveries could not begin', () =>
+      context.orchestrationService.beginWaitingRecoveries(),
+    );
+    // #3158: results of delegated work.
+    begin('delegation result reconcile failed', () => {
+      delegationResults?.start();
+      return delegationResults?.reconcile();
+    });
+    begin('peer delegation recovery could not start', () =>
+      peerDelegationRecovery?.start(),
+    );
+    // Wake-ups: re-armed, and any now due handed over.
+    begin('agent wake-up reconcile failed', () => agentWakeUps?.reconcile());
+    begin('context efficiency could not start', () =>
+      contextEfficiency?.start(),
+    );
+    // #3628: coordinator wakes cut short, and items still waiting.
+    begin('coordinator wake reconcile failed', () =>
+      coordinatorWakes?.reconcile(),
+    );
+    // #3568: follow-ups left queued or mid-send.
+    begin('thread inbox reconcile failed', () => {
+      if (!threadInbox) return;
+      threadInbox.start();
+      sharedAgentHost?.bridge();
+      return threadInbox.reconcile();
+    });
+  };
 
   serverUpdate.start();
   return {
@@ -18107,6 +18110,7 @@ export function configureRuntimeRoutes(
       });
     },
     serverUpdate,
+    beginWaitingWork,
     schedulerService,
     notificationService,
     attentionProjection,

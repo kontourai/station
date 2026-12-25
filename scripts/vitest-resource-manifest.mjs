@@ -2145,6 +2145,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // schema migration. Builds its own dist-server-* directory; no wall-clock
   // assertion beyond liveness-scaled waits.
   'src-server/runtime/bootstrap/__tests__/supervised-core.real.test.ts',
+  // The built server, killed hard and started again on the same home, with a
+  // stand-in for Claude Code: what waited goes on. Builds its own
+  // dist-server-* directory; its waits are liveness-scaled.
+  'src-server/runtime/bootstrap/__tests__/waiting-work.real.test.ts',
   // The checkout CLI starts, restarts and stops an instance built from the
   // real server and supervisor bundles, under HTTP load; then a direct start
   // with the opt-out; then service run, killed and stopped with a frozen
