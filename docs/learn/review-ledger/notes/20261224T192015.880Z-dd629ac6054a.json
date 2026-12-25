@@ -1,0 +1,11 @@
+{
+  "revision": "700f2a177cb144b4e3e724046c5351068c150426",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Joining and leaving now also write a separate record with the time and each channel's last message number. Roles, invitations, revisions, transfer and every membership check are unchanged, and nothing reads the record, so the claims here still hold.","inputs":["src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Joining and leaving now also write a separate record with the time and each channel's last message number. Roles, invitations, revisions, transfer and every membership check are unchanged, and nothing reads the record, so the claims here still hold.","inputs":["src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Joining and leaving now also write a separate record with the time and each channel's last message number. Roles, invitations, revisions, transfer and every membership check are unchanged, and nothing reads the record, so the claims here still hold.","inputs":["src-server/services/projects/project-room-store.ts"]}
+  ]
+}

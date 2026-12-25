@@ -702,7 +702,11 @@ was not signed out everywhere since the message was queued); otherwise the messa
 refused one carries `coordinator_retired`, `coordinator_wake_expired`,
 `coordinator_source_unreadable` or `coordinator_preview_disabled`. Station
 also rechecks its own [restart continuations](../user/settings.md#feature-previews)
-before sending. A replacement Session causes `conversation_binding_changed`.
+before sending. A replacement Session causes `conversation_binding_changed`,
+except for a person's message after the engine refused the earlier Session's
+sign-in: it goes to the Session that continues the conversation when Agent,
+engine and folder are unchanged. Messages wait behind such a refusal until the
+engine has taken another one.
 An automatic continuation without its original Session binding, with the
 preview off, or for work that is no longer eligible is `refused` with
 `restart_continuation_stale`. A person's **Continue** uses the same turn key

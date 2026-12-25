@@ -1,0 +1,25 @@
+{
+  "revision": "43d8e6038a3029136c020e8caa13ddf2b67b65d0",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Edited for an engine's expired sign-in and read again: how it reads, who can mend it, what goes out afterwards, waiting messages in order. Also read the changes of others since the last review in the Session summary and orchestration types (Station tools receipt, names a person gave, request_unavailable, outcome_unknown, third-party history settings): the document describes them where it covers that surface and says nothing that contradicts them.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Edited for an engine's expired sign-in and read again: how it reads, who can mend it, what goes out afterwards, waiting messages in order.","inputs":["docs/design/troubleshoot-in-app.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Edited for an engine's expired sign-in and read again: how it reads, who can mend it, what goes out afterwards, waiting messages in order. Also read the changes of others since the last review in the Session summary and orchestration types (Station tools receipt, names a person gave, request_unavailable, outcome_unknown, third-party history settings): the document describes them where it covers that surface and says nothing that contradicts them.","inputs":["docs/reference/agent-smoke-confidence.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Edited for an engine's expired sign-in and read again: how it reads, who can mend it, what goes out afterwards, waiting messages in order. Also read the changes of others since the last review in the Session summary and orchestration types (Station tools receipt, names a person gave, request_unavailable, outcome_unknown, third-party history settings): the document describes them where it covers that surface and says nothing that contradicts them.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"Edited for an engine's expired sign-in and read again: how it reads, who can mend it, what goes out afterwards, waiting messages in order. Also read the changes of others since the last review in the Session summary and orchestration types (Station tools receipt, names a person gave, request_unavailable, outcome_unknown, third-party history settings): the document describes them where it covers that surface and says nothing that contradicts them.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/reference/api.md","note":"Edited for an engine's expired sign-in and read again: how it reads, who can mend it, what goes out afterwards, waiting messages in order. Also read the changes of others since the last review in the Session summary and orchestration types (Station tools receipt, names a person gave, request_unavailable, outcome_unknown, third-party history settings): the document describes them where it covers that surface and says nothing that contradicts them.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Edited for an engine's expired sign-in and read again: how it reads, who can mend it, what goes out afterwards, waiting messages in order.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Edited for an engine's expired sign-in and read again: how it reads, who can mend it, what goes out afterwards, waiting messages in order.","inputs":["docs/testing/browser-smoke.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited for an engine's expired sign-in and read again: how it reads, who can mend it, what goes out afterwards, waiting messages in order.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/acp.md","note":"Edited for an engine's expired sign-in and read again: how it reads, who can mend it, what goes out afterwards, waiting messages in order.","inputs":["docs/guides/acp.md"]}
+  ]
+}

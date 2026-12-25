@@ -2626,7 +2626,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
 
   // The server wraps every failed engine start in SESSION_START_INDETERMINATE.
   // The engine's own failure must still be translated (an expired login
-  // stays "needs to be signed in"), but the notice must not offer a blind
+  // stays "sign-in has expired"), but the notice must not offer a blind
   // Retry: the start may have created the session, and Codex then refuses a
   // resend with "thread … already has an active writer".
   it.each([
@@ -2636,7 +2636,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     ],
     [
       'OAuth session expired and could not be refreshed',
-      /^\*\*This engine needs to be signed in\*\*/,
+      /^\*\*This engine’s sign-in has expired\*\*/,
     ],
   ])(
     'an indeterminate start (%s) keeps its cause, restores the draft, and withholds Retry',

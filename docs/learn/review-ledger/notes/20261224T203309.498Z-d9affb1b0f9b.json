@@ -1,0 +1,7 @@
+{
+  "revision": "807318827b25c72f7bc5e3f8251cd8de61487fa0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The records beside an agent's answer now keep people by ID and Station only, without a name. No route, message, contract or export changed: nothing here describes those records' fields, so the claims still hold.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/project-room-coordinator-runtime.ts","src-server/services/projects/project-room-agent-module.ts","src-server/services/projects/project-room-coordinator.ts","src-server/services/projects/project-room-store.ts"]}
+  ]
+}

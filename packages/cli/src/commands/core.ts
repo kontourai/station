@@ -35,7 +35,6 @@ import {
   createProjectLayout,
   createProjectLayoutFromPlugin,
   deleteAgentRaw,
-  deleteProject,
   deleteProjectLayout,
   downloadTaskOutputContent,
   fetchInstalledSkills,
@@ -87,6 +86,8 @@ import { isLoopbackSelfAuthEndpoint } from './local-self-auth.js';
 import { runMcpClientsCommand } from './mcp-clients.js';
 import { collectModelOptions, resolveOnRequestMode } from './model-options.js';
 import { runOperateCommand } from './operate/index.js';
+import { promptYN } from './platform.js';
+import { approveProjectDelete, deleteProjectAndSay } from './project-delete.js';
 import { runProjectIdentityCommand } from './project-identity.js';
 import { runSecurityCommand } from './security.js';
 import {
@@ -106,6 +107,8 @@ function describeValidActions(command: string): string {
   }
   return `Use ${actions.map((action) => `'${action}'`).join(', ')}.`;
 }
+
+type ConfirmQuestion = (question: string) => Promise<boolean>;
 
 interface ResourceSpec {
   collectionPath: string;
@@ -134,6 +137,13 @@ interface ResourceSpec {
     body: Record<string, unknown>,
   ) => Promise<unknown>;
   delete?: (apiBase: string, id: string) => Promise<unknown>;
+  /** Asks before `delete`; throws when the answer is no or nobody can be asked. */
+  approveDelete?: (
+    apiBase: string,
+    id: string,
+    parsed: ParsedCoreArgs,
+    confirm: ConfirmQuestion | null,
+  ) => Promise<void>;
   customActions?: Record<
     string,
     (apiBase: string, parsed: ParsedCoreArgs) => Promise<void>
@@ -267,7 +277,8 @@ const resourceSpecs: Record<string, ResourceSpec> = {
     get: (apiBase, slug) => getProject(apiBase, slug),
     create: (apiBase, body) => createProject(apiBase, body),
     update: (apiBase, slug, body) => updateProject(apiBase, slug, body),
-    delete: (apiBase, slug) => deleteProject(apiBase, slug),
+    delete: deleteProjectAndSay,
+    approveDelete: approveProjectDelete,
     customActions: {
       identity: runProjectIdentityCommand,
       'prepare-identity': runProjectIdentityCommand,
@@ -971,6 +982,7 @@ async function runStandardCrud(
   apiBase: string,
   parsed: ParsedCoreArgs,
   spec: ResourceSpec,
+  confirm: ConfirmQuestion | null,
 ): Promise<boolean> {
   const action = parsed.positionals[0];
   switch (action) {
@@ -1026,6 +1038,7 @@ async function runStandardCrud(
         throw new Error('Delete is not supported for this resource.');
       }
       const id = requirePositional(parsed, 1, 'id');
+      await spec.approveDelete?.(apiBase, id, parsed, confirm);
       const data = spec.delete
         ? await spec.delete(apiBase, id)
         : await requestJson(apiBase, spec.deletePath!(id), {
@@ -1363,6 +1376,8 @@ const SESSION_PERSON_READS: Record<
 export async function runCoreCommand(
   command: string,
   args: string[],
+  /** How to ask the person, or `null` when no terminal is there to ask. */
+  confirm: ConfirmQuestion | null = process.stdin.isTTY ? promptYN : null,
 ): Promise<void> {
   const parsed = parseCoreArgs(normalizeTaskCreateArgs(command, args));
   const apiBase = resolveApiBase(parsed);
@@ -1456,7 +1471,7 @@ export async function runCoreCommand(
     return;
   }
 
-  const handled = await runStandardCrud(apiBase, parsed, spec);
+  const handled = await runStandardCrud(apiBase, parsed, spec, confirm);
   if (handled) {
     return;
   }

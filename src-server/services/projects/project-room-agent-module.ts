@@ -10,6 +10,7 @@ import {
   parseProjectRoomAgentRequestInput,
 } from '@kontourai/station-contracts/project-room';
 import { z } from 'zod/v3';
+import { eraseRows, overwriteDeletedText } from '../../utils/erase-rows.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
 import {
   type ProjectRoomTaskContext,
@@ -19,6 +20,7 @@ import {
   sameRoomTaskScope,
 } from './project-room-agent-task-context.js';
 import type { ProjectRoomCoordinator } from './project-room-coordinator.js';
+import { roomAnswerFacts } from './project-room-facts.js';
 import { ProjectRoomRefusal, ProjectRoomStore } from './project-room-store.js';
 
 export interface ProjectRoomAgentAuthority {
@@ -138,6 +140,15 @@ function capturedFrame(capture: ProjectRoomAgentCapture): {
     return {};
   }
 }
+/**
+ * Every table of this file, all keyed by request. `forget` clears them when a
+ * Project is deleted; a test fails when a table isn't here.
+ */
+export const REQUEST_TABLES: readonly string[] = [
+  'project_room_agent_captures',
+  'project_room_agent_failures',
+];
+
 export class ProjectRoomAgentModule {
   constructor(
     private readonly db: DatabaseSync,
@@ -148,13 +159,28 @@ export class ProjectRoomAgentModule {
       ProjectRoomCoordinator,
       'enabled' | 'frame' | 'prepare'
     >,
+    /** Whose Agents run here: this Station's owner, when it has one. */
+    private readonly owner?: () => { id: string },
   ) {
+    // Edited and deleted text is overwritten, so that deleting is final.
+    overwriteDeletedText(db);
     db.exec(
       'CREATE TABLE IF NOT EXISTS project_room_agent_captures (request_id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT',
     );
     db.exec(
       'CREATE TABLE IF NOT EXISTS project_room_agent_failures (request_id TEXT PRIMARY KEY, code TEXT NOT NULL) STRICT',
     );
+  }
+  /** Forgets what these requests sent to an Agent: it holds the discussion. */
+  forget(requestIds: readonly string[]): boolean {
+    return eraseRows(this.db, () => {
+      for (const table of REQUEST_TABLES) {
+        const remove = this.db.prepare(
+          `DELETE FROM ${table} WHERE request_id=?`,
+        );
+        for (const id of requestIds) remove.run(id);
+      }
+    });
   }
   /** Use only the public answer and its request. A status post has no such pair. */
   publishedAnswer(
@@ -700,7 +726,7 @@ export class ProjectRoomAgentModule {
         return this.inspect(authority, id);
       }
       await this.withEvidence(authority, capture, () => {
-        const message = this.store.append(
+        const message = this.store.appendAnswer(
           authority.scope,
           {
             kind: 'agent',
@@ -712,6 +738,14 @@ export class ProjectRoomAgentModule {
             text,
             ...(request.replyTo ? { replyTo: request.replyTo } : {}),
           },
+          roomAnswerFacts(
+            {
+              scope: authority.scope,
+              requester: request.actor,
+              requestId: request.requestId,
+            },
+            this.owner?.(),
+          ),
           current,
           authority.channelId,
         );
@@ -767,6 +801,7 @@ export function createProjectRoomAgentRuntime(
   store: ProjectRoomStore,
   execution: ProjectRoomAgentExecution,
   coordinator?: ConstructorParameters<typeof ProjectRoomAgentModule>[3],
+  owner?: ConstructorParameters<typeof ProjectRoomAgentModule>[4],
 ) {
   const db = openPrivateSqlite(
     join(home, 'security', 'project-room-agent.sqlite'),
@@ -774,7 +809,13 @@ export function createProjectRoomAgentRuntime(
   );
   try {
     return {
-      module: new ProjectRoomAgentModule(db, store, execution, coordinator),
+      module: new ProjectRoomAgentModule(
+        db,
+        store,
+        execution,
+        coordinator,
+        owner,
+      ),
       close: () => db.close(),
     };
   } catch (error) {

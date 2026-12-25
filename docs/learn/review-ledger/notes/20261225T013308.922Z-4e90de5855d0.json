@@ -1,0 +1,9 @@
+{
+  "revision": "09758c352bc0d1bc5bc2c91bd0af3b20d9a24ba3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The last change only makes the index limit constant private to its module; nothing this page says depends on it.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/transcript-search-queries.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The last change only makes the index limit constant private to its module; nothing this page says depends on it.","inputs":["docs/reference/sdk.md","src-server/services/orchestration/transcript-search-queries.ts"]}
+  ]
+}

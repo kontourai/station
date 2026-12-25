@@ -235,6 +235,22 @@ export class JsonFileStore<T> {
     }
   }
 
+  /**
+   * Whether the file, or the version a durable write keeps before it, still
+   * has `text` in it.
+   */
+  holds(text: string): boolean {
+    return [this.filePath, `${this.filePath}.previous`].some(
+      (path) => existsSync(path) && readFileSync(path, 'utf8').includes(text),
+    );
+  }
+
+  /** For a removal: replaces the version kept before this one as well. */
+  writeForGood(data: T): void {
+    this.write(data);
+    if (existsSync(`${this.filePath}.previous`)) this.write(data);
+  }
+
   private recordWriteBytes(
     artifact: 'primary' | 'previous',
     bytes: number,

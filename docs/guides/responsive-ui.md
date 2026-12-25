@@ -312,8 +312,12 @@ app toolbar and a full-screen Chat bar (`--notice-chat-bar-clearance`).
 When an open bottom dock covers the toolbar on a short touch screen,
 measure from the bottom of the Chat bar alone (`--notice-chat-edge`).
 If the [notification stack](../design/notification-delivery.md) fails to
-load, give Retry its own row above visible page and Project headers.
-Headers behind a maximized dock stay mounted and need no extra space.
+load with Station in reach, its message stands where a notice would and can be
+closed. It never takes a row of its own, because that moves the page.
+A background part (that message, the sidebar, Home's remote work) says nothing
+while Station cannot be reached: ask
+[`useOwnFailure`](../../src-ui/src/hooks/useOwnFailure.ts). The connection state
+and the page own an outage.
 Do not use feature-local large z-index values to compensate for a wrong owner
 or stacking context. A blocking system surface must explicitly choose the
 system layer. Transparent notification wrappers must let pointer events through;
@@ -632,7 +636,7 @@ mark and Mic beside the text; Send takes Mic's place once there is a draft, and
 Stop shows during a turn. With Station Voice on, that one mic opens a Voice
 menu (**Dictate**, and **Talk with** the agent's name) instead of standing
 beside a separate Talk control. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
-Queue or Steer above the draft. A Project chat offers Coding from its menu when available: the desktop header keeps a button for it, and a phone's chat menu lists **Open in Coding**.
+Queue or Steer above the draft. Without the Chat workspace preview, a Project chat offers **Open in Chats**, which opens that chat on the Chats page: the desktop header keeps a button for it, and a phone's chat menu lists it. With the preview on it is not offered; a plugin layout that owns the chat keeps its own entry.
 The new-chat composer's controls are one row at every width from 320px:
 Attach, voice and More, then Agent & model, then Start with its whole label.
 Agent & model gives up its width first: it shows the model's short name
@@ -701,9 +705,12 @@ cannot add a scroll row below a dock that fills the viewport.
 
 ### Phone app toolbar
 
-On a phone the Station chip shows its dot and a chevron in every state; its
+On a phone the Station chip shows its dot and a chevron, and in words only
+**Offline** and a **Busy** that lasts three failed checks; its
 accessible name carries the Station's name and any state word. The app wordmark
-wraps away whole before the chip yields space, and the home logo stays.
+wraps away whole before the chip yields space, and the home logo stays. Up to
+480px wide, a state said in words takes the place of the logo and of the page's
+name; the words then shorten before any button leaves the screen.
 Holding the Station chip reveals the full name. The Inbox badge shows `9+`
 above nine, and the button's accessible name states the exact count.
 

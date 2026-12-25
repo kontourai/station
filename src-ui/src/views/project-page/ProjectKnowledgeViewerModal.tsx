@@ -30,13 +30,18 @@ export function ProjectKnowledgeViewerModal({
   return (
     <Dialog
       title={doc.filename}
-      subtitle={plural(doc.chunkCount, 'chunk')}
+      subtitle={doc.textLost ? undefined : plural(doc.chunkCount, 'chunk')}
       closeLabel="Close knowledge document"
       size="lg"
       historyMode="none"
       onClose={onClose}
     >
-      {loading ? (
+      {doc.textLost ? (
+        <p>
+          Text of this document was lost, so search and chats can’t find all of
+          it. Remove it from the list, then add it again.
+        </p>
+      ) : loading ? (
         <SkeletonBlock count={3} label="Loading content" />
       ) : failure != null || content === undefined ? (
         <ErrorState

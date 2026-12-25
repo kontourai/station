@@ -1377,6 +1377,11 @@ export function configureRuntimeSupportServices(
               ),
           }
         : {}),
+      signInWorkingSince: (chat) =>
+        context.connectionService.chatSignInWorkingSince?.(chat),
+      errorCutOffWork: (threadId) =>
+        context.orchestrationEventStore?.latestErrorCutOffWork(threadId) ??
+        false,
     },
   );
   return {

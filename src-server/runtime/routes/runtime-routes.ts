@@ -302,6 +302,7 @@ import { guardProjectResponse } from '../../services/projects/project-response-g
 import { createProjectRoomAgentRuntime } from '../../services/projects/project-room-agent-module.js';
 import { createProjectRoomAgentPublication } from '../../services/projects/project-room-agent-publication.js';
 import { COORDINATOR_ACTOR } from '../../services/projects/project-room-coordinator.js';
+import { roomAnswerFacts } from '../../services/projects/project-room-facts.js';
 import { notifyProjectRoomMention } from '../../services/projects/project-room-mention-notifications.js';
 import { ProjectRoomService } from '../../services/projects/project-room-service.js';
 import {
@@ -378,6 +379,7 @@ import {
   runWithRequestHoldFilter,
   runWithRequestReadAuthority,
 } from '../request-read-authority-context.js';
+import { composeProjectDeletion } from './project-deletion-runtime.js';
 import { createProjectRoomAccess } from './project-room-access.js';
 import { projectRoomAgentExecution } from './project-room-agent-runtime.js';
 import {
@@ -1175,6 +1177,7 @@ import { verifyTaskReviewEvidence } from '../../services/projects/task-review-ev
 import { TaskReviewModule } from '../../services/projects/task-review-module.js';
 import { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
 import {
+  busyTaskReader,
   TaskRoomWorkModule,
   type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
@@ -2247,6 +2250,11 @@ export function configureRuntimeRoutes(
   });
   const taskRoomWork = new TaskRoomWorkModule(
     join(context.configLoader.getProjectHomeDir(), 'task-room-work.json'),
+    {
+      mayHaveReachedAgent: (sessionId) =>
+        context.orchestrationService.mayHaveReachedEngine(sessionId),
+      log: (message, meta) => context.logger.warn(message, meta),
+    },
   );
   const authorizeTaskRoomWork = async (
     taskId: string,
@@ -8923,6 +8931,8 @@ export function configureRuntimeRoutes(
         context.orchestrationService.currentConversationSessionId(
           conversationId,
         ),
+      sameSessionBinding: (threadId: string, otherThreadId: string) =>
+        eventStore.sameSessionBinding(threadId, otherThreadId),
       readInputlessTurnDisposition: (threadId: string) =>
         eventStore.readInputlessTurnDisposition(threadId),
       readInvocationTerminal: (
@@ -9610,6 +9620,9 @@ export function configureRuntimeRoutes(
       : undefined;
   // The scheduler is composed after the Project routes; Delete reads it late.
   let projectScheduler: SchedulerService | undefined;
+  let projectAutomations:
+    | ReturnType<typeof configureRuntimeSupportServices>['automationStore']
+    | undefined;
 
   // A Session killed for exhausting its workload memory continues once,
   // through the same inbox (capped, idempotent per dead turn). The person's
@@ -10246,6 +10259,14 @@ export function configureRuntimeRoutes(
           roomConversation.waitForPublication(taskId),
         continued: (taskId) => roomConversation.reconcile(taskId),
         module: taskRoomWork,
+        busyTask: busyTaskReader({
+          taskOfSession: (sessionId) =>
+            context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
+              sessionId,
+            )?.taskId,
+          authorize: authorizeTaskRoomWork,
+          readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
+        }),
         onRecorded: (record, request, principal) =>
           roomConversation.recorded(record, request, principal),
         admitReply: (input, request, principal) =>
@@ -11641,6 +11662,10 @@ export function configureRuntimeRoutes(
     browserService = createBrowserService({
       stationHome: context.configLoader.getProjectHomeDir(),
       experienceEnabled: browserExperienceEnabled,
+      projectExists: (projectId) =>
+        context.projectService
+          .listProjects()
+          .some((project) => project.id === projectId),
       serverPort: context.port,
       consentPort: configuredConsentPort(),
       configuredOrigins: allowedOrigins,
@@ -11809,6 +11834,7 @@ export function configureRuntimeRoutes(
     const taskWalkthroughs =
       taskCaptures && liveSurfaceRegistry && localMediaPreviews
         ? new TaskWalkthroughStore({
+            homeDir: context.configLoader.getProjectHomeDir(),
             files: () =>
               new ProjectFileTransactions(
                 context.configLoader.getProjectHomeDir(),
@@ -12728,6 +12754,9 @@ export function configureRuntimeRoutes(
   context.app.use('/api/projects/:slug/*', projectReadGuard);
   const roomHome = context.configLoader.getProjectHomeDir();
   const roomStore = createProjectRoomRuntime(roomHome);
+  context.projectMembership?.readChannelsFrom((scope) =>
+    roomStore.store.channelHeads(scope),
+  );
   let roomClosed = false;
   const mirrorPath = process.env.STATION_PROJECT_ROOM_MIRROR;
   const personalRoom =
@@ -12857,12 +12886,16 @@ export function configureRuntimeRoutes(
       return undefined;
     }
   };
+  const roomOwner = hostedTenantRegistry
+    ? undefined
+    : () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID });
   const roomCoordinator =
     roomCoordinatorPreview && threadInbox && context.orchestrationEventStore
       ? composeProjectRoomCoordinatorRuntime({
           home: roomHome,
           preview: roomCoordinatorPreview,
           rooms: roomStore.store,
+          owner: roomOwner,
           getProject: (slug) => {
             try {
               return context.storageAdapter.getProject(slug);
@@ -12893,6 +12926,31 @@ export function configureRuntimeRoutes(
   let roomAgentRuntime:
     | ReturnType<typeof createProjectRoomAgentRuntime>
     | undefined;
+  const projectDeletion = composeProjectDeletion({
+    home: roomHome,
+    stationId: () =>
+      context.environmentSecurityService.devicePairing.environmentId(),
+    ...(mirrorPath ? { mirrorPath } : {}),
+    rooms: roomStore.store,
+    roomService: projectRoomService,
+    roomAgents: () => roomAgentRuntime?.module,
+    coordinator: () => roomCoordinator?.store ?? null,
+    terminals: () => context.scopedTerminals.sessions,
+    deviceShares: () => deviceShareStore,
+    library: () => projectLibrary?.project.uploads,
+    browser: () => browserService,
+    notifications: () => roomMentionNotifications,
+    scheduler: () => projectScheduler,
+    membership: context.projectMembership,
+    storage: context.storageAdapter,
+    knowledge: context.knowledgeService,
+    stationName: (stationId) => peerCredentialStore.get(stationId)?.label,
+    deviceName: (deviceId) =>
+      context.environmentSecurityService.devicePairing
+        .listDevices()
+        .find((device) => device.id === deviceId)?.name,
+    report: (message, meta) => context.logger.warn(message, meta),
+  });
   let roomPublication:
     | ReturnType<typeof createProjectRoomAgentPublication>
     | undefined;
@@ -12971,6 +13029,7 @@ export function configureRuntimeRoutes(
       },
     }),
     roomCoordinator?.coordinator,
+    roomOwner,
   );
   roomPublication = createProjectRoomAgentPublication({
     eventBus: context.eventBus,
@@ -12991,10 +13050,11 @@ export function configureRuntimeRoutes(
                 // A sweep is a new message each time, under the asking
                 // person's current room authority.
                 post: (authority, text) =>
-                  roomStore.store.append(
+                  roomStore.store.appendAnswer(
                     authority.scope,
                     COORDINATOR_ACTOR,
                     { intentId: randomUUID(), text },
+                    roomAnswerFacts(authority, roomOwner?.()),
                     authority.assertCurrent,
                   ).messageId,
               },
@@ -13798,8 +13858,12 @@ export function configureRuntimeRoutes(
             ((await projectScheduler?.listBuiltinJobs()) ?? []).filter(
               (job) => job.projectId === projectId,
             ),
-          remove: (job) => projectScheduler!.removeJob(job.name, job),
         },
+        knowledge: context.knowledgeService,
+        deletionCleanup: projectDeletion.cleanup,
+        hasProjectBrowserData: ({ id }) => projectDeletion.hasBrowserData(id),
+        hasProjectTerminalHistory: ({ id }) =>
+          projectDeletion.hasTerminalHistory(id),
         countProjectTasks: ({ id, slug }) => {
           // A different Project's exact ID takes precedence over this slug.
           const refs =
@@ -13808,6 +13872,21 @@ export function configureRuntimeRoutes(
               : [id];
           return context.taskGraphService.countProjectTasks(refs);
         },
+        principalIdOf: (request) => roomRequestPrincipals.get(request)?.id,
+        projectChannels: ({ id }, request) => {
+          const person = roomRequestPrincipals.get(request);
+          if (!person) throw new Error('The person asking is unknown');
+          return projectDeletion.describe(id, person.id);
+        },
+        countProjectAutomations: ({ id, slug }) => {
+          if (!projectAutomations)
+            throw new Error('Automations are not ready yet');
+          return projectAutomations
+            .read()
+            .rules.filter(({ action }) => [id, slug].includes(action.projectId))
+            .length;
+        },
+        workspaceRoots: () => context.taskGraphService.listWorkspaceRoots(),
         countProjectSessions: (slug) =>
           (context.orchestrationEventStore?.readSessions() ?? []).filter(
             (session) =>
@@ -17084,8 +17163,15 @@ export function configureRuntimeRoutes(
     flowRunProjects: () => context.projectService.listProjects(),
   });
   roomMentionNotifications = notificationService;
+  // A deletion that Station didn't finish before it stopped.
+  void projectDeletion.cleanup.finishAll().catch((error: unknown) =>
+    context.logger.warn('Finishing earlier Project deletions failed', {
+      error,
+    }),
+  );
   agentOfferNotifications = notificationService;
   projectScheduler = schedulerService;
+  projectAutomations = automationStore;
   automationActions = runtimeAutomationActions;
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);
