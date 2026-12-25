@@ -908,7 +908,7 @@ test('says at once that no review could be opened, without watching for an apply
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
   await act(() => vi.advanceTimersByTimeAsync(1));
   expect(screen.getByRole('alert').textContent).toBe(
-    'Station could not open the reviewNothing changed. Try again in a minute. If this continues, restart Station.',
+    'Station could not open the reviewNothing changed. Try again in a minute, or restart Station if this continues.',
   );
   expect(screen.queryByText(/Checking whether Station applied/)).toBeNull();
   expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');

@@ -389,7 +389,7 @@ function SharingControls({
         setError({
           title: 'Station could not open the review',
           description:
-            'Nothing changed. Try again in a minute. If this continues, restart Station.',
+            'Nothing changed. Try again in a minute, or restart Station if this continues.',
         });
         return;
       }
