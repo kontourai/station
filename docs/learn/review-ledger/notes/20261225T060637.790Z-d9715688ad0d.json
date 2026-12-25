@@ -1,0 +1,19 @@
+{
+  "revision": "cdb7212c3cffec9ac34c8e4163551df773095bd4",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"The build now uses Station's smaller import helper and leaves out Vite's modulepreload fallback for old browsers. Ports, hosts, addresses, output folders and the preload of the main module are unchanged, so what these pages say still holds.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"The build now uses Station's smaller import helper and leaves out Vite's modulepreload fallback for old browsers. Ports, hosts, addresses, output folders and the preload of the main module are unchanged, so what these pages say still holds.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The build now uses Station's smaller import helper and leaves out Vite's modulepreload fallback for old browsers. Ports, hosts, addresses, output folders and the preload of the main module are unchanged, so what these pages say still holds.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The build now uses Station's smaller import helper and leaves out Vite's modulepreload fallback for old browsers. Ports, hosts, addresses, output folders and the preload of the main module are unchanged, so what these pages say still holds.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The build now uses Station's smaller import helper and leaves out Vite's modulepreload fallback for old browsers. Ports, hosts, addresses, output folders and the preload of the main module are unchanged, so what these pages say still holds.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The build now uses Station's smaller import helper and leaves out Vite's modulepreload fallback for old browsers. Ports, hosts, addresses, output folders and the preload of the main module are unchanged, so what these pages say still holds.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The build now uses Station's smaller import helper and leaves out Vite's modulepreload fallback for old browsers. Ports, hosts, addresses, output folders and the preload of the main module are unchanged, so what these pages say still holds.","inputs":["vite.config.ts"]}
+  ]
+}
