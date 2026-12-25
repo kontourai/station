@@ -1,0 +1,13 @@
+{
+  "revision": "d87b853ab3222e9abc332a51185b2151f1747161",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The link to deleting a kept copy now leads to the public address of \"Settle a failed update\", which describes it. The page is published and that one is not.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"settings.md: the link to the command line in the text about deleting a Project now leads to its public address. The parts this page links to are unchanged.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"settings.md: the link to the command line in the text about deleting a Project now leads to its public address. The parts this page links to are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"settings.md: the link to the command line in the text about deleting a Project now leads to its public address. The parts this page links to are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}
