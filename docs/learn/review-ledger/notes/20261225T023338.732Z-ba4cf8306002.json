@@ -1,5 +1,5 @@
 {
-  "revision": "14c1bfdfc6cfa5faa12954951d0ee63ae533e017",
+  "revision": "49cb9d9116c1d3522d75ed648db211fdafc14ed9",
 
   "notes": [
     {"path":"docs/architecture/module-map.md","note":"The foreign-chat test now clicks Open in Chats and checks the chat's own Project in the address; these pages make no claim about that entry.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
