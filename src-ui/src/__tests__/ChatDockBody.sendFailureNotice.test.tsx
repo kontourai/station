@@ -369,6 +369,39 @@ describe('stale send-failure actions', () => {
     ]).toEqual([]);
   });
 
+  test('a second way on stands after the first, runs on its own, and goes with it', async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const message = {
+      ...retryFailure(first),
+      action: { label: 'Start in the current checkout', handler: first },
+      secondAction: { label: 'Retry', handler: second },
+    };
+    const names = () =>
+      screen
+        .queryAllByRole('button', { name: /^(Start in|Retry)/ })
+        .map((button) => button.textContent);
+    clearEphemeralMessagesSpy.mockClear();
+    const view = renderDock(
+      buildSession({ messages: [message] } as Partial<ChatSession>),
+    );
+    await screen.findByRole('button', { name: 'Retry' });
+    expect(names()).toEqual(['Start in the current checkout', 'Retry']);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
+    expect(clearEphemeralMessagesSpy).toHaveBeenCalled();
+    view.unmount();
+
+    renderDock(
+      buildSession({
+        messages: [message, { role: 'user', content: 'again', timestamp: 3 }],
+      } as Partial<ChatSession>),
+    );
+    await screen.findByTestId('chat-input-area');
+    expect(names()).toEqual([]);
+  });
+
   test('the card keeps Retry while it is the latest word, and loses it after a later send', async () => {
     const handler = vi.fn();
     clearEphemeralMessagesSpy.mockClear();

@@ -3021,6 +3021,79 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(chat?.attachments).toEqual([stagedAttachment]);
   });
 
+  describe('a new worktree that could not be made', () => {
+    const refuse = () =>
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new CodedOrchestrationError(
+          409,
+          'worktree_unavailable: Cannot provision isolated worktree from a dirty repository: the Project folder has 1 uncommitted change (draft.txt).',
+          'worktree_unavailable',
+        ),
+      );
+    const send = async () => {
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(sessionId, 'codex', undefined, 'round the tides');
+      });
+      return activeChatsStore
+        .getSnapshot()
+        [sessionId]?.ephemeralMessages?.at(-1);
+    };
+    const sent = (index: number) =>
+      sendExecutionMessageMock.mock.calls[index]![1];
+
+    it('chosen for this chat, offers the current checkout first and sends the same message there', async () => {
+      activeChatsStore.updateChat(sessionId, {
+        startWorkspaceMode: 'worktree',
+      });
+      refuse();
+      const notice = await send();
+      expect(notice?.content).toContain(
+        'Commit your changes, or start in the current checkout.',
+      );
+      expect(notice?.action?.label).toBe('Start in the current checkout');
+      expect(notice?.secondAction?.label).toBe('Retry');
+      await act(async () => {
+        await notice?.action?.handler();
+      });
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+      expect(sent(0)).toMatchObject({ startWorkspaceMode: 'worktree' });
+      expect(sent(1)).toMatchObject({
+        startWorkspaceMode: 'shared',
+        message: 'round the tides',
+      });
+      // Another request, not a repeat of the refused one.
+      expect(sent(1).clientTurnId).not.toBe(sent(0).clientTurnId);
+    });
+
+    it('Retry beside it asks for the worktree again, after a commit', async () => {
+      activeChatsStore.updateChat(sessionId, {
+        startWorkspaceMode: 'worktree',
+      });
+      refuse();
+      const notice = await send();
+      await act(async () => {
+        await notice?.secondAction?.handler();
+      });
+      expect(sent(1)).toMatchObject({
+        startWorkspaceMode: 'worktree',
+        message: 'round the tides',
+        clientTurnId: sent(0).clientTurnId,
+      });
+    });
+
+    it('set for the Project, names its settings and offers no button that would be refused', async () => {
+      refuse();
+      const notice = await send();
+      expect(notice?.content).toContain(
+        'choose “Work in the folder” in the Project’s settings.',
+      );
+      expect(notice?.content).not.toContain('start in the current checkout');
+      expect(notice?.action?.label).toBe('Retry');
+      expect(notice?.secondAction).toBeUndefined();
+    });
+  });
+
   // #3290: Station could not apply its approval mode to OpenCode. Sending
   // again is refused again until the user's configuration or the chat's mode
   // changes, so the notice names that step and offers no Retry.

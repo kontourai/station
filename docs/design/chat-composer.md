@@ -378,6 +378,11 @@ for a short name, a route and model id and a 40-character name.
 Toggle between **New worktree** and **Current checkout** before starting. A new
 worktree requires a Git commit. The chip explains when a worktree is unavailable
 or the organization has locked the choice.
+When Station refuses the worktree, because the folder has uncommitted changes or
+no commit yet, the card in the chat says why and offers **Start in the current
+checkout**, which sends the same message there, with **Retry** beside it. If the
+Project's settings chose the worktree, the card names **Work in the folder** in
+those settings and offers only **Retry**.
 The **Start on several models** preview adds **Add model** in **Run settings** so
 one request can start up to four chats in order. With **Chat workspace choice**
 enabled, the draft needs **New worktree** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station

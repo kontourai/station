@@ -2403,10 +2403,11 @@ describe('Home and the dock start the same way', () => {
       renderHome();
       fireEvent.change(field(), { target: { value: 'Keep this' } });
       await handOffSkills();
+      expect(
+        (await screen.findByRole('alert', undefined, { timeout: 3_000 }))
+          .textContent,
+      ).toMatch(/No chat dock is open/);
       expect(field().value).toBe('Keep this');
-      expect(screen.getByRole('alert').textContent).toMatch(
-        /No chat dock is open/,
-      );
     });
 
     test('a hand-off dismissed in the dock brings the message back', async () => {

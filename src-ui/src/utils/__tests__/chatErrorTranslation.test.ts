@@ -179,21 +179,27 @@ describe('translateChatError', () => {
     });
     expect(result).toMatchObject({
       body: 'Station couldn’t set up a separate folder for this chat.',
-      hint: 'Make a commit on the current branch, then send again.',
+      hint: 'Make a commit on the current branch, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint:
+        'Make a commit on the current branch, or start in the current checkout.',
       disclosureRaw: true,
     });
     expect(result.retryable).not.toBe(false);
   });
 
-  it('keeps Details and Send again for dirty worktree refusals', () => {
+  it('says what a dirty folder means, and keeps Details and Send again', () => {
     const message =
       'worktree_unavailable: Cannot provision isolated worktree from a dirty repository: the Project folder has 1 uncommitted change (draft.txt).';
-    const input = { status: 409, message };
     const result = translateChatError({
-      ...input,
+      status: 409,
+      message,
       code: 'worktree_unavailable',
     });
-    expect(result).toEqual(translateChatError(input));
+    expect(result).toMatchObject({
+      body: 'A new worktree starts from the last commit, and this folder has 1 uncommitted change.',
+      hint: 'Commit your changes, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'Commit your changes, or start in the current checkout.',
+    });
     expect(result.disclosureRaw && message).toContain('draft.txt');
     expect(result.retryable).not.toBe(false);
     expect(result.hint).not.toMatch(/make a commit/i);

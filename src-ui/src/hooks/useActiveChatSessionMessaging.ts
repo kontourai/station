@@ -2443,14 +2443,58 @@ export function useSendMessage(
         // transcript instead of next to the turn it belongs to).
         // A hint recommending a new chat follows the server's last answer on
         // whether this caller may start one (`callerAccess.startChat`).
+        // A new worktree was refused before anything started, and the person
+        // had chosen it for this chat: the current checkout is the other choice.
+        const checkoutHint =
+          isFirstSend && startWorkspaceMode === 'worktree'
+            ? (translated as ChatErrorTranslation).checkoutHint
+            : undefined;
         const failureHint = chatErrorHintFor(
-          translated,
+          checkoutHint ? { ...translated, hint: checkoutHint } : translated,
           conversationAccessFor(
             activeChatsStore.getSnapshot()[sessionId],
             connection,
           ),
         );
         if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
+        const sendAgain = (clientTurnId?: string) =>
+          observeSendAdmission(
+            (onAdmission) =>
+              sendMessage(
+                sessionId,
+                agentSlug,
+                latestState?.conversationId ?? conversationId,
+                content,
+                attachments,
+                ambientContext,
+                clientTurnId,
+                {
+                  connection,
+                  queueOnBusy: options?.queueOnBusy,
+                  onAdmission,
+                  claimRetry: options?.claimRetry,
+                },
+              ),
+            options?.onAdmission,
+          );
+        const retry = {
+          label: 'Retry',
+          handler: () => {
+            if (options?.claimRetry && !options.claimRetry()) return;
+            return sendAgain(resolvedTurnId);
+          },
+        };
+        // The same message, in the other place: another request, so another id.
+        const startInCheckout = checkoutHint
+          ? {
+              label: 'Start in the current checkout',
+              handler: () => {
+                if (options?.claimRetry && !options.claimRetry()) return;
+                updateChat(sessionId, { startWorkspaceMode: 'shared' });
+                return sendAgain();
+              },
+            }
+          : undefined;
         const failureMessage = {
           role: 'system' as const,
           endsWhen: 'dismissed' as const,
@@ -2536,31 +2580,8 @@ export function useSendMessage(
                   err.code === MODEL_NOT_ADVERTISED_CODE ||
                   providerAmbiguityRefused
                 ? undefined
-                : {
-                    label: 'Retry',
-                    handler: () => {
-                      if (options?.claimRetry && !options.claimRetry()) return;
-                      return observeSendAdmission(
-                        (onAdmission) =>
-                          sendMessage(
-                            sessionId,
-                            agentSlug,
-                            latestState?.conversationId ?? conversationId,
-                            content,
-                            attachments,
-                            ambientContext,
-                            resolvedTurnId,
-                            {
-                              connection,
-                              queueOnBusy: options?.queueOnBusy,
-                              onAdmission,
-                              claimRetry: options?.claimRetry,
-                            },
-                          ),
-                        options?.onAdmission,
-                      );
-                    },
-                  },
+                : (startInCheckout ?? retry),
+          ...(startInCheckout ? { secondAction: retry } : {}),
         };
 
         if (failureMessage.deliveryNotice) {

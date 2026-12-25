@@ -8,6 +8,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { markHomeStartPainted } from '../../app-shell/after-home-paint';
+import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -490,6 +491,7 @@ export function HomeStartComposer({
     else restoreDraft(first, rest);
   };
 
+  const showChat = () => showChatPageOrDock(() => setDockState(true));
   const noDock = () =>
     setNotice({
       text: 'No chat dock is open to take this. Open the chat dock and try again; your message is kept here.',
@@ -506,8 +508,8 @@ export function HomeStartComposer({
       ? viewModel.flatList.find((candidate) => candidate.slug === agentSlug)
       : undefined;
     setMenu(null);
-    if (projectSlug) setDockState(true);
-    const accepted = dispatchNewChatIntent({
+    if (inFlight.current) return;
+    const intent: NewChatIntent = {
       initialPrompt: prompt,
       ...(startFiles.length ? { initialFiles: startFiles } : {}),
       selection: start.startSelection(target ?? agent),
@@ -518,18 +520,34 @@ export function HomeStartComposer({
         if (outcome === 'dismissed') draftStore.hold(dockDraft ?? prompt);
         else clearSentOptions();
       },
-    });
-    if (!accepted) {
-      noDock();
+    };
+    const taken = () => {
+      // Only the text that was sent leaves the field. An earlier draft that
+      // came back during this dispatch (its dock draft dismissed by this one)
+      // then takes the emptied field.
+      clearSent(prompt);
+      setNotice({
+        text: 'Your draft moved to the chat dock to finish there.',
+        tone: 'status',
+      });
+    };
+    if (projectSlug) setDockState(true);
+    if (dispatchNewChatIntent(intent)) {
+      taken();
       return;
     }
-    // Only the text that was sent leaves the field. An earlier draft that
-    // came back during this dispatch (its dock draft dismissed by this one)
-    // then takes the emptied field.
-    clearSent(prompt);
-    setNotice({
-      text: 'Your draft moved to the chat dock to finish there.',
-      tone: 'status',
+    // No chat is listening yet: show it, then offer the draft again.
+    inFlight.current = true;
+    void openNewChatDraft(
+      intent,
+      showChat,
+      undefined,
+      () => mounted.current,
+    ).then((accepted) => {
+      inFlight.current = false;
+      if (!mounted.current) return;
+      if (accepted) taken();
+      else noDock();
     });
   };
 
@@ -792,19 +810,16 @@ export function HomeStartComposer({
     inFlight.current = true;
     setPending(true);
     setNotice(null);
-    void openNewChatDraft(
-      intent,
-      () => setDockState(true),
-      undefined,
-      isCurrentStart,
-    ).then((accepted) => {
-      if (accepted) return;
-      inFlight.current = false;
-      if (bound) firstRun?.declineDefault();
-      if (!mounted.current) return;
-      setPending(false);
-      if (isCurrentStart()) noDock();
-    });
+    void openNewChatDraft(intent, showChat, undefined, isCurrentStart).then(
+      (accepted) => {
+        if (accepted) return;
+        inFlight.current = false;
+        if (bound) firstRun?.declineDefault();
+        if (!mounted.current) return;
+        setPending(false);
+        if (isCurrentStart()) noDock();
+      },
+    );
   };
 
   // The sign-in sheet says "Your message is kept" while there is one to keep.
