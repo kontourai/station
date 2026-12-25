@@ -1541,6 +1541,8 @@ The path is additive at every step:
 4. **Backfill is lazy, not a migration script.** A project without a manifest
    gets one written the first time something asks for its resources. No
    startup migration, no bulk rewrite of `project.json`, nothing to roll back.
+   Startup completes only a Project that was requested on this Station and is
+   missing its manifest because its creation was cut off.
 
 **What breaks if nothing migrates: nothing.** That is the design intent and
 also the risk. archive#1302 is the cautionary precedent — a scoping design that landed
