@@ -2855,11 +2855,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
    * #1536 F: rows whose subject is the active CONVERSATION rather than the
    * dock's chrome, so the header takes them as data instead of deriving them.
    *
-   * "Open in Coding" is here because the project-context row lost the
-   * start-truncated path it used to hang that link off — the path was eating
-   * the conversation title, and deleting the link with it would have removed
-   * the dock's only route to a session's coding layout when the shell is not
-   * already on a project page.
+   * "Open in Chats" (once "Open in Coding") is here because the
+   * project-context row lost the start-truncated path it used to hang that
+   * link off — the path was eating the conversation title, and deleting the
+   * link with it would have removed the dock's only route to a session's full
+   * page when the shell is not already on a project page.
    *
    * It carries BOTH halves of the gate the retired link had, and they were
    * different things: the project is the SESSION's own (`activeSession`), which

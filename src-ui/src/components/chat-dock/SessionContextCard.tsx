@@ -58,7 +58,7 @@ export interface SessionContextCardProps {
      * "Chat workspace" and keeps the path for the tooltip only.
      */
     managed?: boolean;
-    /** Open in Coding, or the project page where there is no coding layout. */
+    /** Open in Chats (or a plugin layout's entry), else the project page. */
     action?: { label: string; onSelect: () => void };
   } | null;
   gitStatus: GitStatusResult | null | undefined;
