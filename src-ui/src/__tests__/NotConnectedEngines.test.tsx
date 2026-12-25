@@ -98,6 +98,9 @@ vi.mock('../views/CustomizeSectionFrame', () => ({
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
+vi.mock('../components/engine-sign-in/useMayNotSignIn', () => ({
+  useMayNotSignIn: () => false,
+}));
 vi.mock('../components/engine-sign-in/ChatSignIn', () => ({
   ChatSignIn: ({ engineId }: { engineId: string }) => (
     <div role="dialog" aria-label={`Signing in to ${engineId}`} />
