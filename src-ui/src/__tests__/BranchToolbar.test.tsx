@@ -329,7 +329,10 @@ describe('BranchToolbar', () => {
     expect(hookArgs.branches).toEqual(repoB);
     expect(hookArgs.checkout).toEqual(repoB);
     // The commit also says what to do once it is recorded.
-    expect(hookArgs.commit[0]).toEqual(repoB[0]);
+    expect(hookArgs.commit).toEqual([
+      ...repoB,
+      { onSuccess: expect.any(Function) },
+    ]);
     expect(hookArgs.push).toEqual(repoB);
   });
 
