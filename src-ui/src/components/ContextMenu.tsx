@@ -17,8 +17,13 @@ export interface ContextMenuAction {
   key: string;
   label: string;
   tone?: 'danger';
-  /** Rows sharing a group sit under its name, which also describes each one. */
+  /**
+   * Neighbours that share one stand under its name, set apart by a line as in
+   * the `⋯` menu. The name also describes each of them.
+   */
   group?: string;
+  /** Draw a line above this row: it starts another kind of command. */
+  separatorBefore?: boolean;
   /** A secondary value at the row's end, such as the time a snooze ends. */
   hint?: string;
   /** The row's own control is disabled, so the row is too. */
@@ -83,9 +88,12 @@ export function ContextMenu({
     >
       {ordered.map((action, index) => (
         <Fragment key={action.key}>
-          {index > 0 && dangerLast(action, ordered[index - 1]!) > 0 && (
-            <hr className="action-overflow__separator" />
-          )}
+          {index > 0 &&
+            (action.separatorBefore ||
+              dangerLast(action, ordered[index - 1]!) > 0 ||
+              action.group !== ordered[index - 1]!.group) && (
+              <hr className="action-overflow__separator" />
+            )}
           {action.group && action.group !== ordered[index - 1]?.group && (
             <div
               id={groupId(action.group)}
