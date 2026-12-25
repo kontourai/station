@@ -6631,9 +6631,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
+  min-width: 0;
   font-size: var(--k-text-sm);
   color: var(--text-muted);
   margin-right: 8px;
+  white-space: nowrap;
 }
 
 .app-toolbar__breadcrumb--project {
@@ -6654,7 +6656,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .app-toolbar__breadcrumb-current {
+  overflow: hidden;
   color: var(--text-primary);
+  text-overflow: ellipsis;
 }
 
 /* ── ChatDock Session Info Bar ──────────────────────────────────── */

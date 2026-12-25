@@ -109,6 +109,7 @@ describe('header utils', () => {
       section: 'This Station',
       sectionRoot: { type: 'station', section: 'overview' },
       under: true,
+      heading: 'Station',
     });
     expect(sectionTrail({ type: 'settings' })).toEqual({
       section: 'Settings',

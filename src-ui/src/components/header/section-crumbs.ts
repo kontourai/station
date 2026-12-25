@@ -14,6 +14,11 @@ interface SectionCrumbs {
    * engine", an agent's name): the bar ends with what its heading says.
    */
   under?: boolean;
+  /**
+   * What the heading says while the page loads, or behind a dialog, where
+   * that is not the last crumb's own label.
+   */
+  heading?: string;
 }
 
 /** The root view a section crumb links "up" to (sub-views climb to their family). */
@@ -37,7 +42,7 @@ function sectionRootView(view: NavigationView): NavigationView {
  */
 function customizeItem(
   view: NavigationView,
-): Pick<SectionCrumbs, 'item' | 'under'> {
+): Omit<SectionCrumbs, 'sectionRoot'> {
   switch (view.type) {
     case 'agents':
       return { item: { label: 'Agents' } };
@@ -82,11 +87,14 @@ function customizeItem(
       return {
         item: { label: 'Tools', view: { type: 'connections-tools' } },
         under: true,
+        heading: 'Tool servers',
       };
     case 'connections-knowledge':
       return { item: { label: 'Knowledge' } };
     case 'station':
-      return view.section === 'overview' ? {} : { under: true };
+      return view.section === 'overview'
+        ? {}
+        : { under: true, heading: 'Station' };
     case 'automation':
     case 'developer':
       return { under: true };

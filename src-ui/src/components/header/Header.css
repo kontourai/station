@@ -16,7 +16,8 @@
   flex: 0 1 auto;
   align-items: center;
   gap: var(--k-space-2);
-  min-width: 0;
+  /* The glyph and the keycap always fit; the trail beside it gives way. */
+  min-width: 5.5rem;
   min-height: var(--touch-target-min, 32px);
   margin-inline-end: var(--k-space-2);
   padding: 0 var(--k-space-2) 0 var(--k-space-3);

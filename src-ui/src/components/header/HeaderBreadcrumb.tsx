@@ -19,7 +19,11 @@ function CurrentCrumb({ name }: { name: string }) {
   return (
     <>
       <Separator />
-      <span aria-current="page" className="app-toolbar__breadcrumb-current">
+      <span
+        aria-current="page"
+        className="app-toolbar__breadcrumb-current"
+        title={name}
+      >
         {name}
       </span>
     </>
@@ -80,7 +84,7 @@ export default function HeaderBreadcrumb({
   }
   if (!section) return null;
 
-  const { sectionRoot, item, under } = sectionCrumbs(view);
+  const { sectionRoot, item, under, heading } = sectionCrumbs(view);
   const itemView = item?.view;
   return (
     <>
@@ -116,9 +120,10 @@ export default function HeaderBreadcrumb({
         </>
       )}
       {/* While a page loads, its heading still has the list's name. */}
-      {under && pageName && pageName !== (item?.label ?? section) && (
-        <CurrentCrumb name={pageName} />
-      )}
+      {under &&
+        pageName &&
+        pageName !== (item?.label ?? section) &&
+        pageName !== heading && <CurrentCrumb name={pageName} />}
     </>
   );
 }
