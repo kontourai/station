@@ -221,6 +221,24 @@ public sites and the local servers the operator shared with the Project.
 Station's own ports are always blocked. See
 [Profiles and network reach](../reference/browser-and-devices.md#profiles-and-network-reach).
 
+## Which chat may use a Browser
+
+A Browser you open is yours: no agent can see or use it. The line under the
+address says so. To let an agent help with the page, open the chat and press
+**Let this chat use it**. While the chat is folded away, or another one has the
+Browser, the line names the chat instead. **Take it back** ends that at once,
+also while the agent is working on the page. If the agent was dragging
+something, the drag ends there. What the page had already changed stays. A
+Browser an agent opens belongs to its own chat, and other chats don't see it.
+
+The button is about this page. Other tabs you already had open stay yours. A
+page it opens from then on, such as a sign-in window, joins the same chat.
+**Take it back** on this page takes them all back together. On one of them, it
+takes back only that one and what it opened.
+
+Only the open pages are separate. Your chats in one Project share your cookies
+and logins there, so an agent that opens a page may already be signed in.
+
 ## Page dialogs
 
 When a page shows an alert, confirm or prompt while you are driving, the pane

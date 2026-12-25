@@ -11681,7 +11681,15 @@ export function configureRuntimeRoutes(
           }
         : {}),
     });
+    const requestMayBeAgent = (request: Request) =>
+      mayBeAgentRequest(request, (credential) =>
+        context.environmentSecurityService.identifyDevice(credential),
+      );
     let humanTaskClip: BrowserHumanTaskClip | undefined;
+    context.app.use(
+      '/api/browser/sessions/:browserSessionId/chat',
+      bindConversationReadAuthority,
+    );
     context.app.use('/api/browser/*', async (c, next) => {
       roomRequestPrincipals.set(
         c.req.raw,
@@ -11694,20 +11702,19 @@ export function configureRuntimeRoutes(
       createBrowserRoutes({
         registry: browserService.registry,
         browserExperienceEnabled,
+        chatFor: async (request, chat) => {
+          const conversationId = conversationIdForResolution(chat) ?? chat;
+          return (await canReadConversation(request, conversationId))
+            ? conversationId
+            : undefined;
+        },
         withHumanControl: async (c, browserSessionId, operation) => {
           const caller = resolveLiveSurfaceHumanCaller?.(c);
           const surfaceId = browserService?.surfaceIdFor(browserSessionId);
           const entry = surfaceId
             ? liveSurfaceRegistry?.get(surfaceId)
             : undefined;
-          if (
-            !caller ||
-            !entry ||
-            !surfaceId ||
-            mayBeAgentRequest(c.req.raw, (credential) =>
-              context.environmentSecurityService.identifyDevice(credential),
-            )
-          )
+          if (!caller || !entry || !surfaceId || requestMayBeAgent(c.req.raw))
             throw new BrowserSessionError(
               'control-refused',
               'Browser control is unavailable.',
@@ -11745,10 +11752,7 @@ export function configureRuntimeRoutes(
         // Station's internal principal (every station-control child), an
         // agent-tool marker, or a delegation device may be an agent: none of
         // them may change a permission that constrains agents (D4).
-        isAgentRequest: (request) =>
-          mayBeAgentRequest(request, (credential) =>
-            context.environmentSecurityService.identifyDevice(credential),
-          ),
+        isAgentRequest: requestMayBeAgent,
         // S4: the pane's routes are for people; Station's internal token
         // (home possession, readable by any same-user process) is refused.
         isStationInternalRequest,
@@ -11878,6 +11882,7 @@ export function configureRuntimeRoutes(
       context.app.route(
         '/api/tasks',
         createTaskReviewCaptureRoutes({
+          isAgentRequest: requestMayBeAgent,
           localProjectIdFor: captureProjectIdFor,
           logger: context.logger,
           runtime: captureRuntime,

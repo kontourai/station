@@ -298,6 +298,58 @@
   min-width: 0;
 }
 
+/* Who may use this Browser: one line, always there, so a press moves nothing. */
+.browser-pane__access {
+  align-items: center;
+  color: var(--k-text-muted);
+  display: flex;
+  flex: 0 0 auto;
+  font-size: var(--k-text-sm);
+  gap: var(--k-space-2);
+  justify-content: space-between;
+  min-height: var(--k-space-6);
+  min-width: 0;
+}
+
+/* Something is not right yet: the tone of a callout, in the line's own height. */
+.browser-pane__access-notice {
+  background: var(--st-warning-soft);
+  border-radius: var(--k-radius-sm);
+  color: var(--st-on-soft);
+  padding: var(--k-space-1) var(--k-space-2);
+}
+
+/* A chat's name gives way, the words around it stay. */
+.browser-pane__access > * {
+  min-width: 0;
+}
+
+.browser-pane__access > button {
+  flex: none;
+  max-width: 45%;
+  white-space: nowrap;
+}
+
+.browser-pane__access-named {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+/* In the line itself the name stands out by weight and colour. A quotation mark
+   after a name that was cut would stand apart from it. */
+.browser-pane__access-named > strong {
+  color: var(--k-text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.browser-pane__access-named > span:nth-child(2):not(:last-child) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The omnibox: lock, host, path, then back / forward / reload inside it. */
 .browser-pane__omni {
   align-items: center;

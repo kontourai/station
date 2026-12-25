@@ -1066,7 +1066,9 @@ search inference remains in the UI; history/title observations are generation
 scoped and do not confer authority. The built-in
 `station-browser-mcp-server.ts` registers `station-control-browser-tools.ts`;
 `browser-agent.ts` re-derives the verified caller, and
-`browser-agent-authority.ts` mints the exact Project/profile grant consumed by
+`browserAgentMayUse` in `browser-agent-authority.ts` is the one check of which
+sessions an Agent may use, for its tools, captures and recordings: those of its
+own chat. The same file mints the exact Project/profile grant consumed by
 `BrowserAutomation`. Hover, pointer drag, native select and color-scheme
 emulation use that same authority path and record attributable actions. Select
 runs prototype-based DOM access in an isolated world; it does not grant general
@@ -1095,7 +1097,7 @@ dialog opened while a person holds the lease is held in
 `dialog-open` meanwhile); dialogs under an Agent or no holder are answered
 automatically, and a held dialog is dismissed when the person's control
 ends. `browser-console-log.ts` keeps a bounded in-memory console per browser
-generation (agent-capable requests read it only under `browserEvaluate`), and
+generation (a person's to read; agents have no route or tool for it), and
 the registry's `captureScreenshot` serves the pane's screenshot, one capture
 in flight per session.
 
