@@ -368,11 +368,13 @@ export function stationShortNames(station: {
       {
         use: 'deleting',
         what: 'unfinished deletions',
-        names: () =>
-          new ProjectDeletionCleanup(homeDir, {
-            steps: [],
-            report,
-          }).unfinished(),
+        names: async () =>
+          (
+            await new ProjectDeletionCleanup(homeDir, {
+              steps: [],
+              report,
+            }).unfinished()
+          ).map(({ slug }) => slug),
       },
     ],
     report,

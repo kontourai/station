@@ -16,6 +16,10 @@ import {
   requestedProjectPublisher,
 } from '../project-creation-service.js';
 import {
+  type DeletionStep,
+  ProjectDeletionCleanup,
+} from '../project-deletion-cleanup.js';
+import {
   defaultedProjectWorkingDirectory,
   ProjectService,
 } from '../project-service.js';
@@ -187,6 +191,40 @@ test('the next start finishes an interrupted creation once, without being asked'
   await restarted.finishInterrupted(publish);
   expect(published).toBe(1);
   expect(f.storage.listProjects()).toHaveLength(1);
+});
+
+test('a start between Delete and its cleanup never makes the deleted Project again', async () => {
+  const f = fixture();
+  const id = randomUUID();
+  // The Project was made, but the mark of its creation could not be removed.
+  const reserved = await cutOff(f, id, f.request);
+  await f.projects.createProject(f.request, reserved);
+  const cleanup = (steps: DeletionStep[]) =>
+    new ProjectDeletionCleanup(f.home, { steps, report: () => {} });
+  const deletion = cleanup([]);
+  await deletion.begin({ id: reserved, slug: 'research' });
+  await f.projects.deleteProject('research');
+  await deletion.removed(reserved);
+  // Station stops here: the note is there, and nothing is cleaned up.
+
+  const restarted = new ProjectCreationService(f.home, f.storage);
+  const publish = vi.fn((projectId: string) =>
+    f.projects.createProject(f.request, projectId),
+  );
+  await restarted.finishInterrupted(publish);
+  // Nor does the page's own repeat.
+  await restarted.create(id, f.request, publish);
+  expect(publish).not.toHaveBeenCalled();
+
+  const forget: DeletionStep = {
+    name: 'creation request',
+    run: (project) => restarted.forgetProject(project.id),
+  };
+  await cleanup([forget]).finishAll();
+  expect(existsSync(files(f, id).attempt)).toBe(false);
+  await restarted.finishInterrupted(publish);
+  expect(publish).not.toHaveBeenCalled();
+  expect(f.storage.listProjects()).toHaveLength(0);
 });
 
 test.each([

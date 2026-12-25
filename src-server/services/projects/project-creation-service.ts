@@ -15,6 +15,7 @@ import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
 import { JsonFileStore } from '../infra/json-store.js';
+import { ProjectDeletionCleanup } from './project-deletion-cleanup.js';
 import {
   defaultedProjectWorkingDirectory,
   type ProjectService,
@@ -118,7 +119,7 @@ export function requestedProjectPublisher(
 export class ProjectCreationService {
   private readonly root: string;
   constructor(
-    homeDir: string,
+    private readonly homeDir: string,
     private readonly storage: Pick<
       IStorageAdapter,
       'getProject' | 'listProjects' | 'listLayouts' | 'getLayout'
@@ -252,7 +253,20 @@ export class ProjectCreationService {
       this.observe(record).phase === 'created'
     )
       this.finish(record);
-    else await this.publish(record, publish);
+    else if (!(await this.deletionBegan(record)))
+      await this.publish(record, publish);
+  }
+
+  /**
+   * Its deletion isn't cleaned up yet, so the Project isn't missing because
+   * nobody made it. The cleanup closes the request.
+   */
+  private async deletionBegan({ projectId }: CreationRecord) {
+    const open = await new ProjectDeletionCleanup(this.homeDir, {
+      steps: [],
+      report: (message, meta) => logger.warn(message, meta),
+    }).unfinished();
+    return open.some(({ id }) => id === projectId);
   }
 
   private read(id: string): CreationRecord | null {
@@ -481,7 +495,11 @@ export class ProjectCreationService {
         if (observed.phase === 'created' && prior.phase !== 'created') {
           this.finish(prior);
         }
-        if (observed.phase !== 'uncertain' || !existsSync(this.attemptPath(id)))
+        if (
+          observed.phase !== 'uncertain' ||
+          !existsSync(this.attemptPath(id)) ||
+          (await this.deletionBegan(prior))
+        )
           return observed;
         const project = await this.publish(prior, publish);
         return {
