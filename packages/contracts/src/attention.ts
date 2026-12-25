@@ -715,6 +715,18 @@ export interface PullRequestFeedbackAttentionItem extends AttentionItemBase {
   viewerMayChange: boolean;
 }
 
+/**
+ * An automation whose runs stop at a tool nobody is there to allow, so each
+ * next one will too until its owner decides. Projected from the automation
+ * itself (`SchedulerJob.stoppedAtTool`), only for a reader who may open it:
+ * moving, changing or pausing it, or a run that worked, resolves it.
+ */
+export interface AutomationStoppedAttentionItem extends AttentionItemBase {
+  kind: 'automation-stopped';
+  source: { jobName: string; jobId?: string };
+  openHref: string;
+}
+
 export interface ToolRequestAttentionItem extends AttentionItemBase {
   kind: 'tool-request';
   source: { requestId: string };
@@ -723,6 +735,7 @@ export interface ToolRequestAttentionItem extends AttentionItemBase {
 
 export type AttentionItem =
   | ToolRequestAttentionItem
+  | AutomationStoppedAttentionItem
   | ApprovalAttentionItem
   | PluginLifecycleProposalAttentionItem
   | SetupIncompleteAttentionItem
@@ -792,6 +805,8 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   // #2323 S5: resolved by completing the change or dismissing the proposal.
   'plugin-lifecycle-proposal',
   'tool-request',
+  // Resolved at the automation: moved, changed or paused.
+  'automation-stopped',
 ]);
 
 /**
@@ -859,6 +874,7 @@ export function isPendingAttentionItem(item: AttentionPendingFields): boolean {
 const NEEDS_YOU_BY_KIND = {
   approval: true,
   'tool-request': true,
+  'automation-stopped': true,
   needs_input: true,
   'device-pairing': true,
   'proposed-change': true,

@@ -491,6 +491,21 @@ function AttentionAction({
     // the item resolves by configuring a connection, not by answering here.
     case 'setup-incomplete':
       return <OpenModelConnectionsLink href={item.openHref} />;
+    case 'automation-stopped':
+      return (
+        <a
+          className="notification-history__action"
+          href={item.openHref}
+          onClick={(event) => {
+            if (!isPlainLeftClick(event)) return;
+            event.preventDefault();
+            navigateToAttentionTarget(item.openHref);
+            onOpen?.();
+          }}
+        >
+          View automation
+        </a>
+      );
     case 'pull-request-feedback':
       return <PullRequestFeedbackActions item={item} />;
   }

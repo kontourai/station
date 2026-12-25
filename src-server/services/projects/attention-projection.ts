@@ -4,6 +4,7 @@ import {
   type AttentionItem,
   type AttentionProjection,
   type AttentionSourceUnavailable,
+  type AutomationStoppedAttentionItem,
   attentionProjectCounts,
   type DevicePairingAttentionItem,
   type GateReviewAttentionItem,
@@ -64,6 +65,7 @@ import {
   attentionProjectionResults,
   attentionRequestEvidenceScanDuration,
 } from '../../telemetry/metrics.js';
+import { createLogger } from '../../utils/logger.js';
 import type { ApprovalRegistry } from '../approvals/approval-registry.js';
 import { FeaturePreviewDisabledError } from '../feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
@@ -108,6 +110,8 @@ import {
 import { DEVICE_PAIRING_NOTIFICATION_SOURCE } from '../ssh/device-pairing-notifications.js';
 import type { FileAttentionSnoozeStore } from './attention-snooze-store.js';
 import type { ProposedChangeService } from './proposed-change-service.js';
+
+const logger = createLogger({ name: 'attention-projection' });
 
 const ACTIVE_NOTIFICATION_STATUSES = ['delivered', 'pending'];
 
@@ -176,6 +180,53 @@ export interface PausedGateReviewAggregate {
  * gate items resolve through Flow's own `/api/projects/:slug/flow/runs`
  * evaluate/exception routes, never through this projection.
  */
+/** An automation that stops at a tool nobody is there to allow. */
+export interface StoppedAutomation {
+  jobName: string;
+  jobId?: string;
+  /** What people call it. */
+  label: string;
+  at: string;
+  reason: string;
+  runId: string;
+}
+
+/**
+ * None while the scheduler can't be read: an approval somebody is waiting on
+ * must not disappear with it, and the Automations page says what is wrong.
+ */
+async function readableStoppedAutomations(
+  read: (() => Promise<readonly StoppedAutomation[]>) | undefined,
+): Promise<readonly StoppedAutomation[]> {
+  if (!read) return [];
+  try {
+    return await read();
+  } catch (error) {
+    logger.warn('Stopped automations could not be read for Needs you', {
+      error,
+    });
+    return [];
+  }
+}
+
+function stoppedAutomationItem(
+  stopped: StoppedAutomation,
+): AutomationStoppedAttentionItem {
+  return {
+    id: `automation-stopped:${stopped.jobId ?? stopped.jobName}`,
+    kind: 'automation-stopped',
+    title: stopped.label,
+    body: stopped.reason,
+    createdAt: stopped.at,
+    updatedAt: stopped.at,
+    source: {
+      jobName: stopped.jobName,
+      ...(stopped.jobId ? { jobId: stopped.jobId } : {}),
+    },
+    openHref: `/automations?job=${encodeURIComponent(stopped.jobName)}&run=${encodeURIComponent(stopped.runId)}`,
+  };
+}
+
 export class AttentionProjectionService {
   private readonly flowRunCache = new Map<
     string,
@@ -473,6 +524,12 @@ export class AttentionProjectionService {
        * claims the caller can change it.
        */
       mayChangePullRequestFeedback?: (conversationId: string) => boolean;
+      /**
+       * The automations stopped at a tool that this caller may open, read
+       * under the automations' own rules at the HTTP seam. Absent projects
+       * none.
+       */
+      stoppedAutomations?: () => Promise<readonly StoppedAutomation[]>;
     },
   ): Promise<AttentionProjection> {
     const readAuthority = authority ?? this.defaultReadAuthority();
@@ -619,6 +676,9 @@ export class AttentionProjectionService {
       ...gateReviews.items,
       ...pairingItems,
       ...pullRequestFeedbackItems,
+      ...(await readableStoppedAutomations(viewer?.stoppedAutomations)).map(
+        stoppedAutomationItem,
+      ),
       ...setupItems,
     ];
     // The inventory's key (`conversationAcknowledgementKey`), so a person's
