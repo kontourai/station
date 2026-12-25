@@ -374,7 +374,7 @@ export function olderRepliesPending(db: TranscriptQueryDatabase): boolean {
 }
 
 /** ACP completions can carry their reply only in preceding text deltas. */
-export const ACP_TRANSCRIPT_REPLY_SQL = `CASE WHEN e.provider = 'acp' THEN (
+const ACP_TRANSCRIPT_REPLY_SQL = `CASE WHEN e.provider = 'acp' THEN (
   SELECT CASE WHEN sum(length(CAST(delta AS BLOB))) <= 131072
               THEN group_concat(delta, '' ORDER BY sequence) END
   FROM (
