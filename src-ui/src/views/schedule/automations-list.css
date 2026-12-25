@@ -576,57 +576,48 @@
     display: inline;
   }
 
+  /* The state stands right under the name, on every row at the same place. */
   .automations-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "main main menu"
-      "when when menu"
-      "runs status menu"
-      "detail detail detail";
+      "name menu"
+      "status menu"
+      "who menu"
+      "when menu"
+      "runs menu"
+      "detail detail";
     row-gap: var(--k-space-1);
   }
 
-  /* An outcome chip and its action take a line of their own under the runs.
-     So the runs' words ("Last run failed") keep the row's width and never
-     wrap word by word beside it. */
-  .automations-row--outcome {
-    grid-template-areas:
-      "main main menu"
-      "when when menu"
-      "runs runs menu"
-      "status status menu"
-      "detail detail detail";
-  }
-
-  /* What needs the person comes right under the name, before the rest. */
-  .automations-row--needs-you {
-    grid-template-areas:
-      "name name menu"
-      "status status menu"
-      "who who menu"
-      "when when menu"
-      "runs runs menu"
-      "detail detail detail";
-  }
-
-  .automations-row--needs-you .automations-row__main {
+  .automations-row__main {
     display: contents;
   }
 
-  .automations-row--needs-you .automations-row__name {
+  .automations-row__name {
     grid-area: name;
     justify-self: start;
   }
 
-  .automations-row--needs-you .automations-row__who {
+  .automations-row__who {
     grid-area: who;
     margin: 0;
   }
 
-  .automations-row--outcome .automations-row__status,
-  .automations-row--needs-you .automations-row__status {
+  /* In front of the 44px a finger has for the name above it: an outcome's own
+     button stays whole. */
+  .automations-row__status:has(.write-outcome) {
+    position: relative;
+  }
+
+  .automations-row__status {
     justify-self: start;
-    padding-left: 0;
+  }
+
+  /* The last run in words stands beside its squares while there is room. */
+  .automations-row__runs {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: var(--k-space-3);
   }
 
   .automations-row__menu {
@@ -646,8 +637,6 @@
     display: block;
   }
 
-  /* Twelve squares fit beside the status at 390px, and wrap rather than
-     run into it on anything narrower. */
   .automations-strip {
     flex-wrap: wrap;
     gap: var(--k-space-1);
@@ -656,10 +645,6 @@
   .automations-strip__cell {
     width: 9px;
     height: 14px;
-  }
-
-  .automations-row__status {
-    padding-left: var(--k-space-2);
   }
 
   /* The section body's padding is the inset above the first row; the row's

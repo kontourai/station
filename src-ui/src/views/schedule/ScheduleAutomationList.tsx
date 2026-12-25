@@ -272,13 +272,7 @@ function AutomationRow({
   ) : null;
   return (
     <li
-      className={`automations-row${
-        runOutcome
-          ? ' automations-row--outcome'
-          : needsYou
-            ? ' automations-row--needs-you'
-            : ''
-      }`}
+      className="automations-row"
       id={automationRowId(job)}
       data-testid={`job-row-${job.name}`}
       aria-busy={pending ? true : undefined}

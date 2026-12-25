@@ -143,10 +143,10 @@ for (const [label, width, height] of [
         // "Last run failed" (phone) is one line, not one word per line: its
         // height is a single line of text.
         if (label === 'phone') {
-          // The chip takes a line of its own under the runs, so the runs'
+          // The chip takes a line of its own under the name, so the runs'
           // words keep the row's width.
-          expect(measured.status.top).toBeGreaterThanOrEqual(
-            measured.runs.bottom,
+          expect(measured.runs.top).toBeGreaterThanOrEqual(
+            measured.status.bottom,
           );
           const lineHeight = measured.outcome.bottom - measured.outcome.top;
           expect(lineHeight).toBeLessThan(24);
@@ -288,7 +288,13 @@ for (const [label, width, height] of [
           strips: document.querySelectorAll('.automations-strip').length,
           order: [downwards(row), downwards(settled)],
           gap:
-            textBox(settled.querySelector('.automations-row__who')!).top -
+            textBox(
+              settled.querySelector(
+                innerWidth < 768
+                  ? '.automations-row__status'
+                  : '.automations-row__who',
+              )!,
+            ).top -
             textBox(settled.querySelector('.automations-row__name')!).bottom,
           besideRule: Math.abs(nameText.top - rule.top),
           besideNext: Math.abs(details.top - next.top),
@@ -320,11 +326,11 @@ for (const [label, width, height] of [
         expect(measured.besideRule).toBeLessThanOrEqual(1);
         expect(measured.besideNext).toBeLessThanOrEqual(1);
       }
-      // On a phone, what needs the person comes right under the name.
+      // On a phone, the state comes right under the name, on every row.
       if (label === 'phone')
         expect(measured.order).toEqual([
           ['name', 'status', 'who', 'when'],
-          ['name', 'who', 'when', 'status'],
+          ['name', 'status', 'who', 'when'],
         ]);
       expect(measured.hits).toEqual([true, true]);
       expect(measured.marks).toEqual(['needs-you', null]);

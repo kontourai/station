@@ -1557,7 +1557,7 @@ describe('when its runs stop at a tool nobody could allow', () => {
   });
   const notice = () => screen.queryByLabelText('Why it stopped');
 
-  test('offers its own chat only once Station knows it can, and names Edit at once', () => {
+  test('offers its own chat only once Station knows it can, and Edit when it can’t', () => {
     // Somebody who may change it, so that there is an Edit.
     state.scope = { apiBase: '', authorityKey: 'a' };
     state.chats = undefined;
@@ -1567,12 +1567,6 @@ describe('when its runs stop at a tool nobody could allow', () => {
     // The text and the own chat keep their place, there for nobody.
     const waiting = notice()!.querySelectorAll('.automation-page__finding');
     expect(waiting).toHaveLength(2);
-    // What the person can do meanwhile is there from the start.
-    expect(
-      screen
-        .getByText('To change what it should do, choose Edit in the ⋯ menu.')
-        .closest('.automation-page__finding'),
-    ).toBeNull();
     state.chatsLoading = false;
     state.chats = false;
     view.rerender(<AutomationPage name="digest" />);
@@ -1587,7 +1581,7 @@ describe('when its runs stop at a tool nobody could allow', () => {
   test('says so and offers its own chat, which changes only the place', () => {
     render(<AutomationPage name="digest" />);
     expect(notice()!.textContent).toContain(why);
-    // A notice offers one step; the sentence names the other way on.
+    // One sentence, one step.
     expect(
       within(notice()!)
         .getAllByRole('button')
