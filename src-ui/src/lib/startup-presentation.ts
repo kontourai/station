@@ -11,6 +11,8 @@ const FADE_MS = 150;
 let mounted = false;
 let visible = false;
 let painted = false;
+// The animation's own files did not arrive: the still mark stands in for it.
+let still = false;
 let elapsed = 0;
 let leaving = false;
 let fadeTimer: number | undefined;
@@ -45,6 +47,7 @@ const motion = surface
 function reconsider() {
   if (!surface?.isConnected || !mounted || pending.size > 0) return;
   if (
+    still ||
     !painted ||
     !visible ||
     document.hidden ||
@@ -154,7 +157,11 @@ if (surface && root) {
         elapsed = time;
         reconsider();
       },
-      onUnavailable: finish,
+      // Never earlier than the app: the page behind this is still empty.
+      onUnavailable() {
+        still = true;
+        reconsider();
+      },
     });
   }
   if (!surface.isConnected) {

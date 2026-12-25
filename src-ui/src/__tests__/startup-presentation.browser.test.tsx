@@ -129,6 +129,7 @@ describe('cold-launch presentation in the browser', () => {
     mobile = false,
     stationReduced = false,
     missingDisplayFont = false,
+    lostMark = false,
   } = {}) {
     const page = await browser.newPage({
       reducedMotion: reduced ? 'reduce' : 'no-preference',
@@ -184,6 +185,7 @@ describe('cold-launch presentation in the browser', () => {
         }
         return route.fulfill({ contentType: 'font/woff2', body });
       }
+      if (lostMark && path.startsWith('/favicon')) return route.abort('failed');
       if (path === '/startup-theme.js' || path.startsWith('/favicon'))
         return route.fulfill({
           body: readFileSync(resolve(ROOT, 'src-ui/public', path.slice(1))),
@@ -330,6 +332,21 @@ describe('cold-launch presentation in the browser', () => {
       expect(await intro(page).count()).toBe(1);
       await page.evaluate(() => window.startupFixture.ready());
       await page.clock.runFor(170);
+      expect(await intro(page).count()).toBe(0);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('a mark that did not arrive never leaves an empty page: the splash stays until the App is ready', async () => {
+    const page = await open({ lostMark: true });
+    try {
+      await page.clock.runFor(3500);
+      expect(await intro(page).textContent()).toContain(
+        'Preparing this device',
+      );
+      await page.evaluate(() => window.startupFixture.ready());
+      await page.clock.runFor(1);
       expect(await intro(page).count()).toBe(0);
     } finally {
       await page.close();
