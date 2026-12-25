@@ -4,6 +4,7 @@ import { type Context, Hono } from 'hono';
 import {
   type AttentionProjectionService,
   AttentionSnoozeUnavailableError,
+  type StoppedAutomation,
 } from '../../services/projects/attention-projection.js';
 import { param } from '../schemas/schemas.js';
 
@@ -76,6 +77,10 @@ export function createAttentionRoutes(
       request: Request,
       conversationId: string,
     ) => boolean;
+    /** The stopped automations THIS request's person may open. */
+    viewerStoppedAutomations?: (
+      c: Context,
+    ) => Promise<readonly StoppedAutomation[]>;
   } = {},
 ) {
   const app = new Hono();
@@ -109,6 +114,11 @@ export function createAttentionRoutes(
               c.req.raw,
               conversationId,
             ) ?? false,
+        }
+      : {}),
+    ...(options.viewerStoppedAutomations
+      ? {
+          stoppedAutomations: () => options.viewerStoppedAutomations!(c),
         }
       : {}),
   });

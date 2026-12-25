@@ -29,7 +29,6 @@
  */
 import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { restoreStationHomeUpdateBackup } from './station-home-archive.js';
 import {
   clearStationHomeRestoreMarker,
   markStationHomeRestoreFailed,
@@ -40,6 +39,7 @@ import {
   type StationReleaseIdentity,
   stationHomeRestoreMarkerPath,
 } from './station-home-restore-record.js';
+import { restoreStationHomeUpdateBackup } from './station-home-update-restore.js';
 
 export * from './station-home-restore-record.js';
 

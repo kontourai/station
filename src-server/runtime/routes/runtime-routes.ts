@@ -1029,7 +1029,10 @@ import {
   scheduleAgentNotificationVia,
 } from '../../services/notifications/agent-notification-gate.js';
 import type { NotificationDeliveryRouter } from '../../services/notifications/delivery/router.js';
-import type { NotificationService } from '../../services/notifications/notification-service.js';
+import type {
+  AutomationRunRef,
+  NotificationService,
+} from '../../services/notifications/notification-service.js';
 import type { WebPushService } from '../../services/notifications/web-push-service.js';
 import type { OperationalEventPublisher } from '../../services/operational-events/operational-event-outbox.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
@@ -17384,12 +17387,40 @@ export function configureRuntimeRoutes(
       isInternal: (request) => !!stationControlRequestAuthority(request),
     }),
   );
+  /** Which automation runs this request's person may open now. */
+  const readableAutomationRuns = async (
+    c: Context,
+    jobs?: readonly SchedulerJob[],
+  ) => {
+    const mayRead = agentSchedule.scheduleRunReadFilter(
+      c,
+      (jobs ?? (await schedulerService.listJobs())).filter((job) =>
+        agentSchedule.mayReadAutomationJob(c, job),
+      ),
+    );
+    const key = (jobName: string | undefined, runId: string) =>
+      JSON.stringify([jobName, runId]);
+    const readable = new Set(
+      (await schedulerService.listRunSummaries())
+        .filter(mayRead)
+        .flatMap((run) => {
+          const id = String(run.metadata?.legacyLogId ?? '');
+          // A pause names the occurrence: the id without its attempt.
+          return [id, id.replace(/-\d+$/, '')].map((name) =>
+            key(run.sourceId, name),
+          );
+        }),
+    );
+    return ({ jobName, runId }: AutomationRunRef) =>
+      readable.has(key(jobName, runId));
+  };
   context.app.route(
     '/notifications',
     createNotificationRoutes(notificationService, {
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       canReadSession: (sessionId, authority) =>
         context.orchestrationService.canUserReadSession(sessionId, authority),
+      automationRunReader: (c) => readableAutomationRuns(c),
       // #2584: agents use `notify_user`, never this caller-chosen source.
       isAgentOriginatedRequest,
       // #3276: a member may not answer a live approval through the inbox.
@@ -17458,6 +17489,26 @@ export function configureRuntimeRoutes(
         security: context.environmentSecurityService,
         stationControlDispatchScope,
         pullRequestFeedback,
+        stoppedAutomations: async (c) => {
+          const jobs = (await schedulerService.listJobs()).filter(
+            (job) => job.stoppedAtTool,
+          );
+          if (jobs.length === 0) return [];
+          const mayOpen = await readableAutomationRuns(c, jobs);
+          return jobs.flatMap(({ name, displayName, stoppedAtTool, ...job }) =>
+            stoppedAtTool &&
+            mayOpen({ jobName: name, runId: stoppedAtTool.runId })
+              ? [
+                  {
+                    ...stoppedAtTool,
+                    jobName: name,
+                    jobId: job.unattendedPrincipal?.jobId,
+                    label: displayName ?? name,
+                  },
+                ]
+              : [],
+          );
+        },
         operatorSessionCurrent: (request, credential) => {
           const secret = parseOperatorSessionCookie(
             request.headers.get('cookie') ?? undefined,

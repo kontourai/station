@@ -100,14 +100,17 @@ function serviceCommand(
   return `“station service ${action}${serviceFlags(name, folder)}”`;
 }
 const STOPS_WORK = 'This stops anything running on that Station.';
+// A service that starts again after a failed update can put older data back.
+const FAILED_UPDATE =
+  'If its last update failed, open the full Station app and choose which data to use.';
 const REFUSALS: Record<string, string | ((subject: RefusalSubject) => string)> =
   {
     'no-service': (subject) =>
-      `The Station on this computer stopped. Run ${serviceCommand('start', subject)} in a terminal, then try again.`,
+      `The Station on this computer stopped. ${FAILED_UPDATE} Otherwise, run ${serviceCommand('start', subject)} in a terminal, then try again.`,
     'ambiguous-service': ({ services, folder }) =>
       `More than one Station is using the same folder${services.length > 1 ? `: ${services.join(', ')}` : ''}. Check “station service status${serviceFlags('<name>', folder)}” before stopping one. ${STOPS_WORK}`,
     'unverified-service': (subject) =>
-      `Station couldn’t confirm the Station on this computer. Run ${serviceCommand('stop', subject)}, then ${serviceCommand('start', subject)}. ${STOPS_WORK}`,
+      `Station couldn’t confirm the Station on this computer. ${FAILED_UPDATE} Otherwise, run ${serviceCommand('stop', subject)}, then ${serviceCommand('start', subject)}. ${STOPS_WORK}`,
     'registry-unavailable':
       'Station couldn’t read which Stations are running on this computer. Wait for any that are starting, then try again.',
     'host-too-old':
@@ -118,7 +121,7 @@ const REFUSALS: Record<string, string | ((subject: RefusalSubject) => string)> =
       'The Station on this computer has a new identity. Remove its saved entry in your Stations, then connect again.',
     // On its next start a Station takes a free address if its last is in use.
     'identity-mismatch': (subject) =>
-      `Another program is using ${subject.address ?? 'this Station’s address'}. To get a free one, run ${serviceCommand('stop', subject)}, then ${serviceCommand('start', subject)}. ${STOPS_WORK}`,
+      `Another program is using ${subject.address ?? 'this Station’s address'}. ${FAILED_UPDATE} Otherwise, to get a free one, run ${serviceCommand('stop', subject)}, then ${serviceCommand('start', subject)}. ${STOPS_WORK}`,
     unreachable: (subject) =>
       `The Station on this computer isn’t accepting the app yet. ${openPreview(subject)}`,
     'preview-disabled': (subject) =>

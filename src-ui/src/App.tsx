@@ -570,12 +570,22 @@ function App({
   const isChatWorkspaceLayout = layoutChatPlacement === 'viewport';
   // A layout route waits for its type before mounting the ambient controller.
   // This prevents even a loading frame from owning both the dock and the
-  // full-screen Chat layout's event listeners/state machine.
+  // full-screen Chat layout's event listeners/state machine. A dock that held
+  // Chat on the page before stays through the wait, so what is typed there is
+  // not lost; the answer that mounts a layout's own Chat removes it in the same
+  // commit. A phone folds its dock with the page and waits as before.
+  const dockHeldChat = useRef(false);
   const showAmbientChatDock =
     !isPanePopOut &&
     displayCurrentView.type !== 'chats' &&
     (displayCurrentView.type !== 'layout' ||
-      (!selectedLayoutUnknown && !isChatWorkspaceLayout));
+      (selectedLayoutUnknown
+        ? dockHeldChat.current && !isMobileViewport
+        : !isChatWorkspaceLayout));
+  useEffect(() => {
+    dockHeldChat.current =
+      showAmbientChatDock && layoutChatPlacement === 'none';
+  }, [showAmbientChatDock, layoutChatPlacement]);
   /**
    * A maximized dock owns the workspace below the toolbar. Layouts that
    * occupy the workspace themselves do not acquire the ambient dock state.

@@ -1,0 +1,15 @@
+{
+  "revision": "ce12e642d64d82ce72fe746445d1feedea149c15",
+
+  "notes": [
+    {"path":"docs/strategy/constitution.md","note":"The text the project's owner approved on 2026-12-24, byte for byte: the reviewed text plus the section on what it should feel like. That section is direction; the page says at the top that current behavior is in the README.","inputs":["docs/strategy/constitution.md"]},
+
+    {"path":"docs/design/channel-agents.md","note":"Still follows the constitution: the new section describes the same scene from the outside, and the rules on offering and accepting are unchanged.","inputs":["docs/design/channel-agents.md","docs/strategy/constitution.md"]},
+
+    {"path":"CONTEXT.md","note":"The citing pages link to the constitution for direction, to who directs which agent, and quote nothing from it. The added section changes none of that; no guide describes a Project as already working this way.","inputs":["docs/strategy/constitution.md"]},
+
+    {"path":"README.md","note":"The citing pages link to the constitution for direction, to who directs which agent, and quote nothing from it. The added section changes none of that; no guide describes a Project as already working this way.","inputs":["docs/strategy/constitution.md"]},
+
+    {"path":"docs/design/channel-agents.md","note":"The citing pages link to the constitution for direction, to who directs which agent, and quote nothing from it. The added section changes none of that; no guide describes a Project as already working this way.","inputs":["docs/strategy/constitution.md"]}
+  ]
+}

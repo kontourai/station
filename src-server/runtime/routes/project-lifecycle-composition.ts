@@ -10,6 +10,7 @@
  * - A Project job's run becomes a Task in its Project (`ScheduledProjectRuns`),
  *   acting as the job's creator (#5126).
  */
+import { isStationEngine } from '@kontourai/station-contracts/connection';
 import type { AgentService } from '../../services/agents/agent-service.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import {
@@ -156,9 +157,10 @@ export function composeScheduledProjectRuns(context: {
           signal,
           // Station's engine has no per-start approval setting. Pin the
           // provider so a rebind cannot start another engine without Ask.
-          ...(agent.execution?.agentConnectionId
-            ? { runtimeConfig: { modelOptions: { approvalMode: 'ask' } } }
-            : { provider: 'station-agent' }),
+          // An Agent on it names no engine, or names Station itself.
+          ...(isStationEngine(agent.execution?.agentConnectionId ?? 'station')
+            ? { provider: 'station-agent' }
+            : { runtimeConfig: { modelOptions: { approvalMode: 'ask' } } }),
         });
       }),
     creatorMayRunInProject: context.creatorMayRunInProject,
