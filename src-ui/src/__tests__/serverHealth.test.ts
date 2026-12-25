@@ -438,7 +438,7 @@ describe('probeServerConnection', () => {
    * station#2327 — the handshake answered, so the address is proven to
    * respond; the authenticated identity read that follows it then waited in
    * the desktop broker's queue behind a stalled Station. That is "busy", not
-   * "Can't connect".
+   * "Offline".
    */
   describe('a Station that answered the handshake but not the identity read is busy (station#2327)', () => {
     it('reads the probe deadline on the identity step as busy', async () => {

@@ -271,7 +271,6 @@
     "docs/adr/**",
     "docs/architecture/**",
     "docs/conformance/**",
-    "docs/contexts/**",
     "docs/design/**",
     "docs/learn/**",
     "docs/pages/**",

@@ -20,8 +20,9 @@ Upgrading keeps your existing choice.
   uses your current colors and follows light and dark mode. You can switch
   color themes without losing the background.
 - Select **Choose image** or drop a PNG, JPEG or WebP. The image keeps
-  its own colors. Use **Edit current theme** to adjust the fit, position
-  and dimming.
+  its own colors. In **Edit current theme**, compare **Fill**, **Fit** and
+  **Tile** with your own image. Choose where to anchor it and adjust **Image
+  dimming** to keep the text easy to read.
 - Select **Plain** to remove the image while keeping your other changes.
 
 Choosing a different background starts a preview, and a bar at the bottom of
@@ -40,7 +41,9 @@ on a scene, which is dimmed behind them in dark mode. On a phone the scene is
 drawn taller and cropped around its subject, so it is not a thin strip along
 the bottom; a page’s rows there stand on a veil of the page color, lighter
 for a fainter scene, and the scene shows clear below them and on the new chat
-screen.
+screen. On a computer a page’s content column stands on the page color and
+the scene shows beside it. A dark scene’s stars show only in open sky, never
+behind the sidebar, the toolbar, a page’s content or the chat.
 With your own picture, Station puts your theme’s colors behind replies,
 inbox rows and chat details so a bright or dark patch stays clear of the
 text. You can still see the image between rows. Menus and sheets keep

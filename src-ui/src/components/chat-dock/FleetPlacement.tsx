@@ -13,13 +13,17 @@ import {
 } from '@kontourai/station-sdk';
 import { useTaskConnectionOwner } from '@kontourai/station-sdk/project-task-connections';
 import { useEffect, useId, useRef, useState } from 'react';
-import { peerPlacementRefusals } from '../../utils/executionPlacement';
-import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
+import {
+  peerPlacementRefusals,
+  peerStationLabel,
+} from '../../utils/executionPlacement';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { StatusChip } from '../StatusChip';
 import { ErrorState } from '../state';
+// First: this file's own rules narrow the launcher's.
+import './DelegationLauncher.css';
 import './FleetPlacement.css';
 
 type Intent = Omit<FleetPlacementRequest, 'destinations'>;

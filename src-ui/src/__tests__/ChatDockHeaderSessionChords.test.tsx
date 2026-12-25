@@ -77,8 +77,7 @@ describe('working chat rows show per-session chords (#1649)', () => {
   test('a session index the registry has not bound renders an empty badge', () => {
     // `getDisplay` answers '' for an unregistered id — the dock's shortcuts
     // are registered by `ChatDock`, which a header rendered alone does not
-    // have. `.chat-dock__subtitle:empty` is what hides the badge; the
-    // contract this pins is that nothing invents a chord for it.
+    // have. The contract this pins is that nothing invents a chord for it.
     renderHeader([
       active('a', 'First'),
       active('b', 'Second'),

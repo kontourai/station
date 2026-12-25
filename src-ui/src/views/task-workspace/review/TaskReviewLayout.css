@@ -242,6 +242,28 @@
 .review-rail__controls .button {
   font-size: var(--k-text-sm);
 }
+.review-rail__lead {
+  margin: 0;
+  padding: var(--k-space-2);
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.review-thread__sent {
+  margin: var(--k-space-2) 0 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.review-lead-note {
+  margin-top: var(--k-space-2);
+  padding-top: var(--k-space-2);
+  border-top: var(--k-border-thin) solid var(--k-line);
+}
+.review-lead-note > p {
+  margin: 0 0 var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
 .review-filters {
   display: flex;
   flex-wrap: nowrap;
@@ -725,9 +747,12 @@
   flex-wrap: nowrap;
   overflow-x: auto;
 }
+.task-review[data-mobile] .review-items > * {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
 .task-review[data-mobile] .review-items .review-items__item {
   width: auto;
-  flex: 0 0 auto;
 }
 .task-review[data-mobile] .review-outline {
   display: none;
@@ -740,19 +765,19 @@
 }
 .task-review[data-mobile] .review-rail__controls {
   height: auto;
-  min-height: calc(var(--k-space-6) + var(--k-space-5));
+  min-height: calc(var(--k-space-6) + var(--k-space-3));
   padding-inline: var(--k-space-1);
 }
 .task-review[data-mobile] .review-filters button {
   padding-inline: var(--k-space-1);
   min-width: 0;
-  min-height: calc(var(--k-space-6) + var(--k-space-5));
+  min-height: calc(var(--k-space-6) + var(--k-space-3));
 }
 .task-review[data-mobile] .review-send .button,
 .task-review[data-mobile] .review-send .action-overflow__trigger {
   padding-inline: var(--k-space-1);
   min-width: 0;
-  min-height: calc(var(--k-space-6) + var(--k-space-5));
+  min-height: calc(var(--k-space-6) + var(--k-space-3));
 }
 .task-review[data-mobile] .review-send .button > svg {
   display: none;
@@ -855,9 +880,6 @@
   width: 100%;
   max-height: 60vh;
   background: var(--k-bg);
-}
-.task-review[data-mobile] .review-items__screens {
-  flex: 0 0 auto;
 }
 .task-review .review-evidence .review-chip:disabled {
   opacity: 1;

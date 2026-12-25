@@ -3,9 +3,11 @@ import {
   useApiBase,
   useNavigation,
 } from '@kontourai/station-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Feedback, LaunchCard, ReviewCard, RunsCard } from './components';
+import { LaunchCard, ReviewCard, RunsCard } from './components';
 import {
+  reviewedOutputKey,
   useCloseReview,
   useLaunchRun,
   useOpenedRunCleanup,
@@ -23,8 +25,7 @@ function EmptyProject() {
     >
       <h2>Fieldwork Review</h2>
       <p>
-        Open this layout inside a project to keep task files, sources, and run
-        artifacts project-scoped.
+        Open this layout inside a Project to keep its files and reviews there.
       </p>
     </main>
   );
@@ -39,10 +40,7 @@ function ProjectHeader({ projectSlug }: { projectSlug: string }) {
       <div>
         <p className="fieldwork-review__eyebrow">Project application</p>
         <h2 id="fieldwork-title">Fieldwork Review</h2>
-        <p>
-          Launch project-relative files, then review in Fieldwork&apos;s
-          protected surface.
-        </p>
+        <p>Choose files in this Project, then review what Fieldwork found.</p>
       </div>
       <span className="fieldwork-review__project">
         <span className="fieldwork-review__sr-only">Selected project: </span>
@@ -86,6 +84,7 @@ function useProjectReviewModel(apiBase: string, projectSlug: string) {
     () => ({ apiBase, projectSlug }),
     [apiBase, projectSlug],
   );
+  const client = useQueryClient();
   const state = useReviewState();
   const { selectRun, setNotice } = state;
   const runs = useRuns(context, state.selectedRunId, selectRun);
@@ -95,36 +94,42 @@ function useProjectReviewModel(apiBase: string, projectSlug: string) {
     state.sourcePath,
     (run) => {
       selectRun(run.id);
-      setNotice(
-        'Fieldwork run created. Open the protected review surface when ready.',
-      );
+      setNotice('Review created. Open it when ready.');
     },
   );
   const open = useOpenReview(context, (runId, url) => {
     state.setSelectedRunId(runId);
     state.setOpenedRunId(runId);
     state.setReviewUrl(url);
-    setNotice('Review surface opened in the isolated Fieldwork frame.');
+    // The review itself appears; it needs no message as well.
   });
   const closedRunId = useRef<string | null>(null);
   const close = useCloseReview(context, (runId) => {
     closedRunId.current = runId;
     state.setOpenedRunId(null);
     state.setReviewUrl(null);
-    setNotice(
-      'Review surface closed. The project-local run remains available.',
-    );
+    setNotice('Review closed. It stays in this Project.');
   });
   const output = useReviewedOutput(context, state.selectedRunId);
   useOpenedRunCleanup(context, state.openedRunId, closedRunId);
   const selectedRun =
     runs.data?.find((run) => run.id === state.selectedRunId) ?? null;
-  const mutationError = launch.error || open.error || close.error;
+  /** Start one action with the outcome of the last one cleared. */
+  const begin = (action: () => void) => {
+    setNotice(null);
+    for (const mutation of [launch, open, close])
+      if (!mutation.isPending) mutation.reset();
+    if (output.error)
+      void client.resetQueries({
+        queryKey: reviewedOutputKey(context, state.selectedRunId),
+      });
+    action();
+  };
   return {
     ...state,
+    begin,
     close,
     launch,
-    mutationError,
     open,
     output,
     runs,
@@ -135,30 +140,30 @@ function useProjectReviewModel(apiBase: string, projectSlug: string) {
 type ReviewModel = ReturnType<typeof useProjectReviewModel>;
 
 function ReviewWorkspace({ model }: { model: ReviewModel }) {
+  const run = model.selectedRun;
   return (
     <section
       className="fieldwork-review__workspace"
-      aria-label="Fieldwork run workspace"
+      aria-label="Fieldwork reviews"
     >
       <RunsCard
+        error={model.runs.error}
         loading={model.runs.isLoading}
         refresh={() => void model.runs.refetch()}
         runs={model.runs.data}
         selectedRunId={model.selectedRunId}
-        selectRun={model.selectRun}
+        selectRun={(runId) => model.begin(() => model.selectRun(runId))}
       />
       <ReviewCard
-        checkOutput={() => void model.output.refetch()}
+        checkOutput={() => model.begin(() => void model.output.refetch())}
         checkingOutput={model.output.isFetching}
-        outputError={model.output.isError}
+        outputError={model.output.error}
         outputAvailable={model.output.data?.available === true}
-        close={() =>
-          model.selectedRun && model.close.mutate(model.selectedRun.id)
-        }
+        close={() => run && model.begin(() => model.close.mutate(run.id))}
         closePending={model.close.isPending}
-        open={() =>
-          model.selectedRun && model.open.mutate(model.selectedRun.id)
-        }
+        error={model.open.error || model.close.error}
+        notice={model.notice}
+        open={() => run && model.begin(() => model.open.mutate(run.id))}
         openPending={model.open.isPending}
         reviewUrl={model.reviewUrl}
         selectedRun={model.selectedRun}
@@ -176,9 +181,14 @@ function ProjectReview({
 }) {
   const model = useProjectReviewModel(apiBase, projectSlug);
   return (
-    <main className="fieldwork-review" data-testid="fieldwork-review">
+    <main
+      className="fieldwork-review"
+      data-testid="fieldwork-review"
+      data-reviewing={model.reviewUrl ? '' : undefined}
+    >
       <ProjectHeader projectSlug={projectSlug} />
       <LaunchCard
+        error={model.launch.error}
         pending={model.launch.isPending}
         sourcePath={model.sourcePath}
         taskPath={model.taskPath}
@@ -186,14 +196,8 @@ function ProjectReview({
         setTaskPath={model.setTaskPath}
         submit={(event) => {
           event.preventDefault();
-          model.setNotice(null);
-          model.launch.mutate();
+          model.begin(() => model.launch.mutate());
         }}
-      />
-      <Feedback
-        mutationError={model.mutationError}
-        notice={model.notice}
-        runsError={model.runs.error}
       />
       <ReviewWorkspace model={model} />
     </main>

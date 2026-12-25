@@ -1,0 +1,31 @@
+{
+  "revision": "1213e4d9d1813bd7a8517d4481b844842ca79efb",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the dictation ownership and Set up dictation paragraphs against useSTT. The change only rewords the reason shown while a call or microphone test holds the audio; ownership, discard and setup behaviour are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the settings catalog and device-scope sections. The new voice-tests entry has no config key, stores nothing and follows the declared id, title and data-catalog-id pattern.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Added the voice-tests row beside the other Voice settings and compared its wording with VoiceDiagnostics: explicit start, no stored value, physical evidence still owed.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/walkthroughs.md","note":"Checked the local transcription section that links the speech guide. The guide gained a section on tests; the shared recognizer, model and download claims here are unaffected.","inputs":["docs/design/walkthroughs.md","docs/guides/local-speech.md"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The cited completeness test changed only its voice context fixture. The native update settings it covers and this guide's description of them are unchanged.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Compared the new test section with microphoneTest and VoiceDiagnostics: 10 and 15 second limits, playback held in memory, recipient named first, words shown only in Settings, and what ends a test. watchSpeechEnd keeps its thresholds after sharing the level reader.","inputs":["docs/guides/local-speech.md","src-ui/src/__tests__/VoiceFeaturesSection.test.tsx","src-ui/src/providers/voice/voiceActivity.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked the dictation and hands-free paragraphs against useSTT and the shared audio claim. Only the wording of the busy reason changed.","inputs":["docs/guides/visual-assistance.md","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The cited file changed only inside VoiceFeaturesSection. NotificationsSection, its push switch and delivery settings are unchanged.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/views/settings/VoiceFeaturesSection.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The plan names the settings catalog as the owner of settings inventory and gives no count. The added entry does not change its claims.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Voice and local speech sections. No SDK export or provider contract changed; useSTT in the app has new busy wording only.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"The generated registry gained voice-tests at /settings?view=voice&highlight=voice-tests, in the same shape and route format this page documents.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/user/settings.md","note":"Added the two Dictation tests and compared their wording with VoiceDiagnostics: local playback, a new recording to the named service, nothing added to a chat.","inputs":["docs/user/settings.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"The example binds registered providers through voiceRegistry and does not import the app's useSTT. The changed busy wording does not affect it.","inputs":["examples/meeting-transcription/README.md","src-ui/src/hooks/useSTT.ts"]}
+  ]
+}

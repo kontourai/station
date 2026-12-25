@@ -15,6 +15,43 @@
 | [ProductTelemetryReceiver](#producttelemetryreceiver) | Commit and query disclosed product observations with scoped source credentials and explicit delivery coverage. | `packages/telemetry-broker/src/store.ts` |
 | [PluginTelemetryPublisher](#plugintelemetrypublisher) | Validate signed public publisher declarations and deliver kernel-owned, per-publisher counts under notice/consent policy. | `src-server/services/plugin-telemetry-service.ts` |
 
+## Find the owner of background work
+
+Knowledge, automations, notifications, voice, telemetry and verification each
+have their own owner. The [glossary](../../glossary.md#knowledge-automations-alerts-and-checks)
+defines the words.
+
+| Responsibility | Owner | Reading |
+| --- | --- | --- |
+| Knowledge storage, retrieval, and context | [KnowledgeService](../../../src-server/services/knowledge/knowledge-service.ts) | [Knowledge](../../guides/knowledge.md) |
+| Observe-only GitHub intake and delivery history | [GitHub poller](../../../src-server/services/automation/github-poll.ts) | [Automation preview](../../design/automations.md#observe-only-github-preview); no Task dispatch or model invocation |
+| Bounded GitHub Task actions | [Automation actions runtime](../../../src-server/runtime/automation-actions-runtime.ts) | [Bounded Task actions](../../design/automations.md#bounded-task-actions); separate preview and source grant, no automatic publication |
+| Isolated GitHub repair proposals and draft publication | [Isolated repair controller](../../../src-server/services/automation/repair-controller.ts) | [Operator setup/review/grants](../../guides/agent-efficiency.md#run-an-isolated-github-repair); separate execution, exact operator review and one publication grant, never automatic merge |
+| Job ownership and run accounting | [SchedulerService](../../../src-server/services/scheduling/scheduler-service.ts) | [Monitoring](../../guides/monitoring.md) and [Starter Work](../../guides/starter-work.md) |
+| Targeted automation runs | [ScheduledConversationRuns](../../../src-server/services/scheduling/scheduled-conversation-runs.ts) | [Automations](../../user/automations.md) and [the decision](../../decisions/automations-unify-schedules.md) |
+| Stored notifications and source actions | [NotificationService](../../../src-server/services/notifications/notification-service.ts) | [Notification delivery design](../../design/notification-delivery.md), with its stated implementation limits |
+| Desktop alert delivery | [Native feed consumer](../../../src-desktop/src/notification_feed.rs) | [Desktop alerts](../../guides/desktop-tray.md#desktop-alerts-while-the-window-is-hidden); OS results and user attention remain distinct |
+| Voice session lifecycle | [VoiceSession](../../../src-server/voice/voice-session.ts) | [Voice examples](../../../examples/README.md) |
+| Disclosed product observations and local delivery health | [UsageTelemetryService](../../../src-server/services/usage-telemetry-service.ts) | [Usage telemetry](../../reference/usage-telemetry.md) |
+| Durable product ingestion and received-observation trends | [Product receiver](../../../packages/telemetry-broker/src/store.ts) | [Receiver operation and qualification limits](../../../packages/telemetry-broker/README.md) |
+| Principal-owned source grants, sync and saved Personal views | [Analytics route composition](../../../src-server/runtime/routes/runtime-routes.ts) | [Enrollment, private usage and recovery boundaries](../../guides/monitoring.md#source-enrollment-proposals) |
+| Product incident cohorts and local issue references | [Incident query](../../../packages/telemetry-broker/src/product-incidents.ts) and [Core link owner](../../../src-server/services/telemetry-incident-links.ts) | [Incident handoff and limits](../../guides/monitoring.md#review-an-incident-draft) |
+| Verification selection and completion | [Lane registry](../../../scripts/verification-lanes.mjs) | [Testing](../../guides/testing.md) |
+
+- Knowledge namespaces shape agent context inside projects.
+- Automations produce scheduled runs, job logs, notifications, and receipts; a targeted run also produces a turn in its conversation.
+- Check-backs and targeted automations hand their turn to the same conversation inbox.
+- Terminal processes can support agent work but are not evidence unless captured as command evidence.
+- Telemetry describes operations; verification lanes check their declared scope.
+- Generated artifacts may support receipts but usually should not be edited like source.
+
+Knowledge documents and their retrieval indexes have separate owners. A local
+default doesn't mean that every configured embedding or vector service is local.
+
+Storage, dispatch, and physical delivery have different evidence. A queued
+notification is not proof a phone displayed it; an executed check is not proof
+its findings passed a gate.
+
 ## ExtensionNotificationBindings
 
 **Purpose.** Vendor extension notifications remain opaque until Station has an
@@ -330,6 +367,9 @@ opting into `S2SCorrelatedTurnsV1` supplies exact correlated start/end/tool fact
 The server [VoiceSessionService](../../../src-server/voice/voice-session.ts), composed
 in [runtime service bootstrap](../../../src-server/runtime/bootstrap/runtime-service-bootstrap.ts),
 receives the ledger. The browser voice registry and plugin clients do not.
+Voice crosses no orchestration turn admission, so a session for a suspended
+Agent is refused before its provider opens, and suspending one ends its open
+sessions.
 
 The durable identity is the voice session, provider session, prompt and completion
 tuple. Duplicate starts do not create another `voice:*` run. In correlated mode,
@@ -450,6 +490,13 @@ but creation/update does not accept caller-declared execution authority.
 each run creates a Task in that Project (keyed by run id), dispatches it
 through the Task dispatcher, queues the prompt on the Task's chat through
 ScheduledConversationRuns, and writes a run summary as the Task summary.
+The schedule and its permission checks use the stable Project ID. At Task
+creation the runner resolves that ID to the current workspace slug and
+checks that the slug still belongs to the same Project before writing.
+The dispatcher gets no full-access grant. An Agent bound to an engine
+connection gets an explicit `ask` approval mode. Station's own engine has
+no per-run approval setting, so the runner pins `station-agent` and sends
+no override. Dispatch refuses a different engine if the binding changes.
 That Task and turn act as the job's `createdBy` exactly as recorded (#5126):
 the dispatch's `ownerUserId` and owner attribution and the queued turn's actor
 are the creator's, so the Session's station-control caller, Project role and
@@ -461,8 +508,9 @@ Project job starts nothing and its view carries `ownerNeeded`.
 supplies the Project existence and creator `execute` checks for creation,
 edits, enablement and manual runs. Disabling and deleting use the existing
 owner or person-operator admission even after the creator loses `execute`.
-The built-in ledger verifies the admitted job ID on update, removal and manual
-claim, so a replacement with the same name does not inherit admission.
+The built-in ledger verifies the admitted job ID on update, removal, manual
+claim and monitor restart, so a replacement with the same name does not inherit
+admission.
 Schedule composition uses Project `view` or person-operator authority for job and run reads,
 with the run's recorded destination or legacy owner rule still applied.
 [ProjectLifecycleService](../../../src-server/services/projects/project-lifecycle-service.ts),
@@ -472,12 +520,18 @@ no turn), interrupts a Project's running turns through
 `OrchestrationService.interruptTurn`, and tells the scheduler which Projects
 hold their jobs: `SchedulerLedger.claimDue`'s `held` predicate leaves those
 occurrences unclaimed. A failed Project read preserves a known hold.
+[AgentStewardshipService](../../../src-server/services/agents/agent-stewardship-service.ts)
+is a second turn admission, for one held Agent rather than a Project. It
+shares the [stop sweep](../../../src-server/services/orchestration/stop-turns.ts).
+The scheduler still claims a held Agent's jobs. Its direct turn adapter
+refuses before calling the model, because that turn skips the admission.
 The stop sweep has a 10-second deadline even if an engine never acknowledges
 its interrupt. [Project deletion](../../../src-server/routes/projects/projects.ts)
 stops if a turn is still running or the held revision changed. Station lists
 the schedules before removing that revision and deletes them by provider and
 job ID only after removal succeeds. A missing Project keeps any remaining
-schedules on hold across restarts. Pause and Project schedules have
+schedules on hold across restarts. Their history goes with
+[the rest of the cleanup](work-and-projects.md#projectdeletioncleanup). Pause and Project schedules have
 separate previews (`project-pause-archive` and
 `project-schedules`). Archive and restoring a held Project remain available
 with those previews off.
@@ -487,8 +541,12 @@ scheduled-turn adapter. [ScheduledConversationRuns](../../../src-server/services
 queues each run on the target conversation's thread inbox as a framed Station
 turn under `scheduler:<runId>`, through the same hand-off check-backs use
 ([`submitStationFramedTurn`](../../../src-server/services/orchestration/station-turn-handoff.ts)),
-and settles from that turn's terminal event (a completion, an abort, or a
-non-retried `runtime.error`) within a 30-minute deadline. It holds a permit
+and settles from that turn's first completion, abort, settled Stop or
+non-retried `runtime.error` within a 30-minute deadline. Station's
+`session.stop-settled` closes the attempt as failed even when the engine
+acknowledges Stop without emitting a separate abort. When Station could not store
+the turn's ending (`turnObservationLost`) and no terminal follows it, the attempt
+settles `indeterminate` at once instead of waiting out the deadline. It holds a permit
 from its own pool (`maxConcurrentConversationHandoffs`) only until the turn is
 queued, never while it waits. A dedicated target's first run starts its
 conversation through the foreground execution seam; the ledger records the id
@@ -522,8 +580,16 @@ External monitor jobs follow a separate path in the same owner: the
 observes its configured source, and runtime support can create an idempotent
 Task and dispatch it with explicit Project/Agent identity and monitor limits.
 Missing authority or exhausted budget does not fall through to the ordinary
-model-turn adapter. This path is not proof that an arbitrary external source
-or provider is available.
+model-turn adapter. When a Task settles without usage, an explicit resolve
+reads the stored events of its recorded Session and first turn through the
+[Task turn supervisor](../../../src-server/services/scheduling/monitor-task-supervisor.ts),
+even after the live observer is gone. The read starts no timer and stops no
+turn. It leaves out turns started after settlement, and the monitor stays paused
+until every remaining turn has ended and reported tokens. A limit stop can settle
+a Task as indeterminate with known usage. The job list then reports
+`needsResolution` for that trigger, ahead of any newer one, and restart stays
+refused until it is resolved; the recorded usage is kept. This path is not proof
+that an arbitrary external source or provider is available.
 
 Automation `github-poll` sources (epic #3439) ride the same tick without a
 timer of their own: [BuiltinScheduler](../../../src-server/services/scheduling/builtin-scheduler.ts)
@@ -1140,6 +1206,15 @@ immutable publication, privacy, publisher isolation, stale credentials and
 independent erasure during a blocked dimension.
 Neither establishes persistent deployment,
 actual Station execution, final-source backup/restore or native acceptance.
+
+Disclosed Full product observations are a separate optional path with their own
+inventory, destination, source credential and commit receipt. Identifier-free
+built-in Lite daily aggregates use independent per-publisher sinks and send only after a confirmed choice. Plugin publishers default Off and require opt-in; plugin-chosen counts can encode identifiers, so plugin Lite is not identifier-free;
+the bounded local ledger is diagnostic accounting, not a receiver commit receipt. They do not
+become a person's usage accounting; that uses canonical usage receipts.
+Current-process delivery health and content-free connection checks describe
+their declared boundary, not complete downstream collection. See
+[Usage telemetry](../../reference/usage-telemetry.md) for the contract.
 
 ## PluginTelemetryPublisher
 

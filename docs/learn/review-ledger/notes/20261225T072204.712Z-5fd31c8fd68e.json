@@ -1,0 +1,7 @@
+{
+  "revision": "1faf6b6139b9b576836bd1e4e25cc2989c81bd2f",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The path-read rule test lists one more test that only reads its own temporary folder. The page says which literal paths that scan refuses and which native files select a test; neither changed.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

@@ -466,6 +466,8 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
       'scripts/__tests__/backlog-priority-policy.test.ts',
       // Derives the event-scoped env scrub list from the workflows (#2922).
       'scripts/__tests__/ci-event-environment.test.ts',
+      // Runs ci.yml's own shell on GNU tools, so it can only pass on Linux.
+      'scripts/__tests__/ci-fast-checks-job-graph.test.ts',
       'scripts/__tests__/ci-workflow-contract.test.ts',
       'scripts/__tests__/ci-workflow-governance.test.ts',
       'scripts/__tests__/container-release.test.ts',
@@ -533,6 +535,11 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
     pattern: 'veritas.claims.json',
     tests: Object.freeze(['scripts/__tests__/veritas-repo-map.test.ts']),
     reason: 'Veritas claims are governed as repository data',
+  }),
+  Object.freeze({
+    pattern: 'biome.json',
+    tests: Object.freeze(['scripts/__tests__/veritas-repo-map.test.ts']),
+    reason: 'the attested Veritas files must stay out of the formatter',
   }),
   Object.freeze({
     pattern: 'scripts/dependency-advisory-exceptions.json',
@@ -892,6 +899,7 @@ const COMPOSITION_EDGES = Object.freeze([
     'src-server/security/**',
     'src-server/runtime/bootstrap/account-bound-device-gate.ts',
     'src-server/runtime/bootstrap/agent-audience-gate.ts',
+    'src-server/runtime/bootstrap/station-connection-gate.ts',
   ].map((pattern) =>
     Object.freeze({
       pattern,
@@ -955,10 +963,9 @@ const COMPOSITION_EDGES = Object.freeze([
  * #2176: suites whose subject is a whole source tree, read by walking it.
  * No impact edge can honestly select them — the edge would be every file
  * under the tree, and a supplemental test on every path is noise in the
- * selection — so they run as their own pull-request job instead
- * (`npm run test:repo-scans`, the `repo-scans` job in ci.yml). Before that
- * they ran only in the merge queue's full corpus, where a violation cost a
- * queue candidate (#2553).
+ * selection — so they run as their own job instead (`npm run
+ * test:repo-scans`, the `repo-scans` job in ci.yml), on same-repository pull
+ * requests and in the merge queue, where `Merge-queue regression` requires it.
  *
  * The ONE list: the runner, the CI job and the classification pin in
  * `path-read-pin-boundary.test.ts` all read it. That pin requires every suite
@@ -994,11 +1001,8 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/classify-ci-change.scan.test.ts',
   // Its iOS coverage tests walk src-ui and every package the UI bundle can
   // import, so a new import that no iOS build covers shows red in the
-  // repo-scans job on the same-repository pull request that adds it. That job
-  // is not required, the source-verification verdict leaves it out, fork pull
-  // requests skip it and the merge queue does not run this suite, so the red
-  // does not block landing; post-landing full qualification is what would
-  // stop it. No import edge connects those sources to the test.
+  // repo-scans job on the pull request that adds it and blocks it in the merge
+  // queue. No import edge connects those sources to the test.
   'scripts/__tests__/classify-ci-change.test.ts',
   'scripts/__tests__/content-integrity-gate.scan.test.ts',
   // Scans source trees for coordinator product names outside their copy owner.
@@ -1009,8 +1013,17 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/docs-index-reachability.test.ts',
   'scripts/__tests__/docs-reference-gate.test.ts',
   'scripts/__tests__/docs-snippets.test.ts',
+  // Reads every workflow for the browser specs it starts: a call the runner
+  // would refuse, or a spec no workflow runs, can come with any of them.
+  'scripts/__tests__/e2e-runner-callers.scan.test.ts',
   'scripts/__tests__/first-release-design.test.ts',
   'scripts/__tests__/dogfood-evidence-retention.test.ts',
+  // Reads the Gallery's scenes and every helper they import for a cleanup that
+  // uses the page it has already left; any of those helpers can add one.
+  'scripts/__tests__/gallery-cleanup-page-use.test.ts',
+  // Checks that the UI's import graph reaches every declared screen entry. A
+  // new import form in any UI file can break it (#6734).
+  'scripts/__tests__/gallery-screen-coverage.test.ts',
   'scripts/__tests__/gate-scope.test.ts',
   'scripts/__tests__/ios-agent-activity-assets.test.ts',
   'scripts/__tests__/learning-media.test.ts',
@@ -1039,6 +1052,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/providers/__tests__/provider-honesty.test.ts',
   'src-server/providers/__tests__/turn-started-attachment-projection.test.ts',
   'src-server/routes/__tests__/sse-response-tripwire.test.ts',
+  // Walks src-server for code that signs in to another Station, and holds what
+  // it calls to the list the receiving Station keeps.
+  'src-server/security/__tests__/station-connection-calls.test.ts',
   // Walks src-server/routes/plugins for grant- or content-mutating route
   // registrations that must reach a command-effect withdrawal (#1419), the
   // same tree reserved-plugin-identities.test.ts walks.
@@ -1052,9 +1068,14 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/services/devices/__tests__/device-host-resolver.test.ts',
   'src-server/services/infra/__tests__/resource-posture.test.ts',
   'src-server/services/notifications/__tests__/notification-service.scan.test.ts',
+  // Greps src-server for provider engine starts outside the reviewed list (#6819).
+  'src-server/services/orchestration/__tests__/engine-start-seam.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-service.scan.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-source-invariants.test.ts',
   'src-server/services/plugins/__tests__/reserved-plugin-identities.test.ts',
+  // Walks src-server for a place that stores something of a Project and that
+  // Delete doesn't know; a new store has no import edge to this suite.
+  'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
   'src-ui/src/__tests__/board-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/connection-host-copy.test.ts',
   'src-ui/src/__tests__/copy-affordance-cascade.test.ts',
@@ -2000,10 +2021,20 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     pattern: 'packages/sdk/src/workspace-file-preview.ts',
     tests: [
       'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
+      'packages/sdk/src/__tests__/workspace-file-changes-query.test.tsx',
       'packages/sdk/src/__tests__/browser-entry-bundles.test.ts',
       'packages/sdk/src/__tests__/publicBarrel.test.ts',
     ],
     reason: 'Workspace file preview SDK opt-in subpath',
+  },
+  {
+    pattern: 'packages/sdk/src/client/workspace-file-preview.ts',
+    tests: [
+      'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
+      'packages/sdk/src/__tests__/workspace-file-changes-query.test.tsx',
+      'packages/sdk/src/__tests__/publicBarrel.test.ts',
+    ],
+    reason: 'Workspace file preview SDK client',
   },
   {
     pattern: 'src-server/services/projects/workspace-file-preview-service.ts',
@@ -2083,7 +2114,7 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     pattern: 'packages/sdk/src/query-domains/workspaceProjects.ts',
     tests: [
       'packages/sdk/src/__tests__/workspace-project-layouts-query.integration.test.tsx',
-      'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
+      'packages/sdk/src/__tests__/workspace-project-layouts-query.test.ts',
     ],
     reason: 'Workspace Pane React query seam',
   },
@@ -2091,7 +2122,6 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     pattern: 'packages/sdk/src/client/projects.ts',
     tests: [
       'packages/sdk/src/__tests__/workspace-project-layouts-query.integration.test.tsx',
-      'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
     ],
     reason: 'Workspace Pane SDK project client',
   },

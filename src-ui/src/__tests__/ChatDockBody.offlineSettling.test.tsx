@@ -28,6 +28,8 @@ vi.mock('@kontourai/station-sdk', async () => ({
     return { data: undefined };
   },
   useFeaturePreviewsQuery: () => ({ data: [] }),
+  // No engine has a sign-in to report in these chats.
+  useEngineConnectionsQuery: () => ({ data: [] }),
   // #3418: the live body names Sessions in Station tool rows.
   useOrchestrationSessionsQuery: () => ({ data: [] }),
   // The rewind row's live-continuity read: nothing declared in these chats.
@@ -644,7 +646,7 @@ describe('ChatDockBody offline settling (station#2605)', () => {
         expect.objectContaining({
           canSteer: false,
           steeringUnavailableReason:
-            'Steering unavailable: the host did not report a durability profile.',
+            'Station couldn’t confirm steering support. Queue your message for the next turn.',
         }),
       ),
     );
@@ -653,6 +655,8 @@ describe('ChatDockBody offline settling (station#2605)', () => {
       expect.objectContaining({
         busyFollowUp: 'queue',
         busySteeringUnavailableReason:
+          'Station couldn’t confirm steering support. Queue your message for the next turn.',
+        busySteeringDiagnostic:
           'Steering unavailable: the host did not report a durability profile.',
       }),
     );
@@ -673,8 +677,14 @@ describe('ChatDockBody offline settling (station#2605)', () => {
       );
       await waitFor(() =>
         expect(queuedMessagesProps).toHaveBeenLastCalledWith(
-          expect.objectContaining({ canSteer: false }),
+          expect.objectContaining({
+            canSteer: false,
+            steeringUnavailableReason: undefined,
+          }),
         ),
+      );
+      expect(composerProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ busySteeringDiagnostic: undefined }),
       );
     }
   });

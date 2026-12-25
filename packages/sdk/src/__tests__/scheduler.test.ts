@@ -29,6 +29,7 @@ import {
   listSchedulerProviders,
   observeRehearsal,
   previewSchedule,
+  restartJobMonitor,
   runJob,
   runJobWithReceipt,
   SchedulerRunFailedError,
@@ -39,7 +40,9 @@ import {
 } from '../client/scheduler';
 import {
   runsQueries,
+  useEditJob,
   useFetchRunOutputRef,
+  useRestartJobMonitor,
   useRunJob,
   useRunQuery,
   useRunsQuery,
@@ -76,6 +79,9 @@ describe('scheduler query domain', () => {
     await enableJob(apiBase, 'daily report');
     await disableJob(apiBase, 'daily report');
     await deleteJob(apiBase, 'daily report');
+    await deleteJob(apiBase, 'daily report', undefined, 'original/id');
+    await restartJobMonitor(apiBase, 'daily report');
+    await restartJobMonitor(apiBase, 'daily report', undefined, 'original/id');
 
     expect(
       vi.mocked(fetch).mock.calls.map(([input, init]) => [input, init?.method]),
@@ -99,6 +105,38 @@ describe('scheduler query domain', () => {
       [`${apiBase}/scheduler/jobs/daily%20report/enable`, 'PUT'],
       [`${apiBase}/scheduler/jobs/daily%20report/disable`, 'PUT'],
       [`${apiBase}/scheduler/jobs/daily%20report`, 'DELETE'],
+      [
+        `${apiBase}/scheduler/jobs/daily%20report?jobId=original%2Fid`,
+        'DELETE',
+      ],
+      [`${apiBase}/scheduler/jobs/daily%20report/monitor/restart`, 'POST'],
+      [
+        `${apiBase}/scheduler/jobs/daily%20report/monitor/restart?jobId=original%2Fid`,
+        'POST',
+      ],
+    ]);
+  });
+
+  it('restarts a monitor by name for older callers and by observed job when given one', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: { output: 'restarted' } }),
+    } as Response);
+    const { mutationFn } = useRestartJobMonitor() as unknown as {
+      mutationFn: (
+        input: string | { target: string; jobId?: string },
+      ) => Promise<unknown>;
+    };
+
+    await mutationFn('watch');
+    await mutationFn({ target: 'watch' });
+    await mutationFn({ target: 'watch', jobId: 'job-1' });
+
+    const url = 'http://example.test/scheduler/jobs/watch/monitor/restart';
+    expect(vi.mocked(fetch).mock.calls.map(([input]) => input)).toEqual([
+      url,
+      url,
+      `${url}?jobId=job-1`,
     ]);
   });
 
@@ -196,6 +234,28 @@ describe('scheduler query domain', () => {
       }),
     );
     expect(reactQueryMocks.invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it('changes where a job runs without losing which job it is', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: { output: 'Updated' } }),
+    } as Response);
+    const mutation = useEditJob() as unknown as {
+      mutationFn: (input: Record<string, unknown>) => Promise<unknown>;
+    };
+    const place = { kind: 'dedicated', agent: 'helper' };
+    await mutation.mutationFn({
+      target: 'daily report',
+      prompt: 'New.',
+      changes: { target: place },
+    });
+    const [url, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(url).toBe('http://example.test/scheduler/jobs/daily%20report');
+    expect(JSON.parse(init!.body as string)).toEqual({
+      prompt: 'New.',
+      target: place,
+    });
   });
 
   it('invalidates scheduler rows and run history after every manual run response', async () => {

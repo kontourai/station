@@ -124,7 +124,7 @@
 
     "packages/connect/package.json#/name",
 
-    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0",
+    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.1",
 
     "src-ui/src/__tests__/has-invalidation-scope.test.ts",
 

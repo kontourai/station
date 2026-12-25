@@ -11,6 +11,7 @@ import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contrac
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -25,6 +26,7 @@ const state = vi.hoisted(() => ({
   jobs: [] as Array<Record<string, unknown>>,
   runs: [] as Array<Record<string, unknown>>,
   jobsError: false,
+  running: false,
   preview: undefined as string[] | undefined,
   agents: [] as Array<Record<string, unknown>>,
   scope: null as { apiBase: string; authorityKey: string } | null,
@@ -32,10 +34,24 @@ const state = vi.hoisted(() => ({
   accounts: undefined as unknown,
   signIn: undefined as unknown,
   readFailed: false,
+  /** Whether this Station runs automations in chats. */
+  chats: true as boolean | null | undefined,
+  chatsLoading: false,
+  /** The Agent of the chat an automation answers in. */
+  chatAgent: undefined as string | undefined,
+  chatName: undefined as string | undefined,
+  /** The chats that ask this person something. */
+  waiting: new Set<string>() as ReadonlySet<string>,
 }));
 const run = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const toggle = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const remove = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
+const edit = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  reset: vi.fn(),
+  isPending: false,
+  error: null as Error | null,
+}));
 const fetchOutput = vi.hoisted(() => ({
   mutate: vi.fn(),
   mutateAsync: vi.fn(),
@@ -51,6 +67,7 @@ const providers = vi.hoisted(() => ({
   /** How long the Station says it answers a run key with its run. */
   requestKeyReplayMs: (7 * 24 * 60 * 60 * 1000) as number | undefined,
 }));
+const resolveMonitor = vi.hoisted(() => vi.fn());
 const refetchJobs = vi.hoisted(() => vi.fn());
 const refetchRuns = vi.hoisted(() => vi.fn());
 const navigate = vi.hoisted(() => vi.fn());
@@ -86,13 +103,26 @@ vi.mock('../contexts/ProjectsContext', () => ({
     projects: [{ id: 'project-1', slug: 'notes', name: 'Notes API' }],
   }),
 }));
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   useNavigation: () => ({ navigate, updateParams: vi.fn() }),
   useNavigationOptional: () => ({ navigate }),
 }));
 vi.mock('../contexts/ToastContext', () => ({ useToast: () => toast }));
 vi.mock('../contexts/open-chats-store', () => ({
   openChatsStore: { openConversation },
+}));
+vi.mock('../hooks/useAutomationChat', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../hooks/useAutomationChat')>()),
+  useAutomationChat: (conversationId: string | undefined) => ({
+    slug: conversationId ? state.chatAgent : undefined,
+    title: conversationId ? state.chatName : undefined,
+    pending: false,
+  }),
+}));
+vi.mock('../hooks/useWaitingChats', () => ({
+  useWaitingChats: (_scope: unknown, enabled: boolean) =>
+    enabled ? state.waiting : new Set(),
 }));
 vi.mock('../hooks/useScheduler', () => ({
   useSchedulerJobs: () => ({
@@ -115,7 +145,7 @@ vi.mock('../hooks/useScheduler', () => ({
   }),
   usePreviewSchedule: () => ({ data: state.preview }),
   useSchedulerEvents: () => ({
-    isRunning: () => false,
+    isRunning: () => state.running,
     markErrorShown: vi.fn(),
     getMissedCount: () => 0,
   }),
@@ -133,10 +163,15 @@ vi.mock('../hooks/useScheduler', () => ({
   useRunJob: () => run,
   useToggleJob: () => toggle,
   useDeleteJob: () => remove,
+  useEditJob: () => edit,
+  useScheduledConversationTargetCapability: () => ({
+    data: state.chats,
+    isLoading: state.chatsLoading,
+  }),
   useFetchRunOutputRef: () => fetchOutput,
   useRestartJobMonitor: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useResolveIndeterminateJobMonitor: () => ({
-    mutate: vi.fn(),
+    mutate: resolveMonitor,
     mutateAsync: vi.fn(),
     isPending: false,
   }),
@@ -207,11 +242,19 @@ beforeEach(() => {
   state.jobs = [job()];
   state.runs = [];
   state.jobsError = false;
+  state.running = false;
   state.scope = null;
   state.fetched = true;
   state.accounts = undefined;
   state.signIn = undefined;
   state.readFailed = false;
+  state.chats = true;
+  state.chatsLoading = false;
+  state.chatAgent = undefined;
+  state.chatName = undefined;
+  state.waiting = new Set();
+  edit.error = null;
+  edit.mutate.mockReset();
   startup.active = false;
   startup.listeners.clear();
   state.preview = [
@@ -247,6 +290,49 @@ beforeEach(() => {
 
 describe('what the page says about the automation', () => {
   afterEach(() => vi.unstubAllEnvs());
+
+  test('one that answers in a chat names that chat and its Agent, not one stored beside it', () => {
+    state.agents = [
+      { slug: 'helper', name: 'Helper' },
+      { slug: 'release-notes', name: 'Release notes' },
+    ];
+    state.jobs = [
+      job({ target: { kind: 'conversation', conversationId: 'chat-9' } }),
+    ];
+    const { rerender } = render(<AutomationPage name="digest" />);
+    expect(screen.getByText("The chat's agent")).toBeTruthy();
+    expect(screen.getByText('A chat')).toBeTruthy();
+    state.chatAgent = 'release-notes';
+    state.chatName = 'Notes for 2.4';
+    state.agents = [...state.agents];
+    rerender(<AutomationPage name="digest" key="again" />);
+    expect(screen.getByText('Release notes')).toBeTruthy();
+    expect(screen.queryByText('Helper')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open “Notes for 2.4”' }),
+    );
+    expect(openConversation).toHaveBeenCalledWith('chat-9', undefined, {
+      revealDock: true,
+    });
+  });
+
+  test('a held Project keeps its rule without a forecast or an enabled Run now', () => {
+    state.jobs = [
+      job({
+        target: undefined,
+        projectId: 'retired',
+        projectHold: 'unavailable',
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText(/^Weekdays at/)).toBeTruthy();
+    expect(screen.getByText('Project unavailable')).toBeTruthy();
+    expect(screen.queryByText(/^Next:/)).toBeNull();
+    expect(
+      (screen.getByRole('button', { name: 'Run now' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
 
   test('says when, the next three runs, the prompt verbatim and who runs it', () => {
     vi.stubEnv('TZ', 'UTC');
@@ -293,6 +379,146 @@ describe('what the page says about the automation', () => {
       screen.getByRole('button', { name: 'Back to Automations' }),
     );
     expect(navigate).toHaveBeenCalledWith('/automations');
+  });
+});
+
+describe('Monitor accounting', () => {
+  function showMonitor(monitorState?: Record<string, unknown>) {
+    state.jobs = [
+      job({
+        target: undefined,
+        monitor: {
+          kind: 'github-pull-request',
+          objective: 'review-ready',
+          target: 'https://github.com/example/repository/pull/1',
+          projectId: 'project-1',
+          agentId: 'reviewer',
+          budget: { maxTokens: 40000 },
+        },
+        monitorState,
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    return within(screen.getByRole('region', { name: 'Monitor' }));
+  }
+
+  test.each([false, true])(
+    'opens the monitor Task with canonical navigation only for a plain click (metaKey=%s)',
+    (metaKey) => {
+      const monitor = showMonitor({ triggeredTaskId: 'task with space' });
+      const link = monitor.getByRole('link', { name: 'task with space' });
+      expect(link.getAttribute('href')).toBe('/tasks/task%20with%20space');
+      fireEvent.click(link, { metaKey });
+      if (metaKey) expect(navigate).not.toHaveBeenCalled();
+      else
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(
+          '/tasks/task%20with%20space',
+        );
+    },
+  );
+
+  test('a monitor missing usage keeps its recovery action even without retained runs', () => {
+    const monitor = showMonitor({ usageKnown: false, triggerId: 'trigger-1' });
+    expect(screen.getByText('A review Task in Notes API')).toBeTruthy();
+    expect(screen.getByText('reviewer')).toBeTruthy();
+    expect(monitor.getByRole('status').textContent).toContain(
+      'the monitor is paused',
+    );
+    expect(
+      monitor.getByRole('button', { name: 'Resolve from Task evidence' }),
+    ).toBeTruthy();
+    expect(
+      monitor.queryByRole('button', { name: 'Restart monitor' }),
+    ).toBeNull();
+  });
+
+  test('a limit stop with known usage offers resolution, not restart, until it clears', () => {
+    const reported = {
+      lastOutcome: 'terminal',
+      triggerId: 'trigger-1',
+      usageKnown: true,
+      completedTurns: 1,
+      consumedTokens: 12345,
+      consumedRuntimeMs: 750,
+    };
+    const actions = (monitor: ReturnType<typeof showMonitor>) =>
+      monitor
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+        .filter((label) => label !== 'Probe details');
+    const totals = (monitor: ReturnType<typeof showMonitor>) =>
+      ['Turns', 'Tokens', 'Run time'].map(
+        (label) => monitor.getByText(label).nextElementSibling?.textContent,
+      );
+    const known = [
+      '1',
+      `${(12345).toLocaleString()} of ${(40000).toLocaleString()}`,
+      '750 ms',
+    ];
+
+    const waiting = showMonitor({ ...reported, needsResolution: true });
+    expect(totals(waiting)).toEqual(known);
+    expect(waiting.getByRole('status').textContent).toBe(
+      'Station couldn’t confirm how this Task ended, so the monitor is paused. Resolve it from Task evidence to continue.',
+    );
+    expect(actions(waiting)).toEqual(['Resolve from Task evidence']);
+    fireEvent.click(
+      waiting.getByRole('button', { name: 'Resolve from Task evidence' }),
+    );
+    expect(resolveMonitor).toHaveBeenCalledExactlyOnceWith({
+      target: 'digest',
+      triggerId: 'trigger-1',
+    });
+
+    cleanup();
+    const resolved = showMonitor(reported);
+    expect(totals(resolved)).toEqual(known);
+    expect(actions(resolved)).toEqual(['Restart monitor']);
+  });
+
+  test.each([
+    ['absent', undefined],
+    ['unconfirmed', { consumedTokens: 0 }],
+    [
+      'incomplete',
+      {
+        usageKnown: false,
+        completedTurns: 2,
+        consumedTokens: 0,
+        consumedRuntimeMs: 750,
+      },
+    ],
+  ] as const)(
+    'keeps %s usage distinct from zero and the configured limit',
+    (_, report) => {
+      state.runs = [logRun('r1', '2026-11-20T15:00:00.000Z')];
+      const monitor = showMonitor(report);
+      expect(monitor.getByText('Usage').nextElementSibling?.textContent).toBe(
+        'Not reported',
+      );
+      expect(monitor.getByText('Budget').nextElementSibling?.textContent).toBe(
+        `${(40000).toLocaleString()} tokens`,
+      );
+      expect(monitor.queryByText('Turns')).toBeNull();
+      expect(monitor.queryByText('Run time')).toBeNull();
+    },
+  );
+
+  test('reports measured zero and keeps an absent run time unknown', () => {
+    const monitor = showMonitor({
+      usageKnown: true,
+      completedTurns: 0,
+      consumedTokens: 12345,
+    });
+    expect(monitor.getByText('Turns').nextElementSibling?.textContent).toBe(
+      '0',
+    );
+    expect(monitor.getByText('Tokens').nextElementSibling?.textContent).toBe(
+      `${(12345).toLocaleString()} of ${(40000).toLocaleString()}`,
+    );
+    expect(monitor.getByText('Run time').nextElementSibling?.textContent).toBe(
+      'Not reported',
+    );
   });
 });
 
@@ -529,6 +755,80 @@ describe('opening the Task a project run started', () => {
   });
 });
 
+describe('one list of runs, wherever they went', () => {
+  const at = (hour: number) =>
+    `2026-11-20T${String(hour).padStart(2, '0')}:00:00.000Z`;
+  const output = (id: string) => ({
+    outputRef: {
+      source: 'schedule',
+      providerId: 'built-in',
+      runId: 'x',
+      artifactId: `${id}-1`,
+      kind: 'output',
+    },
+  });
+
+  test('after a move the older runs keep their output beside the new ones in the chat', async () => {
+    state.runs = [
+      logRun('old', at(8), output('old'), { runTarget: undefined }),
+      logRun(
+        'failed',
+        at(9),
+        { ...output('failed'), status: 'failed', failureMessage: 'No reply' },
+        { runTarget: undefined },
+      ),
+      logRun('new', at(10)),
+    ];
+    fetchOutput.mutateAsync.mockResolvedValue({ content: 'Three merged.' });
+    render(<AutomationPage name="digest" />);
+    const rows = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem');
+    expect(
+      within(rows[0]!).getByRole('button', { name: /open in chat/i }),
+    ).toBeTruthy();
+    // It says why it failed right there; its output would only repeat that.
+    expect(rows[1]!.textContent).toContain('No reply');
+    expect(within(rows[1]!).queryByRole('button')).toBeNull();
+    fireEvent.click(within(rows[2]!).getByRole('button', { name: /output/i }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.textContent).toContain('Three merged.'));
+  });
+
+  test('a run whose chat asks something says so, and leads to that chat', () => {
+    // It was going before the page was opened, so no event told of it.
+    state.runs = [
+      logRun('now', at(11), { status: 'running' }),
+      logRun('before', at(10)),
+    ];
+    const { rerender } = render(<AutomationPage name="digest" />);
+    expect(screen.queryByText('Waiting for you')).toBeNull();
+    expect(
+      (screen.getByRole('button', { name: 'Run now' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    state.waiting = new Set(['chat-1']);
+    rerender(<AutomationPage name="digest" />);
+    const rows = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem');
+    expect(within(rows[0]!).getByText('Waiting for you')).toBeTruthy();
+    // A run that ended in the same chat isn't the one waiting.
+    expect(within(rows[1]!).getByText('Worked')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
+    for (const way of [
+      within(rows[0]!).getByRole('button', { name: /answer in chat/i }),
+      screen.getByRole('button', { name: 'Answer in chat' }),
+    ]) {
+      openConversation.mockClear();
+      fireEvent.click(way);
+      expect(openConversation).toHaveBeenCalledWith('chat-1', undefined, {
+        revealDock: true,
+      });
+    }
+  });
+});
+
 describe('the log and the strip', () => {
   const day = (n: number) =>
     `2026-11-${String(n).padStart(2, '0')}T15:00:00.000Z`;
@@ -721,8 +1021,8 @@ describe('the log and the strip', () => {
     );
   });
 
-  test('a link to a run the short log hides opens the whole log at that run', async () => {
-    state.runs = manyRuns(9);
+  test('a link beyond the strip opens the whole log at that run and keeps the last 16 outcomes', async () => {
+    state.runs = manyRuns(19);
     window.history.replaceState({}, '', '/automations/digest?run=m0-1');
     render(<AutomationPage name="digest" />);
     await waitFor(() =>
@@ -734,10 +1034,13 @@ describe('the log and the strip', () => {
       within(screen.getByRole('list', { name: 'Runs' })).getAllByRole(
         'listitem',
       ),
-    ).toHaveLength(9);
+    ).toHaveLength(19);
+    expect(
+      screen.getByRole('img', { name: '16 of the last 16 worked' }),
+    ).toBeTruthy();
   });
 
-  test('a file-output automation’s run link focuses the run in its table, by either id', async () => {
+  test('a file-output automation’s run link focuses the run in its list, by either id', async () => {
     state.jobs = [job({ target: undefined })];
     state.runs = [
       logRun(
@@ -866,12 +1169,23 @@ describe('the log and the strip', () => {
       );
     });
 
-    test('a file-output automation says so beside its table', async () => {
+    test.each(['schedule:built-in:other:f1-1', 'schedule:other:digest:f1-1'])(
+      'a qualified link for another automation cannot select a local log by suffix (%s)',
+      (link) => {
+        fileOutput();
+        window.history.replaceState({}, '', `/automations/digest?run=${link}`);
+        render(<AutomationPage name="digest" />);
+        expect(screen.getByText(gone)).toBeTruthy();
+        expect(document.activeElement?.hasAttribute('data-run-id')).toBe(false);
+      },
+    );
+
+    test('a file-output automation says so beside its runs', async () => {
       fileOutput();
       window.history.replaceState({}, '', `/automations/digest?run=${missing}`);
       render(<AutomationPage name="digest" />);
       expect((await screen.findByRole('status')).textContent).toBe(gone);
-      expect(screen.getByRole('table')).toBeTruthy();
+      expect(screen.getByRole('list', { name: 'Runs' })).toBeTruthy();
     });
 
     test('says nothing for a run that is listed, by either id, nor while the read is still out', async () => {
@@ -928,7 +1242,7 @@ describe('the log and the strip', () => {
       expect(document.activeElement).toBe(elsewhere);
     });
 
-    test('does not pull focus back to a file-output table’s row', async () => {
+    test('does not pull focus back to a file-output run’s row', async () => {
       const elsewhere = await lateResult('file');
       expect(document.activeElement).toBe(elsewhere);
     });
@@ -1080,7 +1394,7 @@ describe('the log and the strip', () => {
       );
     });
 
-    test('a file-output automation’s table row waits for the intro too', async () => {
+    test('a file-output automation’s row waits for the intro too', async () => {
       state.jobs = [job({ target: undefined })];
       state.runs = [
         logRun(
@@ -1101,7 +1415,7 @@ describe('the log and the strip', () => {
       startup.active = true;
       window.history.replaceState({}, '', '/automations/digest?run=f1-1');
       render(<AutomationPage name="digest" />);
-      await screen.findByRole('table');
+      await screen.findByRole('list', { name: 'Runs' });
       expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
       finishIntro();
       expect(document.activeElement?.getAttribute('data-run-id')).toBe(
@@ -1157,23 +1471,26 @@ describe('the log and the strip', () => {
       );
     });
 
-    test('focus the person has tabbed to inside the cached run row (its Output button) stays there', async () => {
-      state.jobs = [job({ target: undefined })];
-      state.runs = attempts().slice(0, 1);
+    test('focus the person has tabbed to inside the cached run row stays there', async () => {
+      const inChat = () =>
+        attempts().map((entry) => ({
+          ...entry,
+          metadata: {
+            ...entry.metadata,
+            runTarget: { kind: 'dedicated', conversationId: 'chat-1' },
+          },
+        }));
+      state.runs = inChat().slice(0, 1);
       window.history.replaceState({}, '', '/automations/digest?run=f1-1');
       const view = render(<AutomationPage name="digest" />);
       await waitFor(() =>
         expect(activeRun()).toBe('schedule:built-in:digest:f1-1'),
       );
-      // Tab from the focused row lands on the Output button inside it.
-      const cached = document.querySelector(
-        '[data-run-id="schedule:built-in:digest:f1-1"]',
-      ) as HTMLElement;
-      const output = within(cached).getByRole('button', { name: 'Output' });
-      output.focus();
-      expect(document.activeElement).toBe(output);
-      // The fresh read brings the newer attempt.
-      state.runs = attempts();
+      const list = screen.getByRole('list', { name: 'Runs' });
+      const link = within(list).getByRole('button', { name: /open in chat/i });
+      link.focus();
+      // The fresh read brings the newer attempt, in the same row.
+      state.runs = inChat();
       view.rerender(<AutomationPage name="digest" />);
       await waitFor(() =>
         expect(
@@ -1182,7 +1499,8 @@ describe('the log and the strip', () => {
           ),
         ).toBeTruthy(),
       );
-      expect(document.activeElement).toBe(output);
+      expect(document.activeElement).toBe(link);
+      expect(within(list).getByText(/on try 2/)).toBeTruthy();
     });
 
     test('focus the person has already moved elsewhere is left alone', async () => {
@@ -1218,6 +1536,152 @@ describe('the log and the strip', () => {
     state.fetched = true;
     render(<AutomationPage name="digest" />);
     expect(screen.getByText('Hasn’t run yet')).toBeTruthy();
+  });
+});
+
+describe('when its runs stop at a tool nobody could allow', () => {
+  const why =
+    'Stopped: it wanted to use “Write” from notes, and nobody was there to allow it.';
+  const stoppedAtTool = {
+    at: '2026-11-20T15:00:00.000Z',
+    reason: why,
+    runId: 'r1-1',
+  };
+  beforeEach(() => {
+    state.jobs = [job({ target: undefined, stoppedAtTool })];
+  });
+  const notice = () => screen.queryByLabelText('Why it stopped');
+
+  test('offers no step until Station knows which one, and then only that', () => {
+    // Somebody who may change it, so that there is an Edit to wait with.
+    state.scope = { apiBase: '', authorityKey: 'a' };
+    state.chats = undefined;
+    state.chatsLoading = true;
+    const view = render(<AutomationPage name="digest" />);
+    expect(notice()!.textContent).toContain(why);
+    // Its text and its link keep their place, there for nobody.
+    const waiting = notice()!.querySelectorAll('.automation-page__finding');
+    expect(waiting).toHaveLength(2);
+    expect(
+      within(notice()!)
+        .getByRole('button')
+        .closest('.automation-page__finding'),
+    ).not.toBeNull();
+    state.chatsLoading = false;
+    state.chats = false;
+    view.rerender(<AutomationPage name="digest" />);
+    expect(notice()!.querySelector('.automation-page__finding')).toBeNull();
+    expect(
+      within(notice()!)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Edit']);
+  });
+
+  test('says so and offers its own chat, which changes only the place', () => {
+    render(<AutomationPage name="digest" />);
+    expect(notice()!.textContent).toContain(why);
+    // One step stands in the notice; it says where the other one is.
+    expect(within(notice()!).getAllByRole('button')).toHaveLength(1);
+    expect(notice()!.textContent).toContain('Or choose Edit in the ⋯ menu.');
+    fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Let it run in its own chat?' }),
+    );
+    expect(
+      dialog.getByText(
+        'From the next run, results and questions come into that chat. Its schedule, past runs and files stay.',
+      ),
+    ).toBeTruthy();
+    expect(edit.mutate).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Use its own chat' }));
+    expect(edit.mutate).toHaveBeenCalledWith(
+      {
+        target: 'digest',
+        jobId: undefined,
+        changes: { target: { kind: 'dedicated', agent: 'helper' } },
+      },
+      expect.any(Object),
+    );
+    expect(run.mutate).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [
+      new StationHttpError(403, "Only this job's owner …", {
+        code: 'automation_target_owner_only',
+      }),
+      'Only the person who owns this automation can let it run in a chat.',
+    ],
+    [new Error('socket hang up'), 'It still runs as before.'],
+  ])('says in the question why nothing changed', (error, words) => {
+    edit.error = error;
+    render(<AutomationPage name="digest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
+    expect(screen.getByRole('alert').textContent).toContain(words);
+  });
+
+  test.each([false, null])(
+    'offers no chat where Station runs none, or has not said (%s)',
+    (chats) => {
+      state.chats = chats;
+      render(<AutomationPage name="digest" />);
+      expect(notice()!.textContent).toContain('Change what it should do');
+      expect(
+        screen.queryByRole('button', { name: 'Use its own chat' }),
+      ).toBeNull();
+    },
+  );
+
+  test('is one notice with the pause it led to', () => {
+    state.jobs = [
+      job({
+        target: undefined,
+        stoppedAtTool,
+        enabled: false,
+        pausedItself: {
+          failures: 5,
+          at: '2026-11-20T15:00:00.000Z',
+          reason: why,
+        },
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(notice()!.textContent).toContain('Paused itself after 5 runs');
+    expect(notice()!.textContent).toContain(why);
+    expect(screen.queryByLabelText('Why it paused')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
+    // Moving it doesn't resume it: the question says so.
+    expect(
+      screen.getByText(
+        /^Once you resume it, results and questions come into that chat\./,
+      ),
+    ).toBeTruthy();
+  });
+
+  test('says what the move changed, in the same place, and offers a run', () => {
+    edit.mutate.mockImplementation((_input, { onSuccess }) => onSuccess());
+    const view = render(<AutomationPage name="digest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Use its own chat',
+      }),
+    );
+    // The list as Station answers it once the move is saved.
+    state.jobs = [job()];
+    view.rerender(<AutomationPage name="digest" />);
+    expect(notice()).toBeNull();
+    const moved = screen.getByLabelText('It runs in its own chat now');
+    expect(moved.textContent).toContain(
+      'From the next run, it asks in its own chat.',
+    );
+    fireEvent.click(within(moved).getByRole('button', { name: 'Run now' }));
+    expect(run.mutate).toHaveBeenCalledTimes(1);
+    // It was the answer to the move, so another visit doesn't repeat it.
+    view.unmount();
+    render(<AutomationPage name="digest" />);
+    expect(screen.queryByLabelText('It runs in its own chat now')).toBeNull();
   });
 });
 
@@ -1530,6 +1994,16 @@ describe('when Station paused the automation itself', () => {
   });
 });
 
+test('pausing an active automation explains that its current run continues', () => {
+  state.running = true;
+  render(<AutomationPage name="digest" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText(/current run will continue/i)).toBeTruthy();
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  expect(toggle.mutate).not.toHaveBeenCalled();
+});
+
 describe('Delete', () => {
   function openDelete() {
     fireEvent.click(
@@ -1541,6 +2015,9 @@ describe('Delete', () => {
   }
 
   test('says what happens and offers Pause instead, which pauses and deletes nothing', () => {
+    state.jobs = [
+      job({ unattendedPrincipal: { kind: 'scheduled-job', jobId: 'first' } }),
+    ];
     render(<AutomationPage name="digest" />);
     openDelete();
     expect(
@@ -1553,10 +2030,29 @@ describe('Delete', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pause instead' }));
     expect(toggle.mutate).toHaveBeenCalledWith(
-      { target: 'digest', enabled: false },
+      { target: 'digest', enabled: false, jobId: 'first' },
       expect.any(Object),
     );
     expect(remove.mutate).not.toHaveBeenCalled();
+  });
+
+  test('a replacement under the same name needs a new delete confirmation', () => {
+    const named = (jobId: string) =>
+      job({ unattendedPrincipal: { kind: 'scheduled-job', jobId } });
+    state.jobs = [named('first')];
+    const page = render(<AutomationPage name="digest" />);
+    openDelete();
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    state.jobs = [named('replacement')];
+    page.rerender(<AutomationPage name="digest" />);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(remove.mutate).not.toHaveBeenCalled();
+    openDelete();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(remove.mutate).toHaveBeenCalledWith(
+      { target: 'digest', jobId: 'replacement' },
+      expect.any(Object),
+    );
   });
 
   test('the footer holds Cancel and Delete, Cancel has focus, and Pause instead is a link under the hint', () => {
@@ -2148,6 +2644,7 @@ describe('the header actions', () => {
 describe('the page’s status pill', () => {
   test.each([
     ['Active', 'Active'],
+    ['Held', 'Held'],
     ['Paused', 'Paused'],
     ['Running', 'Running'],
     ['Done', 'Done'],

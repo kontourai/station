@@ -476,6 +476,21 @@ describe('PR Gallery verdict', () => {
     expect(result.out).not.toContain('title=Gallery verdict');
   });
 
+  it('does not blame the pull request when main could not be compared', () => {
+    const result = verdict({
+      COMPOSE: 'success',
+      CAPTURE: 'failure',
+      DIFF: 'skipped',
+      ASSERTIONS: 'skipped',
+      ATTRIBUTION: 'unattributed',
+    });
+    expect(result.status, result.out).toBe(1);
+    expect(result.out).toContain(
+      `could not compare it with main at ${sha}, so nothing says whether this pull request caused it`,
+    );
+    expect(result.out).not.toContain('attribution: pr');
+  });
+
   it('says when it excuses a failure, and which main', () => {
     const result = verdict({
       COMPOSE: 'success',
@@ -793,13 +808,13 @@ describe('PR Gallery attributes a failure main already has', () => {
     expect(result.calls).toBe('');
   });
 
-  it('answers pr when the base capture is missing or not the requested subset', () => {
+  it('says it could not attribute the failure when the base capture is missing or not the requested subset', () => {
     const missing = attributionFixture({
       composed: [failedCapture('child-chat-dark-390')],
       baseCapture: null,
     }).run();
     expect(missing.status, missing.out).toBe(0);
-    expect(missing.output).toBe('verdict=pr\n');
+    expect(missing.output).toBe('verdict=unattributed\n');
     expect(missing.out).toContain('attribution comparison failed');
     const full = attributionFixture({
       composed: [failedCapture('child-chat-dark-390')],
@@ -808,7 +823,7 @@ describe('PR Gallery attributes a failure main already has', () => {
         screen('home'),
       ]),
     }).run();
-    expect(full.output).toBe('verdict=pr\n');
+    expect(full.output).toBe('verdict=unattributed\n');
     expect(full.out).toContain("the base capture's selection null");
   });
 
@@ -1242,7 +1257,7 @@ describe('an excuse needs a complete capture and a sound comparison', () => {
       composedManifest: JSON.stringify(partial),
       baseCapture: mainAlsoFails,
     }).run();
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
     expect(result.out).toContain('recorded 2 of 181 expected screens');
     expect(result.calls).toBe('');
   });
@@ -1264,30 +1279,50 @@ describe('an excuse needs a complete capture and a sound comparison', () => {
     );
   });
 
+  const mismatch = 'does not match the requested Gallery screens';
   it.each([
-    ['partial', requested, manifest(composed.slice(0, 1), target)],
+    [
+      'partial',
+      requested,
+      manifest(composed.slice(0, 1), target),
+      'recorded 1 of 2 requested screens',
+    ],
     [
       'duplicate record',
       requested,
       manifest([...composed, screen('home')], target),
+      mismatch,
     ],
-    ['duplicate request', `${requested},home`, manifest(composed, target)],
-    ['wrong scope', requested, manifest(composed, ['other', 'home'])],
+    [
+      'duplicate request',
+      `${requested},home`,
+      manifest(composed, target),
+      mismatch,
+    ],
+    ['wrong scope', requested, manifest(composed, ['other', 'home']), mismatch],
     [
       'unknown',
       `${requested},other`,
       manifest([...composed, screen('other')], [...target, 'other']),
+      mismatch,
     ],
-    ['empty name', `${requested},`, manifest(composed, target)],
-    ['full instead', requested, manifest(composed)],
-  ])('refuses a targeted capture with %s', (_reason, scope, data) => {
+    [
+      'empty name',
+      `${requested},`,
+      manifest(composed, target),
+      'Invalid --screens',
+    ],
+    ['full instead', requested, manifest(composed), mismatch],
+  ])('refuses a targeted capture with %s', (_reason, scope, data, said) => {
     const result = attributionFixture({
       composed,
       requested: scope,
       composedManifest: data,
       baseCapture: mainAlsoFails,
     }).run();
-    expect(result.output, result.out).toBe('verdict=pr\n');
+    // Nothing in such a capture says whose failure it is.
+    expect(result.output, result.out).toBe('verdict=unattributed\n');
+    expect(result.out).toContain(said);
     expect(result.calls).toBe('');
   });
 
@@ -1297,7 +1332,7 @@ describe('an excuse needs a complete capture and a sound comparison', () => {
       composedManifest: manifest(composed, ['child-chat-dark-390', 'home']),
       baseCapture: mainAlsoFails,
     }).run();
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
     expect(result.out).toContain('the capture is a targeted run');
   });
 
@@ -1425,7 +1460,7 @@ describe('the base checkout is exactly main, and node is the one resolved first'
     }).run();
     expect(result.out).not.toContain('FORGED');
     expect(result.out).toContain('Cannot check out a clean copy of main');
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
   });
 
   it('refuses a base checkout with an untracked file', () => {
@@ -1433,7 +1468,7 @@ describe('the base checkout is exactly main, and node is the one resolved first'
       gitTamper: `printf 'planted\\n' > scripts/planted.mjs`,
     }).run();
     expect(result.out).toContain('Cannot check out a clean copy of main');
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
   });
 
   it('refuses a base checkout moved to another commit', () => {
@@ -1444,7 +1479,7 @@ describe('the base checkout is exactly main, and node is the one resolved first'
     const result = fixture.run();
     expect(result.out).not.toContain('FORGED');
     expect(result.out).toContain('Cannot check out a clean copy of main');
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
   });
 
   it.each([
@@ -1479,7 +1514,7 @@ describe('the base checkout is exactly main, and node is the one resolved first'
       ),
       nodeBin: 'node',
     }).run();
-    expect(result.output).toBe('verdict=pr\n');
+    expect(result.output).toBe('verdict=unattributed\n');
     expect(result.calls).toBe('');
   });
 });

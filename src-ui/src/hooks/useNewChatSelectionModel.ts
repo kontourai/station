@@ -85,14 +85,15 @@ export function resolveProviderManagedAgentConnectionId(
 import { getRecentAgentSlugs, useContextAgent } from './useRecentAgents';
 
 /**
- * Keep the new-chat picker converging while the server calls its own agents
- * read reconciling. The enriched list serves its last stable snapshot during
+ * Keep a surface that reads agents (the new-chat picker, a schedule, an
+ * Agent's page) converging while the server calls its own agents read
+ * reconciling. The enriched list serves its last stable snapshot during
  * post-write reconciliation, and this surface fetches once per mount with a
  * multi-minute cache: without a refresh, a just-created agent can miss the
- * picker for the whole cache lifetime even though the server converges
+ * surface for the whole cache lifetime even though the server converges
  * seconds later. Each reconciling response re-arms exactly one delayed
  * refetch; a stable read (or unmount) stops the loop, so a wedged server
- * costs one lightweight read per second only while the picker is open.
+ * costs one lightweight read per second only while that surface is open.
  */
 export function useReconcilingCatalogRefresh(
   catalogState: string | undefined,

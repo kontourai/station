@@ -86,6 +86,10 @@ Starting a Session checks readiness again. A live model catalog alone does not
 verify a completed turn.
 
 If the Engine inventory cannot finish in time, try **Customize → Engines** again shortly.
+A server that accepts connections but never answers does not stop Station from starting
+or hide the list. Its row says it could not be reached or verified, and you can turn it
+off there. If it is the engine you chose for Station's own Agent, your choice stays saved
+and Station uses the engine again once it answers.
 A CLI shown in system diagnostics is a separate PATH observation. An unavailable
 check retains the last observed presence or reports it as unknown.
 
@@ -118,6 +122,9 @@ draft with text or an attachment is already open, pressing it again shows that d
 empty draft is filled. The chat pane that takes the request decides from its own draft. Station's Assistant reads what is set up and does what its tools allow, and opens the page where you finish a
 provider, a key or a tool server, which it cannot add for you. When the Assistant cannot start a chat, the
 draft opens on the Agent new chats start on (the one the line above names), or on the first Agent that can start one.
+Station also starts when an Agent's provider can't be reached, refuses the sign-in or no longer offers the model: every chat and
+the other Agents are there. The Agents left out, the Assistant included, say what is the matter; the Assistant's chat has
+**Open provider settings** beside it. Station tries them again after a second, then less often, at least every 5 minutes, until they are back.
 
 An item in the Customize list, its card and the Customize row in the quiet sidebar carry an
 attention mark for unfinished setup on an engine you added or a failure Station recorded.
@@ -196,6 +203,16 @@ confirms authentication. **Cancel** stops a pending login. Returning to the
 account resumes status checks. Login capabilities come from the installed CLI;
 unsupported or unreadable installations remain unavailable.
 
+A login can also expire while the engine still reports the account signed in. The
+engine then refuses the next message. The chat says **Claude Code’s sign-in has
+expired** with **Sign in** right there, Engines and the Agent say the same, and
+the Inbox shows one row for the engine however many chats and automations met it.
+After signing in, the refused message is one press away (**Send again**), or
+**Continue** when the Agent had already begun. Messages that were waiting stay
+in their order and go out after it, unless the chat has moved to another Agent,
+engine or folder. Signing in anywhere else works too: just send a message, and
+the engine's answer clears it.
+
 If Station cannot confirm that a device-code sign-in process stopped, it keeps
 the host slot reserved. Ask the Station host operator to verify that the
 launcher and all its descendants have stopped before restarting Station. If the
@@ -228,7 +245,8 @@ approval.
 Relayed login signs in saved credential profiles from this page, and the default
 account of Claude Code and Codex, here and from Home's first run (the
 account-login routes with no profile reference). Station starts the engine's own
-login only when the engine reports the account signed out. It runs the program
+login only when the engine reports the account signed out, or when it refused a
+message on that account because its login has expired. It runs the program
 Station resolves for the engine under Station's own scrubbed environment plus
 the credential namespace Station derives (the engine's own default home, or
 Station's app home when the connection uses it), so the credential lands where a
@@ -295,7 +313,9 @@ crowd a quiet one out, and an engine with no usage in the window reports unknown
 capture rather than another engine's coverage.
 
 Reported costs and estimates remain separate. **Tokens**, **Reported cost** and
-**Estimated cost** select the daily chart measure. A cost measure with no values
+**Estimated cost** select the daily chart measure. The chart groups activity
+by UTC day. Capture times, allowance observations and resets use your
+device’s local time. A cost measure with no values
 shows unavailable observations, never a token chart labeled as cost. Mixed
 currencies retain separate totals and a currency selector; Station does not
 convert or combine them. Missing days keep their place and are marked unreported.
@@ -395,9 +415,10 @@ Project access administration still requires Project IAM. See the
 ## Saved Station addresses
 
 Open **Stations you can open** on the Station page and add one with **Open
-another Station**, or choose **Connect a Station** in the Stations dialog; a
-phone with no saved
-Station also offers **Enter Station address** on its welcome screen, beside
+another Station**. In the Stations dialog, **Connect to another computer** groups
+**Connect a Station**, **Scan a QR code** and **Enter a pairing code**. To invite
+another device or review existing devices, use the access section headed with
+the Station’s name. A phone with no saved Station also offers **Enter Station address** on its welcome screen, beside
 **Enter a pairing code**, with **Find nearby Stations** and **Manage Stations**
 under **More ways to connect**. Enter its address, a pairing code,
 or scan a QR code. Scanning is offered only where the browser has a camera
@@ -483,7 +504,8 @@ To end a task connection, check both Stations.
 - On the **receiver**, open **Manage Station → Devices with access**. Find
   the **Incoming Station** entry and choose **Change access → Revoke access**.
   This stops future use of that grant. If you see a message to ask the
-  operator, have them revoke it on this Station.
+  operator, have them revoke it on this Station. To keep the connection but
+  hide how busy this computer is, turn off **Share machine load** there.
 - On the **sender**, the operator can choose **Manage Station → Other
   Stations → Remove** with **Local task connections** enabled. Check the name
   and address before confirming. This forgets the stored credential here.
@@ -538,10 +560,10 @@ or for sending work, then choose **Return to New Chat** to resume a draft
 you brought from **Runs on**.
 
 Open the Station menu from the Station chip (a bordered button: its dot, the
-Station's name and a chevron on a desktop; the dot and chevron on a phone), or
-press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. A
+Station's name and a chevron on a desktop; the dot and chevron on a phone,
+where only **Offline** and a lasting **Busy** are also said in words), or press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. A
 state word follows the name only while the Station is not connected:
-**Reconnecting…**, **Can't connect**, **Awaiting approval**, **Needs access**
+**Reconnecting…**, **Busy**, **Offline**, **Awaiting approval**, **Needs access**
 (this device's credential was refused) or **Station changed** (the address now
 answers as a different Station). The chip says a state, never a verb: it opens
 the menu. A small **!** beside the dot means the Station has notices. The
@@ -565,7 +587,7 @@ switches to the first match. Stations that do not match fold into one line,
 opens the [Connect a device](#the-connect-a-device-screen) dialog. **Manage Station** opens the
 Station page. On a phone that is itself a paired device the header reads **This
 phone’s access: Standard** (its own level, as the Devices page words it) in
-place of how it is reached, or **Can't connect · This phone’s access:
+place of how it is reached, or **Offline · This phone’s access:
 Standard** while it cannot connect, and there is no **Connect a device**. The
 menu offers **Connect a device** only once the Station has confirmed, since the
 menu opened, that this browser may invite another device (the operator, or the
@@ -589,7 +611,7 @@ history, so Back can return to one of them on the Station you switched to.
 
 For the current Station, one or two missed health checks show yellow
 **Reconnecting…**. A third consecutive timeout or unreachable check turns the
-chip red (**Can't connect**). Pairing and identity problems show their remedy
+chip red (**Offline**). Pairing and identity problems show their remedy
 as soon as Station detects them.
 
 Opening the menu checks each other Station's public handshake, from this
@@ -632,17 +654,19 @@ check fails, **Retry** runs it again. When both **Back to** and **Retry** are
 shown, **Manage stations** is under **More Station actions**.
 
 Forget a Station on this device from its row's **More actions** menu under
-**Stations you can open** on the Station page, and confirm. The current Station
-cannot be forgotten here. On the desktop app, Stations other channels or
-development instances left in the shared profile file can be forgotten like any
-other; only the app's own local Station is refused. If the app cannot identify
-its own local Station at startup (its local service did not start, for example),
-every local-service profile stays protected until the app is restarted.
+**Stations you can open** on the Station page, and confirm. If you forget
+the Station in use, this device can switch to another saved Station. On the
+desktop app, you can forget Stations left by other channels or development
+instances in the shared profile file. The app protects its own local Station.
+If the app cannot identify its own local Station at startup (for example,
+if its local service did not start), every local-service profile stays
+protected until the app is restarted.
 
 Open **Stations you can open** on the Station page, or **Manage Stations** from a
-connection notice, to inspect saved connections. Tap a row to reveal
-**Switch to this Station** and **Edit Station**; inspecting a row does not
-switch the active connection. Switching respects unsaved-work decisions.
+connection notice, to inspect saved connections. Tap a row to see details
+and **Edit Station** without switching. On the page, choose **Switch** on
+the row of an available Station. In the dialog, expand the row and choose
+**Switch to this Station**. Switching respects unsaved-work decisions.
 Each address wraps on narrow screens so its port stays visible. The row's
 **More actions** menu provides **Copy address** and **Check reachability**.
 Expand the row's details to select its address text, or use **Copy address**
@@ -652,12 +676,16 @@ even when this device is already paired, so you can request fresh approval.
 It is not offered for an inactive Station or a connection managed by the
 native host. Completing reauthorization still requires Station approval.
 A row with an open access request reads **Waiting for approval** rather than
-**Can't connect**, shows the request's number and countdown, and offers **Stop waiting**;
+**Offline**, shows the request's number and countdown, and offers **Stop waiting**;
 the request keeps polling while the manager is open and connects on approval.
-The manager uses the current Station's live status; inactive rows show
-**Not checked** until checked there. Connections with valid saved access do
-not prompt for another access request. A rejected or missing credential still
-offers the appropriate access remedy.
+The page checks saved Stations when it opens and keeps the current Station's
+status up to date. In the dialog, inactive rows show **Not checked** until
+you choose **Check reachability**. Connections with valid saved access do
+not prompt for another access request. A rejected or missing credential
+shows **Needs access** on the current Station even if it responds. Choose
+**Request access** to restore access on this device. If the Station identity
+changed, check the address before choosing **Connect again**. Use **Connect
+a device** to invite a different device.
 
 Use an HTTPS address when connecting another device. An HTTP address requires
 **Allow an unencrypted connection** before requesting access, including a
@@ -695,8 +723,8 @@ name with **Save this Station → Save Station**. The address comes from the lin
 and is not yet verified; inspect it under **Connection details**. Saving does
 not connect, sign in, approve a Device, or grant Project access.
 
-Choose **Share device details**, then **Copy device details**, and send them to
-the Station operator for approval. These are public installation details, not a
+Copy this device's details from the setup and send them to the person who runs
+the Station for approval. These are public installation details, not a
 password or private key. This action is available even when the Station is
 already confirmed. It does not rotate trust or issue an invitation.
 
@@ -775,8 +803,8 @@ invitation** through that same dialog. Technical setup and the outbound
 delegation command stay behind **Advanced** disclosures; they do not supply
 additional authority.
 
-The selected route's **Accept account invitation** action requires that account
-session. Station returns a typed Project membership receipt with the exact
+To accept a Project invitation, sign in to the invited account on the selected
+route first. Station returns a typed Project membership receipt with the exact
 Project scope and `grantsDeviceAccess: false`; the UI invalidates the Station
 Project-list cache. Device approval remains separate. **Sign out of this
 Station account** asks Station to revoke the account session and reports
@@ -1006,8 +1034,9 @@ the address and key. The local operator can inspect debug logs for details.
 
 - **Subscriptions** are sign-ins an engine owns: Claude Code, Codex and Muse Code. Station
   reads what is left on each account and draws one bar per account. Accounts are never added
-  together, because two accounts are two allowances. Each bar is the account's tightest
-  provider-reported window ("5-hour limit" or "Weekly limit"), with its reset time. When
+  together. The summary shows the account-wide limit with the least remaining
+  allowance and its reset time when reported. Limits for individual models and
+  features appear on the subscription page. When
   Station cannot read an allowance, the row says so and draws no bar. A subscription row opens
   its own page, where the account is chosen. Only an engine whose sign-in Station verified
   is listed. An engine set to connect through a saved provider's key shares its sign-in check
@@ -1016,7 +1045,8 @@ the address and key. The local operator can inspect debug logs for details.
   fails for any other reason, the page says "Accounts could not be loaded." and "Station could
   not ask <engines> who is signed in." (naming each engine whose read failed) with **Retry**. It
   does not say nothing is signed in, and the count is hidden until the read answers. The Customize list and a
-  subscription's own page read these accounts; the sidebar and other pages make no account request. A
+  subscription's own page read these accounts. Home and the Agent overview show
+  a weekly percentage only when the provider reports an account-wide week. A
   refresh that fails shows words ("Limits could not be loaded.", "Accounts could not be loaded.") instead of
   the earlier numbers, an account whose sign-in could not be checked reads "Status unavailable",
   and a long account label is cut with an ellipsis.
@@ -1034,14 +1064,29 @@ the address and key. The local operator can inspect debug logs for details.
 
 Each provider has a page of its own. Opening a provider row moves focus to the
 **Providers** breadcrumb. Browser Back returns focus to the row you opened.
-A subscription's page lists each account with both
-provider-reported windows and their reset times, one bar per window and never a total, tags the
-account the engine is using, and offers **Use for <engine>** on another one after a
-confirmation that it changes every chat on that engine. **When an account runs out** is **Ask me**
+A subscription's page shows each limit the provider reports for each account.
+The solid part of a bar shows what remains. The hatched part shows what was
+used. The countdown uses the provider’s reset time. A missing or elapsed
+reset time does not imply a refill. These percentages describe an allowance
+and do not measure tokens or cost.
+
+Station tags the account the engine is using and offers **Use for <engine>**
+on another signed-in account when switching is supported. **Check and switch**
+sends one test message that may be billed. **Cancel** sends nothing. After a
+successful check, the engine uses the new default for chats that start or
+restart on this Station, including other people’s chats. Changing the default
+doesn’t change an Agent’s pinned account. If you
+switch Stations or users during the check, return to the original account
+and check the active label before retrying.
+
+**When an account runs out** is **Ask me**
 unless you choose **Automatically**, and the page says the engine reports the numbers and
 Station does not estimate them. A proxy's page says what is left is not visible to Station and
-shows what Station's own engine sent in the last 7 days, with the cost "Not priced" unless a
-price was reported. A local provider lists its models with what uses each and the size on disk
+shows input and output tokens Station's own engine recorded for that proxy in the last 7 days.
+**Reported cost** keeps currencies separate and excludes estimates. Coverage is incomplete
+because Station can only count receipts that identify the provider. **Not reported** means
+there was no measurement. **Not available** means the read failed or the source was stale or offline.
+A local provider lists its models with what uses each and the size on disk
 Ollama reports, and costs nothing. Only subscriptions show a usage-left bar. When a key provider
 needs attention, one notice names the failure and what it stops (**Station chats** always
 leads **What uses it**, since any chat that picks one of the provider's models fails with it),
@@ -1339,10 +1384,12 @@ Station remembers a native engine's removal. Add it from **Engines** to bring it
 An engine whose ID is `acp` may still hold a default model that an earlier version saved under the global ACP setting. The first saved change, a rename included, moves that model to the engine's own settings and removes it from the global one, which keeps its on/off switch and every other field. Every later saved change removes a model left on the global setting too, and keeps the engine's own model as it is, so a config write that drops the engine's own settings cannot bring the old model back. Nothing is left behind, so a model you clear stays cleared, even after a config write that sends the settings back unchanged, and an engine added later under the same ID starts with none.
 If the engine refuses a settings change because it saves through a different route,
 **Nothing was saved** offers **Reload** to reread the engine before you try again.
-In the Add catalogue, an app that still needs setup offers **Add and set up**:
-after its confirm step it is added, and **Finish setup** opens its page, where
-setup continues. A **Setup required** result also offers **Sign in to** the
-engine, which opens the sign-in described in [Sign an engine in](#sign-an-engine-in).
+On the Add engine page, **Add** beside an engine opens its setup. Review what
+adding it changes, then confirm. Station adds the engine, checks it and shows
+the result. If the engine is ready, you can start a chat. If it needs a sign-in,
+Station offers **Sign in** where it can open the sign-in described in
+[Sign an engine in](#sign-an-engine-in). Otherwise **Finish setup** opens the
+engine's page. **Done** leaves the rest for later.
 
 At startup, Station adopts Claude Code, Codex and Muse only when it finds
 the program and can read a signed-in state from local credentials. On macOS,
@@ -2752,7 +2799,7 @@ with the viewer closed. Use the cursor to resume a reader after it closes.
 
 ## Connect an OAuth MCP server to an Agent
 
-Obtain the outside-agent MCP endpoint from the remote workspace's connection
+Obtain the MCP endpoint from the remote server's connection
 settings, for example `https://workspace.example/mcp`. The server must support
 OAuth and the Station host must be able to reach that address.
 
@@ -3618,13 +3665,12 @@ also ends the share. Browser support depends on its WebMCP preview configuration
 
 ## Outside-agent OAuth remains inert
 
-The [R3 OAuth protocol contract](../reference/outside-agent-oauth.md) adds an
-isolated server composition behind the compiled R6 release refusal. No setting
-or operator session enables it. Metadata, registration and token routes do not
-create operator authority, and the `/mcp` transport and Connections management
-journey remain later slices. The reference records the exact loopback predicate,
-Serve suspension, HTTPS ingress requirements, quotas and raw-forwarding/cookie
-residuals; it is not a deployment or end-to-end compatibility qualification.
+Station can [connect to a remote MCP server](#connect-an-oauth-mcp-server-to-an-agent).
+In this release, Station’s own `/mcp` endpoint does not accept outside clients.
+**Customize → Tools** omits the **MCP access** panel and skips the client list
+request. No setting or operator session enables this endpoint. The
+[OAuth and MCP reference](../reference/outside-agent-oauth.md) describes the
+isolated implementation and its release guard.
 
 ## Provider failover preview
 

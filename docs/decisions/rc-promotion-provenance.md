@@ -16,7 +16,9 @@ evidence:
 The owner decision on #4929 replaces the separate Beta release channel with
 Stable release candidates. RC and final tags carry the same product version
 and runtime identity; promotion must retain the candidate's archive bytes.
-Nightly keeps its separate identity and version sequence.
+Nightly keeps its separate version sequence. Its separate app identity is due
+to end, but has not yet: see
+[Nightly is a channel](nightly-is-a-channel.md).
 
 This amends ADR 0020 D1's deferred promotion prerequisite for the RC-to-Stable
 path. The frozen ADR remains historical. It does not merge Nightly's trust

@@ -31,7 +31,7 @@
  * feed `hasUnresolvedCritique` into the mapper — those remain internal to
  * flow-agents' own CLI. Station cannot `import` them (Node's `exports` field
  * blocks any deep import outside the declared subpaths — the same boundary
- * constitution non-negotiable #1 requires respecting), so `hasUnresolvedLiveCritique`
+ * constitution rule 8 requires respecting), so `hasUnresolvedLiveCritique`
  * and `filterCritiquesForSlug` below stay byte-for-byte BEHAVIORAL mirrors of
  * flow-agents' pure functions of the same names (`src/lib/workflow-process-
  * projection.ts`, verified against the pinned `5.3.0` tag) — NOT a

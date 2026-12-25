@@ -11,6 +11,7 @@ import {
   UI_PROXY_BACKEND_PREFIXES,
   UI_PROXY_EXCLUDED_PREFIXES,
 } from './packages/cli/src/commands/ui-proxy-prefixes';
+import { smallImportHelper } from './scripts/vite-import-helper';
 import { managedPolicyHost } from './scripts/vite-managed-host';
 import { offlineShell } from './scripts/vite-offline-shell';
 import { thirdPartyLicenses } from './scripts/vite-third-party-licenses';
@@ -341,6 +342,7 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [
+      smallImportHelper(),
       // #4519: refuses a non-loopback dev/preview host under the managed
       // policy, whatever layer (CLI `--host` included) set it.
       managedPolicyHost(),
@@ -490,6 +492,10 @@ export default defineConfig(({ command, mode }) => {
         ]),
     },
     build: {
+      // Only browsers before Chrome 66, Safari 17 and Firefox 115 lack
+      // `modulepreload`. A page opens there as well: its import asks for each
+      // file itself, only later.
+      modulePreload: { polyfill: false },
       manifest: true,
       sourcemap: process.env.STATION_JOURNEY_PROFILE_DIR ? 'hidden' : false,
       outDir: `../${process.env.STATION_BUILD_UI_DIR || 'dist-ui'}`,

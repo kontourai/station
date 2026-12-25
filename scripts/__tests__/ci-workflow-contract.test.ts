@@ -1174,7 +1174,7 @@ describe('CI verification workflow contracts', () => {
       containerSmoke.indexOf('  classify:'),
       containerSmoke.indexOf('  smoke:'),
     );
-    expect(containerClassify).toContain('runs-on: ubuntu-22.04');
+    expect(containerClassify).toContain('runs-on: ubuntu-24.04');
     expect(containerClassify).not.toContain('self-hosted');
     // The head sha is part of the group identity, not decoration: without it
     // two runs for the same PR at different heads collide and
@@ -2097,7 +2097,7 @@ describe('CI verification workflow contracts', () => {
       (step) => step.run === 'npm run test:e2e:pr-smoke',
     );
     expect(smoke).toBeGreaterThanOrEqual(0);
-    expect(steps[smoke]['timeout-minutes']).toBe(10);
+    expect(steps[smoke]['timeout-minutes']).toBe(12);
     for (const [event, relevant, expected] of [
       ['merge_group', 'false', true],
       ['pull_request_target', undefined, true],
@@ -3331,7 +3331,7 @@ describe('CI verification workflow contracts', () => {
     expect(ci.step.run).toContain('node scripts/classify-ci-change.mjs');
     expect(smoke.job.name).toBe(ci.job.name);
     expect(smoke.job['runs-on']).toBe(ci.job['runs-on']);
-    expect(smoke.job['runs-on']).toBe('ubuntu-22.04');
+    expect(smoke.job['runs-on']).toBe('ubuntu-24.04');
 
     // The part that is allowed to differ, and only in one direction: a
     // classify job handles merge_group in its BEFORE/AFTER expressions if
@@ -3449,6 +3449,11 @@ describe('CI verification workflow contracts', () => {
       'scripts/__tests__/room-copy-platforms.test.ts',
     ])
       expect(windowsPortable.split(/\s+/)).toContain(suite);
+    // The only Windows run in which another process replaces the identity
+    // record while Station reads it.
+    expect(windowsPortable.split(/\s+/)).toContain(
+      'src-server/services/ssh/__tests__/environment-record-replaced.process.test.ts',
+    );
     // The only real-ConPTY run of the terminal session, socket and
     // retention suites (#3994).
     for (const suite of [
@@ -3668,7 +3673,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
       matrix: { browser: ['chromium', 'webkit'] },
     });
     expect(job.steps).toContainEqual({
-      run: `npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
+      run: `node scripts/e2e-public-log.mjs npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
     });
     expect(
       job.steps.find((step) =>
@@ -3681,6 +3686,65 @@ describe('every pinned Playwright image matches the lockfile', () => {
         'if-no-files-found': 'error',
       },
     });
+  });
+
+  it('runs every daily-driver check after a red one, stays red, and keeps what failed', () => {
+    type Step = {
+      id?: string;
+      name?: string;
+      run?: string;
+      if?: string;
+      'continue-on-error'?: boolean;
+      with?: Record<string, unknown>;
+    };
+    const { jobs } = load(workflow('daily-driver.yml')) as {
+      jobs: Record<string, { steps: Step[] }>;
+    };
+    const { steps } = jobs.baseline;
+    const ready = steps.findIndex((step) => step.id === 'ready');
+    const checks = steps
+      .slice(ready + 1)
+      .filter(
+        (step) => step.run && !/^(Require|Collect) /.test(step.name ?? ''),
+      );
+    expect(checks.length).toBeGreaterThanOrEqual(6);
+    for (const step of checks)
+      expect(step.if, step.name).toBe(
+        "${{ !cancelled() && steps.ready.outcome == 'success' }}",
+      );
+    // Only uploads may fail without turning the job red.
+    for (const step of steps.filter((candidate) => candidate.run))
+      expect(step['continue-on-error'], step.name).toBeUndefined();
+    for (const job of ['baseline', 'ui-journeys']) {
+      const names = jobs[job].steps.map((step) => step.name);
+      const collect = names.indexOf(
+        'Collect what may be shown of failed specs',
+      );
+      expect(jobs[job].steps[collect]).toMatchObject({
+        if: '${{ failure() }}',
+        run: 'node scripts/e2e-public-failures.mjs test-results "$RUNNER_TEMP/failed-specs"',
+      });
+      expect(jobs[job].steps[collect + 1]).toMatchObject({
+        name: 'Keep screenshots and traces of what failed',
+        if: '${{ failure() }}',
+        with: { path: '${{ runner.temp }}/failed-specs/' },
+      });
+      // The job log is public as well.
+      for (const step of jobs[job].steps)
+        if (
+          /test:(e2e:(product|smoke-live|extended)|ui:journeys)/.test(
+            step.run ?? '',
+          )
+        )
+          expect(step.run, step.name).toMatch(
+            /^node scripts\/e2e-public-log\.mjs npm run /,
+          );
+      // The raw results hold every area's pictures and the Station log.
+      for (const step of jobs[job].steps)
+        expect(String(step.with?.path ?? ''), step.name).not.toContain(
+          'test-results',
+        );
+    }
   });
 
   it('checks macOS speech and Keychain weekly and limits paid voice to manual runs on main', () => {
@@ -3714,7 +3778,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
         (step) =>
           step.if === "matrix.check == 'keychain'" &&
           step.run ===
-            'npm run test:tauri-shell -- --build --lane=native-relay-key-prepare',
+            'node scripts/e2e-public-log.mjs npm run test:tauri-shell -- --build --lane=native-relay-key-prepare',
       ),
     ).toBe(true);
     const live = steps.filter((step) => step.env?.OPENAI_API_KEY);
@@ -4317,7 +4381,7 @@ describe('hosted qualification workflow covers the full regression', () => {
     const { jobs } = document();
     const profiles = [
       ['ordinary', 4, 'ordinary'],
-      ['process-heavy', 3, 'heavy'],
+      ['process-heavy', 5, 'heavy'],
     ] as const;
     for (const [name, legs, output] of profiles) {
       const job = jobs[name];

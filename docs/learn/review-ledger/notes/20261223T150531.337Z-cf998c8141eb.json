@@ -1,0 +1,17 @@
+{
+  "revision": "75e49bb2a909e374255bfc82e996bcbbab05711b",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Compared the edited exception list with the guard's own list: the code, its meaning and the reason match.","inputs":["docs/reference/contracts.md","scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The guard's exception list gains the refused settings save. The contracts page now names it; the SDK page's operator_only and unknown-kind statements are unaffected.","inputs":["scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The guard's exception list gains the refused settings save. The contracts page now names it; the SDK page's operator_only and unknown-kind statements are unaffected.","inputs":["scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/glossary.md","note":"One sentence adds settings_file_changed to the listed request refusals. The sections these pages link to are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One sentence adds settings_file_changed to the listed request refusals. The sections these pages link to are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"One sentence adds settings_file_changed to the listed request refusals. The sections these pages link to are unchanged.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

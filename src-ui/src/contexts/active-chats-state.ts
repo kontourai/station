@@ -173,6 +173,8 @@ export type ChatContentPart = {
   approvalId?: string;
   /** #2316: see `MessagePart.approvalThreadId` in `packages/shared/src/conversation-message.ts`. */
   approvalThreadId?: string;
+  /** Station's own sentence about a refused sign-in, not the agent's work. */
+  failureText?: boolean;
   /** #2316: see `MessagePart.approvalEventId`. */
   approvalEventId?: string;
   /** See `MessagePart.approvalContentEvent`. */
@@ -819,6 +821,8 @@ export type ChatUIState = {
    */
   expectedCredential?: ExpectedCredentialSelection;
   requestedModel?: string | null;
+  /** The chosen model a confirmed list no longer offers, until the next turn or pick. */
+  droppedModel?: string;
   requestedModelSource?: EffectiveModelSource;
   requestedProviderOptions?: Record<string, unknown>;
   defaultModel?: string;
@@ -962,6 +966,7 @@ export type ActiveChatMetadata = {
   executionOnCurrentStation?: boolean;
   expectedDefinitionFingerprint?: string;
   requestedModel?: string | null;
+  droppedModel?: string;
   requestedModelSource?: EffectiveModelSource;
   requestedProviderOptions?: Record<string, unknown>;
   defaultModel?: string;
@@ -1014,6 +1019,7 @@ export type PersistedActiveChat = {
   executionOnCurrentStation?: boolean;
   expectedDefinitionFingerprint?: string;
   requestedModel?: string | null;
+  droppedModel?: string;
   requestedModelSource?: EffectiveModelSource;
   requestedProviderOptions?: Record<string, unknown>;
   startWorkspaceMode?: ChatUIState['startWorkspaceMode'];
@@ -1369,6 +1375,7 @@ export function hydrateActiveChats(
       ),
       requestedModel:
         session.requestedModel === null ? null : text(session.requestedModel),
+      droppedModel: text(session.droppedModel),
       requestedModelSource: text(
         session.requestedModelSource,
       ) as EffectiveModelSource,
@@ -1620,6 +1627,7 @@ export function serializeActiveChats(
       executionOnCurrentStation: chat.executionOnCurrentStation,
       expectedDefinitionFingerprint: chat.expectedDefinitionFingerprint,
       requestedModel: chat.requestedModel,
+      droppedModel: chat.droppedModel,
       requestedModelSource: chat.requestedModelSource,
       requestedProviderOptions: chat.requestedProviderOptions,
       startWorkspaceMode: chat.startWorkspaceMode,
@@ -1875,6 +1883,7 @@ export function mergeChatUpdates(
     'model' in nextUpdates ||
     'modelSource' in nextUpdates ||
     'requestedModel' in nextUpdates ||
+    'droppedModel' in nextUpdates ||
     'requestedModelSource' in nextUpdates ||
     'requestedProviderOptions' in nextUpdates ||
     'taskShaping' in nextUpdates ||

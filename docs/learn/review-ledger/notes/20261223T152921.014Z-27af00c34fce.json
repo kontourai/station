@@ -1,0 +1,7 @@
+{
+  "revision": "28b660c4860f496af3ce04fb25d167ef8246114a",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"The plan step test now passes windowsHide to its child process. No behavior or claim in the guide changed; re-read the portable server section against the same workflow and helper.","inputs":["docs/guides/nightly.md","scripts/__tests__/portable-nightly-publish-workflow.test.ts"]}
+  ]
+}

@@ -116,7 +116,7 @@ async function openSshTrustEvidence(page: Page, baseURL: string) {
     .getByRole('button', { name: /Run work on another computer over SSH/ })
     .click();
   const dialog = page.getByRole('dialog', {
-    name: 'Run work on another computer over SSH',
+    name: 'Add SSH computer',
   });
   await expect(dialog).toBeVisible();
   await dialog.getByPlaceholder('box-b, or 192.168.1.20').fill('box-b');
@@ -254,3 +254,56 @@ for (const deviceClass of ['host', 'paired'] as const) {
     });
   }
 }
+
+// The default fixture sends an operator bearer. A host-only context instead
+// uses the runner's UI session, which proved home possession at bootstrap.
+test('the shell skips ineligible remote work reads across reloads while Home checks access', async ({
+  page,
+  browser,
+  baseURL,
+  authenticatedRequest,
+}) => {
+  test.setTimeout(90000);
+  if (!baseURL) throw new Error('Playwright baseURL is required');
+  const path = '/api/environments/ssh/sessions';
+  const refusal = await authenticatedRequest.get(path);
+  expect(refusal.status()).toBe(403);
+  const reads: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === path) reads.push(request.method());
+  });
+  const add = page.getByRole('button', { name: 'Add computer', exact: true });
+  await page.goto('/connections/computers');
+  await expect(add).toBeVisible();
+  await page.reload();
+  await expect(add).toBeVisible();
+  await add.click();
+  await expect(
+    page.getByRole('dialog', { name: 'What do you want to do?' }),
+  ).toBeVisible();
+  expect(reads).toEqual([]);
+
+  // Home owns remote work. Its request must still reach the server, including
+  // when the server refuses it. It says so only if another computer is set up.
+  await page.goto('/');
+  await expect.poll(() => reads).toEqual(['GET']);
+
+  const host = await openDeviceClassContext(
+    browser,
+    baseURL,
+    'host',
+    VIEWPORTS[0].size,
+  );
+  try {
+    const [inventory] = await Promise.all([
+      host.page.waitForResponse(
+        (response) => new URL(response.url()).pathname === path,
+      ),
+      host.page.reload(),
+    ]);
+    expect(inventory.status()).toBe(200);
+    expect((await inventory.json()).data.environments).toEqual([]);
+  } finally {
+    await host.context.close();
+  }
+});

@@ -748,9 +748,9 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
   });
 
   // The repo-scans comments (ci.yml, REPO_SCAN_SUITES) say a red there is
-  // feedback that does not block landing: nothing that gates landing waits
-  // on it, and neither the merge queue nor a fork pull request runs it.
-  test('repo-scans is pull-request feedback: a red one gates nothing, and merge groups and forks skip it', () => {
+  // only feedback on a pull request, and that the merge queue runs it and
+  // requires it. A fork pull request never runs it.
+  test('repo-scans is feedback on a pull request and required in the merge queue', () => {
     const red = simulate(jobs, sameRepositoryPr, {
       outcomes: { 'repo-scans': 'failure' },
       outputs: { 'fast-checks-plan': { legacy: 'false', shards: '[1]' } },
@@ -758,14 +758,17 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
     expect(red.results.get('repo-scans')).toBe('failure');
     for (const id of ['fast-checks', 'source-policy'])
       expect(red.results.get(id), id).toBe('success');
-    for (const id of ['fast-checks', 'source-policy', 'merge-queue-regression'])
+    for (const id of ['fast-checks', 'source-policy'])
       expect(ancestors(jobs, id).has('repo-scans'), id).toBe(false);
+    expect(ancestors(jobs, 'merge-queue-regression').has('repo-scans')).toBe(
+      true,
+    );
     const queue = simulate(
       jobs,
       { ...sameRepositoryPr, event: 'merge_group' },
       { outputs: { 'fast-checks-plan': { legacy: 'false' } } },
     );
-    expect(queue.results.get('repo-scans')).toBe('skipped');
+    expect(queue.results.get('repo-scans')).toBe('success');
     const fork = simulate(jobs, {
       ...sameRepositoryPr,
       headRepository: 'someone/station',
@@ -2189,6 +2192,80 @@ describe('the zsh provisioning text, executed', () => {
 });
 
 /**
+ * A corpus job that stops before its tests start (a failed install, for
+ * example) must say so, and a job whose tests ran must still list the failed
+ * files. The step is taken from the workflow and run in real bash.
+ */
+describe('the failing-files step of a full regression job, executed', () => {
+  type RunStep = { name?: string; run?: string; env?: Record<string, string> };
+  const parsed = load(
+    readFileSync(
+      resolve(root, '.github/workflows/full-regression.yml'),
+      'utf8',
+    ),
+    { schema: JSON_SCHEMA },
+  ) as { jobs: Record<string, { steps?: RunStep[] }> };
+  const jobs = [
+    ['ordinary', 'Ordinary corpus'],
+    ['process-heavy', 'Process-heavy corpus'],
+    ['exclusive', 'Exclusive corpora'],
+  ] as const;
+  const makeListDir = trackTempDirs();
+  const runStep = (jobId: string, log?: string) => {
+    const step = parsed.jobs[jobId]?.steps?.find(
+      ({ name }) => name === 'List failing test files',
+    );
+    const temp = makeListDir('failing-files-');
+    const summary = join(temp, 'summary.md');
+    if (log !== undefined)
+      writeFileSync(join(temp, 'full-regression.log'), log);
+    const result = spawnSyncBounded(
+      'bash',
+      ['--noprofile', '--norc', '-eo', 'pipefail', '-c', String(step?.run)],
+      {
+        encoding: 'utf8',
+        timeout: 30_000,
+        windowsHide: true,
+        env: {
+          PATH: process.env.PATH ?? '',
+          RUNNER_TEMP: temp,
+          GITHUB_STEP_SUMMARY: summary,
+          PART: 'this part',
+        },
+      },
+    ) as SpawnSyncReturns<string>;
+    const text = (file: string) =>
+      existsSync(file) ? readFileSync(file, 'utf8') : '';
+    return {
+      step,
+      result,
+      summary: text(summary),
+      failures: text(join(temp, 'full-regression-failures.txt')),
+    };
+  };
+
+  test.each(jobs)('%s says that its tests did not run', (jobId, part) => {
+    const { step, result, summary } = runStep(jobId);
+    expect(step?.env?.PART).toContain(part);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain(
+      '::error title=Tests did not run::this part stopped before its tests started',
+    );
+    expect(summary).toContain('**this part: its tests did not run.**');
+  });
+
+  test.each(jobs)('%s lists the failed files once its tests ran', (jobId) => {
+    const { result, summary, failures } = runStep(
+      jobId,
+      ' ✓ a.test.ts (1 test)\n FAIL  b.test.ts > fails\n',
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(failures).toBe(' FAIL  b.test.ts > fails\n');
+    expect(`${result.stdout}${summary}`).toBe('');
+  });
+});
+
+/**
  * STATION_PR_HEAVY_CHECKS (scripts/pr-heavy-checks-decision.mjs). The graph
  * reads the decision only through pr-admission's `heavy` output, which the
  * scenarios take from the real decision function for the same event.
@@ -2379,7 +2456,7 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
    * then; delete this case once ci.yml's admission changes for another
    * reason, since it pins that revision rather than a lasting rule.
    */
-  test('switch unset: preserve the pre-switch jobs except the consolidated queue publisher', () => {
+  test('switch unset: preserve the pre-switch jobs except the consolidated queue publisher and the queued source scans', () => {
     const baseline = spawnSync(
       'git',
       ['show', 'f7f8f28e46:.github/workflows/ci.yml'],
@@ -2420,6 +2497,9 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
         // The regression job now publishes source status on the same runner.
         expect(expected['source-policy']).toBe('success');
         expected['source-policy'] = 'skipped';
+        // The queue now runs the source scans, and its required check needs them.
+        expect(expected['repo-scans']).toBe('skipped');
+        expected['repo-scans'] = 'success';
       }
       expect(pick(now), name).toEqual(expected);
       expect(now.shards.get('fast-checks-shard'), name).toEqual(

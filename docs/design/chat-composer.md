@@ -94,7 +94,9 @@ quiet loading stage: the Station mark and one status line naming the read in
 flight (**Opening conversation**, **Loading messages** or **Catching up**). A
 load that lands within a fraction of a second paints nothing. Past six seconds the stage adds
 **Taking longer than usual. Waiting on** the Station's name. A slow load offers
-no **Start new chat**. If the check fails, **Resync** checks the chat again.
+no **Start new chat**. If the check fails, **Resync** checks the chat again. Until a check succeeds, sending is
+paused and the empty transcript does not invite a message. If no model is
+connected, the offer to connect one still shows.
 The recovery notice offers **Retry** when Resync is unavailable. **Start new chat**
 carries the draft. A separate history failure has its own **Retry**. While the open read is pending, the composer
 stays editable for a draft but runs nothing: Send, Enter and slash commands
@@ -185,7 +187,9 @@ recency. Its candidates come from the conversation inventory (the server's one
 personal page of up to 100 chats), which also says whether each chat may be
 referenced (`referenceEligibility`). The server's message search
 (`/api/conversations/search`) adds chats found by what was said in them, below
-the title matches; a hit shows only when the inventory lists that chat, and a
+the title matches. It covers the first 256 KiB of each message; an answer is
+everything the agent wrote in that turn, whatever the engine reports as its
+closing text (`wholeReply`). A hit shows only when the inventory lists that chat, and a
 peer Station's hit is never offered
 ([candidates](../../src-ui/src/components/chat/chatMentionCandidates.ts)).
 Nothing is read until `@` opens the menu. A chat with no Project folder gets the
@@ -288,8 +292,8 @@ Project Settings controls where work starts.
 
 Home, Project Overview and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
-control beside Start inside the message box, and a Station/location line below
-it. Attach, voice and More lead that control's row, which is one row at every
+control beside Start inside the message box, and a Station/location line as the
+box's last. Attach, voice and More lead that control's row, which is one row at every
 width from 320px: the tools, then Agent & model, then Start at the trailing
 edge with its whole label. Agent & model takes the room the others leave and
 gives it up in order instead of wrapping. The model shows its short name
@@ -310,8 +314,12 @@ control measures the room it is left (a container query on its own slot, not
 the viewport), so a narrow dock behaves as a phone does: with three tools the
 name shows from about 390px and the marks alone below that. Its accessible
 name and hover title always carry the whole label. A phone shows no hover
-title, so wherever the control does not show the whole name the location line
-says **Uses** and the model's name, with the whole label as its title.
+title; opening the control shows the whole label. On a touch screen the row's
+gaps shrink to give the name their room, and every icon keeps its 44px target.
+With no workspace choice, the location line is the Station and the folder's
+help button (No project's **i**), always on one line. A box with nothing to say
+there, as on a project, has no such line; a notice then lies over its bottom
+edge.
 Only what cannot give width up moves the start actions, together, to a second
 row: a removable chip (private memory, a visual skill, an added model), a
 second start action, or **Sign in and start**. At 320px a second engine's mark
@@ -328,6 +336,11 @@ the compact words while the select keeps a phone's 16px field size and
 focusing it does not zoom the page. A 390px phone keeps the two choices on one
 line; at 360px the Station takes a line and the workspace choice shares the
 next with the folder.
+
+What is typed between Start and the new chat's message box goes into that box
+([typing-ahead](../../src-ui/src/lib/typing-ahead.ts)): an unseen field holds the
+focus meanwhile, so a phone's keyboard stays open. If the chat does not start,
+the text returns behind the message in the start composer.
 
 The start box, the reply composer's capsule and the Project Room composer's
 frame are one composer frame. Its border, corner radius (`--radius-xl`, which
@@ -465,13 +478,23 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
 - **No empty pane.** An open desktop dock with no chat in its pane shows
   this draft itself, ready to type, instead of an empty "No chat open" card
   (#5592). If it loads while focus is elsewhere, such as in the Inbox search,
-  it leaves focus there. Choosing **New chat** in the Inbox focuses the desktop
+  it leaves focus there. When a link names an automation run, the resting
+  desktop draft and the phone Chats list leave focus free for the run.
+  Typing in the dock while the run loads keeps focus in the dock.
+  Choosing **New chat** in the Inbox focuses the desktop
   draft unless focus has moved elsewhere by the time it loads. Dismissing a
   draft opened from that button returns focus to it if focus is not already
   elsewhere. Nothing is created until the draft is sent. Dismissing the dock's own draft folds
-  the dock to its toolbar, since there is no chat behind it; a draft someone
-  asked for (New chat, a Project or plugin request) dismisses as before, back
-  to the dock's own draft with its text kept. A chat that was picked but
+  the dock to its toolbar, since there is no chat behind it, also when the dock
+  is open only because this device remembers it. Going to another page is not a
+  dismissal: the dock's own draft stays, with its text and files, unless that
+  page opens a chat or brings its own. With something in it, it also stays with the
+  Project it was written for; an empty one follows the page, and a Project chosen
+  in it moves it there. The dock also stays while a layout route
+  is still loading (`App`'s `showAmbientChatDock`). A draft someone
+  asked for (New chat, a Project or plugin request) puts the dock back as it
+  was with its text kept: folded again if the draft unfolded it, else open on
+  the chat behind it or the dock's own draft. A chat that was picked but
   could not be opened keeps its recovery prompt in its place, and a session
   a link names (a notification, or an older Activity link) opens its reader:
   the dock does not open its own draft while that session is on its way in.
@@ -484,7 +507,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   [`ChatDockContentArea`](../../src-ui/src/components/chat-dock/ChatDockContentArea.tsx)).
 - **Leaving.** Escape, Back or **Cancel return** dismisses an explicitly
   opened draft and hands back its text. On a phone this restores the dock size the
-  draft replaced. Start closes it as started before
+  draft replaced; elsewhere it folds a dock the draft unfolded, unless the person
+  has folded and reopened it since. Start closes it as started before
   navigating, opening the chat at the size the dock had, as `focusSession`
   does. Going to another chat (tab, inbox, toast, `?chat=`, history),
   compared by chat identity, leaves the draft and keeps the dock as that
@@ -503,8 +527,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   empty one and otherwise focuses the draft, keeps it and tells the sender, so
   a prompt link can say its text was not used. Text a draft
   held when it closed without starting opens the next plain New chat for the
-  same Project: the dock's Project when the draft closed (a Project
-  picked inside the draft does not move it), or none; a draft a sender opened hands
+  same Project: the one it was for when it closed (a Project
+  picked inside the draft moves it), or none; a draft a sender opened hands
   its text back to that sender instead. The text lives as long as the dock
   does: switching Station or signing out remounts the dock and drops it, and
   it is never sent by itself. Idle auto-hide
@@ -519,6 +543,16 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   else the chat composer. After Start the new chat's composer takes focus and
   regains it across its loading disables until the chat is writable, unless
   the person moves focus or clicks away (a window switch does not count).
+- **Start on Home or a Project during an outage**: nothing starts. The text
+  stays in the field, and the box's last line says so in place of where the
+  chat runs: **Station is offline. Your message is kept.**, or **You're offline.
+  Your message is kept.** without a network. **Try again** asks for the Station
+  once more and starts the message if it answers; a second failure says how
+  often it was tried. A Station that returns by itself only changes the line to
+  **Connected again. You can press Start.** Typing puts it away. Nothing else
+  on the page moves
+  ([useKeptStart](../../src-ui/src/components/home/useKeptStart.ts)). A message
+  sent in an open chat waits there as **Sends when connected**.
 
 The Project page opens on Overview and keeps its shared Project Room separate
 from direct Agent conversations. The shared Agent & model control sits
@@ -545,6 +579,15 @@ recent use orders rows inside their group. Bundled engine and model marks identi
 known brands. Selecting a model closes the picker; runtime changes keep it open.
 Home and New Chat share its menu
 controller; `/model` shares filtering, availability and choice memory with the popup.
+
+Reopening or refreshing a chat keeps the model you chose for it until a confirmed
+model list shows it is gone. While that list is being read, Send waits for it. If
+the read fails, the engine could give only part of its list, or two connections
+offer the same model, the choice stays and the engine decides when the message is
+sent. One line above the draft says what happened: "Couldn’t check the model list.
+Your choice is kept." when the list could not confirm the choice, or which model
+is no longer offered and what the next message uses. That line stays until a turn
+starts or another model is picked, including after a reload.
 
 With **Stage chat Agent changes** enabled, choose an Agent and review what
 will carry over. The composer shows the destination engine and requested model
@@ -664,7 +707,9 @@ answering Station's host projection. When the server reports another Station
 this caller may run on, it opens a **Where this work runs** list with
 the current Station marked. The list offers only what the task launcher
 accepts. A failed Station-list read keeps the chooser reachable, with an
-access/version explanation and a Retry action rather than hiding the control.
+access/version explanation and a **Retry** action. A saved SSH route takes
+precedence over a direct peer connection. If the SSH list fails to load,
+the picker withholds paired destinations until it can check their routes.
 The list uses one shared rule set: a verified SSH environment when no
 Project is selected (a Project is never placed over SSH), or a paired Station
 the caller may list whose credential holds `orchestration:operate`. An
@@ -672,10 +717,18 @@ offered Station that cannot take work right now stays listed but disabled,
 with a status chip and the reason when available. A paired Station shows
 **Online** for a matching public handshake, **Recovering**, **Unreachable**,
 **Unconfirmed** or **Identity changed**. An
-SSH environment whose last connection failed stays choosable and reads
-**Disconnected · reconnects when used**, because launching work
-there reconnects it. The
-server keeps each paired Station's last handshake answer and returns it with
+SSH environment with a verified folder stays selectable after **Stop**,
+a lost connection, a failed attempt or a Station restart. Its note reads
+**Disconnected · reconnects when used**. The
+[forwarder](../../src-server/services/remote-stations/remote-station-forwarder.ts)
+reconnects when resolving work there. You can also choose **Resume** on
+the Computers page. Multiple SSH entries for the same Station make the
+destination ambiguous. The picker omits that Station until only one entry
+remains. The [Task launcher](../../src-ui/src/components/chat-dock/useFleetPlacement.ts)
+checks the profile, Station identity, host and verified folder again at
+send time. A changed destination blocks submission and preserves the draft.
+
+The server keeps each paired Station's last handshake answer and returns it with
 `GET /api/environments/peers` without waiting on a probe
 ([peer readiness](../../src-server/services/peers/peer-readiness-service.ts));
 each read refreshes stale answers in the background, and the open list re-reads
@@ -743,8 +796,9 @@ source Project’s slug as a receiver selection. This is an explicit foreground
 chat under the existing personal-peer grant, not portable Task placement;
 portable Project offers retain their existing separate consent. The bridge
 allows bounded conversation, request, media and catalog reads, live events,
-typed foreground sends, inbox changes, Stop, steering, request decisions and
-checkpoint restores. It confirms the saved environment identity,
+typed foreground sends, inbox changes, Stop, steering and request decisions.
+Files are restored from a checkpoint on the Station that runs the chat. The
+bridge confirms the saved environment identity,
 forwards only the saved peer credential, refuses redirects, withholds results
 after authority or credential rotation, and publishes no remote cookies.
 
@@ -859,8 +913,8 @@ Preview off stops non-host operations and streams while keeping local content an
 drafts readable. See [Station connections](station-connection.md) for the full contract.
 
 Home and New Chat share the heading with its inline Project picker, optional
-No project action, compact Agent/Model row, and Station/location line below the
-message (the first-run Home puts the Project picker in the message box's bar and
+No project action, compact Agent/Model row, and Station/location line at the
+bottom of the message box (the first-run Home puts the Project picker in the message box's bar and
 drops the line while no other Station can be chosen). They reuse the same menus and selection memory. Responsive browser
 captures establish layout only; two-machine provider execution, reconnect,
 Windows lifecycle, and approval journeys require separate qualification before
@@ -885,7 +939,8 @@ during idle time or when Help first opens. On Home, the idle warm-up waits
 until Start work has painted. If the idle load fails while Help is closed,
 opening Help retries once and shows the loading skeleton. If that retry fails,
 reopening Help shows the error and Retry, even if Help was closed when the
-request failed. Selecting Retry starts the next load. The header retains its
+request failed. Selecting Retry starts the next load. A Station connection
+that drops and returns also retries a failed load once. The header retains its
 launcher while a prompt is sending, even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
 keeps both prompts and chunk-load errors outside the clipped mobile toolbar,
 with focus entry and click-away dismissal. A chunk-load error leaves the
@@ -964,7 +1019,7 @@ Mark done is independent of an open tab: a desktop row reveals one ⋯ menu on
 hover or keyboard focus (Open chat, Mark done, the snooze list, Discard draft),
 and Mark done puts any conversation away without stopping work or deleting
 history. Undo reverses it; inbox search reveals work marked done with Reopen.
-A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. One action definition supplies the desktop shortcuts, Details sheet and
+A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. Starting or ending a selection moves no row: long titles keep the lines they had, and the selection bar takes New chat's room. Until the finger that held lifts, it can press nothing else, so it never selects a neighbour. One action definition supplies the desktop shortcuts, Details sheet and
 swipe tray, including availability, labels and pending state.
 With the Chat workspace Feature Preview enabled, phone Chats rows follow the finger on a left
 swipe and snap to reveal labelled actions. Only one row's tray stays open.
@@ -1022,6 +1077,8 @@ link to a message in the current chat takes precedence without adding a Back
 step. A link from one transcript to another chat creates a history entry.
 Back restores the originating chat, including its draft and reading position
 when that message is still available. Forward reopens the linked chat.
+A linked message that fits the transcript is centered. A taller one opens at
+its first line.
 Leaving before a message link can resolve keeps the reader's previous place.
 If a pending message arrives while the Inbox covers the reader, **Back to chat**
 reveals that message once the transcript is visible again.
@@ -1322,7 +1379,12 @@ caller. A failed turn's error card also offers **Troubleshoot this**, outside a
 replay, to a caller who may start a chat: it opens a new Station Assistant
 conversation seeded with the error and this conversation's ids
 ([troubleshoot with an agent](troubleshoot-in-app.md)), and sends nothing to
-this one. After a reload, or on another device, the newest turn's error card
+this one. An engine's expired sign-in offers **Sign in** instead, in the chat
+for Claude Code and Codex, or says who can where this device may not. Once
+Station knows that it works again, the same card offers Send again, or
+**Continue** when the turn had already done something: a fixed prompt that asks
+the agent to check its work first, under one send key per refused turn. The
+transcript shows that prompt as "Continued after signing in". After a reload, or on another device, the newest turn's error card
 is rebuilt from its stored failure with the same actions; an older failure the
 person has moved past shows its message without Send again. Send again resends
 only the failed turn's own message: a turn the engine opened has no message of
@@ -1374,7 +1436,16 @@ once anything follows it, that line folds by height and the row leads with
 the headline instead (**Checking the adapter · 412 words**). Open, it reads
 **Reasoning** and the body says the rest. A settled row keeps each step where
 it streamed, as that one closed line, so the answer does not move when the
-turn settles. A turn that
+turn settles.
+
+If Station accepted a turn but could not record how it ended, Chat keeps any
+partial reply and shows **Station could not record how this turn ended. Check
+the result before sending more work.** The Session stays **Blocked** across
+restart. The notice offers no Continue or Retry because the work may already
+have taken effect. A matching terminal settles the original reply. A new turn
+also clears the current warning.
+
+A turn that
 ended with nothing to draw (no text, tool or file rows, or only reasoning the
 reader hides) keeps its row as one line, **No reply**, or **Canceled** when it
 was stopped, with the turn's actions at the end of that line, so both are the
@@ -1386,7 +1457,9 @@ other cut to one line with the full text as its tooltip). Who stopped it comes
 from Station's `session.stop-settled` record and the recovery abort's marker,
 not from the reason text. Recovery's restart notice is dropped under a row that
 already says "Station restarted mid-turn"; a partial answer keeps it as its own
-line. Where it shows, the notice is one of Station's transcript markers, not a
+line. A stopped turn that has text ends with the same words in italics:
+*Canceled* for the person's own Stop, otherwise the short line. Where it shows,
+the restart notice is one of Station's transcript markers, not a
 message: **Interrupted when Station restarted**, or **Interrupted when the
 agent exited** with "Nothing is running now." when the engine process ended
 under a Station that kept running. Any other stored reason reads
@@ -1610,7 +1683,9 @@ without the directory retain the explicitly labelled loaded-window map.
   (measured on the column, not the viewport); a hidden rail unmounts its
   preview, so no Escape is spent on a preview nobody can see. A chat switch
   starts the rail over, dropping any hover, focus or dismissed preview.
-- **Markers.** A tick carries at most one marker. An indexed failed outcome,
+- **Markers.** A tick carries at most one marker. A loaded warning for the
+  same Session and turn takes priority and reads **Outcome unknown** in the
+  preview and the accessible name. Otherwise an indexed failed outcome,
   or a loaded reply carrying the projected runtime error (`runtimeError`),
   marks the turn as ended with an error; otherwise a loaded standalone sub-agent row marks
   it as having started a sub-agent. Sub-agents shown inside a reply's tool
@@ -1730,14 +1805,15 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    caret, and Commands); **Work in this
    project** (Open terminal, which places the Project's Terminal in the bottom dock
    region with a shell open, adopting a running one, even where the pane would
-   otherwise show its kind picker (`requestProjectShell`); Open in Coding, which switches to the chat's coding layout, where the same
-   chat shows; Delegate…); and **This conversation** (Continue with another agent…,
+   otherwise show its kind picker (`requestProjectShell`); Open in Chats, which opens this chat on the Chats page filtered to
+   its Project (built-in Coding's address now redirects there), not offered with the Chat workspace preview on, where the chat and
+   its panels already sit side by side; a plugin layout that owns Chat keeps its own Open in entry; Delegate…); and **This conversation** (Continue with another agent…,
    then Reset agent context… last, in the error tone). Open terminal is offered on a
    desktop region host only, and is disabled with its reason as visible row text when
    the chat has no working directory or the dock is bound to another Project (the
    Terminal pane binds to the dock's Project). In a Project chat, the header also
-   offers a direct **Open in Coding** button (and keeps **Open in Coding** / desktop
-   **Open terminal** in the chat actions menu) so moving to Coding or Terminal stays
+   offers a direct **Open in Chats** button (and keeps **Open in Chats** / desktop
+   **Open terminal** in the chat actions menu) so moving to Chats or Terminal stays
    one tap away without crowding the composer's `+` menu. On phones (`data-phone-compact`),
    the single-row composer bar folds **Attach files**, **Saved drafts**, **Clear message**,
    **Mention a file or chat**, and **Ask about a screen…** into the leading `+` sheet, removing
@@ -2015,8 +2091,10 @@ current adapter declaration sent by session snapshots and conversation-open
 responses. A missing declaration is unknown; the client does not infer it from
 provider names. While the Session projection is pending, the mode picker and
 pending list show **Loading steering support…**. Once that read settles without
-a declaration, they disclose that steering is unavailable; neither Send-as-steer
-nor Retry-steering is offered. Follow-up Retry remains available. A durable
+a declaration, they explain that Station could not confirm steering support
+and suggest queuing the message for the next turn. The Queue control keeps
+the missing profile diagnostic in its tooltip. Station offers neither
+Send-as-steer nor Retry-steering. Follow-up Retry remains available. A durable
 steer already queued waits while Session materialization has not registered an
 adapter. A registered adapter without a declaration, or a declared placement of
 `none`, refuses it with `unsupported-engine` before any handoff.
@@ -2284,8 +2362,9 @@ simple per-device preference rather than claiming to detect an attached keyboard
   that shows the reader again, before that frame paints, so the reader's
   place does not shift on return.
 - A send the engine refuses because of its attachments
-  (`attachment_input_unsupported`) is shown as one chat error with **Remove
-  attachments** instead of Retry, because the same send would be refused
+  (`attachment_input_unsupported`), or that Station refuses because the disk is
+  almost full or its limit for files is reached, is shown as one chat error with
+  **Remove attachments** instead of Retry, because the same send would be refused
   again. On a conversation whose sends never took, the session failure banner
   defers to that error instead of repeating it.
 

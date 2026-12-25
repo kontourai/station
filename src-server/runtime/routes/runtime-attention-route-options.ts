@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import type { createAttentionRoutes } from '../../routes/orchestration/attention.js';
 import { scopeDispatch } from '../../routes/orchestration/dispatch-scope.js';
 import { isNonPersonCaller } from '../../routes/plugins/plugin-person-approval.js';
+import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import {
   pairingScopeSatisfiesHttpRoute,
   requiredPairingScope,
@@ -44,6 +45,8 @@ export interface RuntimeAttentionRouteDependencies {
    * passkey confirmation, whatever its own scope holds, so it is a decider.
    */
   operatorSessionCurrent?: (request: Request, credential: string) => boolean;
+  /** Read under the automations' own rules. Absent on a hosted Station. */
+  stoppedAutomations?: AttentionRouteOptions['viewerStoppedAutomations'];
 }
 
 /**
@@ -56,6 +59,9 @@ export function runtimeAttentionRouteOptions(
 ): AttentionRouteOptions {
   return {
     readAuthorityForRequest: deps.readAuthorityForRequest,
+    ...(deps.stoppedAutomations
+      ? { viewerStoppedAutomations: deps.stoppedAutomations }
+      : {}),
     // #2323 S5 review M6: plugin proposals are addressed to the operator,
     // decided by the same resolver `/api/plugin-proposals` reads.
     // Station's own agents resolve as the operator too; they see none
@@ -194,6 +200,7 @@ export function runtimePairingDecisionFor(
         device &&
         principal.standing === 'owner-device' &&
         security.credentialHasOwnerStanding?.(credential) === true,
+      ownerInPerson: isOperatorInPersonNotAgent(request),
     },
     pending,
   );

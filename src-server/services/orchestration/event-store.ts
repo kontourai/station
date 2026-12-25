@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { SQLOutputValue, StatementSync } from 'node:sqlite';
-import { getCallSites } from 'node:util';
+import { getCallSites, isDeepStrictEqual } from 'node:util';
 import {
   awaitTurnResolution,
   createPreparedTurnClaim,
@@ -46,7 +46,6 @@ import {
   CHAT_ATTACHMENT_MAX_DATA_URL_LENGTH,
   CHAT_ATTACHMENT_MAX_NAME_LENGTH,
   CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
-  CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES,
   CHAT_ATTACHMENT_MAX_TOTAL_BYTES,
   type PersistedChatAttachment,
   parseChatAttachmentDataUrl,
@@ -81,6 +80,8 @@ import {
   type SteerTurnResult,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  ATTACHMENT_DISK_LOW_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   type ProviderSession,
   SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
   SESSION_AGENT_DISPLAY_NAME_METADATA_KEY,
@@ -215,6 +216,7 @@ import { USAGE_PROJECTION_CACHE_MIGRATION } from '../../domain/migrations/030-us
 import { ensureConversationForkContextRelationColumn } from '../../domain/migrations/031-conversation-fork-context-relation.js';
 import { ensureRunnerCapacity } from '../../domain/migrations/033-runner-capacity.js';
 import { SHARED_COMPUTE_GENERATIONS_MIGRATION } from '../../domain/migrations/033-shared-compute-generations.js';
+import { CONVERSATION_NAMES_MIGRATION } from '../../domain/migrations/034-conversation-names.js';
 import {
   type CanonicalProposedChangeLookup,
   type RevisionAttributionAuthority,
@@ -294,6 +296,7 @@ import {
 import { publishApprovalDecisions } from './approval-choices.js';
 import {
   AttachmentBlobStore,
+  AttachmentRefusedError,
   attachmentBlobRefFor,
   isAttachmentBlobRef,
 } from './attachment-blob-store.js';
@@ -546,6 +549,7 @@ import {
 import {
   createSqliteThreadInboxStore,
   type ThreadInboxStore,
+  threadInboxFiles,
 } from './thread-inbox.js';
 import {
   MAX_TOOL_RESULT_DESCRIPTOR_ID_BYTES,
@@ -553,12 +557,14 @@ import {
   MAX_TOOL_RESULT_DESCRIPTOR_OUTPUT_BYTES,
 } from './thread-tool-result-adapter.js';
 import {
-  ACP_TRANSCRIPT_REPLY_SQL,
+  capSearchText,
   cjkSearchTerms,
   messageOwnerScopeKey,
   messageTenantScopeKey,
+  olderRepliesPending,
   querySessionOwner,
   queryTranscriptMessages,
+  wholeReply,
 } from './transcript-search-queries.js';
 import {
   isPersonAuthoredTurn,
@@ -892,12 +898,17 @@ const SESSION_INVENTORY_GROUP_METHODS: Readonly<
  * `cumulativeCostSegmentsFor`.
  * Shared by the windowed usage rollup and the per-conversation usage tree so
  * the two cannot attribute one event differently.
+ *
+ * The two-method lookups are pinned to the history index. Left to itself
+ * SQLite takes `(thread_id, sequence)` to satisfy the ORDER BY and, when no
+ * configuration names the field, walks the thread's whole history once per
+ * usage row.
  */
 const USAGE_RECEIPT_EVENT_SELECT = `SELECT e.id, e.provider, e.thread_id, e.turn_id, e.method, e.payload,
                 e.created_at, e.observed_at, e.sequence, e.global_sequence,
                 COALESCE(cs.conversation_id, h.thread_id) AS conversation_id,
                 (SELECT json_extract(config.payload, '$.metadata.taskId')
-                   FROM orchestration_events config
+                   FROM orchestration_events config INDEXED BY idx_events_history_projection
                   WHERE config.thread_id = e.thread_id
                     AND config.sequence <= e.sequence
                     AND config.method IN ('session.started', 'session.configured')
@@ -922,7 +933,7 @@ const USAGE_RECEIPT_EVENT_SELECT = `SELECT e.id, e.provider, e.thread_id, e.turn
                       OR json_type(config.payload, '$.model') = 'text')
                   ORDER BY config.sequence DESC LIMIT 1) AS model,
                 (SELECT json_quote(json_extract(config.payload, '$.metadata.usageAccountKey'))
-                   FROM orchestration_events config
+                   FROM orchestration_events config INDEXED BY idx_events_history_projection
                   WHERE config.thread_id = e.thread_id
                     AND config.sequence <= e.sequence
                     AND config.method IN ('session.started', 'session.configured')
@@ -1251,23 +1262,6 @@ const CLAUDE_NOTICE_START_PAIR_SQL = `
   AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.metadata.trigger') END) = 'provider'
   AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.inputKind') END) IS NOT 'steer'
   AND (CASE WHEN json_valid(marker.payload) THEN json_extract(marker.payload, '$.namespace') END) = '${CLAUDE_TRANSCRIPT_NAMESPACE}'`;
-
-/**
- * Indexed text per message. Both FTS projections store and tokenize what
- * they are given inside the append savepoint, so a 16 MiB reply would cost
- * several times that; search covers the first 256 KiB of a message.
- */
-const MESSAGE_SEARCH_MAX_INDEXED_BYTES = 256 * 1024;
-
-function capSearchText(text: string): string {
-  if (Buffer.byteLength(text, 'utf8') <= MESSAGE_SEARCH_MAX_INDEXED_BYTES)
-    return text;
-  // A cut inside a multi-byte character decodes to U+FFFD; drop it.
-  return Buffer.from(text, 'utf8')
-    .subarray(0, MESSAGE_SEARCH_MAX_INDEXED_BYTES)
-    .toString('utf8')
-    .replace(/\uFFFD+$/u, '');
-}
 
 /** SQLite function: whether an unresolved completion stands in the transcript. */
 const UNRESOLVED_COMPLETION_STANDS_SQL_FUNCTION =
@@ -2628,10 +2622,13 @@ export interface ConversationHistoryRecord {
 
 /**
  * Where a runtime conversation's history title came from (#4266): derived from
- * a prompt, supplied with the start (a delegation title), or generated by the
- * title model. Only a `'prompt'` (or legacy NULL) title is ever replaced.
+ * a prompt, supplied with the start (a delegation title), generated by the
+ * title model, or given by a person. Only a `'prompt'` (or legacy NULL) title
+ * is ever replaced. `'user'` is never stored in the history row: it marks a
+ * name read from `orchestration_conversation_names`.
  */
 export type ConversationHistoryTitleSource =
+  | 'user'
   | 'prompt'
   | 'provider'
   | 'generated';
@@ -2672,6 +2669,9 @@ const NATIVE_INVOCATION_STARTUP_ATTEMPTS = 8;
  * startup by replaying its complete event ledger at once.
  */
 export const MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE = 500;
+/** Events walked in one step; only the turns that end in it are read. */
+const WHOLE_REPLY_BACKFILL_WINDOW = 1_000;
+
 /**
  * One year adds 0.000000365 to FTS5's ascending score: enough to settle an
  * equal textual match by recency, but too small to displace material BM25
@@ -2923,6 +2923,9 @@ interface NativeForkNoticeCapture {
   eventDigests: ReadonlyMap<string, string>;
   notices: NativeForkNotice[];
 }
+
+/** How many bytes a base64 text of this length holds. */
+const decodedBytes = (encoded: number) => Math.ceil((encoded * 3) / 4);
 
 export class EventStore extends SessionListingReader {
   private nativeForkNoticeCapture?: NativeForkNoticeCapture;
@@ -3531,6 +3534,7 @@ export class EventStore extends SessionListingReader {
       this.sweepOrphanedEventContent();
       // #373: lifetime usage's per-thread fold cache and its watermark.
       this.db.exec(USAGE_PROJECTION_CACHE_MIGRATION);
+      this.db.exec(CONVERSATION_NAMES_MIGRATION);
       this.db.exec(SHARED_COMPUTE_GENERATIONS_MIGRATION);
       this.db
         .prepare(
@@ -3561,6 +3565,14 @@ export class EventStore extends SessionListingReader {
       this.conversationContextBoundaries =
         this.composeConversationContextBoundaries();
       this.conversationContextBoundaries.reconcileAtBoot();
+      // Answers up to here were indexed by an older version. Later ones are whole.
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO orchestration_message_search_reply_backfill
+             (id, last_global_sequence, target_global_sequence, updated_at)
+           SELECT 1, 0, coalesce(max(global_sequence), 0), ? FROM orchestration_events`,
+        )
+        .run(new Date().toISOString());
       if (this.backfillNextMessageSearchProjection()) {
         this.scheduleMessageSearchBackfill();
       }
@@ -4459,6 +4471,17 @@ export class EventStore extends SessionListingReader {
     return row?.parentId;
   }
 
+  /** Whether any turn of this Session was ever recorded, or failed as one. */
+  hasRecordedTurn(threadId: string): boolean {
+    return Boolean(
+      this.db
+        .prepare(
+          "SELECT 1 FROM orchestration_events WHERE thread_id=? AND (method IN ('turn.started','turn.completed','turn.aborted') OR (method='runtime.error' AND turn_id IS NOT NULL)) LIMIT 1",
+        )
+        .get(threadId),
+    );
+  }
+
   /** Immutable original event for replaying a server-projected input receipt. */
   readPersistedTurnStartMetadata(
     threadId: string,
@@ -4797,29 +4820,32 @@ export class EventStore extends SessionListingReader {
   }
 
   /**
-   * Whether `encodedBytes` more would still fit the per-chat and per-Station
-   * attachment budget user uploads draw on. Read-only: projection decides with
-   * it, and the append writes the charge.
+   * Why `encodedBytes` more of a tool's images are not kept: this chat's
+   * budget, which user uploads draw on too, the disk, or a limit somebody set.
+   * Read-only: projection decides with it, and the append writes the charge.
    */
-  private toolImageCapacityAllows(
+  private toolImageRefusal(
     threadId: string,
     encodedBytes: number,
-  ): boolean {
+  ): string | undefined {
     const row = this.db
       .prepare(
-        `SELECT
-           COALESCE((SELECT encoded_bytes FROM orchestration_attachment_quota
-                      WHERE thread_id = ?), 0) AS thread_bytes,
-           (SELECT COALESCE(SUM(encoded_bytes), 0)
-              FROM orchestration_attachment_quota) AS store_bytes`,
+        'SELECT encoded_bytes FROM orchestration_attachment_quota WHERE thread_id = ?',
       )
-      .get(threadId) as { thread_bytes: number; store_bytes: number };
-    return (
-      Number(row.thread_bytes) + encodedBytes <=
-        CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES &&
-      Number(row.store_bytes) + encodedBytes <=
-        CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES
-    );
+      .get(threadId) as { encoded_bytes: number } | undefined;
+    if (
+      Number(row?.encoded_bytes ?? 0) + encodedBytes >
+      CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES
+    )
+      return "could not be stored: this chat's attachment storage is full";
+    switch (this.attachmentBlobs.refusal(decodedBytes(encodedBytes))?.code) {
+      case ATTACHMENT_DISK_LOW_CODE:
+        return 'could not be stored: the computer Station runs on is almost full';
+      case ATTACHMENT_LIMIT_REACHED_CODE:
+        return "could not be stored: this Station's limit for files is reached";
+      default:
+        return undefined;
+    }
   }
 
   /**
@@ -4997,17 +5023,12 @@ export class EventStore extends SessionListingReader {
       if (!pending.charges.has(ref)) {
         let planned = 0;
         for (const bytes of pending.charges.values()) planned += bytes;
-        if (
-          !this.toolImageCapacityAllows(
-            event.threadId,
-            planned + dataUrl.length,
-          )
-        ) {
-          notKept.push({
-            name: attachment.name,
-            reason:
-              "could not be stored: this chat's attachment storage is full",
-          });
+        const reason = this.toolImageRefusal(
+          event.threadId,
+          planned + dataUrl.length,
+        );
+        if (reason) {
+          notKept.push({ name: attachment.name, reason });
           return descriptor;
         }
         pending.charges.set(ref, dataUrl.length);
@@ -5616,7 +5637,7 @@ export class EventStore extends SessionListingReader {
     // A rollback below — or `appendEventIfAbsent` skipping a duplicate — can
     // therefore leave bytes on disk that no binding references. They are
     // unreachable (the route authorizes through bindings, and there are none)
-    // and bounded by retention, so they are wasted space rather than exposure.
+    // and removed after a week, so they are wasted space rather than exposure.
     let workItemAdmission: SessionWorkItemTerminalAdmission | undefined;
     // An opening failure is intentionally outside the try: no candidate has
     // been taken yet, so there is no process-local claim to settle.
@@ -7859,6 +7880,10 @@ export class EventStore extends SessionListingReader {
     incomingEncodedBytes: number,
   ): void {
     if (incomingEncodedBytes <= 0) return;
+    const refusal = this.attachmentBlobs.refusal(
+      decodedBytes(incomingEncodedBytes),
+    );
+    if (refusal) throw refusal;
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const session = this.db
@@ -7868,28 +7893,14 @@ export class EventStore extends SessionListingReader {
            WHERE thread_id = ?`,
         )
         .get(threadId) as { bytes?: number } | undefined;
-      const total = this.db
-        .prepare(
-          `SELECT COALESCE(SUM(encoded_bytes), 0) AS bytes
-           FROM orchestration_attachment_quota`,
-        )
-        .get() as { bytes?: number } | undefined;
       const sessionBytes = Number(session?.bytes ?? 0);
-      const storeBytes = Number(total?.bytes ?? 0);
       if (
         sessionBytes + incomingEncodedBytes >
         CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES
       ) {
-        throw new Error(
+        throw new AttachmentRefusedError(
+          ATTACHMENT_LIMIT_REACHED_CODE,
           'This chat has reached its attachment history limit. Start a new chat to attach more files.',
-        );
-      }
-      if (
-        storeBytes + incomingEncodedBytes >
-        CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES
-      ) {
-        throw new Error(
-          'Station attachment storage is full. Remove old chat history before attaching more files.',
         );
       }
       this.db
@@ -8502,11 +8513,13 @@ export class EventStore extends SessionListingReader {
     const payload = omitTranscriptBodies
       ? "CASE WHEN json_valid(payload) THEN json_remove(payload, '$.prompt', '$.attachments', '$.outputText', '$.delta') ELSE payload END"
       : 'payload';
+    // `+sequence` sorts the named rows instead of walking the thread's whole
+    // history in order. Not INDEXED BY: this also reads the archive database.
     const rows = this.retention.read(threadId, (db) =>
       (db === this.db ? this.cachedStatement.bind(this) : db.prepare.bind(db))(
         `SELECT ${payload} AS payload, observed_at FROM orchestration_events WHERE thread_id = ?
        ${methods ? `AND (method IN (${methods.map(() => '?').join(', ')}) ${includeLatest ? 'OR sequence = (SELECT MAX(sequence) FROM orchestration_events WHERE thread_id = ?)' : ''})` : ''}
-       ORDER BY sequence ASC`,
+       ORDER BY ${methods && !includeLatest ? '+sequence' : 'sequence'} ASC`,
       ).all(
         threadId,
         ...(methods ?? []),
@@ -9832,7 +9845,7 @@ export class EventStore extends SessionListingReader {
                        THEN 1 ELSE 0 END AS resumed,
                   CASE WHEN method = 'token-usage.updated'
                        THEN json_extract(payload, '$.reportedCostUsd') END AS cost
-             FROM orchestration_events${maximumEvidenceRows === undefined ? '' : ' INDEXED BY idx_events_history_projection'}
+             FROM orchestration_events INDEXED BY idx_events_history_projection
             WHERE thread_id IN (${chunk.map(() => '?').join(', ')})
               AND method IN ('session.started', 'token-usage.updated')
               AND json_valid(payload)
@@ -10278,6 +10291,22 @@ export class EventStore extends SessionListingReader {
     return latest;
   }
 
+  /** The turn a keyed send started in this Session, from the log itself. */
+  turnStartedByClientTurn(
+    threadId: string,
+    clientTurnId: string,
+  ): string | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT turn_id FROM orchestration_events
+          WHERE thread_id = ? AND method = 'turn.started' AND json_valid(payload)
+            AND json_extract(payload, '$.clientTurnId') = ?
+          ORDER BY sequence ASC LIMIT 1`,
+      )
+      .get(threadId, clientTurnId) as { turn_id: string | null } | undefined;
+    return row?.turn_id ?? undefined;
+  }
+
   /** Read only the opening of a person's first prompt, even when the text
    * spilled. Never hydrate the transcript, attachments or later replies. */
   firstPersonPromptPrefix(threadId: string): string | undefined {
@@ -10632,6 +10661,12 @@ export class EventStore extends SessionListingReader {
    * `threadIds` (the conversation id, then its sessions) that has one.
    */
   conversationTitle(threadIds: readonly string[]): string | undefined {
+    // A name a person gave outranks every automatic title, whatever it says.
+    const names = this.conversationNamesForThreads(threadIds);
+    for (const threadId of threadIds) {
+      const name = names.get(threadId);
+      if (name !== undefined) return name;
+    }
     const statement = this.db.prepare(
       `SELECT title FROM orchestration_conversation_history WHERE thread_id = ?`,
     );
@@ -10647,6 +10682,28 @@ export class EventStore extends SessionListingReader {
       lowContent ??= row.title;
     }
     return lowContent;
+  }
+
+  /**
+   * Give a conversation the name a person chose, or remove it so its automatic
+   * title shows again. `name` is already validated by the caller.
+   */
+  setConversationName(conversationId: string, name: string | undefined): void {
+    if (name === undefined)
+      this.db
+        .prepare(
+          'DELETE FROM orchestration_conversation_names WHERE conversation_id = ?',
+        )
+        .run(conversationId);
+    else
+      this.db
+        .prepare(
+          `INSERT INTO orchestration_conversation_names (conversation_id, name, named_at)
+           VALUES (?, ?, ?)
+           ON CONFLICT(conversation_id) DO UPDATE SET
+             name = excluded.name, named_at = excluded.named_at`,
+        )
+        .run(conversationId, name, new Date().toISOString());
   }
 
   /**
@@ -11545,7 +11602,7 @@ export class EventStore extends SessionListingReader {
         `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ? AND method IN (${placeholders})
-           ORDER BY sequence ASC`,
+           ORDER BY +sequence ASC`,
       )
       .all(threadId, ...methods)
       .map((row) => this.mapEventRow(row));
@@ -11556,7 +11613,8 @@ export class EventStore extends SessionListingReader {
    * `limit` rows, through the `(thread_id, turn_id, sequence)` index, so
    * reading a settled turn's output never scans the rest of a long Session or
    * an unbounded turn. A caller that must know whether the turn had more asks
-   * for one row past its bound.
+   * for one row past its bound. `window: 'latest'` keeps the turn's last
+   * `limit` rows instead of its first, still oldest first.
    */
   listTurnEventsByMethods(
     threadId: string,
@@ -11565,6 +11623,7 @@ export class EventStore extends SessionListingReader {
     limit: number,
     invocationId?: string,
     afterSequence = 0,
+    window: 'earliest' | 'latest' = 'earliest',
   ): PersistedRuntimeEvent[] {
     if (methods.length === 0) {
       throw new Error('An event-method query requires at least one method');
@@ -11576,14 +11635,14 @@ export class EventStore extends SessionListingReader {
       throw new Error('A turn event cursor must be a non-negative integer');
     }
     const placeholders = methods.map(() => '?').join(', ');
-    return (
+    const rows = (
       this.db
         .prepare(
           `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ? AND turn_id = ? AND sequence > ? AND method IN (${placeholders})
              ${invocationId === undefined ? '' : "AND json_extract(payload, '$.invocationId') = ?"}
-           ORDER BY sequence ASC
+           ORDER BY sequence ${window === 'latest' ? 'DESC' : 'ASC'}
            LIMIT ?`,
         )
         .all(
@@ -11595,6 +11654,7 @@ export class EventStore extends SessionListingReader {
           limit,
         ) as Record<string, unknown>[]
     ).map((row) => this.mapEventRow(row));
+    return window === 'latest' ? rows.reverse() : rows;
   }
 
   listEventsByMethodsAfterSequence(
@@ -12510,10 +12570,22 @@ export class EventStore extends SessionListingReader {
     );
   }
 
-  historyCurrent(revision: string, signal?: AbortSignal) {
+  /** Whether a ranked page still holds, read on the owning connection. */
+  historyCurrent(
+    ranked: Pick<
+      ReturnType<WorkerProjectionReader['rankHistory']>,
+      'revision' | 'stamp' | 'page'
+    >,
+    signal?: AbortSignal,
+  ) {
     signal?.throwIfAborted();
     if (this.isClosed) throw new Error('Session inventory reader closed');
-    return inventoryRevision(this.db) === revision;
+    return (
+      inventoryRevision(this.db) === ranked.revision ||
+      new WorkerProjectionReader(this.db).historyStamp(
+        ranked.page.records.map((row) => row.threadId),
+      ) === ranked.stamp
+    );
   }
 
   // Only cold activity seeds outlive a page. A local append already seeded
@@ -14379,6 +14451,7 @@ export class EventStore extends SessionListingReader {
       this.db.prepare(`SELECT s.thread_id, s.status, s.updated_at, h.title, h.project_slug, h.agent_slug
       FROM provider_session_state s LEFT JOIN orchestration_conversation_history h ON h.thread_id=s.thread_id
       WHERE s.thread_id IN (SELECT value FROM json_each(?)) AND COALESCE(s.ephemeral,0)=0`);
+    const names = this.conversationNamesForThreads(ids);
     for (const row of read.all(JSON.stringify(ids))) {
       const sessionId = String(row.thread_id);
       result.set(sessionId, {
@@ -14387,7 +14460,9 @@ export class EventStore extends SessionListingReader {
           this.conversationForSession(sessionId)?.conversationId ?? sessionId,
         project:
           typeof row.project_slug === 'string' ? row.project_slug : undefined,
-        title: typeof row.title === 'string' ? row.title : undefined,
+        title:
+          names.get(sessionId) ??
+          (typeof row.title === 'string' ? row.title : undefined),
         agent: typeof row.agent_slug === 'string' ? row.agent_slug : undefined,
         status: String(row.status),
         at: String(row.updated_at),
@@ -14402,6 +14477,52 @@ export class EventStore extends SessionListingReader {
         'SELECT 1 FROM orchestration_events WHERE thread_id=? AND turn_id=? LIMIT 1',
       )
       .get(sessionId, turnId);
+  }
+
+  /** Whether the turn this thread's latest error ended had used a tool. */
+  latestErrorCutOffWork(threadId: string): boolean {
+    return (
+      this.cachedStatement(
+        `SELECT 1 FROM orchestration_events
+          WHERE thread_id = ? AND method = 'tool.started'
+            AND turn_id = (
+              SELECT turn_id FROM orchestration_events
+               WHERE thread_id = ? AND method = 'runtime.error'
+                 AND turn_id IS NOT NULL
+               ORDER BY rowid DESC LIMIT 1)
+          LIMIT 1`,
+      ).get(threadId, threadId) !== undefined
+    );
+  }
+
+  /** Whether two Sessions run the same Agent on the same engine and folder. */
+  sameSessionBinding(threadId: string, otherThreadId: string): boolean {
+    const binding = this.cachedStatement(
+      `SELECT provider,
+              json_extract(payload, '$.cwd') AS cwd,
+              json_extract(payload, '$.metadata.targetId') AS agent,
+              json_extract(payload, '$.metadata.executionAgentId') AS executionAgent,
+              json_extract(payload, '$.metadata.connectionId') AS connection
+         FROM orchestration_events
+        WHERE thread_id = ? AND method = 'session.configured'
+          AND json_extract(payload, '$.metadata.targetKind') = 'agent'
+        ORDER BY rowid DESC LIMIT 1`,
+    );
+    const one = binding.get(threadId);
+    return (
+      one !== undefined && isDeepStrictEqual(one, binding.get(otherThreadId))
+    );
+  }
+
+  /** The account key the engine session of this thread was started with. */
+  readSessionAccountKey(threadId: string): string | undefined {
+    const row = this.cachedStatement(
+      `SELECT json_extract(payload, '$.metadata.usageAccountKey') AS key
+         FROM orchestration_events
+        WHERE thread_id = ? AND method = 'session.configured'
+        ORDER BY rowid DESC LIMIT 1`,
+    ).get(threadId) as { key?: unknown } | undefined;
+    return typeof row?.key === 'string' ? row.key : undefined;
   }
 
   readSessionByThread(threadId: string): ProviderSession | undefined {
@@ -18199,17 +18320,22 @@ export class EventStore extends SessionListingReader {
     // Captured before the deletes, resolved after the commit: deleting a file
     // is not transactional, so unlinking before COMMIT would destroy bytes a
     // rollback then restores reachability to. Dying between the two leaves
-    // unreferenced bytes that retention reclaims — the recoverable direction.
-    const boundRefs = (
-      this.db
-        .prepare(
-          'SELECT blob_ref FROM orchestration_attachment_refs WHERE thread_id = ?',
-        )
-        .all(threadId) as Array<{ blob_ref: string }>
-    ).map((row) => row.blob_ref);
+    // unreferenced bytes that `removeUnusedAttachments` takes — the
+    // recoverable direction.
     // #3568: opened before the transaction, because opening it migrates the
     // inbox's tables in a transaction of its own.
     const threadInbox = this.threadInboxStore();
+    const files = new Set([
+      ...(
+        this.db
+          .prepare(
+            'SELECT blob_ref FROM orchestration_attachment_refs WHERE thread_id = ?',
+          )
+          .all(threadId) as Array<{ blob_ref: string }>
+      ).map((row) => row.blob_ref),
+      // Those of messages still waiting to be sent have no row there.
+      ...threadInboxFiles(threadInbox.list(threadId)),
+    ]);
     // #3628: opened here for the same reason (its schema is created on open).
     const coordinator = this.coordinatorStore();
     this.db.exec('BEGIN IMMEDIATE');
@@ -18375,7 +18501,10 @@ export class EventStore extends SessionListingReader {
         .prepare(
           `DELETE FROM orchestration_message_search_projection
           WHERE event_id IN (
-             SELECT id FROM orchestration_events WHERE thread_id = ?
+             SELECT id FROM orchestration_events WHERE thread_id = ?1
+             UNION ALL
+             SELECT id || '#earlier' FROM orchestration_events
+              WHERE thread_id = ?1 AND method = 'turn.completed'
            )`,
         )
         .run(threadId);
@@ -18383,7 +18512,10 @@ export class EventStore extends SessionListingReader {
         .prepare(
           `DELETE FROM orchestration_message_search_projection_v3
            WHERE event_id IN (
-             SELECT id FROM orchestration_events WHERE thread_id = ?
+             SELECT id FROM orchestration_events WHERE thread_id = ?1
+             UNION ALL
+             SELECT id || '#earlier' FROM orchestration_events
+              WHERE thread_id = ?1 AND method = 'turn.completed'
            )`,
         )
         .run(threadId);
@@ -18466,6 +18598,11 @@ export class EventStore extends SessionListingReader {
           'DELETE FROM orchestration_conversation_history WHERE thread_id = ?',
         )
         .run(threadId);
+      this.db
+        .prepare(
+          'DELETE FROM orchestration_conversation_names WHERE conversation_id = ?',
+        )
+        .run(threadId);
       this.cachedStatement(
         'DELETE FROM orchestration_conversation_history_quarantine WHERE thread_id = ?',
       ).run(threadId);
@@ -18523,17 +18660,48 @@ export class EventStore extends SessionListingReader {
       );
     // Deleting a conversation must delete the pasted screenshot, not merely
     // make it unreachable. Content addressing means the bytes may still belong
-    // to another thread, so only a blob with no bindings left is reclaimed —
-    // and because reads and re-attachments re-date a blob, one shared with any
-    // live thread would otherwise never age out at all.
-    for (const ref of boundRefs) {
-      const stillBound = this.db
-        .prepare(
-          'SELECT 1 FROM orchestration_attachment_refs WHERE blob_ref = ? LIMIT 1',
-        )
-        .get(ref);
-      if (!stillBound) this.attachmentBlobs.removeByRef(ref);
+    // to another thread, so only a blob nothing names any more goes.
+    if (!files.size) return;
+    try {
+      const used = this.attachmentsInUse();
+      for (const ref of files)
+        if (!used(ref)) this.attachmentBlobs.removeByRef(ref);
+    } catch (error) {
+      // The conversation is gone already; the daily check takes its files.
+      logger.warn('Files of a deleted conversation are removed later', {
+        threadId,
+        error: errorMessage(error),
+      });
     }
+  }
+
+  /**
+   * Whether a chat still uses a file: by an event, or by a message that waits
+   * to be sent. The second has no event yet, so the table does not know it.
+   */
+  private attachmentsInUse(): (ref: string) => boolean {
+    const bound = this.db.prepare(
+      'SELECT 1 FROM orchestration_attachment_refs WHERE blob_ref = ? LIMIT 1',
+    );
+    const waiting = new Set(
+      threadInboxFiles(this.threadInboxStore().listOpen()),
+    );
+    return (ref) => waiting.has(ref) || !!bound.get(ref);
+  }
+
+  private unusedAttachmentsRemovedOn?: number;
+
+  /**
+   * Once a day: the files no chat uses. A message taken back before it was
+   * sent leaves its files behind, and so does a stop between storing a file
+   * and recording its event, or between deleting a chat and deleting its files.
+   */
+  removeUnusedAttachments(now: number): void {
+    const today = Math.floor(now / 86_400_000);
+    if (this.unusedAttachmentsRemovedOn === today) return;
+    const removed = this.attachmentBlobs.removeUnused(this.attachmentsInUse());
+    this.unusedAttachmentsRemovedOn = today;
+    if (removed) logger.info('Removed files no chat uses', { removed });
   }
 
   /**
@@ -18958,13 +19126,16 @@ export class EventStore extends SessionListingReader {
     // duplicate payload projection; preparation itself is part of the
     // bounded startup query budget.
     if (threads.length === 0) return;
+    // A chat without a project never leaves this set, so this runs for it on
+    // every boot. `+sequence` keeps SQLite on a `(thread_id, method)` index: to
+    // satisfy a plain ORDER BY it would walk the thread's whole history.
     const selectProject = this.db.prepare(
       `SELECT payload FROM orchestration_events
        WHERE thread_id = ?
          AND method IN ('session.started', 'session.configured')
          AND json_valid(payload)
          AND json_type(payload, '$.metadata.projectSlug') = 'text'
-       ORDER BY sequence DESC
+       ORDER BY +sequence DESC
        LIMIT 1`,
     );
     const updateProject = this.db.prepare(
@@ -18998,15 +19169,13 @@ export class EventStore extends SessionListingReader {
     for (const projection of MESSAGE_SEARCH_PROJECTIONS) {
       if (this.backfillMessageSearchProjection(projection)) return true;
     }
-    return this.backfillMessageSearchProjection(undefined);
+    return this.backfillWholeReplies();
   }
 
   private backfillMessageSearchProjection(
-    projection: MessageSearchProjection | undefined,
+    projection: MessageSearchProjection,
   ): boolean {
-    // An existing cursor can already be past completions without outputText.
-    const backfillTable =
-      projection?.backfillTable ?? 'orchestration_message_search_acp_backfill';
+    const { backfillTable } = projection;
     const cursor = this.db
       .prepare(
         `SELECT last_global_sequence FROM ${backfillTable}
@@ -19039,13 +19208,7 @@ export class EventStore extends SessionListingReader {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const event of events) {
-        if (
-          !projection &&
-          (event.provider !== 'acp' || event.method !== 'turn.completed')
-        )
-          continue;
         const payload = parseMessageSearchEvent(event.payload);
-        if (!projection && payload?.outputText !== undefined) continue;
         if (!payload) continue;
         this.projectMessageSearchEvent(
           {
@@ -19076,6 +19239,73 @@ export class EventStore extends SessionListingReader {
       this.db.exec('ROLLBACK');
       throw error;
     }
+  }
+
+  /**
+   * Answers indexed by their closing text only: adds what the agent wrote
+   * before it. That is a second entry, because this index can find an entry to
+   * replace only by reading all of them.
+   */
+  private backfillWholeReplies(): boolean {
+    const cursor = this.db
+      .prepare(
+        `SELECT last_global_sequence AS last, target_global_sequence AS target
+           FROM orchestration_message_search_reply_backfill WHERE id = 1`,
+      )
+      .get() as { last: number; target: number };
+    if (cursor.last >= cursor.target) return false;
+    const until = Math.min(
+      cursor.last + WHOLE_REPLY_BACKFILL_WINDOW,
+      cursor.target,
+    );
+    const turns = this.db
+      .prepare(
+        `SELECT id, provider, thread_id, turn_id, payload, created_at
+           FROM orchestration_events
+          WHERE global_sequence > ? AND global_sequence <= ?
+            AND +method = 'turn.completed' AND turn_id IS NOT NULL
+          ORDER BY global_sequence ASC`,
+      )
+      .all(cursor.last, until) as Array<{
+      id: string;
+      provider: CanonicalRuntimeEvent['provider'];
+      thread_id: string;
+      turn_id: string;
+      payload: string;
+      created_at: string;
+    }>;
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const turn of turns) {
+        const payload = parseMessageSearchEvent(turn.payload);
+        if (!payload) continue;
+        const event = {
+          ...payload,
+          eventId: turn.id,
+          provider: turn.provider,
+          threadId: turn.thread_id,
+          turnId: turn.turn_id,
+          method: 'turn.completed',
+          createdAt: turn.created_at,
+        } as Extract<CanonicalRuntimeEvent, { method: 'turn.completed' }>;
+        this.projectOlderReply(event);
+      }
+      this.db
+        .prepare(
+          `UPDATE orchestration_message_search_reply_backfill
+              SET last_global_sequence = ?, updated_at = ? WHERE id = 1`,
+        )
+        .run(until, new Date().toISOString());
+      this.db.exec('COMMIT');
+      return until < cursor.target;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  olderRepliesPending(): boolean {
+    return olderRepliesPending(this.db);
   }
 
   /** Yield between fixed windows; shutdown cancels the next background step. */
@@ -19115,70 +19345,112 @@ export class EventStore extends SessionListingReader {
     });
   }
 
-  /** Write the two message kinds search is allowed to expose. */
   private projectMessageSearchEvent(
     event: CanonicalRuntimeEvent,
     projection?: MessageSearchProjection,
   ): void {
-    // The live append passes the raw event (full text); the backfill reads
-    // the stored form, whose long text is a reference to its content row.
-    const text = (value: unknown): string | undefined => {
-      if (typeof value === 'string') return value;
-      if (isRuntimeEventContentRef(value) && value.kind === 'string')
-        return this.readEventContentBody(event.threadId, value.ref)?.body;
-      return undefined;
-    };
+    const text = (value: unknown) => this.eventText(event.threadId, value);
     const prompt =
       event.method === 'turn.started' ? text(event.prompt) : undefined;
-    let reply =
+    const closing =
       event.method === 'turn.completed' ? text(event.outputText) : undefined;
-    if (
-      event.method === 'turn.completed' &&
-      event.turnId &&
-      event.outputText === undefined
-    ) {
-      const row = this.db
-        .prepare(
-          `SELECT ${ACP_TRANSCRIPT_REPLY_SQL} AS reply FROM orchestration_events e WHERE e.id = ?`,
-        )
-        .get(event.eventId) as { reply: string | null } | undefined;
-      reply = row?.reply ?? undefined;
-    }
+    const reply =
+      event.method === 'turn.completed' && event.turnId
+        ? wholeReply(
+            this.db,
+            { threadId: event.threadId, turnId: event.turnId },
+            closing,
+          ).text || closing
+        : closing;
     const entry =
       prompt !== undefined
         ? { role: 'user' as const, content: capSearchText(prompt) }
         : reply !== undefined
-          ? { role: 'assistant' as const, content: capSearchText(reply) }
+          ? {
+              role: 'assistant' as const,
+              content: capSearchText(reply),
+            }
           : undefined;
     if (!entry?.content.trim()) return;
-    const scope = this.cachedStatement(
-      `SELECT owner_user_id, tenant_id FROM orchestration_conversation_history
-         WHERE thread_id = ?`,
-    ).get(event.threadId) as
-      | { owner_user_id: string | null; tenant_id: string | null }
-      | undefined;
-    // An unbound conversation is quarantined and never becomes searchable.
-    if (!scope?.owner_user_id) return;
-    const searchableScope = {
-      ownerUserId: scope.owner_user_id,
-      tenantId: scope.tenant_id,
-    };
+    const searchableScope = this.searchableScope(event.threadId);
+    if (!searchableScope) return;
     const projections = projection ? [projection] : MESSAGE_SEARCH_PROJECTIONS;
     for (const target of projections) {
       this.projectMessageSearchEntry(event, entry, searchableScope, target);
     }
   }
 
+  /**
+   * The live append passes the raw event (full text); the backfill reads the
+   * stored form, whose long text is a reference to its content row.
+   */
+  private eventText(threadId: string, value: unknown): string | undefined {
+    if (typeof value === 'string') return value;
+    if (isRuntimeEventContentRef(value) && value.kind === 'string')
+      return this.readEventContentBody(threadId, value.ref)?.body;
+    return undefined;
+  }
+
+  /** An unbound conversation is quarantined and never becomes searchable. */
+  private searchableScope(
+    threadId: string,
+  ): { ownerUserId: string; tenantId: string | null } | undefined {
+    const scope = this.cachedStatement(
+      `SELECT owner_user_id, tenant_id FROM orchestration_conversation_history
+         WHERE thread_id = ?`,
+    ).get(threadId) as
+      | { owner_user_id: string | null; tenant_id: string | null }
+      | undefined;
+    return scope?.owner_user_id
+      ? { ownerUserId: scope.owner_user_id, tenantId: scope.tenant_id }
+      : undefined;
+  }
+
+  /** What `backfillWholeReplies` adds for one answer. */
+  private projectOlderReply(
+    event: Extract<CanonicalRuntimeEvent, { method: 'turn.completed' }>,
+  ): void {
+    const scope = event.turnId && this.searchableScope(event.threadId);
+    if (!scope) return;
+    const closing = this.eventText(event.threadId, event.outputText);
+    const { text } = wholeReply(
+      this.db,
+      { threadId: event.threadId, turnId: event.turnId as string },
+      closing,
+    );
+    const at = closing?.trim() ? text.lastIndexOf(closing.trim()) : -1;
+    const earlier =
+      at < 0
+        ? text
+        : text.slice(0, at) + text.slice(at + closing!.trim().length);
+    for (const target of MESSAGE_SEARCH_PROJECTIONS) {
+      const indexed = this.cachedStatement(
+        `SELECT 1 FROM ${target.projectionTable} WHERE event_id = ?`,
+      ).get(event.eventId);
+      const content = (indexed ? earlier : text).trim();
+      if (content)
+        this.projectMessageSearchEntry(
+          event,
+          { role: 'assistant', content },
+          scope,
+          target,
+          indexed ? `${event.eventId}#earlier` : event.eventId,
+        );
+    }
+  }
+
+  /** Write the two message kinds search is allowed to expose. */
   private projectMessageSearchEntry(
     event: CanonicalRuntimeEvent,
     entry: { role: 'user' | 'assistant'; content: string },
     scope: { ownerUserId: string; tenantId: string | null },
     projection: MessageSearchProjection,
+    ledgerId = event.eventId,
   ): void {
     const projected = this.cachedStatement(
       `INSERT OR IGNORE INTO ${projection.projectionTable}
           (event_id) VALUES (?)`,
-    ).run(event.eventId) as { changes: number };
+    ).run(ledgerId) as { changes: number };
     if (projected.changes === 0) return;
     if (projection.cjkAware) {
       this.db

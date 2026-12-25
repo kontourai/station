@@ -246,6 +246,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
 
   // Generates a synthetic frame and encodes a private WebM with real FFmpeg when available.
   'src-server/services/browser/__tests__/browser-human-recording.test.ts',
+  // Starts one idle Node child that holds a browser profile, and waits until
+  // the system no longer lists it, before the profile may go.
+  'src-server/services/browser/__tests__/browser-project-deletion.test.ts',
   // Explicit opt-in ffmpeg fixture; owns its video, children and Project home.
   'src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts',
   'src-server/services/walkthroughs/__tests__/walkthrough-media-regressions.integration.test.ts',
@@ -331,6 +334,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Repository acquisition drives real hardened Git clone and checkout processes.
   'src-server/services/projects/__tests__/repository-acquisition-service.test.ts',
   'src-server/services/projects/__tests__/repository-acquisition-service.cancel.test.ts',
+  // A second process links an outside file in and out of the Library while reads race it.
+  'src-server/services/projects/__tests__/project-library-uploads.link-race.process.test.ts',
   'src-server/utils/__tests__/git-exec.cancellable.test.ts',
   // The Windows stop assertion spies on execFile without launching a child.
   'src-server/utils/__tests__/process-group-exec.test.ts',
@@ -754,7 +759,15 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2961: six real claimants race the one host-owner claim, and a real
   // SIGKILLed process proves stale-sidecar reclamation.
   'packages/shared/src/__tests__/instance-registry.test.ts',
+  // Runs one `sh` to prove the command a refusal names is safe to paste.
+  'packages/shared/src/__tests__/station-home-update-hold.test.ts',
+  // Reads folder permissions with one PowerShell run, on Windows only.
+  'packages/shared/src/__tests__/station-home-kept-data.test.ts',
+  // Runs small node children to prove when a quiet command is ended.
+  'packages/shared/src/__tests__/station-home-progress.test.ts',
   'packages/shared/src/__tests__/lifecycle-events.test.ts',
+  // Real child processes contend for a lock whose release was made to fail.
+  'packages/shared/src/__tests__/file-mutation-lock-release.test.ts',
   // #2012: a real child runtime races the home maintenance ownership fence.
   'packages/shared/src/__tests__/station-home-lifecycle.test.ts',
   'scripts/__tests__/builder-delivery-viewer-import-gate.test.ts',
@@ -993,6 +1006,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // bash against disposable Git repositories (merge, worktree, judge child,
   // a fake npm standing in for the capture).
   'scripts/__tests__/gallery-pr-composition.test.ts',
+  // Starts the wrapper and a stand-in runner, once through a bash pipe.
+  'scripts/__tests__/e2e-public-log.test.ts',
   // Launches one headless Chromium for the gallery audit's fixture pages.
   'scripts/__tests__/gallery-ui-audit.browser.test.ts',
   // Launches one headless Chromium for the gallery error-surface probe's
@@ -1196,6 +1211,14 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2675 D: runs the real fixed service launcher as a process, with real
   // versioned child processes, against throwaway install roots and homes.
   'scripts/__tests__/service-launcher.test.ts',
+  // Runs the real process supervisor and server on throwaway homes, ephemeral
+  // ports, to prove which process may open a home whose update is trialled.
+  'scripts/__tests__/service-update-admission.test.ts',
+  // Settles a failed update against the real launcher, as service-launcher.test.
+  'scripts/__tests__/service-update-recovery.test.ts',
+  // Stops applying a choice at every change to the disk, one short child each,
+  // and starts the real launcher on what is left; no wall-clock assertion.
+  'scripts/__tests__/service-update-interruptions.test.ts',
   // #2675 D: installs two fixture archives with the real install.sh and runs
   // the real launcher, whose child stages with install.sh again.
   'scripts/__tests__/service-launcher-e2e.test.ts',
@@ -1399,6 +1422,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // the second verifier attempt and the recorded finality. Bounded,
   // single-shot children against fixture files; no network.
   'scripts/__tests__/nightly-finalize-runner-loss.test.ts',
+  'scripts/__tests__/nightly-retry.test.ts',
   // Proves the published-packages
   // JSON parse's success and refusal exit statuses as a real child process,
   // the same "gate as a real child" shape as the entry-point gates above.
@@ -1422,6 +1446,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // throwaway git repos (known-bad fixtures and false-positive controls) and
   // against this repository, same shape as the entry above.
   'scripts/__tests__/test-path-import-gate.test.ts',
+  // Each runs its ratchet in a child Node where one TypeScript entry point
+  // throws, to prove that the ratchet no longer reaches it.
+  'scripts/__tests__/anchored-menu-ratchet.test.ts',
+  'scripts/__tests__/state-primitives-ratchet.test.ts',
   // Runs the durability branch gate in a throwaway Git repository.
   'scripts/__tests__/durability-provider-branches.test.ts',
   'scripts/__tests__/trust-reconcile-manifest.test.ts',
@@ -1441,9 +1469,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Executes the Station three-state readiness boundary as a real child so
   // its JSON and 0/1/2 process contract cannot be mistaken for a unit mock.
   'scripts/__tests__/veritas-readiness-evidence.test.ts',
+  'scripts/__tests__/veritas-repo-map.test.ts',
   'scripts/__tests__/verification-stress.test.ts',
   'scripts/__tests__/verify-desktop-clean-checkout.test.ts',
   // Vite's real page/worker fixture owns an esbuild service child.
+  'scripts/__tests__/vite-import-helper.test.ts',
   'scripts/__tests__/vite-ui-assets.test.ts',
   // Same real Vite build fixture shape, so the same esbuild service child.
   'scripts/__tests__/vite-third-party-licenses.test.ts',
@@ -1701,6 +1731,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Task binding mounts the real renderer over a public diff route and real Git fixture.
   'src-ui/src/__tests__/TaskWorkspaceView.test.tsx',
   'src-server/services/projects/__tests__/workspace-diff-service.test.ts',
+  // Commits chosen files in real repositories and reads each commit with plain git.
+  'src-server/services/projects/__tests__/commit-choice.test.ts',
   // Capture primitives exercise real Git repositories, including storage exclusion.
   'src-server/routes/__tests__/browser-agent-capture.test.ts',
   'src-server/routes/__tests__/device-agent-capture.test.ts',
@@ -1809,9 +1841,13 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Real source process crash and paired loopback standby promotion.
   'src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-launch-bootstrap.test.ts',
+  // A second process keeps replacing the identity record while this one reads.
+  'src-server/services/ssh/__tests__/environment-record-replaced.process.test.ts',
   // #2675: runs the Windows identity probe (System32 PowerShell) against a
   // real child node.exe; it runs only on win32, in the Windows PR job.
   'packages/cli/src/__tests__/windows-process-identity.process.test.ts',
+  // The same, for Station's permission program under foreign module paths.
+  'packages/shared/src/__tests__/windows-powershell-modules.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-worker-probe.test.ts',
   // Timing-sensitive responsive-UI suites: no child_process import, kept out
   // of the ordinary pool so a loaded host cannot turn their waits into flakes.
@@ -1841,6 +1877,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Owns Chromium to render the approval pickers under a managed ceiling (#4518).
   'src-ui/src/__tests__/approval-ceiling-pickers.browser.test.tsx',
   'src-ui/src/__tests__/agent-model-picker.browser.test.tsx',
+  // Owns Chromium: jsdom keeps focus on a button that becomes disabled.
+  'src-ui/src/__tests__/action-control-focus.browser.test.tsx',
   // Owns Chromium to render the composer approval sheet under a managed ceiling (#4518).
   'src-ui/src/__tests__/composer-mode-sheet-managed.browser.test.tsx',
   // Mounted Coding tool navigation and sticky controls own a Chromium instance.

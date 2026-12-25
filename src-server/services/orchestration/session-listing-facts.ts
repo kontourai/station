@@ -214,6 +214,37 @@ export abstract class SessionListingReader extends ConversationHistoryQuery {
   }
 
   /**
+   * The name a person gave each thread's conversation; a thread whose
+   * conversation has none is absent. One chunked query for the whole set, like
+   * the reads around it.
+   */
+  conversationNamesForThreads(
+    threadIds: readonly string[],
+  ): Map<string, string> {
+    const result = new Map<string, string>();
+    for (const chunk of this.chunkArray(
+      [...new Set(threadIds)],
+      EVENT_STORE_BATCH_CHUNK_SIZE,
+    )) {
+      const rows = this.db
+        .prepare(
+          `SELECT ids.value AS thread_id, n.name
+           FROM json_each(?) ids
+           LEFT JOIN orchestration_conversation_sessions s
+             ON s.session_id = ids.value
+           JOIN orchestration_conversation_names n
+             ON n.conversation_id = COALESCE(s.conversation_id, ids.value)`,
+        )
+        .all(JSON.stringify(chunk)) as Array<{
+        thread_id: string;
+        name: string;
+      }>;
+      for (const row of rows) result.set(row.thread_id, row.name);
+    }
+    return result;
+  }
+
+  /**
    * #2310: what the store knows about each thread's whole CONVERSATION that
    * the thread's own events cannot say — the lineage half of the Draft
    * derivation (`deriveSessionDraft`). Over every Session of the conversation
@@ -807,7 +838,59 @@ export class WorkerProjectionReader extends SessionListingReader {
     const lineage = this.conversationLineageForThreads(
       page.records.map((row) => row.threadId),
     );
-    return { revision: inventoryRevision(this.db), page, lineage };
+    return {
+      revision: inventoryRevision(this.db),
+      stamp: this.historyStamp(page.records.map((row) => row.threadId)),
+      page,
+      lineage,
+    };
+  }
+
+  /**
+   * #6915: what a ranked page depends on. The inventory revision also moves on
+   * every stored event, because each one touches its session row, so a page
+   * read beside a stream compares this instead. It leaves out timestamps and
+   * the resume cursor, and counts sessions so one added or removed elsewhere
+   * still restarts the read.
+   */
+  historyStamp(ids: readonly string[]): string {
+    const rows: unknown[] = [];
+    for (
+      let offset = 0;
+      offset < ids.length;
+      offset += EVENT_STORE_BATCH_CHUNK_SIZE
+    ) {
+      const chunk = ids.slice(offset, offset + EVENT_STORE_BATCH_CHUNK_SIZE);
+      rows.push(
+        this.db
+          .prepare(
+            `SELECT h.thread_id, h.owner_user_id, h.tenant_id, h.agent_slug,
+                    s.provider, s.status, s.model, s.cwd, s.control_mode,
+                    s.tenant_execution_context,
+                    (SELECT e.sequence FROM orchestration_events e
+                     WHERE e.thread_id = h.thread_id
+                       AND e.method IN ('session.started', 'session.configured')
+                     ORDER BY e.sequence DESC LIMIT 1) AS configured
+             FROM orchestration_conversation_history h
+             LEFT JOIN provider_session_state s ON s.thread_id = h.thread_id
+             WHERE h.thread_id IN (${chunk.map(() => '?').join(', ')})
+             ORDER BY h.thread_id`,
+          )
+          .all(...chunk),
+      );
+    }
+    const sessions = this.db
+      .prepare(
+        'SELECT COUNT(*) AS count FROM orchestration_conversation_sessions',
+      )
+      .get();
+    return JSON.stringify([
+      sessions,
+      rows,
+      [...this.conversationLineageForThreads(ids)].sort(([a], [b]) =>
+        a < b ? -1 : 1,
+      ),
+    ]);
   }
 
   historyFacts(
@@ -829,7 +912,6 @@ export class WorkerProjectionReader extends SessionListingReader {
     );
     const activity = this.activitySeeds(cold);
     return {
-      revision: inventoryRevision(this.db),
       tails,
       accepted,
       providers,

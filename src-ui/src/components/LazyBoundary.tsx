@@ -1,5 +1,6 @@
 import {
   Component,
+  type ComponentProps,
   type ComponentType,
   createContext,
   createElement,
@@ -11,14 +12,16 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { useOwnFailure } from '../hooks/useOwnFailure';
 import { ActionOverflowMenu } from './ActionOverflowMenu';
 import { Button } from './Button';
 import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
-import { WarningGlyph } from './icons/Glyph';
+import { CloseGlyph, WarningGlyph } from './icons/Glyph';
 import { ErrorState } from './state/ErrorState';
 import './LazyBoundary.css';
 
 type AnyLoad = () => Promise<{ default: ComponentType<any> }>;
+export type LazyBoundaryLoad = AnyLoad;
 type AnyLazy = LazyExoticComponent<ComponentType<any>>;
 
 /**
@@ -36,12 +39,73 @@ type AnyLazy = LazyExoticComponent<ComponentType<any>>;
 const sharedLazy = new WeakMap<AnyLoad, AnyLazy>();
 
 /**
+ * The boundaries on screen whose code did not arrive. A Station that was down
+ * serves it again once it is back, so `recoverLazyBoundaries` retries these.
+ */
+export const failedLazyBoundaries = new Set<{
+  readonly props: { load: LazyBoundaryLoad; retry: () => void };
+}>();
+
+/** Station's own stylesheets that did not download. */
+export const failedStylesheets = new Set<HTMLLinkElement>();
+// A failed resource reports to its element only, so this listens on the way
+// down. The build asks for a stylesheet once: without this, a retried surface
+// loads its code and draws unstyled.
+globalThis.document?.addEventListener(
+  'error',
+  ({ target }) => {
+    if (
+      target instanceof HTMLLinkElement &&
+      target.rel === 'stylesheet' &&
+      target.getAttribute('href')?.startsWith('/assets/')
+    )
+      failedStylesheets.add(target);
+  },
+  true,
+);
+
+/** Loaders whose import has failed; only these can be missing a stylesheet. */
+const failedLoads = new WeakSet<AnyLoad>();
+
+/**
+ * Runs a surface's loader. One that failed before first gets back any
+ * stylesheet that failed. One that did not just loads: code that is already
+ * here must appear during an outage, whatever else is missing.
+ */
+export function loadSurface(load: LazyBoundaryLoad): ReturnType<AnyLoad> {
+  if (!failedStylesheets.size || !failedLoads.has(load)) return load();
+  return import('./recoverLazyBoundaries')
+    .then(({ restoreStylesheets }) => restoreStylesheets())
+    .then(() => load());
+}
+
+interface FailedImport {
+  load: LazyBoundaryLoad;
+  /** Replaces a lazy component that would replay this rejection. */
+  renew?: () => void;
+}
+
+/** Tells an import that failed from a loaded surface that threw. */
+const importErrors = new WeakMap<object, FailedImport>();
+
+export function failedImport(error: unknown): FailedImport | undefined {
+  return importErrors.get(error as object);
+}
+
+/** Remembers why `load` rejected, for the boundary that catches it. */
+function rejected(load: AnyLoad, error: unknown, renew?: () => void): never {
+  failedLoads.add(load);
+  if (error instanceof Error) importErrors.set(error, { load, renew });
+  throw error;
+}
+
+/**
  * React gets the tracing promise, even when a loader reuses its own native
  * promise. Passing the loader promise through can hang a later lazy mount.
  */
 function traced(load: AnyLoad, onReject?: () => void): AnyLazy {
   return lazy(() =>
-    load().then(
+    loadSurface(load).then(
       (module) => {
         // A production build minifies `load.name`; it names the loader only
         // in development.
@@ -52,10 +116,30 @@ function traced(load: AnyLoad, onReject?: () => void): AnyLazy {
       },
       (error: unknown) => {
         onReject?.();
-        throw error;
+        return rejected(load, error);
       },
     ),
   );
+}
+
+/** A module-level lazy component whose failed import can be asked for again. */
+export function renewableLazy<T extends ComponentType<any>>(
+  load: () => Promise<{ default: T }>,
+  /** The module when it is already here, as a thenable that settles at once. */
+  ready?: () => Promise<{ default: T }> | undefined,
+): ComponentType<ComponentProps<T>> {
+  let page: AnyLazy;
+  const renew = () => {
+    page = lazy(
+      () =>
+        ready?.() ??
+        loadSurface(load).catch((error: unknown) =>
+          rejected(load, error, renew),
+        ),
+    );
+  };
+  renew();
+  return (props: ComponentProps<T>) => createElement(page, props);
 }
 
 function createSharedLazy(load: AnyLoad): AnyLazy {
@@ -111,12 +195,19 @@ function reloadStation() {
 
 export function LazyBoundaryError({
   onRetry,
+  onClose,
   surface,
 }: {
   onRetry: () => void;
+  /** For a message that floats over the page. */
+  onClose?: () => void;
   surface?: LazySurface;
 }) {
   const placement = useContext(LazyBoundaryPlacementContext);
+  // The sidebar's parts load by themselves, so nobody is waiting on one.
+  const quiet = placement !== 'page';
+  const own = useOwnFailure(quiet);
+  if (quiet && !own) return null;
   const thing = surface?.label ?? 'this part of Station';
   if (placement === 'rail') {
     return (
@@ -174,19 +265,37 @@ export function LazyBoundaryError({
       data-lazy-surface={surface?.id}
       role="alert"
     >
-      <span>Couldn't load {thing}.</span>
+      <span className={onClose && 'lazy-boundary__closable'}>
+        Couldn't load {thing}.
+      </span>
       <button type="button" onClick={onRetry}>
         Retry
       </button>
       <button type="button" onClick={reloadStation}>
-        Reload
+        Reload Station
       </button>
+      {onClose && (
+        <button
+          type="button"
+          className="lazy-boundary__close"
+          aria-label="Close"
+          onClick={onClose}
+        >
+          <CloseGlyph />
+        </button>
+      )}
     </div>
   );
 }
 
 class LazyImportErrorBoundary extends Component<
-  { children: ReactNode; onError: () => void; renderError: () => ReactNode },
+  {
+    children: ReactNode;
+    load: LazyBoundaryLoad;
+    onError: () => void;
+    renderError: () => ReactNode;
+    retry: () => void;
+  },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -195,8 +304,13 @@ class LazyImportErrorBoundary extends Component<
     return { failed: true };
   }
 
-  componentDidCatch() {
+  componentDidCatch(error: Error) {
     this.props.onError();
+    if (importErrors.has(error)) failedLazyBoundaries.add(this);
+  }
+
+  componentWillUnmount() {
+    failedLazyBoundaries.delete(this);
   }
 
   render() {
@@ -253,6 +367,8 @@ export function LazyBoundary<Props extends object>({
   return (
     <LazyImportErrorBoundary
       key={attempt}
+      load={load}
+      retry={retry}
       onError={() => forgetLazy(load, component)}
       renderError={() =>
         unavailable ? (

@@ -166,10 +166,12 @@ does the same for the Board templates and editor.
 Layouts appear beneath it, as a vertical list. Up/Down/Home/End move within
 that list's single tab stop. The disclosure folds the selected project's
 views; project selection and Layout selection still use canonical guarded
-navigation. Below its Layouts the selected project lists its channels and Task
-rooms (#4794): another vertical list with one tab stop, read only while the
-project is expanded, unread and counts from the server's read markers, and a
-quiet **New channel**. Opening one navigates to the room's address.
+navigation. Below its Layouts the selected project lists its channels (#4794):
+another vertical list with one tab stop, read only while the project is
+expanded, with unread marks and counts from the server's read markers. Task
+rooms open from Tasks. A quiet **New channel** appears for the operator and for
+members whose role can edit the Project; other members can still open every
+listed channel. Opening one navigates to the room's address.
 
 Clicking a collapsed project opens a popup with its Layouts followed by
 **Open project**. Layout and Board-availability reads are enabled only for visible
@@ -180,6 +182,8 @@ after a refusal retrying cannot change), a failed refresh keeps the held rows
 under a quiet note with Refresh, an offline device says **Offline** instead of
 a failure, and a confirmed empty answer says **Nothing here yet**. The rail
 shows a single mark for the failure, a Retry button only when Retry can help.
+While Station can't be reached, Projects and Apps stay quiet: the connection
+state speaks for them, and they load again when Station returns.
 Escape, focus leaving,
 outside pointer input, navigation and changing sidebar presentation dismiss
 the popup. The header's sidebar control toggles the desktop rail or the
@@ -214,6 +218,8 @@ The footer places labelled Customize and Settings rows at the bottom, with an
 icon-only Updates control and the account control beside Settings. (It once
 placed unlabelled Schedule and Customize icons on the left, and a collapsed
 rail put them behind **Sidebar utilities**; the quiet sidebar replaced both.)
+Customize and Settings are there from the first paint and stay when the rest of
+the footer cannot load.
 The account control shows the signed-in person's initials and opens My access,
 Profile, Ask Station for help and Open settings. Live work no longer appears
 in the footer, and Settings is a labelled row there, not a separate gear. The collapsed rail keeps every
@@ -395,9 +401,8 @@ current workspace-map refinement in D3 keeps the bell and its single projected
 count in the header; the original footer placement below remains design history.
 The Project row counts pending items that the same server projection
 assigns to that Project. A live orchestration approval takes its Project
-from its authorized Session. The collapsed map opens the same channel and
-Task room list as an expanded Project and keeps one tab stop across its
-conversation rows.
+from its authorized Session. The collapsed map opens the same channel list as
+an expanded Project and keeps one tab stop across its rows.
 
 Local connection and recovery facts are owned by the Station control and remain
 readable offline. Short client outcomes use toasts and local recent-message recall;

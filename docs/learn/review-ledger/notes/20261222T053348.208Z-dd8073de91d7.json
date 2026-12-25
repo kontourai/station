@@ -1,0 +1,25 @@
+{
+  "revision": "85421025d113888727a7a1dc0596f8660d1e2ab9",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Task room hook paragraphs. The added text states the optional enabled argument and its default, that refetch and fetchNextPage ignore it, and that a 401, 403 or 404 from discovery replaces an earlier result with denied while still reporting the error. Checked against projectTaskRooms.ts and its query-ordering and history-access tests.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"ProjectTaskRoomConversation now reads history only after discovery grants historyRead; a failed discovery offers Retry and a refusal withdraws earlier grants. Rechecked the Room navigation claims: a reloaded thread address still reopens from the Task room's authorized history, and Task room ownership is unchanged.","inputs":["docs/design/shared-task-channels.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"ProjectTaskRoomConversation now reads history only after discovery grants historyRead; a failed discovery offers Retry and a refusal withdraws earlier grants. Rechecked room history, reply and retry claims. The agent-request query, reply delivery and refusal handling are unchanged; a refresh after a sent reply now also requires the current history grant.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/query-domains/projectTaskRooms.ts","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"ProjectTaskRoomConversation now reads history only after discovery grants historyRead; a failed discovery offers Retry and a refusal withdraws earlier grants. Rechecked the Chats list and Task Room passages; independent Agent requests and work-chat selection are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"ProjectTaskRoomConversation now reads history only after discovery grants historyRead; a failed discovery offers Retry and a refusal withdraws earlier grants. Rechecked the Task walkthrough: Overview, Chat, Plan, Linked chats and Details keep the described roles. The page makes no claim about when history loads.","inputs":["docs/learn/walkthroughs.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"ProjectTaskRoomConversation now reads history only after discovery grants historyRead; a failed discovery offers Retry and a refusal withdraws earlier grants. Rechecked the workspace, convergence, revocation and restart claims; the shared stream and presence are unchanged. The browser lane was not rerun for this review.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"ProjectTaskRoomConversation now reads history only after discovery grants historyRead; a failed discovery offers Retry and a refusal withdraws earlier grants. Rechecked the Task Chat, Linked chats and room message steps; the controls and their order are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference gained one paragraph on Task room history and discovery. This guide only routes readers to that reference; its integration requirements are unaffected.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference gained the Task room history grant paragraph this file asks for when public behavior changes. The file's rules are unchanged, and the new query test checks both the canonical cache and the waiting caller.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The capture stays bound to its recorded revision. It shows the Plan tab's Brief and Task memory; this change affects only the Chat history list and the Raw room history disclosure in Details, neither of which it shows.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]}
+  ]
+}

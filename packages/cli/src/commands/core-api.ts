@@ -14,7 +14,22 @@ import {
   setClientRequestTimeout,
 } from '@kontourai/station-sdk/client';
 import { readActiveLocalStation } from '@kontourai/station-shared/active-local-station';
+import {
+  type ApiBaseSource,
+  getResolvedApiBase,
+  type ParsedCoreArgs,
+  parseCoreArgs,
+  parseRequestTimeoutEnv,
+  type ResolvedApiBase,
+  refuseRuntimeSelectors,
+  rememberResolvedApiBase,
+  STATION_TARGET_ADVICE,
+} from './cli-runtime-state.js';
 import { DEFAULT_SERVER_PORT } from './helpers.js';
+
+export type { ApiBaseSource, ParsedCoreArgs, ResolvedApiBase };
+export { getResolvedApiBase, parseCoreArgs, rememberResolvedApiBase };
+
 import {
   createLocalSelfHealCredentialResolver,
   isLocalSelfAuthCandidate,
@@ -41,20 +56,6 @@ function requireDirectStationTarget(station: {
     throw new Error(
       `Station "${station.name}" has a saved broker route, not a direct CLI connection. Connect through a separately configured direct Station until CLI broker transport is available.`,
     );
-}
-
-export interface ParsedCoreArgs {
-  flags: Record<string, string | boolean>;
-  positionals: string[];
-  /**
-   * Every value seen for each `--flag=value` occurrence, in argv order —
-   * `flags` only keeps the last (a bare `--flag` with no `=value` is never
-   * recorded here). Needed for a genuinely repeatable flag like
-   * `--model-option=key=value` (archive#978 AC7, `collectModelOptions`);
-   * every other flag ignores this and reads `flags` exactly as before —
-   * fully additive, no behavior change for existing callers.
-   */
-  repeatedFlags: Record<string, string[]>;
 }
 
 type JsonEnvelope<T> = {
@@ -85,49 +86,6 @@ export function describeApiError(value: unknown, fallback: string): string {
   return fallback;
 }
 
-export function parseCoreArgs(args: string[]): ParsedCoreArgs {
-  const flags: Record<string, string | boolean> = {};
-  const repeatedFlags: Record<string, string[]> = {};
-  const positionals: string[] = [];
-
-  for (const arg of args) {
-    if (!arg.startsWith('--')) {
-      positionals.push(arg);
-      continue;
-    }
-
-    const trimmed = arg.slice(2);
-    const equalsIndex = trimmed.indexOf('=');
-    if (equalsIndex === -1) {
-      if (trimmed === 'model-option') {
-        throw new Error('--model-option requires --model-option=key=value.');
-      }
-      if (trimmed === 'verbose') {
-        // A global diagnostic flag: command-specific allow-lists enumerate
-        // flags, so keep it readable but non-enumerable everywhere.
-        Object.defineProperty(flags, 'verbose', {
-          configurable: true,
-          enumerable: false,
-          value: true,
-        });
-      } else {
-        flags[trimmed] = true;
-      }
-      continue;
-    }
-
-    const key = trimmed.slice(0, equalsIndex);
-    const value = trimmed.slice(equalsIndex + 1);
-    flags[key] = value;
-    if (!repeatedFlags[key]) {
-      repeatedFlags[key] = [];
-    }
-    repeatedFlags[key].push(value);
-  }
-
-  return { flags, positionals, repeatedFlags };
-}
-
 /**
  * Strips trailing slashes and a trailing `/api` path segment from an
  * `--api-base` value. Every resource path constant in
@@ -146,23 +104,6 @@ function normalizeApiBase(value: string): string {
   const withoutTrailingSlashes = value.replace(/\/+$/, '');
   const withoutApiSuffix = withoutTrailingSlashes.replace(/\/api$/, '');
   return withoutApiSuffix.replace(/\/+$/, '') || withoutTrailingSlashes;
-}
-
-/** Where a resolved API base came from — used for legible errors and tests. */
-export type ApiBaseSource =
-  | 'api-base-flag'
-  | 'station-flag'
-  | 'station-env'
-  | 'project-station'
-  | 'default-station'
-  | 'active-local'
-  | 'loopback';
-
-export interface ResolvedApiBase {
-  apiBase: string;
-  source: ApiBaseSource;
-  /** Set when the base came from a named saved Station. */
-  station?: string;
 }
 
 /**
@@ -189,6 +130,7 @@ export function resolveApiBaseDetailed(
 }
 
 function computeApiBaseDetailed(parsed: ParsedCoreArgs): ResolvedApiBase {
+  refuseRuntimeSelectors(parsed.flags, STATION_TARGET_ADVICE);
   const explicit = parsed.flags['api-base'];
   if (explicit !== undefined && parsed.flags.station !== undefined) {
     throw new Error(
@@ -286,16 +228,6 @@ export function resolveApiBase(parsed: ParsedCoreArgs): string {
  * records the answer so the error formatter can name the URL and where it came
  * from instead of printing a bare `fetch failed`.
  */
-let lastResolvedApiBase: ResolvedApiBase | undefined;
-
-export function rememberResolvedApiBase(resolved: ResolvedApiBase): void {
-  lastResolvedApiBase = resolved;
-}
-
-export function getResolvedApiBase(): ResolvedApiBase | undefined {
-  return lastResolvedApiBase;
-}
-
 /** Deliberate, secret-free target disclosure for mutations and scripts. */
 export function printResolvedTarget(
   resolved: ResolvedApiBase = getResolvedApiBase()!,
@@ -321,18 +253,10 @@ export function printResolvedTarget(
  * `lifecycle.ts`, which already enforce their own deadlines.
  */
 export function configureRequestTimeout(): void {
-  const raw = process.env.STATION_REQUEST_TIMEOUT_MS;
-  if (raw === undefined || raw.trim() === '') {
-    setClientRequestTimeout(DEFAULT_CLIENT_REQUEST_TIMEOUT_MS);
-    return;
-  }
-  const parsedMs = Number(raw);
-  if (!Number.isFinite(parsedMs) || parsedMs < 0) {
-    throw new Error(
-      `STATION_REQUEST_TIMEOUT_MS must be a non-negative number of milliseconds (got "${raw}"). Use 0 to disable the request deadline.`,
-    );
-  }
-  setClientRequestTimeout(parsedMs);
+  const parsedMs = parseRequestTimeoutEnv();
+  setClientRequestTimeout(
+    parsedMs === undefined ? DEFAULT_CLIENT_REQUEST_TIMEOUT_MS : parsedMs,
+  );
 }
 
 /**

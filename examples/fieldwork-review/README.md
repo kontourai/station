@@ -10,7 +10,7 @@ opens Fieldwork's protected review application in a sandboxed frame.
 - Station owns project selection, path confinement, run metadata, host
   navigation, and the frame that presents the review application.
 - `@kontourai/fieldwork` owns run creation, review lifecycle, Survey's
-  review surface, and reviewed output. This example now pins `0.15.0`; the
+  review surface, and reviewed output. This example now pins `0.15.2`; the
   dependency update does not renew the earlier runtime or provider evidence.
 - The plugin creates its main `createFieldworkApplication()` facade lazily.
   Reviewed-source reads use additional short-lived owner facades, closed in
@@ -51,8 +51,10 @@ does not establish those live journeys or provider-backed run creation.
 
 The browser receives the review URL only after Station calls the Fieldwork
 application facade. The embedded frame is titled, sandboxed, and uses a
-no-referrer policy; Fieldwork retains its own review UI and theme inside that
-separate loopback origin.
+no-referrer policy; Fieldwork retains its own review UI inside that
+separate loopback origin. Station names its light or dark theme when it opens a
+review, and posts a `FieldworkHostTheme` message to that origin when it changes.
+An open review keeps its decisions when the theme changes.
 
 Run storage rejects symlinked owned-path components and corrupt indexes fail
 closed without being replaced. Request bodies are limited to 8 KiB. Before
@@ -67,6 +69,10 @@ and selecting a run do not request an export. Fieldwork's public facade emits
 its normal export event on success. An unreadable output is shown as a failed
 check. The public facade does not classify an unfinished review separately
 from other export failures.
+
+A review saved in a storage format newer than this Fieldwork reads, for example
+after Station is rolled back, is refused with 409 and asks the reader to update
+Station. The saved files are not changed. Other failures stay a generic 500.
 
 The run list is keyed to the API base and project. The output check also
 includes the run ID. A change of API base remounts the project view. See the

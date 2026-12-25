@@ -1,0 +1,7 @@
+{
+  "revision": "1744a55be18e0cca840ae08a582d738ccdf29217",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The Gallery capture now replaces each screen's page with an empty same-origin one before that screen's cleanup.  Checked the usage screens claim: the desktop and 390px mobile definitions are unchanged.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

@@ -17,18 +17,23 @@ import {
 import {
   acpCompletionFailureMessage,
   type CanonicalRuntimeEvent,
+  canonicalTerminalOutcome,
   isDeferredRetriableTurnError,
   isProviderTriggeredTurn,
+  type SessionStateChangedEvent,
 } from '@kontourai/station-contracts/runtime-events';
 import { stationControlRefusalView } from '@kontourai/station-contracts/station-control-refusal';
 import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import { PARALLEL_WRITER_WARNING_CODE } from '@kontourai/station-contracts/workspace-isolation';
 import { agentMessageInput, stationTurnOrigin } from './agent-message-frame.js';
 import {
+  abortReasonForDisplay,
   type ConversationMessage,
+  findInterleavedItemPart,
   isStationRestartContinuationTurn,
   isTurnInterruptedContinuationTurn,
   type MessagePart,
+  toolResultFileParts,
 } from './conversation-message.js';
 import {
   CLAUDE_TRANSCRIPT_NAMESPACE,
@@ -166,6 +171,10 @@ export const TURN_INTERRUPTED_CONTINUE_PROMPT =
 export const TURN_ENGINE_ENDED_CONTINUE_PROMPT =
   "Your engine process ended while your last turn was starting, so that turn may not have run, or may have run only in part. Before you continue, check what already happened: run `git status` and `git log` in the working directory, check the state of the Task's pull request and issue if this work has them, and look for background processes you started. Do not repeat a push, a pull request, a comment or any other action outside this working directory until you have confirmed it did not already happen. Then continue from where you stopped.";
 
+/** The Continue prompt after a login that expired in the middle of a turn. */
+export const SIGNED_IN_AGAIN_CONTINUE_PROMPT =
+  'Your sign-in expired in the middle of your last turn, and it works again now. Before you continue, check what that turn already did: run `git status` and `git log` in the working directory, and look for a push, a pull request, a comment or any other action outside it, so that nothing is done twice. Then continue from where you stopped.';
+
 /**
  * The Continue prompt for an interruption notice, chosen by the notice's
  * reason (the text after `[SYSTEM_EVENT] [TURN_INTERRUPTED]`): an exact
@@ -184,6 +193,7 @@ export {
   turnInterruptedContinueBoundaryId,
   turnInterruptedContinueClientTurnId,
 } from './conversation-message.js';
+export { findInterleavedItemPart, toolResultFileParts };
 
 /**
  * The `turn.aborted` reasons a forced Stop writes (cooperative-stop.ts),
@@ -194,6 +204,44 @@ export const FORCED_STOP_REASON =
   'Stopped after the cooperative cancel budget expired.';
 export const STALL_FORCED_STOP_REASON =
   'Stopped after the turn-stall window elapsed with no observed progress, then the cooperative cancel budget expired.';
+
+/** What a stopped turn says when there is nothing more to tell. */
+export const TURN_CANCELED_LABEL = 'Canceled';
+
+/** A stop with no reason worth showing: the person's own Stop. */
+const PLAIN_STOP_REASONS = new Set([
+  'interrupted',
+  'stopped',
+  'cancelled',
+  'canceled',
+]);
+
+/** Short lines for the stop reasons engines and Station write as tokens. */
+const STOP_REASON_LINES: ReadonlyMap<string, string> = new Map([
+  ['engine-restarted', 'The agent restarted'],
+  ['engine-ended-before-start', 'The agent exited before starting'],
+  ['superseded', 'Replaced by a newer message'],
+  [TURN_INTERRUPTED_MESSAGE, 'Station restarted mid-turn'],
+]);
+
+/**
+ * Why a turn stopped, for a person to read, or undefined for the person's own
+ * Stop. Station's record of who stopped it wins (`by`), then, for a forced Stop
+ * from before that record existed, the reason it wrote. Otherwise the engine's
+ * reason: a known token as a short line, anything else as written.
+ */
+export function stoppedTurnReason(
+  recorded: string | undefined,
+  by: 'person' | 'stall' | 'restart' | undefined,
+): string | undefined {
+  const reason = abortReasonForDisplay(recorded?.trim());
+  if (by === 'person' || (!by && reason === FORCED_STOP_REASON)) return;
+  if (by === 'stall' || (!by && reason === STALL_FORCED_STOP_REASON))
+    return 'No progress for too long';
+  if (by === 'restart') return 'Station restarted mid-turn';
+  if (!reason || PLAIN_STOP_REASONS.has(reason)) return;
+  return STOP_REASON_LINES.get(reason) ?? reason;
+}
 
 /**
  * Canonical observed assistant identity for an event-backed turn. The same
@@ -334,42 +382,71 @@ function completedTurnRecoveryFilter() {
   };
 }
 
-/**
- * The part a streamed delta belongs to when another item's text or reasoning
- * was written in between: engines such as OpenCode stream several assistant
- * messages at once (one message's reply text beside the next step's
- * reasoning), so a delta then names an item that is not the tail.
- *
- * Returns the index of the earlier `type` part whose id is `itemId`, only when
- * the run of text/reasoning parts after it was written by OTHER items (an
- * absent id, or the same id on the other type, proves nothing about
- * concurrency and keeps the delta in reading order). A tool or any other part
- * ends the search, so an item resumed across a tool call stays after it.
- * Returns -1 when the delta should follow the normal tail rule.
- */
-export function findInterleavedItemPart<P extends { type: string }>(
-  parts: readonly P[],
-  type: 'text' | 'reasoning',
-  itemId: string | undefined,
-  itemIdOf: (part: P) => string | undefined,
-): number {
-  if (!itemId) return -1;
-  for (let index = parts.length - 1; index >= 0; index -= 1) {
-    const part = parts[index]!;
-    if (part.type !== 'text' && part.type !== 'reasoning') return -1;
-    const id = itemIdOf(part);
-    if (id === undefined) return -1;
-    if (id === itemId) return part.type === type ? index : -1;
-  }
-  return -1;
+export const TURN_OBSERVATION_LOST_MESSAGE =
+  'Station could not record how this turn ended. Check the result before sending more work.';
+
+/** Neither a process exit nor a stale completion proves how this invocation ended. */
+function nextObservationLoss(
+  marker: SessionStateChangedEvent | undefined,
+  event: CanonicalRuntimeEvent,
+): SessionStateChangedEvent | undefined {
+  if (event.method === 'session.state-changed' && event.turnObservationLost)
+    return event;
+  if (!marker) return;
+  if (
+    event.method === 'turn.started' &&
+    event.inputKind !== 'steer' &&
+    (!marker.invocationId ||
+      event.invocationId ||
+      isProviderTriggeredTurn(event))
+  )
+    return;
+  if (
+    event.threadId === marker.threadId &&
+    event.provider === marker.provider &&
+    event.turnId === marker.turnId &&
+    event.invocationId === marker.invocationId &&
+    canonicalTerminalOutcome(event) &&
+    !(event.method === 'turn.aborted' && event.recoveryTerminal)
+  )
+    return;
+  return marker;
+}
+
+export function currentTurnObservationLoss(
+  events: readonly CanonicalRuntimeEvent[],
+): SessionStateChangedEvent | undefined {
+  return events.reduce<SessionStateChangedEvent | undefined>(
+    nextObservationLoss,
+    undefined,
+  );
 }
 
 export function projectRuntimeEventsToMessages(
   events: CanonicalRuntimeEvent[],
   options: ProjectRuntimeEventsOptions = {},
 ): ConversationMessage[] {
-  const filtered = withoutCompletedTurnRecovery(events);
-  const projection = createRuntimeMessageProjection(filtered, options);
+  let loss: SessionStateChangedEvent | undefined;
+  const keep = completedTurnRecoveryFilter();
+  const filtered = events.filter((event) => {
+    loss = nextObservationLoss(loss, event);
+    // A terminal that failed to settle this receipt must not supply text,
+    // provenance or an ending for this turn, even if a real terminal follows.
+    if (
+      loss &&
+      event.threadId === loss.threadId &&
+      event.turnId === loss.turnId &&
+      canonicalTerminalOutcome(event)
+    )
+      return false;
+    return keep(event);
+  });
+  const projection = createRuntimeMessageProjection(
+    filtered,
+    options,
+    undefined,
+    loss,
+  );
   for (const event of filtered) projection.append(event);
   return projection.finish();
 }
@@ -432,6 +509,7 @@ function createRuntimeMessageProjection(
   events: readonly CanonicalRuntimeEvent[],
   options: ProjectRuntimeEventsOptions,
   standingUnresolved?: StandingUnresolvedCompletions,
+  observationLoss?: SessionStateChangedEvent,
 ) {
   const messages: ConversationMessage[] = [];
   const turnKey = (
@@ -489,7 +567,13 @@ function createRuntimeMessageProjection(
   // sessions, whose request ids are only unique per session).
   const openApprovalParts = new Map<
     string,
-    { part: MessagePart; subagent: boolean; nonblocking?: true }
+    {
+      part: MessagePart;
+      subagent: boolean;
+      nonblocking?: true;
+      /** The turn that asked: the one named, else the one then open. */
+      turnKey: string | undefined;
+    }
   >();
   // #2316: the session whose `tool.started` created each tool part. Call ids
   // are only unique per session, and a lineage window folds several, so an
@@ -549,6 +633,7 @@ function createRuntimeMessageProjection(
     openApprovalParts.set(approvalKey(ev.threadId, ev.requestId), {
       part: target,
       subagent: isSubagentApprovalRequest(ev.payload),
+      turnKey: turnKey(ev.threadId, ev.turnId ?? turnIdentity),
     });
   };
   const approvalKey = (threadId: string, requestId: string) =>
@@ -838,7 +923,7 @@ function createRuntimeMessageProjection(
 
   /** station#3415: markers that arrived during the open turn. */
   let heldMarkers: Array<{
-    ev: { eventId?: string; createdAt?: string };
+    ev: { eventId?: string; createdAt?: string; method?: string };
     text: { betweenTurns: string; duringTurn: string };
     extra?: Pick<MessagePart, 'modelReroute'>;
   }> = [];
@@ -1055,7 +1140,7 @@ function createRuntimeMessageProjection(
     }
   };
   const holdOrPushMarker = (
-    ev: { eventId?: string; createdAt?: string },
+    ev: { eventId?: string; createdAt?: string; method?: string },
     text: { betweenTurns: string; duringTurn: string },
     extra?: Pick<MessagePart, 'modelReroute'>,
   ) => {
@@ -1070,12 +1155,10 @@ function createRuntimeMessageProjection(
    * session and turn.
    */
   const stopInitiators = new Map<string, 'user' | 'stall'>();
-  if (options.markEndedTurns) {
-    for (const ev of events) {
-      if (ev.method !== 'session.stop-settled' || !ev.initiatedBy) continue;
-      const key = turnKey(ev.threadId, ev.turnId);
-      if (key) stopInitiators.set(key, ev.initiatedBy);
-    }
+  for (const ev of events) {
+    if (ev.method !== 'session.stop-settled' || !ev.initiatedBy) continue;
+    const key = turnKey(ev.threadId, ev.turnId);
+    if (key) stopInitiators.set(key, ev.initiatedBy);
   }
 
   const recordStandingCompletion = (
@@ -1164,6 +1247,19 @@ function createRuntimeMessageProjection(
         waitingClaudeTurn = undefined;
       }
     }
+    // Adapters can report the end of an EARLIER turn, or of a send that never
+    // started, while the next turn streams. The open turn keeps its buffers,
+    // identity and requests. A terminal that names no turn still ends it.
+    const endedKey =
+      ev.method === 'turn.completed' ||
+      ev.method === 'turn.aborted' ||
+      (ev.method === 'runtime.error' && !isDeferredRetriableTurnError(ev))
+        ? turnKey(ev.threadId, ev.turnId)
+        : undefined;
+    const endsAnotherTurn =
+      endedKey !== undefined &&
+      turnIdentity !== undefined &&
+      endedKey !== turnKey(turnSessionId, turnIdentity);
     if (
       ev.method === 'turn.completed' ||
       ev.method === 'turn.aborted' ||
@@ -1173,6 +1269,7 @@ function createRuntimeMessageProjection(
         const owner =
           open.part.approvalThreadId ?? open.part.inputRequestRecord?.threadId;
         if (owner !== ev.threadId) continue;
+        if (endsAnotherTurn && open.turnKey !== endedKey) continue;
         if (!approvalRetiredBy(ev.method, open.subagent)) continue;
         // The pending-requests strip's rule (`pendingRequestRows.ts`): an
         // asynchronous question outlives the end of its turn.
@@ -1180,6 +1277,24 @@ function createRuntimeMessageProjection(
         retireApprovalCard(open.part, ev.createdAt);
         openApprovalParts.delete(key);
       }
+    }
+    if (endsAnotherTurn) {
+      if (ev.method === 'turn.aborted' && !standingUnresolved)
+        revokedAnswerTurns.add(endedKey);
+      if (ev.method === 'runtime.error') {
+        // After the open turn, never inside either answer, and said once.
+        const text = `Another turn failed: ${ev.message}`;
+        const ownRow =
+          messages[assistantMessageIndexByTurn.get(endedKey) ?? -1];
+        if (
+          !ownRow?.parts.some(
+            (part) => part.runtimeError && part.text?.includes(ev.message),
+          ) &&
+          !heldMarkers.some((held) => held.text.duringTurn === text)
+        )
+          holdOrPushMarker(ev, { betweenTurns: text, duringTurn: text });
+      }
+      return;
     }
     switch (ev.method) {
       case 'turn.started': {
@@ -1816,6 +1931,7 @@ function createRuntimeMessageProjection(
             part,
             subagent: isSubagentApprovalRequest(ev.payload),
             ...(ev.blocking === false ? { nonblocking: true as const } : {}),
+            turnKey: turnKey(ev.threadId, ev.turnId ?? turnIdentity),
           });
           return part;
         };
@@ -1952,23 +2068,24 @@ function createRuntimeMessageProjection(
         turnAnswerEligible = false;
         stamp(ev.createdAt);
         flushText();
+        const initiator = stopInitiators.get(
+          turnKey(ev.threadId, ev.turnId) ?? '',
+        );
+        const by = ev.recoveryTerminal
+          ? 'restart'
+          : initiator === 'user'
+            ? 'person'
+            : initiator;
         if (
           ev.reason &&
           !ev.recoveryTerminal &&
           !(options.markEndedTurns && parts.length === 0)
         )
-          parts.push({ type: 'text', text: `_${ev.reason}_` });
-        const initiator = stopInitiators.get(
-          turnKey(ev.threadId, ev.turnId) ?? '',
-        );
-        emitAssistantTurn(true, 'aborted', {
-          reason: ev.reason,
-          by: ev.recoveryTerminal
-            ? 'restart'
-            : initiator === 'user'
-              ? 'person'
-              : initiator,
-        });
+          parts.push({
+            type: 'text',
+            text: `_${stoppedTurnReason(ev.reason, by) ?? TURN_CANCELED_LABEL}_`,
+          });
+        emitAssistantTurn(true, 'aborted', { reason: ev.reason, by });
         break;
       }
       case 'turn.completed': {
@@ -2136,6 +2253,31 @@ function createRuntimeMessageProjection(
           openTurnSessionExited = true;
         break;
       case 'session.state-changed': {
+        // Closing the stream does not supply an outcome or a Continue action.
+        // If a real terminal arrived later, let it finish the original row.
+        if (ev === observationLoss && ev.turnObservationLost) {
+          if (
+            turnOpen &&
+            turnSessionId === ev.threadId &&
+            (!turnIdentity ||
+              turnIdentity === ev.turnObservationLost.providerTurnId)
+          )
+            emitAssistantTurn();
+          const label = TURN_OBSERVATION_LOST_MESSAGE;
+          pushTranscriptMarker(
+            ev,
+            { betweenTurns: label, duringTurn: label },
+            false,
+          );
+          const row = messages[messages.length - 1]!;
+          row.metadata = {
+            ...row.metadata,
+            sessionId: ev.threadId,
+            turnId: ev.turnObservationLost.providerTurnId,
+            turnObservationLost: true,
+          };
+          break;
+        }
         // station#4080 slice 1 (review round 1, M3): gate on
         // `interruptedTurnBoundary` — a field documented as written ONLY by
         // the boot-time interrupted-turn consumer — rather than on the
@@ -2144,8 +2286,7 @@ function createRuntimeMessageProjection(
         // vocabulary a future generic transition could legitimately
         // reproduce for an unrelated reason; this field cannot be minted by
         // anything else, so a fabricated triple with no field renders no
-        // banner. Every other `session.state-changed` still carries no chat
-        // content and falls through to `default` below.
+        // banner. Other state transitions carry no chat content.
         if (!ev.interruptedTurnBoundary?.boundaryId) {
           break;
         }
@@ -2174,9 +2315,7 @@ function createRuntimeMessageProjection(
       }
       default:
         // session.started/exited, token-usage.*, tool.progress, request.*,
-        // flow.*, policy.* carry no chat content — ignored. (An ordinary
-        // session.state-changed also carries none; the one exception is
-        // handled above, before it ever reaches this branch.)
+        // flow.*, policy.* carry no chat content — ignored. (State-change receipts are handled above.)
         break;
     }
     // A run of content no `turn.started` opened (an engine's history replay
@@ -2210,7 +2349,11 @@ function createRuntimeMessageProjection(
           }
         }
       }
-      emitAssistantTurn(openTurnSessionExited);
+      // Another turn's failure is news now, not when the open one ends.
+      emitAssistantTurn(
+        openTurnSessionExited ||
+          heldMarkers.some((held) => held.ev.method === 'runtime.error'),
+      );
     }
     return messages.map((projected) => {
       const message =
@@ -2242,30 +2385,4 @@ function createRuntimeMessageProjection(
     });
   };
   return { append, finish };
-}
-
-/**
- * The `file` parts for the images a `tool.completed` carries. `url` is set
- * only for a legacy/inline read; a normal read has the `blobRef` alone, which
- * the client resolves through the authenticated attachment route.
- */
-export function toolResultFileParts(ev: {
-  eventId: string;
-  toolCallId: string;
-  attachments?: readonly {
-    name: string;
-    mimeType: string;
-    dataUrl?: string;
-    blobRef?: string;
-  }[];
-}): MessagePart[] {
-  return (ev.attachments ?? []).map((attachment) => ({
-    type: 'file',
-    url: attachment.dataUrl,
-    blobRef: attachment.blobRef,
-    mediaType: attachment.mimeType,
-    name: attachment.name,
-    toolCallId: ev.toolCallId,
-    sourceEventId: ev.eventId,
-  }));
 }

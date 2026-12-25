@@ -339,8 +339,9 @@ export class TaskRoomConversationModule {
     const starts = detail.events.filter(
       (event) => event.method === 'turn.started',
     );
+    const taskId = this.deps.readBinding(sessionId)?.taskId;
     const admittedReplies = new Set(
-      await this.deps.work.readReplyAdmissions(sessionId),
+      taskId ? await this.deps.work.readReplyAdmissions(taskId, sessionId) : [],
     );
     const roomTurns = new Set(
       starts

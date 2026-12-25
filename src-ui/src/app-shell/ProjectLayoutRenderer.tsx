@@ -73,6 +73,7 @@ import { PluginWorkspacePaneSDKBoundary } from '../workspace-panes/PluginWorkspa
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
 import { relatedPaneCaller } from '../workspace-panes/relatedPanesHost';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
+import { TurnOnLayout } from '../workspace-panes/TurnOnLayout';
 import { WorkspacePaneHost } from '../workspace-panes/WorkspacePaneHost';
 import type {
   WorkspacePaneHostCatalogRequest,
@@ -970,6 +971,7 @@ function LayoutStackHost({
         paneEntry.availability,
         paneEntry.rendererGate,
         paneEntry.rendererResolution,
+        paneEntry.layout,
       );
       // No Git repository is a fact about the project, not a failure of the
       // pane: one line and the one step that fixes it.
@@ -996,11 +998,13 @@ function LayoutStackHost({
       }
       return (
         <Empty
-          label={`${paneEntry.descriptor.name} unavailable`}
+          label={`${paneEntry.descriptor.name} ${presentation.turnedOff ? 'is turned off' : 'unavailable'}`}
           description={`${presentation.reasonLabel}${presentation.actionLabel ? ` Next: ${presentation.actionLabel}.` : ''}`}
           action={
             presentation.reviewExtensions ? (
               <StationExtensionsAccess onlyWhenOff />
+            ) : presentation.turnedOff?.layout ? (
+              <TurnOnLayout layout={presentation.turnedOff.layout} />
             ) : presentation.state === 'temporarily-unavailable' &&
               !presentation.pending ? (
               <TroubleshootAction

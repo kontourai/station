@@ -193,6 +193,16 @@ async function service(
   services.push(live);
   return { live, home, config: configValue };
 }
+/**
+ * The fixture's saved choice was made the day before: only the days after an
+ * answer are reported, so today's use goes out tomorrow.
+ */
+async function answeredYesterday(live: UsageTelemetryService) {
+  const now = Date.now();
+  vi.setSystemTime(now - 86_400_000);
+  await live.refreshLiteConfirmations();
+  vi.setSystemTime(now);
+}
 async function flush(live: UsageTelemetryService) {
   await live.flushDaily();
   await live.flush();
@@ -210,6 +220,7 @@ function daily(payloads: unknown[]) {
 test('persists one daily attempt across simultaneous flushes and a real service restart', async () => {
   const sink = await receiver();
   const { live, home } = await service(sink.endpoint);
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('client_connected', {
     surface: 'web',
@@ -243,7 +254,7 @@ test('persists one daily attempt across simultaneous flushes and a real service 
   const persisted = JSON.parse(
     await readFile(join(home, 'config', 'telemetry-daily.json'), 'utf8'),
   );
-  expect(persisted.firstRun).toBe('2026-10-12');
+  expect(persisted.firstRun).toBe('2026-10-11');
   expect(persisted.lastActiveDay).toBe('2026-10-12');
   expect(
     (await stat(join(home, 'config', 'telemetry-daily.json'))).size,
@@ -260,6 +271,7 @@ test('persists one daily attempt across simultaneous flushes and a real service 
 test('catches up only the latest observed unsent day, preserves weekly and monthly flags', async () => {
   const sink = await receiver();
   const { live, home } = await service(sink.endpoint);
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'failed' });
   await live.shutdown();
@@ -305,6 +317,7 @@ test.each([
       {},
       { STATION_CHANNEL: fallback },
     );
+    await answeredYesterday(live);
     await live.stationStarted();
     await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
     vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -366,6 +379,7 @@ test('Full timestamps round down to the UTC minute at both publishers', async ()
 test('daily sender maps a persisted malformed version to custom', async () => {
   const sink = await receiver();
   const { live, home } = await service(sink.endpoint);
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   const path = join(home, 'config', 'telemetry-daily.json');
@@ -395,6 +409,7 @@ test('a dev running version sends one custom daily ping and saves its reservatio
     logger: { warn: vi.fn() },
   });
   services.push(live);
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -419,6 +434,7 @@ test('keeps author inert with an empty build constant even when runtime environm
     {},
     { STATION_AUTHOR_TELEMETRY_ENDPOINT: forbiddenAuthor.endpoint },
   );
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -439,6 +455,7 @@ test('independent sinks honor their own tier and never share operator credential
       STATION_PRODUCT_TELEMETRY_ENDPOINT: operator.endpoint,
     },
   );
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -466,6 +483,12 @@ test('independent sinks honor their own tier and never share operator credential
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-15T10:00:00Z');
   await flush(live);
+  // Kontour was off until that day: its reports start with the next one.
+  expect(daily(author.payloads)).toHaveLength(1);
+  expect(daily(operator.payloads)).toHaveLength(2);
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
+  vi.setSystemTime('2026-10-16T10:00:00Z');
+  await flush(live);
   expect(daily(author.payloads)).toHaveLength(2);
   expect(daily(operator.payloads)).toHaveLength(2);
 });
@@ -481,6 +504,7 @@ test.each(['kontour', 'operator'] as const)(
     const operator = await receiver(retained === 'operator' ? hold : undefined);
     build.endpoint = author.endpoint;
     const { live, config } = await service(operator.endpoint);
+    await answeredYesterday(live);
     await live.stationStarted();
     await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
     vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -679,6 +703,7 @@ test('shutdown aborts a pending daily request and records its dropped outcome be
   });
   const sink = await receiver(hold);
   const { live } = await service(sink.endpoint);
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -721,6 +746,7 @@ test('shared shutdown abort reaches Full while the daily ledger publication is c
     observeFetch,
   );
   await live.acknowledgeDisclosure((await live.disclosure()).inventoryRevision);
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -828,7 +854,49 @@ test('tier-lowering reasons share one persisted UTC-day budget with standalone f
   expect(author.payloads).toHaveLength(2);
 });
 
-test('a legacy shown notice does not send an active day, but a saved Lite choice does', async () => {
+test('a headless start prints its sharing notice once even with stdout logs off', async () => {
+  vi.stubEnv('STATION_STDOUT_LOGS', '0');
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const notices = () =>
+    stderr.mock.calls.filter(([message]) =>
+      String(message).includes('Station usage sharing:'),
+    ).length;
+  const sink = await receiver();
+  const unconfirmed = { telemetryTier: undefined };
+  const { live } = await service(sink.endpoint, unconfirmed);
+  await live.stationStarted();
+  await live.stationStarted();
+  expect(notices()).toBe(1);
+  // A Station with an interface shows the choice there instead.
+  const ui = await service(sink.endpoint, unconfirmed, {
+    STATION_STDOUT_HANDSHAKE: '1',
+  });
+  await ui.live.stationStarted();
+  expect(notices()).toBe(1);
+});
+
+/** Counts one day of use with `engine`, at 10:00 UTC on that day. */
+async function countUse(
+  live: UsageTelemetryService,
+  day: string,
+  engine: 'claude' | 'codex' | 'ollama',
+) {
+  vi.setSystemTime(`${day}T10:00:00Z`);
+  await live.track('engine_turn', { engine, outcome: 'completed' });
+}
+async function choose(
+  live: UsageTelemetryService,
+  config: AppConfig,
+  telemetryTier: AppConfig['telemetryTier'],
+  via: 'onboarding' | 'settings' | 'cli' = 'settings',
+) {
+  live.reconfigure({ ...config, telemetryTier });
+  await live.refreshLiteConfirmations({ via, publishers: ['operator'] });
+}
+const enginesSent = (payloads: unknown[]) =>
+  daily(payloads).map((ping) => ping.engines_used_today);
+
+test('a yes reports only the days after it: nothing from the day before or from that day', async () => {
   const sink = await receiver();
   const { live, home, config } = await service(
     sink.endpoint,
@@ -836,20 +904,30 @@ test('a legacy shown notice does not send an active day, but a saved Lite choice
     { STATION_STDOUT_HANDSHAKE: '1' },
   );
   await live.stationStarted();
+  // An old shown notice is not an answer.
   await live.recordLiteNotice('operator', LITE_TELEMETRY_INVENTORY_REVISION);
-  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
+  await countUse(live, '2026-10-12', 'claude');
   vi.setSystemTime('2026-10-13T10:00:00Z');
   await live.flushDaily();
   expect(sink.payloads).toEqual([]);
 
-  live.reconfigure({ ...config, telemetryTier: { operator: 'lite' } });
-  await live.refreshLiteConfirmations({
-    via: 'onboarding',
-    publishers: ['operator'],
-  });
+  await choose(live, config, { operator: 'lite' }, 'onboarding');
+  await countUse(live, '2026-10-13', 'codex');
   await live.flushDaily();
-  expect(daily(sink.payloads)).toHaveLength(1);
-  expect(daily(sink.payloads)[0].engines_used_today).toEqual(['claude']);
+  expect(enginesSent(sink.payloads), 'the day before the yes').toEqual([]);
+
+  await countUse(live, '2026-10-14', 'ollama');
+  await live.flushDaily();
+  expect(enginesSent(sink.payloads), 'the day of the yes').toEqual([]);
+
+  vi.setSystemTime('2026-10-15T10:00:00Z');
+  await live.flushDaily();
+  expect(enginesSent(sink.payloads)).toEqual([['ollama']]);
+  // Nor does the first report say that Station was already in use before it.
+  expect(daily(sink.payloads)[0]).toMatchObject({
+    first_active_this_week: true,
+    first_active_this_month: true,
+  });
   const state = JSON.parse(
     await readFile(join(home, 'config', 'telemetry-daily.json'), 'utf8'),
   );
@@ -860,6 +938,121 @@ test('a legacy shown notice does not send an active day, but a saved Lite choice
     confirmedAt: '2026-10-13T10:00:00.000Z',
     via: 'onboarding',
   });
+});
+
+test('turning sharing off and on again sends nothing from the time in between', async () => {
+  const sink = await receiver();
+  const { live, config } = await service(sink.endpoint);
+  await live.stationStarted();
+  await countUse(live, '2026-10-13', 'claude');
+  vi.setSystemTime('2026-10-14T09:00:00Z');
+  await live.flushDaily();
+  expect(enginesSent(sink.payloads)).toEqual([['claude']]);
+
+  await choose(live, config, { operator: 'off' });
+  await countUse(live, '2026-10-14', 'codex');
+  vi.setSystemTime('2026-10-15T10:00:00Z');
+  await choose(live, config, { operator: 'lite' });
+  await live.flushDaily();
+  await countUse(live, '2026-10-15', 'codex');
+  await countUse(live, '2026-10-16', 'ollama');
+  await live.flushDaily();
+  expect(enginesSent(sink.payloads)).toEqual([['claude']]);
+
+  vi.setSystemTime('2026-10-17T10:00:00Z');
+  await live.flushDaily();
+  expect(enginesSent(sink.payloads)).toEqual([['claude'], ['ollama']]);
+  // The week was already counted by the report from before the pause.
+  expect(daily(sink.payloads)[1].first_active_this_week).toBe(false);
+});
+
+test('a day under Do Not Track is not sent once it is lifted', async () => {
+  const sink = await receiver();
+  const first = await service(sink.endpoint);
+  await first.live.stationStarted();
+  await first.live.shutdown();
+
+  vi.setSystemTime('2026-10-14T10:00:00Z');
+  const quiet = await service(
+    sink.endpoint,
+    {},
+    { DO_NOT_TRACK: '1' },
+    first.home,
+  );
+  await quiet.live.stationStarted();
+  await countUse(quiet.live, '2026-10-14', 'codex');
+  await quiet.live.shutdown();
+
+  vi.setSystemTime('2026-10-15T10:00:00Z');
+  const lifted = await service(sink.endpoint, {}, {}, first.home);
+  await lifted.live.stationStarted();
+  await lifted.live.flushDaily();
+  expect(enginesSent(sink.payloads)).toEqual([]);
+  await countUse(lifted.live, '2026-10-16', 'claude');
+  vi.setSystemTime('2026-10-17T10:00:00Z');
+  await lifted.live.flushDaily();
+  expect(enginesSent(sink.payloads)).toEqual([['claude']]);
+});
+
+test('an older saved telemetryEnabled: true still counts as an answer', async () => {
+  const sink = await receiver();
+  const { live } = await service(sink.endpoint, {
+    telemetryTier: undefined,
+    telemetryEnabled: true,
+  });
+  await live.stationStarted();
+  await countUse(live, '2026-10-13', 'claude');
+  vi.setSystemTime('2026-10-14T10:00:00Z');
+  await live.flushDaily();
+  expect(enginesSent(sink.payloads)).toEqual([['claude']]);
+});
+
+test('sharing that was already on goes on without a gap after an update and a change of choice', async () => {
+  const sink = await receiver();
+  const first = await service(sink.endpoint);
+  await first.live.stationStarted();
+  await countUse(first.live, '2026-10-13', 'claude');
+  await first.live.shutdown();
+  // A home last run by a version that did not record since when it shares.
+  const path = join(first.home, 'config', 'telemetry-daily.json');
+  const { sharingSince: _since, ...older } = JSON.parse(
+    await readFile(path, 'utf8'),
+  );
+  await writeFile(path, JSON.stringify(older));
+
+  vi.setSystemTime('2026-10-14T10:00:00Z');
+  const updated = await service(sink.endpoint, {}, {}, first.home);
+  await updated.live.stationStarted();
+  await updated.live.flushDaily();
+  expect(enginesSent(sink.payloads)).toEqual([['claude']]);
+
+  // Confirmed again elsewhere, then Detailed: a new confirmation each time,
+  // but sharing was never off.
+  await countUse(updated.live, '2026-10-14', 'codex');
+  await choose(updated.live, updated.config, { operator: 'lite' }, 'cli');
+  await choose(updated.live, updated.config, { operator: 'full' });
+  vi.setSystemTime('2026-10-15T10:00:00Z');
+  await updated.live.flushDaily();
+  expect(enginesSent(sink.payloads)).toEqual([['claude'], ['codex']]);
+});
+
+test('Detailed keeps nothing from before it was confirmed', async () => {
+  const sink = await receiver();
+  const { live, config } = await service(sink.endpoint, {
+    telemetryTier: { operator: 'off' },
+  });
+  await live.stationStarted();
+  await live.track('plugin_removed', { plugin: 'custom' });
+  live.reconfigure({ ...config, telemetryTier: { operator: 'full' } });
+  await live.track('plugin_installed', { plugin: 'custom' });
+  await live.acknowledgeDisclosure((await live.disclosure()).inventoryRevision);
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
+  await live.flush();
+  expect(
+    sink.payloads.flatMap((payload) =>
+      parseProductTelemetryBatch(payload).events.map((event) => event.event),
+    ),
+  ).toEqual(['engine_turn']);
 });
 
 test.each([
@@ -877,6 +1070,7 @@ test.each([
       { telemetryTier: undefined },
       env,
     );
+    await answeredYesterday(live);
     await live.stationStarted();
     await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
     vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -1001,6 +1195,7 @@ test('the feedback sender refuses extra fields from a direct service caller', as
 test('outbox evicts oldest entries at both the 30-day and actual serialized 5 MiB bounds', async () => {
   const sink = await receiver();
   const { live, home } = await service(sink.endpoint);
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -1147,7 +1342,9 @@ test('an internal agent cannot confirm sharing, attest notice, send feedback, or
     expect((await confirm()).status).toBe(403);
     for (const [path, body] of actions)
       expect((await submit(path, body)).status).toBe(403);
-    vi.setSystemTime('2026-10-13T10:00:00Z');
+    // A full day after the refused attempts: it would go out had one counted.
+    await countUse(live, '2026-10-13', 'claude');
+    vi.setSystemTime('2026-10-14T10:00:00Z');
     await live.flushDaily();
     expect(sink.payloads).toEqual([]);
     expect(author.payloads).toEqual([]);
@@ -1170,6 +1367,10 @@ test('an internal agent cannot confirm sharing, attest notice, send feedback, or
     await live.recordTierLowering('operator');
     expect((await submit(feedback[0], feedback[1])).status).toBe(200);
     await live.flushDaily();
+    expect(sink.payloads).toEqual([feedback[1]]);
+    await countUse(live, '2026-10-15', 'claude');
+    vi.setSystemTime('2026-10-16T10:00:00Z');
+    await live.flushDaily();
     expect(sink.payloads).toHaveLength(2);
     expect(daily(sink.payloads)).toHaveLength(1);
     expect(author.payloads).toEqual([]);
@@ -1188,6 +1389,7 @@ test.each([
   async (_mode, env) => {
     const sink = await receiver();
     const { live, home } = await service(sink.endpoint, {}, env);
+    await answeredYesterday(live);
     await live.stationStarted();
     await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
     vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -1216,6 +1418,7 @@ test('a desktop restart with a saved confirmation arms the daily timer', async (
     {},
     { STATION_STDOUT_HANDSHAKE: '1' },
   );
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   await live.shutdown();
@@ -1264,6 +1467,7 @@ test('a late HTTP 2xx is recorded as sent after its publisher changes tier', asy
     undefined,
     delayed,
   );
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -1280,6 +1484,7 @@ test('a late HTTP 2xx is recorded as sent after its publisher changes tier', asy
 test('a forward then backward clock correction does not leave future daily reservations', async () => {
   const sink = await receiver();
   const { live } = await service(sink.endpoint);
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -1459,6 +1664,7 @@ test('a daily cycle leaves vendor credential files unread and out of the payload
 
   const sink = await receiver();
   const { live } = await service(sink.endpoint);
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -1564,6 +1770,7 @@ test('daily throughput adds declared disjoint cache components once and leaves c
       },
     ],
   );
+  await answeredYesterday(live);
   await live.stationStarted();
   vi.setSystemTime('2026-10-13T10:00:00Z');
   await live.flushDaily();
@@ -1586,6 +1793,7 @@ test('a failed usage read still sends the daily ping without a throughput field'
       throw new Error('accounting unavailable');
     },
   );
+  await answeredYesterday(live);
   await live.stationStarted();
   await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
@@ -1619,6 +1827,7 @@ test('reads usage outside the daily-state mutation lock', async () => {
       ];
     },
   );
+  await answeredYesterday(live);
   await live.stationStarted();
   vi.setSystemTime('2026-10-13T10:00:00Z');
   await live.flushDaily();

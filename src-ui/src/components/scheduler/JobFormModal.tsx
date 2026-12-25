@@ -30,14 +30,16 @@ import {
 } from '../../hooks/useScheduler';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { automationDestination } from '../../views/schedule/automationRow';
 import { ScheduleReadBack } from '../../views/schedule/ScheduleReadBack';
 import { agentFixRoute } from '../AgentReadinessCell';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { InlineLink } from '../InlineLink';
-import { SkeletonList } from '../state';
+import { SkeletonBlock, SkeletonList } from '../state';
 import { WriteOutcome } from '../WriteOutcome';
 import { AgentPicker } from './AgentPicker';
+import { ChatName } from './ChatName';
 import {
   freeAutomationName,
   jobLabel,
@@ -131,6 +133,9 @@ export function JobFormModal({
   setupError,
   onReadinessChange,
   project,
+  chatAgentSlug,
+  findingChatAgent = false,
+  chatName,
 }: {
   job?: SchedulerJob;
   editIdentity?: {
@@ -143,6 +148,12 @@ export function JobFormModal({
    * Task there. An existing Project job keeps its Project either way.
    */
   project?: Readonly<{ id: string; name: string }>;
+  /** The Agent of the chat it answers in, or was opened from. */
+  chatAgentSlug?: string;
+  /** That Agent is being looked up. */
+  findingChatAgent?: boolean;
+  /** What that chat is called, for somebody who isn't looking at it. */
+  chatName?: string;
   onClose: () => void;
   onSetupAgent?: (target: string) => void;
   hidden?: boolean;
@@ -284,8 +295,17 @@ export function JobFormModal({
   } = useAgentCatalogRead();
   const conversationTargets = useScheduledConversationTargetCapability();
   // Only a host that says so runs a turn in a chat; anything else (older,
-  // hosted, or a handshake that has not answered) keeps the file run.
-  const targetsSupported = conversationTargets.data === true;
+  // hosted, or a question that failed) keeps the file run. The question is
+  // asked again every few seconds, and an answer that gets lost arrives as
+  // `null`. So the first settled answer counts for as long as this form is
+  // open: what the person saw is what is stored.
+  const firstAnswerPending =
+    conversationTargets.isLoading && !conversationTargets.errorUpdateCount;
+  const [firstAnswer, setFirstAnswer] = useState<boolean>();
+  if (firstAnswer === undefined && !firstAnswerPending)
+    setFirstAnswer(conversationTargets.data === true);
+  const targetsSupported =
+    firstAnswer ?? (!firstAnswerPending && conversationTargets.data === true);
   const chatConversationId =
     job?.target?.kind === 'conversation'
       ? job.target.conversationId
@@ -302,6 +322,10 @@ export function JobFormModal({
             : undefined),
   );
   const runIn: RunIn = runInChoice ?? (targetsSupported ? 'dedicated' : 'file');
+  // The host has not said yet. The file run is the fallback for a "no" or a
+  // failed read, so naming it now would be a guess that may change, and a quick
+  // press must not store it.
+  const runInPending = runInChoice === undefined && firstAnswerPending;
   // A Project run is a Task started on its Agent's own engine.
   const anyEngine = runIn === 'dedicated' || runIn === 'project';
   const projectId = job ? job.projectId : project?.id;
@@ -345,7 +369,16 @@ export function JobFormModal({
     ? suggestAutomationName(form.prompt)
     : form.name;
   const displayName = nameValue.trim();
-  const currentAgent = agents.find((agent) => agent.slug === form.agent);
+  const currentAgent = agents.find(
+    (agent) => agent.slug === (job?.monitor?.agentId ?? form.agent),
+  );
+  const chatAgentRow = agents.find((agent) => agent.slug === chatAgentSlug);
+  const chatAgent =
+    init.chatAgent ??
+    (chatAgentRow && {
+      name: chatAgentRow.name,
+      engine: agentRunsOn(chatAgentRow).text,
+    });
   const runsOn = currentAgent ? agentRunsOn(currentAgent).text : '';
   const alsoSet = [
     job?.retryCount &&
@@ -382,6 +415,23 @@ export function JobFormModal({
     anyEngine,
   ]);
 
+  // A chat of its own goes on with the Agent of the chat it came from, until a
+  // person picks another.
+  const followsChatAgent =
+    !init.agent && !job?.monitor && job?.target?.kind !== 'dedicated';
+  useEffect(() => {
+    if (!followsChatAgent || !chatAgentSlug || agentPickedRef.current) return;
+    setForm((current) =>
+      current.agent === chatAgentSlug
+        ? current
+        : { ...current, agent: chatAgentSlug },
+    );
+  }, [followsChatAgent, chatAgentSlug]);
+  const waitingForChatAgent =
+    followsChatAgent &&
+    findingChatAgent &&
+    !agentPickedRef.current &&
+    runIn === 'dedicated';
   const jobAgentRunnability = schedulerAgentRunnability(agents, form.agent, {
     anyEngine,
   });
@@ -395,7 +445,7 @@ export function JobFormModal({
   // refusing to submit on it — blamed a missing Agent for a read that had not
   // happened, permanently once the read had failed. Nothing derived from an
   // unanswered catalog may reach the reader.
-  const agentRunnabilityKnown = agentsLoaded;
+  const agentRunnabilityKnown = agentsLoaded && !runInPending;
   const needsAgentSetup =
     !isEdit &&
     !init.agent &&
@@ -472,7 +522,8 @@ export function JobFormModal({
       if (!target && !job.monitor && form.agent !== (job.agent || ''))
         opts.agent = form.agent;
       if (JSON.stringify(target ?? null) !== JSON.stringify(targetOf(job)))
-        opts.target = target ?? null;
+        // Beside the name it would be taken for the name.
+        opts.changes = { target: target ?? null };
       if (editIdentity && !editIdentity.scope.isCurrent()) return;
       editJob.mutate(
         {
@@ -579,7 +630,12 @@ export function JobFormModal({
   const nameHint = followsInstructions && !nameError;
   const isChat = runIn === 'chat';
   const submitBlocker =
-    create.pending || interactionDisabled || unsettled || checkingSetup
+    create.pending ||
+    interactionDisabled ||
+    unsettled ||
+    checkingSetup ||
+    runInPending ||
+    waitingForChatAgent
       ? undefined
       : !isEdit && !form.prompt.trim()
         ? 'Add instructions'
@@ -641,6 +697,8 @@ export function JobFormModal({
               interactionDisabled ||
               unsettled ||
               checkingSetup ||
+              runInPending ||
+              waitingForChatAgent ||
               Boolean(submitBlocker)
             }
             aria-describedby={submitBlocker ? SUBMIT_BLOCKER_ID : undefined}
@@ -669,7 +727,7 @@ export function JobFormModal({
               setForm({ ...form, prompt: event.target.value })
             }
             rows={3}
-            placeholder="For example: Summarise yesterday's merged pull requests and list anything that needs review."
+            placeholder="For example: Summarize yesterday's merged pull requests and list anything that needs review."
           />
         </label>
         <section className="schedule__field" aria-labelledby="schedule-who">
@@ -681,7 +739,9 @@ export function JobFormModal({
               {userFacingErrorMessage(setupError)}
             </span>
           ) : null}
-          {!agentsSettled && <SkeletonList count={1} label="Loading agents" />}
+          {(!agentsSettled || runInPending) && (
+            <SkeletonList count={1} label="Loading agents" />
+          )}
           {agentsFailed && (
             <span className="schedule__field-error" id={AGENT_CATALOG_ERROR_ID}>
               Couldn't load the Agent catalog.{' '}
@@ -697,53 +757,64 @@ export function JobFormModal({
               </button>
             </span>
           )}
-          {!job?.monitor && !isChat && (
-            <div className="schedule__field">
-              <AgentPicker
-                anyEngine={anyEngine}
-                value={form.agent}
-                catalogErrorId={
-                  agentsFailed ? AGENT_CATALOG_ERROR_ID : undefined
-                }
-                onChange={(v) => {
-                  agentPickedRef.current = true;
-                  setForm((f) => ({ ...f, agent: v }));
-                }}
-              />
-              {agentRunnabilityKnown && !jobAgentRunnability.runnable && (
-                <span className="schedule__field-error">
-                  {needsAgentSetup
-                    ? anyEngine
-                      ? 'Automations need an agent that is set up and ready.'
-                      : "Automations need an agent that runs on Station's engine."
-                    : jobAgentRunnability.reason}
-                </span>
-              )}
-              {agentRunnabilityKnown &&
-                !jobAgentRunnability.runnable &&
-                repairTarget &&
-                onSetupAgent && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    tone="link"
-                    onClick={() => onSetupAgent(repairTarget)}
-                  >
-                    {repairCandidate
-                      ? 'Repair this agent’s setup'
-                      : 'Set up a scheduled-job agent'}
-                  </Button>
-                )}
-              {!anyEngine &&
-                agentOptions.excludedEngineAgents.length > 0 &&
-                !needsAgentSetup && (
-                  <span className="schedule__field-hint">
-                    {SCHEDULER_ENGINE_AGENT_NOTE}
+          {job?.monitor && (
+            <span className="schedule__readonly-value">
+              {currentAgent?.name ?? job.monitor.agentId}
+            </span>
+          )}
+          {waitingForChatAgent && (
+            <SkeletonList count={1} label="Finding this chat’s agent" />
+          )}
+          {!job?.monitor &&
+            !isChat &&
+            !runInPending &&
+            !waitingForChatAgent && (
+              <div className="schedule__field">
+                <AgentPicker
+                  anyEngine={anyEngine}
+                  value={form.agent}
+                  catalogErrorId={
+                    agentsFailed ? AGENT_CATALOG_ERROR_ID : undefined
+                  }
+                  onChange={(v) => {
+                    agentPickedRef.current = true;
+                    setForm((f) => ({ ...f, agent: v }));
+                  }}
+                />
+                {agentRunnabilityKnown && !jobAgentRunnability.runnable && (
+                  <span className="schedule__field-error">
+                    {needsAgentSetup
+                      ? anyEngine
+                        ? 'Automations need an agent that is set up and ready.'
+                        : "Automations need an agent that runs on Station's engine."
+                      : jobAgentRunnability.reason}
                   </span>
                 )}
-            </div>
-          )}
-          {!isChat && runsOn && !job?.monitor && (
+                {agentRunnabilityKnown &&
+                  !jobAgentRunnability.runnable &&
+                  repairTarget &&
+                  onSetupAgent && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      tone="link"
+                      onClick={() => onSetupAgent(repairTarget)}
+                    >
+                      {repairCandidate
+                        ? 'Repair this agent’s setup'
+                        : 'Set up a scheduled-job agent'}
+                    </Button>
+                  )}
+                {!anyEngine &&
+                  agentOptions.excludedEngineAgents.length > 0 &&
+                  !needsAgentSetup && (
+                    <span className="schedule__field-hint">
+                      {SCHEDULER_ENGINE_AGENT_NOTE}
+                    </span>
+                  )}
+              </div>
+            )}
+          {!isChat && runsOn && !job?.monitor && !waitingForChatAgent && (
             <span className="schedule__field-hint">
               Runs on {runsOn}.{' '}
               <InlineLink
@@ -762,8 +833,8 @@ export function JobFormModal({
           )}
           {isChat && (
             <span className="schedule__field-hint">
-              {init.chatAgent
-                ? `Uses this chat’s agent: ${[init.chatAgent.name, init.chatAgent.engine === init.chatAgent.name ? undefined : init.chatAgent.engine].filter(Boolean).join(' · ')}`
+              {chatAgent
+                ? `Uses this chat’s agent: ${[chatAgent.name, chatAgent.engine === chatAgent.name ? undefined : chatAgent.engine].filter(Boolean).join(' · ')}`
                 : 'Uses this chat’s agent.'}
             </span>
           )}
@@ -772,7 +843,13 @@ export function JobFormModal({
           <h3 id="schedule-results" className="schedule__field-label">
             Where results go
           </h3>
-          {runIn === 'project' ? (
+          {job?.monitor ? (
+            <span className="schedule__readonly-value">
+              {automationDestination(job)}
+            </span>
+          ) : runInPending ? (
+            <SkeletonBlock count={2} label="Loading where results go" />
+          ) : runIn === 'project' ? (
             <span className="schedule__readonly-value">
               A new task in {project?.name ?? 'its project'}
             </span>
@@ -796,7 +873,7 @@ export function JobFormModal({
                     aria-pressed={isChat}
                     onClick={() => setRunInChoice('chat')}
                   >
-                    This chat
+                    {chatName ? <ChatName name={chatName} /> : 'This chat'}
                   </button>
                 </fieldset>
               ) : (

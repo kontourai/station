@@ -470,6 +470,17 @@ plugin's default JavaScript link interception is disabled, and that Rust-owned
 behavior is not a reason to expose generic shell or opener commands to the
 webview.
 
+Under Chat workspace, the desktop main window can ask
+[`station_checkout_open`](../../src-desktop/src/checkout_open.rs) for file
+managers and editors at known install paths. The
+[adapter](../../src-ui/src/platform/native/checkoutOpen.ts) receives names
+and IDs. The host requires a running local Station matching the active native
+origin and asks the person to confirm the absolute folder and destination.
+It checks the origin again and verifies the directory before passing the
+folder as one argument to the selected application. The prompt authorizes
+that folder. The host does not independently verify Project membership.
+Web, mobile and remote connections keep the in-app Files action.
+
 The former external-auth command and research-window command were removed. In
 particular, Station no longer combines a user PIN and `AUTH_COMMAND` into a
 shell-interpolated command. The native host now owns a credential broker: platform keyrings retain Station

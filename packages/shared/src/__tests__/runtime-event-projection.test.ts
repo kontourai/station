@@ -2,9 +2,11 @@ import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime
 import { describe, expect, it } from 'vitest';
 import { frameAgentMessage } from '../agent-message-frame.js';
 import {
+  FORCED_STOP_REASON,
   projectRuntimeEventsToMessages,
   TURN_COMPLETED_AFTER_INTERRUPTION_CODE,
   TURN_ENGINE_ENDED_MESSAGE,
+  TURN_OBSERVATION_LOST_MESSAGE,
   turnInterruptedContinueBoundaryId,
   turnInterruptedContinueClientTurnId,
 } from '../runtime-event-projection.js';
@@ -21,6 +23,145 @@ const ev = (
   ({ eventId: `e${n++}`, ...base, ...e }) as unknown as CanonicalRuntimeEvent;
 
 describe('projectRuntimeEventsToMessages', () => {
+  it('shows a partial answer and one unknown outcome until the same invocation settles', () => {
+    const identity = { turnId: 'accepted', invocationId: 'call' };
+    const events = [
+      ev({ ...identity, method: 'turn.started', prompt: 'Review' }),
+      ev({
+        ...identity,
+        method: 'content.text-delta',
+        delta: 'Partial answer',
+      }),
+      ev({
+        ...identity,
+        method: 'session.state-changed',
+        sessionId: 't1',
+        sessionState: 'blocked',
+        turnObservationLost: {
+          boundaryId: 'b',
+          providerTurnId: identity.turnId,
+          invocationId: identity.invocationId,
+        },
+      }),
+      ev({ method: 'runtime.warning', message: 'Observation interrupted' }),
+    ];
+    const project = (...more: CanonicalRuntimeEvent[]) =>
+      projectRuntimeEventsToMessages([...events, ...more], {
+        markEndedTurns: true,
+      });
+    const open = project();
+    expect(open.map((row) => row.role)).toEqual([
+      'user',
+      'assistant',
+      'system',
+    ]);
+    expect(open[1]?.parts).toEqual([{ type: 'text', text: 'Partial answer' }]);
+    expect(open[1]?.metadata?.turnEnded).toBeUndefined();
+    expect(open[2]?.metadata).toMatchObject({
+      sessionId: 't1',
+      turnId: 'accepted',
+      turnObservationLost: true,
+    });
+    expect(open[2]?.metadata?.interruptedTurnBoundaryId).toBeUndefined();
+    expect(open[2]?.parts[0]?.text).toContain('Check the result');
+    const receiptCount = (...more: CanonicalRuntimeEvent[]) =>
+      project(...more).filter((row) => row.metadata?.turnObservationLost)
+        .length;
+    for (const stale of [
+      ev({
+        ...identity,
+        method: 'turn.completed',
+        invocationId: 'stale',
+        outputText: 'Wrong completion',
+      }),
+      ev({ ...identity, method: 'turn.aborted', recoveryTerminal: true }),
+    ]) {
+      expect.soft(project(stale)).toEqual(open);
+      const later = project(
+        stale,
+        ev({
+          ...identity,
+          method: 'turn.completed',
+          outputText: 'Partial answer settled',
+        }),
+      );
+      expect.soft(later.map((row) => row.role)).toEqual(['user', 'assistant']);
+      expect
+        .soft(later[1]?.parts)
+        .toEqual([{ type: 'text', text: 'Partial answer settled' }]);
+      expect.soft(later[1]?.metadata?.turnEnded).toBe('completed');
+    }
+    expect(
+      receiptCount(
+        ev({ ...identity, method: 'turn.completed', threadId: 'other' }),
+      ),
+    ).toBe(1);
+    expect(
+      receiptCount(
+        ev({ ...identity, method: 'turn.started', inputKind: 'steer' }),
+      ),
+    ).toBe(1);
+    expect(
+      receiptCount(
+        ev({ method: 'turn.started', turnId: 'next', invocationId: 'new' }),
+      ),
+    ).toBe(0);
+    const settled = project(
+      ev({ ...identity, method: 'turn.completed', finishReason: 'stop' }),
+    );
+    expect(settled.map((row) => row.role)).toEqual(['user', 'assistant']);
+    expect(settled[1]?.parts).toEqual(open[1]?.parts);
+    expect(settled[1]?.metadata?.turnEnded).toBe('completed');
+  });
+
+  it('gives a cut-off answer one explanation, whether or not Station lost its ending', () => {
+    const turn = { turnId: 'cut', invocationId: 'call' };
+    const started = [
+      ev({ ...turn, method: 'turn.started', prompt: 'Review' }),
+      ev({ ...turn, method: 'content.text-delta', delta: 'Half an answer' }),
+    ];
+    const lost = ev({
+      ...turn,
+      method: 'session.state-changed',
+      sessionId: 't1',
+      sessionState: 'blocked',
+      turnObservationLost: {
+        boundaryId: 'b',
+        providerTurnId: turn.turnId,
+        invocationId: turn.invocationId,
+      },
+    });
+    const cutOff = (invocationId: string) =>
+      ev({
+        ...turn,
+        method: 'turn.aborted',
+        invocationId,
+        reason: 'stream_ended_without_finish',
+      });
+    const said = (...events: CanonicalRuntimeEvent[]) =>
+      projectRuntimeEventsToMessages(events, { markEndedTurns: true })
+        .filter((row) => row.role !== 'user')
+        .flatMap((row) => row.parts.map((part) => part.text));
+    const endedEarly =
+      '_The response ended early. Check the work before continuing._';
+
+    expect(said(...started, cutOff('call'))).toEqual([
+      'Half an answer',
+      endedEarly,
+    ]);
+    // Lost, then an ending that is not this invocation's: only the loss.
+    const stillLost = said(...started, lost, cutOff('stale'));
+    expect(stillLost).toEqual([
+      'Half an answer',
+      TURN_OBSERVATION_LOST_MESSAGE,
+    ]);
+    // Its own ending arrives: that replaces the loss.
+    expect(said(...started, lost, cutOff('stale'), cutOff('call'))).toEqual([
+      'Half an answer',
+      endedEarly,
+    ]);
+  });
+
   it('restores a terminal answer from a newest-window text suffix while preserving earlier tool commentary', () => {
     const messages = projectRuntimeEventsToMessages([
       ev({ method: 'turn.started', turnId: 'tail', prompt: 'Read it' }),
@@ -1644,6 +1785,35 @@ describe('projectRuntimeEventsToMessages', () => {
         }
       },
     );
+
+    it('explains a cut-off stream without changing its partial text or terminal outcome', () => {
+      const start = ev({ method: 'turn.started', turnId: 'cut', prompt: 'go' });
+      const delta = ev({
+        method: 'content.text-delta',
+        turnId: 'cut',
+        delta: 'First step',
+      });
+      const abort = ev({
+        method: 'turn.aborted',
+        turnId: 'cut',
+        reason: 'stream_ended_without_finish',
+      });
+      const options = { markEndedTurns: true };
+      const messages = projectRuntimeEventsToMessages(
+        [start, delta, abort],
+        options,
+      );
+      expect(texts(messages)).toEqual([
+        'First step',
+        '_The response ended early. Check the work before continuing._',
+      ]);
+      expect(messages.at(-1)?.metadata?.turnEnded).toBe('aborted');
+      expect(messages.at(-1)?.metadata?.answerEligible).not.toBe(true);
+      const empty = projectRuntimeEventsToMessages([start, abort], options);
+      expect(empty.at(-1)?.metadata?.turnEndedReason).toBe(
+        'stream_ended_without_finish',
+      );
+    });
 
     it.each([false, true])(
       'a recovery abort adds no second notice (ended markers: %s)',
@@ -3736,22 +3906,42 @@ describe('projectRuntimeEventsToMessages — a turn that ended with nothing to s
     });
   });
 
-  it('a stopped turn with text keeps its reason after it', () => {
-    const rows = assistantRows(
-      projectRuntimeEventsToMessages(
-        [
-          ev({ method: 'turn.started', turnId: 'q1', prompt: 'Go' }),
-          ev({ method: 'content.text-delta', turnId: 'q1', delta: 'Half' }),
-          ev({ method: 'turn.aborted', turnId: 'q1', reason: 'interrupted' }),
-        ],
-        { markEndedTurns: true },
-      ),
-    );
-    expect(rows[0]?.parts.map((part) => part.text)).toEqual([
-      'Half',
-      '_interrupted_',
-    ]);
-  });
+  it.each<[string, string, 'user' | 'stall' | undefined, string]>([
+    ['the person stopped it', 'interrupted', 'user', 'Canceled'],
+    ['an engine reported a plain stop', 'cancelled', undefined, 'Canceled'],
+    ['the person forced it', FORCED_STOP_REASON, undefined, 'Canceled'],
+    ['it stalled', 'interrupted', 'stall', 'No progress for too long'],
+    ['it was replaced', 'superseded', undefined, 'Replaced by a newer message'],
+    [
+      'its agent restarted',
+      'engine-restarted',
+      undefined,
+      'The agent restarted',
+    ],
+    ['the engine said why', 'Quota reached.', undefined, 'Quota reached.'],
+  ])(
+    'a stopped turn with text says so in words: %s',
+    (_name, reason, initiatedBy, line) => {
+      const events = [
+        ev({ method: 'turn.started', turnId: 'q1', prompt: 'Go' }),
+        ev({ method: 'content.text-delta', turnId: 'q1', delta: 'Half' }),
+        ...(initiatedBy
+          ? [ev({ method: 'session.stop-settled', turnId: 'q1', initiatedBy })]
+          : []),
+        ev({ method: 'turn.aborted', turnId: 'q1', reason }),
+      ];
+      // An export reads it the same way as the chat, which marks ended turns.
+      for (const markEndedTurns of [true, false]) {
+        const rows = assistantRows(
+          projectRuntimeEventsToMessages(events, { markEndedTurns }),
+        );
+        expect(rows[0]?.parts.map((part) => part.text)).toEqual([
+          'Half',
+          `_${line}_`,
+        ]);
+      }
+    },
+  );
 
   it('an open turn has no row yet, and without the option an ended one has none', () => {
     expect(
@@ -4074,5 +4264,247 @@ describe('engine display names on tool parts', () => {
       toolServerTitle: 'Firecrawl',
     });
     expect(tools?.[1]).not.toHaveProperty('toolTitle');
+  });
+});
+
+describe('a late terminal for an earlier turn', () => {
+  const start = (turnId: string) =>
+    ev({ method: 'turn.started', turnId, prompt: `ask ${turnId}` });
+  const say = (turnId: string, delta: string) =>
+    ev({ method: 'content.text-delta', turnId, itemId: turnId, delta });
+  const complete = (turnId: string) =>
+    ev({ method: 'turn.completed', turnId, finishReason: 'stop' });
+  const fail = (turnId: string, message: string) =>
+    ev({ method: 'runtime.error', turnId, severity: 'error', message });
+  const rows = (events: CanonicalRuntimeEvent[]) =>
+    projectRuntimeEventsToMessages(events, { markEndedTurns: true })
+      .filter((message) => message.role !== 'user')
+      .map(({ role, parts, metadata }) => [
+        metadata?.turnId ?? role,
+        parts.map((part) => part.text),
+        metadata?.answerEligible,
+        metadata?.turnEnded,
+      ]);
+  const answered = (turnId: string, text: string, eligible?: true) => [
+    turnId,
+    [text],
+    eligible,
+    'completed',
+  ];
+
+  it.each([
+    ['completion', complete('a'), true, []],
+    [
+      'abort',
+      ev({ method: 'turn.aborted', turnId: 'a', reason: 'stopped A' }),
+      undefined,
+      [],
+    ],
+    [
+      'recovery abort',
+      ev({
+        method: 'turn.aborted',
+        turnId: 'a',
+        reason: 'restarted',
+        recoveryTerminal: true,
+      }),
+      true,
+      [],
+    ],
+    [
+      'error',
+      fail('a', 'error in A'),
+      true,
+      [['system', ['Another turn failed: error in A'], undefined, undefined]],
+    ],
+  ] as const)(
+    '%s leaves both answers whole',
+    (_name, late, eligible, after) => {
+      expect(
+        rows([
+          start('a'),
+          say('a', 'First.'),
+          complete('a'),
+          start('b'),
+          say('b', 'Sec'),
+          late,
+          say('b', 'ond.'),
+          complete('b'),
+        ]),
+      ).toEqual([
+        answered('a', 'First.', eligible),
+        answered('b', 'Second.', true),
+        ...after,
+      ]);
+    },
+  );
+
+  it('keeps a steered turn open until its own end', () => {
+    expect(
+      rows([
+        start('b'),
+        say('b', 'Sec'),
+        ev({
+          method: 'turn.started',
+          turnId: 'b',
+          prompt: 'shorter',
+          inputKind: 'steer',
+        }),
+        complete('a'),
+        say('b', 'ond.'),
+        complete('b'),
+      ]),
+    ).toEqual([
+      ['b', ['Sec'], undefined, undefined],
+      answered('b', 'ond.', true),
+    ]);
+  });
+
+  it('says a refused send at once, and once, after the open turn', () => {
+    const refused = () => fail('never-started', 'No capacity');
+    const open = [start('b'), say('b', 'Sec')];
+    expect(rows([...open, refused()])).toEqual([
+      ['b', ['Sec'], undefined, undefined],
+      ['system', ['Another turn failed: No capacity'], undefined, undefined],
+    ]);
+    expect(rows([...open, fail('b', 'B broke'), refused(), refused()])).toEqual(
+      [
+        ['b', ['Sec', '⚠️ B broke'], undefined, undefined],
+        ['system', ['Another turn failed: No capacity'], undefined, undefined],
+      ],
+    );
+  });
+
+  it.each([
+    ['another turn', 's1', 'a', 's1', 'b'],
+    ['another Session reusing the id', 's1', 'same', 's2', 'same'],
+  ] as const)(
+    'retires only its own request beside %s',
+    (_name, endedSession, ended, openSession, open) => {
+      const ask = (requestId: string) =>
+        ev({
+          method: 'request.opened',
+          requestId,
+          requestType: 'approval',
+          title: requestId,
+        });
+      const abort = ev({
+        method: 'turn.aborted',
+        turnId: ended,
+        reason: 'stopped',
+      });
+      const messages = projectRuntimeEventsToMessages(
+        [
+          { ...start(ended), threadId: endedSession },
+          { ...ask('ended-ask'), threadId: endedSession },
+          { ...start(open), threadId: openSession },
+          { ...ask('open-ask'), threadId: openSession },
+          { ...abort, threadId: endedSession },
+        ],
+        { markEndedTurns: true },
+      );
+      expect(
+        messages.flatMap(({ parts, metadata }) =>
+          parts.flatMap(({ inputRequestRecord: record }) =>
+            record
+              ? [[record.requestId, record.outcome, metadata?.turnEnded]]
+              : [],
+          ),
+        ),
+      ).toEqual([
+        ['ended-ask', 'cancelled', undefined],
+        ['open-ask', 'pending', undefined],
+      ]);
+    },
+  );
+
+  it.each([
+    ['no late terminal', undefined, []],
+    [
+      'its own completion',
+      {
+        method: 'turn.completed',
+        finishReason: 'stop',
+        outputText: 'First settled.',
+      },
+      [],
+    ],
+    [
+      'a stale completion',
+      {
+        method: 'turn.completed',
+        invocationId: 'other',
+        finishReason: 'stop',
+        outputText: 'First settled.',
+      },
+      [],
+    ],
+    [
+      'a completion that names no invocation',
+      {
+        method: 'turn.completed',
+        invocationId: undefined,
+        finishReason: 'stop',
+        outputText: 'First settled.',
+      },
+      [],
+    ],
+    [
+      'a recovery abort',
+      { method: 'turn.aborted', reason: 'restarted', recoveryTerminal: true },
+      [],
+    ],
+    [
+      'an error',
+      { method: 'runtime.error', severity: 'error', message: 'error in A' },
+      [['system', ['Another turn failed: error in A'], undefined, undefined]],
+    ],
+  ] as const)(
+    'keeps the next answer whole when a turn with a lost outcome gets %s',
+    (_name, late, after) => {
+      const a = { turnId: 'a', invocationId: 'A' };
+      const b = { turnId: 'b', invocationId: 'B' };
+      expect(
+        rows([
+          ev({ ...a, method: 'turn.started', prompt: 'ask a' }),
+          ev({ ...a, method: 'content.text-delta', delta: 'First' }),
+          ev({
+            ...a,
+            method: 'session.state-changed',
+            sessionId: 't1',
+            sessionState: 'blocked',
+            turnObservationLost: {
+              boundaryId: 'lost-a',
+              providerTurnId: 'a',
+              invocationId: 'A',
+            },
+          }),
+          ev({ ...b, method: 'turn.started', prompt: 'ask b' }),
+          ev({ ...b, method: 'content.text-delta', delta: 'Sec' }),
+          ...(late ? [ev({ ...a, ...late })] : []),
+          ev({ ...b, method: 'content.text-delta', delta: 'ond.' }),
+          ev({
+            ...b,
+            method: 'turn.completed',
+            finishReason: 'stop',
+            outputText: 'Second.',
+          }),
+        ]),
+      ).toEqual([
+        ['a', ['First'], undefined, undefined],
+        answered('b', 'Second.', true),
+        ...after,
+      ]);
+    },
+  );
+
+  it('still ends the open turn on a terminal that names none', () => {
+    expect(
+      rows([
+        start('b'),
+        say('b', 'Sec'),
+        ev({ method: 'turn.aborted', reason: 'stopped' }),
+      ]),
+    ).toEqual([['b', ['Sec', '_Canceled_'], undefined, 'aborted']]);
   });
 });

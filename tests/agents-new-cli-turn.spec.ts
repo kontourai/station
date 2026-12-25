@@ -5,6 +5,7 @@ import {
   deleteAgent,
   openAgentCreationEngine,
   openChatWithAgent,
+  pressAgentChat,
   readyAgentConnections,
   seedAgent,
   sendComposerTurn,
@@ -36,6 +37,15 @@ import {
 const PROMPT = 'Reply with exactly one word: PONG';
 const EXPECTED = /PONG/;
 const createdSlugs: string[] = [];
+
+// The suite runner leaves this file out unless asked (`sendsRealTurns` in the
+// manifest). Playwright started directly skips that, so it is refused here too.
+test.beforeAll(() => {
+  if (process.env.STATION_CI_ACCOUNTS !== 'present')
+    throw new Error(
+      'These tests send real turns on this machine’s signed-in account. Set STATION_CI_ACCOUNTS=present to run them.',
+    );
+});
 
 test.afterEach(async ({ authenticatedRequest }) => {
   for (const slug of createdSlugs.splice(0)) {
@@ -246,10 +256,7 @@ for (const cli of proxyEngines) {
     createdSlugs.push(agent.slug);
     await waitForSeededAgent(authenticatedRequest, agent.slug);
     await page.goto(`/agents/${agent.slug}`);
-    await page
-      .locator('.agent-inline-editor')
-      .getByRole('button', { name: 'Chat', exact: true })
-      .click();
+    await pressAgentChat(page);
     const initial = page.getByRole('region', { name: 'New chat', exact: true });
     await expect(
       initial.getByRole('button', { name: new RegExp(name) }),

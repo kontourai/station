@@ -1,0 +1,7 @@
+{
+  "revision": "c16a0a82e1719a710e266b8d2fec98faaa6abf16",
+
+  "notes": [
+    {"path":"tests/AGENTS.md","note":"One helper was added, enablePreviews, which switches the coming release's previews on for the nightly walkthrough. The existing helpers this page names are unchanged.","inputs":["tests/live/helpers/station-instance.mjs"]}
+  ]
+}

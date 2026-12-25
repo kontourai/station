@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import legacy from '../../../domain/__fixtures__/shared-working-state-v1.json';
@@ -22,6 +23,8 @@ vi.mock('../../../utils/logger.js', () => ({
 const workers = vi.hoisted(() => ({
   constructed: 0,
   terminated: 0,
+  /** Starts and ends, in the order they happened. */
+  life: [] as string[],
 }));
 // Count construction and termination while keeping the real worker and SQLite.
 vi.mock('node:worker_threads', async (importOriginal) => {
@@ -30,6 +33,8 @@ vi.mock('node:worker_threads', async (importOriginal) => {
     constructor(...args: ConstructorParameters<typeof actual.Worker>) {
       super(...args);
       workers.constructed += 1;
+      workers.life.push('start');
+      this.once('exit', () => workers.life.push('end'));
     }
     override terminate() {
       workers.terminated += 1;
@@ -43,6 +48,7 @@ const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: new (
     path: string,
+    options?: { timeout?: number },
   ) => {
     prepare(sql: string): {
       run(...values: unknown[]): unknown;
@@ -472,7 +478,7 @@ describe('project task room working state', () => {
     database.close();
   });
 
-  test('settles an owned nonresponsive worker and makes future requests fail closed', async () => {
+  test('settles an owned nonresponsive worker, and again when the next one says nothing either', async () => {
     directory = makeTempDir('station-room-working-');
     const path = join(directory, 'orchestration.sqlite');
     const workerSourceUrl = new URL(
@@ -544,6 +550,184 @@ describe('project task room working state', () => {
       }
     },
   );
+
+  /** A worker whose first start does `first`; later ones answer every read. */
+  const workerThatRecovers = (marker: string, first: string) =>
+    new URL(
+      `data:text/javascript,${encodeURIComponent(`
+        import { existsSync, writeFileSync } from 'node:fs';
+        import { parentPort } from 'node:worker_threads';
+        const answer = ({ id }) => {
+          if (id) parentPort.postMessage({ id, result: { kind: 'missing' } });
+        };
+        const started = existsSync(${JSON.stringify(marker)});
+        writeFileSync(${JSON.stringify(marker)}, '');
+        parentPort.on('message', started ? answer : (${first}));
+      `)}`,
+    );
+
+  test.each([
+    ['says nothing', '() => {}'],
+    ['exits', '() => process.exit(7)'],
+  ])(
+    'a worker that %s once does not leave every room unavailable',
+    async (_, first) => {
+      directory = makeTempDir('station-room-working-recover-');
+      const working = createProjectTaskRoomWorkingState(
+        join(directory, 'orchestration.sqlite'),
+        {
+          workerSourceUrl: workerThatRecovers(join(directory, 'seen'), first),
+          responseTimeoutMs: 300,
+        },
+      );
+      try {
+        await expect(working.read({ scope })).resolves.toEqual({
+          kind: 'unavailable',
+        });
+        await expect(working.read({ scope })).resolves.toEqual({
+          kind: 'missing',
+        });
+      } finally {
+        await working.close();
+      }
+    },
+  );
+
+  test('someone watching a room hears about it once the worker is back', async () => {
+    directory = makeTempDir('station-room-working-rewatch-');
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+      {
+        workerSourceUrl: workerThatRecovers(
+          join(directory, 'seen'),
+          '({ id }) => { if (id) process.exit(7); }',
+        ),
+        retryPauseMs: 20,
+      },
+    );
+    try {
+      const heard = vi.fn();
+      working.watch(heard);
+      expect(heard).toHaveBeenCalledTimes(1);
+      await expect(working.read({ scope })).resolves.toEqual({
+        kind: 'unavailable',
+      });
+      await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(2));
+    } finally {
+      await working.close();
+    }
+  });
+
+  test('a save whose answer was lost is not written twice by the next worker', async () => {
+    directory = makeTempDir('station-room-working-lost-reply-');
+    const lost = join(directory, 'lost');
+    const losesOneReply = join(directory, 'worker.ts');
+    const real = new URL(
+      '../project-task-room-working-state-worker.ts',
+      import.meta.url,
+    ).href;
+    // The real worker. Its first commit lands, and only the answer goes missing.
+    writeFileSync(
+      losesOneReply,
+      `import { existsSync, writeFileSync } from 'node:fs';
+       import { parentPort } from 'node:worker_threads';
+       const send = parentPort!.postMessage.bind(parentPort);
+       if (!existsSync(${JSON.stringify(lost)}))
+         parentPort!.postMessage = (message: any) => {
+           if (message?.result?.kind !== 'committed') return send(message);
+           writeFileSync(${JSON.stringify(lost)}, '');
+         };
+       void import(${JSON.stringify(real)});`,
+    );
+    workers.life = [];
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+      {
+        workerSourceUrl: pathToFileURL(losesOneReply),
+        responseTimeoutMs: 2_000,
+      },
+    );
+    const save = () =>
+      working.settle({
+        scope,
+        intentId: 'intent',
+        intentDigest: 'digest',
+        actorId: 'operator',
+        epoch: 1,
+        operations: [operation('op', 'hello')],
+      });
+    try {
+      await working.read({ scope });
+      await expect(save()).resolves.toEqual({ kind: 'unavailable' });
+      expect(existsSync(lost)).toBe(true);
+      await expect(save()).resolves.toMatchObject({
+        kind: 'duplicate',
+        text: 'hello',
+      });
+      await expect(working.read({ scope })).resolves.toMatchObject({
+        text: 'hello',
+      });
+      // The first worker had ended before the second one started.
+      expect(workers.life).toEqual(['start', 'end', 'start']);
+    } finally {
+      await working.close();
+    }
+  }, 30_000);
+
+  test('a worker that keeps failing is tried again only after a pause', async () => {
+    directory = makeTempDir('station-room-working-pause-');
+    const starts = join(directory, 'starts');
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+      {
+        workerSourceUrl: new URL(
+          `data:text/javascript,${encodeURIComponent(
+            `import { appendFileSync } from 'node:fs'; appendFileSync(${JSON.stringify(starts)}, 'x'); process.exit(7);`,
+          )}`,
+        ),
+        retryPauseMs: 60_000,
+      },
+    );
+    try {
+      for (let tries = 0; tries < 5; tries += 1)
+        await expect(working.read({ scope })).resolves.toEqual({
+          kind: 'unavailable',
+        });
+      expect(readFileSync(starts, 'utf8')).toBe('xx');
+    } finally {
+      await working.close();
+    }
+  });
+
+  test('a worker that is slow to start still answers, and is then held to the usual limit', async () => {
+    directory = makeTempDir('station-room-working-slow-start-');
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+      {
+        workerSourceUrl: new URL(
+          `data:text/javascript,${encodeURIComponent(`
+            import { parentPort } from 'node:worker_threads';
+            let asked = 0;
+            parentPort.on('message', ({ id }) => setTimeout(
+              () => parentPort.postMessage({ id, result: { kind: 'missing' } }),
+              ++asked === 1 ? 600 : 3000,
+            ));
+          `)}`,
+        ),
+        responseTimeoutMs: 400,
+      },
+    );
+    try {
+      await expect(working.read({ scope })).resolves.toEqual({
+        kind: 'missing',
+      });
+      await expect(working.read({ scope })).resolves.toEqual({
+        kind: 'unavailable',
+      });
+    } finally {
+      await working.close();
+    }
+  });
 
   test('reports a real postMessage clone failure without serializing the request payload', async () => {
     directory = makeTempDir('station-room-working-clone-');
@@ -654,7 +838,11 @@ describe('project task room working state', () => {
     directory = makeTempDir('station-room-working-');
     const path = join(directory, 'orchestration.sqlite');
     const working = createProjectTaskRoomWorkingState(path);
-    let releaseCommit: ((allowed: boolean) => void) | undefined;
+    let releaseCommit!: (allowed: boolean) => void;
+    const decision = new Promise<boolean>((resolve) => {
+      releaseCommit = resolve;
+    });
+    let asked = false;
     const first = working.settle({
       scope,
       intentId: 'paused',
@@ -662,14 +850,12 @@ describe('project task room working state', () => {
       actorId: 'operator',
       epoch: 1,
       operations: [operation('paused-operation', 'secret')],
-      beforeCommit: () =>
-        new Promise<boolean>((resolve) => {
-          releaseCommit = resolve;
-        }),
+      beforeCommit: () => {
+        asked = true;
+        return decision;
+      },
     });
-    await expect
-      .poll(() => Boolean(releaseCommit), { timeout: 1_000 })
-      .toBe(true);
+    await expect.poll(() => asked, { timeout: 1_000 }).toBe(true);
 
     let readSettled = false;
     const read = working.read({ scope }).then((value) => {
@@ -687,7 +873,7 @@ describe('project task room working state', () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(readSettled).toBe(false);
 
-    releaseCommit?.(true);
+    releaseCommit(true);
     await expect(first).resolves.toMatchObject({
       kind: 'committed',
       text: 'secret',
@@ -713,6 +899,124 @@ describe('project task room working state', () => {
     ).resolves.toMatchObject({ kind: 'committed', text: '!secret' });
     await working.close();
   });
+
+  test.each([
+    ['saves the edit once', true],
+    ['refuses it when permission ended meanwhile', false],
+  ])(
+    'frees the database for the main thread, asks again and %s',
+    async (_name, stillAllowed) => {
+      directory = makeTempDir('station-room-working-');
+      const path = join(directory, 'orchestration.sqlite');
+      const working = createProjectTaskRoomWorkingState(path);
+      await working.read({ scope });
+      const writer = new DatabaseSync(path, { timeout: 5_500 });
+      writer.exec('CREATE TABLE main_thread_writes(value INTEGER)');
+      let asked = 0;
+      let waitedMs = Number.POSITIVE_INFINITY;
+      try {
+        const settled = await working.settle({
+          scope,
+          intentId: 'overlap',
+          intentDigest: 'overlap-digest',
+          actorId: 'operator',
+          epoch: 1,
+          operations: [operation('overlap-operation', 'typed text')],
+          beforeCommit: async () => {
+            asked += 1;
+            if (asked > 1) return stillAllowed;
+            const started = performance.now();
+            writer.exec('INSERT INTO main_thread_writes VALUES (1)');
+            waitedMs = performance.now() - started;
+            // Too late: the worker has let go of this attempt.
+            return true;
+          },
+        });
+        expect(waitedMs).toBeLessThan(1_000);
+        expect(asked).toBeGreaterThanOrEqual(2);
+        expect(settled.kind).toBe(stillAllowed ? 'committed' : 'rejected');
+        await expect(working.read({ scope })).resolves.toMatchObject({
+          text: stillAllowed ? 'typed text' : '',
+        });
+      } finally {
+        writer.close();
+        await working.close();
+      }
+    },
+    15_000,
+  );
+
+  test('requests that wait behind slow ones keep their own time and end no worker', async () => {
+    directory = makeTempDir('station-room-working-');
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+    );
+    await working.read({ scope });
+    const ended = workers.terminated;
+    const settle = (name: string, answersInTime: boolean) =>
+      working.settle({
+        scope,
+        intentId: name,
+        intentDigest: `${name}-digest`,
+        actorId: 'operator',
+        epoch: 1,
+        operations: [operation(`${name}-operation`, name)],
+        beforeCommit: async () => {
+          if (!answersInTime)
+            await new Promise((resolve) => setTimeout(resolve, 200));
+          return true;
+        },
+      });
+    try {
+      // Each slow one takes about two seconds, so the last one waits six.
+      const slow = ['one', 'two', 'three'].map((name) => settle(name, false));
+      const last = settle('last', true);
+      expect((await Promise.all(slow)).map(({ kind }) => kind)).toEqual([
+        'unavailable',
+        'unavailable',
+        'unavailable',
+      ]);
+      await expect(last).resolves.toMatchObject({
+        kind: 'committed',
+        text: 'last',
+      });
+      expect(workers.terminated).toBe(ended);
+    } finally {
+      await working.close();
+    }
+  }, 25_000);
+
+  test('an edit outlasts a main process that is merely busy', async () => {
+    directory = makeTempDir('station-room-working-');
+    const working = createProjectTaskRoomWorkingState(
+      join(directory, 'orchestration.sqlite'),
+    );
+    await working.read({ scope });
+    let asked = 0;
+    try {
+      const settled = await working.settle({
+        scope,
+        intentId: 'busy',
+        intentDigest: 'busy-digest',
+        actorId: 'operator',
+        epoch: 1,
+        operations: [operation('busy-operation', 'typed text')],
+        beforeCommit: async () => {
+          asked += 1;
+          if (asked === 1) {
+            // Longer than all the short pauses together, without SQLite.
+            const until = performance.now() + 800;
+            while (performance.now() < until);
+          }
+          return true;
+        },
+      });
+      expect(settled).toMatchObject({ kind: 'committed', text: 'typed text' });
+      expect(asked).toBeGreaterThanOrEqual(2);
+    } finally {
+      await working.close();
+    }
+  }, 15_000);
 
   test('rolls back a denied pre-commit batch without exposing its text', async () => {
     directory = makeTempDir('station-room-working-');

@@ -56,7 +56,9 @@
   transform: translate(-50%, -50%);
 }
 
+/* Only the words darken: a fill would look like a second chosen option. */
 .segmented__option:hover {
+  background: transparent;
   color: var(--st-text);
 }
 
@@ -114,4 +116,17 @@
 .segmented--choice > .segmented__option:focus-within {
   outline: 2px solid var(--k-text);
   outline-offset: 1px;
+}
+
+.segmented--choice[data-preview] > .segmented__option {
+  flex-direction: column;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: var(--k-space-2);
+}
+
+.segmented--choice[data-preview] .section-layout__preview {
+  color: currentColor;
+  background: transparent;
 }

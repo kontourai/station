@@ -1,0 +1,9 @@
+{
+  "revision": "d0c6333fd942830cb462a70d3f02aa8326da187c",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Read its links to the SDK reference. The added refusal of a checkpoint restore changes no integration step.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Read the rule on documenting public changes. The new reason is in the SDK reference and in a changeset, as it asks.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

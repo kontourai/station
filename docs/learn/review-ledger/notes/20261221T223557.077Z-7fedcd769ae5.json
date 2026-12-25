@@ -1,0 +1,11 @@
+{
+  "revision": "c97fdf523eb001668f985d11ac55a154cc0791d6",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the failed observation finding against the usage table, receipt dialog and cost milestone. The UI skips a missing milestone amount, preserves a measured zero and uses the shared formatter for sub-cent evidence. No changes to the provider or observation contract.","inputs":["docs/architecture/abstraction-review.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the retained-source milestone, pricing and operator breakdown guidance against AchievementsBadge, UsageRollupPanel and UsageRecords. The controlled Windows renders distinguish zero, unavailable and tiny amounts, retain mixed currencies, and label published retail as an estimate. No billing integration or usage aggregation changed.","inputs":["docs/guides/monitoring.md","src-ui/src/components/badges/AchievementsBadge.test.tsx","src-ui/src/components/badges/AchievementsBadge.tsx","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Inspected the dated incomplete-coverage capture and the current 390px panel using the same browser width. The older fixture shows a wide table and billing placeholders. It is historical evidence only. The current flow in the agent efficiency guide names the Tokens & costs disclosure and separate provider billing. The amount formatter change affects values below 0.0001 and does not recapture this image.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]}
+  ]
+}

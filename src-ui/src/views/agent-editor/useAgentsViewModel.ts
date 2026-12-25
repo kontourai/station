@@ -1,31 +1,28 @@
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
-import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   isAgentToolsActivatingError,
   StationHttpError,
   useAgentQuery,
+  useAgentsQuery,
   useAgentToolsQuery,
+  useCreateAgentDetailedMutation,
+  useDeleteAgentMutation,
   useEngineConnectionsQuery,
   useIntegrationsQuery,
   useMaterializeEngineAgentMutation,
   useModelConnectionsQuery,
   useSkillsQuery,
+  useUpdateAgentMutation,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { AgentFixRoute } from '../../components/AgentReadinessCell';
-import {
-  type AgentRunnability,
-  agentRunnability,
-} from '../../components/agent-runnability';
-import {
-  type AgentData,
-  useAgentActions,
-  useAgentCatalogReconciling,
-  useAgents,
-} from '../../contexts/AgentsContext';
+import { isEngineProvenanceAgent } from '../../components/agent-provenance';
+import { agentRunnability } from '../../components/agent-runnability';
+import type { AgentData } from '../../contexts/AgentsContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { navigationStore } from '../../contexts/navigation-store';
+import { subscribeSharedOrchestrationStream } from '../../hooks/orchestration/sharedStreamListeners';
 import { useAIEnrich } from '../../hooks/useAIEnrich';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
@@ -38,6 +35,7 @@ import {
   defaultSelectableManagedRuntimeConnection,
   isAgentConnectionSelectable,
 } from '../../utils/execution';
+import { log } from '../../utils/logger';
 import { StationUiError } from '../../utils/StationUiError';
 import type { EngineKind } from './AgentEditorEngineSelection';
 import { resolveAgentEditorReadState } from './agentEditorReadState';
@@ -55,6 +53,8 @@ import {
   validateAgentForm,
 } from './agentsViewUtils';
 import type { AgentFormData } from './types';
+import { useAgentChatReadiness } from './useAgentChatReadiness';
+import { buildSystemPromptPrompt } from './utils';
 
 interface UseAgentsViewModelArgs {
   agents: AgentData[];
@@ -118,10 +118,20 @@ export function useAgentsViewModel({
   route,
   authority,
 }: UseAgentsViewModelArgs) {
-  const liveAgents = useAgents();
-  const readinessKnown = !useAgentCatalogReconciling();
+  const catalog = useAgentsQuery();
+  const liveAgents = catalog.data ?? [];
   const appConfig = useConfig();
-  const { createAgent, updateAgent, deleteAgent } = useAgentActions();
+  const { mutateAsync: createAgent } = useCreateAgentDetailedMutation({
+    requestScope: authority,
+    onError: (error) => log.api('Failed to create agent:', error),
+  });
+  const { mutateAsync: updateAgent } = useUpdateAgentMutation({
+    onError: (error) => log.api('Failed to update agent:', error),
+  });
+  const { mutateAsync: deleteAgent } = useDeleteAgentMutation({
+    requestScope: authority,
+    onError: (error) => log.api('Failed to delete agent:', error),
+  });
   const { enrich, isEnriching } = useAIEnrich();
   const {
     selectedId: selection,
@@ -146,23 +156,14 @@ export function useAgentsViewModel({
   const createdParam =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('created') === '1';
-  /**
-   * §3.2's engine question when the ANSWER is not derivable from the binding
-   * "an installed agent CLI" chosen with none named yet. `null` means
-   * "derive it", which is every persisted agent.
-   */
-  const [engineKindOverride, setEngineKindOverride] =
-    useState<EngineKind | null>(null);
   /** A created Agent waiting for the form to read clean before we open it. */
   const [pendingCreatedSlug, setPendingCreatedSlug] = useState<string | null>(
     null,
   );
-  const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
-    data?: ConnectionConfig[];
-  };
-  const { data: modelConnections = [] } = useModelConnectionsQuery() as {
-    data?: ConnectionConfig[];
-  };
+  const engines = useEngineConnectionsQuery();
+  const providers = useModelConnectionsQuery();
+  const agentConnections = engines.data ?? [];
+  const modelConnections = providers.data ?? [];
   // Do not bind a fresh agent to a managed engine that is merely present.
   // Backend readiness includes provider prerequisites such as Bedrock
   // credentials and configuration.
@@ -178,7 +179,6 @@ export function useAgentsViewModel({
   const draftDirty = useRef(false);
   const [isLocked, setIsLocked] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [enableError, setEnableError] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<
     Record<string, string>
   >({});
@@ -304,8 +304,11 @@ export function useAgentsViewModel({
     !!selectedAgentSlug &&
     !authoritativeLoadedAgent &&
     !authoritativeLoadError;
-  const selectedCatalogAgent = agents.find(
-    (agent) => agent.slug === selectedAgentSlug,
+  const { readinessAgent, readinessIssue } = useAgentChatReadiness(
+    isCreating ? undefined : selectedAgentSlug,
+    !!authoritativeLoadedAgent,
+    catalog,
+    engines,
   );
   // A durable Agent write deliberately returns before the runtime has rebuilt
   // its live Agent map.  The editor used to interpret a missing catalog row as
@@ -318,8 +321,7 @@ export function useAgentsViewModel({
   // snapshot.  Do not infer either from a missing row.  Once both are known,
   // only a Station-engine row owns a Station tools catalog; external engines
   // own their own tools.
-  const exposesStationTools =
-    readinessKnown && selectedCatalogAgent?.engineId === 'station';
+  const exposesStationTools = readinessAgent?.engineId === 'station';
   // a create now returns as soon as its write is durable, so the first
   // tools read after one legitimately lands while the Agent is still
   // activating. The SDK retries that case (and only that case) inside a
@@ -402,13 +404,11 @@ export function useAgentsViewModel({
       const blank = createEmptyAgentForm(defaultManagedRuntimeId);
       setIsCreating(false);
       setCopySource(undefined);
-      setEngineKindOverride(null);
       setForm(blank);
       setSavedForm(blank);
       setIsLocked(true);
       setActionError(null);
       setValidationErrors({});
-      setEnableError(null);
       return;
     }
 
@@ -420,12 +420,10 @@ export function useAgentsViewModel({
 
     const base = blankDraft;
     setCopySource(undefined);
-    setEngineKindOverride(null);
     setForm(base);
     setSavedForm(base);
     setActionError(null);
     setValidationErrors({});
-    setEnableError(null);
   }, [blankDraft, defaultManagedRuntimeId, urlSlug]);
 
   useEffect(() => {
@@ -440,13 +438,9 @@ export function useAgentsViewModel({
   }, [authoritativeLoadedAgent, isCreating]);
 
   useEffect(() => {
-    if (!isCreating || copySource) return;
-    setForm((current) =>
-      current.name || current.prompt ? current : blankDraft,
-    );
-    setSavedForm((current) =>
-      current.name || current.prompt ? current : blankDraft,
-    );
+    if (!isCreating || copySource || draftDirty.current) return;
+    setForm(blankDraft);
+    setSavedForm(blankDraft);
   }, [blankDraft, copySource, isCreating]);
 
   const formErrors = useMemo(
@@ -476,9 +470,11 @@ export function useAgentsViewModel({
       snapshot: AgentFormData;
       patch: typeof patch;
     }) =>
-      authority
-        ? updateAgent(input.slug, input.patch, authority)
-        : updateAgent(input.slug, input.patch),
+      updateAgent({
+        slug: input.slug,
+        agent: input.patch,
+        requestScope: authority,
+      }),
     readBack: async (input) => {
       if (
         input.visit !== selectionVisitRef.current ||
@@ -570,7 +566,7 @@ export function useAgentsViewModel({
     dirty,
     undefined,
     (destination) =>
-      destination.type === 'agent-edit' &&
+      destination?.type === 'agent-edit' &&
       destination.slug === selectedSlug &&
       (authority?.isCurrent() ?? true),
   );
@@ -608,7 +604,6 @@ export function useAgentsViewModel({
 
   function handleBlank() {
     setCopySource(undefined);
-    setEngineKindOverride(null);
     setForm(blankDraft);
     setSavedForm(blankDraft);
     setActionError(null);
@@ -624,7 +619,6 @@ export function useAgentsViewModel({
       name: `${source.name.slice(0, 95)} copy`,
       slug: `${source.slug.slice(0, 45)}-copy`,
     };
-    setEngineKindOverride(null);
     setForm(next);
     setSavedForm(next);
     setCopySource(source);
@@ -633,6 +627,13 @@ export function useAgentsViewModel({
   }
 
   function handleDuplicate(source: AgentData) {
+    // Copy to customize on the list does not require an open editor.
+    if (
+      selectedSlug &&
+      (isAcpManaged || authoritativeLoadedAgent?.slug !== source.slug)
+    )
+      return;
+    if (authority && !authority.isCurrent()) return;
     guard(() => {
       setIsCreating(true);
       handleCopyAgent(source);
@@ -651,28 +652,61 @@ export function useAgentsViewModel({
   }
 
   function handleDeselect() {
+    // Another client may have deleted or replaced the Agent while this
+    // client missed the event. Only the current catalog can settle the row.
+    if (missingAgent) void catalog.refetch();
     urlDeselect();
     // As in `handleSelect`: a dirty form's exit is the route guard's decision.
     if (dirty) return;
     setIsCreating(false);
-    setEngineKindOverride(null);
     setActionError(null);
+  }
+
+  function captureVisit() {
+    const visit = selectionVisitRef.current;
+    return () => visit === selectionVisitRef.current && authority?.isCurrent();
+  }
+
+  function canWrite() {
+    if (authority?.isCurrent()) return true;
+    setActionError('Your access changed. Reopen this agent.');
+    return false;
+  }
+
+  async function draftInstructions() {
+    if (!canWrite()) return;
+    const stillHere = captureVisit();
+    setActionError(null);
+    try {
+      const prompt = (await enrich(buildSystemPromptPrompt(form))).trim();
+      if (!stillHere()) return;
+      if (prompt) {
+        // Typing, discarding or choosing a copy replaces the initiating draft.
+        setForm((current) =>
+          current === form ? { ...current, prompt } : current,
+        );
+        return;
+      }
+    } catch {
+      if (!stillHere()) return;
+    }
+    setActionError(
+      'Could not draft instructions. Try again or write your own.',
+    );
   }
 
   async function handleSave() {
     // Existing writes require the detail read for this exact route. A list
     // row alone cannot authorize a blank or mismatched form to overwrite it.
-    if (!isCreating && !authoritativeLoadedAgent) return;
-    if (authority && !authority.isCurrent()) {
-      setActionError('Your access changed. Reopen this agent.');
-      return;
-    }
-    // Keyboard/form submission reaches this handler without consulting the
-    // disabled button. Do not create an Agent on an explicitly unready
-    // connection just because another connection happens to be ready.
+    if (!isCreating && (!authoritativeLoadedAgent || locked)) return;
+    if (!canWrite()) return;
+    // Create and Enter both validate the selected connection before writing.
     if (isSaving || !validate()) return;
     if (isCreating && !createEngineReady) {
-      setActionError('Choose a ready engine or provider under Runs on.');
+      setActionError(null);
+      setValidationErrors({
+        engine: 'Choose a ready engine or provider under Runs on.',
+      });
       return;
     }
     if (!isCreating) {
@@ -690,9 +724,7 @@ export function useAgentsViewModel({
       });
       return;
     }
-    const savedDuringVisit = selectionVisitRef.current;
-    const stillOnSavedRecord = () =>
-      selectionVisitRef.current === savedDuringVisit;
+    const stillOnSavedRecord = captureVisit();
     try {
       setCreatingSave(true);
       setActionError(null);
@@ -716,12 +748,22 @@ export function useAgentsViewModel({
   }
 
   async function handleDelete() {
+    if (
+      !authoritativeLoadedAgent ||
+      locked ||
+      isCreating ||
+      authoritativeLoadedAgent.slug === 'station' ||
+      !canWrite()
+    )
+      return;
+    const stillHere = captureVisit();
     try {
-      await deleteAgent(selectedSlug!);
+      await deleteAgent(authoritativeLoadedAgent.slug);
+      if (!stillHere()) return;
       urlDeselect();
       setIsCreating(false);
     } catch (err: unknown) {
-      setActionError(userFacingErrorMessage(err));
+      if (stillHere()) setActionError(userFacingErrorMessage(err));
     }
   }
 
@@ -729,29 +771,20 @@ export function useAgentsViewModel({
   // persisted Agent exists. Immediately after a durable write its row can be
   // absent while the runtime catalog reconciles, even though the detail read
   // has already returned the complete enriched Agent projection. Use that
-  // exact-slug detail as the bounded fallback so the editor keeps its actions
-  // without guessing ownership from the route. The detail projection carries
-  // the same plugin/engineConnectionType facts as the collection, so ACP and
-  // plugin Agents remain locked; a missing or mismatched detail fails closed.
+  // exact-slug detail for ownership. A list row alone never authorizes a write.
   const selectedAgent =
     authoritativeLoadedAgent ??
     allAgents.find((agent) => agent.slug === selectedSlug);
   const isPlugin = !!selectedAgent?.plugin && !isCreating;
-  const isAcp = selectedAgent?.engineConnectionType === 'acp';
-  // (archive#3027 follow-up): `engineDefault` is NOT a lock any more.
-  // It used to be, and the result was a six-tab editor with every field
-  // disabled, a Delete that did nothing, and a Save styled as an active
-  // primary that could never save — for the only four agents a fresh install
-  // had. Engine agents are now materialized as ordinary files
-  // (`materializeEngineAgent`), so they are editable and deletable like any
-  // other Agent, and the Skills tab's `+ Add` (which keys off this same
-  // `locked`) is finally reachable on a fresh home.
-  //
-  // What remains: a PLUGIN-owned agent (unlockable, and it says so) and an
-  // ACP-connection-owned one (genuinely read-only — its configuration lives
-  // in the connection, and the pane renders the ownership sentence plus a
-  // "Configure in Customize" action rather than a dead primary).
-  const locked = !!(isPlugin && isLocked) || !!isAcp;
+  // ACP is also a transport for authored Agents. Only the connection's own
+  // generated Agent is managed there. Native materialized Agents stay editable.
+  const isAcpManaged =
+    selectedAgent?.engineConnectionType === 'acp' &&
+    isEngineProvenanceAgent(selectedAgent) &&
+    (selectedAgent.engineDefault === true ||
+      selectedAgent.provenance?.engineId ===
+        selectedAgent.execution?.agentConnectionId);
+  const locked = (isPlugin && isLocked) || isAcpManaged;
   // A failed initial read has no trustworthy entity to edit. A later refresh
   // failure may retain a previously loaded entity, so keep that form visible
   // with an honest banner instead of replacing in-progress edits.
@@ -779,52 +812,34 @@ export function useAgentsViewModel({
     resetKey: `${loadRetrySeq}:${detailRoute.generation}`,
   });
   const detailReadStalled = detailReadState === 'degraded';
-  const error = actionError ?? visibleRefreshError;
   const editorId = isCreating ? '__new__' : (selectedSlug ?? null);
 
-  // one predicate, shared with the New Chat picker and Home's
-  // recommendation card. A row this pane calls Not set up is by construction
-  // the same row the picker calls Not set up.
-  // The runtime tried to activate this Agent and gave up, and said why. A
-  // different state from "still activating" and from a plain unavailable row:
-  // it has a cause and a retry, and the pane owes the user both.
-  const activationFailure = !isCreating
-    ? (selectedCatalogAgent?.activationFailure ??
-      selectedAgent?.activationFailure)
-    : undefined;
-
-  const selectedRunnability: AgentRunnability | undefined =
-    !isCreating && selectedAgent ? agentRunnability(selectedAgent) : undefined;
   // An engine identity with no file behind it has nothing to edit — the
   // detail read 404s. Render its state and its ONE action instead of an
   // "Agent not found" dead end.
   const selectedIsUnmaterializedEngine =
     !isCreating && selectedAgent?.engineDefault === true;
-  const materializeEngineAgent = useMaterializeEngineAgentMutation();
+  const missingAgent = notFound && !selectedIsUnmaterializedEngine;
+  const materializeEngineAgent = useMaterializeEngineAgentMutation({
+    requestScope: authority,
+  });
   async function handleEnableSelected() {
     const enable =
-      selectedRunnability && !selectedRunnability.runnable
-        ? selectedRunnability.enable
-        : undefined;
-    if (!enable) return;
-    setEnableError(null);
+      readinessAgent?.available === false ? readinessAgent.enable : undefined;
+    if (!enable || materializeEngineAgent.isPending || !canWrite()) return;
+    const stillHere = captureVisit();
+    setActionError(null);
     try {
       const { data } = await materializeEngineAgent.mutateAsync(
         enable.engineConnectionId,
       );
       const slug = (data as { slug?: string })?.slug;
-      if (slug) urlSelect(slug);
-    } catch (err: any) {
-      setEnableError(userFacingErrorMessage(err));
+      if (slug && stillHere()) urlSelect(slug);
+    } catch (err: unknown) {
+      if (stillHere()) setActionError(userFacingErrorMessage(err));
     }
   }
 
-  /**
-   * §3.2's engine answer. Derived from the binding for every persisted agent
-   * Station's own engine is an ABSENT binding, not a missing one — and
-   * taken from the explicit override only while creating, where "a CLI, not
-   * yet named" is a state the binding cannot represent.
-   */
   const formBoundConnection = agentConnections.find(
     (connection) => connection.id === form.execution.agentConnectionId,
   );
@@ -833,43 +848,39 @@ export function useAgentsViewModel({
     modelConnections,
     appConfig,
   });
-  const derivedEngineKind: EngineKind =
-    resolveEngineCapabilityMatrix(
-      form.execution.agentConnectionId,
-      formBoundConnection,
-    ).engineId === 'station'
-      ? 'model'
-      : 'cli';
-  const engineKind: EngineKind = engineKindOverride ?? derivedEngineKind;
-
-  /**
-   * DESIGN.md §4: Create is disabled until an engine is chosen AND that
-   * engine is Ready. Both halves are the SERVER's: a Station-engine agent
-   * needs a selectable managed runtime connection
-   * (`defaultSelectableManagedRuntimeConnection` reads `status`), a CLI agent
-   * needs its own chosen connection selectable. Nothing here re-derives
-   * readiness from anything the server did not compute.
-   */
-  const createEngineReady = createEngineIsReady({
-    engineKind,
-    // Station's own engine runs on a MODEL connection — that, not the
-    // presence of a managed agent-runtime connection, is what decides whether
-    // it can answer. The first cut asked for the latter and disabled Create
-    // on a home with a perfectly ready model connection  It is
-    // the same question §3.3's inline repair answers, and now literally the
-    // same derivation: §3.3 renders `stationModelBinding.reason` when this is
-    // false, so the gate and the explanation beside it cannot disagree
-    // (archive#3743).
-    stationEngineSelectable: stationModelBinding.kind === 'resolved',
-    namedCliEngineSelectable: isAgentConnectionSelectable(formBoundConnection),
-  });
+  const engineId = resolveEngineCapabilityMatrix(
+    form.execution.agentConnectionId,
+    formBoundConnection,
+  ).engineId;
+  const engineKind: EngineKind = engineId === 'station' ? 'model' : 'cli';
+  const inventory = engineKind === 'model' ? providers : engines;
+  const { refetch: refreshInventory } = inventory;
+  useEffect(() => {
+    if (!isCreating || !authority) return;
+    // General events start at subscription time. A save in another window
+    // can land after the first inventory read but before the stream opens.
+    // Later reconnects already invalidate these queries in useServerEventsListener.
+    const subscription = subscribeSharedOrchestrationStream(authority.apiBase, {
+      onMessage: () => {},
+      onOpen: () => {
+        subscription.close();
+        if (authority.isCurrent()) void refreshInventory();
+      },
+    });
+    return subscription.close;
+  }, [authority, isCreating, refreshInventory]);
+  const createEngineReady =
+    !inventory.isError &&
+    createEngineIsReady({
+      engineKind,
+      stationEngineSelectable: stationModelBinding.kind === 'resolved',
+      namedCliEngineSelectable:
+        isAgentConnectionSelectable(formBoundConnection),
+    });
   const draftConnection = form.execution.agentConnectionId;
   const creationRoute = agentRunsOn(
     {
-      engineId: resolveEngineCapabilityMatrix(
-        draftConnection,
-        formBoundConnection,
-      ).engineId,
+      engineId,
       execution: {
         ...(draftConnection && {
           agentConnectionId: engineConnectionId(draftConnection),
@@ -922,8 +933,15 @@ export function useAgentsViewModel({
     saveState: agentSave.state,
     checkSave: agentSave.check,
     editorId,
-    enrich,
-    error,
+    draftInstructions,
+    error:
+      actionError ??
+      (isCreating && !createEngineReady
+        ? validationErrors.engine && inventory.isError
+          ? 'Could not check readiness. Refresh and try again.'
+          : validationErrors.engine
+        : undefined) ??
+      visibleRefreshError,
     form,
     handleDelete,
     handleDeselect,
@@ -934,7 +952,7 @@ export function useAgentsViewModel({
     },
     handleSave,
     integrationTools,
-    isAcp,
+    isAcpManaged,
     isCreating,
     isEnriching,
     isLoading: editorIsLoading && !detailReadStalled,
@@ -947,19 +965,20 @@ export function useAgentsViewModel({
       (detailReadStalled
         ? 'The request is taking longer than expected and has not returned yet.'
         : null),
-    notFound: notFound && !selectedIsUnmaterializedEngine,
-    enableError,
+    notFound: missingAgent,
     enableInFlight: materializeEngineAgent.isPending,
     handleEnableSelected: () => void handleEnableSelected(),
     handleConfigureConnection,
-    selectedRunnability,
+    readinessAgent,
+    readinessIssue,
     selectedIsUnmaterializedEngine,
     toolsActivating,
     toolsActivationTimedOut,
-    activationFailure,
+    activationFailure: readinessAgent?.activationFailure,
     onRetryActivation: () => {
       bumpLoadRetry();
       void refetchAgent();
+      void catalog.refetch();
       void refetchAgentTools?.();
     },
     onNavigate,
@@ -970,15 +989,15 @@ export function useAgentsViewModel({
     setSavedForm,
     copySource,
     creationRunsOn,
+    refreshInventory: () => void refreshInventory(),
+    refreshingInventory: inventory.isFetching,
     handleBlank,
     handleCopyAgent,
     handleDuplicate,
     handleFixAgent: navigateFix,
     engineKind,
-    setEngineKindOverride,
     createdNotice:
       createdParam && !isCreating && form.name ? `${form.name} created.` : null,
-    stationConnectionId: defaultManagedRuntimeId,
     validationErrors,
   };
 }

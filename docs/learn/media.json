@@ -133,12 +133,12 @@
     {
       "path": "docs/learn/media/new-chat-start-after.png",
       "kind": "image",
-      "digest": "39f7c93ea7a577db13687c5b2ca0eb17da5cbb7c54ac1fa771741a20afddce8a",
-      "alt": "New chat start controls at phone width: the prompt over one row holding Attach, Dictate, Agent and model, and Start.",
-      "caption": "New-Chat start controls now: one control row.",
+      "digest": "c89724341c64b362e34197966e52bb593d8466c8d0b010da2e444466f81f2bf2",
+      "alt": "New chat at phone width: the prompt over one row holding Attach, Dictate, Agent and model, and Start, with where the chat runs as the box's last line.",
+      "caption": "New-Chat start controls now: one control row, and where the chat runs inside the box.",
       "scenario": "Compare shared chat and Project start controls",
-      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS at 390x844 (2x device scale, touch), light theme, default River valley appearance. The phone New chat screen at rest: Attach, Dictate, Agent & model and Start share one control row under the prompt. The model named is a scripted local provider on the capture host; the real engines were turned off in the isolated home. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. No task submitted, provider inference, paired receiver, native shell or release qualification. This is the current New chat screen; the Before frame beside it stays the c5f0c9ec70 baseline.",
-      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
+      "evidence": "Isolated Station production build (temporary home, no engines or sign-ins found) at 7f7c805189 in Playwright Chromium on macOS at 390x844 (2x device scale, touch), light theme, default River valley appearance. The phone New chat screen at rest: Attach, Dictate, Agent & model and Start share one control row under the prompt, and the box's last line says where the chat runs. The model named is a scripted local provider. The computer's name was replaced with a sample name in the browser's reads. No task submitted, provider inference, paired receiver, native shell or release qualification. This is the current New chat screen; the Before frame beside it stays the c5f0c9ec70 baseline.",
+      "capturedRevision": "7f7c80518969714d1cac3149704b406155200ffd",
       "documents": [
         "docs/design/chat-composer.md"
       ]
@@ -640,12 +640,12 @@
     {
       "path": "docs/learn/media/agent-efficiency-usage.png",
       "kind": "image",
-      "digest": "4b7a13c70abcbe54d88b2faff06465906a0274869f5c468774a433bced0fc32b",
-      "alt": "Usage across Stations shows incomplete coverage, a reported cost of 0.3700 USD and no receipts on this page.",
+      "digest": "a8d6309a27da75cbb78a7f864e42ca387eb63eddafbcc431a094a285836ec617",
+      "alt": "Usage across Stations shows 158 Claude Code tokens and 77 Codex tokens. Claude Code reports 0.3700 USD. The dash for Codex means no cost was reported.",
       "caption": "The 14-day totals and Task outcome remain visible on an empty receipt page. This example uses synthetic data.",
       "scenario": "Bounded agent work review",
-      "evidence": "Chromium capture of the Across Stations view in an isolated Station production build at 8d99e85056. A temporary Playwright harness supplied a partial coverage response with synthetic provider and Task totals, an empty receipt page and estimates off. The light desktop crop shows both tables. At 390 CSS pixels the tables scroll horizontally within the panel. No live account, provider, billing or native verification. See agent-efficiency-captures.json for sources.",
-      "capturedRevision": "8d99e850567d7ffe909c61cefa3658c0068ed39a",
+      "evidence": "Controlled Chromium component capture at aa974f8e55 with real Usage across Stations controls and synthetic data. The 14-day view shows partial coverage, reported and missing costs, one Task and an empty receipt page. The table stacks labelled values at 390 CSS pixels. No live account, provider, billing or native verification. See agent-efficiency-captures.json for sources.",
+      "capturedRevision": "aa974f8e557e4ec94cca84470c993bfa99cb821a",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]

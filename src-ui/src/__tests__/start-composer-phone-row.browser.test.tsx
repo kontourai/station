@@ -50,6 +50,7 @@ const fixture = `
   import {ComposerChoice} from './src-ui/src/components/ComposerChoice';
   import {ArrowDownGlyph, MonitorGlyph} from './src-ui/src/components/icons/Glyph';
   import './src-ui/src/components/chat-start/ChatStart.css';
+  import './src-ui/src/components/editor-controls.css';
   // The app's order: the entry sheets first, component sheets after.
   const entry = document.createElement('style');
   entry.textContent = ${JSON.stringify(css)};
@@ -152,6 +153,7 @@ const SHOWS: Record<
   },
 };
 
+/** Two frames: one for React, one for what its observers reported. */
 const settled = (page: import('@playwright/test').Page) =>
   page.evaluate(
     () =>
@@ -200,9 +202,6 @@ const readBar = (page: import('@playwright/test').Page) =>
     const controls = [...one('.start-composer__bar').querySelectorAll('button')]
       .filter((control) => control.getClientRects().length > 0)
       .map(rect);
-    const named = [...one('.start-composer__location').children].find((item) =>
-      item.textContent?.startsWith('Uses '),
-    );
     const safety = form.querySelector('.composer-run-control__safety');
     return {
       inner,
@@ -248,14 +247,6 @@ const readBar = (page: import('@playwright/test').Page) =>
               b.top < a.bottom,
           ),
       ),
-      named: named
-        ? {
-            text: named.textContent,
-            title: named.getAttribute('title'),
-            shown: named.getClientRects().length > 0,
-            whole: named.scrollWidth <= named.clientWidth,
-          }
-        : null,
       scroll: document.documentElement.scrollWidth,
     };
   });
@@ -270,7 +261,7 @@ for (const theme of ['dark', 'light'] as const)
       await page.getByRole('button', { name: 'Dictate message' }).waitFor();
       const show = async (
         name: keyof typeof NAMES,
-        width: number,
+        width: (typeof WIDTHS)[number],
         marked = false,
       ) => {
         await page.setViewportSize({ width, height: 844 });
@@ -281,7 +272,6 @@ for (const theme of ['dark', 'light'] as const)
             ).setStart(start),
           { model: NAMES[name].label, marked },
         );
-        // The location line follows the control's label a frame later.
         await settled(page);
         return readBar(page);
       };
@@ -346,37 +336,9 @@ for (const theme of ['dark', 'light'] as const)
           expect(bar.caret.left, at).toBeGreaterThanOrEqual(bar.marks.right);
           expect(bar.caret.right, at).toBeLessThanOrEqual(bar.setup.right);
 
-          // The whole label stays in the accessible name and the tooltip,
-          // and the line under the box names a model the control cut.
+          // The whole label stays in the accessible name and the tooltip.
           expect(bar.name, at).toBe(`OpenCode · ${NAMES[name].label}`);
           expect(bar.title, at).toBe(bar.name);
-          // Whether 40 characters fit a 360px phone's line depends on the
-          // system font (they do on macOS, not on Linux CI), so the long
-          // name's line is held to whole only where every font fits it, and
-          // to cut where none does; its title carries the name either way.
-          const lineWhole =
-            name !== 'long'
-              ? true
-              : width >= 390
-                ? true
-                : width <= 320
-                  ? false
-                  : undefined;
-          const { whole, ...named } = bar.named ?? { whole: undefined };
-          expect(bar.named === null ? null : named, at).toEqual(
-            shows === 'whole'
-              ? null
-              : {
-                  text: `Uses ${NAMES[name].shown}`,
-                  title: NAMES[name].label,
-                  shown: true,
-                },
-          );
-          if (shows !== 'whole' && lineWhole !== undefined)
-            expect(whole, `${at}: the line under the box reads whole`).toBe(
-              lineWhole,
-            );
-
           if (width < 1440)
             for (const target of [bar.setup, bar.start]) {
               expect(target.height, at).toBeGreaterThanOrEqual(44);
@@ -465,7 +427,6 @@ for (const theme of ['dark', 'light'] as const)
         const at = `${width}px ${theme}`;
         await page.setViewportSize({ width, height: 844 });
         await page.getByRole('button', { name: 'Dictate message' }).waitFor();
-        // The location line follows the control's label a frame later.
         await settled(page);
         const found = {
           field: await box('.start-composer__box'),
@@ -494,10 +455,14 @@ for (const theme of ['dark', 'light'] as const)
         expect(middle(found.setup), at).toBeCloseTo(middle(found.tools), 0);
         expect(right(found.tools), at).toBeLessThanOrEqual(found.setup.x);
 
-        // Where it runs is under the box, not in the bar.
+        // Where it runs is the box's last line, under the bar.
         expect(found.workspace.y, at).toBeGreaterThanOrEqual(
-          found.field.y + found.field.height,
+          found.actions.y + found.actions.height,
         );
+        expect(
+          found.location.y + found.location.height,
+          at,
+        ).toBeLessThanOrEqual(found.field.y + found.field.height);
         expect(right(found.workspace), at).toBeLessThanOrEqual(
           right(found.location) + 0.5,
         );
@@ -563,14 +528,10 @@ for (const theme of ['dark', 'light'] as const)
             },
           };
         });
-        // At 360px Agent & model is its marks and caret, so the line names
-        // the model, beside the Station.
-        const named = width === 360;
         const [station, ...rest] = row.items;
-        const [choice, folder] = rest.slice(-2);
-        expect(row.items, at).toHaveLength(named ? 4 : 3);
+        const [choice] = rest;
+        expect(row.items, at).toHaveLength(3);
         for (const item of rest) expect(item.type, at).toBe(station.type);
-        if (named) expect(rest[0].middle, at).toBe(station.middle);
         expect(Number.parseFloat(station.type), at).toBeLessThan(16);
         expect(choice.box, at).toBe(station.box);
         expect(choice.height, at).toBe(station.height);
@@ -602,12 +563,9 @@ for (const theme of ['dark', 'light'] as const)
             0,
           );
         }
-        // 525px and up fit all three on one line; a 390px phone keeps the
-        // two choices together; 360px gives the Station (and the model's
-        // name) a line.
+        // 525px and up fit all three on one line; a phone needs two. Where the
+        // line breaks depends on the names and the font.
         expect(lines.size, at).toBe(width >= 525 ? 1 : 2);
-        if (width === 390) expect(choice.middle, at).toBe(station.middle);
-        if (width === 360) expect(choice.middle, at).toBe(folder.middle);
         expect(right(found.folder), at).toBeLessThanOrEqual(
           right(found.location) + 0.5,
         );
@@ -705,3 +663,74 @@ for (const theme of ['dark', 'light'] as const)
       await browser.close();
     }
   });
+
+// Home with no project: no workspace choice, and the folder is a help "i". The
+// Station and the "i" are one line at every width.
+const helpFixture = fixture
+  .replace(
+    "project={{status: 'ready', label: 'Station', isGlobal: false, folder: 'Runs in kontourai/station'}}",
+    "project={{status: 'ready', label: 'No project', isGlobal: true, folder: 'Chats without a project run in your home folder.', folderIsHelp: true}}",
+  )
+  .replace('workspace={{mode, onChange: setMode}}', '')
+  .replace(
+    "useState({model: 'zai-coding-plan/GLM-5.4', marked: false})",
+    "useState({model: 'Default (recommended)', marked: false})",
+  );
+
+test('Home says where a chat runs on one line, and a phone shows more of the model', async () => {
+  expect(helpFixture).toContain('folderIsHelp: true');
+  expect(helpFixture).not.toContain('workspace={{mode');
+  const { browser, page, errors } = await scrollBrowserFixture(helpFixture);
+  try {
+    for (const width of [320, 360, 390, 412, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.getByRole('button', { name: 'Dictate message' }).waitFor();
+      await settled(page);
+      const row = await page.evaluate(() => {
+        const rect = (selector: string) => {
+          const box = document.querySelector(selector)!.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom, width: box.width };
+        };
+        const measure = () => ({
+          station: rect('.start-composer__location .start-composer__station'),
+          tip: rect('.start-composer__location .info-tip'),
+          name: rect('.composer-run-control__model').width,
+          tool: rect('.start-composer__tools button').width,
+          inside:
+            document
+              .querySelector('.start-composer__start')!
+              .getBoundingClientRect().right <=
+            document
+              .querySelector('.start-composer__box')!
+              .getBoundingClientRect().right,
+          lines: document.querySelector('.start-composer__location')!
+            .textContent,
+        });
+        const mouse = measure();
+        document
+          .querySelector('.start-composer')!
+          .setAttribute('data-coarse-pointer', 'true');
+        const touch = measure();
+        document
+          .querySelector('.start-composer')!
+          .removeAttribute('data-coarse-pointer');
+        return { mouse, touch };
+      });
+      const at = `${width}px`;
+      for (const { station, tip, inside, lines } of [row.mouse, row.touch]) {
+        expect(station.top, at).toBeLessThan(tip.bottom);
+        expect(station.bottom, at).toBeGreaterThan(tip.top);
+        // The bar above names the model; this line does not say it again.
+        expect(lines, at).not.toContain('Default (recommended)');
+        expect(inside, at).toBe(true);
+      }
+      // The name takes the gaps' room; every icon keeps its touch target.
+      if (width === 390)
+        expect(row.touch.name - row.mouse.name, at).toBeGreaterThanOrEqual(20);
+      expect(row.touch.tool, at).toBeGreaterThanOrEqual(44);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

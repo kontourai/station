@@ -43,12 +43,17 @@ remain available.
 Choose **New Board** in the Apps launcher (see Browse Apps above); the command
 palette has no entry for it. Rename a Board from its row's **⋯** menu in **Apps** (on a phone, open
 the navigation drawer first; on the collapsed rail, expand the sidebar first).
-**Apps** has no **+**: **Discover** finds apps to add. Start with
+**Apps** has no **+**: **Discover** finds apps to add. Only the Station's
+operator adds, updates, configures or removes apps; anyone else sees **Ask to
+add** in Discover and Library, which sends the operator a request with the app's
+Git URL. Start with
 **Daily brief**, **Project watch**, **Review desk**, or **Start blank**. Project
 watch asks you to choose an available Project first.
 
 If the Project list cannot load, choose **Retry Projects**. Retrying keeps your
-Board draft and its selected Project filters.
+Board draft and its selected Project filters. If a saved Project is no longer
+available, its filter shows **Selected Project unavailable**. Choose another
+Project or **All available Projects** to change the filter.
 
 In the sidebar, a failed **Apps** read shows one row with **Retry**. The
 collapsed rail shows a warning mark instead; select it to retry. The row
@@ -57,10 +62,14 @@ offers no Retry when the failure is a refusal that trying again cannot change
 are listed, whether they never loaded or the last answer was an empty list, the
 section says **Offline** instead and asks again when the connection returns. If
 a refresh fails after the Apps were already listed, the list stays and a quiet
-note offers **Refresh**.
+note offers **Refresh**. While Station can't be reached, the section says
+nothing about it: the connection state at the top does, and the list loads again
+when Station returns.
 
 Use **Edit Board** to change its name and description, add or remove sections,
-move sections up or down, and choose half or full width. Live sections can show
+and choose half or full width. Under **Sections**, each row previews its
+width. Select a title to open its fields. Drag a grip to move a section, tap it and choose a position, or focus it
+and use the arrow keys. Live sections can show
 Tasks, items that need you, recent Station work, or available Projects. New
 attention sections start with the title **Needs you**. You can edit the title.
 Task, attention and recent-work sections can filter by Project; list sections have an

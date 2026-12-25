@@ -223,6 +223,7 @@ describe('Nightly publication admission', () => {
     'station-weight',
     'fleet-staging',
     'native-cohort',
+    'native-reservation',
     'portable-nightly',
     'nightly-cli',
   ];
@@ -260,6 +261,10 @@ describe('Nightly publication admission', () => {
         'native-stage': {
           result: 'success',
           outputs: { build: 'true', bundle_version: '123' },
+        },
+        'native-reservation': {
+          result: 'success',
+          outputs: { build: 'true', version_code: '123', published: 'false' },
         },
       };
       expect(evaluate(job.if ?? '', needs, sha)).toBe(true);

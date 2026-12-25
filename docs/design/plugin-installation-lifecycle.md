@@ -133,11 +133,18 @@ under the existing local content lock so a delayed repair cannot replace a
 newer projection.
 
 If publication fails before state commits, compensation restores the previous
-pointer and cancels its exact fence. It does not restore mutable package/data
-snapshots. If a backend loses the commit acknowledgement, inspection checks
-whether the new selection committed before any compensation; an unknown result
-remains unavailable. Parent-PID death, elapsed time and local close are never
-used as deletion evidence.
+pointer and cancels its exact fence. It leaves live plugin data in place.
+If a backend loses the commit acknowledgement, Station checks the recorded
+selection before attempting compensation. An unknown result remains
+unavailable. Parent-PID death, elapsed time and local close are never used as
+deletion evidence.
+
+When removal fails while the journal still selects the reviewed generation,
+Station checks the pointer before cancelling its retirement fence. It restores
+a missing pointer and leaves an unchanged one in place. The uninstall
+transaction can then restore contributions under fresh admission so the
+operator can retry removal. A conflicting materialization, data scope or
+artifact digest keeps admission closed.
 
 Filesystem compatibility uses a narrowly validated directory pointer on the
 local adapter only: POSIX symlink or Windows directory junction. All target
@@ -243,7 +250,12 @@ tracked separately in #1502; this change does not claim they were all audited.
 Validated `io.kontourai.station` declarations normalize into the existing host
 manifest and consent owners. Managed installation uses the existing build,
 Agent synchronization, provider publication, permission, and rollback flow.
-Agent sources are validated before prior definitions are removed. Uninstall
+Agent sources are validated before prior definitions are removed. Only the
+definition goes: what an Agent keeps of its chats (`agents/<id>/memory`) stays, marked
+with the plugin's name, and only that plugin's Agent gets it back. The name stays even
+without a chat, so one still writing its first answer has an owner. Chats without a
+readable owner move to `agents/.set-aside` when a plugin adds an Agent with that ID.
+Uninstall
 withdraws admission and removes host contributions while retaining package code
 and data. Transaction compensation selects the recorded prior materialization with a
 fresh admission generation; it does not undo writes made by plugin code.

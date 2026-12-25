@@ -26,6 +26,7 @@ import type {
 } from '@kontourai/station-contracts/tool';
 import { Hono } from 'hono';
 import { selectEngineAgentAdoption } from '../../domain/agent-registry.js';
+import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { managedEngineRefusalFor } from '../../security/managed-engine-limits.js';
 import { agentDefinitionFingerprint } from '../../services/agents/agent-definition-fingerprint.js';
 import {
@@ -39,6 +40,7 @@ import { CATALOG_REFRESHING_REASON } from '../../services/execution-target/execu
 export { CATALOG_REFRESHING_REASON } from '../../services/execution-target/execution-target-resolver.js';
 
 import { sessionAgentStartUnavailableReason } from '../../services/orchestration/session-agent-resolution.js';
+import { sharedRequestsIssue } from '../../services/projects/task-room-shared-agent.js';
 import type { Logger } from '../../utils/logger.js';
 import { sleep } from '../../utils/sleep.js';
 import { errorMessage, param } from '../schemas/schemas.js';
@@ -71,6 +73,8 @@ export interface RuntimeConnectionSummary {
    * do not project it get the level-only refusal decision.
    */
   summaryNamesFailure?: boolean;
+  /** The engine refused a message because its login no longer works. */
+  signInRefused?: boolean;
 }
 
 /** A connection's static engine identity; see `getEngineConnectionIdentities`. */
@@ -160,6 +164,9 @@ export function runtimeConnectionSummary(connection: {
     summaryNamesFailure: evidenceSummaryNamesFailure(
       connection.readinessEvidence ?? {},
     ),
+    ...(connection.config.signInRefused === true
+      ? { signInRefused: true }
+      : {}),
     stateReason:
       typeof connection.config.readinessReason === 'string' &&
       connection.config.readinessReason.trim()
@@ -201,11 +208,15 @@ export interface EnrichedAgentDeps {
   resolveAvailability?: (
     spec: AgentSpec,
   ) => ManagedAvailabilityDiagnosis | null;
+  /** #6397: why a suspended or unmaintained Agent takes no work. */
+  holdReason?: (slug: string) => string | undefined;
   /** Why a repeatedly-failed activation was abandoned, per slug. */
   getActivationFailure?: (
     slug: string,
   ) => { reason: string; at: string } | undefined;
   listProjectSlugs?: () => string[] | Promise<string[]>;
+  /** The stored connections, for Agents with a saved shared Task list. */
+  listProviderConnections?: IStorageAdapter['listProviderConnections'];
 }
 
 export function isExternalEngineConnection(
@@ -226,7 +237,7 @@ export function isHonestlyAvailableConnectedAgent(
   const connection = runtimeConnectionsById.get(agentConnectionId);
   return Boolean(
     connection?.enabled &&
-      connection.status === 'ready' &&
+      (connection.status === 'ready' || connection.signInRefused) &&
       isExternalEngineConnection(connection),
   );
 }
@@ -675,7 +686,18 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     // itself in round 1, which is precisely what left `/:slug/binding` and the
     // save-response validation reading the raw record.
 
+    const connection = spec.execution?.agentConnectionId
+      ? runtimeConnectionsById.get(spec.execution.agentConnectionId)
+      : undefined;
     const payload = {
+      ...(connection?.enabled && connection.signInRefused
+        ? {
+            signInExpired: {
+              engineConnectionId: connection.id,
+              reason: `${connection.name}\u2019s sign-in has expired.`,
+            },
+          }
+        : {}),
       ...buildAgentPayload(
         metadata,
         spec,
@@ -695,9 +717,6 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
           }
         : {}),
     };
-    const connection = spec.execution?.agentConnectionId
-      ? runtimeConnectionsById.get(spec.execution.agentConnectionId)
-      : undefined;
     const sessionAgentUnavailableReason = sessionAgentStartUnavailableReason({
       agentSlug: metadata.slug,
       // A successfully loaded authored spec and the narrow runtime-owned
@@ -731,6 +750,14 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     ) {
       return payload;
     }
+    const held = deps.holdReason?.(metadata.slug);
+    if (held)
+      return {
+        ...payload,
+        available: false,
+        unavailableReason: held,
+        unavailableFix: { kind: 'agent-configuration' },
+      };
     if (sessionAgentUnavailableReason) {
       // The missing-authored-Agent refusal is independent of connection
       // health, but its repair is not: a ready engine can be materialized,
@@ -786,6 +813,20 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     ) {
       return payload;
     }
+    // What kept it from loading comes first: what follows looks at the
+    // engine and the model only.
+    if (payload.activationFailure)
+      return {
+        ...payload,
+        available: false,
+        unavailableReason: payload.activationFailure.reason,
+        unavailableFix: {
+          kind:
+            metadata.slug === 'station'
+              ? 'model-connection'
+              : 'agent-configuration',
+        },
+      };
     const externalConnectionUnavailable =
       runtimeConnectionAttributionAvailable &&
       spec.execution?.agentConnectionId &&
@@ -955,6 +996,38 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     };
   }
 
+  /**
+   * Say why a saved shared Task list can't be served. Decided for the response,
+   * not the cached catalog, because it follows the connections. One read serves
+   * every Agent, and only when one has a list. An unreadable file must not hide
+   * the catalog, which is also how an operator turns the list off.
+   */
+  function withSharedRequestIssues(agents: CatalogEntry[]): CatalogEntry[] {
+    if (
+      !deps.listProviderConnections ||
+      !agents.some((agent) => agent.execution?.sharedTurns)
+    )
+      return agents;
+    let connections: ReturnType<
+      IStorageAdapter['listProviderConnections']
+    > | null = null;
+    try {
+      connections = deps.listProviderConnections();
+    } catch (error: unknown) {
+      deps.logger.warn('Failed to read connections for shared Task models', {
+        error: errorMessage(error),
+      });
+    }
+    return agents.map((agent) => {
+      const issue = sharedRequestsIssue(connections, {
+        name: agent.name,
+        prompt: agent.prompt ?? '',
+        execution: agent.execution,
+      });
+      return issue ? { ...agent, sharedRequestsIssue: issue } : agent;
+    });
+  }
+
   function cacheEntriesFor(slugFilter?: string): CatalogEntry[] | null {
     if (!lastStableCatalog) return null;
     if (Date.now() - lastStableCatalog.capturedAtMs > CATALOG_CACHE_MAX_AGE_MS)
@@ -1036,7 +1109,7 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
       // delegated-child denial catalog remains on GET /:slug, where the user
       // explicitly asks for one Agent's details. Keeping it out of every list
       // row also avoids implying these patterns are tools the Agent owns.
-      const catalogAgents = agents.map(
+      const catalogAgents = withSharedRequestIssues(agents).map(
         ({
           deniedCommandCatalog: _denials,
           stationTools: _stationTools,
@@ -1066,7 +1139,9 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
         attributionTimeoutMs: deps.detailAttributionTimeoutMs ?? 1_000,
         slugFilter: slug,
       });
-      const payload = agents.find((agent) => agent.slug === slug);
+      const payload = withSharedRequestIssues(agents).find(
+        (agent) => agent.slug === slug,
+      );
       if (!payload) {
         return c.json({ success: false, error: 'Agent not found' }, 404);
       }

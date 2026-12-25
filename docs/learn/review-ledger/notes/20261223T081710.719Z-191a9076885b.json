@@ -1,0 +1,7 @@
+{
+  "revision": "1780f6ff79a334e5ec04083dcf8313dd9b71ff78",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the bundled documentation after the Session API page changed. The generator check passes and this page's account of how topics are bundled and read is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

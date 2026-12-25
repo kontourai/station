@@ -249,6 +249,13 @@ try {
   // its generated accumulator; model a prior build without channel metadata.
   previous.day = yesterday;
   previous.lastActiveDay = yesterday;
+  // The choice was made before that day: only the days after it are reported.
+  previous.sharingSince = Object.fromEntries(
+    Object.keys(previous.sharingSince).map((publisher) => [
+      publisher,
+      new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10),
+    ]),
+  );
   previous.ping.channel = 'unknown';
   await writeFile(dailyPath, JSON.stringify(previous), { mode: 0o600 });
   const { port: stationPort } = await startStation('station');

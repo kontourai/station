@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { nextOccurrences, validateSchedule } from '@kontourai/ephemeris';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { SchedulePresets } from '../components/scheduler/SchedulePresets';
@@ -32,9 +33,9 @@ test('each preset writes the schedule kind it names, with the time zone', () => 
   fireEvent.change(screen.getByLabelText('Hours between runs'), {
     target: { value: '6' },
   });
-  fireEvent.change(screen.getByLabelText(`Time in ${timezone}`), {
-    target: { value: '21:15' },
-  });
+  const time = screen.getByLabelText(`Time in ${timezone}`);
+  fireEvent.change(time, { target: { value: '21:15' } });
+  fireEvent.blur(time);
   expect(onChange).toHaveBeenLastCalledWith({
     kind: 'cron',
     expr: '15 3,9,15,21 * * *',
@@ -66,6 +67,25 @@ test('each preset writes the schedule kind it names, with the time zone', () => 
     kind: 'every',
     everyMs: 900_000,
   });
+});
+
+test('custom weekday accepts either scheduler spelling of Sunday and blocks a bad range', () => {
+  const onChange = vi.fn();
+  render(<SchedulePresets initial={initial} onChange={onChange} />);
+  choose('Custom');
+  const weekday = screen.getByLabelText('weekday');
+  for (const value of ['0', '1-8', '7']) {
+    fireEvent.change(weekday, { target: { value } });
+    const rule = { ...initial, expr: `0 8 * * ${value}` };
+    if (validateSchedule(rule)) {
+      expect(onChange).toHaveBeenLastCalledWith({ ...initial, expr: '' });
+    } else {
+      expect(onChange).toHaveBeenLastCalledWith(rule);
+      expect(nextOccurrences(rule, 1, Date.UTC(2026, 11, 19))).toEqual([
+        Date.UTC(2026, 11, 20, 13),
+      ]);
+    }
+  }
 });
 
 test.each([

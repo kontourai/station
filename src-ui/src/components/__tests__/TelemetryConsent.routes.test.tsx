@@ -535,7 +535,7 @@ test.each([false, true])(
       });
       await waitFor(() => expect(detailed).toHaveProperty('disabled', false));
       fireEvent.click(detailed);
-      await screen.findByText('Shared with Kontour at: kontour.test');
+      await screen.findByText('Kontour destination: kontour.test');
       bridge.request.mockClear();
       fireEvent.click(
         screen.getByRole('button', { name: 'Share detailed usage' }),
@@ -765,7 +765,7 @@ test('an environment-configured additional destination discloses only its host, 
   );
   const view = mountChoice(client, vi.fn(), true);
   try {
-    await screen.findByText('Also shared with: receiver.test:8443');
+    await screen.findByText('Additional destination: receiver.test:8443');
     expect((await service.disclosure()).additionalHost).toBe(
       'receiver.test:8443',
     );
@@ -1077,7 +1077,21 @@ test.each(['off', 'dismiss', 'lite'] as const)(
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       await service.flushDaily();
-      expect(sent).toHaveLength(action === 'lite' ? 1 : 0);
+      // The active day was before the choice, so not even a yes sends it.
+      expect(sent).toEqual([]);
+      vi.setSystemTime('2026-10-14T10:00:00Z');
+      await service.track('client_connected', {
+        surface: 'desktop',
+        device_class: 'other',
+        version: 'custom',
+      });
+      vi.setSystemTime('2026-10-15T10:00:00Z');
+      await service.flushDaily();
+      expect(sent).toEqual(
+        action === 'lite'
+          ? [expect.objectContaining({ surfaces_today: ['desktop'] })]
+          : [],
+      );
       expect(calls('/lite-notices')).toHaveLength(0);
       expect((await loader.loadAppConfig()).telemetryTier).toEqual(
         action === 'dismiss' ? {} : { kontour: action, operator: action },
@@ -1109,7 +1123,14 @@ test.each([
     const view = mountChoice(client);
     try {
       await screen.findByRole('radio', { name: SHARING_LABELS.full });
+      expect(
+        screen.getByText('Additional destination: receiver.test'),
+      ).toBeTruthy();
       fireEvent.click(screen.getByRole('radio', { name: SHARING_LABELS.full }));
+      // Detailed also sends the daily count, so agreeing to it must say so.
+      expect(
+        screen.getByRole('region', { name: "What's included" }).textContent,
+      ).toContain('and the anonymous daily counts');
       expect(
         screen.getByRole('region', { name: "What's included" }).textContent,
       ).toContain('retry code');
@@ -1146,6 +1167,9 @@ test.each([
           expect(
             screen.getByRole('region', { name: 'Do Not Track' }),
           ).toBeTruthy();
+        expect(
+          screen.getByText('Additional destination: receiver.test'),
+        ).toBeTruthy();
         if (mixed) expect(main.textContent).toContain('Custom choices');
         expect(main.textContent).not.toMatch(
           /\b(Lite|Full|publisher|operator|inventory|receipt)\b/i,

@@ -1,0 +1,7 @@
+{
+  "revision": "d681dc42946ab958e5044043f2261d4f8ddcf7ed",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked against registry.ts DELETE /agents/:id at 5b3da5711e: the shared operator check refuses before the registry lookup, with plugin-operator-required for another person's device and person-approval-required for agent tools and the internal token; the added sentence states that. The identity-scan exclusion for this route and the corrected install-proposal folder rule (plugin-proposal-routes.ts refuses a local folder before it is read unless the caller is the operator or Station's internal control) match the code. The route-inventory paragraph and its three dispositions are unchanged.","inputs":["docs/reference/api.md","scripts/plugin-identity-enumeration-scan.mjs"]}
+  ]
+}

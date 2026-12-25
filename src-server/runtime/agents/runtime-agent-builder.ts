@@ -13,6 +13,7 @@ import type { GuardianConversationReader } from '../../services/approvals/guardi
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import type { IntegrationSecretResolver } from '../../services/secrets/secret-binding-administration.js';
 import type { Logger } from '../../utils/logger.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 import type {
   AgentBundle,
   DispatchEvidenceSource,
@@ -50,7 +51,7 @@ interface RuntimeAgentBuilderContext {
   approvalRegistry: ApprovalRegistry;
   mcpConfigs: Map<string, any>;
   mcpCustody: MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -131,9 +132,12 @@ export async function prepareRuntimeAgentInstance(
   const rawPrompt = [context.appConfig.systemPrompt, spec.prompt]
     .filter(Boolean)
     .join('\n\n');
-  const skillCatalog = context.skillService.getSkillCatalogPrompt(spec.skills);
+  // Asked at every turn, never kept: an Agent lives for days, and a skill that
+  // was missing, edited or added meanwhile must reach it without saving it.
   const withSkills = (prompt: string) =>
-    [prompt, skillCatalog].filter(Boolean).join('\n\n');
+    [prompt, context.skillService.getSkillCatalogPrompt(spec.skills)]
+      .filter(Boolean)
+      .join('\n\n');
   const instructions = () =>
     withSkills(context.replaceTemplateVariables(rawPrompt));
   const templatePrompt = stationTemplatePrompt(
@@ -211,7 +215,9 @@ export async function prepareRuntimeAgentInstance(
       processedPrompt: instructions,
       templatePrompt: {
         ...templatePrompt,
-        instructions: withSkills(templatePrompt.instructions),
+        get instructions() {
+          return withSkills(templatePrompt.instructions);
+        },
       },
       memoryAdapter,
       configLoader: context.configLoader,

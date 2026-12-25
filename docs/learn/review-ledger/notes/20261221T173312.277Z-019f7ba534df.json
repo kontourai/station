@@ -1,0 +1,7 @@
+{
+  "revision": "27a56eca170eee88f21f0c7fe3023a11f01da6ea",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"contracts.md change only extends the Project Library path rule; the glossary's Library entry (developer contract and station-control tools) is unchanged.","inputs":["docs/glossary.md","docs/reference/contracts.md"]}
+  ]
+}

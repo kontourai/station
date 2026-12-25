@@ -3,7 +3,14 @@
   display: grid;
   gap: var(--k-space-4);
 }
+/* Unavailable, but still focusable: a disabled button would drop focus. */
+.project-sources__refresh[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 /* The panel's prose is body type, not the page's inherited size. */
+.project-sources > p,
+.project-sources__diagnostics,
 .project-sources__form {
   font-size: var(--st-body);
 }
@@ -140,6 +147,9 @@
   cursor: pointer;
   min-height: 44px;
   align-content: center;
+  /* Review checkout scrolls this summary to the scroller's top and focuses
+     it; the margin keeps it and its focus ring clear of that edge. */
+  scroll-margin-block-start: var(--k-space-3);
 }
 .project-sources__diagnostics summary:focus-visible {
   outline: 2px solid var(--k-focus);

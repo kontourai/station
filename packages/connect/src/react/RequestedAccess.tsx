@@ -74,6 +74,39 @@ export function elevatedLabels(kept: ReadonlySet<PairingScope>): string[] {
 }
 
 /**
+ * Whether a connecting Station may see how busy this machine is. On to start
+ * with, and part of the approval, so the owner decides before it is shared.
+ */
+export function ShareMachineLoadChoice({
+  deviceName,
+  checked,
+  onChange,
+  disabled = false,
+}: {
+  deviceName: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="requested-access__option">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span>
+        Share machine load
+        <span className="requested-access__detail">
+          {deviceName} can see this Station’s CPU, memory and disk space.
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/**
  * What a pending request asks for, said in one line, with the permissions in
  * a collapsed "Limit access" list. Approving keeps all of it unless the
  * approver unticks something there; at least one permission must stay.

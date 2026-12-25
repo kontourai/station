@@ -113,6 +113,7 @@ test('an open review closes once, even while the run list is still refreshing', 
       runs: [
         {
           id: 'run-1',
+          name: 'Vendor renewal',
           proposalCount: 1,
           createdAt: '2026-01-01T00:00:00Z',
           open: false,
@@ -133,13 +134,21 @@ test('an open review closes once, even while the run list is still refreshing', 
   await tick();
   const button = (name: string) =>
     screen.getByRole<HTMLButtonElement>('button', { name });
-  expect(button('Close review').disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Close review' })).toBeNull();
 
+  expect(
+    screen.getByRole('button', { name: /^Vendor renewal\s*1 item · / }),
+  ).toBeTruthy();
+  button('Open review').focus();
   fireEvent.click(button('Open review'));
   await tick();
   expect(listReads).toBe(2);
   expect(screen.getByTitle('Fieldwork review')).toBeTruthy();
-  expect(button('Open review').disabled).toBe(false);
+  // Nothing competes with the open review, and focus is not lost with the
+  // button that opened it.
+  expect(screen.queryByRole('button', { name: 'Open review' })).toBeNull();
+  expect(button('Close review').className).toContain('secondary');
+  expect(document.activeElement?.textContent).toBe('Vendor renewal');
 
   fireEvent.click(button('Close review'));
   await tick();
@@ -155,4 +164,126 @@ test('an open review closes once, even while the run list is still refreshing', 
   await tick();
   expect(closes).toBe(2);
   client.clear();
+});
+
+test('one outcome shows at a time, and a refused read gives its reason', async () => {
+  vi.useFakeTimers();
+  const newer = 'This review was saved by a newer version of Fieldwork.';
+  const run = {
+    id: 'run-1',
+    proposalCount: 1,
+    createdAt: '2026-01-01T00:00:00Z',
+    open: false,
+  };
+  let runs: (typeof run)[] = [];
+  let refuse = true;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input.endsWith('/open') && !refuse)
+      return Response.json({
+        review: { url: 'http://127.0.0.1:53122/#cap=fixture' },
+      });
+    if (input.endsWith('/open') || input.endsWith('/reviewed-output'))
+      return Response.json({ success: false, error: newer }, { status: 409 });
+    if (input.endsWith('/close')) return Response.json({ success: true });
+    expect(input).toMatch(/\/review-project\/runs$/);
+    if (init?.method !== 'POST') return Response.json({ runs });
+    runs = [run];
+    return Response.json({ run }, { status: 201 });
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <FieldworkReview />
+    </QueryClientProvider>,
+  );
+  const tick = () => act(() => vi.advanceTimersByTimeAsync(20));
+  await tick();
+  fireEvent.click(screen.getByRole('button', { name: 'Start review' }));
+  await tick();
+  await tick();
+  // Each card keeps one line for what it has to say; none comes or goes.
+  const lines = () => document.querySelectorAll('.fieldwork-review__message');
+  expect(lines()).toHaveLength(3);
+  const reviewCard = screen
+    .getByRole('button', { name: 'Open review' })
+    .closest('section');
+  const line = () => reviewCard?.querySelector('[role="status"]');
+  const first = line();
+  expect(first?.textContent).toBe('✓Review created. Open it when ready.');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Open review' }));
+  await tick();
+  // The same lasting region says it, so a screen reader hears the change.
+  expect(line()?.textContent).toBe(`!${newer}`);
+  expect(line()).toBe(first);
+  expect(screen.queryByText(/^Review created/)).toBeNull();
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Check reviewed output' }),
+  );
+  await tick();
+  expect(line()?.textContent).toBe(`!${newer}`);
+
+  refuse = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Open review' }));
+  await tick();
+  expect(screen.getByTitle('Fieldwork review')).toBeTruthy();
+  expect(line()?.textContent).toBe('Reviewed output has not been checked.');
+  expect(lines()).toHaveLength(3);
+  client.clear();
+});
+
+test('a review opens in the current theme and an open one follows a change', async () => {
+  document.documentElement.dataset.theme = 'light';
+  const opened: unknown[] = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input.endsWith('/open')) {
+      opened.push(JSON.parse(String(init?.body)));
+      return Response.json({
+        review: { url: 'http://127.0.0.1:53122/#cap=fixture' },
+      });
+    }
+    return Response.json({
+      runs: [
+        {
+          id: 'run-1',
+          proposalCount: 1,
+          createdAt: '2026-01-01T00:00:00Z',
+          open: false,
+        },
+      ],
+    });
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <FieldworkReview />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Open review' }));
+  const frame = await screen.findByTitle<HTMLIFrameElement>('Fieldwork review');
+  expect(opened).toEqual([{ theme: 'light' }]);
+
+  const sent = vi.fn();
+  Object.defineProperty(frame, 'contentWindow', {
+    value: { postMessage: sent },
+  });
+  // Nothing is posted into a frame that has not loaded the review yet.
+  await act(async () => {
+    document.documentElement.dataset.theme = 'dark';
+  });
+  expect(sent).not.toHaveBeenCalled();
+  fireEvent.load(frame);
+  await act(async () => {
+    document.documentElement.dataset.theme = 'light';
+  });
+  expect(sent.mock.calls).toEqual(
+    ['dark', 'light'].map((theme) => [
+      { kind: 'FieldworkHostTheme', theme },
+      'http://127.0.0.1:53122',
+    ]),
+  );
+  expect(screen.getByTitle('Fieldwork review')).toBe(frame);
+  delete document.documentElement.dataset.theme;
 });

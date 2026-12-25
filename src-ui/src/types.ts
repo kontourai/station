@@ -236,6 +236,8 @@ export interface ChatMessage {
    * Continue keys its send on it.
    */
   interruptedTurnBoundaryId?: string;
+  /** Station lost the accepted turn’s outcome. This is not a retry grant. */
+  turnObservationLost?: true;
   /**
    * #3419: the agent that sent this user-role row, from the server's own
    * record. Its presence is what makes the row an incoming agent message
@@ -336,6 +338,8 @@ export interface ChatMessage {
     /** #765 A1: the structured `RuntimeErrorEvent.code` carried beside
      * `runtimeError`, so a rehydrated failure translates like the live one. */
     runtimeErrorCode?: string;
+    /** Station's own sentence about a refused sign-in, not the agent's work. */
+    failureText?: boolean;
     uiBlock?: UIBlock;
     toolCallId?: string;
     /** Durable terminal result event, shared with streaming parts. */

@@ -67,9 +67,10 @@ const authority = {
 const stagedImport = { name: 'Import 1 document' };
 
 async function prepareImport() {
-  fireEvent.change(screen.getByLabelText('Destination store'), {
-    target: { value: root.id },
-  });
+  fireEvent.click(screen.getByLabelText('Destination store'));
+  fireEvent.click(
+    screen.getByRole('menuitemradio', { name: root.displayName }),
+  );
   const text = 'Unsubmitted confidential document';
   const file = new File([text], 'draft.md', { type: 'text/markdown' });
   Object.defineProperty(file, 'arrayBuffer', {
@@ -153,10 +154,9 @@ test('a failed source refetch with retained query data preserves the preview and
         false,
       ),
     );
-    expect(screen.getByLabelText('Destination store')).toHaveProperty(
-      'value',
-      root.id,
-    );
+    expect(
+      screen.getByLabelText('Destination store').getAttribute('aria-label'),
+    ).toBe(`Destination store, ${root.displayName}`);
     fireEvent.click(screen.getByRole('button', stagedImport));
     await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));
     expect(state.upload.mock.calls[0][0]).toMatchObject({
@@ -223,9 +223,93 @@ test.each([
     />,
   );
   await screen.findByLabelText('Destination store');
-  expect(screen.getByLabelText('Destination store')).toHaveProperty(
-    'value',
-    '',
-  );
+  expect(
+    screen.getByLabelText('Destination store').getAttribute('aria-label'),
+  ).toBe('Destination store, Choose a Project store');
   expect(screen.queryByText(text)).toBeNull();
+});
+
+test('Retry keeps keyboard focus through another failure and then recovery', async () => {
+  const answers: Array<(response: Response) => void> = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>((resolve) => answers.push(resolve))),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <ProjectKnowledgeSources
+        slug="acme"
+        projectId="project-acme"
+        authority={authority}
+      />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(answers).toHaveLength(1));
+  await act(async () => answers[0]!(new Response('', { status: 503 })));
+  const retry = await screen.findByRole('button', { name: 'Retry libraries' });
+  retry.focus();
+  fireEvent.click(retry);
+  await waitFor(() => expect(answers).toHaveLength(2));
+  await waitFor(() => expect(retry.getAttribute('aria-disabled')).toBe('true'));
+  // Still focusable while it reads, and a second press sends nothing.
+  expect(retry).toHaveProperty('disabled', false);
+  fireEvent.click(retry);
+  await act(async () => answers[1]!(new Response('', { status: 503 })));
+  await screen.findByText("Couldn't load knowledge libraries");
+  expect(answers).toHaveLength(2);
+  expect(document.activeElement).toBe(retry);
+  expect(retry.textContent).toBe('Retry libraries');
+
+  fireEvent.click(retry);
+  await waitFor(() => expect(answers).toHaveLength(3));
+  await act(async () =>
+    answers[2]!(new Response(JSON.stringify({ success: true, data: [root] }))),
+  );
+  await screen.findByText(root.displayName, { selector: 'strong' });
+  expect(document.activeElement).toBe(retry);
+  expect(retry.textContent).toBe('Refresh libraries');
+  expect(screen.queryByText("Couldn't load knowledge libraries")).toBeNull();
+});
+
+test('creating a library moves focus from the withdrawn button to its confirmation', async () => {
+  let roots: unknown[] = [];
+  let creates = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST')
+        return new Response(JSON.stringify({ success: true, data: roots }));
+      creates += 1;
+      roots = [root];
+      return new Response(JSON.stringify({ success: true, data: root }));
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  const page = () => (
+    <QueryClientProvider client={client}>
+      <ProjectKnowledgeSources
+        slug="acme"
+        projectId="project-acme"
+        authority={authority}
+      />
+    </QueryClientProvider>
+  );
+  const view = render(page());
+  const create = await screen.findByRole('button', { name: 'Create library' });
+  create.focus();
+  // On a settled page a double press still creates one library.
+  view.rerender(page());
+  fireEvent.click(create);
+  fireEvent.click(create);
+  const notice = await screen.findByText('Created Notes.');
+  await waitFor(() => expect(create.isConnected).toBe(false));
+  expect(document.activeElement).toBe(notice);
+  expect(creates).toBe(1);
 });

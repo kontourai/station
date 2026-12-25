@@ -159,6 +159,12 @@ export interface KnowledgeDocumentMeta {
   /** SHA-256 of the body represented by derived vector chunks. */
   contentHash?: string;
   /**
+   * Set in a list when all or part of the text is in no file any more, so
+   * that no search finds it: the category keeps no files, and its search
+   * store was damaged.
+   */
+  textLost?: true;
+  /**
    * SHA-256 of the raw bytes of the file a directory scan read, front matter
    * included. A rescan compares it to tell an edited file from an unchanged
    * one, which `contentHash` cannot do for an edit to the front matter alone.

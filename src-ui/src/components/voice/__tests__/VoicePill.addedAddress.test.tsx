@@ -140,3 +140,43 @@ test('active voice has independent mute and hang-up buttons', () => {
   fireEvent.click(screen.getByRole('button', { name: 'End voice session' }));
   expect(port.disconnect).toHaveBeenCalledOnce();
 });
+
+test('a taken voice port is named, and the control opens by itself once it is free', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const taken =
+    'Voice isn’t available: another program on the Station’s computer uses port 3143. Close it, then try again.';
+  port.fetch.mockRejectedValue(
+    Object.assign(new Error(taken), { code: 'voice_port_unavailable' }),
+  );
+  render(<VoicePill />);
+  await waitFor(() =>
+    expect(screen.getByTestId('voice-pill').getAttribute('title')).toBe(taken),
+  );
+  fireEvent.click(screen.getByTestId('voice-pill'));
+  await waitFor(() =>
+    expect(screen.getByRole('status').textContent).toBe(taken),
+  );
+  expect(port.connect).not.toHaveBeenCalled();
+  port.fetch.mockResolvedValue(3143);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(15_000);
+  });
+  expect(screen.getByTestId('voice-pill').getAttribute('aria-disabled')).toBe(
+    null,
+  );
+});
+
+test('trying again starts voice when the port is free by then', async () => {
+  port.fetch.mockRejectedValueOnce(
+    Object.assign(new Error('taken'), { code: 'voice_port_unavailable' }),
+  );
+  render(<VoicePill />);
+  await waitFor(() =>
+    expect(screen.getByTestId('voice-pill').getAttribute('title')).toBe(
+      'taken',
+    ),
+  );
+  port.fetch.mockResolvedValue(3143);
+  fireEvent.click(screen.getByTestId('voice-pill'));
+  await waitFor(() => expect(port.connect).toHaveBeenCalledTimes(1));
+});
