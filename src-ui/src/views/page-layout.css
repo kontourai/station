@@ -286,6 +286,8 @@
 }
 
 .page-row__description {
+  /* No single word alone on the last line, where the browser knows how. */
+  text-wrap: pretty;
   margin-top: var(--k-space-1);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
