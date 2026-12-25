@@ -119,7 +119,7 @@ the server's closed admission validator, a synchronous check of the original sta
 authorized reader of published content. The journal does not grant access.
 
 The first reservation promotes the same file to `station.task-room-work-store/v5`.
-It preserves personal records and holds shared rows outside personal lists,
+It holds shared rows outside personal lists,
 reply admissions and publication lookups. Older readers reject v5. Under the
 file lock, the [reservation owner](../../src-server/services/projects/task-room-shared-reservation.ts)
 looks up the submitted request digest first. For new work it compares the
@@ -136,11 +136,11 @@ leaves the outcome unconfirmed.
 
 A shared original fits in 64 KiB of compact JSON. Each reservation also sets
 aside 192 KiB for later inference input and 4 KiB for its terminal outcome.
-All rows and padding count toward the existing 4 MiB and 256-request limits.
-New shared requests can use up to half the bytes and rows left by personal
-work. One Project can use at most 1 MiB and 64 rows for shared work. With
-an empty journal, at most five requests per Project and ten across Projects
-can wait at a time. Personal work can use all remaining space.
+All rows and padding count toward the 4 MiB and 256-row limits of
+`task-room-work.json`, which holds shared requests only. New ones can use up to
+half of what is left. One Project can use at most 1 MiB and 64 rows. With an
+empty journal, at most five requests per Project and ten across Projects can
+wait at a time. A Station's own requests take none of this space.
 
 Placement and settlement replace reserved space with actual bytes. Withdrawal
 or refusal before placement releases unused inference space. The journal
@@ -291,6 +291,15 @@ best-effort reconciliation is scheduled after the response. Session exit also
 uses the immutable room binding to find independently requested work. Recovery
 reconciles lifecycle history and agent presence; it never retries provider execution.
 
+Station is ready before the chats of all Tasks caught up, because that work grows
+with the number of Tasks. They follow one at a time, Tasks in progress first, and
+Station rests between them as long as each one took, at most a second. Opening the
+chat of a Task brings that Task up to date at once. A chat that cannot catch up is
+logged with its Task and holds up neither the start nor the other chats. Every
+publication has an id of its own: after a start that ended halfway, the next one
+looks at all Tasks again and adds only what is missing. A move to another Station
+first brings the Task up to date, since the source is sealed for good.
+
 Local persistence tests at `9f8b407fa` exercised the real journal, SQLite binding
 and room history; the old lifecycle implementation failed the independent-agent
 case and the restored implementation passed. Scope-check repairs at `5a3d5b4e5`
@@ -306,7 +315,7 @@ private dock follow-ups on a room-bound Session stay private. Their origin survi
 restart through the canonical turn client identity and the private journal's admitted
 reply operation IDs. Each admission stores a server-generated client turn ID scoped
 to the request's Session; a client-supplied `room-reply:` prefix alone grants no
-publication. The bounded admission list is omitted from browser request views. Each room agent request holds at most 256 reply admissions; once it is full,
+publication. The bounded admission list is omitted from browser request views. Each request holds at most 1,000 reply admissions; once it is full,
 further replies in that thread are refused.
 Older binaries reject journal rows carrying this additive private field. These completed turns publish
 their answer text through the existing agent-publish append path. The private principal binds the exact Session; the
@@ -480,8 +489,13 @@ execution binding using the Task room's exact stored Project identity. This
 preserves source-seal provider refusal and pending-execution joins without
 changing the Task's current-session association. Lists distinguish refused access from an empty authorized history.
 Corruption, excessive bytes, duplicate identities and capacity pressure fail
-closed. The Station-wide `task-room-work.json` store retains at most 256 requests / 4 MiB and never silently
-evicts them. Production retention/window protocols remain unfinished. This is
+closed. Each Task keeps its requests in a file of its own under `task-room-work/`
+([store](../../src-server/services/projects/task-room-request-store.ts)): up to
+1,000 requests or 8 MiB, with each Brief stored once per revision. Nothing is
+evicted, because the Task's chat and its threads show every one of them, and a
+full Task holds up no other. Requests that an earlier Station kept for all Tasks
+in `task-room-work.json` move there by themselves before the first use. A move
+that is cut off is repeated without losing or doubling one. This is
 not an exactly-once guarantee against destroyed storage or archive rollback.
 
 ## Shared data

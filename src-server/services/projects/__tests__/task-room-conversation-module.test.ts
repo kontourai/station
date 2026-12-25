@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { rm, writeFile } from 'node:fs/promises';
+import { readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { inspect } from 'node:util';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
@@ -1517,12 +1517,14 @@ test('canonical initial answers remain readable without a reply journal, while c
   try {
     const sessionId = await requestAgent(f);
     await f.complete(sessionId, 'turn-1', 'Initial canonical answer');
-    await rm(f.workFile);
+    const requests = f.workFile.replace(/\.json$/, '');
+    const [journal] = await readdir(requests);
+    await rm(join(requests, journal));
     const input = { sessionId, ownerOperatorId: f.principal.id };
     await expect(f.conversation.answers(input)).resolves.toMatchObject([
       { turnId: 'turn-1', text: 'Initial canonical answer' },
     ]);
-    await writeFile(f.workFile, '{corrupt');
+    await writeFile(join(requests, journal), '{corrupt');
     await expect(f.conversation.answers(input)).rejects.toThrow();
   } finally {
     await f.close();

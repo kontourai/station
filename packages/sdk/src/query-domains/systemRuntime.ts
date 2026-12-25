@@ -352,6 +352,11 @@ export interface CoreUpdateStatus {
    */
   stagedUpdates?: true;
   /**
+   * Copies of the server's data that failed updates left on its computer.
+   * Station never deletes them itself. Absent when there are none.
+   */
+  keptHomeData?: { path: string; bytes: number };
+  /**
    * The channel remote could not be queried. A disclosed warning state, not
    * an `error`: `error` makes the request throw and would hide the install
    * provenance the server just reported.

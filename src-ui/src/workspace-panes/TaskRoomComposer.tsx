@@ -178,7 +178,7 @@ function AgentRequestNotSent({ refusal }: { refusal: NotSent }) {
     case 'own-copy':
       return 'An agent asked in a Task can’t work in its own copy of the folder yet. Nothing was sent, so start a chat in the Project instead.';
     case 'capacity':
-      return 'This Station holds as many agent requests as it can. Nothing was sent.';
+      return 'This Task is full of agent requests, so nothing was sent. Reply in an agent’s thread, or ask in another Task.';
     case 'context':
       return 'The Task brief changed, so nothing was sent. Refresh the brief, then send again.';
     case 'page-left':

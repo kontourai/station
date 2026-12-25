@@ -3675,6 +3675,10 @@ export class ProjectTaskRoomRuntime {
     };
   }
 
+  get closed(): boolean {
+    return this.#closed;
+  }
+
   async close() {
     this.#closed = true;
     for (const listeners of this.#sharedTaskListeners.values())

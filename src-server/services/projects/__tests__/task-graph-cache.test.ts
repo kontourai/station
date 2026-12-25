@@ -79,6 +79,26 @@ describe('Task graph read snapshots', () => {
     expect(readFileSync(path, 'utf8')).toBe(source);
   });
 
+  test('looking at one Task copies that Task, however many there are', () => {
+    const { service, path, graph } = fixture();
+    const tasks = Array.from({ length: 300 }, (_, n) => ({
+      ...graph.tasks[0],
+      id: `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`,
+      title: `Task ${n}`,
+    }));
+    writeFileSync(path, JSON.stringify({ ...graph, tasks }));
+    const copy = vi.spyOn(globalThis, 'structuredClone');
+    for (const { id, title } of tasks) {
+      expect(service.readTaskView(id)?.title).toBe(title);
+      expect(service.readTask(id)?.title).toBe(title);
+    }
+    expect(service.countProjectTasks(['project-alpha'])).toBe(300);
+    const wholeStores = copy.mock.calls.filter(
+      ([value]) => typeof value === 'object' && value && 'tasks' in value,
+    );
+    expect(wholeStores).toHaveLength(0);
+  });
+
   test('keeps valid deep reference metadata readable without retaining caller mutations', async () => {
     const { service, path, graph } = fixture();
     const metadataText = `${'{"n":'.repeat(2500)}0${'}'.repeat(2500)}`;

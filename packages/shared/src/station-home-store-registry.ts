@@ -153,6 +153,9 @@ export const STATION_HOME_ROOTS: Readonly<
   'task-follow-ups': 'state',
   'task-graph.json': 'state',
   'task-outputs': 'state',
+  // Agent requests in Tasks: a file per Task, and guests' requests.
+  'task-room-work': 'state',
+  'task-room-work.json': 'state',
   // #4507: Task-owned worktree records, apart from the task store so an
   // older Station never reads them.
   'task-worktrees.json': 'state',

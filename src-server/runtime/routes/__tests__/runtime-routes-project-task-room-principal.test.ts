@@ -161,9 +161,11 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
       context: object,
       directory: string,
     ) => void | Promise<void>,
+    home?: string,
   ) {
-    const directory = mkdtempSync(join(tmpdir(), 'station-room-principal-'));
-    directories.push(directory);
+    const directory =
+      home ?? mkdtempSync(join(tmpdir(), 'station-room-principal-'));
+    if (!home) directories.push(directory);
     const store = new EventStore(join(directory, 'orchestration.sqlite'));
     beforeCompose?.(store);
     const app = new Hono();
@@ -411,11 +413,15 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
       return response.text();
     };
     try {
+      await vi.waitFor(
+        async () =>
+          expect(await history('task-2')).toContain('Recovered answer'),
+        20_000,
+      );
       expect(readAssistantTurn).toHaveBeenCalled();
       expect(await history(task.id)).not.toContain(
         `Recovered answer ${blockedSession}`,
       );
-      expect(await history('task-2')).toContain('Recovered answer');
       const activity = await app.fetch(
         new Request('http://station/api/live-activity'),
         loopbackEnv(),
@@ -447,39 +453,232 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
     }
   });
 
-  test('startup still rejects an unexpected room recovery failure', async () => {
-    let store: EventStore | undefined;
-    let room: ProjectTaskRoomRuntime | undefined;
-    const failure = new Error('Controlled room storage failure');
+  test('a Station with many Tasks is ready before their chats catch up, and a broken one holds up nothing', async () => {
+    const tasks = Array.from({ length: 300 }, (_, n) => ({
+      ...task,
+      id: `task-${n}`,
+      // The last ones are being worked on.
+      status: n < 297 ? ('done' as const) : ('in_progress' as const),
+    }));
+    const caughtUp: string[] = [];
+    let mayGoOn!: () => void;
+    const held = new Promise<void>((resolve) => {
+      mayGoOn = resolve;
+    });
     const reconcile = vi
       .spyOn(ProjectTaskRoomRuntime.prototype, 'reconcileAgentLifecycles')
-      .mockImplementationOnce(async function (this: ProjectTaskRoomRuntime) {
-        room = this;
-        throw failure;
+      .mockImplementation(async (taskIds) => {
+        caughtUp.push(...taskIds);
+        await held;
+        if (taskIds.includes('task-7')) throw new Error('This chat is broken');
       });
+    const warn = vi.fn();
+    // While the first chat does not even finish. Waiting for all of them is
+    // what kept a Station with many Tasks from starting.
+    const starting = setup(
+      'many-tasks-device',
+      undefined,
+      undefined,
+      true,
+      (context) => {
+        const graph = Reflect.get(context, 'taskGraphService');
+        Reflect.set(graph, 'listTasks', () => tasks);
+        Reflect.set(
+          graph,
+          'readTaskView',
+          (id: string) => tasks.find((entry) => entry.id === id) ?? null,
+        );
+        Reflect.set(context, 'logger', {
+          ...Reflect.get(context, 'logger'),
+          warn,
+        });
+      },
+    );
+    const chatsBeforeReady = await Promise.race([
+      starting.then(() => caughtUp.length),
+      new Promise<string>((resolve) =>
+        setTimeout(() => resolve('never ready'), 15_000),
+      ),
+    ]);
+    mayGoOn();
+    expect(chatsBeforeReady).not.toBe('never ready');
+    const { store, roomRuntime } = await starting;
     try {
-      await expect(
-        setup(
-          'storage-failure-device',
-          undefined,
-          undefined,
-          true,
-          (context) => {
-            store = Reflect.get(context, 'orchestrationEventStore');
-            Reflect.set(
-              Reflect.get(context, 'taskGraphService'),
-              'listTasks',
-              () => [task],
-            );
-          },
-        ),
-      ).rejects.toBe(failure);
+      expect(chatsBeforeReady).toBeLessThanOrEqual(1);
+      await vi.waitFor(() => expect(caughtUp).toHaveLength(300), 30_000);
+      expect(new Set(caughtUp).size).toBe(300);
+      expect(caughtUp.slice(0, 3)).toEqual([
+        'task-297',
+        'task-298',
+        'task-299',
+      ]);
+      expect(warn).toHaveBeenCalledWith(
+        'A Task chat could not catch up after the start',
+        { taskId: 'task-7', error: 'This chat is broken' },
+      );
     } finally {
       reconcile.mockRestore();
-      await room?.close();
-      store?.close();
+      await roomRuntime.close();
+      store.close();
     }
-  });
+  }, 60_000);
+
+  test('a start that is ended halfway is finished by the next one, with everything there once', async () => {
+    const tasks = Array.from({ length: 4 }, (_, n) => ({
+      ...task,
+      id: `task-${n}`,
+    }));
+    let home: string | undefined;
+    const sessions = new Map<string, string>();
+    const start = () =>
+      setup(
+        'halfway-device',
+        undefined,
+        undefined,
+        true,
+        async (context, directory) => {
+          const graph = Reflect.get(context, 'taskGraphService');
+          Reflect.set(graph, 'listTasks', () => tasks);
+          Reflect.set(
+            graph,
+            'readTaskView',
+            (id: string) => tasks.find((entry) => entry.id === id) ?? null,
+          );
+          const store: EventStore = Reflect.get(
+            context,
+            'orchestrationEventStore',
+          );
+          const work = new TaskRoomWorkModule(
+            join(directory, 'task-room-work.json'),
+          );
+          if (!home)
+            for (const entry of tasks)
+              await work.submit(
+                entry.id,
+                entry.createdBy,
+                {
+                  operationId: entry.id,
+                  agentId: 'researcher',
+                  prompt: 'Investigate',
+                },
+                async () => ({
+                  projectId: entry.projectId,
+                  projectSlug: 'project',
+                  roomProjectId: entry.projectId,
+                  taskCreatedAt: entry.createdAt,
+                  requesterId: entry.createdBy,
+                }),
+                async (sessionId) => {
+                  sessions.set(entry.id, sessionId);
+                  await store.bindProjectTaskRoomExecution({
+                    projectId: entry.projectId,
+                    taskId: entry.id,
+                    sessionId,
+                  });
+                  return { sessionId };
+                },
+              );
+          home = directory;
+          Reflect.set(
+            context,
+            'orchestrationService',
+            deepStub({
+              conversationOfSession: (id: string) => id,
+              currentConversationSessionId: (id: string) => id,
+              readSession: async (sessionId: string) => ({
+                session: {
+                  id: sessionId,
+                  provider: 'claude',
+                  status: 'idle',
+                  createdAt: task.createdAt,
+                  updatedAt: task.updatedAt,
+                },
+                events: [
+                  {
+                    method: 'turn.started',
+                    threadId: sessionId,
+                    turnId: 'turn-1',
+                    createdAt: task.createdAt,
+                  },
+                  {
+                    method: 'turn.completed',
+                    threadId: sessionId,
+                    turnId: 'turn-1',
+                    createdAt: task.updatedAt,
+                  },
+                ],
+              }),
+              sessionQueries: {
+                readAssistantTurn: async ({
+                  threadId,
+                }: {
+                  threadId: string;
+                }) => ({
+                  ...shapingAnswer,
+                  sessionId: threadId,
+                  turnId: 'turn-1',
+                  message: {
+                    id: `answer-${threadId}`,
+                    role: 'assistant',
+                    parts: [{ type: 'text', text: `Answer ${threadId}` }],
+                  },
+                }),
+              },
+            }),
+          );
+        },
+        home,
+      );
+    const answers = vi.spyOn(
+      ProjectTaskRoomRuntime.prototype,
+      'publishAgentAnswers',
+    );
+    try {
+      const first = await start();
+      await vi.waitFor(
+        () => expect(answers.mock.calls.length).toBeGreaterThanOrEqual(2),
+        20_000,
+      );
+      await first.roomRuntime.close();
+      first.store.close();
+      const reached = answers.mock.calls.length;
+      expect(reached).toBeLessThan(tasks.length);
+
+      const { app, store, roomRuntime, setCaller } = await start();
+      setCaller({
+        credential: 'halfway-device',
+        authority: 'device-credential',
+        source: 'bearer',
+      });
+      try {
+        await vi.waitFor(
+          () => expect(answers).toHaveBeenCalledTimes(reached + tasks.length),
+          20_000,
+        );
+        for (const entry of tasks) {
+          const opened = await app.fetch(
+            new Request(`http://station/api/tasks/${entry.id}/room`),
+            loopbackEnv(),
+          );
+          expect(opened.status).toBe(200);
+          await vi.waitFor(async () => {
+            const response = await app.fetch(
+              new Request(`http://station/api/tasks/${entry.id}/room/history`),
+              loopbackEnv(),
+            );
+            expect(
+              (await response.text()).split(`Answer ${sessions.get(entry.id)}`),
+            ).toHaveLength(2);
+          }, 20_000);
+        }
+      } finally {
+        await roomRuntime.close();
+        store.close();
+      }
+    } finally {
+      answers.mockRestore();
+    }
+  }, 60_000);
 
   test('without an event store proposal acceptance refuses before Task creation', async () => {
     const { app, store, context, setCaller } = await setup(

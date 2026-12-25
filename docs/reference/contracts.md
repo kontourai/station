@@ -3249,7 +3249,8 @@ message and permanently fences v2/v3 writers. The private request journal advanc
 to `station.task-room-work-store/v4` when a request carries attachments; new readers
 retain support for previous versions, while older binaries refuse the upgraded
 journal. Reserving a shared request advances it to
-`station.task-room-work-store/v5` and preserves the personal records.
+`station.task-room-work-store/v5`. Personal records have moved to a file per Task
+(`station.task-room-work-task/v1`).
 Older readers refuse v5. See the [private reservation](../design/task-room-agent-requests.md#private-shared-reservation)
 for the combined journal limits.
 
