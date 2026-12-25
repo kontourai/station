@@ -191,7 +191,10 @@ export function AboutSection({
       >
         <SettingDetails summary="Build details">
           {verifiedBuildLabel && (
-            <CopyValue label="commit" value={buildInfo.commit} />
+            <>
+              <p>Commit of this app:</p>
+              <CopyValue label="commit" value={buildInfo.commit} />
+            </>
           )}
           {platform.isTauri && (
             <InstalledAppBuildProvenance
@@ -200,7 +203,7 @@ export function AboutSection({
             />
           )}
           <p>
-            <Button size="sm" onClick={() => onOpenSection('system')}>
+            <Button variant="link" onClick={() => onOpenSection('system')}>
               Build of the connected Station
             </Button>
           </p>

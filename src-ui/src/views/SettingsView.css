@@ -516,6 +516,10 @@
   text-align: left;
   transition: border-color var(--motion-fast);
 }
+/* With Details open the switch stays beside its name. */
+.settings__toggle-row:has(.settings__help-details) {
+  align-items: flex-start;
+}
 .settings__toggle-row:hover {
   border-color: var(--accent-primary);
 }
@@ -1223,6 +1227,8 @@
 }
 .settings__copy-value > code {
   min-width: 0;
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
 }
 .settings__project-scope select {
