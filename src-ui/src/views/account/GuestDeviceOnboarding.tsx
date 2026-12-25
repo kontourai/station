@@ -1,4 +1,5 @@
 import {
+  hasExpiredRequest,
   JoinDevicePairingPanel,
   loadPendingExchange,
 } from '@kontourai/station-connect';
@@ -95,6 +96,11 @@ export function GuestDeviceOnboarding({
     const kept = loadPendingExchange(window.location.origin, 'direct');
     return kept?.accountId === principalId ? kept : null;
   });
+  // Or it ran out meanwhile, which the page says. Read after the line above,
+  // which is what notices it.
+  const [ranOut] = useState(() =>
+    hasExpiredRequest(window.location.origin, principalId),
+  );
   const [invitedBrowserRequest] = useState(() => ({
     clientInstanceId: waiting?.clientInstanceId ?? randomCorrelationId(),
   }));
@@ -217,7 +223,7 @@ export function GuestDeviceOnboarding({
   const pairingRequest =
     request ??
     (approvalRequired &&
-    (waiting || destination?.projectId) &&
+    (waiting || ranOut || destination?.projectId) &&
     !pairingDismissed
       ? invitedBrowserRequest
       : undefined);

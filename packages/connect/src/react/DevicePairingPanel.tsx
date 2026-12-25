@@ -60,8 +60,11 @@ import {
   clearPendingExchange,
   decodeDevicePairingPayload,
   encodeDevicePairingPayload,
+  forgetExpiredRequest,
+  hasExpiredRequest,
   knownOperatorCli,
   loadPendingExchange,
+  noteExpiredRequest,
   type PendingPairingExchange,
   requestCurrentStationAccess,
   requestDevicePairing,
@@ -604,6 +607,17 @@ export function JoinDevicePairingPanel({
     // A guest's question that was cut off is asked again, not reviewed.
     return kept?.accountId ? { ...kept, exchangeAttempt: undefined } : kept;
   });
+  // After `pending`: reading that is what notices a request that ran out.
+  const [expired, setExpired] = useState(
+    () =>
+      !pending &&
+      initialMode === 'direct' &&
+      restorableEndpoint !== undefined &&
+      hasExpiredRequest(
+        restorableEndpoint,
+        accountBoundDeviceRequest?.accountId,
+      ),
+  );
   const requestLabel = directLabel || pending?.targetConnectionLabel;
   const pendingLabel =
     requestLabel === 'Default' || requestLabel === pending?.endpoint
@@ -849,18 +863,20 @@ export function JoinDevicePairingPanel({
           setPending(null);
           return;
         }
-        if (completion.status === 'expired' && pending.requestKind === 'code')
+        if (completion.status === 'expired') {
+          if (pending.requestKind === 'direct') {
+            noteExpiredRequest(pending);
+            setExpired(true);
+            setPending(null);
+            return;
+          }
           setManualCode('');
+        }
         const message =
           completion.status === 'declined'
             ? pairingStateCopy('declined-access-request', pendingLabel).message
             : completion.status === 'expired'
-              ? pairingStateCopy(
-                  pending.requestKind === 'direct'
-                    ? 'expired-access-request'
-                    : 'expired-pairing-code',
-                  pendingLabel,
-                ).message
+              ? pairingStateCopy('expired-pairing-code', pendingLabel).message
               : completion.status === 'unavailable'
                 ? pairingStateCopy(
                     pending.requestKind === 'direct'
@@ -1308,6 +1324,44 @@ export function JoinDevicePairingPanel({
           }}
         >
           {needsCode ? 'Enter a new code' : 'Ask again'}
+        </button>
+      </div>
+    );
+  }
+
+  if (expired && !pending && mode === 'direct') {
+    const copy = pairingStateCopy('expired-access-request', pendingLabel);
+    const leave = () => {
+      if (restorableEndpoint) forgetExpiredRequest(restorableEndpoint);
+      setExpired(false);
+    };
+    return (
+      <div className="pairing-wait">
+        <strong className="pairing-wait__status" role="status">
+          {copy.title}
+        </strong>
+        <p>{copy.message}</p>
+        <HttpConnectionConsent consent={httpConsent} />
+        <button
+          type="button"
+          style={primaryBtnStyle}
+          disabled={!httpConsent.allowed}
+          onClick={() => {
+            leave();
+            void beginDirect();
+          }}
+        >
+          Ask again
+        </button>
+        <button
+          type="button"
+          style={secondaryBtnStyle}
+          onClick={() => {
+            leave();
+            onCancel();
+          }}
+        >
+          Back
         </button>
       </div>
     );

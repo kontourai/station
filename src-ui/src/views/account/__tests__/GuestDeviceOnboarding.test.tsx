@@ -588,14 +588,14 @@ test('only this account’s admin role on this exact Project opens the independe
   expect(screen.queryByRole('button', { name: /Invite/ })).toBeNull();
 });
 
-const waitingFor = (accountId: string) =>
+const waitingFor = (accountId: string, left = 240_000) =>
   savePendingExchange({
     endpoint: window.location.origin,
     matchNumber: '306156',
     offerId: 'offer-1',
     proof: 'proof-1',
     requestId: 'request-1',
-    expiresAt: Date.now() + 240_000,
+    expiresAt: Date.now() + left,
     browserSession: true,
     requestKind: 'direct',
     clientInstanceId: '11111111-1111-4111-8111-111111111111',
@@ -654,3 +654,46 @@ test.each([
     expect(screen.queryByText(/306\s?156/)).toBeNull();
   }
 });
+
+test.each([
+  ['the account that asked', principalA, true],
+  ['another account in the same browser', principalB, false],
+])(
+  'a request that ran out while the page was closed, for %s',
+  async (_who, asked, said) => {
+    waitingFor(asked, -1_000);
+    const asks: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL) => {
+        const { pathname } = new URL(String(input), window.location.origin);
+        if (pathname === '/api/account-auth/session')
+          return Promise.resolve(account(principalA));
+        if (pathname === '/api/projects')
+          return Promise.resolve(new Response(null, { status: 401 }));
+        asks.push(pathname);
+        return new Promise<Response>(() => {});
+      }),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GuestDeviceOnboarding
+          apiBase={apiA}
+          principalId={principalA}
+          onAccountRequired={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    if (!said) {
+      await screen.findByRole('button', { name: 'Set up browser' });
+      expect(screen.queryByText('This request has expired')).toBeNull();
+      return;
+    }
+    expect(await screen.findByText('This request has expired')).toBeTruthy();
+    expect(asks).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Ask again' }));
+    await waitFor(() =>
+      expect(asks.some((path) => path.endsWith('/access-request'))).toBe(true),
+    );
+  },
+);
