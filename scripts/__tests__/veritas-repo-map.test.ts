@@ -512,7 +512,7 @@ describe('Veritas protected standards are not formatter-owned', () => {
     const { status, stdout, stderr, error } = spawnSync(
       resolve(rootDir, 'node_modules/.bin/biome'),
       ['format', path],
-      { cwd: rootDir, encoding: 'utf8' },
+      { cwd: rootDir, encoding: 'utf8', windowsHide: true },
     );
     if (error) throw error;
     const output = `${stdout}${stderr}`;
