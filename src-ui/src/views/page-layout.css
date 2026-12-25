@@ -248,8 +248,11 @@
 }
 
 /* ── PageRow ── */
+/* Where the text would get narrower than a readable line, the control goes
+   below it: the page's own width decides, not the window's. */
 .page-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--k-space-4);
@@ -268,7 +271,8 @@
 }
 
 .page-row__content {
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: min(14rem, 100%);
 }
 
 .page-row__heading:has(> .page-row__status) {
@@ -311,6 +315,7 @@
   align-items: center;
   gap: 0.75rem;
   flex: 0 0 auto;
+  max-width: 100%;
 }
 
 .page-row__outcome {
@@ -324,9 +329,13 @@
 }
 
 .page-row--control-inline {
+  flex-wrap: nowrap;
   padding-block: var(--k-space-2);
   gap: var(--k-space-3);
   overflow-wrap: anywhere;
+}
+.page-row--control-inline .page-row__content {
+  min-width: 0;
 }
 .page-row--control-inline .page-row__control {
   display: flex;
@@ -502,7 +511,10 @@
      computer. A row with a control of its own stacks it below. */
   .page-row--linked:has(> .page-row__aside > .page-row__chevron) {
     align-items: center;
-    flex-direction: row;
+    flex-flow: row nowrap;
+  }
+  .page-row--linked .page-row__content {
+    min-width: 0;
   }
   .page-row__aside:has(> .page-row__chevron) {
     width: auto;

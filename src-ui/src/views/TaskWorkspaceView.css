@@ -2157,11 +2157,11 @@
 }
 
 .task-room-attention {
-  padding: var(--k-space-2) var(--k-space-3);
+  padding: var(--k-space-2) var(--k-space-4);
 }
 
 .task-room-header-notices {
-  padding-inline: var(--k-space-3);
+  padding-inline: var(--k-space-4);
 }
 
 .task-room-header-notices:empty {
