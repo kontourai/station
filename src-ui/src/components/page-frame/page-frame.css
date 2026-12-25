@@ -101,6 +101,20 @@
   flex-shrink: 0;
 }
 
+/* One height for everything beside the title, whatever size a page asked for.
+   "⋯" stands there like the other buttons. */
+.page__actions
+  :is(.button, .action-overflow__trigger):not(.button--ghost, .button--link) {
+  min-height: max(var(--touch-target-min, 0px), var(--st-control-h));
+  padding-block: 0;
+}
+
+.page__actions .action-overflow__trigger {
+  min-width: var(--st-control-h);
+  border-color: var(--st-line-strong);
+  color: var(--st-text);
+}
+
 /* Mobile: the header stacks and the title steps down one size. Declared
    after the base rules above (media queries add no specificity, so source
    order decides). */
@@ -222,59 +236,6 @@
 
 .page__label-sep {
   color: var(--text-muted);
-}
-
-/* ── Header action buttons ──
- * Moved here from `page-layout.css` with the header itself: these are what a
- * view puts in the frame's action cell, and a portal renders them into a
- * component the view's own CSS import cannot be assumed to accompany. Living
- * in the always-loaded frame stylesheet is what makes "put your primary
- * action in the header" work from any route, styled the same way, rather than
- * depending on which chunk happened to import page-layout.css first
- * (archive#3306's failure mode). Declarations are unchanged.
- */
-.page__btn-primary {
-  font-family: var(--font-sans);
-  font-size: var(--st-body);
-  font-weight: 600;
-  padding: 0.5rem 1.25rem;
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  border: none;
-  border-radius: 0.375rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: opacity var(--motion-base) var(--ease-standard);
-}
-
-.page__btn-primary:hover {
-  opacity: 0.85;
-}
-
-.page__btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.page__btn-secondary {
-  font-family: var(--font-sans);
-  font-size: var(--st-body);
-  font-weight: 600;
-  padding: 0.5rem 0.9rem;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 0.375rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    border-color var(--motion-base) var(--ease-standard),
-    background var(--motion-base) var(--ease-standard);
-}
-
-.page__btn-secondary:hover {
-  border-color: var(--accent-primary);
-  background: var(--bg-tertiary);
 }
 
 /* Workspace pages keep the shared heading and slots in compact tool chrome. */

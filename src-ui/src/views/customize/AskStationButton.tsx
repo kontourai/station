@@ -85,7 +85,7 @@ export function AskStationButton() {
 
   return (
     <PageFrameActions>
-      <Button variant="secondary" size="sm" onClick={ask}>
+      <Button variant="secondary" onClick={ask}>
         <MessageGlyph aria-hidden="true" /> Ask Station to set something up
       </Button>
     </PageFrameActions>

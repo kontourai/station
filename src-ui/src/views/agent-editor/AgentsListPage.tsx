@@ -203,12 +203,7 @@ export function AgentsListPage({
   return (
     <div className="agents-list content-stack">
       <PageFrameActions>
-        <Button
-          variant="primary"
-          size="sm"
-          aria-label="New agent"
-          onClick={onNew}
-        >
+        <Button variant="primary" aria-label="New agent" onClick={onNew}>
           {mobile ? 'New' : 'New agent'}
         </Button>
       </PageFrameActions>

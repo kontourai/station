@@ -352,7 +352,6 @@ export function ScheduleView() {
       <PageFrameActions>
         <Button
           variant="primary"
-          size="sm"
           disabled={!authority}
           onClick={() => {
             if (authority) schedulerJobDialogStore.open({ authority });
