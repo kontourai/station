@@ -1823,9 +1823,11 @@ describe('TaskWorkspaceView', () => {
     openAnswerDetails();
 
     expect(
-      within(screen.getByRole('region', { name: 'Answer details' })).getByText(
-        'The exact completed answer.',
-      ),
+      within(
+        screen.getByRole('article', {
+          name: 'Answer: The exact completed answer.',
+        }),
+      ).getByText('The exact completed answer.'),
     ).toBeTruthy();
     expect(
       screen.getByLabelText('Answer provenance for turn turn-answer'),
@@ -2084,10 +2086,9 @@ describe('TaskWorkspaceView', () => {
     expect(
       screen.getByRole('dialog').querySelector('.station-dialog__subtitle')
         ?.textContent,
-    ).toBe('Session session-a · turn turn-a');
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /Session session-b/ })[0],
-    );
+    ).toBe('A');
+    expect(screen.queryByText(/Session session-|turn turn-/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'B' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(createAnswerSupportMutation.mutateAsync).not.toHaveBeenCalled();
   });
@@ -2334,9 +2335,11 @@ describe('TaskWorkspaceView', () => {
     openAnswerDetails();
 
     expect(
-      within(screen.getByRole('region', { name: 'Answer details' })).getByText(
-        'The answer is still readable.',
-      ),
+      within(
+        screen.getByRole('article', {
+          name: 'Answer: The answer is still readable.',
+        }),
+      ).getByText('The answer is still readable.'),
     ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Inspect evidence' }),

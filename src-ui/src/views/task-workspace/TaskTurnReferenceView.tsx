@@ -19,6 +19,8 @@ import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
 import { TurnProvenanceCard } from '../../components/chat/TurnProvenanceCard';
 import { Dialog } from '../../components/Dialog';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { markdownPreviewLine } from '../../utils/markdownPreviewLine';
+import { formatDateTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { useBasisPaneLauncher } from '../../workspace-panes/BasisPaneLauncher';
 
@@ -162,11 +164,10 @@ export function TaskTurnReferenceView({
                         aria-pressed={selectedReference}
                         onClick={() => setSelectedId(reference.id)}
                       >
-                        <span>Answer</span>
-                        <span>
-                          Session {reference.sessionId} · turn{' '}
-                          {reference.turnId}
-                        </span>
+                        <span>{answerLine(reference)}</span>
+                        {answeredAt(reference) && (
+                          <span>{answeredAt(reference)}</span>
+                        )}
                       </button>
                       <Button
                         size="sm"
@@ -194,7 +195,7 @@ export function TaskTurnReferenceView({
               </fieldset>
               <article
                 className="task-workspace__answer"
-                aria-label={`Answer from session ${selected.sessionId}, turn ${selected.turnId}`}
+                aria-label={`Answer: ${answerLine(selected)}`}
               >
                 <div className="task-workspace__answer-content task-room-answer">
                   <LazyMarkdown>{selected.answer.content}</LazyMarkdown>
@@ -247,6 +248,16 @@ export function TaskTurnReferenceView({
       {basisFallback}
     </section>
   );
+}
+
+/** An answer is recognized by how it begins and when it came. */
+function answerLine(reference: AvailableReference): string {
+  return markdownPreviewLine(reference.answer.content) || 'Answer without text';
+}
+
+function answeredAt({ answer }: AvailableReference): string | undefined {
+  const at = answer.timestamp ?? answer.metadata?.timestamp;
+  return at ? formatDateTime(at) : undefined;
 }
 
 /** Exact reopening copy: a persisted boundary says what reached this answer. */
@@ -726,7 +737,7 @@ function AnswerSupportDialog({
   return (
     <Dialog
       title={title}
-      subtitle={`Session ${reference.sessionId} · turn ${reference.turnId}`}
+      subtitle={answerLine(reference)}
       closeLabel={`Close ${title}`}
       onClose={onClose}
       role={isRemoval || confirming ? 'alertdialog' : 'dialog'}

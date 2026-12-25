@@ -1447,7 +1447,7 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
   await replace.click();
   const dialog = page.getByRole('dialog', { name: 'Replace answer support' });
   await expect(
-    dialog.getByText(`Session ${sessionId} · turn turn-ui`),
+    dialog.getByText('Exact answer with explicit support.'),
   ).toBeVisible();
   await dialog.getByRole('button', { name: 'opaque-A' }).click();
   await expect(

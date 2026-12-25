@@ -382,14 +382,13 @@
 }
 
 .task-workspace__answer-reference > span:first-child {
+  overflow-wrap: anywhere;
   font-weight: 650;
 }
 
-.task-workspace__answer-reference > span:last-child {
-  overflow-wrap: anywhere;
-  /* Identity remains compact, but must meet AA on both row backgrounds. */
+.task-workspace__answer-reference > span:nth-child(2) {
+  /* Must meet AA on both row backgrounds. */
   color: var(--text-primary);
-  font-family: var(--font-mono);
   font-size: var(--k-text-sm);
 }
 
