@@ -30,6 +30,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { agentPagePath } from '../app-shell/agent-routes';
 import {
   skillDetailPath,
   skillNameForSelection,
@@ -1073,7 +1074,7 @@ export function SkillsView({
                                   {attached.map((agent) => (
                                     <li key={agent.slug}>
                                       <InlineLink
-                                        to={`/agents/${encodeURIComponent(agent.slug)}?tab=skills`}
+                                        to={agentPagePath(agent.slug, 'skills')}
                                       >
                                         {agent.name}
                                       </InlineLink>
