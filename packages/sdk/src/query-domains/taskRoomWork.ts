@@ -139,16 +139,16 @@ export function useSubmitTaskRoomAgentRequestMutation(
       current(captured);
       return result;
     },
-    onSettled: () =>
-      Promise.all([
-        cache.invalidateQueries({
-          queryKey: requestKey(taskId, incarnation, scope),
-        }),
-        cache.invalidateQueries({ queryKey: ['tasks'] }),
-        cache.invalidateQueries({
-          queryKey: taskQueries.graph(taskId).queryKey,
-        }),
-      ]),
+    // Not awaited: the answer is known, and the list of all Tasks can take
+    // seconds to read.
+    onSettled: () => {
+      for (const queryKey of [
+        requestKey(taskId, incarnation, scope),
+        ['tasks'],
+        taskQueries.graph(taskId).queryKey,
+      ])
+        void cache.invalidateQueries({ queryKey });
+    },
   });
 }
 

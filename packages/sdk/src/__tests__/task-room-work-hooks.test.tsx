@@ -89,7 +89,9 @@ test('the real request mutation refreshes readiness and refuses another create w
   setClientCredentialResolver(() => credential(scope.isCurrent));
   let ready = true;
   let dispatched = false;
+  const list = Promise.withResolvers<void>();
   const fetcher = vi.fn<typeof fetch>(async (url) => {
+    if (dispatched && String(url).endsWith('/api/tasks')) await list.promise;
     if (String(url).endsWith('/api/tasks/task-1/graph'))
       return response({
         task: {
@@ -178,6 +180,9 @@ test('the real request mutation refreshes readiness and refuses another create w
       kind: 'recorded',
     });
   });
+  // The answer is there before the list of all Tasks has been read again.
+  expect(result.current.tasks.data?.[0].workChatConversationIds).toEqual([]);
+  list.resolve();
   await waitFor(() =>
     expect(result.current.tasks.data?.[0].workChatConversationIds).toEqual([
       'task:123',
