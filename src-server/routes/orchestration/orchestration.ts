@@ -311,9 +311,9 @@ import {
 import { formatTaskRoomPrompt } from '../../services/projects/task-room-context.js';
 import {
   type TaskRoomInvocationAdmission,
+  type TaskRoomWorkAccess,
   TaskRoomWorkAuthorityChangedError,
   type TaskRoomWorkModule,
-  type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
 import {
   WORKTREE_UNAVAILABLE_CODE,
@@ -2511,7 +2511,7 @@ export function createOrchestrationRoutes(
         taskId: string,
         request: Request,
         principal: PrincipalRef,
-      ): Promise<TaskRoomWorkScope | undefined>;
+      ): Promise<TaskRoomWorkAccess>;
     };
     /**
      * #484 phase A: admits (or refuses) the explicit portable-execution
@@ -6171,6 +6171,7 @@ export function createOrchestrationRoutes(
             c.req.raw,
             principal,
           );
+          if (scope === 'unreadable') return scope;
           return scope &&
             scope.projectSlug === workspace.projectSlug &&
             scope.taskCreatedAt === roomRequest.taskCreatedAt

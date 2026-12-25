@@ -1173,6 +1173,7 @@ import { TaskReviewModule } from '../../services/projects/task-review-module.js'
 import { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
 import {
   folderHolderReader,
+  type TaskRoomWorkAccess,
   TaskRoomWorkModule,
   type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
@@ -2251,20 +2252,18 @@ export function configureRuntimeRoutes(
       log: (message, meta) => context.logger.warn(message, meta),
     },
   );
-  const authorizeTaskRoomWork = async (
+  const readTaskRoomWorkAccess = async (
     taskId: string,
     request: Request,
     principal: PrincipalRef,
-  ): Promise<TaskRoomWorkScope | undefined> => {
+  ): Promise<TaskRoomWorkAccess> => {
     if (!projectTaskRoomRuntime || !isRequestPrincipalCurrent(request))
       return undefined;
     roomRequestPrincipals.set(request, principal);
     const room = await projectTaskRoomRuntime.discover({ taskId, request });
-    if (
-      (room.kind !== 'opened' && room.kind !== 'existing') ||
-      !isRequestPrincipalCurrent(request)
-    )
-      return undefined;
+    if (!isRequestPrincipalCurrent(request)) return undefined;
+    if (room.kind === 'unavailable') return 'unreadable';
+    if (room.kind !== 'opened' && room.kind !== 'existing') return undefined;
     const task = context.taskGraphService.readTaskView(taskId);
     const project =
       task &&
@@ -2280,6 +2279,12 @@ export function configureRuntimeRoutes(
           requesterId: principal.id,
         }
       : undefined;
+  };
+  const authorizeTaskRoomWork = async (
+    ...args: Parameters<typeof readTaskRoomWorkAccess>
+  ): Promise<TaskRoomWorkScope | undefined> => {
+    const access = await readTaskRoomWorkAccess(...args);
+    return access === 'unreadable' ? undefined : access;
   };
   const roomConversation = new TaskRoomConversationModule({
     graph: context.taskGraphService,
@@ -10306,7 +10311,7 @@ export function configureRuntimeRoutes(
           roomConversation.admission(input, request, principal),
         onReply: (input, request, principal) =>
           roomConversation.reply(input, request, principal),
-        authorize: authorizeTaskRoomWork,
+        authorize: readTaskRoomWorkAccess,
         resolveContext: resolveTaskRoomContext,
       },
       // #485: the receiver's durable attempt-claim owner, threaded through

@@ -84,6 +84,11 @@ export type TaskRoomInvocationAdmission = ReceiverExecutionEffectAdmission & {
   readonly roomBinding: { readonly projectId: string; readonly taskId: string };
 };
 type Scope = TaskRoomWorkScope;
+/**
+ * `unreadable`: the requester may see the Task, but its room cannot be read
+ * right now. That is no refusal: an agent may be running for them already.
+ */
+export type TaskRoomWorkAccess = TaskRoomWorkScope | 'unreadable' | undefined;
 /** What Station knows about a start that failed. */
 export interface TaskRoomStartFailures {
   /** False only when no message of this Session can have reached the agent. */
@@ -217,6 +222,20 @@ function notStarted(
       return { kind: 'refused', reason: 'own-copy' };
   }
   return { kind: 'refused', reason: 'not-started' };
+}
+
+function sameAccess(
+  now: Exclude<TaskRoomWorkAccess, 'unreadable'>,
+  before: Scope,
+): now is Scope {
+  return (
+    now !== undefined &&
+    now.projectId === before.projectId &&
+    now.roomProjectId === before.roomProjectId &&
+    now.projectSlug === before.projectSlug &&
+    now.taskCreatedAt === before.taskCreatedAt &&
+    now.requesterId === before.requesterId
+  );
 }
 
 function validText(value: unknown, limit: number): value is string {
@@ -712,7 +731,7 @@ export class TaskRoomWorkModule {
     taskId: string,
     requesterId: string,
     input: TaskRoomWorkInput,
-    authorize: () => Promise<Scope | undefined>,
+    authorize: () => Promise<TaskRoomWorkAccess>,
     start: (
       sessionId: string,
       scope: Scope,
@@ -754,6 +773,9 @@ export class TaskRoomWorkModule {
         ? undefined
         : await taskRoomModelOptionsDigest(input.model.options);
     const scope = await authorize();
+    // Not "nothing was sent": an earlier try of the same request may run.
+    if (scope === 'unreadable')
+      throw new TaskRoomWorkUnavailableError('The Task room cannot be read.');
     if (!scope || scope.requesterId !== requesterId)
       return { kind: 'refused', reason: 'access' };
     let selected: TaskRoomWorkOutcome | undefined;
@@ -904,16 +926,14 @@ export class TaskRoomWorkModule {
     if (!selected)
       throw new TaskRoomWorkUnavailableError('Agent request was not recorded.');
     const current = await authorize();
-    if (
-      !current ||
-      current.projectId !== scope.projectId ||
-      current.roomProjectId !== scope.roomProjectId ||
-      current.projectSlug !== scope.projectSlug ||
-      current.taskCreatedAt !== scope.taskCreatedAt ||
-      current.requesterId !== scope.requesterId
-    ) {
-      if (selected.kind === 'recorded' && !selected.replayed)
+    if (current === 'unreadable' || !sameAccess(current, scope)) {
+      if (selected.kind === 'recorded' && !selected.replayed) {
         await this.settle(selected.record, 'refused');
+        if (current === 'unreadable')
+          return { kind: 'refused', reason: 'not-started' };
+      }
+      if (current === 'unreadable')
+        throw new TaskRoomWorkUnavailableError('The Task room cannot be read.');
       return { kind: 'refused', reason: 'access' };
     }
     if (selected.kind === 'refused' || selected.replayed) return selected;
@@ -926,14 +946,7 @@ export class TaskRoomWorkModule {
         current,
         async () => {
           const effectScope = await authorize();
-          if (
-            !effectScope ||
-            effectScope.projectId !== scope.projectId ||
-            effectScope.roomProjectId !== scope.roomProjectId ||
-            effectScope.projectSlug !== scope.projectSlug ||
-            effectScope.taskCreatedAt !== scope.taskCreatedAt ||
-            effectScope.requesterId !== scope.requesterId
-          )
+          if (effectScope === 'unreadable' || !sameAccess(effectScope, scope))
             throw new TaskRoomWorkAuthorityChangedError(
               'Task authority changed before agent invocation.',
             );
@@ -960,14 +973,8 @@ export class TaskRoomWorkModule {
     }
     const settled = await this.settle(record, state);
     const delivery = await authorize();
-    if (
-      !delivery ||
-      delivery.projectId !== scope.projectId ||
-      delivery.roomProjectId !== scope.roomProjectId ||
-      delivery.projectSlug !== scope.projectSlug ||
-      delivery.taskCreatedAt !== scope.taskCreatedAt ||
-      delivery.requesterId !== scope.requesterId
-    )
+    // What became of the start is known; only a clear no may hide it.
+    if (delivery !== 'unreadable' && !sameAccess(delivery, scope))
       return { kind: 'refused', reason: 'access' };
     return refusal ?? { kind: 'recorded', record: settled, replayed: false };
   }

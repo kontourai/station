@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createTaskRoomContext } from '../task-room-context.js';
 import {
@@ -221,6 +221,66 @@ test('revocation during execution hides the reply while retaining the execution 
     'dispatched',
   );
   expect(await module.list('task', authorize)).toEqual({ kind: 'refused' });
+});
+
+describe('a Task room that cannot be read for a moment', () => {
+  /** Access as each question finds it; the last answer repeats. */
+  const answers = (...given: (typeof scope | 'unreadable')[]) => {
+    let asked = 0;
+    return async () => given[Math.min(asked++, given.length - 1)];
+  };
+  const starts = () => vi.fn(async (sessionId: string) => ({ sessionId }));
+
+  test('after the start, the person reads that the agent has the request', async () => {
+    const path = await file();
+    const start = starts();
+    const module = new TaskRoomWorkModule(path);
+    // Read twice before the start, and gone right after it.
+    expect(
+      await module.submit(
+        'task',
+        'alice',
+        input,
+        answers(scope, scope, 'unreadable'),
+        start,
+      ),
+    ).toMatchObject({
+      kind: 'recorded',
+      replayed: false,
+      record: { operationId: input.operationId, state: 'dispatched' },
+    });
+    // Asked again while it is still gone: no answer, and no second start.
+    await expect(
+      module.submit('task', 'alice', input, answers('unreadable'), start),
+    ).rejects.toThrow('cannot be read');
+    expect(
+      await module.submit('task', 'alice', input, answers(scope), start),
+    ).toMatchObject({
+      kind: 'recorded',
+      replayed: true,
+      record: { state: 'dispatched' },
+    });
+    expect(start).toHaveBeenCalledOnce();
+  });
+
+  test('before the start, nothing runs and it is no refusal of access', async () => {
+    const path = await file();
+    const start = starts();
+    const module = new TaskRoomWorkModule(path);
+    expect(
+      await module.submit(
+        'task',
+        'alice',
+        input,
+        answers(scope, 'unreadable'),
+        start,
+      ),
+    ).toEqual({ kind: 'refused', reason: 'not-started' });
+    expect(start).not.toHaveBeenCalled();
+    expect(JSON.parse(await readFile(path, 'utf8')).records[0].state).toBe(
+      'refused',
+    );
+  });
 });
 
 test('a lost acknowledgement preserves the selected brief across edits and stale new references never invoke', async () => {
