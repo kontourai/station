@@ -1,5 +1,6 @@
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { Fragment, type ReactNode } from 'react';
+import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-engine';
 import { InlineLink } from '../../components/InlineLink';
 import { PageSection } from '../../components/PageSection';
 import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
@@ -65,7 +66,12 @@ export function EngineDetails({
           ? 'Not reported'
           : 'Listed when on',
     ],
-    ['Last check', lastCheck(connection)],
+    // An engine that wants a sign-in says so beside its name.
+    ...(asksForSignIn(connection)
+      ? []
+      : ([['Last check', lastCheck(connection)]] as Array<
+          [string, ReactNode]
+        >)),
     [
       'Used by',
       usedBy.length === 0

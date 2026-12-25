@@ -242,6 +242,8 @@ function AccountCard({
       </PageSection>
     );
   const signedIn = account?.authState === 'authenticated';
+  /** The page's top says what is wrong with this account and mends it. */
+  const signedInAbove = signsInAtTop && ref === null && active === null;
   const checked = relativeTimeAgoFromIso(usage.data?.fetchedAt, now);
   const plan = usage.data?.planLabel;
   const description = !engineOn
@@ -329,7 +331,7 @@ function AccountCard({
             </Button>
           </p>
         )}
-        {account && !signedIn && (
+        {account && !signedIn && !signedInAbove && (
           <div className="engine-account-overview__account">
             <strong>
               {account.authState === 'unauthenticated'
@@ -345,7 +347,7 @@ function AccountCard({
             </Button>
           </div>
         )}
-        {account && !(signsInAtTop && ref === null && active === null) && (
+        {account && !signedInAbove && (
           <AccountLogin
             key={ref ?? 'default'}
             account={account}

@@ -707,7 +707,8 @@ function EngineConnectionPage({
   const formId = form?.id;
   const formIcon =
     typeof form?.config.icon === 'string' ? form.config.icon : undefined;
-  const statusLabel = pageStatus?.label;
+  const statusLabel =
+    form?.config.signInRefused === true ? 'Sign-in expired' : pageStatus?.label;
   const statusTone = pageStatus?.tone;
   const formDescription = form?.description?.trim() || undefined;
   const notConnectedName = selectedNotConnected?.connection.name;
@@ -890,6 +891,8 @@ function EngineConnectionPage({
                   notice; "turn this on" would offer a fix the policy refuses. */}
               {health?.verdict !== 'ready' &&
                 health?.verdict !== 'off' &&
+                // The state beside the name and the button say it all.
+                !signsInAtTop &&
                 !selectedManagedState?.disallowed && (
                   <ConnectionReadinessNotice
                     variant="callout"
@@ -898,8 +901,7 @@ function EngineConnectionPage({
                     readiness={health?.label ?? ''}
                     detail={health?.reason ?? ''}
                     kind="agent"
-                    // The button above does it: no steps for doing it by hand.
-                    prerequisites={signsInAtTop ? [] : form.prerequisites}
+                    prerequisites={form.prerequisites}
                     devicePresentation={devicePresentation}
                   />
                 )}
