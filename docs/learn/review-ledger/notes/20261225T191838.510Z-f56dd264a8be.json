@@ -1,0 +1,11 @@
+{
+  "revision": "1970b8bb17ff8b9786d89ca84406c0cd69be1c89",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Only added devDependencies['@kontourai/plumb'] = '0.3.0'; no runtime dependencies, AI SDK/Conduit/harness packages, scripts, or engine pins changed.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Only added devDependencies['@kontourai/plumb'] = '0.3.0'; no runtime dependencies, AI SDK/Conduit/harness packages, scripts, or engine pins changed.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Only added devDependencies['@kontourai/plumb'] = '0.3.0'; no runtime dependencies, AI SDK/Conduit/harness packages, scripts, or engine pins changed.","inputs":["package.json"]}
+  ]
+}
