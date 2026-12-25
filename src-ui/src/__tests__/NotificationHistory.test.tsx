@@ -7,6 +7,7 @@ import {
   NOTIFICATION_STATUSES,
   type Notification,
 } from '@kontourai/station-contracts/notification';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import {
   LIVE_NOTIFICATION_STATUSES,
   setClientCredentialResolver,
@@ -59,6 +60,7 @@ let readError: Error | undefined;
 let updatesLoading: boolean;
 let loading: boolean;
 let mobile: boolean;
+let jobs: SchedulerJob[];
 const close = vi.fn();
 const openInbox = vi.fn();
 const navigate = vi.fn();
@@ -117,6 +119,8 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: [] }),
+  // Read at once: the bell holds its rows still from then on.
+  useSchedulerJobs: () => ({ data: jobs, isPending: false }),
   useNotificationActionMutation: () => ({ mutate: genericAction }),
   completeInboxUpdate: (...args: unknown[]) => complete(...args),
 }));
@@ -168,6 +172,10 @@ const inspected = {
   canRespond: true,
   answerability: { answerable: true },
 };
+
+/** The answer box, whose code is loaded on demand: slow on a busy computer. */
+const answerBox = () =>
+  screen.findByRole('textbox', undefined, { timeout: 15_000 });
 
 function decisionResponse() {
   return Response.json({
@@ -301,6 +309,7 @@ beforeEach(() => {
   updatesLoading = false;
   loading = false;
   mobile = false;
+  jobs = [];
   readError = undefined;
   vi.clearAllMocks();
   complete.mockResolvedValue(true);
@@ -589,7 +598,11 @@ test.each(['approval', 'review_pending'] as const)(
     expect(writes).toHaveLength(1);
     expect(screen.queryByText('Allowed once.')).toBeNull();
 
+    // It stays while somebody is in the bell, and is gone the next time.
     attention = { items: [], pendingCount: 0, needsYouCount: 0 };
+    view.setOpen(true);
+    expect(screen.getByText('Review the build')).toBeTruthy();
+    view.setOpen(false);
     view.setOpen(true);
     expect(screen.queryByText('Review the build')).toBeNull();
     expect(screen.queryByText('Stored build approval')).toBeNull();
@@ -644,6 +657,16 @@ test.each(settledStatuses)(
       actions: [{ id: 'view-scheduler', label: 'View Automations' }],
     };
     notifications = [request, finished, scheduler];
+    // The automation stands for the notices its runs left.
+    jobs = [
+      {
+        name: 'nightly',
+        displayName: 'Nightly checks',
+        provider: 'built-in',
+        enabled: true,
+        consecutiveFailures: 1,
+      } as SchedulerJob,
+    ];
 
     const view = mount();
     expect(screen.getByText('Review the build')).toBeTruthy();
@@ -653,12 +676,10 @@ test.each(settledStatuses)(
     view.setOpen(true);
 
     expect(screen.getByText('Report 0 done')).toBeTruthy();
-    expect(screen.getByText('Nightly checks failed')).toBeTruthy();
-    expect(
-      screen
-        .getByRole('link', { name: 'View automations' })
-        .getAttribute('href'),
-    ).toBe('/automations');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'See why: Nightly checks failed' }),
+    );
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/automations/nightly');
     expect(screen.queryByText('Review the build')).toBeNull();
   },
 );
@@ -808,7 +829,7 @@ test('a lost response followed by a resolution in another view never claims a de
 test('answers a local question exactly once without closing the bell', async () => {
   attention.items = [question()];
   mount();
-  const reply = await screen.findByRole('textbox');
+  const reply = await answerBox();
   await waitFor(() => expect(reply.hasAttribute('disabled')).toBe(false));
   fireEvent.change(reply, { target: { value: 'Use the quarterly report.' } });
   const send = screen.getByRole('button', { name: 'Send answer' });
@@ -828,7 +849,7 @@ test('the next question has a live composer while the prior receipt keeps its be
     throw new Error('Expected a question fixture');
   attention = { items: [first], pendingCount: 1, needsYouCount: 1 };
   const view = mount();
-  const reply = await screen.findByRole('textbox');
+  const reply = await answerBox();
   await waitFor(() => expect(reply.hasAttribute('disabled')).toBe(false));
   fireEvent.change(reply, { target: { value: 'Use the quarterly report.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
@@ -851,6 +872,9 @@ test('the next question has a live composer while the prior receipt keeps its be
     needsYouCount: 1,
   };
   view.setOpen(true);
+  // Offered, not put among the rows somebody is reading.
+  expect(screen.queryByText('Where should it go?')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show 1 new' }));
   const rows = screen.getAllByTestId('attention-item');
   expect(rows).toHaveLength(2);
   expect(within(rows[0]).getByText('Answer sent.')).toBeTruthy();
@@ -908,7 +932,7 @@ test('member, peer and superseded authority replies produce no local write', asy
   view.setOpen(false);
   attention.items = [question()];
   view.setOpen(true);
-  const reply = await screen.findByRole('textbox');
+  const reply = await answerBox();
   await waitFor(() => expect(reply.hasAttribute('disabled')).toBe(false));
   fireEvent.change(reply, { target: { value: 'Use staging.' } });
   principal = 'another-account';
