@@ -17,17 +17,6 @@ import {
 } from '../first-run/first-run-engines';
 import { ErrorState, SkeletonList } from '../state';
 
-/**
- * The failure the new-chat dialog shows. A still-starting app from the same
- * pass is kept beside it: it is the one that may still work.
- */
-export function preparationFeedbackText(
-  failure: string,
-  startingNotice?: string,
-): string {
-  return startingNotice ? `${failure} ${startingNotice}` : failure;
-}
-
 export function AutomaticEnginePreparation({
   agents,
   refresh,
@@ -80,13 +69,12 @@ export function AutomaticEnginePreparation({
       setChoices(found);
       return;
     }
-    const candidates = chosen ? [chosen] : found;
-    let lastEngine: string | undefined;
+    const candidate = chosen ?? found[0];
+    const engine = candidate?.engineId;
     let failureMessage: string | undefined;
     let startingNotice: string | undefined;
-    for (const candidate of candidates) {
+    if (candidate) {
       if (!current()) return;
-      lastEngine = candidate.engineId;
       setEngineName(
         engineDisplayLabel(candidate.engineId) ?? candidate.engineId,
       );
@@ -101,8 +89,8 @@ export function AutomaticEnginePreparation({
           await refresh();
           if (current()) {
             if (result.warnings?.length)
-              onComplete(lastEngine, result.warnings.join('\n'));
-            else onComplete(lastEngine);
+              onComplete(engine, result.warnings.join('\n'));
+            else onComplete(engine);
           }
           return;
         }
@@ -117,7 +105,7 @@ export function AutomaticEnginePreparation({
     }
     if (!current()) return;
     await refresh();
-    if (current()) onComplete(lastEngine, failureMessage, startingNotice);
+    if (current()) onComplete(engine, failureMessage, startingNotice);
   });
   useEffect(() => {
     if (

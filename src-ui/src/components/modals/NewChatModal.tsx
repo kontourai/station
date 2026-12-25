@@ -149,10 +149,7 @@ import { LayoutIcon } from '../icons/LayoutIcon';
 import { ModelPickerDialogFrame } from '../session/ModelPickerDialogFrame';
 import { SkillExperiencePicker } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
-import {
-  AutomaticEnginePreparation,
-  preparationFeedbackText,
-} from './AutomaticEnginePreparation';
+import { AutomaticEnginePreparation } from './AutomaticEnginePreparation';
 import {
   CHOOSE_AGENT_NOTICE,
   GLOBAL_CONTEXT,
@@ -2180,8 +2177,7 @@ export function NewChatModal({
                 setDiscoveryInProgress(false);
                 setPreparedEngineId(engineId);
                 setDiscoveryCompleted(true);
-                if (failure)
-                  setSelectFeedback(preparationFeedbackText(failure, notice));
+                if (failure) setSelectFeedback(failure);
                 else setStartingNotice(notice ?? null);
               }}
             />

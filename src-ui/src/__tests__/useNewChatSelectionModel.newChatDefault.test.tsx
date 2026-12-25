@@ -11,7 +11,7 @@ import {
   firstSignedInEngine,
   GLOBAL_CONTEXT,
   newChatDefaultRow,
-  newChatFallbackAgent,
+  onlyReadyAgent,
 } from '../components/modals/new-chat-modal-utils';
 import type { AgentData } from '../contexts/AgentsContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
@@ -200,6 +200,14 @@ function engine(
   return { ...connection(id, name), prerequisites };
 }
 
+/** Station's own Agent while no provider is set up for it. */
+const STATION_NOT_SET_UP = {
+  slug: agentId('station'),
+  name: 'Station Assistant',
+  available: false,
+  unavailableReason: 'No provider is set up.',
+} as AgentData;
+
 const STATION = {
   slug: agentId('station'),
   name: 'Station Assistant',
@@ -294,12 +302,26 @@ describe('the default for new chats', () => {
     };
     signedIn(engine('claude', 'Claude Code'));
     const view = renderSelection([
-      STATION,
+      STATION_NOT_SET_UP,
       engineAgent('claude', 'Claude Code', true),
       engineAgent('codex', 'Codex', false),
     ]);
     expect(view.result.current.defaultSelection.agent?.slug).toBe('claude');
     expect(view.result.current.newChatDefaultSlug).toBe('codex');
+
+    // With two others ready the person is asked, and the answer for this chat
+    // does not replace the default that is only out of reach right now.
+    view.rerender({
+      list: [
+        STATION,
+        engineAgent('claude', 'Claude Code', true),
+        engineAgent('codex', 'Codex', false),
+      ],
+    });
+    const { defaultSelection, recordAnswer } = view.result.current;
+    expect(defaultSelection.agent).toBeUndefined();
+    expect(defaultSelection.needsChoice).toBe(true);
+    recordAnswer(engineAgent('claude', 'Claude Code', true));
     expect(state.record).not.toHaveBeenCalled();
   });
 
@@ -315,15 +337,56 @@ describe('the default for new chats', () => {
     ).toBeUndefined();
   });
 
-  test('with none stored, Station records the first engine signed in, in fixed order', () => {
+  test('with several ready and none stored, Station asks and records only the answer', () => {
+    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
+    const view = renderSelection([
+      STATION_NOT_SET_UP,
+      engineAgent('claude', 'Claude Code', true),
+      engineAgent('codex', 'Codex', true),
+    ]);
+    expect(view.result.current.defaultSelection.agent).toBeUndefined();
+    expect(view.result.current.defaultSelection.needsChoice).toBe(true);
+    expect(state.record).not.toHaveBeenCalled();
+
+    view.result.current.recordAnswer(engineAgent('codex', 'Codex', true));
+    expect(state.record).toHaveBeenCalledExactlyOnceWith({
+      agent: 'codex',
+      reason: 'chosen',
+    });
+  });
+
+  test('typing in the Agent search never makes Station choose', () => {
+    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
+    const view = renderHook(
+      () =>
+        useNewChatSelectionModel({
+          agents: [
+            engineAgent('claude', 'Claude Code', true),
+            engineAgent('codex', 'Codex', true),
+          ],
+          projects: [],
+          selectedContext: GLOBAL_CONTEXT,
+          agentSearch: 'codex',
+        }),
+      {
+        wrapper: ({ children }) => (
+          <AuthorityPersistenceContext.Provider value={PERSISTENCE}>
+            {children}
+          </AuthorityPersistenceContext.Provider>
+        ),
+      },
+    );
+    expect(view.result.current.defaultSelection.agent).toBeUndefined();
+    expect(view.result.current.defaultSelection.needsChoice).toBe(true);
+  });
+
+  test('with none stored and exactly one engine ready, Station records it', () => {
     signedIn(engine('codex', 'Codex'));
     const view = renderSelection([
-      STATION,
+      STATION_NOT_SET_UP,
       engineAgent('claude', 'Claude Code', false),
       engineAgent('codex', 'Codex', true),
     ]);
-    // Station's own Agent is listed first and can run, but an engine that
-    // is signed in comes before it.
     expect(view.result.current.defaultSelection.agent?.slug).toBe('codex');
     expect(state.record).toHaveBeenCalledTimes(1);
     expect(state.record).toHaveBeenCalledWith({
@@ -338,6 +401,11 @@ describe('the default for new chats', () => {
     connectionId: 'codex',
     stationKey: '["http://station.test","new-chat-default-authority"]',
   };
+  const ONLY_CLAUDE = [
+    STATION_NOT_SET_UP,
+    engineAgent('claude', 'Claude Code', true),
+    engineAgent('codex', 'Codex', false),
+  ];
   const TWO_ENGINES = [
     STATION,
     engineAgent('claude', 'Claude Code', true),
@@ -365,7 +433,7 @@ describe('the default for new chats', () => {
     expect(state.record).not.toHaveBeenCalled();
   });
 
-  test('a released reservation gives the default back to the fixed order', () => {
+  test('a released reservation gives the default back to the ordinary rule', () => {
     signedIn(
       engine('claude', 'Claude Code', 'signed-out'),
       engine('codex', 'Codex', 'signed-out'),
@@ -378,8 +446,11 @@ describe('the default for new chats', () => {
     ]);
     // The sign-in was cancelled, or its start was refused.
     releaseNewChatDefault(OWNER);
-    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
-    view.rerender({ list: TWO_ENGINES });
+    signedIn(
+      engine('claude', 'Claude Code'),
+      engine('codex', 'Codex', 'signed-out'),
+    );
+    view.rerender({ list: ONLY_CLAUDE });
     expect(state.record).toHaveBeenCalledWith({
       agent: 'claude',
       reason: 'first-signed-in',
@@ -429,13 +500,9 @@ describe('the default for new chats', () => {
       connectionId: 'claude',
     });
     declineNewChatDefault(OWNER);
-    renderSelection(TWO_ENGINES);
-    // Claude Code is first in the fixed order, but its start was refused.
-    expect(state.record).toHaveBeenCalledTimes(1);
-    expect(state.record).toHaveBeenCalledWith({
-      agent: 'codex',
-      reason: 'first-signed-in',
-    });
+    renderSelection(ONLY_CLAUDE);
+    // Claude Code is the only one ready, but its start was refused.
+    expect(state.record).not.toHaveBeenCalled();
   });
 
   test('a decline lasts until a chat is next started on that engine, then the ordinary rule applies to it again', () => {
@@ -447,21 +514,16 @@ describe('the default for new chats', () => {
     };
     reserveNewChatDefault(OWNER, claude);
     declineNewChatDefault(OWNER);
-    const view = renderSelection(TWO_ENGINES);
-    // Claude Code was declined: the first signed-in engine now is Codex.
-    expect(state.record).toHaveBeenCalledWith({
-      agent: 'codex',
-      reason: 'first-signed-in',
-    });
+    const view = renderSelection(ONLY_CLAUDE);
+    expect(state.record).not.toHaveBeenCalled();
 
     // A chat is started on Claude Code by hand: it is eligible again.
     resetRecordNewChatDefaultForTests();
     reserveNewChatDefault(OWNER, claude);
     declineNewChatDefault(OWNER);
     clearDeclinedNewChatDefault(claude);
-    state.record.mockClear();
-    view.rerender({ list: [...TWO_ENGINES] });
-    renderSelection(TWO_ENGINES);
+    view.rerender({ list: [...ONLY_CLAUDE] });
+    renderSelection(ONLY_CLAUDE);
     expect(state.record).toHaveBeenCalledWith({
       agent: 'claude',
       reason: 'first-signed-in',
@@ -476,7 +538,7 @@ describe('the default for new chats', () => {
       stationKey: '["http://another.test","k"]',
     });
     declineNewChatDefault(OWNER);
-    renderSelection(TWO_ENGINES);
+    renderSelection(ONLY_CLAUDE);
     expect(state.record).toHaveBeenCalledWith({
       agent: 'claude',
       reason: 'first-signed-in',
@@ -504,28 +566,25 @@ describe('the default for new chats', () => {
     expect(state.record).not.toHaveBeenCalled();
   });
 
-  test('Station’s own engine is the fallback, never recorded; Claude Code is recorded once it signs in', () => {
+  test('Station’s own engine alone is used but not recorded; once Claude Code signs in, Station asks', () => {
     signedIn(engine('claude', 'Claude Code', 'signed-out'));
     const view = renderSelection([
       STATION,
       engineAgent('claude', 'Claude Code', false),
     ]);
     expect(view.result.current.defaultSelection.agent?.slug).toBe('station');
-    expect(state.record).not.toHaveBeenCalled();
+    expect(view.result.current.defaultSelection.needsChoice).toBe(false);
 
     signedIn(engine('claude', 'Claude Code'));
     view.rerender({
       list: [STATION, engineAgent('claude', 'Claude Code', true)],
     });
-    expect(state.record).toHaveBeenCalledTimes(1);
-    expect(state.record).toHaveBeenCalledWith({
-      agent: 'claude',
-      reason: 'first-signed-in',
-    });
-    expect(view.result.current.defaultSelection.agent?.slug).toBe('claude');
+    expect(view.result.current.defaultSelection.agent).toBeUndefined();
+    expect(view.result.current.defaultSelection.needsChoice).toBe(true);
+    expect(state.record).not.toHaveBeenCalled();
   });
 
-  test('an engine whose sign-in Station cannot check is the fallback, never recorded', () => {
+  test('an engine whose sign-in Station cannot check is used when it is the only one, never recorded', () => {
     // first-run-03: Claude Code signed out, OpenCode runs with sign-in not
     // checked (no login row, as an ACP engine has none).
     // Gemini's check ran and could not tell: a required login row that is
@@ -542,11 +601,19 @@ describe('the default for new chats', () => {
       engineAgent('muse', 'Muse Code', true),
       engineAgent('gemini', 'Gemini CLI', true),
     ]);
-    expect(view.result.current.defaultSelection.agent?.slug).toBe('gemini');
+    expect(view.result.current.defaultSelection.needsChoice).toBe(true);
+
+    view.rerender({
+      list: [
+        engineAgent('claude', 'Claude Code', false),
+        engineAgent('opencode', 'OpenCode', true),
+      ],
+    });
+    expect(view.result.current.defaultSelection.agent?.slug).toBe('opencode');
     expect(state.record).not.toHaveBeenCalled();
   });
 
-  test('an Agent someone authored on Claude Code does not take Claude Code out of the order', () => {
+  test('an Agent someone authored on Claude Code is not a second engine', () => {
     signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
     const alias = {
       ...engineAgent('claude', 'Claude Code', true),
@@ -559,10 +626,10 @@ describe('the default for new chats', () => {
       execution: { agentConnectionId: engineConnectionId('claude') },
     } as AgentData;
     const view = renderSelection([
-      STATION,
+      STATION_NOT_SET_UP,
       reviewer,
       alias,
-      engineAgent('codex', 'Codex', true),
+      engineAgent('codex', 'Codex', false),
     ]);
     expect(state.record).toHaveBeenCalledWith({
       agent: 'claude',
@@ -631,19 +698,12 @@ describe('the default for new chats', () => {
     }
   });
 
-  test('nothing is recorded while the engine first in line is not yet selectable', () => {
+  test('nothing is recorded while the only engine ready is not yet selectable', () => {
     // Claude Code is signed in and the catalog says it can run; its
-    // connection has not turned ready. Recording now would hand the
-    // default to Codex.
-    state.engines = [engine('claude', 'Claude Code'), engine('codex', 'Codex')];
-    state.connections = [
-      connection('claude', 'Claude Code', 'degraded'),
-      connection('codex', 'Codex'),
-    ];
-    renderSelection([
-      engineAgent('claude', 'Claude Code', true),
-      engineAgent('codex', 'Codex', true),
-    ]);
+    // connection has not turned ready.
+    state.engines = [engine('claude', 'Claude Code')];
+    state.connections = [connection('claude', 'Claude Code', 'degraded')];
+    renderSelection([engineAgent('claude', 'Claude Code', true)]);
     expect(state.record).not.toHaveBeenCalled();
   });
 
@@ -720,14 +780,13 @@ describe('nearer defaults outrank the Station default', () => {
     expect(selected()).toBe('codex');
   });
 
-  test('with none of them, the Station default wins over the fixed order', () => {
-    // The fixed order alone would start on Claude Code.
-    expect(newChatFallbackAgent(agents)).toBe(claude);
+  test('with none of them, the Station default is used, with several ready', () => {
+    expect(onlyReadyAgent(agents)).toBeUndefined();
     expect(selected()).toBe('gemini');
   });
 });
 
-describe('the fixed order', () => {
+describe('which engine Station may choose', () => {
   const claude = engineAgent('claude', 'Claude Code', true);
   const codex = engineAgent('codex', 'Codex', true);
   const opencode = engineAgent('opencode', 'OpenCode', true);
@@ -739,21 +798,15 @@ describe('the fixed order', () => {
     execution: { agentConnectionId: engineConnectionId('claude') },
   } as AgentData;
 
-  test('Claude Code, Codex, other engines, then Station; never an authored Agent', () => {
-    expect(
-      newChatFallbackAgent([authored, STATION, opencode, codex, claude]),
-    ).toBe(claude);
-    expect(newChatFallbackAgent([authored, STATION, opencode, codex])).toBe(
-      codex,
-    );
-    expect(newChatFallbackAgent([authored, STATION, opencode])).toBe(opencode);
-    expect(newChatFallbackAgent([authored, STATION])).toBe(STATION);
-    expect(newChatFallbackAgent([authored])).toBeUndefined();
+  test('the only engine ready; with more, none', () => {
+    for (const one of [claude, codex, opencode, STATION])
+      expect(onlyReadyAgent([authored, one])).toBe(one);
+    expect(onlyReadyAgent([authored, STATION, codex])).toBeUndefined();
+    expect(onlyReadyAgent([opencode, gemini])).toBeUndefined();
+    expect(onlyReadyAgent([authored])).toBeUndefined();
   });
 
-  test('other engines are ordered by engine id, whatever the list order', () => {
-    expect(newChatFallbackAgent([opencode, gemini])).toBe(gemini);
-    expect(newChatFallbackAgent([gemini, opencode])).toBe(gemini);
+  test('of several verified, the reserved-start rule reads them by engine id, whatever the list order', () => {
     const verified = () => true;
     expect(firstSignedInEngine([opencode, gemini], verified)).toBe(gemini);
     expect(firstSignedInEngine([gemini, opencode], verified)).toBe(gemini);
@@ -773,8 +826,8 @@ describe('the fixed order', () => {
       ...claude,
       slug: agentId('claude-code'),
     } as AgentData;
-    expect(newChatFallbackAgent([alias, materialized])).toBe(materialized);
-    expect(newChatFallbackAgent([authored, alias])).toBe(alias);
+    expect(onlyReadyAgent([alias, materialized])).toBe(materialized);
+    expect(onlyReadyAgent([authored, alias])).toBe(alias);
   });
 });
 

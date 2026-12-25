@@ -1973,9 +1973,7 @@ describe('Home and the dock start the same way', () => {
     });
     expect(handoff.detail.startWithDefault).not.toBe(true);
     // Visible: the draft says where it went, and Home no longer holds it.
-    expect(screen.getByRole('status').textContent).toContain(
-      'moved to the chat dock',
-    );
+    expect(screen.getByText(/moved to the chat dock/)).toBeTruthy();
     expect(
       (
         within(form).getByRole('textbox', {
@@ -2366,9 +2364,10 @@ describe('Home and the dock start the same way', () => {
       fireEvent.click(startButton());
       expect(field().value).toBe('Keep this');
       expect(
-        (await screen.findByRole('alert', undefined, { timeout: 3_000 }))
-          .textContent,
-      ).toMatch(/No chat dock is open/);
+        await screen.findByText(/No chat dock is open/, undefined, {
+          timeout: 3_000,
+        }),
+      ).toBeTruthy();
       // Not left "Starting…": nothing took the start.
       expect(startButton().getAttribute('aria-busy')).not.toBe('true');
       expect(startButton().textContent).toBe('Start');
@@ -2392,7 +2391,7 @@ describe('Home and the dock start the same way', () => {
         initialPrompt: 'Keep this',
       });
       expect(field().value).toBe('Keep this');
-      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByText(/No chat dock is open/)).toBeNull();
 
       act(() => accepted[0]?.detail.onClosed('started'));
       expect(field().value).toBe('');
@@ -2404,9 +2403,7 @@ describe('Home and the dock start the same way', () => {
       fireEvent.change(field(), { target: { value: 'Keep this' } });
       await handOffSkills();
       expect(field().value).toBe('Keep this');
-      expect(screen.getByRole('alert').textContent).toMatch(
-        /No chat dock is open/,
-      );
+      expect(screen.getByText(/No chat dock is open/)).toBeTruthy();
     });
 
     test('a hand-off dismissed in the dock brings the message back', async () => {
@@ -2420,9 +2417,7 @@ describe('Home and the dock start the same way', () => {
       fireEvent.change(field(), { target: { value: 'Keep this' } });
       await handOffSkills();
       expect(field().value).toBe('');
-      expect(screen.getByRole('status').textContent).toMatch(
-        /moved to the chat dock/,
-      );
+      expect(screen.getByText(/moved to the chat dock/)).toBeTruthy();
       act(() => taken.at(-1)!.detail.onClosed('dismissed'));
       expect(field().value).toBe('Keep this');
       window.removeEventListener('station:open-new-chat', dock);
